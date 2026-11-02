@@ -1,3 +1,4 @@
+import { prepareLegacyImport, stockNumber } from "../domain/legacyImport.js";
 import {
   PLANS,
   planFor,
@@ -510,8 +511,61 @@ export const demoRepository = {
     const need = (p) => {
       if (!can(member, p)) throw new Error("Sem permissão.");
     };
+    if (action === "importLegacy") {
+      need("data.import");
+      need(payload.type === "products" ? "products.write" : "sales.create");
+      const preview = prepareLegacyImport(
+        payload.input,
+        payload.type,
+        d[payload.type] || [],
+      );
+      if (preview.errors.length)
+        throw new Error("Importação contém erros. Confira a prévia.");
+      const date = new Date().toISOString();
+      for (const row of preview.rows) {
+        const entityId = id();
+        if (payload.type === "products") {
+          d.products.push({ ...row, id: entityId });
+          if (row.stock)
+            d.movements.unshift({
+              id: id(),
+              product: row.name,
+              delta: row.stock,
+              reason: "Saldo inicial importado",
+              date,
+              imported: true,
+            });
+        } else {
+          const { openingBalance, ...customer } = row;
+          d.customers.push({ ...customer, id: entityId });
+          if (openingBalance) {
+            d.customerLedger.push({
+              id: id(),
+              customerId: entityId,
+              kind: "adjustment",
+              description: "Saldo inicial importado do sistema antigo",
+              date,
+              amount: openingBalance,
+            });
+            reconcileCustomer(d, entityId);
+          }
+        }
+      }
+      d.imports ||= [];
+      d.imports.push({
+        id: id(),
+        type: payload.type,
+        projectId: preview.projectId,
+        count: preview.rows.length,
+        skipped: preview.skipped,
+        date,
+        uid: s.user.uid,
+      });
+    }
     if (action === "product") {
       need("products.write");
+      const minStock = stockNumber(payload.minStock ?? 0, "Estoque mínimo");
+      payload = { ...payload, minStock };
       const old = d.products.find((x) => x.id === payload.id);
       if (old) Object.assign(old, payload, { stock: old.stock });
       else d.products.push({ ...payload, id: id(), stock: 0 });

@@ -1,3 +1,4 @@
+import { stockStatus } from "../domain/inventoryReports";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
@@ -18,6 +19,13 @@ export function Overview({ data: d }) {
     .reduce((a, s) => a + s.total, 0);
   return (
     <div className="space-y-6">
+      {d.products.some((p) => stockStatus(p) !== "normal") && (
+        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          {t("reports.alert", {
+            count: d.products.filter((p) => stockStatus(p) !== "normal").length,
+          })}
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-3">
         {[
           [t("overview.revenue"), m(total)],

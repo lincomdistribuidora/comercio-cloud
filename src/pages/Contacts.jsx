@@ -1,3 +1,4 @@
+import { ImportLegacy } from "../components/ImportLegacy";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,7 +8,16 @@ import { customerSummary } from "../domain/customerAccount";
 import { money, form } from "./shared";
 import { CustomerAccount } from "./CustomerAccount";
 /** Lista, cadastro e conta do cliente nunca exibem formulários simultaneamente. */
-export function Contacts({ data: d, run, busy, type, member, onNewSale }) {
+export function Contacts({
+  data: d,
+  run,
+  busy,
+  type,
+  member,
+  onNewSale,
+  tenantName,
+}) {
+  const [importing, setImporting] = useState(false);
   const { t } = useTranslation(),
     [selected, setSelected] = useState(""),
     [creating, setCreating] = useState(false),
@@ -26,6 +36,17 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale }) {
     creating || !!selected,
     10,
   );
+  if (importing)
+    return (
+      <ImportLegacy
+        data={d}
+        type="customers"
+        run={run}
+        busy={busy}
+        onClose={() => setImporting(false)}
+        tenantName={tenantName}
+      />
+    );
   if (type === "customer" && selected)
     return (
       <div className="space-y-5">
@@ -89,6 +110,13 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale }) {
           </Button>
         )}
       </div>
+      {type === "customer" &&
+        can(member, "data.import") &&
+        can(member, "sales.create") && (
+          <Button secondary onClick={() => setImporting(true)}>
+            {t("migration.title")}
+          </Button>
+        )}
       <Card>
         <div className="mb-5">
           <Field

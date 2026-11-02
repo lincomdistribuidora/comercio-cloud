@@ -1,3 +1,4 @@
+import { stockStatus } from "../domain/inventoryReports";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
@@ -18,6 +19,13 @@ export function Stock({ data: d, member, run, busy }) {
   const p = d.products.find((p) => p.id === productId);
   return (
     <div className="space-y-6">
+      {d.products.some((p) => stockStatus(p) !== "normal") && (
+        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          {t("reports.alert", {
+            count: d.products.filter((p) => stockStatus(p) !== "normal").length,
+          })}
+        </p>
+      )}
       {can(member, "stock.adjust") && (
         <Card title={t("stockPage.entry")}>
           <form

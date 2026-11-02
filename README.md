@@ -200,3 +200,9 @@ Administração da plataforma → Planos da plataforma permite **Aplicar plano d
 Premium IA ainda não executa comandos ou reconhecimento de voz. A proposta é preparar vendas/produtos por voz, vincular a operação à identidade autenticada, verificar permissões e confirmar antes de gravar. Reconhecimento/verificação de voz por usuário, proteção dos dados de voz, provedor de IA, custos/cotas e cobrança dependem de implementação e validação futuras. Não se coleta áudio ou biometria nesta versão.
 
 O financeiro Free mostra comparação de recebidos/pagos e pendências. Nos pagos há série diária do mês ou mensal do ano, filtro por entrada/saída/saldo e tabela acessível. O saldo acumulado parte de zero no período selecionado e não representa saldo bancário; valores previstos não são contados como realizados.
+
+## Estoque mínimo, relatórios e migração
+
+Produtos têm mínimo em unidades-base e alertas na visão geral/estoque. Relatórios de inventário, reposição e vendas por mercadoria exportam CSV por empresa. A importação local de produtos/clientes tem permissão específica, prévia, validação e prevenção de duplicação.
+
+Consulte [o roteiro de migração](docs/MIGRACAO_LEGADO.md) para exportar as coleções do Firebase antigo e importar na empresa escolhida. O exportador é somente leitura e exige credenciais locais autorizadas; os dados reais ainda não foram migrados.

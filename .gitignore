@@ -25,3 +25,6 @@ firebase-adminsdk-*.json
 # Sistema operacional
 .DS_Store
 Thumbs.db
+
+# Dados de migração locais (não versionar dados de clientes)
+exports/

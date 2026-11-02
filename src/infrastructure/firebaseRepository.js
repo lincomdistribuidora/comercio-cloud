@@ -105,6 +105,7 @@ export const firebaseRepository = {
   async command(tenantId, action, payload) {
     if (
       [
+        "importLegacy",
         "setPlan",
         "sale",
         "approve",
@@ -114,7 +115,7 @@ export const firebaseRepository = {
       ].includes(action)
     )
       throw new Error(
-        "O novo fluxo de vendas está disponível no modo local. A integração Firebase será feita na etapa final.",
+        "Esta operação está disponível no modo local. A integração Firebase será feita na etapa final.",
       );
     return (
       await httpsCallable(

@@ -1,3 +1,4 @@
+import { Reports } from "./pages/Reports";
 import { PanelBackContext, useBackRegistry } from "./application/usePanelBack";
 import { SessionGreeting } from "./components/SessionGreeting";
 import { PublicSite } from "./pages/PublicSite";
@@ -128,6 +129,7 @@ export default function App() {
     ["overview", LayoutDashboard],
     ["products", Package],
     ["stock", Warehouse],
+    ...(can(member, "reports.view") ? [["reports", Activity]] : []),
     ["sales", ShoppingBag],
     ["customers", Contact],
     ["suppliers", Truck],
@@ -150,6 +152,7 @@ export default function App() {
     run: w.run,
     busy: w.busy,
     tenantId: w.tenantId,
+    tenantName: w.tenant.name,
     user: w.user,
     saleContext,
     onNewSale: (customerId) => {
@@ -173,6 +176,7 @@ export default function App() {
     overview: Overview,
     products: Products,
     stock: Stock,
+    reports: Reports,
     sales: Sales,
     team: Team,
     finance: Finance,

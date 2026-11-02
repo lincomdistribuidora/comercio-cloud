@@ -1,3 +1,5 @@
+import { ImportLegacy } from "../components/ImportLegacy";
+import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,8 +13,9 @@ import {
 } from "../domain/policy";
 import { money, form, Badge, Packaging } from "./shared";
 /** Cadastro de produto; embalagem tem fator fixo e preço é sempre por unidade-base. */
-export function Products({ data: d, member, run, busy }) {
+export function Products({ data: d, member, run, busy, tenantName }) {
   const { t } = useTranslation();
+  const [importing, setImporting] = useState(false);
   const [edit, setEdit] = useState(null);
   const allowed = can(member, "products.write");
   async function submit(e) {
@@ -22,6 +25,7 @@ export function Products({ data: d, member, run, busy }) {
     const ok = await run("product", {
       ...f,
       id: edit?.id || "",
+      minStock: Number(f.minStock),
       packSize: Number(f.packSize),
       price: cents(f.price),
       cost: cents(f.cost),
@@ -32,8 +36,24 @@ export function Products({ data: d, member, run, busy }) {
     }
   }
   usePanelBack(() => setEdit(null), !!edit, 10);
+  if (importing)
+    return (
+      <ImportLegacy
+        data={d}
+        type="products"
+        run={run}
+        busy={busy}
+        onClose={() => setImporting(false)}
+        tenantName={tenantName}
+      />
+    );
   return (
     <div className="space-y-6">
+      {allowed && can(member, "data.import") && (
+        <Button secondary onClick={() => setImporting(true)}>
+          {t("migration.title")}
+        </Button>
+      )}
       {allowed && (
         <Card title={t(edit ? "products.edit" : "products.new")}>
           <form
@@ -94,6 +114,15 @@ export function Products({ data: d, member, run, busy }) {
               defaultValue={edit ? edit.cost / 100 : ""}
               required
             />
+            <Field
+              name="minStock"
+              label={t("reports.minStock")}
+              type="number"
+              min="0"
+              step="1"
+              defaultValue={edit?.minStock || 0}
+              required
+            />
             <div className="flex items-end gap-3">
               <Button disabled={busy}>{t("save")}</Button>
               {edit && (
@@ -132,6 +161,10 @@ export function Products({ data: d, member, run, busy }) {
               </Cell>
               <Cell>
                 {p.stock} {p.unit}
+                <p className="text-xs">
+                  {t("reports.minStock")}: {p.minStock || 0} •{" "}
+                  {t("reports." + stockStatus(p))}
+                </p>
               </Cell>
               <Cell>{money(p.price, d.settings.currency)}</Cell>
               <Cell>

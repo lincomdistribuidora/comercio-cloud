@@ -17,6 +17,8 @@ const PERMISSIONS = [
   "stock.adjust",
   "employees.manage",
   "finance.manage",
+  "data.import",
+  "reports.view",
 ];
 /** Produz erros de domínio legíveis pelo SDK callable. */
 function fail(message, code = "invalid-argument") {
@@ -193,6 +195,7 @@ export const command = onCall(async (req) => {
         packSize: integer(p.packSize, 1, 100000),
         price: integer(p.price, 0, 1e11),
         cost: integer(p.cost, 0, 1e11),
+        minStock: integer(p.minStock ?? 0),
         stock: old.data()?.stock || 0,
         createdAt: old.data()?.createdAt || stamp(),
         updatedAt: stamp(),

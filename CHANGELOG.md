@@ -2,6 +2,11 @@
 
 ## 0.3.0 — proposta neste PR
 
+- Estoque mínimo por produto e alertas operacionais, com relatórios de inventário/reposição e vendas por mercadoria exportáveis em CSV.
+- Importador local por empresa com prévia, permissões, validação integral, ID de origem e saldos iniciais de clientes sem caixa.
+- Exportador somente leitura do Firestore antigo e roteiro Windows; dados reais ainda não exportados/importados.
+
+
 - Catálogo Free + Básico R$ 49,90 + Profissional R$ 99,90 + Premium IA R$ 149,90 por mês, sem cobrança real.
 - Planos de teste por proprietário, com capacidade de unidades/funcionários ativos validada no adaptador local e downgrades sem perda de dados.
 - Financeiro gratuito com resumo visual; pagos com evolução diária/anual, filtros e tabela de dados.

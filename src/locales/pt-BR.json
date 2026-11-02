@@ -56,7 +56,8 @@
     "settings": "Configurações",
     "files": "Arquivos",
     "platform": "Administração da plataforma",
-    "businesses": "Empresas e filiais"
+    "businesses": "Empresas e filiais",
+    "reports": "Relatórios"
   },
   "subtitle": {
     "overview": "Um olhar sobre a sua operação.",
@@ -71,7 +72,8 @@
     "settings": "Seu negócio, suas regras.",
     "files": "Anexos locais organizados por estabelecimento.",
     "platform": "Estabelecimentos e uso da plataforma em um só lugar.",
-    "businesses": "Cadastre suas empresas e acompanhe cada unidade separadamente."
+    "businesses": "Cadastre suas empresas e acompanhe cada unidade separadamente.",
+    "reports": "Mercadorias, estoque mínimo e vendas por produto."
   },
   "overview": {
     "revenue": "Vendas concluídas",
@@ -152,7 +154,9 @@
     "stock.adjust": "Registrar entrada de estoque",
     "employees.manage": "Gerenciar equipe e permissões",
     "finance.manage": "Gerenciar financeiro",
-    "files.manage": "Gerenciar arquivos do estabelecimento"
+    "files.manage": "Gerenciar arquivos do estabelecimento",
+    "data.import": "Importar produtos e clientes",
+    "reports.view": "Consultar e exportar relatórios"
   },
   "contacts": {
     "newCustomer": "Novo cliente",
@@ -497,5 +501,43 @@
     "day": "Dia",
     "realizedHint": "Caixa realizado, iniciando em zero neste período. Valores a receber e a pagar não entram na linha de caixa; não representa saldo bancário.",
     "freeHint": "Financeiro gratuito com entradas, saídas, pendências e comparação visual. Planos pagos acrescentam evolução diária/anual, filtros e dados detalhados."
+  },
+  "reports": {
+    "minStock": "Estoque mínimo (unidades)",
+    "empty": "Zerado",
+    "low": "No mínimo ou abaixo",
+    "normal": "Normal",
+    "all": "Todos",
+    "inventory": "Inventário e reposição",
+    "merchandiseSales": "Vendas por mercadoria",
+    "replenish": "Reposição até o mínimo",
+    "costValue": "Valor em estoque a custo",
+    "saleValue": "Valor potencial de venda",
+    "export": "Exportar CSV",
+    "search": "Buscar mercadoria ou código",
+    "from": "De",
+    "to": "Até",
+    "items": "Mercadorias no filtro",
+    "hint": "Mínimo zero desativa alerta de mínimo. Reposição leva até o mínimo; quantidades são unidades-base. Custos ausentes no legado valem zero e precisam de conferência. Valores não representam lucro realizado.",
+    "completedSales": "Vendas confirmadas no período",
+    "gross": "Valor bruto de mercadorias",
+    "salesHint": "Inclui apenas vendas confirmadas neste sistema. Complementos são somados à compra original e usam a data original da venda. Não representa recebimentos ou lucro.",
+    "alert": "{{count}} mercadoria(s) zerada(s) ou no estoque mínimo. Confira Produtos ou o relatório de reposição."
+  },
+  "migration": {
+    "title": "Importar do sistema antigo",
+    "destination": "Empresa/filial de destino",
+    "hint": "Prévia antes de gravar. Não substitui cadastros existentes. Reimportações do mesmo projeto/ID são ignoradas. Saldos dos clientes serão lançamentos iniciais, sem caixa. Confira dívidas e créditos antes de confirmar.",
+    "file": "Arquivo JSON exportado do legado",
+    "size": "Arquivo acima de 10 MB. Divida a exportação em arquivos menores.",
+    "counts": "{{total}} registros • {{ready}} novos • {{skipped}} já importados • {{errors}} erros",
+    "source": "Projeto de origem",
+    "fixErrors": "Corrija os erros antes de importar. Nenhum registro será gravado enquanto houver erro.",
+    "warnings": "Avisos para conferência",
+    "balance": "Saldo inicial",
+    "previewLimit": "A prévia mostra até 30 registros; a confirmação importa todos os registros válidos do arquivo. Limite: 20.000 por coleção e 10 MB por arquivo.",
+    "confirm": "Conferi a empresa de destino, o estoque, os valores e os saldos. Autorizo importar os novos registros.",
+    "apply": "Confirmar importação",
+    "done": "Importação concluída. Confira os cadastros e o relatório de estoque."
   }
 }
