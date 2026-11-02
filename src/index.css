@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@layer base {
+  :root {
+    --ink: 20 43 42;
+    --mist: 243 246 245;
+    --brand: 20 125 100;
+    --surface: 255 255 255;
+    color-scheme: light;
+  }
+  :root.dark {
+    --ink: 226 239 236;
+    --mist: 15 23 30;
+    --brand: 52 211 153;
+    --surface: 24 35 44;
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-mist text-ink antialiased;
+  }
+  input,
+  select,
+  textarea {
+    @apply w-full rounded-xl border border-slate-200 bg-surface px-3 py-2.5 text-sm text-ink outline-none focus:ring-2 focus:ring-emerald-400 dark:border-slate-700;
+  }
+  button {
+    @apply transition disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+}

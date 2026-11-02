@@ -1,0 +1,100 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
+import {
+  can,
+  PERMISSIONS,
+  rolePermissions,
+  cents,
+  forecast,
+} from "../domain/policy";
+import { money, form, Badge, Packaging } from "./shared";
+/** Registra entrada com conversão explícita de embalagem em unidades. */
+export function Stock({ data: d, member, run, busy }) {
+  const { t } = useTranslation();
+  const [productId, setProduct] = useState(""),
+    [pack, setPack] = useState("package"),
+    [quantity, setQuantity] = useState(1);
+  const p = d.products.find((p) => p.id === productId);
+  return (
+    <div className="space-y-6">
+      {can(member, "stock.adjust") && (
+        <Card title={t("stockPage.entry")}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await run("movement", {
+                productId,
+                pack,
+                quantity: Number(quantity),
+                reason: form(e).reason,
+              });
+            }}
+            className="grid gap-4 sm:grid-cols-4"
+          >
+            <Field label={t("product")}>
+              <select
+                required
+                value={productId}
+                onChange={(e) => setProduct(e.target.value)}
+              >
+                <option value="">{t("select")}</option>
+                {d.products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Packaging t={t} pack={pack} setPack={setPack} p={p} />
+            <Field
+              label={t("quantity")}
+              type="number"
+              min="1"
+              step="1"
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+              required
+            />
+            <Field label={t("reason")} name="reason" required maxLength={200} />
+            <p className="text-sm text-brand sm:col-span-3">
+              {t("stockPage.conversion", {
+                quantity:
+                  Number(quantity) *
+                  (pack === "package" ? p?.packSize || 0 : 1),
+                unit: p?.unit || "un",
+              })}
+            </p>
+            <Button disabled={busy || !p}>{t("stockPage.confirm")}</Button>
+          </form>
+        </Card>
+      )}
+      <Card title={t("stockPage.history")}>
+        <Table
+          headers={[t("date"), t("product"), t("quantity"), t("reason")]}
+          empty={!d.movements.length}
+        >
+          {d.movements.map((m) => (
+            <tr key={m.id}>
+              <Cell>{new Date(m.date).toLocaleString("pt-BR")}</Cell>
+              <Cell>{m.product}</Cell>
+              <Cell>
+                <span
+                  className={
+                    m.delta > 0
+                      ? "text-brand"
+                      : "text-red-600 dark:text-red-400"
+                  }
+                >
+                  {m.delta > 0 ? "+" : ""}
+                  {m.delta}
+                </span>
+              </Cell>
+              <Cell>{m.reason}</Cell>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+    </div>
+  );
+}

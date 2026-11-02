@@ -1,0 +1,161 @@
+import { isFirebase } from "../infrastructure/firebase";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
+import {
+  can,
+  PERMISSIONS,
+  rolePermissions,
+  cents,
+  forecast,
+} from "../domain/policy";
+import { money, form, Badge, Packaging } from "./shared";
+/** Funcionário com salário administrativo e capacidades independentes do perfil inicial. */
+export function Team({ data: d, member, run, busy }) {
+  const { t } = useTranslation();
+  const [edit, setEdit] = useState(null),
+    [role, setRole] = useState("seller"),
+    [permissions, setPermissions] = useState(rolePermissions("seller"));
+  if (!can(member, "employees.manage")) return <Card>{t("denied")}</Card>;
+  async function submit(e) {
+    e.preventDefault();
+    const f = form(e);
+    const ok = await run("employee", {
+      ...f,
+      uid: edit?.uid || "",
+      role,
+      permissions,
+      salary: cents(f.salary),
+      active: f.active === "on",
+    });
+    if (ok) setEdit(null);
+  }
+  return (
+    <div className="space-y-6">
+      <Card title={t(edit ? "team.edit" : "team.new")}>
+        <form key={edit?.id || "new"} onSubmit={submit} className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field
+              label={t("name")}
+              name="name"
+              defaultValue={edit?.name}
+              required
+            />
+            <Field
+              label={t("email")}
+              name="email"
+              type="email"
+              defaultValue={edit?.email}
+              required
+              readOnly={!!edit}
+            />
+            <Field
+              label={t("team.salary")}
+              name="salary"
+              type="number"
+              min="0"
+              step="0.01"
+              defaultValue={edit ? edit.salary / 100 : 0}
+              required
+            />
+            <Field label={t("team.role")}>
+              <select
+                value={role}
+                onChange={(e) => {
+                  setRole(e.target.value);
+                  setPermissions(rolePermissions(e.target.value));
+                }}
+              >
+                <option value="seller">{t("roles.seller")}</option>
+                <option value="manager">{t("roles.manager")}</option>
+              </select>
+            </Field>
+            <Field
+              label={t("team.notes")}
+              name="notes"
+              defaultValue={edit?.notes}
+            />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                className="w-auto"
+                name="active"
+                type="checkbox"
+                defaultChecked={edit ? edit.active : true}
+              />
+              {t("team.active")}
+            </label>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {PERMISSIONS.map((p) => (
+              <label
+                key={p}
+                className="flex items-center gap-2 rounded-xl border border-slate-100 dark:border-slate-700 p-3 text-sm"
+              >
+                <input
+                  className="w-auto"
+                  type="checkbox"
+                  checked={permissions.includes(p)}
+                  onChange={(e) =>
+                    setPermissions(
+                      e.target.checked
+                        ? [...permissions, p]
+                        : permissions.filter((x) => x !== p),
+                    )
+                  }
+                />
+                {t("permissions." + p)}
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-300">
+            {t(isFirebase ? "team.hint" : "team.demoHint")}
+          </p>
+          <Button disabled={busy}>{t("save")}</Button>
+          {edit && (
+            <Button secondary type="button" onClick={() => setEdit(null)}>
+              {t("cancel")}
+            </Button>
+          )}
+        </form>
+      </Card>
+      <Card title={t("nav.team")}>
+        <Table
+          headers={[
+            t("name"),
+            t("team.role"),
+            t("team.salary"),
+            t("statusLabel"),
+            t("actions"),
+          ]}
+          empty={!d.employees.length}
+        >
+          {d.employees.map((e) => (
+            <tr key={e.id}>
+              <Cell>
+                {e.name}
+                <p className="text-xs text-slate-400 dark:text-slate-400">
+                  {e.email}
+                </p>
+              </Cell>
+              <Cell>{t("roles." + e.role)}</Cell>
+              <Cell>{money(e.salary, d.settings.currency)}</Cell>
+              <Cell>{t(e.active ? "team.active" : "team.inactive")}</Cell>
+              <Cell>
+                <Button
+                  secondary
+                  onClick={() => {
+                    setEdit(e);
+                    setRole(e.role);
+                    setPermissions(e.permissions);
+                  }}
+                >
+                  {t("edit")}
+                </Button>
+              </Cell>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+    </div>
+  );
+}

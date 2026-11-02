@@ -1,0 +1,297 @@
+import { useEffect } from "react";
+import { useTheme } from "./application/useTheme";
+import { Preferences } from "./components/Preferences";
+import { DemoSessionSwitch } from "./components/DemoSessionSwitch";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  LayoutDashboard,
+  Package,
+  ShoppingBag,
+  Users,
+  Warehouse,
+  Wallet,
+  Settings as SettingsIcon,
+  Activity,
+  LogOut,
+  RefreshCw,
+  Contact,
+  Truck,
+  Menu,
+} from "lucide-react";
+import { useWorkspace } from "./application/useWorkspace";
+import { repository } from "./application/repository";
+import { isFirebase } from "./infrastructure/firebase";
+import { can } from "./domain/policy";
+import Auth from "./pages/Auth";
+import {
+  Overview,
+  Products,
+  Stock,
+  Sales,
+  Team,
+  Finance,
+  Settings,
+  Usage,
+  Contacts,
+} from "./pages/WorkspacePages";
+import { Button, Field, Card } from "./components/ui";
+/** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
+export default function App() {
+  const w = useWorkspace();
+  const { theme, toggleTheme } = useTheme();
+  const { t } = useTranslation();
+  const [page, setPage] = useState("overview"),
+    [mobile, setMobile] = useState(false),
+    [platform, setPlatform] = useState(null);
+  useEffect(() => {
+    setPage("overview");
+    setPlatform(null);
+  }, [w.user?.uid]);
+  if (w.user === undefined)
+    return (
+      <main className="grid min-h-screen place-items-center">
+        {t("loading")}
+      </main>
+    );
+  if (!w.user) return <Auth />;
+  async function onboard(e) {
+    e.preventDefault();
+    await w.run("onboard", { name: new FormData(e.currentTarget).get("name") });
+  }
+  if (!w.tenant)
+    return (
+      <main className="mx-auto max-w-xl p-10">
+        <h1 className="mb-8 text-3xl font-bold">◉ {t("brand")}</h1>
+        {w.error && (
+          <p role="alert" className="mb-4 text-red-600 dark:text-red-400">
+            {w.error}
+          </p>
+        )}
+        <Card title={t("onboard.title")}>
+          <form onSubmit={onboard} className="space-y-5">
+            <p className="text-sm text-slate-500 dark:text-slate-300">
+              {t("onboard.description")}
+            </p>
+            <Field
+              label={t("settings.name")}
+              name="name"
+              required
+              minLength={2}
+            />
+            <Button disabled={w.busy}>{t("onboard.create")}</Button>
+          </form>
+        </Card>
+        <button className="mt-5 text-sm" onClick={() => repository.logout()}>
+          {t("logout")}
+        </button>
+      </main>
+    );
+  const member = w.tenant.member;
+  const pages = [
+    ["overview", LayoutDashboard],
+    ["products", Package],
+    ["stock", Warehouse],
+    ["sales", ShoppingBag],
+    ["customers", Contact],
+    ["suppliers", Truck],
+    ...(can(member, "employees.manage") ? [["team", Users]] : []),
+    ...(can(member, "finance.manage") ? [["finance", Wallet]] : []),
+    ...(member.role === "owner"
+      ? [
+          ["usage", Activity],
+          ["settings", SettingsIcon],
+        ]
+      : []),
+  ];
+  const props = { data: w.data, member, run: w.run, busy: w.busy };
+  async function loadPlatform() {
+    try {
+      if (!isFirebase) {
+        setPlatform([{ id: w.tenantId, name: w.tenant.name, ...w.data.usage }]);
+        return;
+      }
+      setPlatform(await repository.platform());
+    } catch (e) {
+      w.setError(e.message);
+    }
+  }
+  async function reload() {
+    await w.reload();
+  }
+  const components = {
+    overview: Overview,
+    products: Products,
+    stock: Stock,
+    sales: Sales,
+    team: Team,
+    finance: Finance,
+    settings: Settings,
+  };
+  const effectivePage = pages.some(([key]) => key === page) ? page : "overview";
+  const Page = components[effectivePage];
+  return (
+    <div className="min-h-screen lg:flex">
+      {mobile && (
+        <button
+          type="button"
+          aria-label={t("closeMenu")}
+          className="fixed inset-y-0 left-72 right-0 z-20 bg-black/40 lg:hidden"
+          onClick={() => setMobile(false)}
+        />
+      )}
+      <aside
+        className={`${mobile ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-72 overflow-y-auto flex-col border-r border-slate-200 dark:border-slate-700 bg-surface p-5 lg:sticky lg:top-0 lg:flex lg:h-screen`}
+      >
+        <div className="px-3 py-4 text-3xl font-bold tracking-tight text-brand">
+          ◉ {t("brand")}
+        </div>
+        <div className="my-5 rounded-xl bg-mist p-3">
+          <p className="mb-2 text-xs text-slate-400 dark:text-slate-400">
+            {t("workspace")}
+          </p>
+          <select
+            disabled={w.busy}
+            value={w.tenantId}
+            onChange={(e) => {
+              w.setTenantId(e.target.value);
+              setPage("overview");
+            }}
+          >
+            {w.tenants.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+          <p className="mt-2 text-xs text-brand">
+            {t("plans.free")} · {t("roles." + member.role)}
+          </p>
+        </div>
+        <nav className="space-y-1">
+          {pages.map(([key, Icon]) => (
+            <button
+              key={key}
+              onClick={() => {
+                setPage(key);
+                setMobile(false);
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
+            >
+              <Icon size={18} />
+              {t("nav." + key)}
+            </button>
+          ))}
+        </nav>
+        <div className="mt-auto pt-5">
+          {!isFirebase && (
+            <DemoSessionSwitch
+              key={
+                w.data?.employees
+                  ?.map((e) => e.uid + e.name + e.active)
+                  .join(",") || w.user.uid
+              }
+              user={w.user}
+              onError={w.setError}
+              busy={w.busy}
+            />
+          )}
+          <Preferences theme={theme} toggleTheme={toggleTheme} />
+
+          <p className="mt-3 truncate px-3 text-xs text-slate-400 dark:text-slate-400">
+            {w.user.email}
+          </p>
+          <button
+            onClick={() => repository.logout()}
+            className="mt-3 flex items-center gap-3 px-3 text-sm text-slate-500 dark:text-slate-300"
+          >
+            <LogOut size={17} />
+            {t("logout")}
+          </button>
+        </div>
+      </aside>
+      <main className="min-w-0 flex-1">
+        <header className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 bg-surface px-6 py-5 lg:px-10">
+          <div className="flex items-center gap-3">
+            <button
+              aria-label={t("menu")}
+              className="lg:hidden"
+              onClick={() => setMobile(!mobile)}
+            >
+              <Menu />
+            </button>
+            <span className="text-sm text-slate-400 dark:text-slate-400">
+              {t("workspace")} /{" "}
+              <b className="font-medium text-ink">{t("nav." + page)}</b>
+            </span>
+          </div>
+          <button
+            onClick={reload}
+            aria-label={t("refresh")}
+            className="rounded-xl border border-slate-200 dark:border-slate-700 p-2"
+          >
+            <RefreshCw size={17} />
+          </button>
+        </header>
+        <div className="mx-auto max-w-7xl p-5 lg:p-10">
+          {!isFirebase && (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
+              <span>{t("demoNotice")}</span>
+              <button
+                className="underline"
+                onClick={() => {
+                  if (confirm(t("demoResetConfirm"))) repository.reset();
+                }}
+              >
+                {t("demoReset")}
+              </button>
+            </div>
+          )}
+          <div className="mb-8 flex items-end justify-between">
+            <div>
+              <p className="mb-2 text-xs font-medium uppercase tracking-widest text-brand">
+                {w.tenant.name}
+              </p>
+              <h1 className="text-3xl font-semibold tracking-tight">
+                {t("nav." + page)}
+              </h1>
+              <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">
+                {t("subtitle." + page)}
+              </p>
+            </div>
+            <span className="hidden rounded-full border border-slate-200 dark:border-slate-700 bg-surface px-3 py-1.5 text-xs text-slate-500 dark:text-slate-300 sm:block">
+              {new Date().toLocaleDateString("pt-BR", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            </span>
+          </div>
+          {w.error && (
+            <div
+              role="alert"
+              className="mb-5 rounded-xl bg-red-50 dark:bg-red-950 p-4 text-sm text-red-700 dark:text-red-300"
+            >
+              {w.error}
+              <button className="ml-4 underline" onClick={() => w.setError("")}>
+                {t("close")}
+              </button>
+            </div>
+          )}
+          {!w.data ? (
+            <Card>{t("loading")}</Card>
+          ) : Page ? (
+            <Page {...props} />
+          ) : effectivePage === "usage" ? (
+            <Usage {...props} platform={platform} loadPlatform={loadPlatform} />
+          ) : (
+            <Contacts
+              {...props}
+              type={page === "customers" ? "customer" : "supplier"}
+            />
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,81 @@
+import { cloneElement, useId } from "react";
+import { useTranslation } from "react-i18next";
+/** Ação principal compartilhada, com bloqueio durante requisições. */
+export function Button({ children, secondary = false, ...props }) {
+  return (
+    <button
+      {...props}
+      className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${secondary ? "border border-slate-200 dark:border-slate-700 bg-surface hover:bg-slate-50 dark:hover:bg-slate-800" : "bg-[#147d64] text-white hover:bg-emerald-800"}`}
+    >
+      {children}
+    </button>
+  );
+}
+/** Campo acessível; name e validação seguem o formulário nativo. */
+export function Field({ label, children, ...props }) {
+  const controlId = useId(),
+    labelId = controlId + "-label";
+  return (
+    <div className="block space-y-1.5 text-sm font-medium">
+      <label id={labelId} htmlFor={controlId}>
+        {label}
+      </label>
+      {children ? (
+        cloneElement(children, { id: controlId, "aria-labelledby": labelId })
+      ) : (
+        <input {...props} id={controlId} aria-labelledby={labelId} />
+      )}
+    </div>
+  );
+}
+/** Cartão de conteúdo com título opcional. */
+export function Card({ title, children }) {
+  return (
+    <section className="min-w-0 rounded-2xl border border-slate-200 dark:border-slate-700 bg-surface p-5 shadow-sm">
+      {title && <h2 className="mb-4 font-semibold">{title}</h2>}
+      {children}
+    </section>
+  );
+}
+/** Estado vazio reutilizado nas tabelas. */
+export function Empty() {
+  const { t } = useTranslation();
+  return (
+    <p className="py-10 text-center text-sm text-slate-400 dark:text-slate-400">
+      {t("empty")}
+    </p>
+  );
+}
+/** Grade horizontal que preserva legibilidade em telas pequenas. */
+export function Table({ headers, children, empty }) {
+  return (
+    <div className="overflow-x-auto">
+      {empty ? (
+        <Empty />
+      ) : (
+        <table className="w-full whitespace-nowrap text-left text-sm">
+          <thead>
+            <tr>
+              {headers.map((h) => (
+                <th
+                  key={h}
+                  className="border-b px-3 py-3 text-xs font-medium text-slate-500 dark:text-slate-300"
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>{children}</tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+export function Cell({ children }) {
+  return (
+    <td className="border-b border-slate-100 dark:border-slate-700 px-3 py-4">
+      {children}
+    </td>
+  );
+}

@@ -1,0 +1,430 @@
+import { initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { setGlobalOptions } from "firebase-functions/v2";
+initializeApp();
+setGlobalOptions({
+  region: "southamerica-east1",
+  minInstances: 0,
+  maxInstances: 10,
+});
+const db = getFirestore();
+const PERMISSIONS = [
+  "products.write",
+  "sales.create",
+  "sales.approve",
+  "stock.adjust",
+  "employees.manage",
+  "finance.manage",
+];
+/** Produz erros de domínio legíveis pelo SDK callable. */
+function fail(message, code = "invalid-argument") {
+  throw new HttpsError(code, message);
+}
+/** Exige autenticação; dados de usuário nunca vêm do payload. */
+function uidOf(req) {
+  if (!req.auth) fail("Entre na sua conta.", "unauthenticated");
+  return req.auth.uid;
+}
+/** Valida e limita texto, evitando documentos arbitrários enviados pelo cliente. */
+function text(value, max = 120, required = true) {
+  if (
+    typeof value !== "string" ||
+    value.length > max ||
+    (required && !value.trim())
+  )
+    fail("Texto inválido.");
+  return value.trim();
+}
+/** Valida identificador de documento e impede travessia de caminhos. */
+function identifier(value) {
+  if (
+    typeof value !== "string" ||
+    !value ||
+    value.length > 128 ||
+    value.includes("/")
+  )
+    fail("Identificador inválido.");
+  return value;
+}
+/** Exige inteiro seguro dentro dos limites de negócio. */
+function integer(value, min = 0, max = 1e12) {
+  if (!Number.isSafeInteger(value) || value < min || value > max)
+    fail("Número inválido.");
+  return value;
+}
+/** Restringe valores enumerados no servidor. */
+function one(value, values) {
+  if (!values.includes(value)) fail("Opção inválida.");
+  return value;
+}
+/** Checa a capacidade atual, relida dentro da transação. */
+function allowed(member, permission) {
+  return (
+    member?.active !== false &&
+    (member?.role === "owner" || member?.permissions?.includes(permission))
+  );
+}
+/** Calcula a conversão usando o fator persistido no servidor. */
+function quantity(payload, product) {
+  const q = integer(payload.quantity, 1, 1000000);
+  one(payload.pack, ["unit", "package"]);
+  return integer(
+    q * (payload.pack === "package" ? product.packSize : 1),
+    1,
+    1e12,
+  );
+}
+/** Lista empresas somente pelo índice do usuário; cadastro de funcionário atualiza esse índice. */
+export const memberships = onCall(async (req) => {
+  const uid = uidOf(req);
+  const refs = await db.collection(`users/${uid}/tenants`).limit(100).get();
+  const rows = await Promise.all(
+    refs.docs.map(async (ref) => {
+      const [tenant, member] = await Promise.all([
+        db.doc(`tenants/${ref.id}`).get(),
+        db.doc(`tenants/${ref.id}/members/${uid}`).get(),
+      ]);
+      return tenant.exists && member.exists && member.data().active !== false
+        ? {
+            id: ref.id,
+            name: tenant.data().name,
+            plan: tenant.data().plan,
+            member: member.data(),
+          }
+        : null;
+    }),
+  );
+  return rows.filter(Boolean);
+});
+/** Comando de aplicação: valida escopo, permissão e efetiva todas as escritas atomicamente. */
+export const command = onCall(async (req) => {
+  const uid = uidOf(req),
+    { action, payload: p = {} } = req.data || {};
+  if (action === "onboard") {
+    const name = text(p.name),
+      tenant = db.collection("tenants").doc();
+    await db.runTransaction(async (tx) => {
+      const profile = db.doc(`users/${uid}`),
+        snapshot = await tx.get(profile);
+      const count = snapshot.data()?.ownedCount || 0;
+      if (count >= 5)
+        fail(
+          "Limite inicial de cinco estabelecimentos por conta.",
+          "resource-exhausted",
+        );
+      tx.set(profile, { ownedCount: count + 1 }, { merge: true });
+      tx.create(tenant, {
+        name,
+        plan: "free",
+        ownerUid: uid,
+        sector: "distributor",
+        currency: "BRL",
+        locale: "pt-BR",
+        salePolicy: "automatic",
+        location: "",
+        website: "",
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      tx.create(tenant.collection("members").doc(uid), {
+        uid,
+        role: "owner",
+        permissions: PERMISSIONS,
+        active: true,
+        name: req.auth.token.name || "Administrador",
+      });
+      tx.create(db.doc(`users/${uid}/tenants/${tenant.id}`), { name });
+      tx.create(tenant.collection("metrics").doc("usage"), {
+        commands: 1,
+        writes: 4,
+      });
+    });
+    return tenant.id;
+  }
+  const tid = identifier(req.data.tenantId),
+    tenant = db.doc(`tenants/${tid}`);
+  // E-mail resolve identidade pelo Admin SDK; não cria senha nem expõe credenciais.
+  let employeeUid;
+  if (action === "employee") {
+    const access = await tenant.collection("members").doc(uid).get();
+    if (!allowed(access.data(), "employees.manage"))
+      fail("Sem permissão.", "permission-denied");
+    try {
+      employeeUid = (await getAuth().getUserByEmail(text(p.email, 254))).uid;
+    } catch {
+      fail("O funcionário precisa criar a conta com esse e-mail primeiro.");
+    }
+  }
+  return db.runTransaction(async (tx) => {
+    const [ts, ms] = await Promise.all([
+      tx.get(tenant),
+      tx.get(tenant.collection("members").doc(uid)),
+    ]);
+    const settings = ts.data(),
+      member = ms.data();
+    if (!settings || !member || member.active === false)
+      fail("Sem acesso ao estabelecimento.", "permission-denied");
+    let writes = 0;
+    /** Conta escritas de negócio; o documento de métricas fica fora do próprio contador. */
+    const set = (ref, data, merge = false) => {
+      if (merge) tx.set(ref, data, { merge: true });
+      else tx.set(ref, data);
+      writes++;
+    };
+    /** Documento de coleção dentro do estabelecimento já validado. */
+    const ref = (col, id) =>
+      id ? tenant.collection(col).doc(id) : tenant.collection(col).doc();
+    const need = (permission) => {
+      if (!allowed(member, permission))
+        fail("Sem permissão para esta operação.", "permission-denied");
+    };
+    const stamp = () => FieldValue.serverTimestamp();
+    const now = new Date().toISOString();
+    if (action === "product") {
+      need("products.write");
+      const r = ref("products", p.id ? identifier(p.id) : undefined);
+      const old = await tx.get(r);
+      set(r, {
+        name: text(p.name),
+        sku: text(p.sku || "", 50, false),
+        unit: text(p.unit, 20),
+        packName: text(p.packName, 30),
+        packSize: integer(p.packSize, 1, 100000),
+        price: integer(p.price, 0, 1e11),
+        cost: integer(p.cost, 0, 1e11),
+        stock: old.data()?.stock || 0,
+        createdAt: old.data()?.createdAt || stamp(),
+        updatedAt: stamp(),
+      });
+    } else if (action === "movement") {
+      need("stock.adjust");
+      const r = ref("products", identifier(p.productId)),
+        snap = await tx.get(r);
+      if (!snap.exists) fail("Produto não encontrado.");
+      const product = snap.data(),
+        delta = quantity(p, product);
+      set(r, { stock: integer(product.stock + delta) }, true);
+      set(ref("movements"), {
+        productId: r.id,
+        product: product.name,
+        delta,
+        reason: text(p.reason, 200),
+        date: now,
+        actorUid: uid,
+        createdAt: stamp(),
+      });
+    } else if (action === "sale") {
+      need("sales.create");
+      const saleRef = ref("sales", identifier(p.requestId)),
+        existing = await tx.get(saleRef);
+      if (existing.exists) return { id: saleRef.id, replayed: true };
+      const pr = ref("products", identifier(p.productId)),
+        ps = await tx.get(pr);
+      if (!ps.exists) fail("Produto não encontrado.");
+      const product = ps.data(),
+        amount = quantity(p, product);
+      if (product.stock < amount)
+        fail("Estoque insuficiente.", "failed-precondition");
+      const payment = one(p.payment, ["cash", "credit"]);
+      const customerId = p.customerId ? identifier(p.customerId) : "";
+      if (payment === "credit" && !customerId)
+        fail("Selecione um cliente para venda a receber.");
+      if (customerId) {
+        const customer = await tx.get(ref("customers", customerId));
+        if (!customer.exists) fail("Cliente não encontrado.");
+      }
+      const total = integer(amount * product.price),
+        pending =
+          settings.salePolicy === "approval" &&
+          !allowed(member, "sales.approve");
+      const sale = {
+        productId: pr.id,
+        product: product.name,
+        quantity: amount,
+        total,
+        status: pending ? "pending" : "completed",
+        date: now,
+        customerId,
+        payment,
+        actorUid: uid,
+        createdAt: stamp(),
+        pack: p.pack,
+        packSize: product.packSize,
+      };
+      set(saleRef, sale);
+      if (!pending) {
+        set(pr, { stock: product.stock - amount }, true);
+        set(ref("movements"), {
+          productId: pr.id,
+          product: product.name,
+          delta: -amount,
+          reason: "Venda",
+          saleId: saleRef.id,
+          date: now,
+          actorUid: uid,
+          createdAt: stamp(),
+        });
+        set(ref("entries", saleRef.id), {
+          description: "Venda " + product.name,
+          amount: total,
+          kind: "income",
+          category: "sale",
+          status: payment === "cash" ? "paid" : "planned",
+          due: now.slice(0, 10),
+          customerId,
+          saleId: saleRef.id,
+          createdAt: stamp(),
+        });
+      }
+    } else if (action === "approve") {
+      need("sales.approve");
+      const sr = ref("sales", identifier(p.id)),
+        ss = await tx.get(sr);
+      if (!ss.exists) fail("Venda não encontrada.");
+      const sale = ss.data();
+      if (sale.status !== "pending")
+        fail("Venda já processada.", "failed-precondition");
+      const pr = ref("products", sale.productId),
+        ps = await tx.get(pr);
+      if (!ps.exists || ps.data().stock < sale.quantity)
+        fail("Estoque insuficiente.", "failed-precondition");
+      set(
+        sr,
+        { status: "completed", approvedBy: uid, approvedAt: stamp() },
+        true,
+      );
+      set(pr, { stock: ps.data().stock - sale.quantity }, true);
+      set(ref("movements"), {
+        productId: pr.id,
+        product: sale.product,
+        delta: -sale.quantity,
+        reason: "Venda aprovada",
+        saleId: sr.id,
+        date: now,
+        actorUid: uid,
+        createdAt: stamp(),
+      });
+      set(ref("entries", sr.id), {
+        description: "Venda " + sale.product,
+        amount: sale.total,
+        kind: "income",
+        category: "sale",
+        status: sale.payment === "cash" ? "paid" : "planned",
+        due: sale.date.slice(0, 10),
+        customerId: sale.customerId,
+        saleId: sr.id,
+        createdAt: stamp(),
+      });
+    } else if (action === "employee") {
+      need("employees.manage");
+      if (employeeUid === settings.ownerUid)
+        fail("O proprietário não pode ser alterado aqui.");
+      const permissions = p.permissions;
+      if (
+        !Array.isArray(permissions) ||
+        permissions.some((x) => !PERMISSIONS.includes(x))
+      )
+        fail("Permissões inválidas.");
+      const employee = {
+        uid: employeeUid,
+        email: text(p.email, 254),
+        name: text(p.name),
+        role: one(p.role, ["manager", "seller"]),
+        permissions: [...new Set(permissions)],
+        active: p.active === true,
+        salary: integer(p.salary, 0, 1e11),
+        notes: text(p.notes || "", 1000, false),
+        createdAt: stamp(),
+      };
+      set(ref("employees", employeeUid), employee);
+      const { salary, notes, ...access } = employee;
+      set(ref("members", employeeUid), access);
+      set(db.doc(`users/${employeeUid}/tenants/${tid}`), {
+        name: settings.name,
+      });
+    } else if (action === "customer" || action === "supplier") {
+      need("sales.create");
+      set(ref(action === "customer" ? "customers" : "suppliers"), {
+        name: text(p.name),
+        email: text(p.email || "", 254, false),
+        phone: text(p.phone || "", 50, false),
+        createdAt: stamp(),
+      });
+    } else if (action === "entry") {
+      need("finance.manage");
+      const due = text(p.due, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || isNaN(Date.parse(due)))
+        fail("Data inválida.");
+      set(ref("entries"), {
+        description: text(p.description, 200),
+        amount: integer(p.amount, 1, 1e11),
+        due,
+        kind: one(p.kind, ["income", "expense"]),
+        category: one(p.category, ["fixed", "variable"]),
+        status: one(p.status, ["paid", "planned"]),
+        createdAt: stamp(),
+      });
+    } else if (action === "settle") {
+      need("finance.manage");
+      const er = ref("entries", identifier(p.id)),
+        es = await tx.get(er);
+      if (!es.exists) fail("Lançamento não encontrado.");
+      if (es.data().status === "paid") return { alreadyPaid: true };
+      set(er, { status: "paid", paidAt: stamp(), paidBy: uid }, true);
+    } else if (action === "settings") {
+      if (member.role !== "owner")
+        fail(
+          "Apenas o proprietário pode configurar a loja.",
+          "permission-denied",
+        );
+      const currency = one(p.currency, ["BRL", "USD", "EUR"]);
+      if (currency !== settings.currency) {
+        const q = await tx.get(tenant.collection("entries").limit(1));
+        const products = await tx.get(tenant.collection("products").limit(1));
+        if (!q.empty || !products.empty)
+          fail(
+            "Moeda bloqueada após o primeiro produto ou lançamento financeiro.",
+          );
+      }
+      set(
+        tenant,
+        {
+          name: text(p.name),
+          sector: one(p.sector, ["distributor", "snack", "other"]),
+          currency,
+          location: text(p.location || "", 300, false),
+          website: text(p.website || "", 300, false),
+          salePolicy: one(p.salePolicy, ["automatic", "approval"]),
+        },
+        true,
+      );
+    } else fail("Comando desconhecido.");
+    set(ref("audit"), { action, actorUid: uid, date: now, createdAt: stamp() });
+    tx.set(
+      ref("metrics", "usage"),
+      {
+        commands: FieldValue.increment(1),
+        writes: FieldValue.increment(writes),
+        updatedAt: stamp(),
+      },
+      { merge: true },
+    );
+    return { ok: true };
+  });
+});
+/** Visão global privada: exige claim definida pelo operador com Admin SDK. */
+export const platformUsage = onCall(async (req) => {
+  uidOf(req);
+  if (req.auth.token.platformAdmin !== true)
+    fail("Acesso exclusivo do operador da plataforma.", "permission-denied");
+  const tenants = await db.collection("tenants").limit(100).get();
+  return Promise.all(
+    tenants.docs.map(async (t) => ({
+      id: t.id,
+      name: t.data().name,
+      plan: t.data().plan,
+      ...(await t.ref.collection("metrics").doc("usage").get()).data(),
+    })),
+  );
+});

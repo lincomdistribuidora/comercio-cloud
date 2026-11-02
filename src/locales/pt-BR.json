@@ -1,0 +1,216 @@
+{
+  "brand": "Órbita",
+  "empty": "Nenhum registro por aqui. Comece pelo cadastro.",
+  "loading": "Carregando…",
+  "email": "E-mail",
+  "password": "Senha",
+  "save": "Salvar",
+  "cancel": "Cancelar",
+  "edit": "Editar",
+  "name": "Nome",
+  "product": "Produto",
+  "quantity": "Quantidade",
+  "total": "Valor",
+  "statusLabel": "Situação",
+  "actions": "Ações",
+  "date": "Data",
+  "reason": "Motivo / referência",
+  "select": "Selecione",
+  "packaging": "Forma de movimentação",
+  "customer": "Cliente",
+  "description": "Descrição",
+  "denied": "Você não tem permissão para acessar esta área.",
+  "logout": "Sair",
+  "workspace": "Estabelecimento",
+  "refresh": "Atualizar dados",
+  "menu": "Abrir menu",
+  "close": "Fechar",
+  "demoNotice": "Demonstração local • Dados salvos somente neste navegador. Nenhuma conta real é criada.",
+  "demoReset": "Limpar demonstração",
+  "demoResetConfirm": "Apagar todos os dados da demonstração deste navegador?",
+  "auth": {
+    "eyebrow": "GESTÃO QUE ACOMPANHA SEU NEGÓCIO",
+    "headline": "Sua operação inteira. No mesmo lugar.",
+    "description": "Organize produtos, equipe e vendas. Dê clareza aos números e espaço ao próximo passo do seu negócio.",
+    "footer": "Distribuidoras · Lanchonetes · Comércio",
+    "welcome": "Bem-vindo à Órbita",
+    "register": "Crie sua conta",
+    "login": "Entre no seu negócio",
+    "continue": "Continuar",
+    "haveAccount": "Já tenho conta",
+    "createAccount": "Criar conta",
+    "forgot": "Esqueci minha senha",
+    "emailFirst": "Informe seu e-mail primeiro.",
+    "resetSent": "Solicitação enviada. Verifique seu e-mail."
+  },
+  "nav": {
+    "overview": "Visão geral",
+    "products": "Produtos",
+    "stock": "Estoque",
+    "sales": "Vendas",
+    "customers": "Clientes",
+    "suppliers": "Fornecedores",
+    "team": "Equipe e acessos",
+    "finance": "Financeiro",
+    "usage": "Uso da plataforma",
+    "settings": "Configurações"
+  },
+  "subtitle": {
+    "overview": "Um olhar sobre a sua operação.",
+    "products": "Seu catálogo, organizado desde a primeira unidade.",
+    "stock": "Cada entrada e saída com um rastro.",
+    "sales": "Venda com agilidade, mantenha o controle.",
+    "customers": "Quem compra de você.",
+    "suppliers": "Seus parceiros de abastecimento.",
+    "team": "As pessoas certas, com os acessos certos.",
+    "finance": "Entradas, saídas e próximos compromissos.",
+    "usage": "Entenda os indicadores instrumentados.",
+    "settings": "Seu negócio, suas regras."
+  },
+  "overview": {
+    "revenue": "Vendas concluídas",
+    "products": "Produtos cadastrados",
+    "pending": "Aguardando aprovação",
+    "window": "Base: até 100 registros recentes por coleção",
+    "activity": "Últimas vendas",
+    "start": "Comece por aqui",
+    "step": {
+      "products": "Cadastre seus produtos e embalagens.",
+      "stock": "Registre a primeira entrada no estoque.",
+      "team": "Defina os acessos da equipe.",
+      "sales": "Faça sua primeira venda."
+    },
+    "free": "Você está no Free. Todos os módulos desta versão estão disponíveis."
+  },
+  "products": {
+    "new": "Novo produto",
+    "edit": "Editar produto",
+    "sku": "Código / SKU",
+    "unit": "Unidade-base",
+    "pack": "Nome da embalagem",
+    "factor": "Unidades por embalagem",
+    "price": "Preço por unidade-base",
+    "cost": "Custo por unidade-base",
+    "hint": "Exemplo: 3 fardos × 12 latas = 36 unidades. Alterar o fator não modifica movimentos antigos. Estoque inicial entra na aba Estoque."
+  },
+  "stockPage": {
+    "entry": "Entrada de mercadoria",
+    "conversion": "Serão adicionadas {{quantity}} {{unit}} ao estoque.",
+    "confirm": "Confirmar entrada",
+    "history": "Histórico de movimentações"
+  },
+  "sales": {
+    "new": "Lançar venda",
+    "walkIn": "Consumidor não identificado",
+    "payment": "Recebimento",
+    "cash": "Recebido agora",
+    "credit": "A receber (exige cliente)",
+    "confirm": "Registrar venda",
+    "approve": "Aprovar e baixar",
+    "policy": {
+      "automatic": "Baixa automática ao concluir a venda.",
+      "approval": "Vendedor solicita aprovação; quem possui permissão de aprovação conclui e baixa. Estoque não é reservado enquanto aguarda."
+    }
+  },
+  "status": {
+    "pending": "Aguardando aprovação",
+    "completed": "Concluída",
+    "planned": "Previsto",
+    "paid": "Liquidado"
+  },
+  "team": {
+    "new": "Adicionar funcionário",
+    "edit": "Editar funcionário",
+    "salary": "Salário de referência",
+    "role": "Perfil inicial",
+    "notes": "Pendências / observações",
+    "active": "Ativo",
+    "inactive": "Inativo",
+    "hint": "No Firebase, a pessoa precisa criar sua conta antes de ser vinculada pelo e-mail. O salário é administrativo: não gera folha nem despesa automaticamente. Quem gerencia funcionários pode conceder as capacidades listadas; conceda essa permissão com cuidado.",
+    "demoHint": "Demonstração: após salvar o funcionário, escolha o nome dele em “Testar acesso como” no sidebar. As permissões e a política de baixa serão aplicadas à sessão de teste. Não é criada uma conta Firebase nem uma senha."
+  },
+  "roles": {
+    "owner": "Proprietário",
+    "manager": "Gerente",
+    "seller": "Vendedor"
+  },
+  "permissions": {
+    "products.write": "Cadastrar e alterar preços",
+    "sales.create": "Lançar vendas e contatos",
+    "sales.approve": "Autorizar vendas e baixa",
+    "stock.adjust": "Registrar entrada de estoque",
+    "employees.manage": "Gerenciar equipe e permissões",
+    "finance.manage": "Gerenciar financeiro"
+  },
+  "contacts": {
+    "newCustomer": "Novo cliente",
+    "newSupplier": "Novo fornecedor",
+    "phone": "Telefone"
+  },
+  "finance": {
+    "new": "Novo lançamento",
+    "due": "Vencimento",
+    "kind": "Tipo",
+    "expense": "Saída",
+    "income": "Entrada",
+    "category": "Classificação",
+    "fixed": "Custo fixo",
+    "variable": "Custo variável",
+    "summary": "Resumo do mês selecionado",
+    "realized": "Saldo realizado no período",
+    "projected": "Saldo projetado no período",
+    "hint": "Projeção simples dos lançamentos carregados, com saldo inicial zero. Não inclui recorrências automáticas, salários, feriados ou sazonalidade. A receber usa a data da venda como vencimento inicial.",
+    "entries": "Lançamentos",
+    "settle": "Liquidar"
+  },
+  "settings": {
+    "title": "Informações e regras",
+    "name": "Nome do estabelecimento",
+    "sector": "Segmento",
+    "distributor": "Distribuidora",
+    "snack": "Lanchonete",
+    "other": "Outro comércio",
+    "location": "Localização",
+    "website": "Website",
+    "policy": "Baixa de estoque nas vendas",
+    "automatic": "Automática para quem pode vender",
+    "approval": "Exigir capacidade de aprovação",
+    "currency": "Moeda de exibição",
+    "currencyHint": "A moeda altera somente a exibição e novos registros; não faz conversão cambial. Configure antes de lançar valores."
+  },
+  "plans": {
+    "free": "Free",
+    "basic": "Premium Básico",
+    "premium": "Premium",
+    "current": "Plano atual • módulos desta versão liberados",
+    "future": "Em preparação • sem cobrança e sem contratação nesta versão"
+  },
+  "usage": {
+    "title": "Uso instrumentado do estabelecimento",
+    "disclaimer": "Contadores cumulativos de comandos e escritas de negócio instrumentadas no backend. Não representam o consumo completo nem a fatura do Firebase: não incluem leituras diretas, Auth, rede, armazenamento, logs, retries e overhead de métricas.",
+    "commands": "Comandos instrumentados",
+    "writes": "Escritas de negócio",
+    "rate": "Custo assumido por escrita (R$)",
+    "estimate": "Estimativa parcial de escritas",
+    "platform": "Visão do operador da plataforma",
+    "adminHint": "Firebase: apenas contas com custom claim platformAdmin. Demonstração: somente o estabelecimento atual. Até 100 empresas.",
+    "load": "Carregar visão da plataforma"
+  },
+  "onboard": {
+    "title": "Vamos cadastrar seu estabelecimento",
+    "description": "Sua empresa começa no plano Free. Se você é funcionário, aguarde o administrador vincular seu e-mail e entre novamente.",
+    "create": "Criar estabelecimento gratuito"
+  },
+  "appearance": {
+    "light": "Ativar modo claro",
+    "dark": "Ativar modo escuro",
+    "language": "Português (Brasil) · pt-BR"
+  },
+  "demoSession": {
+    "label": "Testar acesso como",
+    "hint": "Simulação local de sessão. Sem autenticação Firebase.",
+    "loginTitle": "Entrar na demonstração",
+    "loginHint": "Cadastre funcionários com o administrador e escolha aqui quem deseja testar. Nenhuma senha é necessária ou armazenada."
+  },
+  "closeMenu": "Fechar menu"
+}

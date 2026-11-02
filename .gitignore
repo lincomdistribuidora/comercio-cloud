@@ -1,0 +1,27 @@
+# Dependências
+node_modules/
+
+# Build e cobertura
+dist/
+coverage/
+
+# Configurações locais
+.env
+.env.*
+!.env.example
+
+# Firebase local e logs
+.firebase/
+*-debug.log
+*.log
+
+# Credenciais administrativas
+*serviceAccount*.json
+*service-account*.json
+firebase-adminsdk-*.json
+*.pem
+*.key
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
