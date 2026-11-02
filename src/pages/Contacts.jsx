@@ -1,3 +1,4 @@
+import { usePanelBack } from "../application/usePanelBack";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell } from "../components/ui";
@@ -16,6 +17,14 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale }) {
       .join(" ")
       .toLocaleLowerCase()
       .includes(search.toLocaleLowerCase()),
+  );
+  usePanelBack(
+    () => {
+      if (creating) setCreating(false);
+      else setSelected("");
+    },
+    creating || !!selected,
+    10,
   );
   if (type === "customer" && selected)
     return (

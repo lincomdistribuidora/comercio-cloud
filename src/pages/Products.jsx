@@ -1,3 +1,4 @@
+import { usePanelBack } from "../application/usePanelBack";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
@@ -30,6 +31,7 @@ export function Products({ data: d, member, run, busy }) {
       setEdit(null);
     }
   }
+  usePanelBack(() => setEdit(null), !!edit, 10);
   return (
     <div className="space-y-6">
       {allowed && (

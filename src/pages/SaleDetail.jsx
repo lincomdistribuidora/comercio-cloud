@@ -1,3 +1,4 @@
+import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, Button, Field, Table, Cell } from "../components/ui";
@@ -32,6 +33,17 @@ export function SaleDetail({
   }, [saleId, action, staged]);
   const sale = data.sales.find((s) => s.id === saleId),
     p = data.products.find((p) => p.id === productId);
+  usePanelBack(
+    () => {
+      if (staged) {
+        if (action === "approve") choose(null);
+        else setStaged(null);
+      } else if (action) choose(null);
+      else onClose();
+    },
+    true,
+    40,
+  );
   if (!sale)
     return (
       <Card>

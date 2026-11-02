@@ -1,3 +1,4 @@
+import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell } from "../components/ui";
@@ -61,6 +62,15 @@ export function CustomerAccount({
       submitting.current = false;
     }
   }
+  usePanelBack(
+    () => {
+      if (staged) setStaged(null);
+      else if (action) choose(null);
+      else setSelected("");
+    },
+    !!(selected || action),
+    30,
+  );
   if (selected)
     return (
       <SaleDetail

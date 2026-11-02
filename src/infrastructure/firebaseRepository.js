@@ -31,11 +31,17 @@ export const firebaseRepository = {
         const token = await getIdTokenResult(user);
         cb({
           uid: user.uid,
+          name: user.displayName || "",
           email: user.email,
           platformAdmin: token.claims.platformAdmin === true,
         });
       } catch {
-        cb({ uid: user.uid, email: user.email, platformAdmin: false });
+        cb({
+          uid: user.uid,
+          name: user.displayName || "",
+          email: user.email,
+          platformAdmin: false,
+        });
       }
     });
   },

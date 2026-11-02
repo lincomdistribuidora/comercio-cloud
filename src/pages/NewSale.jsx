@@ -1,3 +1,4 @@
+import { usePanelBack } from "../application/usePanelBack";
 import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell } from "../components/ui";
@@ -156,6 +157,15 @@ export function NewSale({
       submitting.current = false;
     }
   }
+  usePanelBack(
+    () => {
+      if (discard) setDiscard(false);
+      else if (step > 0) go(step - 1);
+      else onBack();
+    },
+    true,
+    20,
+  );
   if (!can(member, "sales.create")) return <Card>{t("denied")}</Card>;
   if (discard)
     return (

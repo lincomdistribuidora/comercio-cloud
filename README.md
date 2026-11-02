@@ -177,3 +177,9 @@ A interface comercial mostra uma tarefa por vez:
 5. **Clientes**: lista, cadastro e conta em modos separados. Compras realizadas e Movimentações de débito e crédito ficam em abas. Recebimento e ajuste de saldo também têm conferência; ajuste fica em Outras opções da conta.
 
 O rascunho usa os preços atuais do catálogo na conferência. O backend/adaptador local continua validando estoque, preços e permissões na gravação. Não houve alteração nos dados existentes.
+
+### Cabeçalho e retorno
+
+O cabeçalho permanece visível ao rolar a página, com **Voltar**, identidade da sessão e atualização. O retorno usa a tarefa mais específica: conferência → formulário → detalhe → lista/conta; na criação de venda, volta uma etapa e mantém o rascunho. Nas listas, volta ao módulo anterior; na visão geral inicial fica desabilitado. Trocar usuário ou estabelecimento limpa esse histórico. O botão não depende do histórico externo do navegador.
+
+A saudação usa o primeiro nome da sessão (ou perfil do membro/identificador disponível) e o horário local do navegador: Bom dia entre 05h e 11h59, Boa tarde entre 12h e 17h59, Boa noite entre 18h e 04h59. Atualiza a cada minuto e ao retornar à aba. O identificador da conta fica abaixo do nome, ao lado de atualizar. Textos preparados na tradução pt-BR.

@@ -1,3 +1,4 @@
+import { usePanelBack } from "../application/usePanelBack";
 import { LOGIN_METHODS } from "../domain/access.js";
 import { isFirebase } from "../infrastructure/firebase";
 import { useState } from "react";
@@ -17,7 +18,6 @@ export function Team({ data: d, member, run, busy }) {
   const [edit, setEdit] = useState(null),
     [role, setRole] = useState("seller"),
     [permissions, setPermissions] = useState(rolePermissions("seller"));
-  if (!can(member, "employees.manage")) return <Card>{t("denied")}</Card>;
   async function submit(e) {
     e.preventDefault();
     const f = form(e);
@@ -35,6 +35,16 @@ export function Team({ data: d, member, run, busy }) {
       setPermissions(rolePermissions("seller"));
     }
   }
+  usePanelBack(
+    () => {
+      setEdit(null);
+      setRole("seller");
+      setPermissions(rolePermissions("seller"));
+    },
+    !!edit,
+    10,
+  );
+  if (!can(member, "employees.manage")) return <Card>{t("denied")}</Card>;
   return (
     <div className="space-y-6">
       <Card title={t(edit ? "team.edit" : "team.new")}>

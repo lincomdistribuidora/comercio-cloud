@@ -1,3 +1,5 @@
+import { PanelBackContext, useBackRegistry } from "./application/usePanelBack";
+import { SessionGreeting } from "./components/SessionGreeting";
 import { PublicSite } from "./pages/PublicSite";
 import { Businesses } from "./pages/Businesses";
 import { Platform } from "./pages/Platform";
@@ -25,6 +27,7 @@ import {
   ShieldCheck,
   FolderOpen,
   Building2,
+  ArrowLeft,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
@@ -48,9 +51,12 @@ export default function App() {
   const w = useWorkspace();
   const { theme, toggleTheme } = useTheme();
   const { t } = useTranslation();
+  const backRegistry = useBackRegistry();
+  const [pageHistory, setPageHistory] = useState([]);
   const [saleContext, setSaleContext] = useState(null);
   useEffect(() => {
     setSaleContext(null);
+    setPageHistory([]);
   }, [w.user?.uid, w.tenantId]);
   const [page, setPage] = useState("overview"),
     [mobile, setMobile] = useState(false),
@@ -60,6 +66,21 @@ export default function App() {
     setPlatform(null);
     if (w.user) window.location.hash = "/app";
   }, [w.user?.uid]);
+  function navigate(next) {
+    if (next !== page) setPageHistory((history) => [...history, page]);
+    setPage(next);
+    setMobile(false);
+  }
+  function goBack() {
+    if (backRegistry.back) backRegistry.back();
+    else {
+      const previous = pageHistory.at(-1) || "overview";
+      setPageHistory((history) => history.slice(0, -1));
+      setSaleContext(null);
+      setPage(previous);
+    }
+    window.scrollTo({ top: 0 });
+  }
   if (w.user === undefined)
     return (
       <main className="grid min-h-screen place-items-center">
@@ -133,7 +154,7 @@ export default function App() {
     saleContext,
     onNewSale: (customerId) => {
       setSaleContext({ customerId, token: crypto.randomUUID() });
-      setPage("sales");
+      navigate("sales");
       setMobile(false);
       window.scrollTo({ top: 0 });
     },
@@ -163,194 +184,223 @@ export default function App() {
   const effectivePage = pages.some(([key]) => key === page) ? page : "overview";
   const Page = components[effectivePage];
   return (
-    <div className="min-h-screen lg:flex">
-      {mobile && (
-        <button
-          type="button"
-          aria-label={t("closeMenu")}
-          className="fixed inset-y-0 left-72 right-0 z-20 bg-black/40 lg:hidden"
-          onClick={() => setMobile(false)}
-        />
-      )}
-      <aside
-        className={`${mobile ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-72 overflow-y-auto flex-col border-r border-slate-200 dark:border-slate-700 bg-surface p-5 lg:sticky lg:top-0 lg:flex lg:h-screen`}
-      >
-        <div className="px-3 py-4 text-3xl font-bold tracking-tight text-brand">
-          ◉ {t("brand")}
-        </div>
-        <div className="my-5 rounded-xl bg-mist p-3">
-          <p className="mb-2 text-xs text-slate-400 dark:text-slate-400">
-            {t("workspace")}
-          </p>
-          <select
-            aria-label={t("workspace")}
-            disabled={w.busy}
-            value={w.tenantId}
-            onChange={(e) => {
-              w.setTenantId(e.target.value);
-              setPage("overview");
-            }}
-          >
-            {w.tenants.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-          <p className="mt-2 text-xs text-brand">
-            {t("plans.free")} · {t("roles." + member.role)}
-          </p>
-        </div>
-        <nav className="space-y-1">
-          {pages.map(([key, Icon]) => (
-            <button
-              key={key}
-              onClick={() => {
-                setSaleContext(null);
-                setPage(key);
-                setMobile(false);
+    <PanelBackContext.Provider value={backRegistry.register}>
+      <div className="min-h-screen lg:flex">
+        {mobile && (
+          <button
+            type="button"
+            aria-label={t("closeMenu")}
+            className="fixed inset-y-0 left-72 right-0 z-20 bg-black/40 lg:hidden"
+            onClick={() => setMobile(false)}
+          />
+        )}
+        <aside
+          className={`${mobile ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-72 overflow-y-auto flex-col border-r border-slate-200 dark:border-slate-700 bg-surface p-5 lg:sticky lg:top-0 lg:flex lg:h-screen`}
+        >
+          <div className="px-3 py-4 text-3xl font-bold tracking-tight text-brand">
+            ◉ {t("brand")}
+          </div>
+          <div className="my-5 rounded-xl bg-mist p-3">
+            <p className="mb-2 text-xs text-slate-400 dark:text-slate-400">
+              {t("workspace")}
+            </p>
+            <select
+              aria-label={t("workspace")}
+              disabled={w.busy}
+              value={w.tenantId}
+              onChange={(e) => {
+                w.setTenantId(e.target.value);
+                setPage("overview");
               }}
-              className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
             >
-              <Icon size={18} />
-              {t("nav." + key)}
+              {w.tenants.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+            <p className="mt-2 text-xs text-brand">
+              {t("plans.free")} · {t("roles." + member.role)}
+            </p>
+          </div>
+          <nav className="space-y-1">
+            {pages.map(([key, Icon]) => (
+              <button
+                key={key}
+                onClick={() => {
+                  setSaleContext(null);
+                  navigate(key);
+                  setMobile(false);
+                }}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
+              >
+                <Icon size={18} />
+                {t("nav." + key)}
+              </button>
+            ))}
+          </nav>
+          <div className="mt-auto pt-5">
+            {!isFirebase &&
+              import.meta.env.VITE_ENABLE_DEMO_SWITCHER === "true" && (
+                <DemoSessionSwitch
+                  key={
+                    w.data?.employees
+                      ?.map((e) => e.uid + e.name + e.active)
+                      .join(",") || w.user.uid
+                  }
+                  user={w.user}
+                  onError={w.setError}
+                  busy={w.busy}
+                />
+              )}
+            <Preferences theme={theme} toggleTheme={toggleTheme} />
+
+            <p className="mt-3 truncate px-3 text-xs text-slate-400 dark:text-slate-400">
+              {w.user.email || w.user.username || w.user.phone}
+            </p>
+            <button
+              onClick={() => repository.logout()}
+              className="mt-3 flex items-center gap-3 px-3 text-sm text-slate-500 dark:text-slate-300"
+            >
+              <LogOut size={17} />
+              {t("logout")}
             </button>
-          ))}
-        </nav>
-        <div className="mt-auto pt-5">
-          {!isFirebase &&
-            import.meta.env.VITE_ENABLE_DEMO_SWITCHER === "true" && (
-              <DemoSessionSwitch
-                key={
-                  w.data?.employees
-                    ?.map((e) => e.uid + e.name + e.active)
-                    .join(",") || w.user.uid
+          </div>
+        </aside>
+        <main className="min-w-0 flex-1">
+          <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700 bg-surface px-6 py-5 lg:px-10">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
+              <button
+                type="button"
+                aria-label={t("header.backLabel")}
+                onClick={goBack}
+                disabled={
+                  w.busy ||
+                  (!backRegistry.back &&
+                    !pageHistory.length &&
+                    page === "overview")
                 }
-                user={w.user}
-                onError={w.setError}
-                busy={w.busy}
+                className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700"
+              >
+                <ArrowLeft size={17} />
+                <span>{t("header.back")}</span>
+              </button>
+              <button
+                aria-label={t("menu")}
+                className="lg:hidden"
+                onClick={() => setMobile(!mobile)}
+              >
+                <Menu />
+              </button>
+              <span className="text-sm text-slate-400 dark:text-slate-400">
+                {t("workspace")} /{" "}
+                <b className="font-medium text-ink">{t("nav." + page)}</b>
+              </span>
+            </div>
+            <div className="ml-auto flex min-w-0 max-w-full items-center gap-3">
+              <SessionGreeting user={w.user} member={member} />
+              <button
+                type="button"
+                disabled={w.busy}
+                onClick={reload}
+                aria-label={t("refresh")}
+                className="shrink-0 rounded-xl border border-slate-200 p-2 dark:border-slate-700"
+              >
+                <RefreshCw size={17} />
+              </button>
+            </div>
+          </header>
+          <div className="mx-auto max-w-7xl p-5 lg:p-10">
+            {!isFirebase && (
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
+                <span>{t("demoNotice")}</span>
+                <button
+                  className="underline"
+                  onClick={() => {
+                    if (confirm(t("demoResetConfirm"))) repository.reset();
+                  }}
+                >
+                  {t("demoReset")}
+                </button>
+              </div>
+            )}
+            <div className="mb-8 flex items-end justify-between">
+              <div>
+                <p className="mb-2 text-xs font-medium uppercase tracking-widest text-brand">
+                  {w.tenant.name}
+                </p>
+                <h1 className="text-3xl font-semibold tracking-tight">
+                  {t("nav." + page)}
+                </h1>
+                <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">
+                  {t("subtitle." + page)}
+                </p>
+              </div>
+              <span className="hidden rounded-full border border-slate-200 dark:border-slate-700 bg-surface px-3 py-1.5 text-xs text-slate-500 dark:text-slate-300 sm:block">
+                {new Date().toLocaleDateString("pt-BR", {
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                })}
+              </span>
+            </div>
+            {w.error && (
+              <div
+                role="alert"
+                className="mb-5 rounded-xl bg-red-50 dark:bg-red-950 p-4 text-sm text-red-700 dark:text-red-300"
+              >
+                {w.error}
+                <button
+                  className="ml-4 underline"
+                  onClick={() => w.setError("")}
+                >
+                  {t("close")}
+                </button>
+              </div>
+            )}
+            {w.notice && (
+              <div
+                role="status"
+                className="mb-5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 p-4 text-sm text-brand"
+              >
+                {t(w.notice.key, w.notice.values)}
+                <button
+                  className="ml-3 underline"
+                  onClick={() => w.setNotice(null)}
+                >
+                  {t("close")}
+                </button>
+              </div>
+            )}
+            {!w.data ? (
+              <Card>{t("loading")}</Card>
+            ) : Page ? (
+              <Page
+                key={
+                  w.tenantId +
+                  ":" +
+                  (effectivePage === "sales"
+                    ? saleContext?.token || "default"
+                    : effectivePage)
+                }
+                {...props}
+              />
+            ) : effectivePage === "usage" ? (
+              <Usage
+                {...props}
+                platform={platform}
+                loadPlatform={loadPlatform}
+              />
+            ) : (
+              <Contacts
+                key={w.tenantId + ":" + page}
+                {...props}
+                type={page === "customers" ? "customer" : "supplier"}
               />
             )}
-          <Preferences theme={theme} toggleTheme={toggleTheme} />
-
-          <p className="mt-3 truncate px-3 text-xs text-slate-400 dark:text-slate-400">
-            {w.user.email || w.user.username || w.user.phone}
-          </p>
-          <button
-            onClick={() => repository.logout()}
-            className="mt-3 flex items-center gap-3 px-3 text-sm text-slate-500 dark:text-slate-300"
-          >
-            <LogOut size={17} />
-            {t("logout")}
-          </button>
-        </div>
-      </aside>
-      <main className="min-w-0 flex-1">
-        <header className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 bg-surface px-6 py-5 lg:px-10">
-          <div className="flex items-center gap-3">
-            <button
-              aria-label={t("menu")}
-              className="lg:hidden"
-              onClick={() => setMobile(!mobile)}
-            >
-              <Menu />
-            </button>
-            <span className="text-sm text-slate-400 dark:text-slate-400">
-              {t("workspace")} /{" "}
-              <b className="font-medium text-ink">{t("nav." + page)}</b>
-            </span>
           </div>
-          <button
-            onClick={reload}
-            aria-label={t("refresh")}
-            className="rounded-xl border border-slate-200 dark:border-slate-700 p-2"
-          >
-            <RefreshCw size={17} />
-          </button>
-        </header>
-        <div className="mx-auto max-w-7xl p-5 lg:p-10">
-          {!isFirebase && (
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
-              <span>{t("demoNotice")}</span>
-              <button
-                className="underline"
-                onClick={() => {
-                  if (confirm(t("demoResetConfirm"))) repository.reset();
-                }}
-              >
-                {t("demoReset")}
-              </button>
-            </div>
-          )}
-          <div className="mb-8 flex items-end justify-between">
-            <div>
-              <p className="mb-2 text-xs font-medium uppercase tracking-widest text-brand">
-                {w.tenant.name}
-              </p>
-              <h1 className="text-3xl font-semibold tracking-tight">
-                {t("nav." + page)}
-              </h1>
-              <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">
-                {t("subtitle." + page)}
-              </p>
-            </div>
-            <span className="hidden rounded-full border border-slate-200 dark:border-slate-700 bg-surface px-3 py-1.5 text-xs text-slate-500 dark:text-slate-300 sm:block">
-              {new Date().toLocaleDateString("pt-BR", {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })}
-            </span>
-          </div>
-          {w.error && (
-            <div
-              role="alert"
-              className="mb-5 rounded-xl bg-red-50 dark:bg-red-950 p-4 text-sm text-red-700 dark:text-red-300"
-            >
-              {w.error}
-              <button className="ml-4 underline" onClick={() => w.setError("")}>
-                {t("close")}
-              </button>
-            </div>
-          )}
-          {w.notice && (
-            <div
-              role="status"
-              className="mb-5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 p-4 text-sm text-brand"
-            >
-              {t(w.notice.key, w.notice.values)}
-              <button
-                className="ml-3 underline"
-                onClick={() => w.setNotice(null)}
-              >
-                {t("close")}
-              </button>
-            </div>
-          )}
-          {!w.data ? (
-            <Card>{t("loading")}</Card>
-          ) : Page ? (
-            <Page
-              key={
-                w.tenantId +
-                ":" +
-                (effectivePage === "sales"
-                  ? saleContext?.token || "default"
-                  : effectivePage)
-              }
-              {...props}
-            />
-          ) : effectivePage === "usage" ? (
-            <Usage {...props} platform={platform} loadPlatform={loadPlatform} />
-          ) : (
-            <Contacts
-              key={w.tenantId + ":" + page}
-              {...props}
-              type={page === "customers" ? "customer" : "supplier"}
-            />
-          )}
-        </div>
-      </main>
-    </div>
+        </main>
+      </div>
+    </PanelBackContext.Provider>
   );
 }

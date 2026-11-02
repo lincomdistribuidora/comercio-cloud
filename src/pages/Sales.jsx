@@ -1,3 +1,4 @@
+import { usePanelBack } from "../application/usePanelBack";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell } from "../components/ui";
@@ -30,6 +31,7 @@ export function Sales(props) {
     setView("list");
     window.scrollTo({ top: 0 });
   }
+  usePanelBack(back, view !== "list", 10);
   if (view === "new")
     return (
       <NewSale

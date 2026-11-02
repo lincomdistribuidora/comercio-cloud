@@ -449,5 +449,14 @@
     "allocationHint": "Pagamentos gerais podem abater compras mais antigas. O valor a receber também considera créditos e recebimentos da conta do cliente.",
     "receivable": "A receber",
     "settled": "Quitada"
+  },
+  "header": {
+    "back": "Voltar",
+    "backLabel": "Voltar à tela anterior",
+    "morning": "Bom dia, {{name}}",
+    "afternoon": "Boa tarde, {{name}}",
+    "evening": "Boa noite, {{name}}",
+    "signedIn": "Usuário conectado",
+    "user": "usuário"
   }
 }

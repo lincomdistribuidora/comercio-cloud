@@ -2,6 +2,10 @@
 
 ## 0.3.0 — proposta neste PR
 
+- Cabeçalho fixo com Voltar contextual em etapas, detalhes, contas, cadastros e módulos.
+- Saudação por horário local e nome do usuário conectado, com identificador ao lado de atualizar.
+
+
 - Vendas reorganizadas por tarefa: lista, nova venda guiada e detalhe sem formulários simultâneos.
 - Etapas Cliente e produtos → Pagamento → Conferência, com rascunho temporário por usuário/loja e descarte confirmado.
 - Recebimentos, complementos e aprovação exigem abrir a ação e conferir antes de gravar.
