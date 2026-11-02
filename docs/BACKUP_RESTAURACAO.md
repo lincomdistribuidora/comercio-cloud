@@ -1,0 +1,45 @@
+# Backup e restauração
+
+## Acesso e escopo
+
+O menu **Backup e restauração** está disponível ao **dono da empresa/filial selecionada**. O backend local revalida a propriedade para exportar, restaurar e excluir/arquivar cadastros; não basta liberar uma permissão de funcionário ou abrir a tela diretamente. Uma assinatura de plano não dá acesso aos dados de outro proprietário.
+
+O backup abrange somente essa unidade: produtos, clientes, fornecedores, vendas, estoque/movimentações, financeiro, equipe, extratos, importações e configurações. Não contém credenciais/senhas, identidade do proprietário, assinatura/plano ou dados de outras empresas. Arquivados continuam no backup para preservar histórico.
+
+O módulo está implementado no adaptador local. Firebase/Storage exigem integração posterior; nenhuma leitura/escrita de backup na nuvem ou alteração das regras é executada nesta etapa.
+
+## Formatos
+
+- **JSON**: documento `orbita-backup-v1`, completo e restaurável, sem anexos binários.
+- **CSV (tabelas em ZIP)**: exportação tabular das coleções. Itens de vendas, pagamentos, contatos, permissões e outros arrays vão em tabelas separadas, vinculadas por `parentId`/índice. Objetos viram colunas escalares. Textos acima de 30 mil caracteres são divididos em `textos_longos.csv`; não são colocados inteiros numa célula. Fórmulas em textos são neutralizadas.
+- **ZIP personalizável**: selecionar JSON, CSV e/ou mídias. Cada mídia é arquivo binário separado em `media/`, com ID e nome seguro; nome original e MIME ficam no manifesto. Nunca há mídia em base64 em célula ou JSON.
+
+O ZIP inclui manifesto com SHA-256 dos arquivos para detectar corrupção. Isso não é assinatura de autenticidade nem criptografia. CSV ou ZIP apenas com mídia/CSV servem para consulta/cópia de arquivos; **restauração operacional exige JSON da Órbita** dentro do ZIP ou JSON avulso.
+
+## Fazer backup
+
+1. Selecione a unidade no sidebar.
+2. Entre em Backup e restauração → Fazer backup.
+3. Escolha formato e conteúdo. Para cópia restaurável completa, escolha ZIP + JSON + mídias (CSV opcional).
+4. Baixe e mantenha uma cópia do arquivo fora do navegador. O botão de download não envia dados para outro serviço.
+
+Limites locais: ZIP até 70 MB descompactados e 150 entradas; mídias até 100 arquivos/50 MB, 5 MB por arquivo, tipos já permitidos no módulo de arquivos. JSON avulso até 20 MB na leitura. O armazenamento disponível no navegador pode impor limites menores.
+
+## Restaurar
+
+1. Faça antes um backup atual da unidade de destino e feche outras abas que estejam alterando essa unidade.
+2. Abra Restaurar backup e selecione JSON ou ZIP com JSON.
+3. Confira nome de origem, data, coleções e quantidade de mídias.
+4. Digite exatamente o nome da unidade de destino e confirme.
+
+A operação **substitui**, não mescla, os dados e configurações operacionais da unidade selecionada. Configurações, inclusive nome da unidade, voltam ao retrato do backup. O proprietário e seu acesso administrativo, plano e outras unidades permanecem fora da restauração.
+
+ZIP que inclua mídias substitui os arquivos da unidade; um ZIP com seção de mídia vazia remove os atuais. JSON/ZIP sem a opção de mídias mantém os arquivos atuais. Dados são validados antes de qualquer substituição. Mídias são substituídas em transação IndexedDB e, se a gravação dos dados falhar, o serviço tenta compensar restaurando as mídias anteriores. Alteração concorrente dos dados bloqueia a gravação por revisão. A operação entre IndexedDB e localStorage não é uma transação única: encerramento abrupto do navegador durante restauração pode exigir repetir a restauração a partir do backup atual.
+
+Funcionários restaurados recebem novas identidades locais e ficam **sem senha local configurada**. O dono deve definir nova senha em Equipe e acessos. Isso evita herdar uma credencial de outra conta ou reativar acesso com senha antiga. Os limites de funcionários ativos do plano continuam sendo validados antes de gravar.
+
+## Exclusão e arquivamento
+
+O dono vê Excluir / arquivar em produtos, clientes e fornecedores. Cada ação exige confirmação no registro. Cadastro sem histórico pode ser removido. Produto/cliente ligado a vendas, movimentos ou extrato é arquivado, preservando IDs, saldos e histórico. Arquivado sai da seleção para novas vendas/movimentações; contas antigas ainda podem ser consultadas/recebidas.
+
+Ative **Incluir arquivados na lista** para localizar e reativar o cadastro. Funcionários mantêm controle de ativo/inativo existente; arquivos mantêm exclusão pelo módulo Arquivos. Vendas e lançamentos financeiros não ganham exclusão física irrestrita por este módulo, para evitar apagar o histórico contábil.

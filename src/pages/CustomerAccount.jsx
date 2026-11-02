@@ -174,11 +174,12 @@ export function CustomerAccount({
               {u("receivePayment")}
             </Button>
           )}
-          {can(member, "sales.create") && (
-            <Button secondary onClick={() => onNewSale(customerId)}>
-              {f("newSale")}
-            </Button>
-          )}
+          {can(member, "sales.create") &&
+            !data.customers.find((c) => c.id === customerId)?.archived && (
+              <Button secondary onClick={() => onNewSale(customerId)}>
+                {f("newSale")}
+              </Button>
+            )}
         </div>
       </div>
       <Card>

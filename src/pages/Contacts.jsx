@@ -1,3 +1,4 @@
+import { ManageItem } from "../components/ManageItem";
 import { ImportLegacy } from "../components/ImportLegacy";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState } from "react";
@@ -17,17 +18,20 @@ export function Contacts({
   onNewSale,
   tenantName,
 }) {
+  const [showArchived, setShowArchived] = useState(false);
   const [importing, setImporting] = useState(false);
   const { t } = useTranslation(),
     [selected, setSelected] = useState(""),
     [creating, setCreating] = useState(false),
     [search, setSearch] = useState("");
-  const rows = (type === "customer" ? d.customers : d.suppliers).filter((c) =>
-    [c.name, c.email, c.phone]
-      .join(" ")
-      .toLocaleLowerCase()
-      .includes(search.toLocaleLowerCase()),
-  );
+  const rows = (type === "customer" ? d.customers : d.suppliers)
+    .filter((c) => showArchived || !c.archived)
+    .filter((c) =>
+      [c.name, c.email, c.phone]
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(search.toLocaleLowerCase()),
+    );
   usePanelBack(
     () => {
       if (creating) setCreating(false);
@@ -117,6 +121,17 @@ export function Contacts({
             {t("migration.title")}
           </Button>
         )}
+      {member.role === "owner" && (
+        <label className="flex items-center gap-3 text-sm">
+          <input
+            className="h-4 w-4"
+            type="checkbox"
+            checked={showArchived}
+            onChange={(e) => setShowArchived(e.target.checked)}
+          />
+          {t("management.showArchived")}
+        </label>
+      )}
       <Card>
         <div className="mb-5">
           <Field
@@ -133,7 +148,7 @@ export function Contacts({
             t("contacts.phone"),
             ...(type === "customer"
               ? [t("saleFlow.balance"), t("actions")]
-              : []),
+              : [t("actions")]),
           ]}
           empty={!rows.length}
         >
@@ -142,6 +157,17 @@ export function Contacts({
               <Cell>{c.name}</Cell>
               <Cell>{c.email}</Cell>
               <Cell>{c.phone}</Cell>
+              {type === "supplier" && (
+                <Cell>
+                  <ManageItem
+                    item={c}
+                    collection="suppliers"
+                    member={member}
+                    run={run}
+                    busy={busy}
+                  />
+                </Cell>
+              )}
               {type === "customer" && (
                 <>
                   <Cell>
@@ -155,7 +181,14 @@ export function Contacts({
                       <Button secondary onClick={() => setSelected(c.id)}>
                         {t("saleFlow.statement")}
                       </Button>
-                      {can(member, "sales.create") && (
+                      <ManageItem
+                        item={c}
+                        collection="customers"
+                        member={member}
+                        run={run}
+                        busy={busy}
+                      />
+                      {can(member, "sales.create") && !c.archived && (
                         <Button secondary onClick={() => onNewSale(c.id)}>
                           {t("saleFlow.newSale")}
                         </Button>

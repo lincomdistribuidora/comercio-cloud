@@ -2,6 +2,11 @@
 
 ## 0.3.0 — proposta neste PR
 
+- Módulo Backup e restauração exclusivo do dono: JSON, CSV tabular e ZIP seletivo com mídias binárias, sem base64.
+- Restauração validada e conferida por nome da unidade; credenciais/plano/proprietário não são restaurados, funcionários exigem nova senha.
+- Exclusão ou arquivamento de produtos/clientes/fornecedores, com consulta e reativação de arquivados e histórico preservado.
+
+
 - Importação por empresa centralizada em Empresas e filiais, reunindo produtos, clientes e vendas com validação integral e remapeamento de IDs.
 - Exportador inclui vendas; histórico consultável sem reaplicar estoque, caixa ou dívida. Recebimentos posteriores ocorrem na conta do cliente.
 - Fornecedores, equipe e credenciais de usuários não fazem parte dessa migração.

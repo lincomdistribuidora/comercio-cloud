@@ -1,0 +1,70 @@
+import { repository } from "./repository";
+import { isFirebase } from "../infrastructure/firebase";
+import { localFileStore } from "../infrastructure/localFileStore";
+import { createArchive, readArchive } from "../infrastructure/backupArchive";
+import { validateBackup } from "../domain/backup";
+/** Coordena dados e blobs separadamente. A porta Firebase será integrada com Storage posteriormente. */
+async function authorize(tenantId) {
+  if (isFirebase)
+    throw Error(
+      "Backup completo disponível no modo local; integração Firebase/Storage pendente.",
+    );
+  await repository.assertOwner(tenantId);
+}
+export const backupService = {
+  async create(tenantId, options) {
+    await authorize(tenantId);
+    const backup = await repository.exportBackup(tenantId);
+    if (options.format === "json")
+      return {
+        blob: new Blob([JSON.stringify(backup, null, 2)], {
+          type: "application/json",
+        }),
+        name: "orbita-backup.json",
+      };
+    if (options.format === "csv")
+      options = { ...options, json: false, csv: true, includeMedia: false };
+    const media = options.includeMedia
+      ? await localFileStore.snapshot(tenantId)
+      : [];
+    const bytes = await createArchive(backup, media, options);
+    return {
+      blob: new Blob([bytes], { type: "application/zip" }),
+      name: options.format === "csv" ? "orbita-csv.zip" : "orbita-backup.zip",
+    };
+  },
+  async preview(file) {
+    if (file.size > 70 * 1024 * 1024) throw Error("Backup acima de 70 MB.");
+    if (file.name.toLowerCase().endsWith(".zip"))
+      return readArchive(new Uint8Array(await file.arrayBuffer()));
+    if (file.size > 20 * 1024 * 1024) throw Error("JSON acima de 20 MB.");
+    const backup = JSON.parse(await file.text());
+    validateBackup(backup);
+    return { backup, media: [], mediaIncluded: false };
+  },
+  /** Em erro de gravação dos dados, compensa mídias para o retrato anterior. */
+  async restore(tenantId, prepared) {
+    await authorize(tenantId);
+    validateBackup(prepared.backup);
+    const original = await repository.exportBackup(tenantId),
+      previous = prepared.mediaIncluded
+        ? await localFileStore.snapshot(tenantId)
+        : [];
+    let replaced = false;
+    try {
+      if (prepared.mediaIncluded) {
+        await localFileStore.replace(tenantId, prepared.media);
+        replaced = true;
+      }
+      await repository.assertOwner(tenantId);
+      await repository.command(tenantId, "restoreBackup", {
+        backup: prepared.backup,
+        expectedRevision: original.source.revision,
+      });
+    } catch (error) {
+      if (replaced) await localFileStore.replace(tenantId, previous);
+      throw error;
+    }
+    return true;
+  },
+};

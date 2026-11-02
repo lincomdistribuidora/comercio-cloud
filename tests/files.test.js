@@ -70,3 +70,44 @@ test("capacidade de arquivos é independente de venda e de acesso à equipe", as
   await repo.assertFileAccess("demo-store");
   await assert.rejects(() => repo.read("outra-loja"), /Sem acesso/);
 });
+
+test("restauração de mídia substitui só a unidade e rejeita lote inválido antes de alterar", async () => {
+  const original = await localFileStore.upload(
+    "restore-a",
+    new File(["original"], "original.txt", { type: "text/plain" }),
+  );
+  await localFileStore.upload(
+    "restore-b",
+    new File(["vizinha"], "vizinha.txt", { type: "text/plain" }),
+  );
+  const rows = await localFileStore.snapshot("restore-a");
+  await localFileStore.replace("restore-a", [
+    {
+      ...rows[0],
+      id: "replacement",
+      name: "novo.txt",
+      size: 4,
+      blob: new Blob(["novo"], { type: "text/plain" }),
+    },
+  ]);
+  assert.equal((await localFileStore.list("restore-a"))[0].name, "novo.txt");
+  assert.equal((await localFileStore.list("restore-b"))[0].name, "vizinha.txt");
+  await assert.rejects(
+    () =>
+      localFileStore.replace("restore-a", [
+        {
+          id: "bad",
+          name: "bad.exe",
+          size: 1,
+          blob: new Blob(["x"], { type: "application/octet-stream" }),
+        },
+      ]),
+    /PNG/,
+  );
+  assert.equal((await localFileStore.list("restore-a"))[0].id, "replacement");
+  await localFileStore.replace("restore-a", rows);
+  assert.equal(
+    await (await localFileStore.download("restore-a", original.id)).text(),
+    "original",
+  );
+});

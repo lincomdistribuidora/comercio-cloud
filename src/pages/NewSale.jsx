@@ -230,11 +230,13 @@ export function NewSale({
                 }
               >
                 <option value="">{t("sales.walkIn")}</option>
-                {d.customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                {d.customers
+                  .filter((c) => !c.archived)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
               </select>
             </Field>
             <form onSubmit={add} className="my-6 grid gap-4 sm:grid-cols-3">
@@ -248,11 +250,13 @@ export function NewSale({
                   }}
                 >
                   <option value="">{t("select")}</option>
-                  {d.products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} • {p.stock} {p.unit}
-                    </option>
-                  ))}
+                  {d.products
+                    .filter((p) => !p.archived)
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} • {p.stock} {p.unit}
+                      </option>
+                    ))}
                 </select>
               </Field>
               <Packaging t={t} pack={pack} setPack={setPack} p={p} />

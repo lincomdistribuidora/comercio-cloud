@@ -1,0 +1,138 @@
+import { PERMISSIONS } from "./policy.js";
+/** Somente dados operacionais da unidade. Credenciais, plano, proprietário e outras empresas ficam fora. */
+export const BACKUP_COLLECTIONS = [
+  "products",
+  "customers",
+  "suppliers",
+  "sales",
+  "movements",
+  "entries",
+  "employees",
+  "customerLedger",
+  "imports",
+];
+const integer = (n, signed = false) =>
+  Number.isSafeInteger(n) && (signed || n >= 0) && Math.abs(n) <= 1e14;
+function fail(message) {
+  throw new Error("Backup inválido: " + message);
+}
+/** Valida formato e invariantes antes de substituir qualquer dado. Não importa identidades ou privilégios globais. */
+export function validateBackup(input) {
+  if (input?.format !== "orbita-backup-v1" || !input.data || !input.createdAt)
+    fail("formato não reconhecido.");
+  const d = structuredClone(input.data);
+  for (const key of BACKUP_COLLECTIONS) {
+    if (!Array.isArray(d[key]) || d[key].length > 20000) fail("coleção " + key);
+    const ids = new Set();
+    for (const row of d[key]) {
+      if (
+        !row ||
+        typeof row !== "object" ||
+        typeof row.id !== "string" ||
+        !row.id ||
+        ids.has(row.id)
+      )
+        fail("ID ausente/repetido em " + key);
+      ids.add(row.id);
+    }
+  }
+  const named = ["products", "customers", "suppliers", "employees"];
+  for (const key of named)
+    for (const r of d[key])
+      if (typeof r.name !== "string" || !r.name.trim()) fail("nome em " + key);
+  for (const p of d.products)
+    if (
+      !integer(p.stock) ||
+      !integer(p.price) ||
+      !integer(p.cost ?? 0) ||
+      !integer(p.minStock ?? 0) ||
+      !integer(p.packSize) ||
+      p.packSize < 1
+    )
+      fail("estoque/preço/embalagem.");
+  const customers = new Set(d.customers.map((c) => c.id));
+  for (const s of d.sales) {
+    if (
+      !integer(s.total) ||
+      !["completed", "pending"].includes(s.status) ||
+      !Number.isFinite(Date.parse(s.date)) ||
+      (s.customerId && !customers.has(s.customerId))
+    )
+      fail("venda.");
+    if (!Array.isArray(s.items) || !s.items.length) fail("itens da venda.");
+    for (const i of s.items)
+      if (
+        !integer(i.quantity) ||
+        i.quantity < 1 ||
+        !integer(i.unitPrice) ||
+        !integer(i.total)
+      )
+        fail("item de venda.");
+    for (const p of s.payments || [])
+      if (
+        !["cash", "pix", "credit_card", "debit_card"].includes(p.method) ||
+        !integer(p.amount)
+      )
+        fail("pagamento.");
+  }
+  for (const e of d.employees)
+    if (
+      !["seller", "manager"].includes(e.role) ||
+      !Array.isArray(e.permissions) ||
+      e.permissions.some((p) => !PERMISSIONS.includes(p))
+    )
+      fail("permissões de funcionário.");
+  for (const e of d.entries)
+    if (
+      !integer(e.amount) ||
+      !["income", "expense"].includes(e.kind) ||
+      !["planned", "paid"].includes(e.status) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(e.due)
+    )
+      fail("lançamento financeiro.");
+  for (const e of d.customerLedger)
+    if (!customers.has(e.customerId) || !integer(e.amount, true))
+      fail("conta de cliente.");
+  if (
+    !d.settings ||
+    typeof d.settings.name !== "string" ||
+    !["automatic", "approval"].includes(d.settings.salePolicy)
+  )
+    fail("configurações.");
+  if (
+    !Array.isArray(d.settings.loginMethods) ||
+    !d.settings.loginMethods.length ||
+    d.settings.loginMethods.some(
+      (m) => !["email", "phone", "username"].includes(m),
+    )
+  )
+    fail("formas de acesso.");
+  try {
+    new Intl.NumberFormat(d.settings.locale || "pt-BR", {
+      style: "currency",
+      currency: d.settings.currency || "BRL",
+    });
+  } catch {
+    fail("moeda/localidade.");
+  }
+  return d;
+}
+/** Cria um documento restaurável, removendo campos derivados e qualquer credencial. */
+export function makeBackup(data, source) {
+  const clean = { settings: structuredClone(data.settings) };
+  for (const key of BACKUP_COLLECTIONS)
+    clean[key] = structuredClone(data[key] || []);
+  clean.employees = clean.employees.map(
+    ({ password, credential, hasLocalPassword, uid, ...e }) => e,
+  );
+  return {
+    format: "orbita-backup-v1",
+    createdAt: new Date().toISOString(),
+    source: {
+      name: source.name,
+      tenantId: source.tenantId,
+      revision: source.revision || 0,
+    },
+    data: clean,
+  };
+}

@@ -47,11 +47,13 @@ export function Stock({ data: d, member, run, busy }) {
                 onChange={(e) => setProduct(e.target.value)}
               >
                 <option value="">{t("select")}</option>
-                {d.products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
+                {d.products
+                  .filter((p) => !p.archived)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
               </select>
             </Field>
             <Packaging t={t} pack={pack} setPack={setPack} p={p} />

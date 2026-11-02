@@ -73,6 +73,42 @@ async function transaction(mode, task) {
 /** Remove o blob do resultado para que tabelas não carreguem dados binários. */
 const metadata = ({ blob, ...data }) => data;
 export const localFileStore = {
+  /** Lê blobs exclusivamente da unidade para o ZIP ou compensação de restauração. */
+  async snapshot(tenantId) {
+    return transaction("readonly", (store, done) => {
+      const req = store.index("tenant").getAll(tenantId);
+      req.onsuccess = () => done(req.result);
+    });
+  },
+  /** Substitui mídias da unidade em uma transação IndexedDB; outras unidades não são tocadas. */
+  async replace(tenantId, records) {
+    if (
+      !Array.isArray(records) ||
+      records.length > 100 ||
+      records.reduce((n, r) => n + r.blob.size, 0) > MAX_TOTAL
+    )
+      throw Error("Limite de 100 mídias/50 MB.");
+    for (const r of records) {
+      validateFile(r.blob);
+      if (
+        typeof r.id !== "string" ||
+        typeof r.name !== "string" ||
+        r.size !== r.blob.size
+      )
+        throw Error("Metadados de mídia inválidos.");
+    }
+    return transaction("readwrite", (store, done) => {
+      const req = store.index("tenant").getAllKeys(tenantId);
+      req.onsuccess = () => {
+        for (const key of req.result) store.delete(key);
+        for (const r of records) {
+          const { path, ...record } = r;
+          store.put({ ...record, tenantId });
+        }
+        done(true);
+      };
+    });
+  },
   /** Persiste arquivo por estabelecimento com limites locais explícitos. */
   async upload(tenantId, file) {
     validateFile(file);

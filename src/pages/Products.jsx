@@ -1,3 +1,4 @@
+import { ManageItem } from "../components/ManageItem";
 import { ImportLegacy } from "../components/ImportLegacy";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
@@ -15,6 +16,7 @@ import { money, form, Badge, Packaging } from "./shared";
 /** Cadastro de produto; embalagem tem fator fixo e preço é sempre por unidade-base. */
 export function Products({ data: d, member, run, busy, tenantName }) {
   const { t } = useTranslation();
+  const [showArchived, setShowArchived] = useState(false);
   const [importing, setImporting] = useState(false);
   const [edit, setEdit] = useState(null);
   const allowed = can(member, "products.write");
@@ -137,6 +139,17 @@ export function Products({ data: d, member, run, busy, tenantName }) {
           </p>
         </Card>
       )}
+      {member.role === "owner" && (
+        <label className="flex items-center gap-3 text-sm">
+          <input
+            className="h-4 w-4"
+            type="checkbox"
+            checked={showArchived}
+            onChange={(e) => setShowArchived(e.target.checked)}
+          />
+          {t("management.showArchived")}
+        </label>
+      )}
       <Card title={t("nav.products")}>
         <Table
           headers={[
@@ -146,36 +159,45 @@ export function Products({ data: d, member, run, busy, tenantName }) {
             t("products.price"),
             t("actions"),
           ]}
-          empty={!d.products.length}
+          empty={!d.products.some((p) => showArchived || !p.archived)}
         >
-          {d.products.map((p) => (
-            <tr key={p.id}>
-              <Cell>
-                <b>{p.name}</b>
-                <p className="text-xs text-slate-400 dark:text-slate-400">
-                  {p.sku}
-                </p>
-              </Cell>
-              <Cell>
-                {p.packName} × {p.packSize}
-              </Cell>
-              <Cell>
-                {p.stock} {p.unit}
-                <p className="text-xs">
-                  {t("reports.minStock")}: {p.minStock || 0} •{" "}
-                  {t("reports." + stockStatus(p))}
-                </p>
-              </Cell>
-              <Cell>{money(p.price, d.settings.currency)}</Cell>
-              <Cell>
-                {allowed && (
-                  <Button secondary onClick={() => setEdit(p)}>
-                    {t("edit")}
-                  </Button>
-                )}
-              </Cell>
-            </tr>
-          ))}
+          {d.products
+            .filter((p) => showArchived || !p.archived)
+            .map((p) => (
+              <tr key={p.id}>
+                <Cell>
+                  <b>{p.name}</b>
+                  <p className="text-xs text-slate-400 dark:text-slate-400">
+                    {p.sku}
+                  </p>
+                </Cell>
+                <Cell>
+                  {p.packName} × {p.packSize}
+                </Cell>
+                <Cell>
+                  {p.stock} {p.unit}
+                  <p className="text-xs">
+                    {t("reports.minStock")}: {p.minStock || 0} •{" "}
+                    {t("reports." + stockStatus(p))}
+                  </p>
+                </Cell>
+                <Cell>{money(p.price, d.settings.currency)}</Cell>
+                <Cell>
+                  <ManageItem
+                    item={p}
+                    collection="products"
+                    member={member}
+                    run={run}
+                    busy={busy}
+                  />
+                  {allowed && !p.archived && (
+                    <Button secondary onClick={() => setEdit(p)}>
+                      {t("edit")}
+                    </Button>
+                  )}
+                </Cell>
+              </tr>
+            ))}
         </Table>
       </Card>
     </div>

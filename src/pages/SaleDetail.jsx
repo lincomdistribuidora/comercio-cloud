@@ -256,11 +256,13 @@ export function SaleDetail({
                 {t("sales.approve")}
               </Button>
             )}
-            {sale.customerId && can(member, "sales.create") && (
-              <Button secondary onClick={() => onNewSale(sale.customerId)}>
-                {f("newSale")}
-              </Button>
-            )}
+            {sale.customerId &&
+              !data.customers.find((c) => c.id === sale.customerId)?.archived &&
+              can(member, "sales.create") && (
+                <Button secondary onClick={() => onNewSale(sale.customerId)}>
+                  {f("newSale")}
+                </Button>
+              )}
           </div>
         </>
       ) : (
@@ -306,11 +308,13 @@ export function SaleDetail({
                   }}
                 >
                   <option value="">{t("select")}</option>
-                  {data.products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} • {p.stock} {p.unit}
-                    </option>
-                  ))}
+                  {data.products
+                    .filter((p) => !p.archived)
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} • {p.stock} {p.unit}
+                      </option>
+                    ))}
                 </select>
               </Field>
               <Packaging t={t} pack={pack} setPack={setPack} p={p} />

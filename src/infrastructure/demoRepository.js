@@ -1,3 +1,4 @@
+import { makeBackup, validateBackup } from "../domain/backup.js";
 import {
   prepareCompanyImport,
   prepareLegacyImport,
@@ -156,6 +157,7 @@ function load() {
 }
 /** Persiste somente a demonstração local. Não é controle de acesso de produção. */
 function save(s) {
+  s.revision = (s.revision || 0) + 1;
   localStorage.setItem(KEY, JSON.stringify(s));
 }
 /** Resolve o acesso do usuário selecionado, inclusive alterações feitas após o cadastro. */
@@ -305,6 +307,23 @@ function completeSale(d, sale) {
   }
 }
 export const demoRepository = {
+  /** Exportação integral de uma unidade, exclusiva do dono autenticado. */
+  async exportBackup(tenantId) {
+    const s = load(),
+      access = membershipFor(s, tenantId);
+    if (access?.member.role !== "owner")
+      throw Error("Apenas o dono pode gerenciar backups.");
+    return makeBackup(s.data[tenantId], {
+      tenantId,
+      name: access.name,
+      revision: s.revision || 0,
+    });
+  },
+  async assertOwner(tenantId) {
+    const access = membershipFor(load(), tenantId);
+    if (access?.member.role !== "owner")
+      throw Error("Apenas o dono pode gerenciar backups e exclusões.");
+  },
   /** Observa a sessão demonstrativa sem simular credenciais reais. */
   observe(callback) {
     listeners.add(callback);
@@ -515,6 +534,75 @@ export const demoRepository = {
     const need = (p) => {
       if (!can(member, p)) throw new Error("Sem permissão.");
     };
+    if (action === "restoreBackup") {
+      if (member.role !== "owner")
+        throw Error("Apenas o dono pode restaurar backup.");
+      if (
+        payload.expectedRevision !== undefined &&
+        payload.expectedRevision !== (s.revision || 0)
+      )
+        throw Error(
+          "Os dados mudaram durante a restauração. Confira e tente novamente.",
+        );
+      const restored = validateBackup(payload.backup);
+      const active = restored.employees.filter(
+          (e) => e.active !== false,
+        ).length,
+        usage = accountUsage(s, s.user.uid),
+        oldActive = new Set(
+          d.employees.filter((e) => e.active !== false).map((e) => e.uid),
+        ).size;
+      assertPlanCapacity(
+        planFor(s, s.user.uid),
+        { ...usage, employees: usage.employees - oldActive + active },
+        "employees",
+      );
+      // Novas identidades locais não herdam credenciais nem privilégios de outra conta.
+      restored.employees = restored.employees.map(
+        ({ uid, password, credential, hasLocalPassword, ...e }) => {
+          const newUid = id();
+          return { ...e, id: newUid, uid: newUid };
+        },
+      );
+      s.data[tenantId] = { ...restored, usage: d.usage };
+      s.memberships.find((t) => t.id === tenantId).name =
+        restored.settings.name;
+      save(s);
+      return true;
+    }
+    if (action === "deleteItem") {
+      if (member.role !== "owner")
+        throw Error("Apenas o dono pode excluir ou arquivar cadastros.");
+      if (!["products", "customers", "suppliers"].includes(payload.collection))
+        throw Error("Cadastro inválido.");
+      const rows = d[payload.collection],
+        item = rows.find((r) => r.id === payload.id);
+      if (!item) throw Error("Cadastro não encontrado.");
+      const linked =
+        payload.collection === "products"
+          ? d.sales.some(
+              (s) =>
+                (s.items || []).some((i) => i.productId === item.id) ||
+                s.productId === item.id,
+            ) || d.movements.some((m) => m.product === item.name)
+          : payload.collection === "customers"
+            ? d.sales.some((s) => s.customerId === item.id) ||
+              d.customerLedger.some((e) => e.customerId === item.id)
+            : false;
+      if (linked || payload.archive) {
+        item.archived = true;
+        item.archivedAt = new Date().toISOString();
+      } else d[payload.collection] = rows.filter((r) => r.id !== item.id);
+    }
+    if (action === "unarchiveItem") {
+      if (member.role !== "owner")
+        throw Error("Apenas o dono pode reativar cadastros.");
+      if (!["products", "customers", "suppliers"].includes(payload.collection))
+        throw Error("Cadastro inválido.");
+      const item = d[payload.collection].find((r) => r.id === payload.id);
+      if (!item) throw Error("Cadastro não encontrado.");
+      item.archived = false;
+    }
     if (action === "importCompany") {
       need("data.import");
       need("products.write");
@@ -646,6 +734,7 @@ export const demoRepository = {
     if (action === "movement") {
       need("stock.adjust");
       const p = d.products.find((x) => x.id === payload.productId);
+      if (!p || p.archived) throw Error("Produto não encontrado ou arquivado.");
       const amount = baseQuantity(
         payload.quantity,
         payload.pack === "package" ? p.packSize : 1,
@@ -679,7 +768,8 @@ export const demoRepository = {
       const merged = new Map();
       for (const line of input) {
         const p = d.products.find((p) => p.id === line.productId);
-        if (!p) throw new Error("Produto não encontrado.");
+        if (!p || p.archived)
+          throw new Error("Produto não encontrado ou arquivado.");
         const q = baseQuantity(
           line.quantity,
           line.pack === "package" ? p.packSize : 1,
@@ -707,7 +797,10 @@ export const demoRepository = {
       );
       const paid = payments.reduce((n, p) => n + p.amount, 0);
       const customerId = payload.customerId || "";
-      if (customerId && !d.customers.some((c) => c.id === customerId))
+      if (
+        customerId &&
+        !d.customers.some((c) => c.id === customerId && !c.archived)
+      )
         throw new Error("Cliente não encontrado.");
       if (!customerId && paid !== total)
         throw new Error("Selecione um cliente para saldo pendente ou crédito.");
@@ -754,7 +847,8 @@ export const demoRepository = {
       if (!sale.customerId)
         throw new Error("Novos produtos a prazo exigem cliente vinculado.");
       const p = d.products.find((p) => p.id === payload.productId);
-      if (!p) throw new Error("Produto não encontrado.");
+      if (!p || p.archived)
+        throw new Error("Produto não encontrado ou arquivado.");
       const quantity = baseQuantity(
           payload.quantity,
           payload.pack === "package" ? p.packSize : 1,

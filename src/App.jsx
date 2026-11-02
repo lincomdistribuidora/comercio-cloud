@@ -1,3 +1,4 @@
+import { BackupRestore } from "./pages/BackupRestore";
 import { Reports } from "./pages/Reports";
 import { PanelBackContext, useBackRegistry } from "./application/usePanelBack";
 import { SessionGreeting } from "./components/SessionGreeting";
@@ -141,6 +142,7 @@ export default function App() {
     ...(w.user.platformAdmin ? [["platform", ShieldCheck]] : []),
     ...(member.role === "owner"
       ? [
+          ["backup", FolderOpen],
           ["usage", Activity],
           ["settings", SettingsIcon],
         ]
@@ -153,6 +155,7 @@ export default function App() {
     busy: w.busy,
     tenantId: w.tenantId,
     tenantName: w.tenant.name,
+    onRestored: w.reload,
     user: w.user,
     saleContext,
     onNewSale: (customerId) => {
@@ -177,6 +180,7 @@ export default function App() {
     products: Products,
     stock: Stock,
     reports: Reports,
+    backup: BackupRestore,
     sales: Sales,
     team: Team,
     finance: Finance,

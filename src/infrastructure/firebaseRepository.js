@@ -107,6 +107,9 @@ export const firebaseRepository = {
       [
         "importLegacy",
         "importCompany",
+        "restoreBackup",
+        "deleteItem",
+        "unarchiveItem",
         "setPlan",
         "sale",
         "approve",

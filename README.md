@@ -210,3 +210,7 @@ Consulte [o roteiro de migração](docs/MIGRACAO_LEGADO.md) para exportar as col
 ### Importar a única empresa antiga
 
 Em **Empresas e filiais → Importar empresa do sistema antigo**, a empresa/filial selecionada recebe produtos, clientes e vendas no mesmo fluxo. O exportador atualizado inclui `vendas`; gere um novo arquivo `exports/empresa-completa.json` a partir de `distribuidora-play-boy`. Vendas são histórico consultável sem reaplicar estoque/caixa/dívida: saldos atuais dos cadastros são a referência inicial. Fornecedores e equipe ficam fora. Veja o roteiro atualizado de migração.
+
+## Backup e restauração
+
+Módulo exclusivo do dono da unidade, com JSON restaurável, CSV normalizado em ZIP e ZIP seletivo de JSON/CSV/mídias. Anexos são arquivos binários separados, sem base64. A restauração exige prévia e confirmação pelo nome da unidade, substitui dados operacionais sem importar credenciais/plano e requer novas senhas para funcionários restaurados. Produtos/clientes/fornecedores podem ser excluídos ou arquivados com histórico preservado. Veja [Backup e restauração](docs/BACKUP_RESTAURACAO.md) para formatos, limites, etapas e recuperação local.

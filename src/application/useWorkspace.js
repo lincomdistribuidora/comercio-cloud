@@ -48,6 +48,7 @@ export function useWorkspace() {
     try {
       const result = await repository.command(tenantId, action, payload);
       if (
+        action === "restoreBackup" ||
         action === "setPlan" ||
         action === "onboard" ||
         action === "settings" ||

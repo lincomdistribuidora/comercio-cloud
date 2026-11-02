@@ -57,7 +57,8 @@
     "files": "Arquivos",
     "platform": "Administração da plataforma",
     "businesses": "Empresas e filiais",
-    "reports": "Relatórios"
+    "reports": "Relatórios",
+    "backup": "Backup e restauração"
   },
   "subtitle": {
     "overview": "Um olhar sobre a sua operação.",
@@ -73,7 +74,8 @@
     "files": "Anexos locais organizados por estabelecimento.",
     "platform": "Estabelecimentos e uso da plataforma em um só lugar.",
     "businesses": "Cadastre suas empresas e acompanhe cada unidade separadamente.",
-    "reports": "Mercadorias, estoque mínimo e vendas por produto."
+    "reports": "Mercadorias, estoque mínimo e vendas por produto.",
+    "backup": "Exporte seus dados e mídias ou restaure uma cópia conferida."
   },
   "overview": {
     "revenue": "Vendas concluídas",
@@ -554,5 +556,48 @@
     "done": "Empresa importada: produtos, clientes e histórico de vendas disponíveis. Confira estoque, saldos e relatórios antes do corte definitivo.",
     "historical": "Histórico importado",
     "readOnly": "Venda histórica somente para consulta. Não reaplica estoque, caixa ou dívida. Para receber valores antigos, use a conta do cliente."
+  },
+  "backup": {
+    "unit": "Empresa/filial atual",
+    "export": "Fazer backup",
+    "restore": "Restaurar backup",
+    "choose": "Conteúdo do backup",
+    "format": "Formato do download",
+    "json": "JSON — dados completos para restauração",
+    "csv": "CSV — tabelas para consulta em planilhas",
+    "media": "Mídias — arquivos originais separados no ZIP",
+    "formatHint": "Mídias sempre ficam em ZIP como arquivos originais, sem base64. CSV tem tabelas separadas para itens, pagamentos e contatos; textos acima de 30 mil caracteres ficam divididos em textos_longos.csv. CSV serve para consulta. Para restaurar um ZIP, inclua JSON.",
+    "credentials": "Credenciais, senhas, conta do proprietário e plano não são exportados/restaurados. Funcionários restaurados precisarão de uma nova senha local.",
+    "download": "Baixar backup",
+    "exported": "Backup gerado para download.",
+    "restoreTitle": "Conferir restauração",
+    "restoreHint": "Restauração substitui os dados operacionais e configurações da unidade selecionada. Confira a origem e o destino e faça um backup atual antes. Feche outras abas que estejam alterando esta unidade. Somente JSON da Órbita ou ZIP com JSON podem ser restaurados; CSV é para consulta.",
+    "file": "Arquivo de backup (.json ou .zip)",
+    "source": "Origem do backup",
+    "collection": "Coleção",
+    "count": "Registros",
+    "replaceMedia": "As mídias desta unidade serão substituídas pelas do ZIP. Quantidade:",
+    "keepMedia": "Backup sem mídias: os arquivos atuais desta unidade serão mantidos.",
+    "confirmation": "Para confirmar, digite exatamente o nome da unidade de destino:",
+    "confirmRestore": "Confirmar e substituir dados",
+    "restored": "Backup restaurado. Confira os dados e configure novas senhas para funcionários restaurados.",
+    "collections": {
+      "products": "Produtos",
+      "customers": "Clientes",
+      "suppliers": "Fornecedores",
+      "sales": "Vendas",
+      "movements": "Movimentações de estoque",
+      "entries": "Lançamentos financeiros",
+      "employees": "Equipe",
+      "customerLedger": "Extratos dos clientes",
+      "imports": "Registro de importações"
+    }
+  },
+  "management": {
+    "delete": "Excluir / arquivar",
+    "hint": "Confirmar exclui o cadastro sem histórico. Se houver vendas ou movimentações vinculadas, ele será arquivado para preservar o histórico e os saldos.",
+    "confirm": "Confirmar exclusão / arquivo",
+    "reactivate": "Reativar",
+    "showArchived": "Incluir arquivados na lista"
   }
 }
