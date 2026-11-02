@@ -2,6 +2,13 @@
 
 ## 0.3.0 — proposta neste PR
 
+- Vendas reorganizadas por tarefa: lista, nova venda guiada e detalhe sem formulários simultâneos.
+- Etapas Cliente e produtos → Pagamento → Conferência, com rascunho temporário por usuário/loja e descarte confirmado.
+- Recebimentos, complementos e aprovação exigem abrir a ação e conferir antes de gravar.
+- Clientes com lista/cadastro/conta separados, abas de compras e movimentações, ajustes em opções secundárias.
+- Situação financeira explícita: A receber ou Quitada, separada de aprovação pendente.
+
+
 - Detalhe de compra acessível no extrato e em vendas; títulos distinguem movimentações e compras.
 - Nova venda com cliente preenchido a partir da lista, extrato e detalhe.
 - Complementos de produtos sem alterar itens anteriores; recebimentos vinculados à compra com permissões e idempotência.

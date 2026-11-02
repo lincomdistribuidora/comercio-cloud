@@ -206,6 +206,7 @@ export default function App() {
             <button
               key={key}
               onClick={() => {
+                setSaleContext(null);
                 setPage(key);
                 setMobile(false);
               }}

@@ -1,23 +1,40 @@
-import { CustomerAccount } from "./CustomerAccount";
-import { customerSummary } from "../domain/customerAccount";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
-import {
-  can,
-  PERMISSIONS,
-  rolePermissions,
-  cents,
-  forecast,
-} from "../domain/policy";
-import { money, form, Badge, Packaging } from "./shared";
-/** Cadastros básicos independentes para clientes e fornecedores. */
+import { Button, Field, Card, Table, Cell } from "../components/ui";
+import { can } from "../domain/policy";
+import { customerSummary } from "../domain/customerAccount";
+import { money, form } from "./shared";
+import { CustomerAccount } from "./CustomerAccount";
+/** Lista, cadastro e conta do cliente nunca exibem formulários simultaneamente. */
 export function Contacts({ data: d, run, busy, type, member, onNewSale }) {
-  const { t } = useTranslation();
-  const [selected, setSelected] = useState("");
-  const rows = type === "customer" ? d.customers : d.suppliers;
-  return (
-    <div className="space-y-6">
+  const { t } = useTranslation(),
+    [selected, setSelected] = useState(""),
+    [creating, setCreating] = useState(false),
+    [search, setSearch] = useState("");
+  const rows = (type === "customer" ? d.customers : d.suppliers).filter((c) =>
+    [c.name, c.email, c.phone]
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(search.toLocaleLowerCase()),
+  );
+  if (type === "customer" && selected)
+    return (
+      <div className="space-y-5">
+        <Button secondary onClick={() => setSelected("")}>
+          {t("salesUX.backCustomers")}
+        </Button>
+        <CustomerAccount
+          data={d}
+          customerId={selected}
+          member={member}
+          run={run}
+          busy={busy}
+          onNewSale={onNewSale}
+        />
+      </div>
+    );
+  if (creating)
+    return (
       <Card
         title={t(
           type === "customer" ? "contacts.newCustomer" : "contacts.newSupplier",
@@ -26,18 +43,52 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale }) {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            const el = e.currentTarget;
-            if (await run(type, form(e))) el.reset();
+            if (await run(type, form(e))) setCreating(false);
           }}
           className="grid gap-4 sm:grid-cols-3"
         >
           <Field name="name" label={t("name")} required />
           <Field name="email" label={t("email")} type="email" />
           <Field name="phone" label={t("contacts.phone")} />
-          <Button disabled={busy}>{t("save")}</Button>
+          <div className="flex gap-3 sm:col-span-3">
+            <Button
+              secondary
+              type="button"
+              disabled={busy}
+              onClick={() => setCreating(false)}
+            >
+              {t("close")}
+            </Button>
+            <Button disabled={busy}>{t("save")}</Button>
+          </div>
         </form>
       </Card>
+    );
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold">
+          {t(type === "customer" ? "nav.customers" : "nav.suppliers")}
+        </h2>
+        {can(member, "sales.create") && (
+          <Button onClick={() => setCreating(true)}>
+            {t(
+              type === "customer"
+                ? "contacts.newCustomer"
+                : "contacts.newSupplier",
+            )}
+          </Button>
+        )}
+      </div>
       <Card>
+        <div className="mb-5">
+          <Field
+            label={t("salesUX.searchContact")}
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
         <Table
           headers={[
             t("name"),
@@ -63,14 +114,16 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale }) {
                     )}
                   </Cell>
                   <Cell>
-                    <Button secondary onClick={() => setSelected(c.id)}>
-                      {t("saleFlow.statement")}
-                    </Button>
-                    {can(member, "sales.create") && (
-                      <Button onClick={() => onNewSale(c.id)}>
-                        {t("saleFlow.newSale")}
+                    <div className="flex gap-2">
+                      <Button secondary onClick={() => setSelected(c.id)}>
+                        {t("saleFlow.statement")}
                       </Button>
-                    )}
+                      {can(member, "sales.create") && (
+                        <Button secondary onClick={() => onNewSale(c.id)}>
+                          {t("saleFlow.newSale")}
+                        </Button>
+                      )}
+                    </div>
                   </Cell>
                 </>
               )}
@@ -78,17 +131,6 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale }) {
           ))}
         </Table>
       </Card>
-      {type === "customer" && selected && (
-        <CustomerAccount
-          key={selected}
-          data={d}
-          customerId={selected}
-          member={member}
-          run={run}
-          busy={busy}
-          onNewSale={onNewSale}
-        />
-      )}
     </div>
   );
 }

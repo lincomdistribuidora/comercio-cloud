@@ -165,3 +165,15 @@ Em Clientes, **Nova venda** abre o lançamento com o cliente selecionado. No ext
 O detalhe mostra itens, preços registrados, pagamentos e saldo a receber. Permite acrescentar produtos pelo preço atual, com confirmação e baixa de estoque; itens e eventos anteriores são preservados. Com política de aprovação, apenas quem possui `sales.approve` pode complementar compra concluída. Sem essa política, exige `sales.create`. O complemento requer cliente vinculado e entra na conta do cliente. Não é possível complementar uma venda pendente.
 
 Recebimentos pelo detalhe exigem `finance.manage` e priorizam a compra selecionada; o excedente abate outras dívidas e depois vira crédito. Recebimentos gerais pelo extrato continuam abatendo a dívida mais antiga. O atalho **Nova venda** também está no detalhe e no extrato. Troca de loja ou usuário limpa o contexto de navegação.
+
+### Fluxo de vendas simplificado
+
+A interface comercial mostra uma tarefa por vez:
+
+1. **Vendas realizadas**: busca e filtro por situação, botão Nova venda e Abrir venda. A receber e Quitada indicam o saldo financeiro; aprovação pendente continua separada.
+2. **Nova venda**: Cliente e produtos → Pagamento → Conferência. Somente Confirmar e registrar venda grava a operação. O campo de pagamento preenchido precisa ser adicionado antes de seguir.
+3. **Rascunho**: mantido em sessionStorage, por estabelecimento e usuário, na aba do navegador. Salvar rascunho e sair permite retomar após navegar ou recarregar. Descartar exige confirmação. Fechar a aba encerra esse armazenamento temporário; não é uma venda persistida nem compartilhada.
+4. **Detalhe**: substitui a lista e começa em consulta. Receber pagamento, Acrescentar produtos e Aprovar abrem tarefas separadas com conferência antes da gravação. Voltar da conferência não grava.
+5. **Clientes**: lista, cadastro e conta em modos separados. Compras realizadas e Movimentações de débito e crédito ficam em abas. Recebimento e ajuste de saldo também têm conferência; ajuste fica em Outras opções da conta.
+
+O rascunho usa os preços atuais do catálogo na conferência. O backend/adaptador local continua validando estoque, preços e permissões na gravação. Não houve alteração nos dados existentes.
