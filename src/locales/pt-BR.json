@@ -55,7 +55,8 @@
     "usage": "Uso da plataforma",
     "settings": "Configurações",
     "files": "Arquivos",
-    "platform": "Administração da plataforma"
+    "platform": "Administração da plataforma",
+    "businesses": "Empresas e filiais"
   },
   "subtitle": {
     "overview": "Um olhar sobre a sua operação.",
@@ -69,7 +70,8 @@
     "usage": "Entenda os indicadores instrumentados.",
     "settings": "Seu negócio, suas regras.",
     "files": "Anexos locais organizados por estabelecimento.",
-    "platform": "Estabelecimentos e uso da plataforma em um só lugar."
+    "platform": "Estabelecimentos e uso da plataforma em um só lugar.",
+    "businesses": "Cadastre suas empresas e acompanhe cada unidade separadamente."
   },
   "overview": {
     "revenue": "Vendas concluídas",
@@ -132,7 +134,11 @@
     "inactive": "Inativo",
     "hint": "No Firebase, a pessoa precisa criar sua conta antes de ser vinculada pelo e-mail. O salário é administrativo: não gera folha nem despesa automaticamente. Quem gerencia funcionários pode conceder as capacidades listadas; conceda essa permissão com cuidado.",
     "demoHint": "Demonstração: após salvar o funcionário, escolha o nome dele em “Testar acesso como” no sidebar. As permissões e a política de baixa serão aplicadas à sessão de teste. Não é criada uma conta Firebase nem uma senha.",
-    "localHint": "Defina ao menos um identificador permitido pela loja e uma senha inicial local. Na edição, deixe a senha vazia para mantê-la. O funcionário entra pela tela de acesso, escolhendo estabelecimento e tipo de identificador. As opções permitidas ficam em Configurações. Nenhum usuário Firebase é criado."
+    "localHint": "Defina ao menos um identificador permitido pela loja e uma senha inicial local. Na edição, deixe a senha vazia para mantê-la. O funcionário entra pela tela de acesso, escolhendo estabelecimento e tipo de identificador. As opções permitidas ficam em Configurações. Nenhum usuário Firebase é criado.",
+    "passwordNeeded": "Este cadastro ainda não tem senha local. Preencha Senha inicial local para habilitar o acesso.",
+    "passwordPending": "Senha local pendente",
+    "accessReady": "Acesso local configurado",
+    "saved": "Funcionário {{name}} salvo. Para testar, saia e entre usando o identificador cadastrado e a senha definida."
   },
   "roles": {
     "owner": "Proprietário",
@@ -237,7 +243,10 @@
     "initialPassword": "Senha inicial local",
     "resetPassword": "Nova senha local (opcional)",
     "allowed": "Formas de acesso dos funcionários",
-    "policyHint": "A loja decide quais identificadores são aceitos. Cada funcionário precisa ter ao menos um deles. Telefone deve conter + e código do país. O administrador geral mantém o acesso por e-mail."
+    "policyHint": "A loja decide quais identificadores são aceitos. Cada funcionário precisa ter ao menos um deles. Telefone deve conter + e código do país. O administrador geral mantém o acesso por e-mail.",
+    "noDefaultPassword": "Não existe senha padrão. Escolha uma nova senha local com pelo menos 8 caracteres e repita no campo de confirmação.",
+    "firstAdmin": "Primeiro acesso do administrador local",
+    "alreadyConfigured": "A senha local do administrador já foi definida. Use a tela Entrar com a senha escolhida anteriormente."
   },
   "platform": {
     "title": "Operador da plataforma",
@@ -257,5 +266,70 @@
     "delete": "Excluir",
     "confirmDelete": "Excluir este arquivo local?",
     "missing": "Arquivo não encontrado."
+  },
+  "signup": {
+    "title": "Crie sua conta e sua primeira empresa",
+    "description": "Comece no Free. Depois, cadastre outras empresas ou filiais pelo painel.",
+    "name": "Seu nome",
+    "company": "Nome da sua empresa",
+    "submit": "Criar conta e empresa",
+    "local": "Nesta etapa, o cadastro fica somente neste navegador. Use uma senha de teste, diferente da senha do seu e-mail."
+  },
+  "businesses": {
+    "new": "Cadastrar empresa ou filial",
+    "kind": "Tipo de unidade",
+    "company": "Empresa / matriz",
+    "branch": "Filial",
+    "parent": "Empresa responsável",
+    "list": "Minhas empresas e filiais",
+    "hint": "Cada unidade tem produtos, estoque, equipe e financeiro próprios. Use o seletor de estabelecimento no sidebar para trocar de unidade. Equipe e estoque ainda não são compartilhados automaticamente entre filiais."
+  },
+  "home": {
+    "login": "Entrar",
+    "create": "Criar minha conta",
+    "eyebrow": "GESTÃO COMERCIAL PARA O SEU DIA A DIA",
+    "title": "Mais controle para vender. Mais espaço para crescer.",
+    "description": "Organize mercadorias, vendas e pessoas em um só lugar. Da primeira loja às próximas filiais, acompanhe cada unidade com clareza.",
+    "start": "Começar no Free",
+    "freeHint": "Todos começam no Free. Planos pagos serão definidos depois.",
+    "previewTitle": "Seu negócio, conectado",
+    "previewBadge": "Visão dos módulos",
+    "previewHint": "Ilustração dos recursos disponíveis nesta versão.",
+    "sectors": "Para distribuidoras, lanchonetes e negócios que querem crescer.",
+    "features": {
+      "stock": {
+        "title": "Estoque por embalagem",
+        "description": "Caixas, fardos e unidades com conversão na entrada e na venda."
+      },
+      "team": {
+        "title": "Equipe com autonomia",
+        "description": "Defina quem vende, altera preços e autoriza as baixas."
+      },
+      "finance": {
+        "title": "Clareza financeira",
+        "description": "Acompanhe entradas, saídas e compromissos previstos."
+      },
+      "businesses": {
+        "title": "Empresas e filiais",
+        "description": "Gerencie cada unidade com seus próprios dados e acessos."
+      }
+    },
+    "steps": {
+      "one": {
+        "title": "Crie sua conta",
+        "description": "Cadastre seu nome, e-mail e a primeira empresa."
+      },
+      "two": {
+        "title": "Organize a operação",
+        "description": "Adicione produtos e equipe, registre estoque e defina permissões."
+      },
+      "three": {
+        "title": "Acompanhe e expanda",
+        "description": "Registre vendas e cadastre novas empresas e filiais."
+      }
+    },
+    "plansTitle": "Comece simples. Evolua com o negócio.",
+    "plansHint": "Nesta fase, os módulos disponíveis estão no Free.",
+    "freeDescription": "Produtos, vendas, estoque, equipe e financeiro inicial para testar sua operação."
   }
 }

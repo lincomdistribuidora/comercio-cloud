@@ -64,6 +64,8 @@ function load() {
   state.credentials ||= {};
   // Migra só o administrador demonstrativo conhecido; não promove usuários pelo e-mail.
   for (const tenant of state.memberships) {
+    tenant.companyId ||= tenant.id;
+    tenant.parentTenantId ??= null;
     if (tenant.member.uid === "demo-owner")
       tenant.member.email = PLATFORM_ADMIN_EMAIL;
     state.data[tenant.id].settings.loginMethods ||= [
@@ -119,6 +121,40 @@ function accountsFor(s) {
   }
   return [...accounts.values()];
 }
+/** Cria empresa ou filial com dados operacionais próprios e mesmo proprietário. */
+function addEstablishment(state, owner, name, parentId = null) {
+  const cleanName = String(name || "").trim();
+  if (cleanName.length < 2 || cleanName.length > 120)
+    throw new Error("Informe um nome de 2 a 120 caracteres.");
+  const parent = parentId
+    ? state.memberships.find(
+        (t) =>
+          t.id === parentId && !t.parentTenantId && t.member.uid === owner.uid,
+      )
+    : null;
+  if (parentId && !parent)
+    throw new Error(
+      "Empresa não encontrada ou sem permissão para criar filial.",
+    );
+  const tenantId = id();
+  state.memberships.push({
+    id: tenantId,
+    name: cleanName,
+    companyId: parent?.id || tenantId,
+    parentTenantId: parent?.id || null,
+    plan: "free",
+    member: {
+      uid: owner.uid,
+      name: owner.name,
+      email: owner.email,
+      role: "owner",
+      permissions: rolePermissions("owner"),
+    },
+  });
+  state.data[tenantId] = structuredClone(seed().data["demo-store"]);
+  state.data[tenantId].settings.name = cleanName;
+  return tenantId;
+}
 export const demoRepository = {
   /** Observa a sessão demonstrativa sem simular credenciais reais. */
   observe(callback) {
@@ -129,6 +165,54 @@ export const demoRepository = {
   /** Obtém lojas de teste para identificar o escopo no formulário de acesso. */
   async publicTenants() {
     return load().memberships.map((t) => ({ id: t.id, name: t.name }));
+  },
+  /** Cadastro público local: cria dono e primeira empresa, sem privilégios gerais. */
+  async registerOwner({ name, email, password, companyName }) {
+    const cleanName = String(name || "").trim();
+    if (cleanName.length < 2 || cleanName.length > 120)
+      throw new Error("Informe seu nome completo.");
+    const normalizedEmail = normalizeIdentifier("email", email);
+    if (!normalizedEmail) throw new Error("Informe seu e-mail.");
+    if (normalizedEmail === PLATFORM_ADMIN_EMAIL)
+      throw new Error(
+        "Esse e-mail é reservado ao administrador. Use Primeiro acesso do administrador local.",
+      );
+    const credential = await createCredential(password),
+      state = load();
+    if (
+      state.memberships.some(
+        (t) => t.member.email?.toLowerCase() === normalizedEmail,
+      )
+    )
+      throw new Error(
+        "Já existe conta de proprietário com esse e-mail. Entre na sua conta.",
+      );
+    const owner = {
+      uid: id(),
+      name: cleanName,
+      email: normalizedEmail,
+      platformAdmin: false,
+    };
+    const tenantId = addEstablishment(state, owner, companyName);
+    state.credentials[owner.uid] = credential;
+    state.user = owner;
+    save(state);
+    notify(owner);
+    return tenantId;
+  },
+  /** Lista somente empresas e filiais das quais a sessão é proprietária. */
+  async ownedEstablishments() {
+    const state = load();
+    if (!state.user) throw new Error("Entre na sua conta.");
+    return state.memberships
+      .filter((t) => t.member.uid === state.user.uid)
+      .map((t) => ({
+        id: t.id,
+        name: t.name,
+        companyId: t.companyId,
+        parentTenantId: t.parentTenantId,
+        plan: t.plan,
+      }));
   },
   /** Indica se falta definir a primeira senha do administrador local. */
   async localSetupRequired() {
@@ -204,6 +288,11 @@ export const demoRepository = {
     if (!access) throw new Error("Sem acesso ao estabelecimento.");
     const data = structuredClone(s.data[tenantId]);
     if (!can(access.member, "employees.manage")) data.employees = [];
+    else
+      data.employees = data.employees.map((e) => ({
+        ...e,
+        hasLocalPassword: !!s.credentials[e.uid],
+      }));
     if (!can(access.member, "finance.manage")) data.entries = [];
     if (access.member.role !== "owner") data.usage = {};
     return data;
@@ -216,21 +305,24 @@ export const demoRepository = {
     const s = load();
     if (!s.user) throw new Error("Entre na sua conta.");
     if (action === "onboard") {
-      const tid = id();
-      s.memberships.push({
-        id: tid,
-        name: payload.name,
-        plan: "free",
-        member: {
-          uid: s.user.uid,
-          name: s.user.name || "Administrador",
-          email: s.user.email,
-          role: "owner",
-          permissions: rolePermissions("owner"),
-        },
-      });
-      s.data[tid] = structuredClone(seed().data["demo-store"]);
-      s.data[tid].settings.name = payload.name;
+      if (!s.memberships.some((t) => t.member.uid === s.user.uid))
+        throw new Error("Apenas o proprietário pode cadastrar empresas.");
+      const tid = addEstablishment(s, s.user, payload.name);
+      save(s);
+      return tid;
+    }
+    if (action === "createEstablishment") {
+      const access = membershipFor(s, tenantId);
+      if (access?.member.role !== "owner")
+        throw new Error(
+          "Apenas o proprietário pode cadastrar empresas e filiais.",
+        );
+      const tid = addEstablishment(
+        s,
+        s.user,
+        payload.name,
+        payload.parentTenantId || null,
+      );
       save(s);
       return tid;
     }
@@ -366,7 +458,7 @@ export const demoRepository = {
             "Já existe funcionário com esse identificador neste estabelecimento.",
           );
       }
-      if (!existing && !credential)
+      if ((!existing || !s.credentials[employeeId]) && !credential)
         throw new Error("Defina uma senha inicial para o funcionário.");
       if (
         !["seller", "manager"].includes(payload.role) ||

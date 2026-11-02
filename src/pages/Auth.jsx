@@ -5,9 +5,9 @@ import { repository } from "../application/repository";
 import { isFirebase } from "../infrastructure/firebase";
 import { Button, Field } from "../components/ui";
 /** Entrada real por e-mail/senha ou abertura explícita da demonstração local. */
-export default function Auth() {
+export default function Auth({ initialRegister = false }) {
   const { t } = useTranslation();
-  const [register, setRegister] = useState(false),
+  const [register, setRegister] = useState(initialRegister),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   if (!isFirebase) return <DemoAccess />;

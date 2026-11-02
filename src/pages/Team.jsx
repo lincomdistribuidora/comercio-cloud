@@ -73,7 +73,7 @@ export function Team({ data: d, member, run, busy }) {
                 />
                 <Field
                   label={t(
-                    edit
+                    edit?.hasLocalPassword
                       ? "localAuth.resetPassword"
                       : "localAuth.initialPassword",
                   )}
@@ -81,10 +81,15 @@ export function Team({ data: d, member, run, busy }) {
                   type="password"
                   minLength={8}
                   maxLength={128}
-                  required={!edit}
+                  required={!edit?.hasLocalPassword}
                   autoComplete="new-password"
                 />
               </>
+            )}
+            {!isFirebase && edit && !edit.hasLocalPassword && (
+              <p className="rounded-xl bg-amber-50 dark:bg-amber-950 p-3 text-sm text-amber-800 dark:text-amber-200 sm:col-span-3">
+                {t("team.passwordNeeded")}
+              </p>
             )}
             <Field
               label={t("team.salary")}
@@ -178,7 +183,20 @@ export function Team({ data: d, member, run, busy }) {
               </Cell>
               <Cell>{t("roles." + e.role)}</Cell>
               <Cell>{money(e.salary, d.settings.currency)}</Cell>
-              <Cell>{t(e.active ? "team.active" : "team.inactive")}</Cell>
+              <Cell>
+                {t(e.active ? "team.active" : "team.inactive")}
+                {!isFirebase && (
+                  <p
+                    className={`mt-1 text-xs ${e.hasLocalPassword ? "text-brand" : "text-amber-700 dark:text-amber-300"}`}
+                  >
+                    {t(
+                      e.hasLocalPassword
+                        ? "team.accessReady"
+                        : "team.passwordPending",
+                    )}
+                  </p>
+                )}
+              </Cell>
               <Cell>
                 <Button
                   secondary

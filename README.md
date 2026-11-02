@@ -13,13 +13,27 @@ npm run dev
 
 Não precisa configurar Firebase, Blaze, Java ou emuladores para este modo. Sem `.env.local`, o adaptador inicial é local. Se já tiver configuração real, defina `VITE_DATA_ADAPTER=demo` e reinicie o Vite.
 
-Na primeira abertura desta versão, defina uma **senha local** para `lincomdistribuidora@gmail.com`. É a conta de administração da plataforma de teste. **Não use sua senha do Gmail.** O usuário local não cria conta no Firebase nem altera o e-mail ou a senha do Google.
+A página inicial agora é uma **Home pública** com benefícios, módulos, planos e botões **Entrar** e **Criar minha conta**. Clientes podem se cadastrar sem configurar a conta administrativa antes.
+
+Para o operador, use **Primeiro acesso do administrador local**, no rodapé. Escolha e confirme uma **senha nova local** para `lincomdistribuidora@gmail.com` (mínimo 8 caracteres). Não existe senha padrão. Se já definiu a senha na versão anterior, use a mesma na tela Entrar. **Não use sua senha do Gmail.** O usuário local não cria conta no Firebase nem altera o e-mail ou a senha do Google.
 
 ## Atualizar da v0.2.0 sem perder os cadastros
 
 A chave de dados continua `orbita-demo-v1`. A migração preserva produtos, funcionários, vendas e movimentos, encerra a antiga sessão sem senha e solicita a criação da senha do administrador. O UID local reservado `demo-owner` recebe o e-mail da Lincom e o papel geral; outros usuários não são promovidos por escreverem esse e-mail.
 
-Use o mesmo navegador, origem e porta. Para funcionários antigos, abra Equipe e acessos e defina uma senha local antes do primeiro login. “Limpar dados locais” remove também senhas e arquivos do IndexedDB.
+Use o mesmo navegador, origem e porta. Para funcionários antigos, abra Equipe e acessos e defina uma senha local antes do primeiro login. A lista indica **Senha local pendente**; ao editar, **Senha inicial local** é obrigatória até que exista credencial. Depois de salvar, a lista mostra **Acesso local configurado**. O UID, o salário e as permissões anteriores são preservados. “Limpar dados locais” remove também senhas e arquivos do IndexedDB.
+
+## Home, conta do cliente, empresas e filiais
+
+Rotas públicas por hash: `#/home`, `#/register`, `#/login` e `#/admin-setup`. Recarregar uma dessas URLs preserva a tela. Usuários com sessão ativa continuam no painel; “Sair” volta à Home.
+
+1. Na Home, **Criar minha conta** pede nome, e-mail, senha + confirmação e nome da primeira empresa.
+2. A conta recebe perfil de proprietário somente na empresa criada, sempre no plano Free. Não recebe `platformAdmin`. O e-mail do operador é reservado e não pode ser usado para cadastro público.
+3. No painel, **Empresas e filiais** permite criar outra empresa ou uma filial vinculada a uma empresa/matriz própria. Uma filial não pode ser vinculada a empresa alheia.
+4. Selecione a unidade no sidebar para operar nela. Produtos, estoque, funcionários, senhas e financeiro têm escopo de unidade. Não há compartilhamento automático nem transferência de estoque entre filiais nesta versão.
+5. Na tela Entrar, escolha a unidade desejada. Um proprietário usa a mesma conta para suas empresas/filiais; funcionários são vinculados à unidade em que foram cadastrados.
+
+O cadastro público está implementado no adaptador local. A integração equivalente com Firebase, verificação de e-mail, convites e políticas de grupos empresariais será uma etapa posterior.
 
 ## Equipe e identificadores de acesso
 
@@ -28,7 +42,7 @@ Use o mesmo navegador, origem e porta. Para funcionários antigos, abra Equipe e
 3. Username: 3–32 caracteres; letras sem acento, números, ponto, hífen e sublinhado; sem distinção entre maiúsculas/minúsculas.
 4. Telefone: formato internacional com `+` e código do país. Exemplo: `+5527999999999`. Espaços, parênteses, hífens e pontos são normalizados.
 5. Identificadores não podem se repetir **dentro do mesmo estabelecimento**, inclusive em cadastros inativos. Outra loja pode ter o mesmo username/telefone/e-mail, com identidade e senha separadas.
-6. Na edição, senha vazia mantém a atual; nova senha substitui a anterior. As credenciais ficam separadas do cadastro de funcionário.
+6. Na edição de usuário com senha já configurada, senha vazia mantém a atual; nova senha substitui a anterior. Para cadastro antigo sem credencial, preencher a primeira senha é obrigatório. As credenciais ficam separadas do cadastro de funcionário.
 
 Em **Configurações → Formas de acesso dos funcionários**, o proprietário habilita/desabilita e-mail, telefone e username. Pelo menos uma opção deve continuar disponível. O sistema recusa uma configuração que deixe funcionário ativo sem qualquer identificador permitido. O administrador geral mantém entrada pelo e-mail principal, independentemente da política da loja.
 
@@ -116,7 +130,7 @@ cd functions
 npm run check
 ```
 
-Este PR adiciona testes para normalização, duplicidade por loja, política de login, bloqueio de inativos, senha incorreta/redefinição, migração, separação de admin global e arquivos locais. O modo Firebase real ainda requer testes integrados e projeto separado antes da publicação.
+Este PR tem 29 testes para normalização, duplicidade por loja, política de login, bloqueio de inativos, senha incorreta/redefinição, migração, cadastro público, empresas/filiais, separação de admin global, primeira senha de funcionário legado e arquivos locais. Fluxos no Chromium verificam Home desktop/mobile, cadastro sem privilégio geral, criação de empresa e filial e login do Gabriel legado após definir a senha. O modo Firebase real ainda requer testes integrados e projeto separado antes da publicação.
 
 ## Git e teste do PR
 

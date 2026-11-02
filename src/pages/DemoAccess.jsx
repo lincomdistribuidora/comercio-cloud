@@ -4,10 +4,10 @@ import { repository } from "../application/repository";
 import { PLATFORM_ADMIN_EMAIL, LOGIN_METHODS } from "../domain/access.js";
 import { Button, Card, Field } from "../components/ui";
 /** Acesso de desenvolvimento local com senha derivada, sem conexão com Firebase. */
-export default function DemoAccess() {
+export default function DemoAccess({ mode = "login" }) {
   const { t } = useTranslation();
   const [tenants, setTenants] = useState([]),
-    [setup, setSetup] = useState(null),
+    [setupRequired, setSetupRequired] = useState(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [method, setMethod] = useState("email");
@@ -15,10 +15,11 @@ export default function DemoAccess() {
     Promise.all([repository.publicTenants(), repository.localSetupRequired()])
       .then(([list, required]) => {
         setTenants(list);
-        setSetup(required);
+        setSetupRequired(required);
       })
       .catch((e) => setError(e.message));
   }, []);
+  const setup = mode === "setup";
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
@@ -47,8 +48,15 @@ export default function DemoAccess() {
         <p className="mb-5 text-sm text-slate-500 dark:text-slate-300">
           {t("localAuth.notice")}
         </p>
-        {setup === null ? (
+        {setupRequired === null ? (
           <p>{t("loading")}</p>
+        ) : setup && !setupRequired ? (
+          <div className="space-y-4">
+            <p>{t("localAuth.alreadyConfigured")}</p>
+            <a href="#/login" className="text-brand underline">
+              {t("home.login")}
+            </a>
+          </div>
         ) : (
           <form className="space-y-5" onSubmit={submit}>
             {setup ? (
@@ -88,7 +96,13 @@ export default function DemoAccess() {
                   name="identifier"
                   required
                   autoComplete="username"
-                  defaultValue={PLATFORM_ADMIN_EMAIL}
+                  placeholder={
+                    method === "phone"
+                      ? "+5527999999999"
+                      : method === "username"
+                        ? "gabriel"
+                        : "seu@email.com"
+                  }
                 />
               </>
             )}
@@ -119,9 +133,30 @@ export default function DemoAccess() {
                 {error}
               </p>
             )}
+            {setup && (
+              <p className="rounded-xl bg-emerald-50 dark:bg-emerald-950 p-3 text-sm text-brand">
+                {t("localAuth.noDefaultPassword")}
+              </p>
+            )}
             <Button disabled={busy}>
               {t(setup ? "localAuth.start" : "auth.continue")}
             </Button>
+
+            {!setup && (
+              <div className="space-y-3 text-sm">
+                <a className="block text-brand underline" href="#/register">
+                  {t("home.create")}
+                </a>
+                {setupRequired && (
+                  <a
+                    className="block text-slate-500 dark:text-slate-300 underline"
+                    href="#/admin-setup"
+                  >
+                    {t("localAuth.firstAdmin")}
+                  </a>
+                )}
+              </div>
+            )}
           </form>
         )}
       </Card>

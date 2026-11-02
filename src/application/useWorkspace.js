@@ -7,7 +7,8 @@ export function useWorkspace() {
     [tenantId, setTenantId] = useState(""),
     [data, setData] = useState(null),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState(null);
   useEffect(() => repository.observe(setUser), []);
   async function refreshMemberships() {
     const list = await repository.memberships();
@@ -19,6 +20,7 @@ export function useWorkspace() {
   }
   useEffect(() => {
     setData(null);
+    setNotice(null);
     setTenants([]);
     setTenantId("");
     if (user) refreshMemberships().catch((e) => setError(e.message));
@@ -42,15 +44,19 @@ export function useWorkspace() {
   async function run(action, payload) {
     setBusy(true);
     setError("");
+    setNotice(null);
     try {
       const result = await repository.command(tenantId, action, payload);
       if (
         action === "onboard" ||
         action === "settings" ||
-        action === "employee"
+        action === "employee" ||
+        action === "createEstablishment"
       )
         await refreshMemberships();
       else setData(await repository.read(tenantId, tenant.member));
+      if (action === "employee")
+        setNotice({ key: "team.saved", values: { name: payload.name } });
       return result;
     } catch (e) {
       setError(e.message);
@@ -83,5 +89,7 @@ export function useWorkspace() {
     busy,
     run,
     reload,
+    notice,
+    setNotice,
   };
 }

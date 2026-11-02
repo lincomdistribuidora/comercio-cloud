@@ -1,3 +1,5 @@
+import { PublicSite } from "./pages/PublicSite";
+import { Businesses } from "./pages/Businesses";
 import { Platform } from "./pages/Platform";
 import { Files } from "./pages/Files";
 import { useEffect } from "react";
@@ -22,6 +24,7 @@ import {
   Menu,
   ShieldCheck,
   FolderOpen,
+  Building2,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
@@ -51,6 +54,7 @@ export default function App() {
   useEffect(() => {
     setPage("overview");
     setPlatform(null);
+    if (w.user) window.location.hash = "/app";
   }, [w.user?.uid]);
   if (w.user === undefined)
     return (
@@ -58,7 +62,7 @@ export default function App() {
         {t("loading")}
       </main>
     );
-  if (!w.user) return <Auth />;
+  if (!w.user) return <PublicSite theme={theme} toggleTheme={toggleTheme} />;
   async function onboard(e) {
     e.preventDefault();
     await w.run("onboard", { name: new FormData(e.currentTarget).get("name") });
@@ -93,6 +97,9 @@ export default function App() {
     );
   const member = w.tenant.member;
   const pages = [
+    ...(member.role === "owner" && !isFirebase
+      ? [["businesses", Building2]]
+      : []),
     ["overview", LayoutDashboard],
     ["products", Package],
     ["stock", Warehouse],
@@ -139,6 +146,7 @@ export default function App() {
     finance: Finance,
     settings: Settings,
     files: Files,
+    businesses: Businesses,
     platform: Platform,
   };
   const effectivePage = pages.some(([key]) => key === page) ? page : "overview";
@@ -289,6 +297,20 @@ export default function App() {
             >
               {w.error}
               <button className="ml-4 underline" onClick={() => w.setError("")}>
+                {t("close")}
+              </button>
+            </div>
+          )}
+          {w.notice && (
+            <div
+              role="status"
+              className="mb-5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 p-4 text-sm text-brand"
+            >
+              {t(w.notice.key, w.notice.values)}
+              <button
+                className="ml-3 underline"
+                onClick={() => w.setNotice(null)}
+              >
                 {t("close")}
               </button>
             </div>

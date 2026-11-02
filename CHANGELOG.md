@@ -2,6 +2,12 @@
 
 ## 0.3.0 — proposta neste PR
 
+- Home pública com vantagens, módulos, planos, criação de conta e entrada.
+- Cadastro local de proprietário com primeira empresa Free, sem administração geral.
+- Empresas e filiais com vínculo à matriz, checagem de propriedade e dados separados por unidade.
+- Correção do funcionário legado sem senha: campo inicial obrigatório, estado de acesso e confirmação de salvamento.
+- Configuração da senha administrativa separada do fluxo de entrada do cliente; sem senha padrão.
+
 - Acesso local por e-mail, telefone ou username + senha; opções definidas pelo proprietário.
 - Credenciais PBKDF2 com sal aleatório, senha inicial e redefinição administrativa.
 - Bootstrap local do operador `lincomdistribuidora@gmail.com`, sem promoção por e-mail no frontend Firebase.
