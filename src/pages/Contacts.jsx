@@ -1,3 +1,5 @@
+import { CustomerAccount } from "./CustomerAccount";
+import { customerSummary } from "../domain/customerAccount";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
@@ -10,8 +12,9 @@ import {
 } from "../domain/policy";
 import { money, form, Badge, Packaging } from "./shared";
 /** Cadastros básicos independentes para clientes e fornecedores. */
-export function Contacts({ data: d, run, busy, type }) {
+export function Contacts({ data: d, run, busy, type, member }) {
   const { t } = useTranslation();
+  const [selected, setSelected] = useState("");
   const rows = type === "customer" ? d.customers : d.suppliers;
   return (
     <div className="space-y-6">
@@ -36,7 +39,14 @@ export function Contacts({ data: d, run, busy, type }) {
       </Card>
       <Card>
         <Table
-          headers={[t("name"), t("email"), t("contacts.phone")]}
+          headers={[
+            t("name"),
+            t("email"),
+            t("contacts.phone"),
+            ...(type === "customer"
+              ? [t("saleFlow.balance"), t("actions")]
+              : []),
+          ]}
           empty={!rows.length}
         >
           {rows.map((c) => (
@@ -44,10 +54,35 @@ export function Contacts({ data: d, run, busy, type }) {
               <Cell>{c.name}</Cell>
               <Cell>{c.email}</Cell>
               <Cell>{c.phone}</Cell>
+              {type === "customer" && (
+                <>
+                  <Cell>
+                    {money(
+                      customerSummary(d, c.id).balance,
+                      d.settings.currency,
+                    )}
+                  </Cell>
+                  <Cell>
+                    <Button secondary onClick={() => setSelected(c.id)}>
+                      {t("saleFlow.statement")}
+                    </Button>
+                  </Cell>
+                </>
+              )}
             </tr>
           ))}
         </Table>
       </Card>
+      {type === "customer" && selected && (
+        <CustomerAccount
+          key={selected}
+          data={d}
+          customerId={selected}
+          member={member}
+          run={run}
+          busy={busy}
+        />
+      )}
     </div>
   );
 }

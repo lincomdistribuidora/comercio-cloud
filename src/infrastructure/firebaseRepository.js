@@ -97,6 +97,14 @@ export const firebaseRepository = {
   },
   /** Todas as escritas passam pelo backend, que valida usuário, empresa e capacidade. */
   async command(tenantId, action, payload) {
+    if (
+      ["sale", "approve", "customerPayment", "customerAdjustment"].includes(
+        action,
+      )
+    )
+      throw new Error(
+        "O novo fluxo de vendas está disponível no modo local. A integração Firebase será feita na etapa final.",
+      );
     return (
       await httpsCallable(
         firebase.functions,

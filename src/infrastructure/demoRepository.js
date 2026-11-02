@@ -1,3 +1,4 @@
+import { validPayments, reconcileCustomer } from "../domain/customerAccount.js";
 import {
   PLATFORM_ADMIN_EMAIL,
   LOGIN_METHODS,
@@ -73,6 +74,65 @@ function load() {
       "phone",
       "username",
     ];
+  }
+  for (const d of Object.values(state.data)) {
+    d.sales ||= [];
+    d.entries ||= [];
+    d.customers ||= [];
+    if (!d.customerLedger) {
+      d.customerLedger = [];
+      for (const sale of [...d.sales].reverse()) {
+        sale.items ||= [
+          {
+            productId: sale.productId,
+            product: sale.product,
+            quantity: sale.quantity,
+            unitPrice: sale.total / sale.quantity,
+            total: sale.total,
+          },
+        ];
+        sale.payments ||=
+          sale.payment === "credit"
+            ? []
+            : [{ method: "cash", amount: sale.total }];
+        sale.outstanding =
+          sale.status === "completed" && sale.payment === "credit"
+            ? sale.total
+            : 0;
+        if (sale.status === "completed" && sale.customerId) {
+          d.customerLedger.push({
+            id: "sale-" + sale.id,
+            customerId: sale.customerId,
+            saleId: sale.id,
+            date: sale.date,
+            kind: "sale",
+            description: "Venda " + sale.product,
+            amount: -sale.total,
+          });
+          if (sale.payments.length)
+            d.customerLedger.push({
+              id: "payment-" + sale.id,
+              customerId: sale.customerId,
+              saleId: sale.id,
+              date: sale.date,
+              kind: "payment",
+              description: "Pagamento da venda",
+              amount: sale.total,
+              payments: sale.payments,
+            });
+        }
+      }
+      d.entries = d.entries.filter(
+        (e) =>
+          !d.sales.some(
+            (s) =>
+              s.id === e.id &&
+              s.payment === "credit" &&
+              s.status === "completed",
+          ),
+      );
+      for (const c of d.customers) reconcileCustomer(d, c.id);
+    }
   }
   if (state.schemaVersion !== 3) {
     state.schemaVersion = 3;
@@ -154,6 +214,76 @@ function addEstablishment(state, owner, name, parentId = null) {
   state.data[tenantId] = structuredClone(seed().data["demo-store"]);
   state.data[tenantId].settings.name = cleanName;
   return tenantId;
+}
+/** Registra somente dinheiro efetivamente recebido, inclusive pagamentos mistos. */
+function recordCash(d, payments, date, customerId, sourceId) {
+  for (const p of payments)
+    d.entries.unshift({
+      id: id(),
+      sourceId,
+      customerId,
+      description: "Recebimento • " + p.method,
+      amount: p.amount,
+      kind: "income",
+      status: "paid",
+      due: date.slice(0, 10),
+      category: "sale",
+      method: p.method,
+    });
+}
+/** Confere todos os itens antes da baixa e aplica estoque, caixa e conta na mesma gravação local. */
+function completeSale(d, sale) {
+  const items = sale.items || [
+    {
+      productId: sale.productId,
+      product: sale.product,
+      quantity: sale.quantity,
+      total: sale.total,
+    },
+  ];
+  const payments =
+    sale.payments ||
+    (sale.payment === "credit" ? [] : [{ method: "cash", amount: sale.total }]);
+  for (const i of items) {
+    const p = d.products.find((p) => p.id === i.productId);
+    if (!p || p.stock < i.quantity) throw new Error("Estoque insuficiente.");
+  }
+  for (const i of items) {
+    d.products.find((p) => p.id === i.productId).stock -= i.quantity;
+    d.movements.unshift({
+      id: id(),
+      product: i.product,
+      delta: -i.quantity,
+      reason: "Venda",
+      date: sale.date,
+    });
+  }
+  recordCash(d, payments, sale.date, sale.customerId, sale.id);
+  if (sale.customerId) {
+    d.customerLedger ||= [];
+    d.customerLedger.push({
+      id: id(),
+      customerId: sale.customerId,
+      saleId: sale.id,
+      date: sale.date,
+      kind: "sale",
+      description: "Venda " + sale.product,
+      amount: -sale.total,
+    });
+    const amount = payments.reduce((n, p) => n + p.amount, 0);
+    if (amount)
+      d.customerLedger.push({
+        id: id(),
+        customerId: sale.customerId,
+        saleId: sale.id,
+        date: sale.date,
+        kind: "payment",
+        description: "Pagamento da venda",
+        amount,
+        payments,
+      });
+    reconcileCustomer(d, sale.customerId);
+  }
 }
 export const demoRepository = {
   /** Observa a sessão demonstrativa sem simular credenciais reais. */
@@ -358,72 +488,129 @@ export const demoRepository = {
     }
     if (action === "sale") {
       need("sales.create");
-      const p = d.products.find((x) => x.id === payload.productId),
-        quantity = baseQuantity(
-          payload.quantity,
-          payload.pack === "package" ? p.packSize : 1,
+      if (
+        payload.requestId &&
+        d.sales.some((s) => s.requestId === payload.requestId)
+      )
+        return true;
+      const input = payload.items || [
+        {
+          productId: payload.productId,
+          quantity: payload.quantity,
+          pack: payload.pack,
+        },
+      ];
+      if (!Array.isArray(input) || !input.length || input.length > 100)
+        throw new Error("Adicione produtos à venda.");
+      const merged = new Map();
+      for (const line of input) {
+        const p = d.products.find((p) => p.id === line.productId);
+        if (!p) throw new Error("Produto não encontrado.");
+        const q = baseQuantity(
+          line.quantity,
+          line.pack === "package" ? p.packSize : 1,
         );
-      if (p.stock < quantity) throw new Error("Estoque insuficiente.");
-      if (payload.payment === "credit" && !payload.customerId)
-        throw new Error("Selecione um cliente para venda a receber.");
+        const old = merged.get(p.id);
+        merged.set(p.id, {
+          productId: p.id,
+          product: p.name,
+          quantity: q + (old?.quantity || 0),
+          unitPrice: p.price,
+        });
+      }
+      const items = [...merged.values()].map((i) => ({
+        ...i,
+        total: i.quantity * i.unitPrice,
+      }));
+      const total = items.reduce((n, i) => n + i.total, 0);
+      if (!Number.isSafeInteger(total) || total <= 0 || total > 1e11)
+        throw new Error("Total da venda inválido.");
+      const payments = validPayments(
+        payload.payments ??
+          (payload.payment === "credit"
+            ? []
+            : [{ method: payload.payment || "cash", amount: total }]),
+      );
+      const paid = payments.reduce((n, p) => n + p.amount, 0);
+      const customerId = payload.customerId || "";
+      if (customerId && !d.customers.some((c) => c.id === customerId))
+        throw new Error("Cliente não encontrado.");
+      if (!customerId && paid !== total)
+        throw new Error("Selecione um cliente para saldo pendente ou crédito.");
+      for (const i of items)
+        if (d.products.find((p) => p.id === i.productId).stock < i.quantity)
+          throw new Error("Estoque insuficiente.");
       const pending =
         d.settings.salePolicy === "approval" && !can(member, "sales.approve");
       const sale = {
         id: id(),
-        productId: p.id,
-        product: p.name,
-        quantity,
-        total: p.price * quantity,
+        requestId: payload.requestId || id(),
+        items,
+        payments,
+        total,
+        customerId,
+        product: items.map((i) => i.product).join(", "),
+        quantity: items.reduce((n, i) => n + i.quantity, 0),
         status: pending ? "pending" : "completed",
         date: new Date().toISOString(),
-        customerId: payload.customerId || "",
-        payment: payload.payment,
+        outstanding: 0,
       };
       d.sales.unshift(sale);
-      if (!pending) {
-        p.stock -= quantity;
-        d.movements.unshift({
-          id: id(),
-          product: p.name,
-          delta: -quantity,
-          reason: "Venda",
-          date: sale.date,
-        });
-        d.entries.unshift({
-          id: sale.id,
-          description: "Venda " + p.name,
-          amount: sale.total,
-          kind: "income",
-          status: payload.payment === "credit" ? "planned" : "paid",
-          due: sale.date.slice(0, 10),
-          category: "sale",
-        });
-      }
+      if (!pending) completeSale(d, sale);
     }
     if (action === "approve") {
       need("sales.approve");
-      const sale = d.sales.find((x) => x.id === payload.id);
-      if (sale.status !== "pending") throw new Error("Venda já processada.");
-      const p = d.products.find((x) => x.id === sale.productId);
-      if (p.stock < sale.quantity) throw new Error("Estoque insuficiente.");
-      p.stock -= sale.quantity;
+      const sale = d.sales.find((s) => s.id === payload.id);
+      if (!sale || sale.status !== "pending")
+        throw new Error("Venda já processada.");
+      completeSale(d, sale);
       sale.status = "completed";
-      d.movements.unshift({
-        id: id(),
-        product: p.name,
-        delta: -sale.quantity,
-        reason: "Venda aprovada",
-        date: new Date().toISOString(),
-      });
-      d.entries.unshift({
-        id: sale.id,
-        description: "Venda " + p.name,
-        amount: sale.total,
-        kind: "income",
-        status: sale.payment === "credit" ? "planned" : "paid",
-        due: sale.date.slice(0, 10),
-        category: "sale",
-      });
+      if (sale.customerId) reconcileCustomer(d, sale.customerId);
+    }
+    if (action === "customerPayment" || action === "customerAdjustment") {
+      need("finance.manage");
+      const customer = d.customers.find((c) => c.id === payload.customerId);
+      if (!customer) throw new Error("Cliente não encontrado.");
+      if (!payload.requestId)
+        throw new Error("Identificador da operação obrigatório.");
+      if (d.customerLedger.some((e) => e.requestId === payload.requestId))
+        return true;
+      const date = new Date().toISOString();
+      if (action === "customerPayment") {
+        const payments = validPayments(payload.payments);
+        if (!payments.length) throw new Error("Informe o recebimento.");
+        const amount = payments.reduce((n, p) => n + p.amount, 0),
+          eventId = id();
+        d.customerLedger.push({
+          id: eventId,
+          requestId: payload.requestId,
+          customerId: customer.id,
+          date,
+          kind: "payment",
+          description: "Recebimento do cliente",
+          amount,
+          payments,
+        });
+        recordCash(d, payments, date, customer.id, eventId);
+      } else {
+        if (
+          !Number.isSafeInteger(payload.amount) ||
+          payload.amount === 0 ||
+          Math.abs(payload.amount) > 1e11 ||
+          !String(payload.description || "").trim()
+        )
+          throw new Error("Informe valor e justificativa do ajuste.");
+        d.customerLedger.push({
+          id: id(),
+          requestId: payload.requestId,
+          customerId: customer.id,
+          date,
+          kind: "adjustment",
+          description: payload.description.trim(),
+          amount: payload.amount,
+        });
+      }
+      reconcileCustomer(d, customer.id);
     }
     if (action === "employee") {
       need("employees.manage");
@@ -490,7 +677,14 @@ export const demoRepository = {
     }
     if (action === "settle") {
       need("finance.manage");
-      d.entries.find((e) => e.id === payload.id).status = "paid";
+      const entry = d.entries.find((e) => e.id === payload.id);
+      if (!entry || entry.status !== "planned")
+        throw new Error("Lançamento já processado.");
+      if (entry.category === "receivable")
+        throw new Error(
+          "Registre o recebimento no extrato do cliente, informando a forma de pagamento.",
+        );
+      entry.status = "paid";
     }
     if (action === "settings") {
       if (member.role !== "owner") throw new Error("Apenas proprietário.");

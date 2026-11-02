@@ -144,3 +144,16 @@ npm run dev
 ```
 
 Se já tiver essa branch local, use `git switch feat/acesso-local-admin-storage` e `git pull --ff-only` em vez de `--track`. Preserve seu `.env.local`; não comite credenciais.
+
+## Vendas e conta do cliente (local)
+
+Baseado na análise de `CadastrarVenda.tsx`, `VendaRepository.tsx` e histórico de clientes do sistema antigo, sem alterar o repositório em produção.
+
+- Vendas: adicione vários produtos por unidade ou embalagem, selecione cliente e adicione um ou mais pagamentos em Pix, dinheiro, cartão de crédito ou débito. Crédito do cartão é recebimento; fiado é ausência ou insuficiência de pagamentos.
+- Confira saldo atual/projetado e confirme a dívida quando existir. Para consumidor avulso, o recebido precisa ser exatamente o total (informe dinheiro líquido após troco).
+- Clientes → Extrato: compras, total recebido, débito, crédito disponível e movimentações com saldo acumulado. Registre recebimentos parciais ou totais com permissão `finance.manage`. O excedente vira crédito e é usado automaticamente na próxima compra.
+- Recebimentos/créditos abatem dívidas da mais antiga para a mais recente. Ajustes justificados de débito/crédito não movimentam caixa. Venda pendente de aprovação não movimenta estoque, caixa ou conta do cliente até ser aprovada.
+- Financeiro separa recebido de saldo a receber, evitando contar crédito reaproveitado como nova receita. Recebíveis de vendas são baixados pelo extrato, com a forma de pagamento registrada.
+- Valores monetários em centavos; eventos de extrato preservados. O legado local `payment: credit` continua sendo a receber; nunca é convertido em cartão de crédito.
+
+O novo fluxo comercial está habilitado no adaptador local. Operações de venda/aprovação/conta no adaptador Firebase são bloqueadas até integrar o backend equivalente. Não há processamento bancário, taxas ou conciliação de cartões. Edição/cancelamento de venda e importação dos dados de produção ainda não fazem parte deste fluxo. A importação será mapeada e conferida após a validação funcional.

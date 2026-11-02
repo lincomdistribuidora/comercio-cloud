@@ -111,7 +111,10 @@ export function Finance({ data: d, member, run, busy }) {
               </Cell>
               <Cell>{t("status." + e.status)}</Cell>
               <Cell>
-                {e.status === "planned" && (
+                {e.category === "receivable" && (
+                  <span>{t("saleFlow.receiveInCustomer")}</span>
+                )}
+                {e.status === "planned" && e.category !== "receivable" && (
                   <Button
                     secondary
                     disabled={busy}

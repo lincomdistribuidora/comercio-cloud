@@ -2,6 +2,12 @@
 
 ## 0.3.0 — proposta neste PR
 
+- Carrinho com vários produtos, unidades/fardos e pagamentos mistos Pix, dinheiro e cartões.
+- Conta do cliente com compras, pagamentos parciais, fiado, crédito, extrato e ajustes justificados.
+- Recebimentos e recebíveis reconciliados sem duplicar caixa; aprovação preserva estoque e saldo.
+- Preserva vendas locais antigas; importação de produção fica para etapa posterior.
+
+
 - Home pública com vantagens, módulos, planos, criação de conta e entrada.
 - Cadastro local de proprietário com primeira empresa Free, sem administração geral.
 - Empresas e filiais com vínculo à matriz, checagem de propriedade e dados separados por unidade.
