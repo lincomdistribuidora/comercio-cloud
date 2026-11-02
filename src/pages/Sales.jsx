@@ -1,3 +1,4 @@
+import { SaleDetail } from "./SaleDetail";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell } from "../components/ui";
@@ -5,7 +6,7 @@ import { can, cents } from "../domain/policy";
 import { PAYMENT_METHODS, customerSummary } from "../domain/customerAccount";
 import { money, Packaging, Badge } from "./shared";
 /** Carrinho local com embalagens, pagamentos mistos e saldo projetado do cliente. */
-export function Sales({ data: d, member, run, busy }) {
+export function Sales({ data: d, member, run, busy, saleContext, onNewSale }) {
   const { t } = useTranslation(),
     f = (k) => t("saleFlow." + k),
     currency = d.settings.currency;
@@ -16,9 +17,10 @@ export function Sales({ data: d, member, run, busy }) {
     [payments, setPayments] = useState([]),
     [method, setMethod] = useState("pix"),
     [amount, setAmount] = useState(""),
-    [customerId, setCustomer] = useState(""),
+    [customerId, setCustomer] = useState(saleContext?.customerId || ""),
     [debtAccepted, setDebtAccepted] = useState(false),
     [requestId, setRequest] = useState(() => crypto.randomUUID());
+  const [selectedSale, setSelectedSale] = useState("");
   const p = d.products.find((p) => p.id === productId),
     total = items.reduce((n, i) => n + i.total, 0),
     paid = payments.reduce((n, p) => n + p.amount, 0),
@@ -298,6 +300,9 @@ export function Sales({ data: d, member, run, busy }) {
                 </Badge>
               </Cell>
               <Cell>
+                <Button secondary onClick={() => setSelectedSale(s.id)}>
+                  {f("viewSale")}
+                </Button>
                 {s.status === "pending" && can(member, "sales.approve") && (
                   <Button
                     disabled={busy}
@@ -311,6 +316,18 @@ export function Sales({ data: d, member, run, busy }) {
           ))}
         </Table>
       </Card>
+      {selectedSale && (
+        <SaleDetail
+          key={selectedSale}
+          data={d}
+          saleId={selectedSale}
+          member={member}
+          run={run}
+          busy={busy}
+          onClose={() => setSelectedSale("")}
+          onNewSale={onNewSale}
+        />
+      )}
     </div>
   );
 }

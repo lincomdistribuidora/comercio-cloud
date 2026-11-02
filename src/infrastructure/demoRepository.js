@@ -567,6 +567,64 @@ export const demoRepository = {
       sale.status = "completed";
       if (sale.customerId) reconcileCustomer(d, sale.customerId);
     }
+    if (action === "appendSale") {
+      need("sales.create");
+      const sale = d.sales.find((x) => x.id === payload.saleId);
+      if (!sale || sale.status !== "completed")
+        throw new Error("Selecione uma venda concluída.");
+      if (d.settings.salePolicy === "approval") need("sales.approve");
+      if (!payload.requestId) throw new Error("Identificador obrigatório.");
+      sale.additions ||= [];
+      if (sale.additions.some((a) => a.requestId === payload.requestId))
+        return true;
+      if (!sale.customerId)
+        throw new Error("Novos produtos a prazo exigem cliente vinculado.");
+      const p = d.products.find((p) => p.id === payload.productId);
+      if (!p) throw new Error("Produto não encontrado.");
+      const quantity = baseQuantity(
+          payload.quantity,
+          payload.pack === "package" ? p.packSize : 1,
+        ),
+        total = quantity * p.price;
+      if (
+        !Number.isSafeInteger(total) ||
+        total <= 0 ||
+        sale.total + total > 1e11
+      )
+        throw new Error("Total inválido.");
+      if (p.stock < quantity) throw new Error("Estoque insuficiente.");
+      const date = new Date().toISOString(),
+        item = {
+          productId: p.id,
+          product: p.name,
+          quantity,
+          unitPrice: p.price,
+          total,
+        };
+      sale.items.push(item);
+      sale.quantity += quantity;
+      sale.total += total;
+      sale.product = [...new Set(sale.items.map((i) => i.product))].join(", ");
+      sale.additions.push({ requestId: payload.requestId, date, item });
+      p.stock -= quantity;
+      d.movements.unshift({
+        id: id(),
+        product: p.name,
+        delta: -quantity,
+        reason: "Complemento de venda",
+        date,
+      });
+      d.customerLedger.push({
+        id: id(),
+        customerId: sale.customerId,
+        saleId: sale.id,
+        date,
+        kind: "sale",
+        description: "Complemento da venda • " + p.name,
+        amount: -total,
+      });
+      reconcileCustomer(d, sale.customerId);
+    }
     if (action === "customerPayment" || action === "customerAdjustment") {
       need("finance.manage");
       const customer = d.customers.find((c) => c.id === payload.customerId);
@@ -575,6 +633,16 @@ export const demoRepository = {
         throw new Error("Identificador da operação obrigatório.");
       if (d.customerLedger.some((e) => e.requestId === payload.requestId))
         return true;
+      const linkedSale = payload.saleId
+        ? d.sales.find(
+            (x) =>
+              x.id === payload.saleId &&
+              x.customerId === customer.id &&
+              x.status === "completed",
+          )
+        : null;
+      if (payload.saleId && !linkedSale)
+        throw new Error("Venda não encontrada para este cliente.");
       const date = new Date().toISOString();
       if (action === "customerPayment") {
         const payments = validPayments(payload.payments);
@@ -587,7 +655,11 @@ export const demoRepository = {
           customerId: customer.id,
           date,
           kind: "payment",
-          description: "Recebimento do cliente",
+          description: linkedSale
+            ? "Recebimento da compra • " + linkedSale.product
+            : "Recebimento do cliente",
+          saleId: linkedSale?.id || "",
+          allocationSaleId: linkedSale?.id || "",
           amount,
           payments,
         });

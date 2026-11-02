@@ -156,4 +156,12 @@ Baseado na análise de `CadastrarVenda.tsx`, `VendaRepository.tsx` e histórico 
 - Financeiro separa recebido de saldo a receber, evitando contar crédito reaproveitado como nova receita. Recebíveis de vendas são baixados pelo extrato, com a forma de pagamento registrada.
 - Valores monetários em centavos; eventos de extrato preservados. O legado local `payment: credit` continua sendo a receber; nunca é convertido em cartão de crédito.
 
-O novo fluxo comercial está habilitado no adaptador local. Operações de venda/aprovação/conta no adaptador Firebase são bloqueadas até integrar o backend equivalente. Não há processamento bancário, taxas ou conciliação de cartões. Edição/cancelamento de venda e importação dos dados de produção ainda não fazem parte deste fluxo. A importação será mapeada e conferida após a validação funcional.
+O novo fluxo comercial está habilitado no adaptador local. Operações de venda/aprovação/conta no adaptador Firebase são bloqueadas até integrar o backend equivalente. Não há processamento bancário, taxas ou conciliação de cartões. Cancelamento, alteração dos itens já lançados e importação dos dados de produção ainda não fazem parte deste fluxo. A importação será mapeada e conferida após a validação funcional.
+
+### Detalhes e continuidade de compras
+
+Em Clientes, **Nova venda** abre o lançamento com o cliente selecionado. No extrato, **Movimentações de débito e crédito** mostra o saldo acumulado; **Compras realizadas** lista as vendas e oferece **Ver compra**. O mesmo detalhe pode ser aberto em Vendas.
+
+O detalhe mostra itens, preços registrados, pagamentos e saldo a receber. Permite acrescentar produtos pelo preço atual, com confirmação e baixa de estoque; itens e eventos anteriores são preservados. Com política de aprovação, apenas quem possui `sales.approve` pode complementar compra concluída. Sem essa política, exige `sales.create`. O complemento requer cliente vinculado e entra na conta do cliente. Não é possível complementar uma venda pendente.
+
+Recebimentos pelo detalhe exigem `finance.manage` e priorizam a compra selecionada; o excedente abate outras dívidas e depois vira crédito. Recebimentos gerais pelo extrato continuam abatendo a dívida mais antiga. O atalho **Nova venda** também está no detalhe e no extrato. Troca de loja ou usuário limpa o contexto de navegação.

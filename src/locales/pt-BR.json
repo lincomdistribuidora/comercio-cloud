@@ -366,7 +366,22 @@
     "adjustHint": "Ajuste de saldo sem movimentar caixa. Use para saldo inicial ou correção justificada.",
     "change": "Movimentação",
     "balance": "Saldo do cliente",
-    "purchases": "Compras do cliente",
-    "receiveInCustomer": "Receber em Clientes → Extrato do cliente"
+    "purchases": "Compras realizadas",
+    "receiveInCustomer": "Receber em Clientes → Extrato do cliente",
+    "newSale": "Nova venda",
+    "viewSale": "Ver compra",
+    "saleDetails": "Detalhes da compra",
+    "saleMissing": "Compra não encontrada neste estabelecimento.",
+    "unitPrice": "Preço unitário",
+    "paymentHistory": "Pagamentos desta compra",
+    "receiveSale": "Novo recebimento desta compra",
+    "targetPaymentHint": "Este recebimento prioriza esta compra. O excedente abate outras dívidas e depois fica como crédito.",
+    "paymentPermissionHint": "É necessária permissão de financeiro para registrar recebimentos.",
+    "continueSale": "Continuar lançamentos nesta compra",
+    "appendHint": "O novo produto será acrescentado à compra pelo preço atual e baixará o estoque. O valor entra na conta do cliente; os itens e recebimentos anteriores são preservados.",
+    "confirmAppend": "Confirmo o novo lançamento e seu impacto no saldo do cliente.",
+    "append": "Lançar nesta compra",
+    "appendPermissionHint": "Com aprovação de vendas habilitada, apenas quem pode autorizar vendas pode complementar uma compra concluída.",
+    "accountHistory": "Movimentações de débito e crédito"
   }
 }

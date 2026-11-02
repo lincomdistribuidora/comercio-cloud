@@ -43,15 +43,31 @@ export function customerSummary(data, customerId) {
 /** Distribui créditos e recebimentos pela dívida mais antiga, sem gerar caixa novamente. */
 export function reconcileCustomer(data, customerId) {
   const events = data.customerLedger.filter((e) => e.customerId === customerId);
-  let available = events
-    .filter((e) => e.amount > 0)
-    .reduce((n, e) => n + e.amount, 0);
-  for (const e of events.filter((e) => e.amount < 0)) {
-    const used = Math.min(available, -e.amount);
+  const charges = events
+    .filter((e) => e.amount < 0)
+    .map((e) => ({ ...e, remaining: -e.amount }));
+  let available = 0;
+  for (const credit of events.filter((e) => e.amount > 0)) {
+    let amount = credit.amount;
+    if (credit.allocationSaleId)
+      for (const charge of charges.filter(
+        (e) => e.saleId === credit.allocationSaleId,
+      )) {
+        const used = Math.min(amount, charge.remaining);
+        charge.remaining -= used;
+        amount -= used;
+      }
+    available += amount;
+  }
+  for (const sale of data.sales.filter((s) => s.customerId === customerId))
+    sale.outstanding = 0;
+  for (const charge of charges) {
+    const used = Math.min(available, charge.remaining);
     available -= used;
-    if (e.kind === "sale") {
-      const sale = data.sales.find((s) => s.id === e.saleId);
-      if (sale) sale.outstanding = -e.amount - used;
+    charge.remaining -= used;
+    if (charge.kind === "sale") {
+      const sale = data.sales.find((s) => s.id === charge.saleId);
+      if (sale) sale.outstanding += charge.remaining;
     }
   }
   data.entries = data.entries.filter(

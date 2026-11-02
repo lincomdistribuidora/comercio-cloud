@@ -202,3 +202,115 @@ test("legado a receber permanece fiado; recebido antigo continua dinheiro", asyn
   assert.equal(result.entries.length, 1);
   assert.equal(result.entries[0].category, "receivable");
 });
+
+test("complemento preserva itens, soma débito e baixa estoque uma só vez", async () => {
+  await setup();
+  await sale();
+  let d = await repo.read(tid);
+  const sid = d.sales[0].id,
+    beforeItem = structuredClone(d.sales[0].items[0]);
+  const payload = {
+    saleId: sid,
+    productId: pid,
+    quantity: 2,
+    pack: "unit",
+    requestId: crypto.randomUUID(),
+  };
+  await repo.command(tid, "appendSale", payload);
+  await repo.command(tid, "appendSale", payload);
+  d = await repo.read(tid);
+  assert.equal(d.sales[0].total, 7000);
+  assert.equal(d.sales[0].outstanding, 7000);
+  assert.equal(d.products[0].stock, 106);
+  assert.deepEqual(d.sales[0].items[0], beforeItem);
+  assert.equal(d.sales[0].items.length, 2);
+  assert.equal(customerSummary(d, cid).debt, 7000);
+  const before = JSON.stringify(d);
+  await assert.rejects(
+    () =>
+      repo.command(tid, "appendSale", {
+        ...payload,
+        quantity: 1000,
+        requestId: crypto.randomUUID(),
+      }),
+    /Estoque/,
+  );
+  assert.equal(JSON.stringify(await repo.read(tid)), before);
+});
+test("recebimento no detalhe prioriza compra selecionada e valida vínculo do cliente", async () => {
+  await setup();
+  await sale();
+  let d = await repo.read(tid);
+  const first = d.sales[0].id;
+  await sale();
+  d = await repo.read(tid);
+  const second = d.sales[0].id;
+  await repo.command(tid, "customerPayment", {
+    customerId: cid,
+    saleId: second,
+    payments: [{ method: "pix", amount: 6000 }],
+    requestId: crypto.randomUUID(),
+  });
+  d = await repo.read(tid);
+  assert.equal(d.sales.find((s) => s.id === second).outstanding, 0);
+  assert.equal(d.sales.find((s) => s.id === first).outstanding, 6000);
+  assert.equal(customerSummary(d, cid).debt, 6000);
+  await assert.rejects(
+    () =>
+      repo.command(tid, "customerPayment", {
+        customerId: cid,
+        saleId: "other",
+        payments: [{ method: "pix", amount: 100 }],
+        requestId: crypto.randomUUID(),
+      }),
+    /Venda não encontrada/,
+  );
+});
+test("vendedor pode complementar com política automática, mas não ignora aprovação e não recebe", async () => {
+  await setup();
+  await sale();
+  const sid = (await repo.read(tid)).sales[0].id;
+  await repo.command(tid, "employee", {
+    name: "Vendedor",
+    username: "seller",
+    role: "seller",
+    active: true,
+    permissions: ["sales.create"],
+    password: "Vendedor123!",
+  });
+  const employee = (await repo.read(tid)).employees[0];
+  await repo.command(tid, "settings", { salePolicy: "approval" });
+  await repo.switchDemoUser(employee.uid);
+  await assert.rejects(
+    () =>
+      repo.command(tid, "appendSale", {
+        saleId: sid,
+        productId: pid,
+        quantity: 1,
+        pack: "unit",
+        requestId: crypto.randomUUID(),
+      }),
+    /permissão/,
+  );
+  await assert.rejects(
+    () =>
+      repo.command(tid, "customerPayment", {
+        customerId: cid,
+        saleId: sid,
+        payments: [{ method: "cash", amount: 100 }],
+        requestId: crypto.randomUUID(),
+      }),
+    /permissão/,
+  );
+  await repo.switchDemoUser("demo-owner");
+  await repo.command(tid, "settings", { salePolicy: "automatic" });
+  await repo.switchDemoUser(employee.uid);
+  await repo.command(tid, "appendSale", {
+    saleId: sid,
+    productId: pid,
+    quantity: 1,
+    pack: "unit",
+    requestId: crypto.randomUUID(),
+  });
+  assert.equal((await repo.read(tid)).sales[0].total, 6500);
+});

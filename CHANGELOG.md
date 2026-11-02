@@ -2,6 +2,11 @@
 
 ## 0.3.0 — proposta neste PR
 
+- Detalhe de compra acessível no extrato e em vendas; títulos distinguem movimentações e compras.
+- Nova venda com cliente preenchido a partir da lista, extrato e detalhe.
+- Complementos de produtos sem alterar itens anteriores; recebimentos vinculados à compra com permissões e idempotência.
+
+
 - Carrinho com vários produtos, unidades/fardos e pagamentos mistos Pix, dinheiro e cartões.
 - Conta do cliente com compras, pagamentos parciais, fiado, crédito, extrato e ajustes justificados.
 - Recebimentos e recebíveis reconciliados sem duplicar caixa; aprovação preserva estoque e saldo.

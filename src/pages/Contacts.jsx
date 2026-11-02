@@ -12,7 +12,7 @@ import {
 } from "../domain/policy";
 import { money, form, Badge, Packaging } from "./shared";
 /** Cadastros básicos independentes para clientes e fornecedores. */
-export function Contacts({ data: d, run, busy, type, member }) {
+export function Contacts({ data: d, run, busy, type, member, onNewSale }) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState("");
   const rows = type === "customer" ? d.customers : d.suppliers;
@@ -66,6 +66,11 @@ export function Contacts({ data: d, run, busy, type, member }) {
                     <Button secondary onClick={() => setSelected(c.id)}>
                       {t("saleFlow.statement")}
                     </Button>
+                    {can(member, "sales.create") && (
+                      <Button onClick={() => onNewSale(c.id)}>
+                        {t("saleFlow.newSale")}
+                      </Button>
+                    )}
                   </Cell>
                 </>
               )}
@@ -81,6 +86,7 @@ export function Contacts({ data: d, run, busy, type, member }) {
           member={member}
           run={run}
           busy={busy}
+          onNewSale={onNewSale}
         />
       )}
     </div>

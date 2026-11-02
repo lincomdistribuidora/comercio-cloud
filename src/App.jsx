@@ -48,6 +48,10 @@ export default function App() {
   const w = useWorkspace();
   const { theme, toggleTheme } = useTheme();
   const { t } = useTranslation();
+  const [saleContext, setSaleContext] = useState(null);
+  useEffect(() => {
+    setSaleContext(null);
+  }, [w.user?.uid, w.tenantId]);
   const [page, setPage] = useState("overview"),
     [mobile, setMobile] = useState(false),
     [platform, setPlatform] = useState(null);
@@ -126,6 +130,13 @@ export default function App() {
     busy: w.busy,
     tenantId: w.tenantId,
     user: w.user,
+    saleContext,
+    onNewSale: (customerId) => {
+      setSaleContext({ customerId, token: crypto.randomUUID() });
+      setPage("sales");
+      setMobile(false);
+      window.scrollTo({ top: 0 });
+    },
   };
   async function loadPlatform() {
     try {
@@ -318,11 +329,21 @@ export default function App() {
           {!w.data ? (
             <Card>{t("loading")}</Card>
           ) : Page ? (
-            <Page {...props} />
+            <Page
+              key={
+                w.tenantId +
+                ":" +
+                (effectivePage === "sales"
+                  ? saleContext?.token || "default"
+                  : effectivePage)
+              }
+              {...props}
+            />
           ) : effectivePage === "usage" ? (
             <Usage {...props} platform={platform} loadPlatform={loadPlatform} />
           ) : (
             <Contacts
+              key={w.tenantId + ":" + page}
               {...props}
               type={page === "customers" ? "customer" : "supplier"}
             />
