@@ -33,9 +33,16 @@ export function customerSummary(data, customerId) {
     debt: Math.max(0, -balance),
     credit: Math.max(0, balance),
     spent: sales.reduce((n, s) => n + s.total, 0),
-    received: events
-      .filter((e) => e.kind === "payment")
-      .reduce((n, e) => n + e.amount, 0),
+    received:
+      sales
+        .filter((s) => s.historical)
+        .reduce(
+          (n, s) => n + (s.payments || []).reduce((n, p) => n + p.amount, 0),
+          0,
+        ) +
+      events
+        .filter((e) => e.kind === "payment")
+        .reduce((n, e) => n + e.amount, 0),
     statement,
     sales,
   };

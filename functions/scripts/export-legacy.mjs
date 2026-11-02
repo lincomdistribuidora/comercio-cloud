@@ -38,7 +38,8 @@ async function readCollection(name) {
 }
 try {
   const produtos = await readCollection("produtos"),
-    clientes = await readCollection("clientes");
+    clientes = await readCollection("clientes"),
+    vendas = await readCollection("vendas");
   await mkdir(dirname(output), { recursive: true });
   await writeFile(
     output,
@@ -50,6 +51,7 @@ try {
         exportedAt: new Date().toISOString(),
         produtos,
         clientes,
+        vendas,
       },
       null,
       2,
@@ -57,7 +59,7 @@ try {
     { flag: "wx", mode: 0o600 },
   );
   console.log(
-    `Exportação concluída: ${produtos.length} produtos e ${clientes.length} clientes. Arquivo: ${output}`,
+    `Exportação concluída: ${produtos.length} produtos, ${clientes.length} clientes e ${vendas.length} vendas. Arquivo: ${output}`,
   );
   console.log(
     "Somente leituras foram executadas. Confira os saldos e faça a exportação final sem alterações/vendas simultâneas no legado.",

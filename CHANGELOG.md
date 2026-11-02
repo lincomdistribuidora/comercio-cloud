@@ -2,6 +2,11 @@
 
 ## 0.3.0 — proposta neste PR
 
+- Importação por empresa centralizada em Empresas e filiais, reunindo produtos, clientes e vendas com validação integral e remapeamento de IDs.
+- Exportador inclui vendas; histórico consultável sem reaplicar estoque, caixa ou dívida. Recebimentos posteriores ocorrem na conta do cliente.
+- Fornecedores, equipe e credenciais de usuários não fazem parte dessa migração.
+
+
 - Estoque mínimo por produto e alertas operacionais, com relatórios de inventário/reposição e vendas por mercadoria exportáveis em CSV.
 - Importador local por empresa com prévia, permissões, validação integral, ID de origem e saldos iniciais de clientes sem caixa.
 - Exportador somente leitura do Firestore antigo e roteiro Windows; dados reais ainda não exportados/importados.

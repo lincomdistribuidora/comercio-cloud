@@ -51,14 +51,17 @@ export function Sales(props) {
   const rows = d.sales.filter(
     (s) =>
       (status === "all" ||
-        (s.status === "pending"
-          ? "pending"
-          : s.outstanding > 0
-            ? "receivable"
-            : "settled") === status) &&
+        (s.historical
+          ? "historical"
+          : s.status === "pending"
+            ? "pending"
+            : s.outstanding > 0
+              ? "receivable"
+              : "settled") === status) &&
       [
         s.product,
         d.customers.find((c) => c.id === s.customerId)?.name ||
+          s.customerName ||
           t("sales.walkIn"),
         s.id,
       ]
@@ -105,6 +108,9 @@ export function Sales(props) {
           <Field label={t("statusLabel")}>
             <select value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="all">{u("all")}</option>
+              <option value="historical">
+                {t("companyMigration.historical")}
+              </option>
               <option value="receivable">{u("receivable")}</option>
               <option value="settled">{u("settled")}</option>
               <option value="pending">{t("status.pending")}</option>
@@ -132,6 +138,7 @@ export function Sales(props) {
               <Cell>
                 <p>
                   {d.customers.find((c) => c.id === s.customerId)?.name ||
+                    s.customerName ||
                     t("sales.walkIn")}
                 </p>
                 <p className="mt-1 max-w-64 truncate text-xs text-slate-500 dark:text-slate-300">
@@ -140,15 +147,17 @@ export function Sales(props) {
               </Cell>
               <Cell>{money(s.total, d.settings.currency)}</Cell>
               <Cell>
-                {s.status === "pending"
+                {s.historical || s.status === "pending"
                   ? "—"
                   : money(s.outstanding || 0, d.settings.currency)}
               </Cell>
               <Cell>
                 <Badge pending={s.status === "pending" || s.outstanding > 0}>
-                  {s.status === "pending"
-                    ? t("status.pending")
-                    : u(s.outstanding > 0 ? "receivable" : "settled")}
+                  {s.historical
+                    ? t("companyMigration.historical")
+                    : s.status === "pending"
+                      ? t("status.pending")
+                      : u(s.outstanding > 0 ? "receivable" : "settled")}
                 </Badge>
               </Cell>
               <Cell>

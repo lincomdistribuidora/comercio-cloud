@@ -106,6 +106,7 @@ export const firebaseRepository = {
     if (
       [
         "importLegacy",
+        "importCompany",
         "setPlan",
         "sale",
         "approve",

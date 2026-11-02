@@ -1,10 +1,13 @@
+import { ImportCompany } from "../components/ImportCompany";
+import { can } from "../domain/policy";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
 import { Card, Field, Button, Table, Cell } from "../components/ui";
 /** Proprietário administra suas empresas e filiais, com operação isolada por unidade. */
-export function Businesses({ member, run, busy, tenantId }) {
+export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
   const { t } = useTranslation();
+  const [importing, setImporting] = useState(false);
   const [rows, setRows] = useState([]),
     [kind, setKind] = useState("company"),
     [error, setError] = useState("");
@@ -32,9 +35,29 @@ export function Businesses({ member, run, busy, tenantId }) {
     });
     if (result) setRows(await repository.ownedEstablishments());
   }
+  if (importing)
+    return (
+      <ImportCompany
+        data={data}
+        tenantName={tenantName}
+        run={run}
+        busy={busy}
+        onClose={() => setImporting(false)}
+      />
+    );
   const companies = rows.filter((row) => !row.parentTenantId);
   return (
     <div className="space-y-6">
+      {can(member, "data.import") && (
+        <Card title={t("companyMigration.title")}>
+          <p className="mb-4 text-sm">
+            {t("companyMigration.destinationHint", { name: tenantName })}
+          </p>
+          <Button onClick={() => setImporting(true)}>
+            {t("companyMigration.title")}
+          </Button>
+        </Card>
+      )}
       <Card title={t("businesses.new")}>
         <form onSubmit={submit} className="grid gap-4 sm:grid-cols-3">
           <Field label={t("businesses.kind")}>

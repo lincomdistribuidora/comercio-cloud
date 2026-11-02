@@ -241,7 +241,7 @@ export function CustomerAccount({
                 </Cell>
                 <Cell>{s.product}</Cell>
                 <Cell>{m(s.total)}</Cell>
-                <Cell>{m(s.outstanding || 0)}</Cell>
+                <Cell>{s.historical ? "—" : m(s.outstanding || 0)}</Cell>
                 <Cell>
                   <Button
                     secondary

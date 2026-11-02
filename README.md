@@ -206,3 +206,7 @@ O financeiro Free mostra comparação de recebidos/pagos e pendências. Nos pago
 Produtos têm mínimo em unidades-base e alertas na visão geral/estoque. Relatórios de inventário, reposição e vendas por mercadoria exportam CSV por empresa. A importação local de produtos/clientes tem permissão específica, prévia, validação e prevenção de duplicação.
 
 Consulte [o roteiro de migração](docs/MIGRACAO_LEGADO.md) para exportar as coleções do Firebase antigo e importar na empresa escolhida. O exportador é somente leitura e exige credenciais locais autorizadas; os dados reais ainda não foram migrados.
+
+### Importar a única empresa antiga
+
+Em **Empresas e filiais → Importar empresa do sistema antigo**, a empresa/filial selecionada recebe produtos, clientes e vendas no mesmo fluxo. O exportador atualizado inclui `vendas`; gere um novo arquivo `exports/empresa-completa.json` a partir de `distribuidora-play-boy`. Vendas são histórico consultável sem reaplicar estoque/caixa/dívida: saldos atuais dos cadastros são a referência inicial. Fornecedores e equipe ficam fora. Veja o roteiro atualizado de migração.

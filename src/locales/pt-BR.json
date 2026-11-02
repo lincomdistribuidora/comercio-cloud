@@ -539,5 +539,20 @@
     "confirm": "Conferi a empresa de destino, o estoque, os valores e os saldos. Autorizo importar os novos registros.",
     "apply": "Confirmar importação",
     "done": "Importação concluída. Confira os cadastros e o relatório de estoque."
+  },
+  "companyMigration": {
+    "title": "Importar empresa do sistema antigo",
+    "destinationHint": "Destino atual: {{name}}. Selecione a empresa/filial no sidebar antes de começar. O arquivo reúne produtos, clientes e vendas da única empresa antiga.",
+    "hint": "Migração completa da única empresa do sistema antigo para a unidade selecionada. Produtos, clientes e vendas são importados juntos. Não cria fornecedores, funcionários ou outra empresa automaticamente.",
+    "history": "Estoque e saldos atuais serão preservados como retrato da origem. Vendas entram como histórico consultável, sem nova baixa de estoque ou lançamento de dívida/caixa. Pagamentos posteriores devem ser feitos pela conta do cliente.",
+    "collection": "Tabela de origem",
+    "found": "No arquivo",
+    "new": "Novos",
+    "skipped": "Já importados",
+    "errors": "Erros",
+    "confirm": "Conferi a empresa de destino e os totais das três tabelas. Autorizo a migração, usando o saldo atual dos clientes e o estoque atual da origem.",
+    "done": "Empresa importada: produtos, clientes e histórico de vendas disponíveis. Confira estoque, saldos e relatórios antes do corte definitivo.",
+    "historical": "Histórico importado",
+    "readOnly": "Venda histórica somente para consulta. Não reaplica estoque, caixa ou dívida. Para receber valores antigos, use a conta do cliente."
   }
 }

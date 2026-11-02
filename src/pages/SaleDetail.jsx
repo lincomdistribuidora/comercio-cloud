@@ -113,6 +113,7 @@ export function SaleDetail({
           </h2>
           <p className="mt-2 text-sm">
             {data.customers.find((c) => c.id === sale.customerId)?.name ||
+              sale.customerName ||
               t("sales.walkIn")}{" "}
             •{" "}
             {new Date(sale.date).toLocaleString(
@@ -136,6 +137,11 @@ export function SaleDetail({
           {u("operationSaved")}
         </p>
       )}
+      {sale.historical && (
+        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          {t("companyMigration.readOnly")} • {sale.legacyStatus}
+        </p>
+      )}
       {overview ? (
         <>
           <Card>
@@ -147,16 +153,20 @@ export function SaleDetail({
                 <p>
                   {f("due")}:{" "}
                   <b>
-                    {sale.status === "pending" ? "—" : m(sale.outstanding || 0)}
+                    {sale.historical || sale.status === "pending"
+                      ? "—"
+                      : m(sale.outstanding || 0)}
                   </b>
                 </p>
               </div>
               <Badge
                 pending={sale.status === "pending" || sale.outstanding > 0}
               >
-                {sale.status === "pending"
-                  ? t("status.pending")
-                  : u(sale.outstanding > 0 ? "receivable" : "settled")}
+                {sale.historical
+                  ? t("companyMigration.historical")
+                  : sale.status === "pending"
+                    ? t("status.pending")
+                    : u(sale.outstanding > 0 ? "receivable" : "settled")}
               </Badge>
             </div>
             <Table
@@ -212,27 +222,29 @@ export function SaleDetail({
             )}
           </Card>
           <div className="flex flex-wrap gap-3">
-            {sale.status === "completed" && sale.customerId && (
-              <>
-                {can(member, "finance.manage") && (
-                  <Button
-                    disabled={busy}
-                    onClick={() => choose("customerPayment")}
-                  >
-                    {u("receivePayment")}
-                  </Button>
-                )}
-                {canAppend && (
-                  <Button
-                    secondary
-                    disabled={busy}
-                    onClick={() => choose("appendSale")}
-                  >
-                    {u("addProducts")}
-                  </Button>
-                )}
-              </>
-            )}
+            {!sale.historical &&
+              sale.status === "completed" &&
+              sale.customerId && (
+                <>
+                  {can(member, "finance.manage") && (
+                    <Button
+                      disabled={busy}
+                      onClick={() => choose("customerPayment")}
+                    >
+                      {u("receivePayment")}
+                    </Button>
+                  )}
+                  {canAppend && (
+                    <Button
+                      secondary
+                      disabled={busy}
+                      onClick={() => choose("appendSale")}
+                    >
+                      {u("addProducts")}
+                    </Button>
+                  )}
+                </>
+              )}
             {sale.status === "pending" && can(member, "sales.approve") && (
               <Button
                 disabled={busy}

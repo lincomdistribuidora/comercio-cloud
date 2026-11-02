@@ -1,4 +1,8 @@
-import { prepareLegacyImport, stockNumber } from "../domain/legacyImport.js";
+import {
+  prepareCompanyImport,
+  prepareLegacyImport,
+  stockNumber,
+} from "../domain/legacyImport.js";
 import {
   PLANS,
   planFor,
@@ -511,6 +515,75 @@ export const demoRepository = {
     const need = (p) => {
       if (!can(member, p)) throw new Error("Sem permissão.");
     };
+    if (action === "importCompany") {
+      need("data.import");
+      need("products.write");
+      need("sales.create");
+      need("finance.manage");
+      const preview = prepareCompanyImport(payload.input, d);
+      if (preview.errors.length)
+        throw new Error("Migração contém erros. Nenhum dado foi importado.");
+      const date = new Date().toISOString();
+      for (const row of preview.groups[0].rows) {
+        const pid = id();
+        d.products.push({ ...row, id: pid });
+        if (row.stock)
+          d.movements.push({
+            id: id(),
+            product: row.name,
+            delta: row.stock,
+            reason: "Estoque atual importado do legado",
+            date,
+            imported: true,
+          });
+      }
+      for (const row of preview.groups[1].rows) {
+        const { openingBalance, ...customer } = row,
+          cid = id();
+        d.customers.push({ ...customer, id: cid });
+        if (openingBalance)
+          d.customerLedger.push({
+            id: id(),
+            customerId: cid,
+            kind: "adjustment",
+            description: "Saldo atual importado do legado",
+            amount: openingBalance,
+            date,
+          });
+      }
+      for (const row of preview.groups[2].rows) {
+        const customer = d.customers.find(
+          (c) =>
+            c.legacySource?.projectId === preview.projectId &&
+            c.legacySource.id === row.legacyCustomerId,
+        );
+        d.sales.push({
+          ...row,
+          id: id(),
+          customerId: customer?.id || "",
+          items: row.items.map((i) => ({
+            ...i,
+            productId:
+              d.products.find(
+                (p) =>
+                  p.legacySource?.projectId === preview.projectId &&
+                  p.legacySource.id === i.legacyProductId,
+              )?.id || "",
+          })),
+        });
+      }
+      d.sales.sort((a, b) => b.date.localeCompare(a.date));
+      d.imports ||= [];
+      d.imports.push({
+        id: id(),
+        type: "company",
+        projectId: preview.projectId,
+        count: preview.ready,
+        skipped: preview.skipped,
+        date,
+        uid: s.user.uid,
+      });
+    }
     if (action === "importLegacy") {
       need("data.import");
       need(payload.type === "products" ? "products.write" : "sales.create");
@@ -671,7 +744,7 @@ export const demoRepository = {
     if (action === "appendSale") {
       need("sales.create");
       const sale = d.sales.find((x) => x.id === payload.saleId);
-      if (!sale || sale.status !== "completed")
+      if (!sale || sale.status !== "completed" || sale.historical)
         throw new Error("Selecione uma venda concluída.");
       if (d.settings.salePolicy === "approval") need("sales.approve");
       if (!payload.requestId) throw new Error("Identificador obrigatório.");
@@ -744,6 +817,10 @@ export const demoRepository = {
         : null;
       if (payload.saleId && !linkedSale)
         throw new Error("Venda não encontrada para este cliente.");
+      if (linkedSale?.historical)
+        throw new Error(
+          "Registre recebimentos históricos pela conta do cliente.",
+        );
       const date = new Date().toISOString();
       if (action === "customerPayment") {
         const payments = validPayments(payload.payments);
