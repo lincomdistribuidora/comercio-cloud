@@ -1,0 +1,17 @@
+# Changelog
+
+## 0.3.0 — proposta neste PR
+
+- Acesso local por e-mail, telefone ou username + senha; opções definidas pelo proprietário.
+- Credenciais PBKDF2 com sal aleatório, senha inicial e redefinição administrativa.
+- Bootstrap local do operador `lincomdistribuidora@gmail.com`, sem promoção por e-mail no frontend Firebase.
+- Painel global separado da administração do estabelecimento.
+- Arquivos locais no IndexedDB com escopo, tipos, limites e permissão própria.
+- Migração dos cadastros da v0.2.0 sem apagar dados; antiga sessão sem senha é encerrada.
+- Seletor de personas somente mediante opção explícita de depuração.
+- Firebase Auth/Storage para os novos identificadores e anexos ficam para integração futura.
+
+## 0.2.0
+
+- Primeira versão: cadastros, estoque por embalagens, vendas com aprovação, equipe e permissões.
+- Financeiro inicial, métricas parciais, modo escuro e internacionalização pt-BR.

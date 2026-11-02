@@ -1,3 +1,5 @@
+import { Platform } from "./pages/Platform";
+import { Files } from "./pages/Files";
 import { useEffect } from "react";
 import { useTheme } from "./application/useTheme";
 import { Preferences } from "./components/Preferences";
@@ -18,6 +20,8 @@ import {
   Contact,
   Truck,
   Menu,
+  ShieldCheck,
+  FolderOpen,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
@@ -97,6 +101,10 @@ export default function App() {
     ["suppliers", Truck],
     ...(can(member, "employees.manage") ? [["team", Users]] : []),
     ...(can(member, "finance.manage") ? [["finance", Wallet]] : []),
+    ...(can(member, "files.manage") && !isFirebase
+      ? [["files", FolderOpen]]
+      : []),
+    ...(w.user.platformAdmin ? [["platform", ShieldCheck]] : []),
     ...(member.role === "owner"
       ? [
           ["usage", Activity],
@@ -104,13 +112,16 @@ export default function App() {
         ]
       : []),
   ];
-  const props = { data: w.data, member, run: w.run, busy: w.busy };
+  const props = {
+    data: w.data,
+    member,
+    run: w.run,
+    busy: w.busy,
+    tenantId: w.tenantId,
+    user: w.user,
+  };
   async function loadPlatform() {
     try {
-      if (!isFirebase) {
-        setPlatform([{ id: w.tenantId, name: w.tenant.name, ...w.data.usage }]);
-        return;
-      }
       setPlatform(await repository.platform());
     } catch (e) {
       w.setError(e.message);
@@ -127,6 +138,8 @@ export default function App() {
     team: Team,
     finance: Finance,
     settings: Settings,
+    files: Files,
+    platform: Platform,
   };
   const effectivePage = pages.some(([key]) => key === page) ? page : "overview";
   const Page = components[effectivePage];
@@ -151,6 +164,7 @@ export default function App() {
             {t("workspace")}
           </p>
           <select
+            aria-label={t("workspace")}
             disabled={w.busy}
             value={w.tenantId}
             onChange={(e) => {
@@ -184,22 +198,23 @@ export default function App() {
           ))}
         </nav>
         <div className="mt-auto pt-5">
-          {!isFirebase && (
-            <DemoSessionSwitch
-              key={
-                w.data?.employees
-                  ?.map((e) => e.uid + e.name + e.active)
-                  .join(",") || w.user.uid
-              }
-              user={w.user}
-              onError={w.setError}
-              busy={w.busy}
-            />
-          )}
+          {!isFirebase &&
+            import.meta.env.VITE_ENABLE_DEMO_SWITCHER === "true" && (
+              <DemoSessionSwitch
+                key={
+                  w.data?.employees
+                    ?.map((e) => e.uid + e.name + e.active)
+                    .join(",") || w.user.uid
+                }
+                user={w.user}
+                onError={w.setError}
+                busy={w.busy}
+              />
+            )}
           <Preferences theme={theme} toggleTheme={toggleTheme} />
 
           <p className="mt-3 truncate px-3 text-xs text-slate-400 dark:text-slate-400">
-            {w.user.email}
+            {w.user.email || w.user.username || w.user.phone}
           </p>
           <button
             onClick={() => repository.logout()}

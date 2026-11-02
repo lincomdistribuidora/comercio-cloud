@@ -1,3 +1,11 @@
+import {
+  PLATFORM_ADMIN_EMAIL,
+  LOGIN_METHODS,
+  normalizeIdentifier,
+  employeeIdentifiers,
+  validateLoginMethods,
+} from "../domain/access.js";
+import { createCredential, verifyCredential } from "./localCredentials.js";
 import { rolePermissions, can, baseQuantity } from "../domain/policy.js";
 const KEY = "orbita-demo-v1";
 const listeners = new Set();
@@ -9,7 +17,9 @@ const id = () => crypto.randomUUID();
 function seed() {
   const tenantId = "demo-store";
   return {
-    user: { uid: "demo-owner", email: "demo@orbita.local" },
+    user: null,
+    credentials: {},
+    schemaVersion: 3,
     memberships: [
       {
         id: tenantId,
@@ -17,8 +27,8 @@ function seed() {
         plan: "free",
         member: {
           uid: "demo-owner",
-          name: "Administrador",
-          email: "demo@orbita.local",
+          name: "Administrador da plataforma",
+          email: PLATFORM_ADMIN_EMAIL,
           role: "owner",
           permissions: rolePermissions("owner"),
         },
@@ -39,6 +49,7 @@ function seed() {
           currency: "BRL",
           locale: "pt-BR",
           salePolicy: "automatic",
+          loginMethods: ["email", "phone", "username"],
           location: "",
           website: "",
         },
@@ -49,7 +60,24 @@ function seed() {
 }
 /** Carrega o estado local, recuperando armazenamento ausente. */
 function load() {
-  return JSON.parse(localStorage.getItem(KEY) || "null") || seed();
+  const state = JSON.parse(localStorage.getItem(KEY) || "null") || seed();
+  state.credentials ||= {};
+  // Migra só o administrador demonstrativo conhecido; não promove usuários pelo e-mail.
+  for (const tenant of state.memberships) {
+    if (tenant.member.uid === "demo-owner")
+      tenant.member.email = PLATFORM_ADMIN_EMAIL;
+    state.data[tenant.id].settings.loginMethods ||= [
+      "email",
+      "phone",
+      "username",
+    ];
+  }
+  if (state.schemaVersion !== 3) {
+    state.schemaVersion = 3;
+    state.user = null;
+    save(state);
+  }
+  return state;
 }
 /** Persiste somente a demonstração local. Não é controle de acesso de produção. */
 function save(s) {
@@ -74,11 +102,19 @@ function accountsFor(s) {
     accounts.set(tenant.member.uid, {
       uid: tenant.member.uid,
       name: tenant.member.name || "Administrador",
-      email: tenant.member.email || "demo@orbita.local",
+      email: tenant.member.email || PLATFORM_ADMIN_EMAIL,
+      platformAdmin: tenant.member.uid === "demo-owner",
     });
     for (const e of s.data[tenant.id]?.employees || []) {
       if (e.active !== false)
-        accounts.set(e.uid, { uid: e.uid, name: e.name, email: e.email });
+        accounts.set(e.uid, {
+          uid: e.uid,
+          name: e.name,
+          email: e.email || "",
+          phone: e.phone || "",
+          username: e.username || "",
+          platformAdmin: false,
+        });
     }
   }
   return [...accounts.values()];
@@ -90,18 +126,60 @@ export const demoRepository = {
     callback(load().user);
     return () => listeners.delete(callback);
   },
-  /** Abre a demonstração sem cadastrar uma conta real. */
-  async login(email = "demo@orbita.local") {
-    const s = load();
-    const account = accountsFor(s).find(
-      (a) => a.email.toLowerCase() === email.toLowerCase(),
-    );
-    if (!account)
-      throw new Error("Usuário de teste não encontrado ou inativo.");
-    s.user = account;
+  /** Obtém lojas de teste para identificar o escopo no formulário de acesso. */
+  async publicTenants() {
+    return load().memberships.map((t) => ({ id: t.id, name: t.name }));
+  },
+  /** Indica se falta definir a primeira senha do administrador local. */
+  async localSetupRequired() {
+    return !load().credentials["demo-owner"];
+  },
+  /** Bootstrap local de uso único; privilégio depende do UID reservado, não do formulário. */
+  async setupLocalAdmin(password) {
+    const credential = await createCredential(password),
+      s = load();
+    if (s.credentials["demo-owner"])
+      throw new Error("Administrador já configurado.");
+    s.credentials["demo-owner"] = credential;
+    s.user = accountsFor(s).find((a) => a.uid === "demo-owner");
     save(s);
     notify(s.user);
     return s.user;
+  },
+  /** Login local por identificador + senha, restrito às opções da loja selecionada. */
+  async login(identifier, password, { tenantId, method = "email" } = {}) {
+    const s = load();
+    const value = normalizeIdentifier(method, identifier);
+    // Administrador geral entra por e-mail independentemente da política de cada loja.
+    let account =
+      method === "email" && value === PLATFORM_ADMIN_EMAIL
+        ? accountsFor(s).find((a) => a.uid === "demo-owner")
+        : null;
+    if (!account) {
+      const tenant = s.memberships.find((t) => t.id === tenantId),
+        data = s.data[tenantId];
+      if (!tenant || !data?.settings.loginMethods.includes(method))
+        throw new Error(
+          "Forma de acesso não habilitada para este estabelecimento.",
+        );
+      const candidates = [
+        tenant.member,
+        ...data.employees.filter((e) => e.active !== false),
+      ];
+      const found = candidates.find(
+        (e) => e[method] && normalizeIdentifier(method, e[method]) === value,
+      );
+      account = found && accountsFor(s).find((a) => a.uid === found.uid);
+    }
+    if (
+      !account ||
+      !(await verifyCredential(password, s.credentials[account.uid]))
+    )
+      throw new Error("Identificador ou senha inválidos.");
+    s.user = account;
+    save(s);
+    notify(account);
+    return account;
   },
   async logout() {
     const s = load();
@@ -132,7 +210,11 @@ export const demoRepository = {
   },
   /** Executa comandos equivalentes ao backend para testar navegação e regras de domínio. */
   async command(tenantId, action, payload) {
+    let credential;
+    if (action === "employee" && payload.password)
+      credential = await createCredential(payload.password);
     const s = load();
+    if (!s.user) throw new Error("Entre na sua conta.");
     if (action === "onboard") {
       const tid = id();
       s.memberships.push({
@@ -253,27 +335,63 @@ export const demoRepository = {
     }
     if (action === "employee") {
       need("employees.manage");
-      const email = payload.email.trim().toLowerCase();
-      const ownerEmail =
-        s.memberships.find((t) => t.id === tenantId).member.email ||
-        "demo@orbita.local";
-      if (email === ownerEmail.toLowerCase())
-        throw new Error(
-          "O proprietário não pode ser cadastrado como funcionário.",
-        );
-      const duplicate = d.employees.find(
-        (e) => e.email.toLowerCase() === email && e.uid !== payload.uid,
-      );
-      if (duplicate) throw new Error("Já existe funcionário com esse e-mail.");
-      const account = accountsFor(s).find(
-        (a) => a.email.toLowerCase() === email,
-      );
-      const employeeId = payload.uid || payload.id || account?.uid || id();
-      const e = { ...payload, email, id: employeeId, uid: employeeId };
-      const i = d.employees.findIndex((x) => x.id === e.id);
+      const identifiers = employeeIdentifiers(payload, d.settings.loginMethods);
+      if (identifiers.email === PLATFORM_ADMIN_EMAIL)
+        throw new Error("O e-mail do administrador geral é reservado.");
+      const existing = payload.uid
+        ? d.employees.find((e) => e.uid === payload.uid)
+        : null;
+      if (payload.uid && !existing)
+        throw new Error("Funcionário não encontrado.");
+      const employeeId = existing?.uid || id();
+      for (const method of LOGIN_METHODS) {
+        if (!identifiers[method]) continue;
+        if (
+          s.memberships.find((t) => t.id === tenantId).member[method] &&
+          normalizeIdentifier(
+            method,
+            s.memberships.find((t) => t.id === tenantId).member[method],
+          ) === identifiers[method]
+        )
+          throw new Error("Identificador reservado ao proprietário.");
+        if (
+          d.employees.some(
+            (e) =>
+              e.uid !== employeeId &&
+              e[method] &&
+              normalizeIdentifier(method, e[method]) === identifiers[method],
+          )
+        )
+          throw new Error(
+            "Já existe funcionário com esse identificador neste estabelecimento.",
+          );
+      }
+      if (!existing && !credential)
+        throw new Error("Defina uma senha inicial para o funcionário.");
+      if (
+        !["seller", "manager"].includes(payload.role) ||
+        !Array.isArray(payload.permissions) ||
+        payload.permissions.some((p) => !rolePermissions("owner").includes(p))
+      )
+        throw new Error("Perfil ou permissões inválidos.");
+      const e = {
+        id: employeeId,
+        uid: employeeId,
+        name: String(payload.name || "").trim(),
+        ...identifiers,
+        role: payload.role,
+        permissions: [...new Set(payload.permissions)],
+        active: payload.active === true,
+        salary: payload.salary,
+        notes: payload.notes || "",
+      };
+      if (!e.name) throw new Error("Informe o nome do funcionário.");
+      const i = d.employees.findIndex((x) => x.uid === employeeId);
       if (i < 0) d.employees.push(e);
       else d.employees[i] = e;
+      if (credential) s.credentials[employeeId] = credential;
     }
+
     if (action === "entry") {
       need("finance.manage");
       d.entries.unshift({ ...payload, id: id() });
@@ -284,6 +402,17 @@ export const demoRepository = {
     }
     if (action === "settings") {
       if (member.role !== "owner") throw new Error("Apenas proprietário.");
+      if (payload.loginMethods) {
+        const methods = validateLoginMethods(payload.loginMethods);
+        if (
+          d.employees.some(
+            (e) => e.active !== false && !methods.some((m) => e[m]),
+          )
+        )
+          throw new Error(
+            "Há funcionário ativo sem identificador nas opções selecionadas. Atualize o cadastro antes de desabilitar esse acesso.",
+          );
+      }
       d.settings = { ...d.settings, ...payload };
       s.memberships.find((x) => x.id === tenantId).name = d.settings.name;
     }
@@ -298,6 +427,25 @@ export const demoRepository = {
     d.usage.writes++;
     save(s);
     return true;
+  },
+  /** Visão global local: somente o UID reservado do operador pode listar empresas. */
+  async platform() {
+    const s = load();
+    if (s.user?.uid !== "demo-owner")
+      throw new Error("Acesso exclusivo do administrador da plataforma.");
+    return s.memberships.map((t) => ({
+      id: t.id,
+      name: t.name,
+      plan: t.plan,
+      ...s.data[t.id].usage,
+      employees: s.data[t.id].employees.length,
+    }));
+  },
+  /** Valida capacidade antes de acessar arquivos; local não substitui regras de produção. */
+  async assertFileAccess(tenantId) {
+    const access = membershipFor(load(), tenantId);
+    if (!can(access?.member, "files.manage"))
+      throw new Error("Sem permissão para arquivos.");
   },
   /** Oferece somente identidades locais; nunca é exposto pelo adaptador Firebase. */
   async demoAccounts() {
@@ -314,7 +462,14 @@ export const demoRepository = {
     return account;
   },
   /** Apaga apenas dados demonstrativos deste navegador. */
-  reset() {
+  async reset() {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase("orbita-files-v1");
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+      request.onblocked = () =>
+        reject(new Error("Feche outras abas para limpar os arquivos locais."));
+    });
     localStorage.removeItem(KEY);
     location.reload();
   },

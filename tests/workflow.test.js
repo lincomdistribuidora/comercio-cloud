@@ -8,6 +8,7 @@ globalThis.localStorage = {
   removeItem: (k) => storage.delete(k),
 };
 test("cadastro, embalagem, venda, financeiro e aprovação sem baixa duplicada", async () => {
+  await repo.setupLocalAdmin("AdminTeste123!");
   const tid = (await repo.memberships())[0].id;
   await repo.command(tid, "product", {
     name: "Cerveja",
@@ -55,6 +56,7 @@ test("cadastro, embalagem, venda, financeiro e aprovação sem baixa duplicada",
     active: true,
     salary: 150000,
     notes: "Privado",
+    password: "GabrielTeste123!",
   });
   const gabriel = (await repo.demoAccounts()).find(
     (a) => a.email === "gabriel@example.test",
@@ -133,7 +135,7 @@ test("contas antigas sem lista de identidades preservam cadastro e histórico", 
   const before = await repo.read("demo-store");
   assert.ok(before.sales.length >= 2);
   await repo.logout();
-  await repo.login("demo@orbita.local");
+  await repo.login("lincomdistribuidora@gmail.com", "AdminTeste123!");
   assert.equal(
     (await repo.read("demo-store")).sales.length,
     before.sales.length,

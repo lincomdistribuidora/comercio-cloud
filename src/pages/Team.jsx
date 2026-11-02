@@ -1,3 +1,4 @@
+import { LOGIN_METHODS } from "../domain/access.js";
 import { isFirebase } from "../infrastructure/firebase";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,7 +29,11 @@ export function Team({ data: d, member, run, busy }) {
       salary: cents(f.salary),
       active: f.active === "on",
     });
-    if (ok) setEdit(null);
+    if (ok) {
+      setEdit(null);
+      setRole("seller");
+      setPermissions(rolePermissions("seller"));
+    }
   }
   return (
     <div className="space-y-6">
@@ -46,9 +51,41 @@ export function Team({ data: d, member, run, busy }) {
               name="email"
               type="email"
               defaultValue={edit?.email}
-              required
-              readOnly={!!edit}
+              required={isFirebase}
+              readOnly={isFirebase && !!edit}
             />
+            {!isFirebase && (
+              <>
+                <Field
+                  label={t("loginMethods.username")}
+                  name="username"
+                  defaultValue={edit?.username || ""}
+                  minLength={3}
+                  maxLength={32}
+                  autoComplete="off"
+                />
+                <Field
+                  label={t("loginMethods.phone")}
+                  name="phone"
+                  defaultValue={edit?.phone || ""}
+                  type="tel"
+                  placeholder="+5527999999999"
+                />
+                <Field
+                  label={t(
+                    edit
+                      ? "localAuth.resetPassword"
+                      : "localAuth.initialPassword",
+                  )}
+                  name="password"
+                  type="password"
+                  minLength={8}
+                  maxLength={128}
+                  required={!edit}
+                  autoComplete="new-password"
+                />
+              </>
+            )}
             <Field
               label={t("team.salary")}
               name="salary"
@@ -86,29 +123,31 @@ export function Team({ data: d, member, run, busy }) {
             </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            {PERMISSIONS.map((p) => (
-              <label
-                key={p}
-                className="flex items-center gap-2 rounded-xl border border-slate-100 dark:border-slate-700 p-3 text-sm"
-              >
-                <input
-                  className="w-auto"
-                  type="checkbox"
-                  checked={permissions.includes(p)}
-                  onChange={(e) =>
-                    setPermissions(
-                      e.target.checked
-                        ? [...permissions, p]
-                        : permissions.filter((x) => x !== p),
-                    )
-                  }
-                />
-                {t("permissions." + p)}
-              </label>
-            ))}
+            {PERMISSIONS.filter((p) => !isFirebase || p !== "files.manage").map(
+              (p) => (
+                <label
+                  key={p}
+                  className="flex items-center gap-2 rounded-xl border border-slate-100 dark:border-slate-700 p-3 text-sm"
+                >
+                  <input
+                    className="w-auto"
+                    type="checkbox"
+                    checked={permissions.includes(p)}
+                    onChange={(e) =>
+                      setPermissions(
+                        e.target.checked
+                          ? [...permissions, p]
+                          : permissions.filter((x) => x !== p),
+                      )
+                    }
+                  />
+                  {t("permissions." + p)}
+                </label>
+              ),
+            )}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-300">
-            {t(isFirebase ? "team.hint" : "team.demoHint")}
+            {t(isFirebase ? "team.hint" : "team.localHint")}
           </p>
           <Button disabled={busy}>{t("save")}</Button>
           {edit && (
@@ -134,7 +173,7 @@ export function Team({ data: d, member, run, busy }) {
               <Cell>
                 {e.name}
                 <p className="text-xs text-slate-400 dark:text-slate-400">
-                  {e.email}
+                  {[e.email, e.username, e.phone].filter(Boolean).join(" · ")}
                 </p>
               </Cell>
               <Cell>{t("roles." + e.role)}</Cell>

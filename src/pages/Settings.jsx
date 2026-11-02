@@ -1,3 +1,5 @@
+import { isFirebase } from "../infrastructure/firebase";
+import { LOGIN_METHODS } from "../domain/access.js";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
@@ -12,6 +14,9 @@ import { money, form, Badge, Packaging } from "./shared";
 /** Configurações iniciais: plano Free é informativo, plano não é editável pelo cliente. */
 export function Settings({ data: d, member, run, busy }) {
   const { t } = useTranslation();
+  const [methods, setMethods] = useState(
+    d.settings.loginMethods || ["email", "phone", "username"],
+  );
   if (member.role !== "owner") return <Card>{t("denied")}</Card>;
   const s = d.settings;
   return (
@@ -20,7 +25,10 @@ export function Settings({ data: d, member, run, busy }) {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            await run("settings", form(e));
+            await run("settings", {
+              ...form(e),
+              ...(!isFirebase ? { loginMethods: methods } : {}),
+            });
           }}
           className="grid gap-4 sm:grid-cols-2"
         >
@@ -64,6 +72,35 @@ export function Settings({ data: d, member, run, busy }) {
           <p className="text-xs text-amber-700 dark:text-amber-300 sm:col-span-2">
             {t("settings.currencyHint")}
           </p>
+          {!isFirebase && (
+            <fieldset className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-700 p-4 sm:col-span-2">
+              <legend className="px-2 font-medium">
+                {t("localAuth.allowed")}
+              </legend>
+              <p className="text-xs text-slate-500 dark:text-slate-300">
+                {t("localAuth.policyHint")}
+              </p>
+              <div className="flex flex-wrap gap-5">
+                {LOGIN_METHODS.map((m) => (
+                  <label key={m} className="flex items-center gap-2 text-sm">
+                    <input
+                      className="w-auto"
+                      type="checkbox"
+                      checked={methods.includes(m)}
+                      onChange={(e) =>
+                        setMethods(
+                          e.target.checked
+                            ? [...methods, m]
+                            : methods.filter((x) => x !== m),
+                        )
+                      }
+                    />
+                    {t("loginMethods." + m)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <Button disabled={busy}>{t("save")}</Button>
         </form>
       </Card>

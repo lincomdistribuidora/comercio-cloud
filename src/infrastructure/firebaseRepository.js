@@ -4,6 +4,7 @@ import {
   createUserWithEmailAndPassword,
   signOut,
   sendPasswordResetEmail,
+  getIdTokenResult,
 } from "firebase/auth";
 import {
   collection,
@@ -21,7 +22,22 @@ const rows = (s) => s.docs.map((d) => ({ ...d.data(), id: d.id }));
 export const firebaseRepository = {
   /** Assina mudanças de sessão autenticadas pelo Firebase Auth. */
   observe(cb) {
-    return onAuthStateChanged(firebase.auth, cb);
+    return onAuthStateChanged(firebase.auth, async (user) => {
+      if (!user) {
+        cb(null);
+        return;
+      }
+      try {
+        const token = await getIdTokenResult(user);
+        cb({
+          uid: user.uid,
+          email: user.email,
+          platformAdmin: token.claims.platformAdmin === true,
+        });
+      } catch {
+        cb({ uid: user.uid, email: user.email, platformAdmin: false });
+      }
+    });
   },
   /** Autentica ou cria uma conta real; associação de loja ocorre separadamente. */
   async login(email, password, register = false) {

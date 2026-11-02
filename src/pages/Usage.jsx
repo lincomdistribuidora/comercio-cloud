@@ -10,7 +10,7 @@ import {
 } from "../domain/policy";
 import { money, form, Badge, Packaging } from "./shared";
 /** Mostra contadores instrumentados, nunca apresenta estimativa como fatura real. */
-export function Usage({ data: d, platform, loadPlatform }) {
+export function Usage({ data: d, platform, loadPlatform, user }) {
   const { t } = useTranslation();
   const [rate, setRate] = useState(0);
   return (
@@ -45,32 +45,34 @@ export function Usage({ data: d, platform, loadPlatform }) {
           {t("usage.estimate")}: {money((d.usage.writes || 0) * rate * 100)}
         </p>
       </Card>
-      <Card title={t("usage.platform")}>
-        <p className="mb-4 text-sm text-slate-500 dark:text-slate-300">
-          {t("usage.adminHint")}
-        </p>
-        <Button secondary onClick={loadPlatform}>
-          {t("usage.load")}
-        </Button>
-        {platform && (
-          <Table
-            headers={[
-              t("settings.name"),
-              t("usage.commands"),
-              t("usage.writes"),
-            ]}
-            empty={!platform.length}
-          >
-            {platform.map((p) => (
-              <tr key={p.id}>
-                <Cell>{p.name}</Cell>
-                <Cell>{p.commands || 0}</Cell>
-                <Cell>{p.writes || 0}</Cell>
-              </tr>
-            ))}
-          </Table>
-        )}
-      </Card>
+      {user?.platformAdmin && (
+        <Card title={t("usage.platform")}>
+          <p className="mb-4 text-sm text-slate-500 dark:text-slate-300">
+            {t("usage.adminHint")}
+          </p>
+          <Button secondary onClick={loadPlatform}>
+            {t("usage.load")}
+          </Button>
+          {platform && (
+            <Table
+              headers={[
+                t("settings.name"),
+                t("usage.commands"),
+                t("usage.writes"),
+              ]}
+              empty={!platform.length}
+            >
+              {platform.map((p) => (
+                <tr key={p.id}>
+                  <Cell>{p.name}</Cell>
+                  <Cell>{p.commands || 0}</Cell>
+                  <Cell>{p.writes || 0}</Cell>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </Card>
+      )}
     </div>
   );
 }

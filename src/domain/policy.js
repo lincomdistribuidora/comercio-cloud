@@ -6,6 +6,7 @@ export const PERMISSIONS = [
   "stock.adjust",
   "employees.manage",
   "finance.manage",
+  "files.manage",
 ];
 /** Retorna um novo conjunto de permissões iniciais, editável por funcionário. */
 export function rolePermissions(role) {

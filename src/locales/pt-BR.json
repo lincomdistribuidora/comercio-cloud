@@ -25,9 +25,9 @@
   "refresh": "Atualizar dados",
   "menu": "Abrir menu",
   "close": "Fechar",
-  "demoNotice": "Demonstração local • Dados salvos somente neste navegador. Nenhuma conta real é criada.",
-  "demoReset": "Limpar demonstração",
-  "demoResetConfirm": "Apagar todos os dados da demonstração deste navegador?",
+  "demoNotice": "Desenvolvimento local • Dados e arquivos ficam neste navegador. Sem conexão com Firebase.",
+  "demoReset": "Limpar dados locais",
+  "demoResetConfirm": "Apagar dados, senhas e arquivos locais deste navegador?",
   "auth": {
     "eyebrow": "GESTÃO QUE ACOMPANHA SEU NEGÓCIO",
     "headline": "Sua operação inteira. No mesmo lugar.",
@@ -53,7 +53,9 @@
     "team": "Equipe e acessos",
     "finance": "Financeiro",
     "usage": "Uso da plataforma",
-    "settings": "Configurações"
+    "settings": "Configurações",
+    "files": "Arquivos",
+    "platform": "Administração da plataforma"
   },
   "subtitle": {
     "overview": "Um olhar sobre a sua operação.",
@@ -65,7 +67,9 @@
     "team": "As pessoas certas, com os acessos certos.",
     "finance": "Entradas, saídas e próximos compromissos.",
     "usage": "Entenda os indicadores instrumentados.",
-    "settings": "Seu negócio, suas regras."
+    "settings": "Seu negócio, suas regras.",
+    "files": "Anexos locais organizados por estabelecimento.",
+    "platform": "Estabelecimentos e uso da plataforma em um só lugar."
   },
   "overview": {
     "revenue": "Vendas concluídas",
@@ -127,7 +131,8 @@
     "active": "Ativo",
     "inactive": "Inativo",
     "hint": "No Firebase, a pessoa precisa criar sua conta antes de ser vinculada pelo e-mail. O salário é administrativo: não gera folha nem despesa automaticamente. Quem gerencia funcionários pode conceder as capacidades listadas; conceda essa permissão com cuidado.",
-    "demoHint": "Demonstração: após salvar o funcionário, escolha o nome dele em “Testar acesso como” no sidebar. As permissões e a política de baixa serão aplicadas à sessão de teste. Não é criada uma conta Firebase nem uma senha."
+    "demoHint": "Demonstração: após salvar o funcionário, escolha o nome dele em “Testar acesso como” no sidebar. As permissões e a política de baixa serão aplicadas à sessão de teste. Não é criada uma conta Firebase nem uma senha.",
+    "localHint": "Defina ao menos um identificador permitido pela loja e uma senha inicial local. Na edição, deixe a senha vazia para mantê-la. O funcionário entra pela tela de acesso, escolhendo estabelecimento e tipo de identificador. As opções permitidas ficam em Configurações. Nenhum usuário Firebase é criado."
   },
   "roles": {
     "owner": "Proprietário",
@@ -140,7 +145,8 @@
     "sales.approve": "Autorizar vendas e baixa",
     "stock.adjust": "Registrar entrada de estoque",
     "employees.manage": "Gerenciar equipe e permissões",
-    "finance.manage": "Gerenciar financeiro"
+    "finance.manage": "Gerenciar financeiro",
+    "files.manage": "Gerenciar arquivos do estabelecimento"
   },
   "contacts": {
     "newCustomer": "Novo cliente",
@@ -212,5 +218,44 @@
     "loginTitle": "Entrar na demonstração",
     "loginHint": "Cadastre funcionários com o administrador e escolha aqui quem deseja testar. Nenhuma senha é necessária ou armazenada."
   },
-  "closeMenu": "Fechar menu"
+  "closeMenu": "Fechar menu",
+  "loginMethods": {
+    "email": "E-mail",
+    "phone": "Telefone",
+    "username": "Username"
+  },
+  "localAuth": {
+    "setup": "Configurar administrador local",
+    "login": "Entrar no ambiente local",
+    "notice": "Ambiente de desenvolvimento: dados e arquivos ficam neste navegador. Nenhuma conta ou recurso Firebase será criado.",
+    "adminHint": "Defina sua senha local para lincomdistribuidora@gmail.com. Ela é independente da senha do Gmail e do futuro Firebase.",
+    "passwordMismatch": "As senhas não coincidem.",
+    "confirmPassword": "Confirmar senha",
+    "start": "Definir senha e começar",
+    "method": "Entrar usando",
+    "identifier": "E-mail, telefone ou username",
+    "initialPassword": "Senha inicial local",
+    "resetPassword": "Nova senha local (opcional)",
+    "allowed": "Formas de acesso dos funcionários",
+    "policyHint": "A loja decide quais identificadores são aceitos. Cada funcionário precisa ter ao menos um deles. Telefone deve conter + e código do país. O administrador geral mantém o acesso por e-mail."
+  },
+  "platform": {
+    "title": "Operador da plataforma",
+    "hint": "Visão restrita ao administrador geral. No ambiente local, o acesso é associado à identidade inicial da Lincom. No Firebase futuro será validado por custom claim do servidor. Contadores ainda são estimativas parciais.",
+    "newStore": "Cadastrar estabelecimento de teste",
+    "stores": "Estabelecimentos cadastrados",
+    "plan": "Plano"
+  },
+  "files": {
+    "title": "Armazenamento local",
+    "hint": "PNG, JPEG, WebP, PDF ou TXT. Até 5 MB por arquivo, 100 arquivos e 50 MB por estabelecimento. Os arquivos ficam no IndexedDB deste navegador; ainda não são enviados ao Firebase Storage.",
+    "choose": "Selecionar arquivo",
+    "upload": "Salvar arquivo",
+    "list": "Arquivos do estabelecimento",
+    "size": "Tamanho",
+    "download": "Baixar",
+    "delete": "Excluir",
+    "confirmDelete": "Excluir este arquivo local?",
+    "missing": "Arquivo não encontrado."
+  }
 }
