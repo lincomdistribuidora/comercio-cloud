@@ -192,10 +192,11 @@
   },
   "plans": {
     "free": "Free",
-    "basic": "Premium Básico",
-    "premium": "Premium",
+    "basic": "Básico",
+    "premium": "Premium IA",
     "current": "Plano atual • módulos desta versão liberados",
-    "future": "Em preparação • sem cobrança e sem contratação nesta versão"
+    "future": "Em preparação • sem cobrança e sem contratação nesta versão",
+    "pro": "Profissional"
   },
   "usage": {
     "title": "Uso instrumentado do estabelecimento",
@@ -329,7 +330,7 @@
       }
     },
     "plansTitle": "Comece simples. Evolua com o negócio.",
-    "plansHint": "Nesta fase, os módulos disponíveis estão no Free.",
+    "plansHint": "Financeiro incluído em todos os planos. Valores mensais em reais; contratação e cobrança ainda não estão ativas.",
     "freeDescription": "Produtos, vendas, estoque, equipe e financeiro inicial para testar sua operação."
   },
   "saleFlow": {
@@ -458,5 +459,43 @@
     "evening": "Boa noite, {{name}}",
     "signedIn": "Usuário conectado",
     "user": "usuário"
+  },
+  "subscriptions": {
+    "title": "Planos da plataforma",
+    "perMonth": " / mês",
+    "freeLimits": "Free em testes: limites comerciais a definir",
+    "companies_one": "1 empresa/filial",
+    "companies_other": "{{count}} empresas/filiais",
+    "employees_one": "1 funcionário ativo no total",
+    "employees_other": "{{count}} funcionários ativos no total",
+    "unlimited": "Vendas, produtos e clientes sem limite de quantidade",
+    "financeIncluded": "Financeiro incluído",
+    "advanced": "Gráficos avançados de caixa",
+    "basicCharts": "Resumo financeiro e gráfico básico",
+    "aiPlanned": "Assistente IA e comandos por voz — planejado",
+    "localNotice": "Aplicação de planos apenas para teste local. Não gera cobrança ou assinatura real.",
+    "account": "Conta do proprietário (selecione uma unidade)",
+    "applyTest": "Aplicar plano de teste",
+    "scope": "Uma assinatura cobre todas as unidades do proprietário. Cada empresa ou filial ocupa uma unidade; funcionários ativos são somados na conta, sem contar o proprietário. Downgrade que exceda os limites é recusado, sem apagar dados.",
+    "aiNotice": "Premium IA: recurso planejado para sugerir vendas e produtos por voz, respeitar permissões e exigir confirmação antes de gravar. Identificação segura por usuário e integração de IA/voz ainda não implementadas; nenhuma gravação ou biometria de voz é coletada."
+  },
+  "insights": {
+    "title": "Painel financeiro",
+    "income": "Entradas recebidas",
+    "expense": "Saídas pagas",
+    "receivable": "A receber",
+    "payable": "A pagar",
+    "period": "Período do gráfico",
+    "daily": "Mês selecionado por dia",
+    "monthly": "Ano selecionado por mês",
+    "metric": "Indicador",
+    "balance": "Saldo acumulado no período",
+    "chartLabel": "Evolução do caixa realizado no período",
+    "showData": "Ver dados do gráfico",
+    "hideData": "Ocultar dados do gráfico",
+    "month": "Mês",
+    "day": "Dia",
+    "realizedHint": "Caixa realizado, iniciando em zero neste período. Valores a receber e a pagar não entram na linha de caixa; não representa saldo bancário.",
+    "freeHint": "Financeiro gratuito com entradas, saídas, pendências e comparação visual. Planos pagos acrescentam evolução diária/anual, filtros e dados detalhados."
   }
 }

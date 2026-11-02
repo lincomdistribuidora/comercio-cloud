@@ -220,7 +220,7 @@ export default function App() {
               ))}
             </select>
             <p className="mt-2 text-xs text-brand">
-              {t("plans.free")} · {t("roles." + member.role)}
+              {t("plans." + w.tenant.plan)} · {t("roles." + member.role)}
             </p>
           </div>
           <nav className="space-y-1">

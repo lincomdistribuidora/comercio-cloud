@@ -1,3 +1,4 @@
+import { PlanCatalog } from "../components/PlanCatalog";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -157,29 +158,8 @@ export function PublicSite({ theme, toggleTheme }) {
             <p className="mt-3 text-slate-500 dark:text-slate-300">
               {t("home.plansHint")}
             </p>
-            <div className="mt-8 grid gap-5 sm:grid-cols-3">
-              {["free", "basic", "premium"].map((key) => (
-                <div
-                  key={key}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-surface p-6"
-                >
-                  <h3 className="text-xl font-semibold">{t("plans." + key)}</h3>
-                  <p className="mt-3 text-sm text-slate-500 dark:text-slate-300">
-                    {t(
-                      key === "free" ? "home.freeDescription" : "plans.future",
-                    )}
-                  </p>
-                  {key === "free" && (
-                    <a
-                      href="#/register"
-                      className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-brand"
-                    >
-                      <Check size={17} />
-                      {t("home.create")}
-                    </a>
-                  )}
-                </div>
-              ))}
+            <div className="mt-8">
+              <PlanCatalog />
             </div>
           </section>
         </main>

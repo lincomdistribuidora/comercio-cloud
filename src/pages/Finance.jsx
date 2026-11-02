@@ -1,3 +1,4 @@
+import { FinanceInsights } from "../components/FinanceInsights";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
@@ -90,6 +91,7 @@ export function Finance({ data: d, member, run, busy }) {
           {t("finance.hint")}
         </p>
       </Card>
+      <FinanceInsights data={d} month={month} />
       <Card title={t("finance.entries")}>
         <Table
           headers={[

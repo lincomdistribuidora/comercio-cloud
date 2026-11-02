@@ -183,3 +183,20 @@ O rascunho usa os preços atuais do catálogo na conferência. O backend/adaptad
 O cabeçalho permanece visível ao rolar a página, com **Voltar**, identidade da sessão e atualização. O retorno usa a tarefa mais específica: conferência → formulário → detalhe → lista/conta; na criação de venda, volta uma etapa e mantém o rascunho. Nas listas, volta ao módulo anterior; na visão geral inicial fica desabilitado. Trocar usuário ou estabelecimento limpa esse histórico. O botão não depende do histórico externo do navegador.
 
 A saudação usa o primeiro nome da sessão (ou perfil do membro/identificador disponível) e o horário local do navegador: Bom dia entre 05h e 11h59, Boa tarde entre 12h e 17h59, Boa noite entre 18h e 04h59. Atualiza a cada minuto e ao retornar à aba. O identificador da conta fica abaixo do nome, ao lado de atualizar. Textos preparados na tradução pt-BR.
+
+## Planos comerciais iniciais (teste local)
+
+| Plano | Mensalidade | Empresas/filiais | Funcionários ativos na conta | Financeiro |
+| --- | --- | --- | --- | --- |
+| Free | R$ 0,00 | Limites a definir; acesso de testes preservado | A definir | Resumo, entradas/saídas, pendências e gráfico básico |
+| Básico | R$ 49,90 | 1 | 1 | Financeiro + gráficos diários e anuais |
+| Profissional | R$ 99,90 | 2 | 10 no total | Financeiro + gráficos diários e anuais |
+| Premium IA | R$ 149,90 | 2 (provisório, herda Profissional) | 10 (provisório) | Gráficos + assistente IA/voz planejado |
+
+Vendas, produtos e clientes não têm teto de quantidade no catálogo atual. A assinatura pertence ao proprietário e cobre suas unidades: cada empresa/filial conta como unidade e o proprietário não ocupa vaga de funcionário. Funcionário inativo não ocupa vaga; reativação volta a validar capacidade. Identidades ativas são contadas uma vez pelo UID em toda a conta. Regras atuais de segurança, estoque e tamanho de cada operação continuam valendo.
+
+Administração da plataforma → Planos da plataforma permite **Aplicar plano de teste** a uma conta selecionando uma de suas unidades. Isso não cobra, não cria assinatura real e não aceita alterações por proprietários/funcionários. Troca para plano com capacidade inferior à utilização é recusada sem apagar registros. O recurso de alteração de plano fica bloqueado no adaptador Firebase até integração com cobrança e backend.
+
+Premium IA ainda não executa comandos ou reconhecimento de voz. A proposta é preparar vendas/produtos por voz, vincular a operação à identidade autenticada, verificar permissões e confirmar antes de gravar. Reconhecimento/verificação de voz por usuário, proteção dos dados de voz, provedor de IA, custos/cotas e cobrança dependem de implementação e validação futuras. Não se coleta áudio ou biometria nesta versão.
+
+O financeiro Free mostra comparação de recebidos/pagos e pendências. Nos pagos há série diária do mês ou mensal do ano, filtro por entrada/saída/saldo e tabela acessível. O saldo acumulado parte de zero no período selecionado e não representa saldo bancário; valores previstos não são contados como realizados.

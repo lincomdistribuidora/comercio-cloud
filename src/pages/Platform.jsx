@@ -1,3 +1,5 @@
+import { PlanCatalog } from "../components/PlanCatalog";
+import { PLANS } from "../domain/plans";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
@@ -58,6 +60,43 @@ export function Platform({ user, run, busy }) {
           </form>
         </Card>
       )}
+      <Card title={t("subscriptions.title")}>
+        <p className="mb-5 text-sm">{t("subscriptions.localNotice")}</p>
+        <PlanCatalog />
+        {!isFirebase && (
+          <form
+            className="mt-6 grid gap-4 sm:grid-cols-3"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const values = Object.fromEntries(new FormData(e.currentTarget));
+              if (await run("setPlan", values)) reload();
+            }}
+          >
+            <Field label={t("subscriptions.account")}>
+              <select name="tenantId" required>
+                <option value="">{t("select")}</option>
+                {rows.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={t("platform.plan")}>
+              <select name="plan">
+                {Object.keys(PLANS).map((id) => (
+                  <option key={id} value={id}>
+                    {t("plans." + id)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Button disabled={busy}>{t("subscriptions.applyTest")}</Button>
+          </form>
+        )}
+        <p className="mt-4 text-sm">{t("subscriptions.scope")}</p>
+        <p className="mt-3 text-sm">{t("subscriptions.aiNotice")}</p>
+      </Card>
       <Card title={t("platform.stores")}>
         <Table
           headers={[

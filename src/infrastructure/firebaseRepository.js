@@ -105,6 +105,7 @@ export const firebaseRepository = {
   async command(tenantId, action, payload) {
     if (
       [
+        "setPlan",
         "sale",
         "approve",
         "appendSale",

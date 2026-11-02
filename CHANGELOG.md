@@ -2,6 +2,12 @@
 
 ## 0.3.0 — proposta neste PR
 
+- Catálogo Free + Básico R$ 49,90 + Profissional R$ 99,90 + Premium IA R$ 149,90 por mês, sem cobrança real.
+- Planos de teste por proprietário, com capacidade de unidades/funcionários ativos validada no adaptador local e downgrades sem perda de dados.
+- Financeiro gratuito com resumo visual; pagos com evolução diária/anual, filtros e tabela de dados.
+- Assistente IA e reconhecimento de voz do Premium explicitamente planejados; sem coleta de voz ou execução de IA.
+
+
 - Cabeçalho fixo com Voltar contextual em etapas, detalhes, contas, cadastros e módulos.
 - Saudação por horário local e nome do usuário conectado, com identificador ao lado de atualizar.
 

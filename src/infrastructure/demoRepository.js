@@ -1,3 +1,9 @@
+import {
+  PLANS,
+  planFor,
+  accountUsage,
+  assertPlanCapacity,
+} from "../domain/plans.js";
 import { validPayments, reconcileCustomer } from "../domain/customerAccount.js";
 import {
   PLATFORM_ADMIN_EMAIL,
@@ -63,8 +69,10 @@ function seed() {
 function load() {
   const state = JSON.parse(localStorage.getItem(KEY) || "null") || seed();
   state.credentials ||= {};
+  state.subscriptions ||= {};
   // Migra só o administrador demonstrativo conhecido; não promove usuários pelo e-mail.
   for (const tenant of state.memberships) {
+    tenant.plan = planFor(state, tenant.member.uid).id;
     tenant.companyId ||= tenant.id;
     tenant.parentTenantId ??= null;
     if (tenant.member.uid === "demo-owner")
@@ -196,13 +204,19 @@ function addEstablishment(state, owner, name, parentId = null) {
     throw new Error(
       "Empresa não encontrada ou sem permissão para criar filial.",
     );
+  assertPlanCapacity(
+    planFor(state, owner.uid),
+    accountUsage(state, owner.uid),
+    "companies",
+    1,
+  );
   const tenantId = id();
   state.memberships.push({
     id: tenantId,
     name: cleanName,
     companyId: parent?.id || tenantId,
     parentTenantId: parent?.id || null,
-    plan: "free",
+    plan: planFor(state, owner.uid).id,
     member: {
       uid: owner.uid,
       name: owner.name,
@@ -417,6 +431,18 @@ export const demoRepository = {
     const access = membershipFor(s, tenantId);
     if (!access) throw new Error("Sem acesso ao estabelecimento.");
     const data = structuredClone(s.data[tenantId]);
+    data.subscription = {
+      plan: planFor(
+        s,
+        access.member.role === "owner"
+          ? access.member.uid
+          : s.memberships.find((t) => t.id === tenantId).member.uid,
+      ).id,
+      usage: accountUsage(
+        s,
+        s.memberships.find((t) => t.id === tenantId).member.uid,
+      ),
+    };
     if (!can(access.member, "employees.manage")) data.employees = [];
     else
       data.employees = data.employees.map((e) => ({
@@ -434,6 +460,27 @@ export const demoRepository = {
       credential = await createCredential(payload.password);
     const s = load();
     if (!s.user) throw new Error("Entre na sua conta.");
+    if (action === "setPlan") {
+      if (s.user.uid !== "demo-owner")
+        throw new Error("Apenas administrador da plataforma altera planos.");
+      const target = s.memberships.find((t) => t.id === payload.tenantId),
+        plan = Object.hasOwn(PLANS, payload.plan) ? PLANS[payload.plan] : null;
+      if (!target || !plan) throw new Error("Conta ou plano inválido.");
+      const usage = accountUsage(s, target.member.uid);
+      assertPlanCapacity(plan, usage, "companies");
+      assertPlanCapacity(plan, usage, "employees");
+      s.subscriptions[target.member.uid] = {
+        plan: plan.id,
+        updatedAt: new Date().toISOString(),
+        mode: "local-test",
+      };
+      for (const t of s.memberships.filter(
+        (t) => t.member.uid === target.member.uid,
+      ))
+        t.plan = plan.id;
+      save(s);
+      return true;
+    }
     if (action === "onboard") {
       if (!s.memberships.some((t) => t.member.uid === s.user.uid))
         throw new Error("Apenas o proprietário pode cadastrar empresas.");
@@ -695,6 +742,21 @@ export const demoRepository = {
       if (payload.uid && !existing)
         throw new Error("Funcionário não encontrado.");
       const employeeId = existing?.uid || id();
+      const ownerUid = s.memberships.find((t) => t.id === tenantId).member.uid;
+      const alreadyActive = s.memberships
+        .filter((t) => t.member.uid === ownerUid)
+        .some((t) =>
+          s.data[t.id].employees.some(
+            (e) => e.uid === employeeId && e.active !== false,
+          ),
+        );
+      if (payload.active === true && !alreadyActive)
+        assertPlanCapacity(
+          planFor(s, ownerUid),
+          accountUsage(s, ownerUid),
+          "employees",
+          1,
+        );
       for (const method of LOGIN_METHODS) {
         if (!identifiers[method]) continue;
         if (
@@ -795,6 +857,7 @@ export const demoRepository = {
       id: t.id,
       name: t.name,
       plan: t.plan,
+      accountUsage: accountUsage(s, t.member.uid),
       ...s.data[t.id].usage,
       employees: s.data[t.id].employees.length,
     }));
