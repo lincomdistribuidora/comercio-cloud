@@ -184,6 +184,12 @@ export function validateBackup(input) {
     )
   )
     fail("formas de acesso.");
+  if (
+    d.settings.logoId != null &&
+    (typeof d.settings.logoId !== "string" ||
+      (d.settings.logoId && !/^[a-f0-9-]{36}$/i.test(d.settings.logoId)))
+  )
+    fail("logo da empresa.");
   try {
     new Intl.NumberFormat(d.settings.locale || "pt-BR", {
       style: "currency",

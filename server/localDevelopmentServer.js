@@ -22,6 +22,7 @@ export function localDevelopmentServer({
     "command",
     "platform",
     "assertOwner",
+    "assertLogoAccess",
     "assertProductAccess",
     "assertFileAccess",
     "exportBackup",

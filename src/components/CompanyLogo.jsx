@@ -1,0 +1,141 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { companyLogo } from "../application/companyLogo";
+import { Card, Button } from "./ui";
+
+/** Nunca mantém a logo da empresa anterior durante troca ou leitura assíncrona. */
+export function CompanyLogo({ tenantId, settings, preview = false }) {
+  const { t } = useTranslation();
+  const [image, setImage] = useState(null);
+  const id = settings?.logoId;
+  useEffect(() => {
+    let active = true,
+      url = "";
+    setImage(null);
+    if (id)
+      companyLogo
+        .read(tenantId, id)
+        .then((blob) => {
+          if (active && blob) {
+            url = URL.createObjectURL(blob);
+            setImage({ tenantId, id, url });
+          }
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [tenantId, id]);
+  const current =
+    image?.tenantId === tenantId && image.id === id ? image.url : "";
+  return current ? (
+    <img
+      src={current}
+      alt={`Logo de ${settings?.name || "sua empresa"}`}
+      className="mx-auto h-20 max-w-full object-contain"
+      onError={() => setImage(null)}
+    />
+  ) : (
+    <span className="block text-brand">
+      {preview
+        ? id
+          ? "Logo indisponível neste navegador"
+          : "Nenhuma logo cadastrada"
+        : `◉ ${t("brand")}`}
+    </span>
+  );
+}
+
+/** Exclusivo do proprietário; a alteração da logo não envia o formulário geral. */
+export function CompanyLogoSettings({ tenantId, settings, run, busy }) {
+  const [uploading, setUploading] = useState(false),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState("");
+  async function upload(e) {
+    const input = e.currentTarget,
+      file = input.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError("");
+    setNotice("");
+    let stored;
+    try {
+      stored = await companyLogo.upload(tenantId, file);
+      const result = await run("settings", { logoId: stored.id });
+      if (result === false) {
+        await companyLogo.discard(tenantId, stored.id);
+        return;
+      }
+      setNotice("Logo atualizada. Ela já aparece no menu desta empresa.");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setUploading(false);
+      input.value = "";
+    }
+  }
+  return (
+    <Card title="Logo da empresa">
+      <div className="flex flex-wrap items-center gap-6">
+        <div className="w-52 rounded-xl border border-slate-200 bg-white p-4 text-center text-sm dark:border-slate-700">
+          <CompanyLogo
+            key={tenantId + ":" + settings.logoId}
+            tenantId={tenantId}
+            settings={settings}
+            preview
+          />
+        </div>
+        <div className="min-w-0 flex-1 space-y-3">
+          <p className="text-sm">
+            Personalize a identificação desta loja. Ao selecionar outra empresa,
+            o menu mostra a logo correspondente.
+          </p>
+          <label className="block text-sm font-medium">
+            {settings.logoId ? "Trocar logo" : "Adicionar logo"}
+            <input
+              className="mt-2 block w-full text-sm"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              disabled={busy || uploading}
+              onChange={upload}
+            />
+          </label>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            PNG, JPEG ou WebP, até 5 MB. Prefira fundo transparente. Neste modo
+            local, a imagem fica neste navegador; inclua mídias no backup ZIP.
+          </p>
+          {settings.logoId && (
+            <Button
+              type="button"
+              disabled={busy || uploading}
+              onClick={async () => {
+                setError("");
+                setNotice("");
+                if ((await run("settings", { logoId: "" })) !== false)
+                  setNotice("Logo removida do menu desta empresa.");
+              }}
+            >
+              Remover logo
+            </Button>
+          )}
+          {uploading && (
+            <p role="status" className="text-sm">
+              Salvando logo…
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="text-sm text-brand">
+              {notice}
+            </p>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}

@@ -1,3 +1,4 @@
+import { CompanyLogoSettings } from "../components/CompanyLogo";
 import { isFirebase } from "../infrastructure/firebase";
 import { LOGIN_METHODS } from "../domain/access.js";
 import { useState } from "react";
@@ -12,7 +13,7 @@ import {
 } from "../domain/policy";
 import { money, form, Badge, Packaging } from "./shared";
 /** Configurações iniciais: plano Free é informativo, plano não é editável pelo cliente. */
-export function Settings({ data: d, member, run, busy }) {
+export function Settings({ data: d, member, run, busy, tenantId }) {
   const { t } = useTranslation();
   const [methods, setMethods] = useState(
     d.settings.loginMethods || ["email", "phone", "username"],
@@ -21,6 +22,12 @@ export function Settings({ data: d, member, run, busy }) {
   const s = d.settings;
   return (
     <div className="space-y-6">
+      <CompanyLogoSettings
+        tenantId={tenantId}
+        settings={d.settings}
+        run={run}
+        busy={busy}
+      />
       <Card title={t("settings.title")}>
         <form
           onSubmit={async (e) => {

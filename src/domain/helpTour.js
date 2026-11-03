@@ -52,7 +52,7 @@ export const HELP_PAGES = {
   ],
   settings: [
     "Configurações",
-    "Personalize esta empresa e suas regras de operação.",
+    "Personalize a logo, as cores e as regras de operação desta empresa.",
     "Confira a política de vendas, identificadores permitidos e o link exclusivo da equipe. As alterações valem para a unidade selecionada.",
   ],
   backup: [

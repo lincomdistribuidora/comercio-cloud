@@ -354,6 +354,14 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
       if (!access || (write && !can(access.member, "products.write")))
         throw Error("Sem permissão para a imagem do produto.");
     },
+    async assertLogoAccess(tenantId, write = false, imageId = "") {
+      const state = load();
+      const access = membershipFor(state, tenantId);
+      if (!access || (write && access.member.role !== "owner"))
+        throw Error("Apenas o proprietário pode alterar a logo desta empresa.");
+      if (!write && state.data[tenantId]?.settings.logoId !== imageId)
+        throw Error("Logo não vinculada a esta empresa.");
+    },
     async assertOwner(tenantId) {
       const access = membershipFor(load(), tenantId);
       if (access?.member.role !== "owner")
@@ -1318,6 +1326,12 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
       }
       if (action === "settings") {
         if (member.role !== "owner") throw new Error("Apenas proprietário.");
+        if (
+          payload.logoId != null &&
+          (typeof payload.logoId !== "string" ||
+            (payload.logoId && !/^[a-f0-9-]{36}$/i.test(payload.logoId)))
+        )
+          throw Error("Identificador de logo inválido.");
         if (payload.loginMethods) {
           const methods = validateLoginMethods(payload.loginMethods);
           if (

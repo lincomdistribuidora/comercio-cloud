@@ -1,3 +1,4 @@
+import { CompanyLogo } from "./components/CompanyLogo";
 import { HelpTour } from "./components/HelpTour";
 import { companyAppearance } from "./domain/companyAppearance";
 import { LegacyExport } from "./pages/LegacyExport";
@@ -215,7 +216,11 @@ export default function App() {
           className={`${mobile ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-72 overflow-y-auto flex-col border-r border-slate-200 dark:border-slate-700 bg-surface p-5 lg:sticky lg:top-0 lg:flex lg:h-screen`}
         >
           <div className="px-3 py-4 text-3xl font-bold tracking-tight text-brand">
-            ◉ {t("brand")}
+            <CompanyLogo
+              key={w.tenantId + ":" + (w.data?.settings.logoId || "")}
+              tenantId={w.tenantId}
+              settings={w.data?.settings}
+            />
           </div>
           <div className="my-5 rounded-xl bg-mist p-3" data-help-workspace>
             <p className="mb-2 text-xs text-slate-400 dark:text-slate-400">
