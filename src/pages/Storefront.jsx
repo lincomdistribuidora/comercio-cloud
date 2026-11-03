@@ -1,3 +1,4 @@
+import { PublicInstagram } from "../components/PublicInstagram";
 import { PublicMenus } from "../components/PublicMenus";
 import { MenuImage } from "../components/MenuImage";
 import { useEffect, useState } from "react";
@@ -233,6 +234,10 @@ export function Storefront({ path }) {
             {site.posts.length > 0 && (
               <a href={store.paths.home + "#novidades"}>Novidades</a>
             )}
+            {(store.instagram?.posts?.length > 0 ||
+              store.instagram?.stories?.length > 0) && (
+              <a href={store.paths.home + "#instagram"}>Instagram</a>
+            )}
             <a href={store.paths.home + "#contato"}>Contato e localização</a>
           </nav>
         </div>
@@ -323,6 +328,7 @@ export function Storefront({ path }) {
           )}
         </section>
         <PublicMenus store={store} />
+        <PublicInstagram content={store.instagram} />
         {site.posts.length > 0 && (
           <section id="novidades" className="scroll-mt-8 space-y-5">
             <div>

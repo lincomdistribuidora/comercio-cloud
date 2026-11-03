@@ -1,3 +1,4 @@
+import { createInstagramConnection } from "./instagramConnection.js";
 import { inspectLink } from "./linkInspection.js";
 import { menuImageLinked, publicMenuImage } from "../src/domain/menus.js";
 import { readFile, mkdir, writeFile, rename } from "node:fs/promises";
@@ -8,8 +9,23 @@ import { createDemoRepository } from "../src/infrastructure/demoRepository.js";
 /** Servidor exclusivo do Vite dev, limitado ao computador local. */
 export function localDevelopmentServer({
   directory = resolve(".orbita-local"),
+  instagramConfig = {},
+  instagramApi,
 } = {}) {
   const sessions = new Map();
+  const instagram = createInstagramConnection({
+    directory,
+    config: instagramConfig,
+    ...(instagramApi ? { api: instagramApi } : {}),
+  });
+  const instagramMethods = new Set([
+    "instagramStatus",
+    "instagramStart",
+    "instagramSelect",
+    "instagramSync",
+    "instagramPreferences",
+    "instagramDisconnect",
+  ]);
   let queue = Promise.resolve();
   const allowed = new Set([
     "publicTenants",
@@ -67,6 +83,61 @@ export function localDevelopmentServer({
       };
     },
     configureServer(server) {
+      server.middlewares.use("/__orbita-instagram", (req, res) => {
+        const run = async () => {
+          res.setHeader("Cache-Control", "no-store");
+          res.setHeader("Referrer-Policy", "no-referrer");
+          try {
+            if (
+              !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
+                req.socket.remoteAddress,
+              ) ||
+              req.method !== "GET"
+            )
+              throw Error("Requisição inválida.");
+            const u = new URL(req.url, "http://localhost");
+            if (u.pathname !== "/callback") throw Error("Retorno inválido.");
+            const bind = /(?:^|; )orbita_instagram=([a-f0-9]+)/.exec(
+              req.headers.cookie || "",
+            )?.[1];
+            await instagram.callback({
+              state: u.searchParams.get("state"),
+              code: u.searchParams.get("code"),
+              error: u.searchParams.get("error"),
+              bind,
+              authorize: async (pending) => {
+                const user = sessions.get(pending.session);
+                if (!user || user.uid !== pending.userId)
+                  throw Error(
+                    "Sua sessão mudou. Entre novamente e conecte a conta.",
+                  );
+                const state = await readState();
+                const repo = createDemoRepository({
+                  getItem: () => JSON.stringify({ ...state, user }),
+                });
+                await repo.assertWebsiteAccess(pending.tenantId);
+              },
+            });
+            res.setHeader(
+              "Set-Cookie",
+              "orbita_instagram=; HttpOnly; SameSite=Lax; Path=/__orbita-instagram; Max-Age=0",
+            );
+            res.statusCode = 303;
+            res.setHeader(
+              "Location",
+              new URL(instagramConfig.redirectUri).origin + "/#/app",
+            );
+            res.end();
+          } catch {
+            res.statusCode = 400;
+            res.setHeader("Content-Type", "text/plain; charset=utf-8");
+            res.end(
+              "Não foi possível concluir a conexão. Volte ao Órbita, confira o aviso na seção Instagram e tente novamente.",
+            );
+          }
+        };
+        queue = queue.then(run, run);
+      });
       server.middlewares.use("/__orbita-media", (req, res) => {
         const run = async () => {
           try {
@@ -108,7 +179,13 @@ export function localDevelopmentServer({
             if (req.method === "POST") {
               if (
                 req.headers.origin &&
-                req.headers.origin !== `http://${req.headers.host}`
+                req.headers.origin !== `http://${req.headers.host}` &&
+                !(
+                  instagramConfig.redirectUri?.startsWith("https://") &&
+                  req.headers.origin ===
+                    new URL(instagramConfig.redirectUri).origin &&
+                  req.headers.host === new URL(instagramConfig.redirectUri).host
+                )
               )
                 throw Error("Origem inválida.");
               const token = /(?:^|; )orbita_local=([a-f0-9]+)/.exec(
@@ -193,7 +270,13 @@ export function localDevelopmentServer({
               throw Error("Requisição inválida.");
             if (
               req.headers.origin &&
-              req.headers.origin !== `http://${req.headers.host}`
+              req.headers.origin !== `http://${req.headers.host}` &&
+              !(
+                instagramConfig.redirectUri?.startsWith("https://") &&
+                req.headers.origin ===
+                  new URL(instagramConfig.redirectUri).origin &&
+                req.headers.host === new URL(instagramConfig.redirectUri).host
+              )
             )
               throw Error("Origem inválida.");
             let body = "";
@@ -242,7 +325,11 @@ export function localDevelopmentServer({
               res.end(JSON.stringify(sessions.get(token)));
               return;
             }
-            if (method !== "inspectLink" && !allowed.has(method))
+            if (
+              method !== "inspectLink" &&
+              !instagramMethods.has(method) &&
+              !allowed.has(method)
+            )
               throw Error("Operação indisponível.");
             let encoded = state
               ? JSON.stringify({ ...state, user: sessions.get(token) })
@@ -256,13 +343,52 @@ export function localDevelopmentServer({
               },
             });
             let result;
-            if (method === "inspectLink") {
+            if (instagramMethods.has(method)) {
+              await repository.assertWebsiteAccess(args[0]);
+              const tid = args[0];
+              if (method === "instagramStatus")
+                result = await instagram.status(tid, token);
+              if (method === "instagramStart") {
+                const start = instagram.start(
+                  tid,
+                  token,
+                  sessions.get(token).uid,
+                );
+                res.setHeader(
+                  "Set-Cookie",
+                  `orbita_instagram=${start.bind}; HttpOnly; SameSite=Lax; Path=/__orbita-instagram; Max-Age=600${start.secure ? "; Secure" : ""}`,
+                );
+                result = { url: start.url };
+              }
+              if (method === "instagramSelect")
+                result = await instagram.select(tid, token, args[1]);
+              if (method === "instagramSync")
+                result = await instagram.sync(tid);
+              if (method === "instagramPreferences")
+                result = await instagram.preferences(tid, args[1] || {});
+              if (method === "instagramDisconnect")
+                result = await instagram.disconnect(tid, token);
+            } else if (method === "inspectLink") {
               await repository.assertWebsiteAccess(args[0]);
               result = await inspectLink(args[1]);
-            } else result = await repository[method](...args);
+            } else {
+              result = await repository[method](...args);
+              if (method === "publicStore" && result) {
+                try {
+                  result.instagram = await instagram.public(result.tenantId);
+                } catch {
+                  result.instagram = { posts: [], stories: [] };
+                }
+              }
+            }
             if (changed) {
               state = JSON.parse(encoded);
               await persist(state);
+              if (
+                state.user?.uid !== sessions.get(token)?.uid ||
+                method === "logout"
+              )
+                instagram.clearSession(token);
               sessions.set(token, state.user);
             }
             res.end(JSON.stringify(result ?? null));

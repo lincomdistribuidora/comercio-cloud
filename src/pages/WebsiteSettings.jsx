@@ -1,3 +1,4 @@
+import { InstagramConnection } from "../components/InstagramConnection";
 import { LinkInspection } from "../components/LinkInspection";
 import { useState } from "react";
 import { Card, Field, Button } from "../components/ui";
@@ -128,6 +129,7 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
           </Field>
         </div>
       </Card>
+      <InstagramConnection key={tenantId} tenantId={tenantId} />
       <Card title="Redes sociais e links">
         <p className="mb-4 text-sm">
           Cadastre links públicos. Validamos formato e domínio; a visibilidade
@@ -227,8 +229,9 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
         <p className="mb-4 text-sm">
           Selecione publicações por link, data, título e imagem opcional. As
           mais recentes aparecem primeiro, somente das redes habilitadas. A
-          busca automática de últimas postagens de Instagram/Facebook exige
-          integração autorizada da Meta e ainda não está conectada.
+          busca de conteúdo do Instagram é configurada na seção Conectar
+          Instagram da loja acima. Este formulário continua disponível para
+          links selecionados manualmente.
         </p>
         <div className="space-y-4">
           {site.posts.map((p, i) => (
