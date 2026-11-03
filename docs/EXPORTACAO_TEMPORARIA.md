@@ -1,6 +1,6 @@
 # Exportação temporária pelo navegador
 
-Tela local da Órbita para gerar o mesmo JSON aceito por **Empresas e filiais → Importar empresa do sistema antigo**, sem instalar gcloud ou gerar chave administrativa.
+Tela local da Órbita para gerar o mesmo JSON aceito por **Backup e restauração → Restaurar backup**, sem instalar gcloud ou gerar chave administrativa.
 
 ## Configuração
 
@@ -9,6 +9,8 @@ Atualize a branch, instale dependências se necessário e crie/edite `.env.local
 ```env
 VITE_DATA_ADAPTER=demo
 VITE_ENABLE_LEGACY_EXPORT=true
+# Somente para reexibir a ferramenta em manutenção futura:
+VITE_SHOW_LEGACY_EXPORT_MENU=true
 VITE_LEGACY_FIREBASE_PROJECT_ID=distribuidora-play-boy
 VITE_LEGACY_FIREBASE_API_KEY=COLE_A_API_KEY_WEB_DO_PROJETO_ANTIGO
 VITE_LEGACY_FIREBASE_AUTH_DOMAIN=distribuidora-play-boy.firebaseapp.com
@@ -35,7 +37,7 @@ Abra `http://localhost:5173` (ou a porta indicada pelo Vite). A opção só apar
 3. Faça login com **o usuário que acessa o aplicativo antigo**, com permissão de leitura em `produtos`, `clientes` e `vendas`. A conta do Console Firebase não é necessariamente um usuário Firebase Auth com senha no aplicativo.
 4. Clique **Ler produtos, clientes e vendas**. Confira as contagens das três tabelas.
 5. Quando terminar, clique **Baixar arquivo para importar**. O arquivo é `orbita-legacy-v1`, com as três coleções e ID `distribuidora-play-boy`.
-6. Desconecte do legado. Selecione a empresa de teste na Órbita e abra **Empresas e filiais → Importar empresa do sistema antigo**. Use o JSON baixado.
+6. Desconecte do legado. Selecione a empresa de teste na Órbita e abra **Backup e restauração → Restaurar backup**. Use o JSON baixado.
 
 Não é preciso trocar o adaptador da Órbita para Firebase nem inicializar `comercio-cloud` para esse teste. A conexão do legado usa uma aplicação Firebase nomeada separada, autenticação só em memória e cache Firestore em memória. Sair da tela encerra a conexão. A tela não usa o componente de login/cadastro antigo, não cria usuário, não chama Functions e não grava documentos ou altera regras.
 

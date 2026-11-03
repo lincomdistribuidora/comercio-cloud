@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   legacyExportEnabled,
+  legacyExportMenuVisible,
   legacyExportConfig,
   collectLegacyExport,
   legacyExportError,
@@ -110,4 +111,22 @@ test("ID real prevalece e id embutido é preservado sem alterar o documento de o
   assert.equal(result.id, "id-real");
   assert.equal(result.legacyEmbeddedId, "id-embutido");
   assert.equal(source.id, "id-embutido");
+});
+
+test("menu do exportador fica oculto mesmo com exportação técnica ativa", () => {
+  assert.equal(legacyExportMenuVisible(env, "localhost"), false);
+  assert.equal(
+    legacyExportMenuVisible(
+      { ...env, VITE_SHOW_LEGACY_EXPORT_MENU: "true" },
+      "localhost",
+    ),
+    true,
+  );
+  assert.equal(
+    legacyExportMenuVisible(
+      { ...env, VITE_SHOW_LEGACY_EXPORT_MENU: "true", DEV: false },
+      "localhost",
+    ),
+    false,
+  );
 });

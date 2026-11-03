@@ -1,6 +1,6 @@
 import { companyAppearance } from "./domain/companyAppearance";
 import { LegacyExport } from "./pages/LegacyExport";
-import { legacyExportEnabled } from "./domain/legacyExport";
+import { legacyExportMenuVisible } from "./domain/legacyExport";
 import { BackupRestore } from "./pages/BackupRestore";
 import { Reports } from "./pages/Reports";
 import { PanelBackContext, useBackRegistry } from "./application/usePanelBack";
@@ -145,7 +145,7 @@ export default function App() {
     ...(w.user.platformAdmin ? [["platform", ShieldCheck]] : []),
     ...(member.role === "owner"
       ? [
-          ...(legacyExportEnabled(import.meta.env, window.location.hostname)
+          ...(legacyExportMenuVisible(import.meta.env, window.location.hostname)
             ? [["legacyExport", FolderOpen]]
             : []),
           ["backup", FolderOpen],

@@ -5,7 +5,6 @@ import { ProductImage } from "../components/ProductImage";
 import { BarcodeCamera } from "../components/BarcodeCamera";
 import { searchProducts } from "../domain/productDiscovery";
 import { ManageItem } from "../components/ManageItem";
-import { ImportLegacy } from "../components/ImportLegacy";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState } from "react";
@@ -23,7 +22,6 @@ import { money, form, Badge, Packaging } from "./shared";
 export function Products({ data: d, member, run, busy, tenantName, tenantId }) {
   const { t } = useTranslation();
   const [showArchived, setShowArchived] = useState(false);
-  const [importing, setImporting] = useState(false);
   const [edit, setEdit] = useState(null),
     [creating, setCreating] = useState(false),
     [search, setSearch] = useState(""),
@@ -100,24 +98,8 @@ export function Products({ data: d, member, run, busy, tenantName, tenantId }) {
     !!edit || creating,
     10,
   );
-  if (importing)
-    return (
-      <ImportLegacy
-        data={d}
-        type="products"
-        run={run}
-        busy={busy}
-        onClose={() => setImporting(false)}
-        tenantName={tenantName}
-      />
-    );
   return (
     <div className="space-y-6">
-      {allowed && can(member, "data.import") && (
-        <Button secondary onClick={() => setImporting(true)}>
-          {t("migration.title")}
-        </Button>
-      )}
       {allowed && !edit && !creating && (
         <Button
           onClick={() => {

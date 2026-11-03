@@ -205,11 +205,11 @@ O financeiro Free mostra comparação de recebidos/pagos e pendências. Nos pago
 
 Produtos têm mínimo em unidades-base e alertas na visão geral/estoque. Relatórios de inventário, reposição e vendas por mercadoria exportam CSV por empresa. A importação local de produtos/clientes tem permissão específica, prévia, validação e prevenção de duplicação.
 
-Consulte [o roteiro de migração](docs/MIGRACAO_LEGADO.md) para exportar as coleções do Firebase antigo e importar na empresa escolhida. O exportador é somente leitura e exige credenciais locais autorizadas; os dados reais ainda não foram migrados.
+Consulte [o roteiro de migração](docs/MIGRACAO_LEGADO.md) para exportar as coleções do Firebase antigo e importar na empresa escolhida. O exportador é somente leitura e exige credenciais locais autorizadas; o proprietário já confirmou a importação dos dados reais no seu navegador local.
 
 ### Importar a única empresa antiga
 
-Em **Empresas e filiais → Importar empresa do sistema antigo**, a empresa/filial selecionada recebe produtos, clientes e vendas no mesmo fluxo. O exportador atualizado inclui `vendas`; gere um novo arquivo `exports/empresa-completa.json` a partir de `distribuidora-play-boy`. Vendas são histórico consultável sem reaplicar estoque/caixa/dívida: saldos atuais dos cadastros são a referência inicial. Fornecedores e equipe ficam fora. Veja o roteiro atualizado de migração.
+Em **Backup e restauração → Restaurar backup**, a empresa/filial selecionada recebe produtos, clientes e vendas no mesmo fluxo. O exportador atualizado inclui `vendas`; gere um novo arquivo `exports/empresa-completa.json` a partir de `distribuidora-play-boy`. Vendas são histórico consultável sem reaplicar estoque/caixa/dívida: saldos atuais dos cadastros são a referência inicial. Fornecedores e equipe ficam fora. Veja o roteiro atualizado de migração.
 
 ## Backup e restauração
 
@@ -217,4 +217,4 @@ Módulo exclusivo do dono da unidade, com JSON restaurável, CSV normalizado em 
 
 ## Exportação temporária do sistema antigo
 
-Tela **Exportar sistema antigo**, exclusiva do dono no Vite local e habilitada por `VITE_ENABLE_LEGACY_EXPORT=true`. Configuração web separada em `VITE_LEGACY_FIREBASE_*`, login antigo digitado na tela e conexão somente leitura com `distribuidora-play-boy`. Exporta produtos/clientes/vendas no JSON do importador sem precisar de gcloud. Veja [configuração e uso](docs/EXPORTACAO_TEMPORARIA.md). Senhas e chaves administrativas não devem ser colocadas em VITE_*; a tela fica desabilitada por padrão e no build de produção.
+Tela **Exportar sistema antigo** preservada, mas oculta do sidebar por padrão. Em manutenção futura, o dono pode reexibi-la no Vite local com `VITE_ENABLE_LEGACY_EXPORT=true` e `VITE_SHOW_LEGACY_EXPORT_MENU=true`. Configuração web separada em `VITE_LEGACY_FIREBASE_*`, login antigo digitado na tela e conexão somente leitura com `distribuidora-play-boy`. Exporta produtos/clientes/vendas no JSON do importador sem precisar de gcloud. Veja [configuração e uso](docs/EXPORTACAO_TEMPORARIA.md). Senhas e chaves administrativas não devem ser colocadas em VITE_*; a tela fica desabilitada por padrão e no build de produção.

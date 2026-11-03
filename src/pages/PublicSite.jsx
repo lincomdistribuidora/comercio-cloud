@@ -29,8 +29,9 @@ export function PublicSite({ theme, toggleTheme }) {
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
+  const employeeRoute = /^[a-z0-9-]+\/[a-z0-9-]+\/login$/.test(route);
   const form =
-    /^[a-z0-9-]+\/[a-z0-9-]+\/login$/.test(route) && !isFirebase ? (
+    employeeRoute && !isFirebase ? (
       <DemoAccess key={route} storeLoginPath={"/" + route} />
     ) : route === "login" ? (
       isFirebase ? (
@@ -173,9 +174,11 @@ export function PublicSite({ theme, toggleTheme }) {
         <span>
           ◉ {t("brand")} · {t("appearance.language")}
         </span>
-        <a className="underline" href="#/admin-setup">
-          {t("localAuth.firstAdmin")}
-        </a>
+        {!employeeRoute && (
+          <a className="underline" href="#/admin-setup">
+            {t("localAuth.firstAdmin")}
+          </a>
+        )}
       </footer>
     </div>
   );

@@ -7,6 +7,13 @@ export function legacyExportEnabled(env, hostname) {
     ["localhost", "127.0.0.1", "[::1]", "::1"].includes(hostname)
   );
 }
+/** Oculto no sidebar por padrão, mesmo quando o exportador técnico está habilitado. */
+export function legacyExportMenuVisible(env, hostname) {
+  return (
+    env?.VITE_SHOW_LEGACY_EXPORT_MENU === "true" &&
+    legacyExportEnabled(env, hostname)
+  );
+}
 /** Usa configuração web do projeto antigo; senha e credencial administrativa não pertencem ao .env VITE. */
 export function legacyExportConfig(env, hostname) {
   if (!legacyExportEnabled(env, hostname))

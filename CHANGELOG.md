@@ -99,3 +99,7 @@ Vendas: filtro padrão no dia local vigente, escolha de um dia ou período inclu
 - Rascunhos vazios deixam de gerar aviso; rascunho com conteúdo ganha resumo e ação direta de retomar.
 - Mesas/comandas habilitáveis pelo dono/gerente autorizado, com apelido, itens servidos, pagamentos identificados e conferência por operação. Fechamento exige rateio integral do restante a clientes devedores, respeitando aprovação.
 - Uma venda global por mesa; estoque/caixa sem reaplicação no fechamento, parcelas na conta de cada cliente e recebimentos posteriores conciliados separadamente. Mesas acompanham backup e comandos locais usam revisão/idempotência e Web Locks quando disponível. Firebase permanece bloqueado.
+
+
+- Importação do legado centralizada em Backup e restauração; atalhos removidos de Produtos, Clientes e Empresas e filiais. Exportador preservado e oculto no sidebar por padrão.
+- Acesso por loja inexistente no armazenamento local explica separação de janela privada/perfis/origens, permite verificar novamente e evita pedir senha ou configuração inicial de administrador nesse destino. Login do funcionário existente no perfil original continua funcionando.

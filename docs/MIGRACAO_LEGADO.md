@@ -51,14 +51,14 @@ Para o retrato final, interrompa temporariamente lançamentos/edições no aplic
 1. Atualize a branch e gere **nova exportação** com o exportador atualizado. Arquivos antigos sem `vendas` não servem para a importação completa; use outro nome para não sobrescrever o retrato anterior.
 2. Rode `npm run dev` na Órbita em modo local.
 3. Selecione a empresa/filial de destino no sidebar. Prefira uma unidade nova para a primeira conferência.
-4. Abra **Empresas e filiais → Importar empresa do sistema antigo**.
+4. Abra **Backup e restauração → Restaurar backup**.
 5. Selecione `exports\empresa-completa.json`. Confira a empresa, projeto de origem e contagens de produtos/clientes/vendas. Corrija erros; leia avisos de custos, divergência de totais ou referências removidas.
 6. Confirme a migração única. As três tabelas são validadas antes de qualquer gravação.
 7. Confira estoque, alguns clientes conhecidos (dívida/crédito/zero), histórico de compras e relatórios antes de considerar o corte.
 
-O botão opera sobre a unidade **já selecionada**, cujo nome aparece destacado na prévia e confirmação. Não cria outras empresas ou funcionários. Os atalhos antigos nas tabelas continuam disponíveis para importações parciais de produtos/clientes; a importação completa reutiliza esses cadastros pelos IDs de origem.
+O botão opera sobre a unidade **já selecionada**, cujo nome aparece destacado na prévia e confirmação. Não cria outras empresas ou funcionários. Os atalhos nas tabelas foram removidos. A importação completa reutiliza cadastros já migrados pelos IDs de origem e fica exclusivamente em Backup e restauração.
 
-A capacidade **Importar produtos e clientes** (`data.import`) é configurada em Equipe e acessos. Para produtos também exige `products.write`; para clientes, `sales.create`. A importação completa exige ainda `finance.manage`, além de `data.import`, `products.write` e `sales.create`, pois inclui saldos e histórico. O acesso à tela Empresas e filiais continua restrito ao proprietário. Relatórios exigem `reports.view`. Essas permissões não são dadas automaticamente ao vendedor ou gerente; proprietário tem acesso.
+A capacidade **Importar produtos e clientes** (`data.import`) é configurada em Equipe e acessos. Para produtos também exige `products.write`; para clientes, `sales.create`. A importação completa exige ainda `finance.manage`, além de `data.import`, `products.write` e `sales.create`, pois inclui saldos e histórico. O acesso ao módulo Backup e restauração é exclusivo do proprietário; os comandos técnicos de importação preservam suas verificações de capacidade. Relatórios exigem `reports.view`. Essas permissões não são dadas automaticamente ao vendedor ou gerente; proprietário tem acesso.
 
 ## Mapeamento e conferência
 

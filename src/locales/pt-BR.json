@@ -256,7 +256,11 @@
     "policyHint": "A loja decide quais identificadores são aceitos. Cada funcionário precisa ter ao menos um deles. Telefone deve conter + e código do país. O administrador geral mantém o acesso por e-mail.",
     "noDefaultPassword": "Não existe senha padrão. Escolha uma nova senha local com pelo menos 8 caracteres e repita no campo de confirmação.",
     "firstAdmin": "Primeiro acesso do administrador local",
-    "alreadyConfigured": "A senha local do administrador já foi definida. Use a tela Entrar com a senha escolhida anteriormente."
+    "alreadyConfigured": "A senha local do administrador já foi definida. Use a tela Entrar com a senha escolhida anteriormente.",
+    "storeMissingTitle": "Loja não encontrada neste ambiente local",
+    "storeMissingContext": "Os cadastros locais ficam no armazenamento deste navegador. Uma janela InPrivate/anônima, outro perfil, navegador ou endereço/porta usa dados separados; o link sozinho não transfere a loja nem seus usuários.",
+    "storeMissingAction": "Abra este endereço no mesmo perfil e endereço local em que você cadastrou a loja. Saia da conta do dono e entre com o funcionário. Se continuar sem encontrar, confira o link em Configurações da empresa e se ela está ativa. Não é necessário criar outra conta.",
+    "checkStoreAgain": "Verificar loja novamente"
   },
   "platform": {
     "title": "Operador da plataforma",
@@ -627,7 +631,7 @@
     "complete": "Leitura concluída das três tabelas. Confira as contagens e baixe o arquivo.",
     "download": "Baixar arquivo para importar",
     "downloaded": "Download solicitado. A base antiga não foi alterada.",
-    "importHint": "Depois selecione a empresa de teste e abra Empresas e filiais → Importar empresa do sistema antigo. Use o JSON baixado nesta tela."
+    "importHint": "Depois selecione a empresa de teste e abra Backup e restauração → Restaurar backup. Use o JSON baixado nesta tela."
   },
   "customerPeriods": {
     "spent": "Comprado",

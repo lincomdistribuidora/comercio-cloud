@@ -66,6 +66,35 @@ export default function DemoAccess({ mode = "login", storeLoginPath = null }) {
               {t("home.login")}
             </a>
           </div>
+        ) : employeeLogin && !store ? (
+          <div className="space-y-4">
+            <p className="font-semibold">{t("localAuth.storeMissingTitle")}</p>
+            <p className="text-sm">{t("localAuth.storeMissingContext")}</p>
+            <p className="text-sm">{t("localAuth.storeMissingAction")}</p>
+            <p className="break-all rounded-lg bg-mist p-3 text-xs">
+              {storeLoginPath}
+            </p>
+            <Button
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  setTenants(await repository.publicTenants());
+                } catch (e) {
+                  setError(e.message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {t("localAuth.checkStoreAgain")}
+            </Button>
+            {error && (
+              <p role="alert" className="text-red-700 dark:text-red-400">
+                {error}
+              </p>
+            )}
+          </div>
         ) : (
           <form className="space-y-5" onSubmit={submit}>
             {setup ? (
@@ -150,7 +179,7 @@ export default function DemoAccess({ mode = "login", storeLoginPath = null }) {
               {t(setup ? "localAuth.start" : "auth.continue")}
             </Button>
 
-            {!setup && (
+            {!setup && !employeeLogin && (
               <div className="space-y-3 text-sm">
                 <a className="block text-brand underline" href="#/register">
                   {t("home.create")}
