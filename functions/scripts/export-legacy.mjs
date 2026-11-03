@@ -30,7 +30,14 @@ async function readCollection(name) {
     let q = db.collection(name).orderBy(FieldPath.documentId()).limit(500);
     if (last) q = q.startAfter(last);
     const snap = await q.get();
-    for (const doc of snap.docs) rows.push({ ...doc.data(), id: doc.id });
+    for (const doc of snap.docs)
+      rows.push({
+        ...doc.data(),
+        ...(doc.data().id && doc.data().id !== doc.id
+          ? { legacyEmbeddedId: String(doc.data().id) }
+          : {}),
+        id: doc.id,
+      });
     if (snap.size < 500) break;
     last = snap.docs.at(-1);
   }

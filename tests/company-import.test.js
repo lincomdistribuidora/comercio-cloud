@@ -159,3 +159,26 @@ test("referências removidas preservam snapshots e geram avisos para conferênci
   assert.equal(sale.items[0].productId, "");
   assert.equal(sale.items[0].product, "Produto antigo");
 });
+
+test("alias de documento antigo remapeia relações e e-mail direto é preservado", async () => {
+  await setup();
+  const source = {
+    ...input,
+    produtos: [
+      { ...input.produtos[0], id: "doc-produto", legacyEmbeddedId: "p1" },
+    ],
+    clientes: [
+      {
+        ...input.clientes[0],
+        id: "doc-cliente",
+        legacyEmbeddedId: "c1",
+        email: "cliente@origem.com",
+      },
+    ],
+  };
+  await repo.command("demo-store", "importCompany", { input: source });
+  const d = await repo.read("demo-store");
+  assert.equal(d.customers[0].email, "cliente@origem.com");
+  assert.equal(d.sales[0].customerId, d.customers[0].id);
+  assert.equal(d.sales[0].items[0].productId, d.products[0].id);
+});

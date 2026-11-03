@@ -2,6 +2,11 @@
 
 ## 0.3.0 — proposta neste PR
 
+- Tela temporária local para exportar produtos/clientes/vendas do Firebase antigo com configuração web separada e sessão em memória.
+- Leitura paginada, progresso e JSON do importador completo; sem gravação de documentos/regras na produção antiga.
+- Mapeamento de e-mail/telefone direto e aliases de IDs antigos para preservar vínculos.
+
+
 - Módulo Backup e restauração exclusivo do dono: JSON, CSV tabular e ZIP seletivo com mídias binárias, sem base64.
 - Restauração validada e conferida por nome da unidade; credenciais/plano/proprietário não são restaurados, funcionários exigem nova senha.
 - Exclusão ou arquivamento de produtos/clientes/fornecedores, com consulta e reativação de arquivados e histórico preservado.

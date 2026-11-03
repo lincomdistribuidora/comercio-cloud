@@ -63,6 +63,9 @@ export function prepareLegacyImport(input, type, existing = []) {
         key: sourceKey,
         projectId: input.sourceProjectId,
         id: sourceId,
+        ...(raw.legacyEmbeddedId && String(raw.legacyEmbeddedId) !== sourceId
+          ? { aliases: [String(raw.legacyEmbeddedId)] }
+          : {}),
       };
       if (type === "products") {
         const price = amount(raw.valorVenda ?? raw.preco, "Preço"),
@@ -91,10 +94,12 @@ export function prepareLegacyImport(input, type, existing = []) {
               valor: String(c.valor || ""),
             }))
           : [];
-        const email = contacts.find((c) => /mail/i.test(c.tipo))?.valor || "",
+        const email =
+            contacts.find((c) => /mail/i.test(c.tipo))?.valor ||
+            String(raw.email || ""),
           phone =
             contacts.find((c) => /telefone|whatsapp/i.test(c.tipo))?.valor ||
-            "";
+            String(raw.telefone || raw.phone || "");
         rows.push({
           name,
           email,
@@ -174,7 +179,15 @@ export function prepareCompanyImport(input, data) {
         const customerName = String(
           raw.cliente?.nome || "Cliente não identificado",
         );
-        if (sourceCustomerId && !customerIds.has(sourceCustomerId))
+        if (
+          sourceCustomerId &&
+          !customerIds.has(sourceCustomerId) &&
+          !findLegacyEntity(
+            [...data.customers, ...customers.rows],
+            input.sourceProjectId,
+            sourceCustomerId,
+          )
+        )
           sales.warnings.push(
             sourceId +
               ": cliente ausente do cadastro, nome histórico preservado sem vínculo.",
@@ -190,7 +203,14 @@ export function prepareCompanyImport(input, data) {
             ),
             legacyProductId = String(p.produtoId || ""),
             product = String(p.nome || "Produto histórico");
-          if (!productIds.has(legacyProductId))
+          if (
+            !productIds.has(legacyProductId) &&
+            !findLegacyEntity(
+              [...data.products, ...products.rows],
+              input.sourceProjectId,
+              legacyProductId,
+            )
+          )
             sales.warnings.push(
               sourceId +
                 ": produto " +
@@ -278,4 +298,13 @@ export function prepareCompanyImport(input, data) {
     skipped: groups.reduce((n, g) => n + g.skipped, 0),
     projectId: input.sourceProjectId,
   };
+}
+
+/** Nunca resolve alias ambíguo: mantém snapshot sem vínculo para conferência. */
+export function findLegacyEntity(rows, projectId, id) {
+  const same = rows.filter((r) => r.legacySource?.projectId === projectId);
+  const exact = same.find((r) => r.legacySource.id === id);
+  if (exact) return exact;
+  const aliases = same.filter((r) => r.legacySource.aliases?.includes(id));
+  return aliases.length === 1 ? aliases[0] : undefined;
 }

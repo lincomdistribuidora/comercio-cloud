@@ -6,6 +6,10 @@ Importador pronto para o modo local da Órbita. Não conecta automaticamente ao 
 
 O exportador lê somente as coleções `produtos`, `clientes` e `vendas` do Firestore antigo, que representa uma única empresa. A importação de empresa inclui as três tabelas e remapeia suas relações para a unidade de destino. Não migra usuários/senhas, fornecedores, equipe ou arquivos. O saldo atual do cliente entra como ajuste inicial sem movimentar caixa, não como venda/recebimento duplicado.
 
+## Opção mais simples: tela temporária local
+
+Também é possível exportar pelo navegador, usando a configuração web antiga no `.env.local` e login do aplicativo antigo. Veja [Exportação temporária](EXPORTACAO_TEMPORARIA.md). Não exige gcloud ou chave administrativa. A alternativa CLI permanece abaixo.
+
 ## 1. Preparar a exportação no Windows (CMD)
 
 Na pasta raiz `comercio-cloud`, instale as dependências do exportador:

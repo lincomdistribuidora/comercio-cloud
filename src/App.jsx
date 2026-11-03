@@ -1,3 +1,5 @@
+import { LegacyExport } from "./pages/LegacyExport";
+import { legacyExportEnabled } from "./domain/legacyExport";
 import { BackupRestore } from "./pages/BackupRestore";
 import { Reports } from "./pages/Reports";
 import { PanelBackContext, useBackRegistry } from "./application/usePanelBack";
@@ -142,6 +144,9 @@ export default function App() {
     ...(w.user.platformAdmin ? [["platform", ShieldCheck]] : []),
     ...(member.role === "owner"
       ? [
+          ...(legacyExportEnabled(import.meta.env, window.location.hostname)
+            ? [["legacyExport", FolderOpen]]
+            : []),
           ["backup", FolderOpen],
           ["usage", Activity],
           ["settings", SettingsIcon],
@@ -181,6 +186,7 @@ export default function App() {
     stock: Stock,
     reports: Reports,
     backup: BackupRestore,
+    legacyExport: LegacyExport,
     sales: Sales,
     team: Team,
     finance: Finance,

@@ -1,5 +1,6 @@
 import { makeBackup, validateBackup } from "../domain/backup.js";
 import {
+  findLegacyEntity,
   prepareCompanyImport,
   prepareLegacyImport,
   stockNumber,
@@ -640,10 +641,10 @@ export const demoRepository = {
           });
       }
       for (const row of preview.groups[2].rows) {
-        const customer = d.customers.find(
-          (c) =>
-            c.legacySource?.projectId === preview.projectId &&
-            c.legacySource.id === row.legacyCustomerId,
+        const customer = findLegacyEntity(
+          d.customers,
+          preview.projectId,
+          row.legacyCustomerId,
         );
         d.sales.push({
           ...row,
@@ -652,11 +653,8 @@ export const demoRepository = {
           items: row.items.map((i) => ({
             ...i,
             productId:
-              d.products.find(
-                (p) =>
-                  p.legacySource?.projectId === preview.projectId &&
-                  p.legacySource.id === i.legacyProductId,
-              )?.id || "",
+              findLegacyEntity(d.products, preview.projectId, i.legacyProductId)
+                ?.id || "",
           })),
         });
       }

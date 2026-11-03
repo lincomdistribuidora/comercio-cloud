@@ -214,3 +214,7 @@ Em **Empresas e filiais → Importar empresa do sistema antigo**, a empresa/fili
 ## Backup e restauração
 
 Módulo exclusivo do dono da unidade, com JSON restaurável, CSV normalizado em ZIP e ZIP seletivo de JSON/CSV/mídias. Anexos são arquivos binários separados, sem base64. A restauração exige prévia e confirmação pelo nome da unidade, substitui dados operacionais sem importar credenciais/plano e requer novas senhas para funcionários restaurados. Produtos/clientes/fornecedores podem ser excluídos ou arquivados com histórico preservado. Veja [Backup e restauração](docs/BACKUP_RESTAURACAO.md) para formatos, limites, etapas e recuperação local.
+
+## Exportação temporária do sistema antigo
+
+Tela **Exportar sistema antigo**, exclusiva do dono no Vite local e habilitada por `VITE_ENABLE_LEGACY_EXPORT=true`. Configuração web separada em `VITE_LEGACY_FIREBASE_*`, login antigo digitado na tela e conexão somente leitura com `distribuidora-play-boy`. Exporta produtos/clientes/vendas no JSON do importador sem precisar de gcloud. Veja [configuração e uso](docs/EXPORTACAO_TEMPORARIA.md). Senhas e chaves administrativas não devem ser colocadas em VITE_*; a tela fica desabilitada por padrão e no build de produção.

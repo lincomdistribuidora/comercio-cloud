@@ -58,7 +58,8 @@
     "platform": "Administração da plataforma",
     "businesses": "Empresas e filiais",
     "reports": "Relatórios",
-    "backup": "Backup e restauração"
+    "backup": "Backup e restauração",
+    "legacyExport": "Exportar sistema antigo"
   },
   "subtitle": {
     "overview": "Um olhar sobre a sua operação.",
@@ -75,7 +76,8 @@
     "platform": "Estabelecimentos e uso da plataforma em um só lugar.",
     "businesses": "Cadastre suas empresas e acompanhe cada unidade separadamente.",
     "reports": "Mercadorias, estoque mínimo e vendas por produto.",
-    "backup": "Exporte seus dados e mídias ou restaure uma cópia conferida."
+    "backup": "Exporte seus dados e mídias ou restaure uma cópia conferida.",
+    "legacyExport": "Ferramenta temporária de leitura para teste da migração."
   },
   "overview": {
     "revenue": "Vendas concluídas",
@@ -599,5 +601,30 @@
     "confirm": "Confirmar exclusão / arquivo",
     "reactivate": "Reativar",
     "showArchived": "Incluir arquivados na lista"
+  },
+  "legacyExport": {
+    "title": "Exportar empresa do sistema antigo",
+    "source": "Firebase de origem",
+    "hint": "Somente leitura de produtos, clientes e vendas. Não grava documentos, não altera regras e não acessa comercio-cloud. A conexão usa uma sessão separada em memória.",
+    "cutover": "Para um teste, você pode ler os dados atuais. Para o corte definitivo, pause lançamentos e edições durante a exportação: as páginas podem refletir momentos diferentes se a produção mudar.",
+    "login": "Entrar no sistema antigo",
+    "loginHint": "Use o e-mail e senha que já acessam o aplicativo antigo e têm permissão para consultar suas três tabelas. Não é necessariamente a conta do Console Firebase. Senha é digitada somente aqui, nunca no .env.",
+    "email": "E-mail de acesso do sistema antigo",
+    "password": "Senha do sistema antigo",
+    "connect": "Conectar ao Firebase antigo",
+    "ready": "Exportação por tabelas",
+    "connected": "Conectado como",
+    "read": "Ler produtos, clientes e vendas",
+    "disconnect": "Desconectar do sistema antigo",
+    "reading": "Lendo a base antiga. O download só será liberado quando as três tabelas terminarem.",
+    "collection": "Tabela",
+    "count": "Registros lidos",
+    "produtos": "Produtos",
+    "clientes": "Clientes",
+    "vendas": "Vendas",
+    "complete": "Leitura concluída das três tabelas. Confira as contagens e baixe o arquivo.",
+    "download": "Baixar arquivo para importar",
+    "downloaded": "Download solicitado. A base antiga não foi alterada.",
+    "importHint": "Depois selecione a empresa de teste e abra Empresas e filiais → Importar empresa do sistema antigo. Use o JSON baixado nesta tela."
   }
 }
