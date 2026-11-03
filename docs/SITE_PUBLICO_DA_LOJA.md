@@ -25,3 +25,11 @@ No Vite dev compartilhado, ao enviar/trocar uma logo ou salvar/publicar o site n
 Ainda é teste em localhost: não publica sozinho na internet, não faz deploy e não integra Firebase/Storage. Build/preview preserva o modo anterior por navegador; rotas diretas exigem rewrite da hospedagem para index.html. JSON/ZIP mantém configurações do site; incluir mídias no ZIP preserva os bytes da logo.
 
 A home foi reorganizada e ganhou cardápios opcionais selecionados, com agenda, estoque opcional e imagens. O mesmo endpoint de mídia protege as imagens dos cardápios; detalhes em CARDAPIOS_PUBLICOS.md.
+
+## Testar link e feed (servidor local)
+
+Em cada rede ou link, **Testar link e feed** faz uma consulta sob demanda, sem salvar configurações nem publicar conteúdo. Exibe horário, resposta HTTP, título e descrição quando disponíveis. Procura até três feeds RSS/Atom anunciados na página ou aceita diretamente a URL de um feed. Mostra a quantidade de itens **retornados por cada feed** e até 20 prévias com título, descrição e link. Essa quantidade não representa o histórico completo da conta. Não tenta adivinhar endpoints de redes sociais.
+
+Instagram/Facebook não estão conectados à API oficial: uma página acessível pode ser apenas uma tela de login. O diagnóstico não confirma o perfil nem sua titularidade e explica a necessidade de autorização para consultar publicações. HTTP 403/429, falha de rede, ausência de feed e HTTP 404/410 têm resultados distintos; ausência de feed não significa zero publicações. O carrossel permanece com seleção manual.
+
+Consulta autenticada exige `website.manage` na unidade; não existe proxy público. Apenas HTTPS sem credenciais/porta, DNS IPv4 público verificado e fixado ao socket, redirecionamentos revalidados, máximo de 1 MB por resposta e prazo total de 15 segundos. Não acessa endereços privados/loopback/metadados, não envia cookies ou credenciais da rede e não executa HTML. XML rejeita DTD/entidades; conteúdo retornado vira texto React. Desenvolvimento com servidor compartilhado apenas; botão explica indisponibilidade em modo por navegador, build estático e Firebase até serviço equivalente.

@@ -1,3 +1,4 @@
+import { inspectLink } from "./linkInspection.js";
 import { menuImageLinked, publicMenuImage } from "../src/domain/menus.js";
 import { readFile, mkdir, writeFile, rename } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -241,7 +242,8 @@ export function localDevelopmentServer({
               res.end(JSON.stringify(sessions.get(token)));
               return;
             }
-            if (!allowed.has(method)) throw Error("Operação indisponível.");
+            if (method !== "inspectLink" && !allowed.has(method))
+              throw Error("Operação indisponível.");
             let encoded = state
               ? JSON.stringify({ ...state, user: sessions.get(token) })
               : null;
@@ -253,7 +255,11 @@ export function localDevelopmentServer({
                 changed = true;
               },
             });
-            const result = await repository[method](...args);
+            let result;
+            if (method === "inspectLink") {
+              await repository.assertWebsiteAccess(args[0]);
+              result = await inspectLink(args[1]);
+            } else result = await repository[method](...args);
             if (changed) {
               state = JSON.parse(encoded);
               await persist(state);

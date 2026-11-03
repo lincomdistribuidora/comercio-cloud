@@ -1,3 +1,4 @@
+import { LinkInspection } from "../components/LinkInspection";
 import { useState } from "react";
 import { Card, Field, Button } from "../components/ui";
 import { validateStorefront, publicUrl } from "../domain/storefront.js";
@@ -175,6 +176,7 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
                   Abrir para conferir ↗
                 </a>
               )}
+              <LinkInspection key={s.url} url={s.url} tenantId={tenantId} />
               <label className="flex items-center gap-2">
                 <input
                   className="w-auto"

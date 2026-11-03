@@ -70,6 +70,16 @@ test("servidor local migra credenciais, compartilha dados e isola sessões", asy
     );
     await assert.rejects(() => stranger("read", tid));
     await assert.rejects(() =>
+      stranger("inspectLink", tid, "https://example.com"),
+    );
+    await assert.rejects(() =>
+      staff("inspectLink", tid, "https://example.com"),
+    );
+    await assert.rejects(
+      () => owner("inspectLink", tid, "http://localhost"),
+      /HTTPS|https/,
+    );
+    await assert.rejects(() =>
       staff("command", tid, "settings", { name: "Alterada" }),
     );
     await assert.rejects(
