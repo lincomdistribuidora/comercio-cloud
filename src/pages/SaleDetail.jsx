@@ -1,3 +1,4 @@
+import { Autocomplete } from "../components/Autocomplete";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -299,23 +300,22 @@ export function SaleDetail({
           {!staged && action === "appendSale" && (
             <form onSubmit={stage} className="grid gap-4 sm:grid-cols-3">
               <Field label={t("product")}>
-                <select
+                <Autocomplete
                   required
                   value={productId}
-                  onChange={(e) => {
-                    setProduct(e.target.value);
+                  onChange={(id) => {
+                    setProduct(id);
                     setPack("unit");
                   }}
-                >
-                  <option value="">{t("select")}</option>
-                  {data.products
+                  options={data.products
                     .filter((p) => !p.archived)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} • {p.stock} {p.unit}
-                      </option>
-                    ))}
-                </select>
+                    .map((p) => ({
+                      value: p.id,
+                      label: p.name,
+                      description: `${p.stock} ${p.unit}`,
+                      searchText: [p.sku, p.barcode, p.invoiceName].join(" "),
+                    }))}
+                />
               </Field>
               <Packaging t={t} pack={pack} setPack={setPack} p={p} />
               <Field

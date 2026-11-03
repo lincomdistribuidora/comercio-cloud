@@ -1,3 +1,4 @@
+import { Autocomplete } from "../components/Autocomplete";
 import { ImportCompany } from "../components/ImportCompany";
 import { can } from "../domain/policy";
 import { useEffect, useState } from "react";
@@ -76,14 +77,17 @@ export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
           />
           {kind === "branch" && (
             <Field label={t("businesses.parent")}>
-              <select name="parentTenantId" required>
-                <option value="">{t("select")}</option>
-                {companies.map((company) => (
-                  <option key={company.id} value={company.id}>
-                    {company.name}
-                  </option>
-                ))}
-              </select>
+              <Autocomplete
+                name="parentTenantId"
+                required
+                options={companies
+                  .filter((c) => !c.archived)
+                  .map((c) => ({
+                    value: c.id,
+                    label: c.name,
+                    description: c.id.slice(0, 8),
+                  }))}
+              />
             </Field>
           )}
           <div className="flex items-end">

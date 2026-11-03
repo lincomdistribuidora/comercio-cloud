@@ -1,3 +1,4 @@
+import { Autocomplete } from "../components/Autocomplete";
 import { PlanCatalog } from "../components/PlanCatalog";
 import { PLANS } from "../domain/plans";
 import { useEffect, useState } from "react";
@@ -73,14 +74,15 @@ export function Platform({ user, run, busy }) {
             }}
           >
             <Field label={t("subscriptions.account")}>
-              <select name="tenantId" required>
-                <option value="">{t("select")}</option>
-                {rows.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name}
-                  </option>
-                ))}
-              </select>
+              <Autocomplete
+                name="tenantId"
+                required
+                options={rows.map((row) => ({
+                  value: row.id,
+                  label: row.name,
+                  description: row.id.slice(0, 8),
+                }))}
+              />
             </Field>
             <Field label={t("platform.plan")}>
               <select name="plan">

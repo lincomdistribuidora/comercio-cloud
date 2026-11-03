@@ -1,3 +1,5 @@
+import { Autocomplete } from "../components/Autocomplete";
+import { sortTableRows } from "../domain/tableTools";
 import { productImages } from "../application/productImages";
 import { ProductImage } from "../components/ProductImage";
 import { BarcodeCamera } from "../components/BarcodeCamera";
@@ -27,6 +29,7 @@ export function Products({ data: d, member, run, busy, tenantName, tenantId }) {
     [search, setSearch] = useState(""),
     [category, setCategory] = useState(""),
     [lowOnly, setLowOnly] = useState(false),
+    [sort, setSort] = useState({ key: "name", direction: "asc" }),
     [page, setPage] = useState(1),
     [barcode, setBarcode] = useState(""),
     [imageError, setImageError] = useState(""),
@@ -47,7 +50,12 @@ export function Products({ data: d, member, run, busy, tenantName, tenantId }) {
   ).filter((p) => !lowOnly || stockStatus(p) !== "normal");
   const pages = Math.max(1, Math.ceil(filtered.length / 20)),
     currentPage = Math.min(page, pages),
-    rows = filtered.slice((currentPage - 1) * 20, currentPage * 20);
+    rows = sortTableRows(
+      filtered,
+      sort.key,
+      sort.direction,
+      d.settings.locale,
+    ).slice((currentPage - 1) * 20, currentPage * 20);
   async function upload(file) {
     if (!file || !edit) return;
     setUploading(true);
@@ -313,18 +321,15 @@ export function Products({ data: d, member, run, busy, tenantName, tenantId }) {
             }}
           />
           <Field label={u("category")}>
-            <select
+            <Autocomplete
               value={category}
-              onChange={(e) => {
-                setCategory(e.target.value);
+              onChange={(id) => {
+                setCategory(id);
                 setPage(1);
               }}
-            >
-              <option value="">{u("allCategories")}</option>
-              {categories.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
+              placeholder={u("allCategories")}
+              options={categories.map((c) => ({ value: c, label: c }))}
+            />
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -344,12 +349,21 @@ export function Products({ data: d, member, run, busy, tenantName, tenantId }) {
         </p>
         <Table
           headers={[
-            t("product"),
-            t("products.pack"),
-            t("nav.stock"),
-            t("products.price"),
+            { key: "name", label: t("product") },
+            { key: "packSize", label: t("products.pack") },
+            { key: "stock", label: t("nav.stock") },
+            { key: "price", label: t("products.price") },
             t("actions"),
           ]}
+          sort={sort}
+          onSort={(key) => {
+            setSort({
+              key,
+              direction:
+                sort.key === key && sort.direction === "asc" ? "desc" : "asc",
+            });
+            setPage(1);
+          }}
           empty={!rows.length}
         >
           {rows.map((display) => {

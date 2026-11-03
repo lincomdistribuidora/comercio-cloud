@@ -91,3 +91,7 @@ Vendas: filtro padrão no dia local vigente, escolha de um dia ou período inclu
 - Relatório comercial mensal por unidade incluindo histórico, separado do caixa; custos fixos/variáveis já disponíveis.
 - Fundo personalizável, mais largura no desktop e ajuste A−/A+.
 - IA de imagens permanece explicitamente indisponível até integrar servidor/provedor/cotas. Não há geração/cobrança nem importação fiscal automática. Guia: docs/OPERACAO_COMERCIAL_LOCAL.md.
+
+- Autocomplete compartilhado por teclado/texto nos cadastros extensos, com envio de ID e validação da seleção; sugestões de produtos mantidas na venda.
+- Estoque atual com alerta acionável, busca, filtros, paginação e colunas ordenáveis. Zerados sem mínimo aparecem também no planejamento; arquivados ficam fora.
+- Histórico de estoque recolhido por ano/mês/dia, com variação assinada e ordenação por colunas. Ordenação também no catálogo de produtos.

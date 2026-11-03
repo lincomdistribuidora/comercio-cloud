@@ -1,3 +1,6 @@
+import { Autocomplete } from "../components/Autocomplete";
+import { StockInventory } from "../components/StockInventory";
+import { StockHistory } from "../components/StockHistory";
 import { Procurement } from "../components/Procurement";
 import { stockStatus } from "../domain/inventoryReports";
 import { useState } from "react";
@@ -18,15 +21,36 @@ export function Stock({ data: d, member, run, busy }) {
     [pack, setPack] = useState("package"),
     [quantity, setQuantity] = useState(1);
   const p = d.products.find((p) => p.id === productId);
+  const attention = d.products.filter(
+    (p) => !p.archived && stockStatus(p) !== "normal",
+  );
+  const [attentionVersion, setAttentionVersion] = useState(0);
   return (
     <div className="space-y-6">
-      {d.products.some((p) => stockStatus(p) !== "normal") && (
-        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-          {t("reports.alert", {
-            count: d.products.filter((p) => stockStatus(p) !== "normal").length,
-          })}
-        </p>
+      {!!attention.length && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          <span>
+            {t("stockUX.attentionNotice", { count: attention.length })}
+          </span>
+          <Button
+            secondary
+            onClick={() => {
+              setAttentionVersion((v) => v + 1);
+              document
+                .getElementById("current-stock")
+                ?.scrollIntoView({ block: "start", behavior: "smooth" });
+            }}
+          >
+            {t("stockUX.viewAttention")}
+          </Button>
+        </div>
       )}
+      <StockInventory
+        key={attentionVersion}
+        products={d.products}
+        locale={d.settings.locale}
+        attentionOnly={!!attention.length}
+      />
       {can(member, "stock.adjust") && (
         <Card title={t("stockPage.entry")}>
           <form
@@ -42,20 +66,24 @@ export function Stock({ data: d, member, run, busy }) {
             className="grid gap-4 sm:grid-cols-4"
           >
             <Field label={t("product")}>
-              <select
+              <Autocomplete
                 required
                 value={productId}
-                onChange={(e) => setProduct(e.target.value)}
-              >
-                <option value="">{t("select")}</option>
-                {d.products
+                onChange={setProduct}
+                options={d.products
                   .filter((p) => !p.archived)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-              </select>
+                  .map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                    searchText: [
+                      p.sku,
+                      p.barcode,
+                      p.invoiceName,
+                      p.category,
+                    ].join(" "),
+                    description: `${p.stock} ${p.unit}`,
+                  }))}
+              />
             </Field>
             <Packaging t={t} pack={pack} setPack={setPack} p={p} />
             <Field
@@ -81,32 +109,7 @@ export function Stock({ data: d, member, run, busy }) {
         </Card>
       )}
       <Procurement data={d} member={member} run={run} busy={busy} />
-      <Card title={t("stockPage.history")}>
-        <Table
-          headers={[t("date"), t("product"), t("quantity"), t("reason")]}
-          empty={!d.movements.length}
-        >
-          {d.movements.map((m) => (
-            <tr key={m.id}>
-              <Cell>{new Date(m.date).toLocaleString("pt-BR")}</Cell>
-              <Cell>{m.product}</Cell>
-              <Cell>
-                <span
-                  className={
-                    m.delta > 0
-                      ? "text-brand"
-                      : "text-red-600 dark:text-red-400"
-                  }
-                >
-                  {m.delta > 0 ? "+" : ""}
-                  {m.delta}
-                </span>
-              </Cell>
-              <Cell>{m.reason}</Cell>
-            </tr>
-          ))}
-        </Table>
-      </Card>
+      <StockHistory movements={d.movements} locale={d.settings.locale} />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Autocomplete } from "../components/Autocomplete";
 import { ProductPicker } from "../components/ProductPicker";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useEffect, useRef } from "react";
@@ -41,6 +42,7 @@ export function NewSale({
       };
     }
   });
+  const [customerPending, setCustomerPending] = useState(false);
   const [step, setStep] = useState(0),
     [productId, setProduct] = useState(""),
     [quantity, setQuantity] = useState(1),
@@ -225,21 +227,21 @@ export function NewSale({
         {step === 0 && (
           <>
             <Field label={t("customer")}>
-              <select
+              <Autocomplete
                 value={draft.customerId}
-                onChange={(e) =>
-                  setDraft({ ...draft, customerId: e.target.value })
-                }
-              >
-                <option value="">{t("sales.walkIn")}</option>
-                {d.customers
-                  .filter((c) => !c.archived)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-              </select>
+                onPendingChange={setCustomerPending}
+                onChange={(id) => setDraft({ ...draft, customerId: id })}
+                options={[
+                  { value: "", label: t("sales.walkIn") },
+                  ...d.customers
+                    .filter((c) => !c.archived)
+                    .map((c) => ({
+                      value: c.id,
+                      label: c.name,
+                      searchText: [c.email, c.phone].join(" "),
+                    })),
+                ]}
+              />
             </Field>
             <form onSubmit={add} className="my-6 grid gap-4 sm:grid-cols-3">
               <ProductPicker
@@ -444,7 +446,7 @@ export function NewSale({
             )}
             {step === 0 && (
               <Button
-                disabled={!items.length}
+                disabled={!items.length || customerPending}
                 onClick={() => {
                   if (productId) {
                     setError(u("unaddedProduct"));

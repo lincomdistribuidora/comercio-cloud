@@ -728,5 +728,26 @@
     "variableCosts": "Custos variáveis lançados",
     "commercialHint": "Vendas pela data da compra, incluindo histórico importado. Pagamentos sem mercadorias não contam como venda. Este relatório não soma vendas ao caixa: recebimentos e despesas continuam no financeiro abaixo. Custos incluem pagos e previstos; não representam lucro contábil, pois custos antigos podem estar ausentes.",
     "reportMonth": "Mês do relatório"
+  },
+  "stockUX": {
+    "autocompletePlaceholder": "Digite para buscar e selecione uma opção",
+    "chooseOption": "Selecione uma opção da lista.",
+    "clearOption": "Limpar seleção",
+    "noOptions": "Nenhum resultado encontrado.",
+    "refine": "{{count}} resultados. Mostrando os primeiros 20; digite mais para refinar.",
+    "currentStock": "Estoque atual",
+    "currentHint": "Saldo disponível em unidades-base. Clique nos títulos das colunas para ordenar; isto não altera os dados.",
+    "stockSearch": "Buscar no estoque por produto, SKU ou código",
+    "stockFilter": "Situação do estoque",
+    "all": "Todos os produtos ativos",
+    "attention": "Zerados ou no mínimo",
+    "itemsCount": "{{count}} produto(s) no filtro",
+    "state": "Situação",
+    "stockBalance": "Saldo em estoque",
+    "movementsCount": "{{count}} movimentação(ões)",
+    "movementHint": "Histórico recolhido por ano, mês e dia. Variação (+/−) é a quantidade que entrou ou saiu naquela operação; não é o saldo atual. Abra um dia para consultar e ordenar as colunas.",
+    "variation": "Variação (+/−)",
+    "attentionNotice": "{{count}} mercadoria(s) zerada(s) ou no estoque mínimo. Consulte a lista de estoque atual abaixo.",
+    "viewAttention": "Ver itens para reposição"
   }
 }

@@ -1,3 +1,5 @@
+import { Autocomplete } from "./Autocomplete";
+import { stockStatus } from "../domain/inventoryReports";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, Field, Button, Table, Cell } from "./ui";
@@ -21,25 +23,31 @@ export function Procurement({ data, member, run, busy }) {
     m = (n) => money(n, data.settings.currency);
   function productSelect(name, onChange, value) {
     return (
-      <select name={name} required value={value} onChange={onChange}>
-        <option value="">{t("select")}</option>
-        {products.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
+      <Autocomplete
+        name={name}
+        required
+        value={value}
+        onChange={
+          onChange ? (id) => onChange({ target: { value: id } }) : undefined
+        }
+        options={products.map((p) => ({
+          value: p.id,
+          label: p.name,
+          searchText: [p.sku, p.barcode, p.invoiceName].join(" "),
+        }))}
+      />
     );
   }
   const supplierSelect = (
-    <select name="supplierId" required>
-      <option value="">{t("select")}</option>
-      {suppliers.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.name}
-        </option>
-      ))}
-    </select>
+    <Autocomplete
+      name="supplierId"
+      required
+      options={suppliers.map((s) => ({
+        value: s.id,
+        label: s.name,
+        searchText: [s.email, s.phone].join(" "),
+      }))}
+    />
   );
   if (!can(member, "stock.adjust")) return null;
   return (
@@ -133,13 +141,15 @@ export function Procurement({ data, member, run, busy }) {
               u("sold30"),
               u("supplierRecommendation"),
             ]}
-            empty={!products.length}
+            empty={
+              !products.some(
+                (p) => stockStatus(p) !== "normal" || p.supplierOffers?.length,
+              )
+            }
           >
             {products
               .filter(
-                (p) =>
-                  (p.minStock > 0 && p.stock <= p.minStock) ||
-                  p.supplierOffers?.length,
+                (p) => stockStatus(p) !== "normal" || p.supplierOffers?.length,
               )
               .map((p) => {
                 const r = replenishment(data, p);

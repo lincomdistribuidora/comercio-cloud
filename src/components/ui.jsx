@@ -47,7 +47,7 @@ export function Empty() {
   );
 }
 /** Grade horizontal que preserva legibilidade em telas pequenas. */
-export function Table({ headers, children, empty }) {
+export function Table({ headers, children, empty, sort, onSort }) {
   return (
     <div className="overflow-x-auto">
       {empty ? (
@@ -56,12 +56,36 @@ export function Table({ headers, children, empty }) {
         <table className="w-full whitespace-nowrap text-left text-sm">
           <thead>
             <tr>
-              {headers.map((h) => (
+              {headers.map((h, index) => (
                 <th
-                  key={h}
+                  key={typeof h === "string" ? h : h.key || index}
+                  aria-sort={
+                    typeof h === "object" && sort?.key === h.key
+                      ? sort.direction === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : undefined
+                  }
                   className="border-b px-3 py-3 text-xs font-medium text-slate-500 dark:text-slate-300"
                 >
-                  {h}
+                  {typeof h === "object" ? (
+                    <button
+                      type="button"
+                      onClick={() => onSort?.(h.key)}
+                      className="inline-flex items-center gap-2 text-left"
+                    >
+                      {h.label}
+                      <span aria-hidden="true">
+                        {sort?.key === h.key
+                          ? sort.direction === "asc"
+                            ? "↑"
+                            : "↓"
+                          : "↕"}
+                      </span>
+                    </button>
+                  ) : (
+                    h
+                  )}
                 </th>
               ))}
             </tr>
