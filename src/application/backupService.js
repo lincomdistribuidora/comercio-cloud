@@ -1,3 +1,4 @@
+import { importFileKind } from "../domain/importFileKind";
 import { repository } from "./repository";
 import { isFirebase } from "../infrastructure/firebase";
 import { localFileStore } from "../infrastructure/localFileStore";
@@ -39,8 +40,13 @@ export const backupService = {
       return readArchive(new Uint8Array(await file.arrayBuffer()));
     if (file.size > 20 * 1024 * 1024) throw Error("JSON acima de 20 MB.");
     const backup = JSON.parse(await file.text());
+    if (importFileKind(backup) === "legacy") {
+      if (file.size > 10 * 1024 * 1024)
+        throw Error("Arquivo do legado acima de 10 MB.");
+      return { kind: "legacy", input: backup };
+    }
     validateBackup(backup);
-    return { backup, media: [], mediaIncluded: false };
+    return { kind: "backup", backup, media: [], mediaIncluded: false };
   },
   /** Em erro de gravação dos dados, compensa mídias para o retrato anterior. */
   async restore(tenantId, prepared) {

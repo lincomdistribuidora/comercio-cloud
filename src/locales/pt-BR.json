@@ -573,7 +573,7 @@
     "download": "Baixar backup",
     "exported": "Backup gerado para download.",
     "restoreTitle": "Conferir restauração",
-    "restoreHint": "Restauração substitui os dados operacionais e configurações da unidade selecionada. Confira a origem e o destino e faça um backup atual antes. Feche outras abas que estejam alterando esta unidade. Somente JSON da Órbita ou ZIP com JSON podem ser restaurados; CSV é para consulta.",
+    "restoreHint": "Selecione um backup da Órbita para substituir dados da unidade, ou o JSON do sistema antigo para importar produtos, clientes e vendas. A tela reconhece o formato e apresenta a prévia correta antes de gravar. Confira sempre a empresa de destino.",
     "file": "Arquivo de backup (.json ou .zip)",
     "source": "Origem do backup",
     "collection": "Coleção",
@@ -593,7 +593,8 @@
       "employees": "Equipe",
       "customerLedger": "Extratos dos clientes",
       "imports": "Registro de importações"
-    }
+    },
+    "legacyDetected": "Arquivo do sistema antigo reconhecido. Vamos adaptar produtos, clientes e vendas para a empresa selecionada. Esta importação preserva as configurações e não reaplica estoque, caixa ou dívida das vendas históricas."
   },
   "management": {
     "delete": "Excluir / arquivar",

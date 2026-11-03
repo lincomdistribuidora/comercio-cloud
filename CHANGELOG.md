@@ -2,6 +2,9 @@
 
 ## 0.3.0 — proposta neste PR
 
+- Restaurar backup reconhece o JSON do sistema antigo e abre a prévia de migração da empresa selecionada, sem erro genérico de formato e sem substituir configurações.
+
+
 - Tela temporária local para exportar produtos/clientes/vendas do Firebase antigo com configuração web separada e sessão em memória.
 - Leitura paginada, progresso e JSON do importador completo; sem gravação de documentos/regras na produção antiga.
 - Mapeamento de e-mail/telefone direto e aliases de IDs antigos para preservar vínculos.

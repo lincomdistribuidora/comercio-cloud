@@ -43,3 +43,9 @@ Funcionários restaurados recebem novas identidades locais e ficam **sem senha l
 O dono vê Excluir / arquivar em produtos, clientes e fornecedores. Cada ação exige confirmação no registro. Cadastro sem histórico pode ser removido. Produto/cliente ligado a vendas, movimentos ou extrato é arquivado, preservando IDs, saldos e histórico. Arquivado sai da seleção para novas vendas/movimentações; contas antigas ainda podem ser consultadas/recebidas.
 
 Ative **Incluir arquivados na lista** para localizar e reativar o cadastro. Funcionários mantêm controle de ativo/inativo existente; arquivos mantêm exclusão pelo módulo Arquivos. Vendas e lançamentos financeiros não ganham exclusão física irrestrita por este módulo, para evitar apagar o histórico contábil.
+
+## Arquivo exportado do sistema antigo nesta tela
+
+Restaurar backup agora reconhece também `orbita-legacy-v1` (`empresa-completa-...json`). Ao selecionar esse arquivo, mostra **Arquivo do sistema antigo reconhecido** e abre a mesma prévia de migração por empresa, com contagens de produtos/clientes/vendas e confirmação.
+
+Não aplica a substituição de dados de um backup nativo: importa o legado pelo adaptador de migração, preservando configurações da empresa, estoque atual e saldos sem duplicar efeitos de vendas históricas. O destino é exclusivamente a unidade selecionada no sidebar, cujo nome fica explícito. Para migrar Play Bebidas, selecione Play Bebidas antes de escolher o arquivo. Backups nativos e ZIPs continuam seguindo o fluxo de substituição já descrito acima.

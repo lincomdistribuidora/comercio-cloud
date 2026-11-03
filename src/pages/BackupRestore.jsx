@@ -1,10 +1,18 @@
+import { ImportCompany } from "../components/ImportCompany";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, Button, Field, Table, Cell } from "../components/ui";
 import { backupService } from "../application/backupService";
 import { usePanelBack } from "../application/usePanelBack";
 /** Exportação seletiva e restauração conferida, exclusivas do dono da unidade atual. */
-export function BackupRestore({ tenantId, tenantName, member, onRestored }) {
+export function BackupRestore({
+  tenantId,
+  tenantName,
+  member,
+  onRestored,
+  data,
+  run,
+}) {
   const { t } = useTranslation(),
     f = (k) => t("backup." + k),
     [tab, setTab] = useState("export"),
@@ -49,6 +57,26 @@ export function BackupRestore({ tenantId, tenantName, member, onRestored }) {
       setBusy(false);
     }
   }
+  if (preview?.kind === "legacy")
+    return (
+      <div className="space-y-5">
+        <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+          {f("legacyDetected")}
+        </p>
+        <ImportCompany
+          key={tenantId}
+          initialInput={preview.input}
+          data={data}
+          tenantName={tenantName}
+          run={run}
+          busy={busy}
+          onClose={() => {
+            setPreview(null);
+            setError("");
+          }}
+        />
+      </div>
+    );
   return (
     <div className="space-y-5">
       <p>

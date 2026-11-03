@@ -1,10 +1,17 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { usePanelBack } from "../application/usePanelBack";
 import { prepareCompanyImport } from "../domain/legacyImport";
 import { Card, Field, Button, Table, Cell } from "./ui";
 /** Importa o retrato de uma única empresa antiga para a unidade explicitamente selecionada. */
-export function ImportCompany({ data, tenantName, run, busy, onClose }) {
+export function ImportCompany({
+  data,
+  tenantName,
+  run,
+  busy,
+  onClose,
+  initialInput,
+}) {
   const { t } = useTranslation(),
     f = (k) => t("companyMigration." + k),
     [input, setInput] = useState(null),
@@ -12,6 +19,19 @@ export function ImportCompany({ data, tenantName, run, busy, onClose }) {
     [error, setError] = useState(""),
     [confirmed, setConfirmed] = useState(false),
     [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!initialInput) return;
+    setInput(initialInput);
+    setConfirmed(false);
+    setDone(false);
+    try {
+      setPreview(prepareCompanyImport(initialInput, data));
+      setError("");
+    } catch (error) {
+      setError(error.message);
+      setPreview(null);
+    }
+  }, [initialInput]);
   usePanelBack(onClose, true, 20);
   async function select(e) {
     setError("");
