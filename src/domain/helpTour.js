@@ -1,5 +1,10 @@
 /** Conteúdo por módulo. Só inclui alvos presentes e visíveis na página atual. */
 export const HELP_PAGES = {
+  website: [
+    "Site da loja",
+    "Publique sua página com logo, apresentação e contatos.",
+    "Confira as redes públicas e escolha quais publicações exibir no carrossel. Salvar site da loja aplica a publicação ou despublicação. O feed automático das redes ainda não está conectado.",
+  ],
   overview: [
     "Visão geral",
     "Acompanhe os indicadores desta empresa. Os valores respeitam os dados e as permissões da sua conta.",

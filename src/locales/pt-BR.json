@@ -59,7 +59,8 @@
     "businesses": "Empresas e filiais",
     "reports": "Relatórios",
     "backup": "Backup e restauração",
-    "legacyExport": "Exportar sistema antigo"
+    "legacyExport": "Exportar sistema antigo",
+    "website": "Site da loja"
   },
   "subtitle": {
     "overview": "Um olhar sobre a sua operação.",
@@ -77,7 +78,8 @@
     "businesses": "Cadastre suas empresas e acompanhe cada unidade separadamente.",
     "reports": "Mercadorias, estoque mínimo e vendas por produto.",
     "backup": "Exporte seus dados e mídias ou restaure uma cópia conferida.",
-    "legacyExport": "Ferramenta temporária de leitura para teste da migração."
+    "legacyExport": "Ferramenta temporária de leitura para teste da migração.",
+    "website": "Sua loja, também na internet."
   },
   "overview": {
     "revenue": "Vendas concluídas",
@@ -161,7 +163,8 @@
     "files.manage": "Gerenciar arquivos do estabelecimento",
     "data.import": "Importar produtos e clientes",
     "reports.view": "Consultar e exportar relatórios",
-    "tables.configure": "Configurar mesas e comandas"
+    "tables.configure": "Configurar mesas e comandas",
+    "website.manage": "Gerenciar o site público da loja"
   },
   "contacts": {
     "newCustomer": "Novo cliente",

@@ -1,3 +1,4 @@
+import { validateStorefront } from "./storefront.js";
 import { PERMISSIONS } from "./policy.js";
 /** Somente dados operacionais da unidade. Credenciais, plano, proprietário e outras empresas ficam fora. */
 export const BACKUP_COLLECTIONS = [
@@ -190,6 +191,7 @@ export function validateBackup(input) {
       (d.settings.logoId && !/^[a-f0-9-]{36}$/i.test(d.settings.logoId)))
   )
     fail("logo da empresa.");
+  if (d.settings.publicSite) validateStorefront(d.settings.publicSite);
   try {
     new Intl.NumberFormat(d.settings.locale || "pt-BR", {
       style: "currency",

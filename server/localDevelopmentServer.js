@@ -11,6 +11,7 @@ export function localDevelopmentServer({
   let queue = Promise.resolve();
   const allowed = new Set([
     "publicTenants",
+    "publicStore",
     "localSetupRequired",
     "registerOwner",
     "setupLocalAdmin",
@@ -63,6 +64,96 @@ export function localDevelopmentServer({
       };
     },
     configureServer(server) {
+      server.middlewares.use("/__orbita-media", (req, res) => {
+        const run = async () => {
+          try {
+            if (
+              !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
+                req.socket.remoteAddress,
+              )
+            )
+              throw Error("Somente local.");
+            const match = /^\/([a-zA-Z0-9-]{1,80})\/([a-f0-9-]{36})$/.exec(
+              req.url?.split("?")[0] || "",
+            );
+            if (!match) throw Error("Imagem inválida.");
+            const [, tenantId, imageId] = match;
+            const state = await readState(),
+              tenant = state?.memberships.find(
+                (t) => t.id === tenantId && !t.archived,
+              ),
+              settings = state?.data[tenantId]?.settings;
+            if (!tenant || settings?.logoId !== imageId)
+              throw Error("Imagem indisponível.");
+            const folder = resolve(directory, "media", tenantId),
+              filename = resolve(folder, imageId);
+            const mime = (bytes) =>
+              bytes
+                .subarray(0, 8)
+                .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+                ? "image/png"
+                : bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
+                  ? "image/jpeg"
+                  : bytes.toString("ascii", 0, 4) === "RIFF" &&
+                      bytes.toString("ascii", 8, 12) === "WEBP"
+                    ? "image/webp"
+                    : null;
+            if (req.method === "POST") {
+              if (
+                req.headers.origin &&
+                req.headers.origin !== `http://${req.headers.host}`
+              )
+                throw Error("Origem inválida.");
+              const token = /(?:^|; )orbita_local=([a-f0-9]+)/.exec(
+                req.headers.cookie || "",
+              )?.[1];
+              const user = sessions.get(token);
+              if (!user) throw Error("Entre na conta da loja.");
+              const repo = createDemoRepository({
+                getItem: () => JSON.stringify({ ...state, user }),
+              });
+              const member = (await repo.memberships()).find(
+                (t) => t.id === tenantId,
+              )?.member;
+              if (
+                !member ||
+                (member.role !== "owner" &&
+                  !member.permissions.includes("website.manage"))
+              )
+                throw Error("Sem permissão.");
+              let size = 0;
+              const chunks = [];
+              for await (const chunk of req) {
+                size += chunk.length;
+                if (size > 5 * 1024 * 1024) throw Error("Logo acima de 5 MB.");
+                chunks.push(chunk);
+              }
+              const bytes = Buffer.concat(chunks),
+                type = mime(bytes);
+              if (!type || type !== req.headers["content-type"])
+                throw Error("Imagem inválida.");
+              await mkdir(folder, { recursive: true, mode: 0o700 });
+              await writeFile(filename + ".tmp", bytes, { mode: 0o600 });
+              await rename(filename + ".tmp", filename);
+              res.end("ok");
+              return;
+            }
+            if (req.method !== "GET" || settings.publicSite?.enabled !== true)
+              throw Error("Imagem indisponível.");
+            const bytes = await readFile(filename),
+              type = mime(bytes);
+            if (!type) throw Error("Imagem inválida.");
+            res.setHeader("Content-Type", type);
+            res.setHeader("X-Content-Type-Options", "nosniff");
+            res.setHeader("Cache-Control", "no-store");
+            res.end(bytes);
+          } catch {
+            res.statusCode = 404;
+            res.end("Imagem indisponível.");
+          }
+        };
+        queue = queue.then(run, run);
+      });
       server.middlewares.use("/__orbita", (req, res) => {
         const run = async () => {
           res.setHeader("Content-Type", "application/json; charset=utf-8");

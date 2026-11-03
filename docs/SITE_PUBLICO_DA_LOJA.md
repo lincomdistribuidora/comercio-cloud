@@ -1,0 +1,25 @@
+# Identidade visual e site da loja
+
+Configurações → Identidade visual oferece paletas, fundo/destaque e quatro famílias locais de fontes. O tema cobre painel e sidebar. Texto é escolhido pelo contraste WCAG entre branco/preto, e superfícies são derivadas para preservar contraste de pelo menos 4,5:1; destaque ilegível usa o texto de alto contraste. Fundo padrão permite continuar usando claro/escuro. Fontes não carregam serviços externos.
+
+## Publicar
+
+Site da loja → preencha apresentação, endereço público, telefone/WhatsApp com país e DDD e mensagem → habilite Publicar site da loja → Salvar. Endereço automático `/<conta>/<loja>/home` acompanha os slugs em Configurações; o campo Website mostra esse endereço. Compartilhe o link após publicar. Acesso da equipe permanece em `/<conta>/<loja>/login`.
+
+Proprietário mantém acesso. Capacidade `website.manage` permite delegar a edição do site; novos gerentes a recebem, funcionários antigos precisam de concessão em Equipe e acessos. Isso não concede alterações gerais das configurações/identidade da empresa.
+
+Telefone abre `tel:`, WhatsApp usa `wa.me` com texto codificado. Endereço gera Google Maps (ou usa o link da localização já cadastrado) e link `geo:` para o aplicativo instalado; o seletor depende do aparelho. Não consulta nem verifica a ficha Google da loja e não precisa de chave Maps.
+
+## Redes e notícias
+
+Até dez redes/links HTTPS com rótulo e habilitação; até vinte publicações com título, resumo, data, link original e imagem HTTPS opcional, vinculadas a uma rede. Só itens habilitados de redes habilitadas aparecem; ordem decrescente de data. Carrossel permite anterior/próxima e pausar/reproduzir, pausa na interação e respeita preferência de movimento reduzido. Imagens externas são carregadas diretamente do endereço informado, sem envio de cookies de autenticação da plataforma e sem proxy/arbitrary server fetch. Links externos usam proteção de nova janela; texto é renderizado sem HTML arbitrário.
+
+Validação de formato/domínio não confirma titularidade nem visibilidade pública. O administrador confere o link em janela sem login e habilita. A coleta automática de últimas postagens de Instagram/Facebook não está conectada: requer definir aplicativo/OAuth/permissões oficiais. Não implementa scraping, não solicita senha das redes e não guarda tokens em VITE ou no cadastro público. Referências: documentação oficial Meta em https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/ e https://developers.facebook.com/docs/features-reference/page-public-content-access/; coleção oficial Meta https://www.postman.com/meta/instagram/overview.
+
+## Privacidade, logo e modo local
+
+O endpoint público projeta explicitamente nome, aparência, logo e conteúdo publicado. Não retorna usuários, e-mails de proprietários, clientes, equipe, credenciais, estoque ou vendas. Loja arquivada/despublicada retorna indisponível. Dados públicos usam lista permitida também para visitantes já autenticados.
+
+No Vite dev compartilhado, ao enviar/trocar uma logo ou salvar/publicar o site na janela onde a imagem está disponível, uma cópia binária da logo atual é salva em `.orbita-local/media/` e servida apenas para loja publicada e logo vinculada, sem base64. O endpoint de envio exige sessão e propriedade ou website.manage; formato, assinatura e tamanho são validados. Logo pública funciona em InPrivate no mesmo servidor. Essa pasta é privada para o Vite/Git, tal como o banco local. Trocar a referência/despublicar bloqueia o arquivo antigo pela rota pública. Arquivos de produtos continuam no modelo anterior por navegador. Após restaurar uma logo de ZIP em outra base local, salve o site novamente para sincronizá-la.
+
+Ainda é teste em localhost: não publica sozinho na internet, não faz deploy e não integra Firebase/Storage. Build/preview preserva o modo anterior por navegador; rotas diretas exigem rewrite da hospedagem para index.html. JSON/ZIP mantém configurações do site; incluir mídias no ZIP preserva os bytes da logo.

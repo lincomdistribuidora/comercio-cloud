@@ -1,3 +1,9 @@
+import {
+  validateStorefront,
+  publicStoreProjection,
+  storefrontPaths,
+  STORE_FONTS,
+} from "../domain/storefront.js";
 import { applyTableCommand } from "../domain/tableCommands.js";
 import { prepareReceipt } from "../domain/procurement.js";
 import { ensureStoreRoutes, storePath, slug } from "../domain/storeRoutes.js";
@@ -383,6 +389,13 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           path: storePath(t),
           methods: load().data[t.id].settings.loginMethods,
         }));
+    },
+    async publicStore(path) {
+      const state = load();
+      const tenant = state.memberships.find(
+        (t) => storefrontPaths(t).home === path,
+      );
+      return publicStoreProjection(tenant, state.data[tenant?.id]?.settings);
     },
     /** Cadastro público local: cria dono e primeira empresa, sem privilégios gerais. */
     async registerOwner({ name, email, password, companyName }) {
@@ -1324,6 +1337,10 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           );
         entry.status = "paid";
       }
+      if (action === "websiteSettings") {
+        need("website.manage");
+        d.settings.publicSite = validateStorefront(payload);
+      }
       if (action === "settings") {
         if (member.role !== "owner") throw new Error("Apenas proprietário.");
         if (
@@ -1332,6 +1349,15 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             (payload.logoId && !/^[a-f0-9-]{36}$/i.test(payload.logoId)))
         )
           throw Error("Identificador de logo inválido.");
+        if (payload.accentColor && !/^#[0-9a-f]{6}$/i.test(payload.accentColor))
+          throw Error("Cor de destaque inválida.");
+        if (payload.fontFamily && !STORE_FONTS[payload.fontFamily])
+          throw Error("Fonte inválida.");
+        if (payload.publicSite)
+          payload = {
+            ...payload,
+            publicSite: validateStorefront(payload.publicSite),
+          };
         if (payload.loginMethods) {
           const methods = validateLoginMethods(payload.loginMethods);
           if (

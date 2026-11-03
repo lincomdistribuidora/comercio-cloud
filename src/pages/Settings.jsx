@@ -1,3 +1,4 @@
+import { AppearanceFields } from "../components/AppearanceFields";
 import { CompanyLogoSettings } from "../components/CompanyLogo";
 import { isFirebase } from "../infrastructure/firebase";
 import { LOGIN_METHODS } from "../domain/access.js";
@@ -45,16 +46,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             defaultValue={s.name}
             required
           />
-          <Field
-            name="backgroundColor"
-            label={t("upgrade.background")}
-            type="color"
-            defaultValue={s.backgroundColor || "#f3f6f5"}
-          />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="clearBackground" className="w-auto" />
-            {t("upgrade.defaultBackground")}
-          </label>
+          <AppearanceFields settings={s} />
           <Field
             name="accountSlug"
             label={t("upgrade.accountSlug")}
@@ -92,7 +84,14 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
           <Field
             name="website"
             label={t("settings.website")}
-            defaultValue={s.website}
+            value={
+              (globalThis.location?.origin || "") +
+              (d.subscription?.storeAccess?.path || "").replace(
+                /login$/,
+                "home",
+              )
+            }
+            readOnly
             type="url"
           />
           <Field label={t("settings.policy")}>

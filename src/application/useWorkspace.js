@@ -53,6 +53,7 @@ export function useWorkspace() {
         action === "setPlan" ||
         action === "onboard" ||
         action === "settings" ||
+        action === "websiteSettings" ||
         action === "employee" ||
         action === "createEstablishment"
       )

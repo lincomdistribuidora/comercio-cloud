@@ -16,3 +16,5 @@ O servidor já preenchido recusa outra transferência, evitando substituir dados
 Arquivos e imagens ainda ficam no IndexedDB de cada navegador: a transferência compartilha cadastros, estoque, vendas, mesas e credenciais, mas não copia arquivos. Backups de mídia devem ser feitos na janela original. Rascunhos continuam por aba. Use Atualizar para consultar alterações feitas em outra sessão. Não há sincronização em tempo real nem acesso entre computadores. O servidor serializa operações e grava dados atomicamente; sessões não são persistidas no arquivo.
 
 O middleware só existe em `vite dev`; não é backend de produção. Build/preview mantém o modo de navegador. `VITE_LOCAL_SERVER=false` também permite retornar ao adaptador antigo para diagnóstico. Nenhum serviço Firebase é acionado quando `VITE_DATA_ADAPTER=demo`.
+
+Exceção de mídia: a logo do site público pode ser sincronizada para o servidor local pelo módulo Site da loja. Fotos e anexos gerais continuam no navegador.

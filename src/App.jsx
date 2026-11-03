@@ -1,3 +1,6 @@
+import { Storefront } from "./pages/Storefront";
+import { WebsiteSettings } from "./pages/WebsiteSettings";
+import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
 import { HelpTour } from "./components/HelpTour";
 import { companyAppearance } from "./domain/companyAppearance";
@@ -72,7 +75,8 @@ export default function App() {
   useEffect(() => {
     setPage("overview");
     setPlatform(null);
-    if (w.user) window.location.hash = "/app";
+    if (w.user && !storefrontRoute(window.location))
+      window.location.hash = "/app";
   }, [w.user?.uid]);
   function navigate(next) {
     if (next !== page) setPageHistory((history) => [...history, page]);
@@ -89,6 +93,8 @@ export default function App() {
     }
     window.scrollTo({ top: 0 });
   }
+  if (storefrontRoute(window.location))
+    return <Storefront path={storefrontRoute(window.location)} />;
   if (w.user === undefined)
     return (
       <main className="grid min-h-screen place-items-center">
@@ -133,6 +139,7 @@ export default function App() {
     ...(member.role === "owner" && !isFirebase
       ? [["businesses", Building2]]
       : []),
+    ...(can(member, "website.manage") ? [["website", Building2]] : []),
     ["overview", LayoutDashboard],
     ["products", Package],
     ["stock", Warehouse],
@@ -195,6 +202,7 @@ export default function App() {
     team: Team,
     finance: Finance,
     settings: Settings,
+    website: WebsiteSettings,
     files: Files,
     businesses: Businesses,
     platform: Platform,
@@ -203,7 +211,23 @@ export default function App() {
   const Page = components[effectivePage];
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
-      <div className="min-h-screen lg:flex" data-help-app>
+      <div
+        className="min-h-screen lg:flex"
+        data-help-app
+        data-company-theme={!!w.data?.settings.backgroundColor || undefined}
+        data-company-dark={
+          companyAppearance(
+            w.data?.settings.backgroundColor,
+            w.data?.settings.accentColor,
+            w.data?.settings.fontFamily,
+          )?.color === "#ffffff" || undefined
+        }
+        style={companyAppearance(
+          w.data?.settings.backgroundColor,
+          w.data?.settings.accentColor,
+          w.data?.settings.fontFamily,
+        )}
+      >
         {mobile && (
           <button
             type="button"
@@ -296,15 +320,7 @@ export default function App() {
             </button>
           </div>
         </aside>
-        <main
-          className="min-w-0 flex-1"
-          data-company-theme={!!w.data?.settings.backgroundColor || undefined}
-          data-company-dark={
-            companyAppearance(w.data?.settings.backgroundColor)?.color ===
-              "#f1f5f9" || undefined
-          }
-          style={companyAppearance(w.data?.settings.backgroundColor)}
-        >
+        <main className="min-w-0 flex-1">
           <header
             data-help-header
             className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700 bg-surface px-6 py-5 lg:px-10"

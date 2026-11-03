@@ -1,0 +1,83 @@
+import { useState } from "react";
+import { STORE_FONTS, STORE_PALETTES } from "../domain/storefront.js";
+import { companyAppearance } from "../domain/companyAppearance.js";
+import { Field } from "./ui";
+export function AppearanceFields({ settings }) {
+  const [background, setBackground] = useState(
+      settings.backgroundColor || "#f3f6f5",
+    ),
+    [accent, setAccent] = useState(settings.accentColor || "#065f46"),
+    [font, setFont] = useState(settings.fontFamily || "system");
+  return (
+    <fieldset className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:col-span-2">
+      <legend className="px-2 font-semibold">Identidade visual</legend>
+      <div className="flex flex-wrap gap-2">
+        {STORE_PALETTES.map((p) => (
+          <button
+            type="button"
+            key={p.name}
+            onClick={() => {
+              setBackground(p.background);
+              setAccent(p.accent);
+            }}
+            className="rounded-lg border px-3 py-2 text-sm"
+          >
+            <span
+              aria-hidden="true"
+              style={{ backgroundColor: p.background }}
+              className="mr-2 inline-block h-3 w-3 rounded-full border"
+            />
+            {p.name}
+          </button>
+        ))}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field
+          label="Cor de fundo"
+          name="backgroundColor"
+          type="color"
+          value={background}
+          onChange={(e) => setBackground(e.target.value)}
+        />
+        <Field
+          label="Cor de destaque"
+          name="accentColor"
+          type="color"
+          value={accent}
+          onChange={(e) => setAccent(e.target.value)}
+        />
+        <Field label="Estilo da fonte">
+          <select
+            name="fontFamily"
+            value={font}
+            onChange={(e) => setFont(e.target.value)}
+          >
+            {Object.keys(STORE_FONTS).map((key, i) => (
+              <option key={key} value={key}>
+                {["Padrão do sistema", "Clássica", "Amigável", "Essencial"][i]}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <div
+        className="rounded-xl border p-4"
+        style={companyAppearance(background, accent, font)}
+      >
+        <p className="font-semibold">Prévia da sua loja</p>
+        <p className="text-sm">
+          O texto e o destaque se ajustam para manter a leitura.
+        </p>
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="clearBackground" className="w-auto" />
+        Usar fundo padrão do modo claro/escuro
+      </label>
+      <p className="text-xs">
+        O tema é aplicado ao painel, ao sidebar e ao site público. Cores de
+        texto com pouco contraste são ajustadas automaticamente. Salve as
+        configurações para aplicar.
+      </p>
+    </fieldset>
+  );
+}

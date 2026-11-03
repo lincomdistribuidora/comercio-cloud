@@ -1,3 +1,5 @@
+import { sharedLocal } from "../infrastructure/localServerRepository";
+import { syncPublicLogo } from "../application/publicLogo";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { companyLogo } from "../application/companyLogo";
@@ -19,6 +21,12 @@ export function CompanyLogo({ tenantId, settings, preview = false }) {
           if (active && blob) {
             url = URL.createObjectURL(blob);
             setImage({ tenantId, id, url });
+          } else if (active && sharedLocal && settings?.publicSite?.enabled) {
+            setImage({
+              tenantId,
+              id,
+              url: `/__orbita-media/${encodeURIComponent(tenantId)}/${encodeURIComponent(id)}`,
+            });
           }
         })
         .catch(() => {});
@@ -26,7 +34,7 @@ export function CompanyLogo({ tenantId, settings, preview = false }) {
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [tenantId, id]);
+  }, [tenantId, id, settings?.publicSite?.enabled]);
   const current =
     image?.tenantId === tenantId && image.id === id ? image.url : "";
   return current ? (
@@ -67,6 +75,7 @@ export function CompanyLogoSettings({ tenantId, settings, run, busy }) {
         await companyLogo.discard(tenantId, stored.id);
         return;
       }
+      await syncPublicLogo(tenantId, stored.id);
       setNotice("Logo atualizada. Ela já aparece no menu desta empresa.");
     } catch (e) {
       setError(e.message);

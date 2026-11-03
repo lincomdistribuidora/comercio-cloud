@@ -10,6 +10,7 @@ export const PERMISSIONS = [
   "data.import",
   "reports.view",
   "tables.configure",
+  "website.manage",
 ];
 /** Retorna um novo conjunto de permissões iniciais, editável por funcionário. */
 export function rolePermissions(role) {
@@ -22,6 +23,7 @@ export function rolePermissions(role) {
           "sales.approve",
           "stock.adjust",
           "tables.configure",
+          "website.manage",
         ]
       : ["sales.create"];
 }

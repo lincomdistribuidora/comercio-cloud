@@ -101,10 +101,14 @@ export const firebaseRepository = {
       usage: usage?.data() || { commands: 0, writes: 0 },
     };
   },
+  async publicStore() {
+    return null;
+  },
   /** Todas as escritas passam pelo backend, que valida usuário, empresa e capacidade. */
   async command(tenantId, action, payload) {
     if (
       [
+        "websiteSettings",
         "tableSettings",
         "tableOpen",
         "tableAdd",
