@@ -78,3 +78,6 @@ Lançamentos antigos somente com pagamentos são aceitos como histórico sem mer
 
 
 Conta do cliente: compras agrupadas por ano e mês expansíveis, totais por período, pagamentos e diferença assinada (verde/vermelho), com explicação para não confundir com saldo atual. Período recente aberto, expandir/recolher todos e acesso ao detalhe preservados; apresentação móvel com valores visíveis sem rolagem horizontal. Movimentações também mostram valores e saldo com cores e sinais.
+
+
+Vendas: filtro padrão no dia local vigente, escolha de um dia ou período inclusivo com data inicial/final e atalho Hoje. Busca e situação combinam com o período. Faixas incompletas/invertidas não exibem registros e mostram orientação; padrão acompanha a virada do dia.

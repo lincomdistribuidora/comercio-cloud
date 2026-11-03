@@ -639,5 +639,16 @@
     "purchase": "Compra",
     "explanation": "Agrupado pela data da compra. Diferença = pagamentos registrados na compra menos valor comprado: negativo indica valor não coberto no registro; positivo indica pagamento excedente. Não é o saldo atual do cliente: recebimentos posteriores, crédito utilizado e ajustes estão em Movimentações de débito e crédito. No histórico importado, os valores refletem a origem.",
     "meaning": "Como interpretar a diferença?"
+  },
+  "salesPeriod": {
+    "mode": "Período",
+    "day": "Um dia",
+    "custom": "Personalizar período",
+    "date": "Dia das vendas",
+    "from": "Data inicial",
+    "to": "Data final",
+    "today": "Hoje",
+    "invalid": "Informe as duas datas, com a data final igual ou posterior à inicial.",
+    "count": "Vendas no filtro"
   }
 }

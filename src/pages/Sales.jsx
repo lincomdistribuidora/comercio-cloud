@@ -1,7 +1,8 @@
 import { usePanelBack } from "../application/usePanelBack";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell } from "../components/ui";
+import { localDateKey, saleInDateRange } from "../domain/saleDateFilter";
 import { can } from "../domain/policy";
 import { money, Badge } from "./shared";
 import { SaleDetail } from "./SaleDetail";
@@ -22,6 +23,22 @@ export function Sales(props) {
     [search, setSearch] = useState(""),
     [status, setStatus] = useState("all"),
     [saved, setSaved] = useState(false);
+  const [today, setToday] = useState(() => localDateKey()),
+    [period, setPeriod] = useState("day"),
+    [day, setDay] = useState(null),
+    [from, setFrom] = useState(() => localDateKey()),
+    [to, setTo] = useState(() => localDateKey());
+  // O padrão acompanha a virada do dia e o retorno à aba, sem alterar uma escolha manual.
+  useEffect(() => {
+    const update = () => setToday(localDateKey());
+    const timer = window.setInterval(update, 30000);
+    window.addEventListener("focus", update);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", update); };
+  }, []);
+  const dateStart = period === "day" ? (day ?? today) : from,
+    dateEnd = period === "day" ? (day ?? today) : to,
+    invalidPeriod = !dateStart || !dateEnd || dateStart > dateEnd,
+    p = (key) => t("salesPeriod." + key);
   function start() {
     setSaved(false);
     setView("new");
@@ -50,6 +67,7 @@ export function Sales(props) {
     return <SaleDetail {...props} saleId={selected} onClose={back} />;
   const rows = d.sales.filter(
     (s) =>
+      saleInDateRange(s, dateStart, dateEnd) &&
       (status === "all" ||
         (s.historical
           ? "historical"
@@ -98,6 +116,25 @@ export function Sales(props) {
         </p>
       )}
       <Card>
+        <div className="mb-5 flex flex-wrap items-end gap-4">
+          <Field label={p("mode")}>
+            <select value={period} onChange={(e) => {
+              setPeriod(e.target.value);
+              if (e.target.value === "range") { setFrom(day ?? today); setTo(day ?? today); }
+            }}>
+              <option value="day">{p("day")}</option>
+              <option value="range">{p("custom")}</option>
+            </select>
+          </Field>
+          {period === "day" ? (
+            <Field label={p("date")} type="date" value={day ?? today} onChange={(e) => setDay(e.target.value)} />
+          ) : <>
+            <Field label={p("from")} type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+            <Field label={p("to")} type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+          </>}
+          <Button secondary onClick={() => { setToday(localDateKey()); setDay(null); setPeriod("day"); }}>{p("today")}</Button>
+        </div>
+        {invalidPeriod && <p role="alert" className="mb-4 text-sm text-red-700 dark:text-red-400">{p("invalid")}</p>}
         <div className="mb-5 grid gap-4 sm:grid-cols-2">
           <Field
             label={u("search")}
@@ -117,6 +154,7 @@ export function Sales(props) {
             </select>
           </Field>
         </div>
+        <p role="status" className="mb-3 text-sm text-slate-500 dark:text-slate-300">{p("count")}: {rows.length}</p>
         <Table
           headers={[
             t("date"),
