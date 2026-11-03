@@ -1,3 +1,4 @@
+import { publicMenus } from "./menus.js";
 /** Dados públicos são separados dos dados operacionais e projetados por lista permitida. */
 export const STORE_FONTS = {
   system:
@@ -118,7 +119,11 @@ export function storefrontPaths(tenant) {
   const base = `/${tenant.accountSlug}/${tenant.storeSlug}/`;
   return { home: base + "home", login: base + "login" };
 }
-export function publicStoreProjection(tenant, settings) {
+export function publicStoreProjection(
+  tenant,
+  settings,
+  data = { products: [], menus: [] },
+) {
   if (!tenant || tenant.archived || settings?.publicSite?.enabled !== true)
     return null;
   const site = validateStorefront(settings.publicSite);
@@ -133,6 +138,8 @@ export function publicStoreProjection(tenant, settings) {
       fontFamily: settings.fontFamily || "system",
     },
     logoId: settings.logoId || "",
+    menus: publicMenus(data),
+    currency: settings.currency || "BRL",
     site: {
       ...site,
       socials: site.socials.filter((s) => s.enabled),

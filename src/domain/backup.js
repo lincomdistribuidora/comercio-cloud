@@ -1,3 +1,4 @@
+import { validateMenu } from "./menus.js";
 import { validateStorefront } from "./storefront.js";
 import { PERMISSIONS } from "./policy.js";
 /** Somente dados operacionais da unidade. Credenciais, plano, proprietário e outras empresas ficam fora. */
@@ -13,6 +14,7 @@ export const BACKUP_COLLECTIONS = [
   "imports",
   "receipts",
   "tables",
+  "menus",
 ];
 const integer = (n, signed = false) =>
   Number.isSafeInteger(n) && (signed || n >= 0) && Math.abs(n) <= 1e14;
@@ -25,6 +27,7 @@ export function validateBackup(input) {
     fail("formato não reconhecido.");
   const d = structuredClone(input.data);
   d.tables ||= [];
+  d.menus ||= [];
   d.receipts ||= []; // Backups anteriores não possuíam entradas de nota.
   for (const key of BACKUP_COLLECTIONS) {
     if (!Array.isArray(d[key]) || d[key].length > 20000) fail("coleção " + key);
@@ -41,6 +44,7 @@ export function validateBackup(input) {
       ids.add(row.id);
     }
   }
+  for (const menu of d.menus) validateMenu(menu, d.products);
   const named = ["products", "customers", "suppliers", "employees"];
   for (const key of named)
     for (const r of d[key])

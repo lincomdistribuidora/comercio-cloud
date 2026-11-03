@@ -60,7 +60,8 @@
     "reports": "Relatórios",
     "backup": "Backup e restauração",
     "legacyExport": "Exportar sistema antigo",
-    "website": "Site da loja"
+    "website": "Site da loja",
+    "menus": "Cardápios"
   },
   "subtitle": {
     "overview": "Um olhar sobre a sua operação.",
@@ -79,7 +80,8 @@
     "reports": "Mercadorias, estoque mínimo e vendas por produto.",
     "backup": "Exporte seus dados e mídias ou restaure uma cópia conferida.",
     "legacyExport": "Ferramenta temporária de leitura para teste da migração.",
-    "website": "Sua loja, também na internet."
+    "website": "Sua loja, também na internet.",
+    "menus": "Selecione o que sua loja quer apresentar ao público."
   },
   "overview": {
     "revenue": "Vendas concluídas",
@@ -164,7 +166,7 @@
     "data.import": "Importar produtos e clientes",
     "reports.view": "Consultar e exportar relatórios",
     "tables.configure": "Configurar mesas e comandas",
-    "website.manage": "Gerenciar o site público da loja"
+    "website.manage": "Gerenciar site e cardápios públicos"
   },
   "contacts": {
     "newCustomer": "Novo cliente",
@@ -600,7 +602,8 @@
       "entries": "Lançamentos financeiros",
       "employees": "Equipe",
       "customerLedger": "Extratos dos clientes",
-      "imports": "Registro de importações"
+      "imports": "Registro de importações",
+      "menus": "Cardápios"
     },
     "legacyDetected": "Arquivo do sistema antigo reconhecido. Vamos adaptar produtos, clientes e vendas para a empresa selecionada. Esta importação preserva as configurações e não reaplica estoque, caixa ou dívida das vendas históricas."
   },

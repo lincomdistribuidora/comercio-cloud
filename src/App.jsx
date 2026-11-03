@@ -1,3 +1,4 @@
+import { Menus } from "./pages/Menus";
 import { Storefront } from "./pages/Storefront";
 import { WebsiteSettings } from "./pages/WebsiteSettings";
 import { storefrontRoute } from "./domain/storefront.js";
@@ -23,6 +24,7 @@ import { useTranslation } from "react-i18next";
 import {
   LayoutDashboard,
   Package,
+  BookOpen,
   ShoppingBag,
   Users,
   Warehouse,
@@ -139,7 +141,12 @@ export default function App() {
     ...(member.role === "owner" && !isFirebase
       ? [["businesses", Building2]]
       : []),
-    ...(can(member, "website.manage") ? [["website", Building2]] : []),
+    ...(can(member, "website.manage")
+      ? [
+          ["website", Building2],
+          ["menus", BookOpen],
+        ]
+      : []),
     ["overview", LayoutDashboard],
     ["products", Package],
     ["stock", Warehouse],
@@ -203,6 +210,7 @@ export default function App() {
     finance: Finance,
     settings: Settings,
     website: WebsiteSettings,
+    menus: Menus,
     files: Files,
     businesses: Businesses,
     platform: Platform,

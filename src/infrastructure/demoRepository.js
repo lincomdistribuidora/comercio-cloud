@@ -1,3 +1,4 @@
+import { validateMenu } from "../domain/menus.js";
 import {
   validateStorefront,
   publicStoreProjection,
@@ -103,6 +104,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
     }
     for (const d of Object.values(state.data)) {
       d.tables ||= [];
+      d.menus ||= [];
       d.receipts ||= [];
       d.sales ||= [];
       d.entries ||= [];
@@ -360,6 +362,11 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
       if (!access || (write && !can(access.member, "products.write")))
         throw Error("Sem permissão para a imagem do produto.");
     },
+    async assertWebsiteAccess(tenantId) {
+      const access = membershipFor(load(), tenantId);
+      if (!can(access?.member, "website.manage"))
+        throw Error("Sem permissão para gerenciar o site e os cardápios.");
+    },
     async assertLogoAccess(tenantId, write = false, imageId = "") {
       const state = load();
       const access = membershipFor(state, tenantId);
@@ -395,7 +402,11 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
       const tenant = state.memberships.find(
         (t) => storefrontPaths(t).home === path,
       );
-      return publicStoreProjection(tenant, state.data[tenant?.id]?.settings);
+      return publicStoreProjection(
+        tenant,
+        state.data[tenant?.id]?.settings,
+        state.data[tenant?.id],
+      );
     },
     /** Cadastro público local: cria dono e primeira empresa, sem privilégios gerais. */
     async registerOwner({ name, email, password, companyName }) {
@@ -534,6 +545,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
       const access = membershipFor(s, tenantId);
       if (!access) throw new Error("Sem acesso ao estabelecimento.");
       const data = structuredClone(s.data[tenantId]);
+      if (!can(access.member, "website.manage")) data.menus = [];
       data.subscription = {
         plan: planFor(
           s,
@@ -729,7 +741,11 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
                 (s) =>
                   (s.items || []).some((i) => i.productId === item.id) ||
                   s.productId === item.id,
-              ) || d.movements.some((m) => m.product === item.name)
+              ) ||
+              d.movements.some((m) => m.product === item.name) ||
+              d.menus.some((menu) =>
+                menu.items.some((i) => i.productId === item.id),
+              )
             : payload.collection === "customers"
               ? d.sales.some((s) => s.customerId === item.id) ||
                 d.customerLedger.some((e) => e.customerId === item.id) ||
@@ -1336,6 +1352,29 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             "Registre o recebimento no extrato do cliente, informando a forma de pagamento.",
           );
         entry.status = "paid";
+      }
+      if (action === "menuSave") {
+        need("website.manage");
+        const current = d.menus.find((m) => m.id === payload.id);
+        if ((current?.version || 0) !== payload.expectedVersion)
+          throw Error(
+            "Este cardápio foi alterado em outra sessão. Atualize a página antes de salvar.",
+          );
+        const menu = validateMenu(payload, d.products);
+        if (!menu.id) menu.id = id();
+        menu.version = (current?.version || 0) + 1;
+        menu.updatedAt = new Date().toISOString();
+        if (current) d.menus[d.menus.indexOf(current)] = menu;
+        else d.menus.push(menu);
+      }
+      if (action === "menuDelete") {
+        need("website.manage");
+        const current = d.menus.find((m) => m.id === payload.id);
+        if (!current || current.name !== payload.confirmName)
+          throw Error("Confirme o nome do cardápio.");
+        if (current.version !== payload.expectedVersion)
+          throw Error("Cardápio desatualizado. Atualize antes de excluir.");
+        d.menus = d.menus.filter((m) => m.id !== payload.id);
       }
       if (action === "websiteSettings") {
         need("website.manage");

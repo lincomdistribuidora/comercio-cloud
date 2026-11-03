@@ -1,5 +1,10 @@
 /** Conteúdo por módulo. Só inclui alvos presentes e visíveis na página atual. */
 export const HELP_PAGES = {
+  menus: [
+    "Cardápios",
+    "Crie cardápios próprios com itens selecionados, fotos e período de publicação.",
+    "Apenas cardápios ativos dentro do período aparecem no site publicado. Escolha ocultar estoque, mostrar disponibilidade ou quantidade. Isso não altera o estoque da loja.",
+  ],
   website: [
     "Site da loja",
     "Publique sua página com logo, apresentação e contatos.",

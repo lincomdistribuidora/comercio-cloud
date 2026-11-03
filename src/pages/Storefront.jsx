@@ -1,3 +1,5 @@
+import { PublicMenus } from "../components/PublicMenus";
+import { MenuImage } from "../components/MenuImage";
 import { useEffect, useState } from "react";
 import { repository } from "../application/repository";
 import { sharedLocal } from "../infrastructure/localServerRepository";
@@ -51,7 +53,7 @@ function News({ posts }) {
     [hover, setHover] = useState(false);
   useEffect(() => {
     setIndex(0);
-  }, [posts]);
+  }, [posts.map((p) => p.url).join("|")]);
   useEffect(() => {
     if (!playing || hover || posts.length < 2) return;
     const timer = setInterval(
@@ -107,7 +109,7 @@ function News({ posts }) {
             {post.date.split("-").reverse().join("/")}
           </time>
           <h3 className="mt-2 text-2xl font-semibold">{post.title}</h3>
-          <p className="mt-4 whitespace-pre-wrap leading-relaxed">
+          <p className="mt-4 whitespace-pre-wrap leading-relaxed line-clamp-4">
             {post.summary}
           </p>
           <a
@@ -152,21 +154,28 @@ export function Storefront({ path }) {
   useEffect(() => {
     let active = true;
     setStore(undefined);
-    repository
-      .publicStore(path)
-      .then((s) => {
-        if (active) setStore(s);
-      })
-      .catch(() => {
-        if (active) {
-          setStore(null);
-          setError(
-            "Não foi possível carregar o site. Tente novamente mais tarde.",
-          );
-        }
-      });
+    const refresh = () =>
+      repository
+        .publicStore(path)
+        .then((s) => {
+          if (active) {
+            setStore(s);
+            setError("");
+          }
+        })
+        .catch(() => {
+          if (active)
+            setError(
+              "Não foi possível atualizar o site. Tente novamente mais tarde.",
+            );
+        });
+    refresh();
+    const timer = setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
     return () => {
       active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
     };
   }, [path]);
   useEffect(() => {
@@ -179,7 +188,7 @@ export function Storefront({ path }) {
   if (store === undefined)
     return (
       <main className="p-8" role="status">
-        Carregando loja…
+        {error || "Carregando loja…"}
       </main>
     );
   if (!store)
@@ -199,112 +208,215 @@ export function Storefront({ path }) {
       appearance.accentColor,
       appearance.fontFamily,
     );
+  const menus = store.menus || [],
+    heroImage =
+      menus.find((m) => m.coverImageId)?.coverImageId ||
+      menus.flatMap((m) => m.items).find((i) => i.imageId)?.imageId;
   return (
     <div
-      className="min-h-screen bg-mist text-ink"
+      className="min-h-screen w-full bg-mist text-ink"
       data-company-theme={!!appearance.backgroundColor || undefined}
-      style={style}
+      style={{ ...style, minWidth: 0 }}
     >
-      <header className="border-b border-current/20 bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-6">
-          <PublicLogo store={store} />
-          <nav className="flex flex-wrap gap-4">
-            <a href={store.paths.home + "#contato"}>Contato e localização</a>
+      <header className="border-b border-current/15 bg-surface">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-6 px-5 py-5 lg:px-10">
+          <div className="flex items-center gap-4">
+            <PublicLogo store={store} />
+          </div>
+          <nav
+            className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium"
+            aria-label="Navegação da loja"
+          >
+            {menus.length > 0 && (
+              <a href={store.paths.home + "#cardapios"}>Cardápios</a>
+            )}
             {site.posts.length > 0 && (
               <a href={store.paths.home + "#novidades"}>Novidades</a>
             )}
+            <a href={store.paths.home + "#contato"}>Contato e localização</a>
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl space-y-10 px-6 py-10 sm:py-16">
-        <section className="py-8">
-          <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-brand">
-            {store.name}
-          </p>
-          <h1 className="max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">
-            {site.headline || `Bem-vindo à ${store.name}`}
-          </h1>
-          {site.description && (
-            <p className="mt-6 max-w-3xl whitespace-pre-wrap text-lg leading-relaxed">
-              {site.description}
+      <main className="mx-auto w-full max-w-[1440px] space-y-16 px-5 py-10 sm:space-y-20 sm:py-14 lg:px-10">
+        <section className="grid items-center gap-10 py-3 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
+          <div className="max-w-3xl">
+            <p className="mb-4 text-xs font-semibold uppercase tracking-[.2em] text-brand">
+              Bem-vindo à {store.name}
             </p>
-          )}
-          <div className="mt-8 flex flex-wrap gap-3">
-            {links.whatsapp && (
-              <a
-                className="rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white"
-                href={links.whatsapp}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Falar no WhatsApp
-              </a>
+            <h1 className="text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
+              {site.headline || "Boas escolhas para os seus melhores momentos"}
+            </h1>
+            {site.description && (
+              <p className="mt-6 max-w-2xl whitespace-pre-line text-base leading-8 sm:text-lg">
+                {site.description}
+              </p>
             )}
-            {links.phone && (
-              <a
-                className="rounded-xl border px-5 py-3 font-semibold"
-                href={links.phone}
-              >
-                Ligar para a loja
-              </a>
-            )}
-          </div>
-        </section>
-        <div id="novidades">
-          <News posts={site.posts} />
-        </div>
-        <section
-          id="contato"
-          className="rounded-3xl border border-current/20 bg-surface p-6 sm:p-8"
-        >
-          <h2 className="text-2xl font-semibold">Venha nos visitar</h2>
-          {(site.address || site.mapsUrl) && (
-            <>
-              <p className="mt-4">{site.address}</p>
-              <div className="mt-4 flex flex-wrap gap-3">
+            <div className="mt-8 flex flex-wrap gap-3">
+              {menus.length > 0 && (
                 <a
-                  className="rounded-xl border px-4 py-3"
-                  href={links.maps}
+                  className="rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white"
+                  href={store.paths.home + "#cardapios"}
+                >
+                  Ver cardápios
+                </a>
+              )}
+              {links.whatsapp && (
+                <a
+                  className="rounded-xl border px-5 py-3 font-semibold"
+                  href={links.whatsapp}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Abrir no Google Maps
+                  Falar no WhatsApp
                 </a>
+              )}
+            </div>
+          </div>
+          {heroImage ? (
+            <div className="overflow-hidden rounded-3xl bg-surface">
+              <MenuImage
+                publicView
+                tenantId={store.tenantId}
+                id={heroImage}
+                alt={`Uma amostra das opções de ${store.name}`}
+                className="h-72 w-full object-cover sm:h-96"
+              />
+              <div className="p-5">
+                <p className="text-sm font-medium">
+                  Conheça as opções selecionadas para você.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-3xl border border-current/15 bg-surface p-7 sm:p-10">
+              <p className="text-xs font-semibold uppercase tracking-widest text-brand">
+                Estamos por perto
+              </p>
+              <h2 className="mt-4 text-2xl font-semibold">Vamos conversar?</h2>
+              <p className="mt-4 leading-relaxed">
+                Fale com nossa equipe e conheça as opções da loja.
+              </p>
+              {site.address && (
+                <p className="mt-6 text-sm leading-relaxed">{site.address}</p>
+              )}
+              <div className="mt-6 flex flex-wrap gap-3">
+                {links.phone && (
+                  <a
+                    className="rounded-xl border px-4 py-3 font-medium"
+                    href={links.phone}
+                  >
+                    Ligar para a loja
+                  </a>
+                )}
+                {links.maps && (
+                  <a
+                    className="rounded-xl border px-4 py-3"
+                    href={links.maps}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Como chegar
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+        <PublicMenus store={store} />
+        {site.posts.length > 0 && (
+          <section id="novidades" className="scroll-mt-8 space-y-5">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-brand">
+                Acompanhe nossa loja
+              </p>
+              <h2 className="mt-2 text-3xl font-semibold">
+                Notícias e novidades
+              </h2>
+            </div>
+            <News posts={site.posts} />
+          </section>
+        )}
+        <section
+          id="contato"
+          className="scroll-mt-8 border-t border-current/15 pt-10"
+        >
+          <div className="grid gap-10 lg:grid-cols-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-brand">
+                Visite ou fale com a gente
+              </p>
+              <h2 className="mt-3 text-3xl font-semibold">
+                Contato e localização
+              </h2>
+              {site.address && (
+                <p className="mt-5 max-w-xl leading-relaxed">{site.address}</p>
+              )}
+              <div className="mt-5 flex flex-wrap gap-3">
+                {links.maps && (
+                  <a
+                    className="rounded-xl border px-4 py-3 text-sm font-medium"
+                    href={links.maps}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Abrir no Google Maps
+                  </a>
+                )}
                 {links.geo && (
-                  <a className="rounded-xl border px-4 py-3" href={links.geo}>
+                  <a
+                    className="rounded-xl border px-4 py-3 text-sm font-medium"
+                    href={links.geo}
+                  >
                     Escolher aplicativo de mapas
                   </a>
                 )}
               </div>
-            </>
-          )}
-          {links.phone && (
-            <p className="mt-5">
-              <a className="underline" href={links.phone}>
-                +{site.phone}
-              </a>
-            </p>
-          )}
-          {site.socials.length > 0 && (
-            <div className="mt-6 flex flex-wrap gap-3">
-              {site.socials.map((s, i) => (
+            </div>
+            <div className="space-y-5 rounded-3xl border border-current/15 bg-surface p-7">
+              <h3 className="text-lg font-semibold">
+                Atendimento e redes sociais
+              </h3>
+              {links.phone && (
+                <p>
+                  <a className="underline" href={links.phone}>
+                    +{site.phone}
+                  </a>
+                </p>
+              )}
+              {links.whatsapp && (
                 <a
-                  className="rounded-xl border px-4 py-3"
-                  key={i}
-                  href={s.url}
+                  className="inline-block rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white"
+                  href={links.whatsapp}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {s.label} ↗
+                  Conversar pelo WhatsApp
                 </a>
-              ))}
+              )}
+              {site.socials.length > 0 && (
+                <div className="flex flex-wrap gap-3 border-t border-current/15 pt-5">
+                  {site.socials.map((s, i) => (
+                    <a
+                      className="rounded-xl border px-4 py-2 text-sm"
+                      key={i}
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {s.label} ↗
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </section>
       </main>
-      <footer className="mx-auto flex max-w-6xl flex-wrap justify-between gap-4 border-t border-current/20 px-6 py-6 text-sm">
-        <p>{store.name} · Feito com Órbita</p>
-        <a href={store.paths.login}>Acesso da equipe</a>
+      <footer className="mt-12 border-t border-current/15 bg-surface">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap justify-between gap-4 px-5 py-7 text-sm lg:px-10">
+          <p>{store.name} · Feito com Órbita</p>
+          <a href={store.paths.login}>Acesso da equipe</a>
+        </div>
       </footer>
     </div>
   );

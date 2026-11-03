@@ -109,6 +109,8 @@ export const firebaseRepository = {
     if (
       [
         "websiteSettings",
+        "menuSave",
+        "menuDelete",
         "tableSettings",
         "tableOpen",
         "tableAdd",

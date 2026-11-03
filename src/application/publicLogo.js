@@ -1,6 +1,6 @@
 import { sharedLocal } from "../infrastructure/localServerRepository";
 import { localFileStore } from "../infrastructure/localFileStore";
-/** Publica somente a logo atual por endpoint local autenticado; sem base64 no banco. */
+/** Publica somente imagens vinculadas à logo ou aos cardápios por endpoint local autenticado; sem base64 no banco. */
 export async function syncPublicLogo(tenantId, id) {
   if (!sharedLocal || !id) return;
   const blob = await localFileStore.download(tenantId, id);

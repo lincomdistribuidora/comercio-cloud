@@ -1,3 +1,4 @@
+import { menuImageLinked, publicMenuImage } from "../src/domain/menus.js";
 import { readFile, mkdir, writeFile, rename } from "node:fs/promises";
 import { resolve } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -24,6 +25,7 @@ export function localDevelopmentServer({
     "platform",
     "assertOwner",
     "assertLogoAccess",
+    "assertWebsiteAccess",
     "assertProductAccess",
     "assertFileAccess",
     "exportBackup",
@@ -83,7 +85,11 @@ export function localDevelopmentServer({
                 (t) => t.id === tenantId && !t.archived,
               ),
               settings = state?.data[tenantId]?.settings;
-            if (!tenant || settings?.logoId !== imageId)
+            if (
+              !tenant ||
+              (settings?.logoId !== imageId &&
+                !menuImageLinked(state.data[tenantId], imageId))
+            )
               throw Error("Imagem indisponível.");
             const folder = resolve(directory, "media", tenantId),
               filename = resolve(folder, imageId);
@@ -138,8 +144,22 @@ export function localDevelopmentServer({
               res.end("ok");
               return;
             }
-            if (req.method !== "GET" || settings.publicSite?.enabled !== true)
-              throw Error("Imagem indisponível.");
+            if (req.method !== "GET") throw Error("Imagem indisponível.");
+            if (
+              settings.publicSite?.enabled !== true ||
+              (settings.logoId !== imageId &&
+                !publicMenuImage(state.data[tenantId], imageId))
+            ) {
+              const token = /(?:^|; )orbita_local=([a-f0-9]+)/.exec(
+                  req.headers.cookie || "",
+                )?.[1],
+                user = sessions.get(token);
+              if (!user) throw Error("Imagem indisponível.");
+              const repo = createDemoRepository({
+                getItem: () => JSON.stringify({ ...state, user }),
+              });
+              await repo.assertWebsiteAccess(tenantId);
+            }
             const bytes = await readFile(filename),
               type = mime(bytes);
             if (!type) throw Error("Imagem inválida.");
