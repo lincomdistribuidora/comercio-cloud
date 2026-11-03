@@ -75,3 +75,6 @@
 
 
 Lançamentos antigos somente com pagamentos são aceitos como histórico sem mercadorias, com aviso. O formulário legado permite esse caso. As listas de produtos e pagamentos são preservadas; nenhum produto é inventado e saldo/caixa/estoque não são reaplicados. Registros sem itens e sem pagamento positivo continuam bloqueados. O backup nativo também preserva esses registros históricos.
+
+
+Conta do cliente: compras agrupadas por ano e mês expansíveis, totais por período, pagamentos e diferença assinada (verde/vermelho), com explicação para não confundir com saldo atual. Período recente aberto, expandir/recolher todos e acesso ao detalhe preservados; apresentação móvel com valores visíveis sem rolagem horizontal. Movimentações também mostram valores e saldo com cores e sinais.

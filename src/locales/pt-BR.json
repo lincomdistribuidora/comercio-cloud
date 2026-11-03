@@ -627,5 +627,17 @@
     "download": "Baixar arquivo para importar",
     "downloaded": "Download solicitado. A base antiga não foi alterada.",
     "importHint": "Depois selecione a empresa de teste e abra Empresas e filiais → Importar empresa do sistema antigo. Use o JSON baixado nesta tela."
+  },
+  "customerPeriods": {
+    "spent": "Comprado",
+    "received": "Pagamentos na compra",
+    "difference": "Diferença",
+    "hint": "Confira o total comprado e os pagamentos de cada ano ou mês. O saldo atual do cliente está no resumo acima.",
+    "expand": "Expandir tudo",
+    "collapse": "Recolher tudo",
+    "historical": "Histórico importado",
+    "purchase": "Compra",
+    "explanation": "Agrupado pela data da compra. Diferença = pagamentos registrados na compra menos valor comprado: negativo indica valor não coberto no registro; positivo indica pagamento excedente. Não é o saldo atual do cliente: recebimentos posteriores, crédito utilizado e ajustes estão em Movimentações de débito e crédito. No histórico importado, os valores refletem a origem.",
+    "meaning": "Como interpretar a diferença?"
   }
 }

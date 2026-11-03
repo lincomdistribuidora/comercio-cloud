@@ -5,6 +5,7 @@ import { Button, Field, Card, Table, Cell } from "../components/ui";
 import { can, cents } from "../domain/policy";
 import { PAYMENT_METHODS, customerSummary } from "../domain/customerAccount";
 import { money } from "./shared";
+import { CustomerPurchases, SignedValue } from "../components/CustomerPurchases";
 import { SaleDetail } from "./SaleDetail";
 /** Conta do cliente: consulta por abas; recebimentos e ajustes em etapas separadas. */
 export function CustomerAccount({
@@ -223,40 +224,11 @@ export function CustomerAccount({
           </Button>
         </div>
         {tab === "purchases" ? (
-          <Table
-            headers={[
-              t("date"),
-              t("product"),
-              t("total"),
-              f("due"),
-              t("actions"),
-            ]}
-            empty={!a.sales.length}
-          >
-            {a.sales.map((s) => (
-              <tr key={s.id}>
-                <Cell>
-                  {new Date(s.date).toLocaleDateString(
-                    data.settings.locale || "pt-BR",
-                  )}
-                </Cell>
-                <Cell>{s.product}</Cell>
-                <Cell>{m(s.total)}</Cell>
-                <Cell>{s.historical ? "—" : m(s.outstanding || 0)}</Cell>
-                <Cell>
-                  <Button
-                    secondary
-                    onClick={() => {
-                      setSelected(s.id);
-                      window.scrollTo({ top: 0 });
-                    }}
-                  >
-                    {u("open")}
-                  </Button>
-                </Cell>
-              </tr>
-            ))}
-          </Table>
+          <CustomerPurchases
+            sales={a.sales}
+            settings={data.settings}
+            onOpen={(id) => { setSelected(id); window.scrollTo({ top: 0 }); }}
+          />
         ) : (
           <Table
             headers={[t("date"), t("description"), f("change"), f("balance")]}
@@ -289,8 +261,8 @@ export function CustomerAccount({
                     </p>
                   ))}
                 </Cell>
-                <Cell>{m(e.amount)}</Cell>
-                <Cell>{m(e.balance)}</Cell>
+                <Cell><SignedValue value={e.amount} format={m} /></Cell>
+                <Cell><SignedValue value={e.balance} format={m} /></Cell>
               </tr>
             ))}
           </Table>
