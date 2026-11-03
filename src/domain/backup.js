@@ -59,7 +59,14 @@ export function validateBackup(input) {
       (s.customerId && !customers.has(s.customerId))
     )
       fail("venda.");
-    if (!Array.isArray(s.items) || !s.items.length) fail("itens da venda.");
+    // Somente o histórico migrado admite lançamentos sem mercadorias.
+    const paymentOnlyHistory =
+      s.historical === true &&
+      s.legacyPaymentOnly === true &&
+      s.legacySource?.key &&
+      s.payments?.some((p) => p.amount > 0);
+    if (!Array.isArray(s.items) || (!s.items.length && !paymentOnlyHistory))
+      fail("itens da venda.");
     for (const i of s.items)
       if (
         !integer(i.quantity) ||

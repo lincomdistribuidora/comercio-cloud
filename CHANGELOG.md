@@ -72,3 +72,6 @@
 
 - Primeira versão: cadastros, estoque por embalagens, vendas com aprovação, equipe e permissões.
 - Financeiro inicial, métricas parciais, modo escuro e internacionalização pt-BR.
+
+
+Lançamentos antigos somente com pagamentos são aceitos como histórico sem mercadorias, com aviso. O formulário legado permite esse caso. As listas de produtos e pagamentos são preservadas; nenhum produto é inventado e saldo/caixa/estoque não são reaplicados. Registros sem itens e sem pagamento positivo continuam bloqueados. O backup nativo também preserva esses registros históricos.

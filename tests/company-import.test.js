@@ -182,3 +182,44 @@ test("alias de documento antigo remapeia relações e e-mail direto é preservad
   assert.equal(d.sales[0].customerId, d.customers[0].id);
   assert.equal(d.sales[0].items[0].productId, d.products[0].id);
 });
+
+
+test("pagamentos sem produtos do formulário antigo preservam histórico e backup sem duplicar saldo", async () => {
+  await setup();
+  const source = structuredClone(input);
+  source.vendas.push({ ...source.vendas[0], id: "pagamento-avulso", produtos: [], valor: "0", tipo: "", pagamentos: [{ forma: "Pix", valor: 25 }, { forma: "Dinheiro", valor: 5 }], pagamentoRecebido: 30 });
+  const preview = prepareCompanyImport(source, await repo.read("demo-store"));
+  assert.equal(preview.errors.length, 0);
+  assert.ok(preview.warnings.some((w) => w.includes("lançamento sem mercadorias")));
+  await repo.command("demo-store", "importCompany", { input: source });
+  const d = await repo.read("demo-store");
+  const receipt = d.sales.find((s) => s.legacyPaymentOnly);
+  assert.equal(receipt.items.length, 0);
+  assert.equal(receipt.total, 0);
+  assert.deepEqual(receipt.payments, [{ method: "pix", amount: 2500 }, { method: "cash", amount: 500 }]);
+  assert.equal(d.products[0].stock, 30);
+  assert.equal(d.entries.length, 0);
+  assert.equal(d.customerLedger.length, 1);
+  const summary = customerSummary(d, d.customers[0].id);
+  assert.equal(summary.balance, -3200);
+  assert.equal(summary.spent, 4500);
+  assert.equal(summary.received, 4300);
+  const { validateBackup } = await import("../src/domain/backup.js");
+  const backup = await repo.exportBackup("demo-store");
+  assert.doesNotThrow(() => validateBackup(backup));
+  await repo.command("demo-store", "importCompany", { input: source });
+  assert.equal((await repo.read("demo-store")).sales.length, 2);
+  const bad = structuredClone(backup);
+  bad.data.sales.find((s) => s.legacyPaymentOnly).historical = false;
+  assert.throws(() => validateBackup(bad), /itens da venda/);
+});
+
+test("listas malformadas e registro sem produtos nem pagamento continuam bloqueando o lote", async () => {
+  await setup();
+  for (const changes of [{ produtos: [], pagamentos: [] }, { produtos: {} }, { pagamentos: {} }]) {
+    const source = { ...input, vendas: [{ ...input.vendas[0], ...changes }] };
+    assert.ok(prepareCompanyImport(source, await repo.read("demo-store")).errors.length);
+    await assert.rejects(() => repo.command("demo-store", "importCompany", { input: source }), /erros/);
+    assert.equal((await repo.read("demo-store")).products.length, 0);
+  }
+});

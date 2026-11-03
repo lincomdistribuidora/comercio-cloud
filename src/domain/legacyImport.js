@@ -192,9 +192,11 @@ export function prepareCompanyImport(input, data) {
             sourceId +
               ": cliente ausente do cadastro, nome histórico preservado sem vínculo.",
           );
-        if (!Array.isArray(raw.produtos) || !raw.produtos.length)
-          throw Error("Venda sem itens de mercadoria.");
-        const items = raw.produtos.map((p) => {
+        if (raw.produtos != null && !Array.isArray(raw.produtos))
+          throw Error("Lista de produtos histórica inválida.");
+        if (raw.pagamentos != null && !Array.isArray(raw.pagamentos))
+          throw Error("Lista de pagamentos histórica inválida.");
+        const items = (raw.produtos || []).map((p) => {
           const quantity = stockNumber(p.quantidade, "Quantidade vendida");
           if (!quantity) throw Error("Quantidade vendida deve ser positiva.");
           const unitPrice = amount(
@@ -250,6 +252,12 @@ export function prepareCompanyImport(input, data) {
           return { method, amount: amount(p.valor, "Pagamento histórico") };
         });
         const paid = payments.reduce((n, p) => n + p.amount, 0);
+        if (!Number.isSafeInteger(paid)) throw Error("Soma dos pagamentos excede limite numérico.");
+        // O formulário antigo admite lançamentos somente com pagamentos.
+        if (!items.length) {
+          if (!paid) throw Error("Registro sem mercadorias e sem pagamento positivo.");
+          sales.warnings.push(sourceId + ": lançamento sem mercadorias; pagamentos e total da origem preservados apenas como histórico, sem reaplicar saldo ou caixa.");
+        }
         if (
           raw.pagamentoRecebido != null &&
           amount(raw.pagamentoRecebido, "Recebido histórico") !== paid
@@ -273,11 +281,13 @@ export function prepareCompanyImport(input, data) {
           customerName,
           legacyCustomerId: sourceCustomerId,
           legacyStatus: String(raw.status || ""),
+          legacyType: String(raw.tipo || ""),
+          legacyPaymentOnly: !items.length,
           legacyOutstanding: Math.max(0, total - paid),
           historical: true,
           status: "completed",
           outstanding: 0,
-          product: items.map((i) => i.product).join(", "),
+          product: items.length ? items.map((i) => i.product).join(", ") : "Lançamento histórico sem mercadorias",
           quantity: items.reduce((n, i) => n + i.quantity, 0),
           legacySource: { key, projectId: input.sourceProjectId, id: sourceId },
         });

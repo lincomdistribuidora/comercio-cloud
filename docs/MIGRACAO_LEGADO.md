@@ -103,3 +103,6 @@ No adaptador Firebase, as leituras atuais seguem a janela de 100 registros por c
 - Repetir o arquivo não duplica nenhuma das três tabelas. É importação inicial, não sincronização: alterações posteriores da origem não sobrescrevem dados já importados.
 
 Os dados reais continuam pendentes de exportação autenticada e conferência. O acesso ao código no GitHub não fornece acesso aos documentos do Firestore.
+
+
+Lançamentos antigos somente com pagamentos são aceitos como histórico sem mercadorias, com aviso. O formulário legado permite esse caso. As listas de produtos e pagamentos são preservadas; nenhum produto é inventado e saldo/caixa/estoque não são reaplicados. Registros sem itens e sem pagamento positivo continuam bloqueados. O backup nativo também preserva esses registros históricos.
