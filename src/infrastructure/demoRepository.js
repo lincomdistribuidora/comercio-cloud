@@ -1,3 +1,5 @@
+import { prepareReceipt } from "../domain/procurement.js";
+import { ensureStoreRoutes, storePath, slug } from "../domain/storeRoutes.js";
 import { makeBackup, validateBackup } from "../domain/backup.js";
 import {
   findLegacyEntity,
@@ -77,6 +79,7 @@ function load() {
   const state = JSON.parse(localStorage.getItem(KEY) || "null") || seed();
   state.credentials ||= {};
   state.subscriptions ||= {};
+  ensureStoreRoutes(state.memberships);
   // Migra só o administrador demonstrativo conhecido; não promove usuários pelo e-mail.
   for (const tenant of state.memberships) {
     tenant.plan = planFor(state, tenant.member.uid).id;
@@ -91,6 +94,7 @@ function load() {
     ];
   }
   for (const d of Object.values(state.data)) {
+    d.receipts ||= [];
     d.sales ||= [];
     d.entries ||= [];
     d.customers ||= [];
@@ -164,7 +168,7 @@ function save(s) {
 /** Resolve o acesso do usuário selecionado, inclusive alterações feitas após o cadastro. */
 function membershipFor(s, tenantId) {
   const tenant = s.memberships.find((t) => t.id === tenantId);
-  if (!tenant || !s.user) return null;
+  if (!tenant || tenant.archived || !s.user) return null;
   if (tenant.member.uid === s.user.uid) return tenant;
   const employee = s.data[tenantId]?.employees.find(
     (e) => e.uid === s.user.uid && e.active !== false,
@@ -202,6 +206,17 @@ function addEstablishment(state, owner, name, parentId = null) {
   const cleanName = String(name || "").trim();
   if (cleanName.length < 2 || cleanName.length > 120)
     throw new Error("Informe um nome de 2 a 120 caracteres.");
+  if (
+    state.memberships.some(
+      (t) =>
+        !t.archived &&
+        t.member.uid === owner.uid &&
+        t.name.trim().toLowerCase() === cleanName.toLowerCase(),
+    )
+  )
+    throw Error(
+      "Você já possui uma empresa com esse nome. Use um nome que identifique a unidade.",
+    );
   const parent = parentId
     ? state.memberships.find(
         (t) =>
@@ -235,6 +250,7 @@ function addEstablishment(state, owner, name, parentId = null) {
   });
   state.data[tenantId] = structuredClone(seed().data["demo-store"]);
   state.data[tenantId].settings.name = cleanName;
+  ensureStoreRoutes(state.memberships);
   return tenantId;
 }
 /** Registra somente dinheiro efetivamente recebido, inclusive pagamentos mistos. */
@@ -320,6 +336,17 @@ export const demoRepository = {
       revision: s.revision || 0,
     });
   },
+  async assertProductAccess(tenantId, write = false, imageId = "") {
+    const state = load(),
+      access = membershipFor(state, tenantId);
+    if (
+      !write &&
+      !state.data[tenantId]?.products.some((p) => p.imageId === imageId)
+    )
+      throw Error("Imagem não vinculada a produto desta empresa.");
+    if (!access || (write && !can(access.member, "products.write")))
+      throw Error("Sem permissão para a imagem do produto.");
+  },
   async assertOwner(tenantId) {
     const access = membershipFor(load(), tenantId);
     if (access?.member.role !== "owner")
@@ -333,7 +360,14 @@ export const demoRepository = {
   },
   /** Obtém lojas de teste para identificar o escopo no formulário de acesso. */
   async publicTenants() {
-    return load().memberships.map((t) => ({ id: t.id, name: t.name }));
+    return load()
+      .memberships.filter((t) => !t.archived)
+      .map((t) => ({
+        id: t.id,
+        name: t.name,
+        path: storePath(t),
+        methods: load().data[t.id].settings.loginMethods,
+      }));
   },
   /** Cadastro público local: cria dono e primeira empresa, sem privilégios gerais. */
   async registerOwner({ name, email, password, companyName }) {
@@ -381,6 +415,9 @@ export const demoRepository = {
         companyId: t.companyId,
         parentTenantId: t.parentTenantId,
         plan: t.plan,
+        archived: !!t.archived,
+        loginPath: storePath(t),
+        ownerEmail: t.member.email,
       }));
   },
   /** Indica se falta definir a primeira senha do administrador local. */
@@ -408,10 +445,21 @@ export const demoRepository = {
       method === "email" && value === PLATFORM_ADMIN_EMAIL
         ? accountsFor(s).find((a) => a.uid === "demo-owner")
         : null;
-    if (!account) {
+    if (!account && !tenantId && method === "email") {
+      const owner = s.memberships.find(
+        (t) =>
+          !t.archived && normalizeIdentifier("email", t.member.email) === value,
+      );
+      account = owner && accountsFor(s).find((a) => a.uid === owner.member.uid);
+    }
+    if (!account && tenantId) {
       const tenant = s.memberships.find((t) => t.id === tenantId),
         data = s.data[tenantId];
-      if (!tenant || !data?.settings.loginMethods.includes(method))
+      if (
+        !tenant ||
+        tenant.archived ||
+        !data?.settings.loginMethods.includes(method)
+      )
         throw new Error(
           "Forma de acesso não habilitada para este estabelecimento.",
         );
@@ -463,6 +511,11 @@ export const demoRepository = {
           ? access.member.uid
           : s.memberships.find((t) => t.id === tenantId).member.uid,
       ).id,
+      storeAccess: {
+        path: storePath(s.memberships.find((t) => t.id === tenantId)),
+        accountSlug: s.memberships.find((t) => t.id === tenantId).accountSlug,
+        storeSlug: s.memberships.find((t) => t.id === tenantId).storeSlug,
+      },
       usage: accountUsage(
         s,
         s.memberships.find((t) => t.id === tenantId).member.uid,
@@ -485,6 +538,34 @@ export const demoRepository = {
       credential = await createCredential(payload.password);
     const s = load();
     if (!s.user) throw new Error("Entre na sua conta.");
+    if (action === "archiveEstablishment") {
+      const target = s.memberships.find((t) => t.id === payload.id);
+      if (!target || target.member.uid !== s.user.uid)
+        throw Error("Apenas o proprietário pode arquivar sua empresa.");
+      if (payload.confirmName !== target.name)
+        throw Error("Confirme o nome exato da empresa.");
+      if (
+        !payload.reactivate &&
+        s.memberships.filter((t) => t.member.uid === s.user.uid && !t.archived)
+          .length <= 1
+      )
+        throw Error("Mantenha ao menos uma empresa ativa nesta conta.");
+      if (
+        !payload.reactivate &&
+        s.memberships.some((t) => t.parentTenantId === target.id && !t.archived)
+      )
+        throw Error("Arquive as filiais primeiro.");
+      if (payload.reactivate)
+        assertPlanCapacity(
+          planFor(s, s.user.uid),
+          accountUsage(s, s.user.uid),
+          "companies",
+          1,
+        );
+      target.archived = !payload.reactivate;
+      save(s);
+      return true;
+    }
     if (action === "setPlan") {
       if (s.user.uid !== "demo-owner")
         throw new Error("Apenas administrador da plataforma altera planos.");
@@ -721,8 +802,135 @@ export const demoRepository = {
         uid: s.user.uid,
       });
     }
+    if (action === "supplierOffer") {
+      need("stock.adjust");
+      const product = d.products.find(
+        (p) => p.id === payload.productId && !p.archived,
+      );
+      if (
+        !product ||
+        !d.suppliers.some((s) => s.id === payload.supplierId && !s.archived)
+      )
+        throw Error("Produto/fornecedor inválido.");
+      for (const key of ["packSize", "frequencyDays", "leadDays", "cost"])
+        if (
+          !Number.isSafeInteger(payload[key]) ||
+          payload[key] <
+            (key === "packSize" || key === "frequencyDays" ? 1 : 0) ||
+          payload[key] > 1e9
+        )
+          throw Error("Condição do fornecedor inválida.");
+      if (
+        payload.expectedDate &&
+        !/^\d{4}-\d{2}-\d{2}$/.test(payload.expectedDate)
+      )
+        throw Error("Data prevista inválida.");
+      product.supplierOffers = [
+        ...(product.supplierOffers || []).filter(
+          (o) => o.supplierId !== payload.supplierId,
+        ),
+        {
+          supplierId: payload.supplierId,
+          packSize: payload.packSize,
+          cost: payload.cost,
+          leadDays: payload.leadDays,
+          frequencyDays: payload.frequencyDays,
+          expectedDate: payload.expectedDate || "",
+        },
+      ];
+    }
+    if (action === "stockReceipt") {
+      need("stock.adjust");
+      need("finance.manage");
+      d.receipts ||= [];
+      if (
+        payload.requestId &&
+        d.receipts.some((r) => r.requestId === payload.requestId)
+      )
+        return true;
+      const receipt = prepareReceipt(d, payload);
+      if (
+        d.receipts.some(
+          (r) =>
+            r.supplierId === receipt.supplierId && r.number === receipt.number,
+        )
+      )
+        throw Error("Nota desse fornecedor já registrada.");
+      const rid = id(),
+        date = receipt.date + "T12:00:00";
+      for (const line of receipt.lines) {
+        const product = d.products.find((p) => p.id === line.productId);
+        if (!Number.isSafeInteger(product.stock + line.units))
+          throw Error("Estoque excede limite.");
+        product.stock += line.units;
+        product.cost = line.baseCost;
+        d.movements.unshift({
+          id: id(),
+          productId: product.id,
+          product: product.name,
+          delta: line.units,
+          reason: "Nota " + receipt.number + " • " + receipt.supplier,
+          receiptId: rid,
+          date,
+        });
+      }
+      d.receipts.unshift({
+        ...receipt,
+        id: rid,
+        requestId: payload.requestId || "",
+        createdAt: new Date().toISOString(),
+      });
+      d.entries.unshift({
+        id: id(),
+        description:
+          "Compra • Nota " + receipt.number + " • " + receipt.supplier,
+        kind: "expense",
+        category: "variable",
+        status: receipt.paid ? "paid" : "planned",
+        amount: receipt.total,
+        due: receipt.due,
+        receiptId: rid,
+      });
+    }
+    if (action === "generateProductImage") {
+      need("products.write");
+      if (
+        planFor(s, s.memberships.find((t) => t.id === tenantId).member.uid)
+          .id !== "premium"
+      )
+        throw Error("Geração de imagem por IA será exclusiva do Premium.");
+      throw Error(
+        "Geração de imagens ainda não habilitada: falta integrar o servidor Firebase, provedor e cotas. Nenhuma cobrança ou imagem foi gerada.",
+      );
+    }
+    if (action === "productImage") {
+      need("products.write");
+      const product = d.products.find((p) => p.id === payload.id);
+      if (!product || product.archived || typeof payload.imageId !== "string")
+        throw Error("Produto ou imagem inválidos.");
+      product.imageId = payload.imageId;
+    }
     if (action === "product") {
       need("products.write");
+      payload = {
+        cost: d.products.find((p) => p.id === payload.id)?.cost ?? 0,
+        packSize: 1,
+        ...payload,
+      };
+      if (
+        !String(payload.name || "").trim() ||
+        String(payload.name).length > 120
+      )
+        throw Error("Nome de produto inválido.");
+      for (const field of ["price", "cost"])
+        if (!Number.isSafeInteger(payload[field]) || payload[field] < 0)
+          throw Error("Preço/custo inválido.");
+      if (
+        !Number.isSafeInteger(payload.packSize) ||
+        payload.packSize < 1 ||
+        payload.packSize > 100000
+      )
+        throw Error("Embalagem inválida.");
       const minStock = stockNumber(payload.minStock ?? 0, "Estoque mínimo");
       payload = { ...payload, minStock };
       const old = d.products.find((x) => x.id === payload.id);
@@ -1056,7 +1264,40 @@ export const demoRepository = {
             "Há funcionário ativo sem identificador nas opções selecionadas. Atualize o cadastro antes de desabilitar esse acesso.",
           );
       }
-      d.settings = { ...d.settings, ...payload };
+      if (
+        payload.backgroundColor &&
+        !/^#[0-9a-f]{6}$/i.test(payload.backgroundColor)
+      )
+        throw Error("Cor inválida.");
+      const tenant = s.memberships.find((t) => t.id === tenantId);
+      if (payload.accountSlug || payload.storeSlug) {
+        const accountSlug = slug(payload.accountSlug || tenant.accountSlug),
+          storeSlug = slug(payload.storeSlug || tenant.storeSlug);
+        if (
+          s.memberships.some(
+            (t) => t.member.uid !== s.user.uid && t.accountSlug === accountSlug,
+          )
+        )
+          throw Error("Endereço da conta já utilizado.");
+        if (
+          s.memberships.some(
+            (t) =>
+              t.id !== tenantId &&
+              t.member.uid === s.user.uid &&
+              t.storeSlug === storeSlug,
+          )
+        )
+          throw Error("Endereço da loja já utilizado.");
+        for (const t of s.memberships.filter(
+          (t) => t.member.uid === s.user.uid,
+        ))
+          t.accountSlug = accountSlug;
+        tenant.storeSlug = storeSlug;
+      }
+      const { accountSlug, storeSlug, clearBackground, ...settingsPayload } =
+        payload;
+      if (clearBackground) settingsPayload.backgroundColor = "";
+      d.settings = { ...d.settings, ...settingsPayload };
       s.memberships.find((x) => x.id === tenantId).name = d.settings.name;
     }
     if (action === "customer" || action === "supplier") {

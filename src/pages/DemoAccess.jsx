@@ -4,7 +4,7 @@ import { repository } from "../application/repository";
 import { PLATFORM_ADMIN_EMAIL, LOGIN_METHODS } from "../domain/access.js";
 import { Button, Card, Field } from "../components/ui";
 /** Acesso de desenvolvimento local com senha derivada, sem conexão com Firebase. */
-export default function DemoAccess({ mode = "login" }) {
+export default function DemoAccess({ mode = "login", storeLoginPath = null }) {
   const { t } = useTranslation();
   const [tenants, setTenants] = useState([]),
     [setupRequired, setSetupRequired] = useState(null),
@@ -20,6 +20,12 @@ export default function DemoAccess({ mode = "login" }) {
       .catch((e) => setError(e.message));
   }, []);
   const setup = mode === "setup";
+  const store = tenants.find((x) => x.path === storeLoginPath);
+  const employeeLogin = !!storeLoginPath;
+  useEffect(() => {
+    if (store?.methods?.length && !store.methods.includes(method))
+      setMethod(store.methods[0]);
+  }, [store?.id, method]);
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
@@ -30,11 +36,14 @@ export default function DemoAccess({ mode = "login" }) {
         if (f.password !== f.confirmPassword)
           throw new Error(t("localAuth.passwordMismatch"));
         await repository.setupLocalAdmin(f.password);
-      } else
+      } else {
+        if (employeeLogin && !store)
+          throw Error("Loja não encontrada ou arquivada.");
         await repository.login(f.identifier, f.password, {
           method,
-          tenantId: f.tenantId,
+          tenantId: store?.id,
         });
+      }
     } catch (error) {
       setError(error.message);
     } finally {
@@ -70,31 +79,30 @@ export default function DemoAccess({ mode = "login" }) {
               </>
             ) : (
               <>
-                <Field label={t("workspace")}>
-                  <select name="tenantId">
-                    {tenants.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label={t("localAuth.method")}>
-                  <select
-                    value={method}
-                    onChange={(e) => setMethod(e.target.value)}
-                  >
-                    {LOGIN_METHODS.map((m) => (
-                      <option key={m} value={m}>
-                        {t("loginMethods." + m)}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
+                {employeeLogin && (
+                  <>
+                    <p className="font-semibold">
+                      {store?.name || t("upgrade.storeNotFound")}
+                    </p>
+                    <Field label={t("localAuth.method")}>
+                      <select
+                        value={method}
+                        onChange={(e) => setMethod(e.target.value)}
+                      >
+                        {(store?.methods || LOGIN_METHODS).map((m) => (
+                          <option key={m} value={m}>
+                            {t("loginMethods." + m)}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  </>
+                )}
                 <Field
-                  label={t("localAuth.identifier")}
+                  label={t(employeeLogin ? "localAuth.identifier" : "email")}
                   name="identifier"
                   required
+                  type={employeeLogin ? "text" : "email"}
                   autoComplete="username"
                   placeholder={
                     method === "phone"

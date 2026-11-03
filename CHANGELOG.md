@@ -81,3 +81,13 @@ Conta do cliente: compras agrupadas por ano e mês expansíveis, totais por per�
 
 
 Vendas: filtro padrão no dia local vigente, escolha de um dia ou período inclusivo com data inicial/final e atalho Hoje. Busca e situação combinam com o período. Faixas incompletas/invertidas não exibem registros e mostram orientação; padrão acompanha a virada do dia.
+
+## Evolução de catálogo, acesso e abastecimento (0.3.0 em revisão)
+
+- Login do dono sem seletor de empresa; rota local dinâmica por loja para funcionários, slugs editáveis e únicos. Homônimas de donos diferentes preservadas, duplicatas novas na mesma conta recusadas. Arquivamento reversível de unidade com confirmação, escopo do dono e reativação sujeita ao plano.
+- Busca na nova venda e sugestões sem duplicados (cinco favoritos do cliente + cinco recentes da loja).
+- Catálogo paginado, busca/categoria/reposição, formulário por tarefa, descrição, nome da nota/comercial, código de barras, upload de foto por empresa e câmera quando o navegador suporta.
+- Entrada manual por nota com fornecedor, fator da embalagem, conferência, estoque/custo/despesa e prevenção de duplicação. Condições por fornecedor e estimativa de reposição/custo unitário comparável.
+- Relatório comercial mensal por unidade incluindo histórico, separado do caixa; custos fixos/variáveis já disponíveis.
+- Fundo personalizável, mais largura no desktop e ajuste A−/A+.
+- IA de imagens permanece explicitamente indisponível até integrar servidor/provedor/cotas. Não há geração/cobrança nem importação fiscal automática. Guia: docs/OPERACAO_COMERCIAL_LOCAL.md.

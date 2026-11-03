@@ -1,3 +1,4 @@
+import { ProductPicker } from "../components/ProductPicker";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,6 +14,7 @@ export function NewSale({
   busy,
   saleContext,
   draftKey,
+  tenantId,
   onBack,
   onSaved,
 }) {
@@ -240,25 +242,16 @@ export function NewSale({
               </select>
             </Field>
             <form onSubmit={add} className="my-6 grid gap-4 sm:grid-cols-3">
-              <Field label={t("product")}>
-                <select
-                  required
-                  value={productId}
-                  onChange={(e) => {
-                    setProduct(e.target.value);
-                    setPack("unit");
-                  }}
-                >
-                  <option value="">{t("select")}</option>
-                  {d.products
-                    .filter((p) => !p.archived)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} • {p.stock} {p.unit}
-                      </option>
-                    ))}
-                </select>
-              </Field>
+              <ProductPicker
+                data={d}
+                tenantId={tenantId}
+                customerId={draft.customerId}
+                value={productId}
+                onChange={(id) => {
+                  setProduct(id);
+                  setPack("unit");
+                }}
+              />
               <Packaging t={t} pack={pack} setPack={setPack} p={p} />
               <Field
                 label={t("quantity")}

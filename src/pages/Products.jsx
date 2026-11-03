@@ -1,3 +1,7 @@
+import { productImages } from "../application/productImages";
+import { ProductImage } from "../components/ProductImage";
+import { BarcodeCamera } from "../components/BarcodeCamera";
+import { searchProducts } from "../domain/productDiscovery";
 import { ManageItem } from "../components/ManageItem";
 import { ImportLegacy } from "../components/ImportLegacy";
 import { stockStatus } from "../domain/inventoryReports";
@@ -14,11 +18,52 @@ import {
 } from "../domain/policy";
 import { money, form, Badge, Packaging } from "./shared";
 /** Cadastro de produto; embalagem tem fator fixo e preço é sempre por unidade-base. */
-export function Products({ data: d, member, run, busy, tenantName }) {
+export function Products({ data: d, member, run, busy, tenantName, tenantId }) {
   const { t } = useTranslation();
   const [showArchived, setShowArchived] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [edit, setEdit] = useState(null);
+  const [edit, setEdit] = useState(null),
+    [creating, setCreating] = useState(false),
+    [search, setSearch] = useState(""),
+    [category, setCategory] = useState(""),
+    [lowOnly, setLowOnly] = useState(false),
+    [page, setPage] = useState(1),
+    [barcode, setBarcode] = useState(""),
+    [imageError, setImageError] = useState(""),
+    [uploading, setUploading] = useState(false);
+  const u = (key) => t("upgrade." + key);
+  const categories = [
+    ...new Set([
+      "Bebidas",
+      "Comidas",
+      "Cigarros",
+      ...d.products.map((p) => p.category).filter(Boolean),
+    ]),
+  ].sort();
+  const filtered = searchProducts(
+    d.products.map((p) => (showArchived ? { ...p, archived: false } : p)),
+    search,
+    category,
+  ).filter((p) => !lowOnly || stockStatus(p) !== "normal");
+  const pages = Math.max(1, Math.ceil(filtered.length / 20)),
+    currentPage = Math.min(page, pages),
+    rows = filtered.slice((currentPage - 1) * 20, currentPage * 20);
+  async function upload(file) {
+    if (!file || !edit) return;
+    setUploading(true);
+    setImageError("");
+    let media;
+    try {
+      media = await productImages.upload(tenantId, file);
+      if (await run("productImage", { id: edit.id, imageId: media.id }))
+        setEdit({ ...edit, imageId: media.id });
+      else await productImages.remove(tenantId, media.id);
+    } catch (e) {
+      setImageError(e.message);
+    } finally {
+      setUploading(false);
+    }
+  }
   const allowed = can(member, "products.write");
   async function submit(e) {
     e.preventDefault();
@@ -26,6 +71,7 @@ export function Products({ data: d, member, run, busy, tenantName }) {
       f = form(e);
     const ok = await run("product", {
       ...f,
+      barcode,
       id: edit?.id || "",
       minStock: Number(f.minStock),
       packSize: Number(f.packSize),
@@ -35,9 +81,17 @@ export function Products({ data: d, member, run, busy, tenantName }) {
     if (ok) {
       el.reset();
       setEdit(null);
+      setCreating(false);
     }
   }
-  usePanelBack(() => setEdit(null), !!edit, 10);
+  usePanelBack(
+    () => {
+      setEdit(null);
+      setCreating(false);
+    },
+    !!edit || creating,
+    10,
+  );
   if (importing)
     return (
       <ImportLegacy
@@ -56,7 +110,17 @@ export function Products({ data: d, member, run, busy, tenantName }) {
           {t("migration.title")}
         </Button>
       )}
-      {allowed && (
+      {allowed && !edit && !creating && (
+        <Button
+          onClick={() => {
+            setCreating(true);
+            setBarcode("");
+          }}
+        >
+          {t("products.new")}
+        </Button>
+      )}
+      {allowed && (edit || creating) && (
         <Card title={t(edit ? "products.edit" : "products.new")}>
           <form
             key={edit?.id || "new"}
@@ -76,6 +140,46 @@ export function Products({ data: d, member, run, busy, tenantName }) {
               defaultValue={edit?.sku}
               maxLength={50}
             />
+            <Field
+              label={u("category")}
+              name="category"
+              list="product-categories"
+              defaultValue={edit?.category || ""}
+              maxLength={60}
+            />
+            <datalist id="product-categories">
+              {categories.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+            <Field
+              label={u("description")}
+              name="description"
+              defaultValue={edit?.description || ""}
+              maxLength={1000}
+            />
+            <Field
+              label={u("invoiceName")}
+              name="invoiceName"
+              defaultValue={edit?.invoiceName || ""}
+              maxLength={200}
+            />
+            <Field label={u("namingMode")}>
+              <select
+                name="namingMode"
+                defaultValue={edit?.namingMode || "friendly"}
+              >
+                <option value="friendly">{u("friendlyName")}</option>
+                <option value="invoice">{u("invoiceLabel")}</option>
+              </select>
+            </Field>
+            <Field
+              label={u("barcode")}
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              maxLength={60}
+            />
+            <BarcodeCamera onRead={setBarcode} />
             <Field
               label={t("products.unit")}
               name="unit"
@@ -127,13 +231,60 @@ export function Products({ data: d, member, run, busy, tenantName }) {
             />
             <div className="flex items-end gap-3">
               <Button disabled={busy}>{t("save")}</Button>
-              {edit && (
-                <Button secondary type="button" onClick={() => setEdit(null)}>
+              {(edit || creating) && (
+                <Button
+                  secondary
+                  type="button"
+                  onClick={() => {
+                    setEdit(null);
+                    setCreating(false);
+                  }}
+                >
                   {t("cancel")}
                 </Button>
               )}
             </div>
           </form>
+          {edit && (
+            <div className="mt-5 space-y-3 border-t pt-4">
+              <ProductImage tenantId={tenantId} product={edit} />
+              <Field
+                label={u("productPhoto")}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                disabled={uploading}
+                onChange={(e) => upload(e.target.files[0])}
+              />
+              {edit.imageId && (
+                <Button
+                  secondary
+                  disabled={busy || uploading}
+                  onClick={async () => {
+                    if (await run("productImage", { id: edit.id, imageId: "" }))
+                      setEdit({ ...edit, imageId: "" });
+                  }}
+                >
+                  {u("removePhoto")}
+                </Button>
+              )}
+              <Button
+                secondary
+                disabled={busy || uploading}
+                onClick={() => run("generateProductImage", { id: edit.id })}
+              >
+                {u("aiPhoto")}
+              </Button>
+              <p className="text-xs text-slate-500 dark:text-slate-300">
+                {u("aiHint")}
+              </p>
+              {imageError && (
+                <p role="alert" className="text-red-600">
+                  {imageError}
+                </p>
+              )}
+            </div>
+          )}
+          {!edit && <p className="mt-3 text-sm">{u("savePhotoFirst")}</p>}
           <p className="mt-4 text-xs text-slate-500 dark:text-slate-300">
             {t("products.hint")}
           </p>
@@ -151,6 +302,46 @@ export function Products({ data: d, member, run, busy, tenantName }) {
         </label>
       )}
       <Card title={t("nav.products")}>
+        <div className="mb-4 grid gap-4 sm:grid-cols-3">
+          <Field
+            label={u("productSearch")}
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+          />
+          <Field label={u("category")}>
+            <select
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">{u("allCategories")}</option>
+              {categories.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </Field>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              className="w-auto"
+              type="checkbox"
+              checked={lowOnly}
+              onChange={(e) => {
+                setLowOnly(e.target.checked);
+                setPage(1);
+              }}
+            />
+            {u("onlyRestock")}
+          </label>
+        </div>
+        <p className="mb-3 text-sm">
+          {filtered.length} {u("productsFound")}
+        </p>
         <Table
           headers={[
             t("product"),
@@ -159,14 +350,26 @@ export function Products({ data: d, member, run, busy, tenantName }) {
             t("products.price"),
             t("actions"),
           ]}
-          empty={!d.products.some((p) => showArchived || !p.archived)}
+          empty={!rows.length}
         >
-          {d.products
-            .filter((p) => showArchived || !p.archived)
-            .map((p) => (
+          {rows.map((display) => {
+            const p = d.products.find((p) => p.id === display.id);
+            return (
               <tr key={p.id}>
                 <Cell>
-                  <b>{p.name}</b>
+                  <div className="flex items-center gap-3">
+                    <ProductImage tenantId={tenantId} product={p} />
+                    <div>
+                      <b>
+                        {p.namingMode === "invoice" && p.invoiceName
+                          ? p.invoiceName
+                          : p.name}
+                      </b>
+                      <p className="text-xs">
+                        {p.category || u("uncategorized")}
+                      </p>
+                    </div>
+                  </div>
                   <p className="text-xs text-slate-400 dark:text-slate-400">
                     {p.sku}
                   </p>
@@ -191,14 +394,43 @@ export function Products({ data: d, member, run, busy, tenantName }) {
                     busy={busy}
                   />
                   {allowed && !p.archived && (
-                    <Button secondary onClick={() => setEdit(p)}>
+                    <Button
+                      secondary
+                      onClick={() => {
+                        setEdit(p);
+                        setCreating(false);
+                        setBarcode(p.barcode || "");
+                        setImageError("");
+                        window.scrollTo({ top: 0 });
+                      }}
+                    >
                       {t("edit")}
                     </Button>
                   )}
                 </Cell>
               </tr>
-            ))}
+            );
+          })}
         </Table>
+        <div className="mt-4 flex items-center gap-3">
+          <Button
+            secondary
+            disabled={currentPage <= 1}
+            onClick={() => setPage(currentPage - 1)}
+          >
+            {u("previous")}
+          </Button>
+          <span>
+            {currentPage} / {pages}
+          </span>
+          <Button
+            secondary
+            disabled={currentPage >= pages}
+            onClick={() => setPage(currentPage + 1)}
+          >
+            {u("next")}
+          </Button>
+        </div>
       </Card>
     </div>
   );

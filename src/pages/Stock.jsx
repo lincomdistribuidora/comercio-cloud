@@ -1,3 +1,4 @@
+import { Procurement } from "../components/Procurement";
 import { stockStatus } from "../domain/inventoryReports";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -79,6 +80,7 @@ export function Stock({ data: d, member, run, busy }) {
           </form>
         </Card>
       )}
+      <Procurement data={d} member={member} run={run} busy={busy} />
       <Card title={t("stockPage.history")}>
         <Table
           headers={[t("date"), t("product"), t("quantity"), t("reason")]}

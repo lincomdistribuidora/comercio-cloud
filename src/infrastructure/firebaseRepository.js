@@ -105,6 +105,11 @@ export const firebaseRepository = {
   async command(tenantId, action, payload) {
     if (
       [
+        "archiveEstablishment",
+        "stockReceipt",
+        "productImage",
+        "generateProductImage",
+        "supplierOffer",
         "importLegacy",
         "importCompany",
         "restoreBackup",

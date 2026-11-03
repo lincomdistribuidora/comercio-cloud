@@ -38,6 +38,38 @@ export function Settings({ data: d, member, run, busy }) {
             defaultValue={s.name}
             required
           />
+          <Field
+            name="backgroundColor"
+            label={t("upgrade.background")}
+            type="color"
+            defaultValue={s.backgroundColor || "#f3f6f5"}
+          />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="clearBackground" className="w-auto" />
+            {t("upgrade.defaultBackground")}
+          </label>
+          <Field
+            name="accountSlug"
+            label={t("upgrade.accountSlug")}
+            defaultValue={d.subscription?.storeAccess?.accountSlug}
+            pattern="[a-z0-9-]+"
+          />
+          <Field
+            name="storeSlug"
+            label={t("upgrade.storeSlug")}
+            defaultValue={d.subscription?.storeAccess?.storeSlug}
+            pattern="[a-z0-9-]+"
+          />
+          <p className="text-sm sm:col-span-2">
+            {t("upgrade.employeeLink")}:{" "}
+            <a
+              className="text-brand underline break-all"
+              href={d.subscription?.storeAccess?.path}
+            >
+              {globalThis.location?.origin || ""}
+              {d.subscription?.storeAccess?.path}
+            </a>
+          </p>
           <Field label={t("settings.sector")}>
             <select name="sector" defaultValue={s.sector}>
               <option value="distributor">{t("settings.distributor")}</option>

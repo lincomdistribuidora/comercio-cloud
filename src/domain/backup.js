@@ -10,6 +10,7 @@ export const BACKUP_COLLECTIONS = [
   "employees",
   "customerLedger",
   "imports",
+  "receipts",
 ];
 const integer = (n, signed = false) =>
   Number.isSafeInteger(n) && (signed || n >= 0) && Math.abs(n) <= 1e14;
@@ -21,6 +22,7 @@ export function validateBackup(input) {
   if (input?.format !== "orbita-backup-v1" || !input.data || !input.createdAt)
     fail("formato não reconhecido.");
   const d = structuredClone(input.data);
+  d.receipts ||= []; // Backups anteriores não possuíam entradas de nota.
   for (const key of BACKUP_COLLECTIONS) {
     if (!Array.isArray(d[key]) || d[key].length > 20000) fail("coleção " + key);
     const ids = new Set();
@@ -81,6 +83,18 @@ export function validateBackup(input) {
         !integer(p.amount)
       )
         fail("pagamento.");
+  }
+  for (const r of d.receipts) {
+    if (
+      !integer(r.total) ||
+      !Array.isArray(r.lines) ||
+      !r.lines.length ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(r.date)
+    )
+      fail("nota de entrada.");
+    for (const line of r.lines)
+      if (!integer(line.units) || line.units < 1 || !integer(line.amount))
+        fail("item da nota.");
   }
   for (const e of d.employees)
     if (

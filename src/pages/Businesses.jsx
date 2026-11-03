@@ -10,7 +10,8 @@ export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
   const [importing, setImporting] = useState(false);
   const [rows, setRows] = useState([]),
     [kind, setKind] = useState("company"),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [archiveTarget, setArchiveTarget] = useState(null);
   useEffect(() => {
     let active = true;
     repository
@@ -98,6 +99,51 @@ export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
           </p>
         )}
       </Card>
+      {archiveTarget && (
+        <Card title={t("upgrade.archiveCompany")}>
+          <p className="mb-3">
+            {archiveTarget.name} • {archiveTarget.ownerEmail} •{" "}
+            {archiveTarget.id}
+          </p>
+          <p className="mb-3 text-sm">{t("upgrade.archiveHint")}</p>
+          <form
+            className="space-y-3"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (
+                await run("archiveEstablishment", {
+                  id: archiveTarget.id,
+                  confirmName: new FormData(e.currentTarget).get("confirmName"),
+                  reactivate: archiveTarget.archived,
+                })
+              ) {
+                setArchiveTarget(null);
+                setRows(await repository.ownedEstablishments());
+              }
+            }}
+          >
+            <Field
+              name="confirmName"
+              label={t("upgrade.confirmCompany")}
+              required
+            />
+            <Button disabled={busy}>
+              {t(
+                archiveTarget.archived
+                  ? "upgrade.reactivate"
+                  : "upgrade.archiveCompany",
+              )}
+            </Button>
+            <Button
+              type="button"
+              secondary
+              onClick={() => setArchiveTarget(null)}
+            >
+              {t("cancel")}
+            </Button>
+          </form>
+        </Card>
+      )}
       <Card title={t("businesses.list")}>
         <Table
           headers={[
@@ -105,12 +151,20 @@ export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
             t("businesses.kind"),
             t("businesses.parent"),
             t("platform.plan"),
+            t("upgrade.employeeLink"),
+            t("actions"),
           ]}
           empty={!rows.length}
         >
           {rows.map((row) => (
             <tr key={row.id}>
-              <Cell>{row.name}</Cell>
+              <Cell>
+                {row.name}
+                <p className="text-xs">
+                  {row.ownerEmail} •{" "}
+                  {row.archived ? t("upgrade.archived") : row.id.slice(0, 8)}
+                </p>
+              </Cell>
               <Cell>
                 {t(
                   row.parentTenantId
@@ -123,6 +177,20 @@ export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
                   ?.name || "—"}
               </Cell>
               <Cell>{t("plans." + row.plan)}</Cell>
+              <Cell>
+                <a className="text-brand underline" href={row.loginPath}>
+                  {row.loginPath}
+                </a>
+              </Cell>
+              <Cell>
+                <Button secondary onClick={() => setArchiveTarget(row)}>
+                  {t(
+                    row.archived
+                      ? "upgrade.reactivate"
+                      : "upgrade.archiveCompany",
+                  )}
+                </Button>
+              </Cell>
             </tr>
           ))}
         </Table>

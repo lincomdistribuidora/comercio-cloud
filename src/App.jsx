@@ -1,3 +1,4 @@
+import { companyAppearance } from "./domain/companyAppearance";
 import { LegacyExport } from "./pages/LegacyExport";
 import { legacyExportEnabled } from "./domain/legacyExport";
 import { BackupRestore } from "./pages/BackupRestore";
@@ -281,7 +282,15 @@ export default function App() {
             </button>
           </div>
         </aside>
-        <main className="min-w-0 flex-1">
+        <main
+          className="min-w-0 flex-1"
+          data-company-theme={!!w.data?.settings.backgroundColor || undefined}
+          data-company-dark={
+            companyAppearance(w.data?.settings.backgroundColor)?.color ===
+              "#f1f5f9" || undefined
+          }
+          style={companyAppearance(w.data?.settings.backgroundColor)}
+        >
           <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700 bg-surface px-6 py-5 lg:px-10">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
               <button
@@ -324,7 +333,7 @@ export default function App() {
               </button>
             </div>
           </header>
-          <div className="mx-auto max-w-7xl p-5 lg:p-10">
+          <div className="w-full p-4 lg:p-6">
             {!isFirebase && (
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
                 <span>{t("demoNotice")}</span>

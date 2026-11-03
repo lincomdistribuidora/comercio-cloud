@@ -1,3 +1,5 @@
+import { CommercialAnalytics } from "../components/CommercialAnalytics";
+import { localDateKey } from "../domain/saleDateFilter";
 import { FinanceInsights } from "../components/FinanceInsights";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,7 +15,7 @@ import { money, form, Badge, Packaging } from "./shared";
 /** Caixa inicial: lançamentos manuais, baixa e projeção determinística por vencimento. */
 export function Finance({ data: d, member, run, busy }) {
   const { t } = useTranslation();
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(localDateKey().slice(0, 7));
   if (!can(member, "finance.manage")) return <Card>{t("denied")}</Card>;
   const entries = d.entries.filter((e) => e.due.startsWith(month));
   const paid = entries.filter((e) => e.status === "paid");
@@ -72,6 +74,7 @@ export function Finance({ data: d, member, run, busy }) {
       <Card title={t("finance.summary")}>
         <div className="flex flex-wrap items-center gap-6">
           <input
+            aria-label={t("upgrade.reportMonth")}
             className="max-w-48"
             type="month"
             value={month}
@@ -91,6 +94,7 @@ export function Finance({ data: d, member, run, busy }) {
           {t("finance.hint")}
         </p>
       </Card>
+      <CommercialAnalytics data={d} month={month} />
       <FinanceInsights data={d} month={month} />
       <Card title={t("finance.entries")}>
         <Table

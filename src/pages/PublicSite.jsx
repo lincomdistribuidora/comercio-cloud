@@ -16,7 +16,10 @@ import Auth from "./Auth";
 import { Signup } from "./Signup";
 import { isFirebase } from "../infrastructure/firebase";
 /** Rotas públicas em hash, compatíveis com hospedagem estática e recarga direta. */
-const currentRoute = () => window.location.hash.replace(/^#\/?/, "") || "home";
+const currentRoute = () =>
+  window.location.hash.replace(/^#\/?/, "") ||
+  window.location.pathname.replace(/^\/|\/$/g, "") ||
+  "home";
 /** Home pública e pontos de entrada de proprietários, funcionários e operador. */
 export function PublicSite({ theme, toggleTheme }) {
   const { t } = useTranslation();
@@ -27,7 +30,9 @@ export function PublicSite({ theme, toggleTheme }) {
     return () => window.removeEventListener("hashchange", update);
   }, []);
   const form =
-    route === "login" ? (
+    /^[a-z0-9-]+\/[a-z0-9-]+\/login$/.test(route) && !isFirebase ? (
+      <DemoAccess key={route} storeLoginPath={"/" + route} />
+    ) : route === "login" ? (
       isFirebase ? (
         <Auth />
       ) : (

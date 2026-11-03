@@ -39,7 +39,9 @@ export function planFor(state, ownerUid) {
 }
 /** Licenças ativas únicas, somadas em todas as empresas/filiais do proprietário. */
 export function accountUsage(state, ownerUid) {
-  const units = state.memberships.filter((t) => t.member.uid === ownerUid);
+  const units = state.memberships.filter(
+    (t) => t.member.uid === ownerUid && !t.archived,
+  );
   return {
     companies: units.length,
     employees: new Set(
