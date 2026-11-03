@@ -1,3 +1,4 @@
+import { HelpTour } from "./components/HelpTour";
 import { companyAppearance } from "./domain/companyAppearance";
 import { LegacyExport } from "./pages/LegacyExport";
 import { legacyExportMenuVisible } from "./domain/legacyExport";
@@ -201,7 +202,7 @@ export default function App() {
   const Page = components[effectivePage];
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
-      <div className="min-h-screen lg:flex">
+      <div className="min-h-screen lg:flex" data-help-app>
         {mobile && (
           <button
             type="button"
@@ -216,7 +217,7 @@ export default function App() {
           <div className="px-3 py-4 text-3xl font-bold tracking-tight text-brand">
             ◉ {t("brand")}
           </div>
-          <div className="my-5 rounded-xl bg-mist p-3">
+          <div className="my-5 rounded-xl bg-mist p-3" data-help-workspace>
             <p className="mb-2 text-xs text-slate-400 dark:text-slate-400">
               {t("workspace")}
             </p>
@@ -270,6 +271,12 @@ export default function App() {
                   busy={w.busy}
                 />
               )}
+            <HelpTour
+              page={effectivePage}
+              tenantId={w.tenantId}
+              disabled={!w.data || w.busy}
+              onStart={() => setMobile(false)}
+            />
             <Preferences theme={theme} toggleTheme={toggleTheme} />
 
             <p className="mt-3 truncate px-3 text-xs text-slate-400 dark:text-slate-400">
@@ -293,7 +300,10 @@ export default function App() {
           }
           style={companyAppearance(w.data?.settings.backgroundColor)}
         >
-          <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700 bg-surface px-6 py-5 lg:px-10">
+          <header
+            data-help-header
+            className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700 bg-surface px-6 py-5 lg:px-10"
+          >
             <div className="flex min-w-0 flex-wrap items-center gap-3">
               <button
                 type="button"
@@ -355,7 +365,10 @@ export default function App() {
                 )}
               </div>
             )}
-            <div className="mb-8 flex items-end justify-between">
+            <div
+              className="mb-8 flex items-end justify-between"
+              data-help-title
+            >
               <div>
                 <p className="mb-2 text-xs font-medium uppercase tracking-widest text-brand">
                   {w.tenant.name}
@@ -403,32 +416,34 @@ export default function App() {
                 </button>
               </div>
             )}
-            {!w.data ? (
-              <Card>{t("loading")}</Card>
-            ) : Page ? (
-              <Page
-                key={
-                  w.tenantId +
-                  ":" +
-                  (effectivePage === "sales"
-                    ? saleContext?.token || "default"
-                    : effectivePage)
-                }
-                {...props}
-              />
-            ) : effectivePage === "usage" ? (
-              <Usage
-                {...props}
-                platform={platform}
-                loadPlatform={loadPlatform}
-              />
-            ) : (
-              <Contacts
-                key={w.tenantId + ":" + page}
-                {...props}
-                type={page === "customers" ? "customer" : "supplier"}
-              />
-            )}
+            <div data-help-content>
+              {!w.data ? (
+                <Card>{t("loading")}</Card>
+              ) : Page ? (
+                <Page
+                  key={
+                    w.tenantId +
+                    ":" +
+                    (effectivePage === "sales"
+                      ? saleContext?.token || "default"
+                      : effectivePage)
+                  }
+                  {...props}
+                />
+              ) : effectivePage === "usage" ? (
+                <Usage
+                  {...props}
+                  platform={platform}
+                  loadPlatform={loadPlatform}
+                />
+              ) : (
+                <Contacts
+                  key={w.tenantId + ":" + page}
+                  {...props}
+                  type={page === "customers" ? "customer" : "supplier"}
+                />
+              )}
+            </div>
           </div>
         </main>
       </div>
