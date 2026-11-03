@@ -1,3 +1,4 @@
+import { readSaleDraft } from "../domain/saleDraft";
 import { Autocomplete } from "../components/Autocomplete";
 import { ProductPicker } from "../components/ProductPicker";
 import { usePanelBack } from "../application/usePanelBack";
@@ -26,7 +27,7 @@ export function NewSale({
   const [draft, setDraft] = useState(() => {
     try {
       return (
-        JSON.parse(globalThis.sessionStorage?.getItem(draftKey)) || {
+        readSaleDraft(globalThis.sessionStorage, draftKey) || {
           items: [],
           payments: [],
           customerId: saleContext?.customerId || "",
@@ -55,8 +56,14 @@ export function NewSale({
   const completed = useRef(false),
     submitting = useRef(false);
   useEffect(() => {
-    if (!completed.current)
-      globalThis.sessionStorage?.setItem(draftKey, JSON.stringify(draft));
+    if (!completed.current) {
+      if (draft.items.length || draft.payments.length || draft.customerId)
+        globalThis.sessionStorage?.setItem(
+          draftKey,
+          JSON.stringify({ ...draft, updatedAt: new Date().toISOString() }),
+        );
+      else globalThis.sessionStorage?.removeItem(draftKey);
+    }
   }, [draft, draftKey]);
   const items = draft.items.map((i) => {
     const p = d.products.find((p) => p.id === i.productId);

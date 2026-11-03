@@ -15,6 +15,29 @@ export function validPayments(payments) {
     return { method: p.method, amount: p.amount };
   });
 }
+/** Mesa tem uma venda global e apenas a parte atribuída aparece em cada conta de cliente. */
+export function customerPurchases(data, customerId) {
+  return data.sales
+    .filter((s) => s.status === "completed")
+    .flatMap((sale) => {
+      if (sale.customerId === customerId) return [sale];
+      const allocation = sale.allocations?.find(
+        (a) => a.customerId === customerId,
+      );
+      return allocation
+        ? [
+            {
+              ...sale,
+              customerId,
+              total: allocation.amount,
+              outstanding: allocation.outstanding,
+              payments: allocation.payments,
+              tableAllocation: true,
+            },
+          ]
+        : [];
+    });
+}
 /** Extrato imutável: positivo é crédito do cliente; negativo é dívida. */
 export function customerSummary(data, customerId) {
   let balance = 0;
@@ -25,9 +48,7 @@ export function customerSummary(data, customerId) {
     ...e,
     balance: (balance += e.amount),
   }));
-  const sales = data.sales.filter(
-    (s) => s.customerId === customerId && s.status === "completed",
-  );
+  const sales = customerPurchases(data, customerId);
   return {
     balance,
     debt: Math.max(0, -balance),
@@ -68,26 +89,37 @@ export function reconcileCustomer(data, customerId) {
   }
   for (const sale of data.sales.filter((s) => s.customerId === customerId))
     sale.outstanding = 0;
+  for (const sale of data.sales) {
+    const allocation = sale.allocations?.find(
+      (a) => a.customerId === customerId,
+    );
+    if (allocation) allocation.outstanding = 0;
+  }
   for (const charge of charges) {
     const used = Math.min(available, charge.remaining);
     available -= used;
     charge.remaining -= used;
     if (charge.kind === "sale") {
       const sale = data.sales.find((s) => s.id === charge.saleId);
-      if (sale) sale.outstanding += charge.remaining;
+      if (sale) {
+        const allocation = sale.allocations?.find(
+          (a) => a.customerId === customerId,
+        );
+        if (allocation) allocation.outstanding += charge.remaining;
+        else sale.outstanding += charge.remaining;
+      }
     }
   }
+  for (const sale of data.sales.filter((s) => s.allocations))
+    sale.outstanding = sale.allocations.reduce((n, a) => n + a.outstanding, 0);
   data.entries = data.entries.filter(
     (e) => !(e.category === "receivable" && e.customerId === customerId),
   );
-  for (const sale of data.sales.filter(
-    (s) =>
-      s.customerId === customerId &&
-      s.status === "completed" &&
-      s.outstanding > 0,
+  for (const sale of customerPurchases(data, customerId).filter(
+    (s) => s.outstanding > 0,
   )) {
     data.entries.push({
-      id: "due-" + sale.id,
+      id: "due-" + sale.id + (sale.tableId ? "-" + customerId : ""),
       saleId: sale.id,
       customerId,
       description: "Saldo a receber • " + sale.product,

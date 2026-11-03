@@ -95,3 +95,7 @@ Vendas: filtro padrão no dia local vigente, escolha de um dia ou período inclu
 - Autocomplete compartilhado por teclado/texto nos cadastros extensos, com envio de ID e validação da seleção; sugestões de produtos mantidas na venda.
 - Estoque atual com alerta acionável, busca, filtros, paginação e colunas ordenáveis. Zerados sem mínimo aparecem também no planejamento; arquivados ficam fora.
 - Histórico de estoque recolhido por ano/mês/dia, com variação assinada e ordenação por colunas. Ordenação também no catálogo de produtos.
+
+- Rascunhos vazios deixam de gerar aviso; rascunho com conteúdo ganha resumo e ação direta de retomar.
+- Mesas/comandas habilitáveis pelo dono/gerente autorizado, com apelido, itens servidos, pagamentos identificados e conferência por operação. Fechamento exige rateio integral do restante a clientes devedores, respeitando aprovação.
+- Uma venda global por mesa; estoque/caixa sem reaplicação no fechamento, parcelas na conta de cada cliente e recebimentos posteriores conciliados separadamente. Mesas acompanham backup e comandos locais usam revisão/idempotência e Web Locks quando disponível. Firebase permanece bloqueado.

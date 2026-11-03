@@ -1,3 +1,5 @@
+import { Tables } from "./Tables";
+import { readSaleDraft } from "../domain/saleDraft";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,11 +16,12 @@ export function Sales(props) {
     u = (k) => t("salesUX." + k);
   const draftKey = `orbita-sale-draft:${props.tenantId}:${props.user?.uid || member.uid}`;
   const [hasDraft, setHasDraft] = useState(
-    () => !!globalThis.sessionStorage?.getItem(draftKey),
+    () => !!readSaleDraft(globalThis.sessionStorage, draftKey),
   );
   const [view, setView] = useState(
       saleContext?.customerId && !hasDraft ? "new" : "list",
     ),
+    [detailOrigin, setDetailOrigin] = useState("list"),
     [selected, setSelected] = useState(""),
     [search, setSearch] = useState(""),
     [status, setStatus] = useState("all"),
@@ -33,7 +36,10 @@ export function Sales(props) {
     const update = () => setToday(localDateKey());
     const timer = window.setInterval(update, 30000);
     window.addEventListener("focus", update);
-    return () => { window.clearInterval(timer); window.removeEventListener("focus", update); };
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", update);
+    };
   }, []);
   const dateStart = period === "day" ? (day ?? today) : from,
     dateEnd = period === "day" ? (day ?? today) : to,
@@ -44,7 +50,7 @@ export function Sales(props) {
     setView("new");
   }
   function back() {
-    setHasDraft(!!globalThis.sessionStorage?.getItem(draftKey));
+    setHasDraft(!!readSaleDraft(globalThis.sessionStorage, draftKey));
     setView("list");
     window.scrollTo({ top: 0 });
   }
@@ -63,8 +69,29 @@ export function Sales(props) {
         }}
       />
     );
+  if (view === "tables")
+    return (
+      <Tables
+        {...props}
+        onClose={back}
+        onOpenSale={(id) => {
+          setDetailOrigin("tables");
+          setSelected(id);
+          setView("detail");
+        }}
+      />
+    );
   if (view === "detail")
-    return <SaleDetail {...props} saleId={selected} onClose={back} />;
+    return (
+      <SaleDetail
+        {...props}
+        saleId={selected}
+        onClose={() => setView(detailOrigin)}
+      />
+    );
+  const draft = hasDraft
+    ? readSaleDraft(globalThis.sessionStorage, draftKey)
+    : null;
   const rows = d.sales.filter(
     (s) =>
       saleInDateRange(s, dateStart, dateEnd) &&
@@ -104,37 +131,105 @@ export function Sales(props) {
             {u("listHint")}
           </p>
         </div>
-        {can(member, "sales.create") && (
+        {can(member, "sales.create") && !hasDraft && (
           <Button disabled={busy} onClick={start}>
             {u(hasDraft ? "resume" : "new")}
           </Button>
         )}
       </div>
-      {hasDraft && (
-        <p className="text-sm text-amber-700 dark:text-amber-300">
-          {u("draftHint")}
-        </p>
+      <Button secondary onClick={() => setView("tables")}>
+        {t("tables.title")} (
+        {(d.tables || []).filter((table) => table.status === "open").length})
+      </Button>
+      {draft && (
+        <Card title={t("tables.draftTitle")}>
+          <p className="mb-3 text-sm">{u("draftHint")}</p>
+          <p>
+            {d.customers.find((c) => c.id === draft.customerId)?.name ||
+              t("sales.walkIn")}{" "}
+            • {draft.items.length} {t("tables.draftItems")} •{" "}
+            {t("tables.estimated")}:{" "}
+            <b>
+              {money(
+                draft.items.reduce((n, item) => {
+                  const p = d.products.find((p) => p.id === item.productId);
+                  return (
+                    n +
+                    item.quantity *
+                      (item.pack === "package" ? p?.packSize || 0 : 1) *
+                      (p?.price || 0)
+                  );
+                }, 0),
+                d.settings.currency,
+              )}
+            </b>
+          </p>
+          <Button secondary onClick={start}>
+            {u("resume")}
+          </Button>
+        </Card>
       )}
       <Card>
         <div className="mb-5 flex flex-wrap items-end gap-4">
           <Field label={p("mode")}>
-            <select value={period} onChange={(e) => {
-              setPeriod(e.target.value);
-              if (e.target.value === "range") { setFrom(day ?? today); setTo(day ?? today); }
-            }}>
+            <select
+              value={period}
+              onChange={(e) => {
+                setPeriod(e.target.value);
+                if (e.target.value === "range") {
+                  setFrom(day ?? today);
+                  setTo(day ?? today);
+                }
+              }}
+            >
               <option value="day">{p("day")}</option>
               <option value="range">{p("custom")}</option>
             </select>
           </Field>
           {period === "day" ? (
-            <Field label={p("date")} type="date" value={day ?? today} onChange={(e) => setDay(e.target.value)} />
-          ) : <>
-            <Field label={p("from")} type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
-            <Field label={p("to")} type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
-          </>}
-          <Button secondary onClick={() => { setToday(localDateKey()); setDay(null); setPeriod("day"); }}>{p("today")}</Button>
+            <Field
+              label={p("date")}
+              type="date"
+              value={day ?? today}
+              onChange={(e) => setDay(e.target.value)}
+            />
+          ) : (
+            <>
+              <Field
+                label={p("from")}
+                type="date"
+                value={from}
+                max={to || undefined}
+                onChange={(e) => setFrom(e.target.value)}
+              />
+              <Field
+                label={p("to")}
+                type="date"
+                value={to}
+                min={from || undefined}
+                onChange={(e) => setTo(e.target.value)}
+              />
+            </>
+          )}
+          <Button
+            secondary
+            onClick={() => {
+              setToday(localDateKey());
+              setDay(null);
+              setPeriod("day");
+            }}
+          >
+            {p("today")}
+          </Button>
         </div>
-        {invalidPeriod && <p role="alert" className="mb-4 text-sm text-red-700 dark:text-red-400">{p("invalid")}</p>}
+        {invalidPeriod && (
+          <p
+            role="alert"
+            className="mb-4 text-sm text-red-700 dark:text-red-400"
+          >
+            {p("invalid")}
+          </p>
+        )}
         <div className="mb-5 grid gap-4 sm:grid-cols-2">
           <Field
             label={u("search")}
@@ -154,7 +249,12 @@ export function Sales(props) {
             </select>
           </Field>
         </div>
-        <p role="status" className="mb-3 text-sm text-slate-500 dark:text-slate-300">{p("count")}: {rows.length}</p>
+        <p
+          role="status"
+          className="mb-3 text-sm text-slate-500 dark:text-slate-300"
+        >
+          {p("count")}: {rows.length}
+        </p>
         <Table
           headers={[
             t("date"),
@@ -202,6 +302,7 @@ export function Sales(props) {
                 <Button
                   secondary
                   onClick={() => {
+                    setDetailOrigin("list");
                     setSelected(s.id);
                     setView("detail");
                     window.scrollTo({ top: 0 });

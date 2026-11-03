@@ -138,28 +138,30 @@ export function Team({ data: d, member, run, busy }) {
             </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            {PERMISSIONS.filter((p) => !isFirebase || p !== "files.manage").map(
-              (p) => (
-                <label
-                  key={p}
-                  className="flex items-center gap-2 rounded-xl border border-slate-100 dark:border-slate-700 p-3 text-sm"
-                >
-                  <input
-                    className="w-auto"
-                    type="checkbox"
-                    checked={permissions.includes(p)}
-                    onChange={(e) =>
-                      setPermissions(
-                        e.target.checked
-                          ? [...permissions, p]
-                          : permissions.filter((x) => x !== p),
-                      )
-                    }
-                  />
-                  {t("permissions." + p)}
-                </label>
-              ),
-            )}
+            {PERMISSIONS.filter(
+              (p) =>
+                !isFirebase ||
+                (p !== "files.manage" && p !== "tables.configure"),
+            ).map((p) => (
+              <label
+                key={p}
+                className="flex items-center gap-2 rounded-xl border border-slate-100 dark:border-slate-700 p-3 text-sm"
+              >
+                <input
+                  className="w-auto"
+                  type="checkbox"
+                  checked={permissions.includes(p)}
+                  onChange={(e) =>
+                    setPermissions(
+                      e.target.checked
+                        ? [...permissions, p]
+                        : permissions.filter((x) => x !== p),
+                    )
+                  }
+                />
+                {t("permissions." + p)}
+              </label>
+            ))}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-300">
             {t(isFirebase ? "team.hint" : "team.localHint")}

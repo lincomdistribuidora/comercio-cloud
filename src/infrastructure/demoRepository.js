@@ -1,3 +1,4 @@
+import { applyTableCommand } from "../domain/tableCommands.js";
 import { prepareReceipt } from "../domain/procurement.js";
 import { ensureStoreRoutes, storePath, slug } from "../domain/storeRoutes.js";
 import { makeBackup, validateBackup } from "../domain/backup.js";
@@ -94,6 +95,7 @@ function load() {
     ];
   }
   for (const d of Object.values(state.data)) {
+    d.tables ||= [];
     d.receipts ||= [];
     d.sales ||= [];
     d.entries ||= [];
@@ -532,7 +534,17 @@ export const demoRepository = {
     return data;
   },
   /** Executa comandos equivalentes ao backend para testar navegação e regras de domínio. */
-  async command(tenantId, action, payload) {
+  async command(tenantId, action, payload, locked = false) {
+    // Navegadores compatíveis serializam escritas entre abas do mesmo ambiente local.
+    if (
+      !locked &&
+      typeof window !== "undefined" &&
+      globalThis.navigator?.locks
+    ) {
+      return navigator.locks.request("orbita-local-command", () =>
+        demoRepository.command(tenantId, action, payload, true),
+      );
+    }
     let credential;
     if (action === "employee" && payload.password)
       credential = await createCredential(payload.password);
@@ -616,6 +628,22 @@ export const demoRepository = {
     const need = (p) => {
       if (!can(member, p)) throw new Error("Sem permissão.");
     };
+    if (
+      applyTableCommand({
+        data: d,
+        member,
+        user: s.user,
+        action,
+        payload,
+        id,
+        recordCash,
+      })
+    ) {
+      d.usage.commands++;
+      d.usage.writes++;
+      save(s);
+      return true;
+    }
     if (action === "restoreBackup") {
       if (member.role !== "owner")
         throw Error("Apenas o dono pode restaurar backup.");
@@ -669,7 +697,10 @@ export const demoRepository = {
             ) || d.movements.some((m) => m.product === item.name)
           : payload.collection === "customers"
             ? d.sales.some((s) => s.customerId === item.id) ||
-              d.customerLedger.some((e) => e.customerId === item.id)
+              d.customerLedger.some((e) => e.customerId === item.id) ||
+              d.tables.some((table) =>
+                table.payments.some((p) => p.customerId === item.id),
+              )
             : false;
       if (linked || payload.archive) {
         item.archived = true;
@@ -1041,6 +1072,8 @@ export const demoRepository = {
       if (sale.customerId) reconcileCustomer(d, sale.customerId);
     }
     if (action === "appendSale") {
+      if (d.sales.find((s) => s.id === payload.saleId)?.tableId)
+        throw Error("Mesa encerrada não aceita novos itens. Abra outra mesa.");
       need("sales.create");
       const sale = d.sales.find((x) => x.id === payload.saleId);
       if (!sale || sale.status !== "completed" || sale.historical)
@@ -1111,7 +1144,8 @@ export const demoRepository = {
         ? d.sales.find(
             (x) =>
               x.id === payload.saleId &&
-              x.customerId === customer.id &&
+              (x.customerId === customer.id ||
+                x.allocations?.some((a) => a.customerId === customer.id)) &&
               x.status === "completed",
           )
         : null;

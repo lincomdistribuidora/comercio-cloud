@@ -54,10 +54,11 @@ export function SaleDetail({
         </Button>
       </Card>
     );
-  const receipts = (data.customerLedger || []).filter(
+  const receipts = (sale.tableId ? [] : data.customerLedger || []).filter(
       (e) => e.kind === "payment" && e.saleId === sale.id,
     ),
     canAppend =
+      !sale.tableId &&
       can(member, "sales.create") &&
       (data.settings.salePolicy !== "approval" || can(member, "sales.approve"));
   function choose(next) {
@@ -138,6 +139,20 @@ export function SaleDetail({
           {u("operationSaved")}
         </p>
       )}
+      {sale.tableId && (
+        <Card title={t("tables.closedTitle")}>
+          <p className="mb-3">
+            {sale.tableNickname} • {t("tables.closedHint")}
+          </p>
+          {sale.allocations?.map((a) => (
+            <p key={a.customerId}>
+              {data.customers.find((c) => c.id === a.customerId)?.name}:{" "}
+              {t("tables.assigned")}: {m(a.amount)} • {t("saleFlow.due")}:{" "}
+              {m(a.outstanding)}
+            </p>
+          ))}
+        </Card>
+      )}
       {sale.historical && (
         <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
           {t("companyMigration.readOnly")} • {sale.legacyStatus}
@@ -205,6 +220,7 @@ export function SaleDetail({
                   </p>
                   {e.payments?.map((p, n) => (
                     <p key={n}>
+                      {p.payerName ? p.payerName + " • " : ""}
                       {f(p.method)} • {m(p.amount)}
                     </p>
                   ))}
@@ -213,6 +229,7 @@ export function SaleDetail({
             ) : sale.payments?.length ? (
               sale.payments.map((p, n) => (
                 <p key={n}>
+                  {p.payerName ? p.payerName + " • " : ""}
                   {f(p.method)} • {m(p.amount)}
                 </p>
               ))

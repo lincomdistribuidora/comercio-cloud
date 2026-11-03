@@ -9,13 +9,20 @@ export const PERMISSIONS = [
   "files.manage",
   "data.import",
   "reports.view",
+  "tables.configure",
 ];
 /** Retorna um novo conjunto de permissões iniciais, editável por funcionário. */
 export function rolePermissions(role) {
   return role === "owner"
     ? [...PERMISSIONS]
     : role === "manager"
-      ? ["products.write", "sales.create", "sales.approve", "stock.adjust"]
+      ? [
+          "products.write",
+          "sales.create",
+          "sales.approve",
+          "stock.adjust",
+          "tables.configure",
+        ]
       : ["sales.create"];
 }
 /** Proprietário mantém acesso; os demais dependem da capacidade explícita. */

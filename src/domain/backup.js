@@ -11,6 +11,7 @@ export const BACKUP_COLLECTIONS = [
   "customerLedger",
   "imports",
   "receipts",
+  "tables",
 ];
 const integer = (n, signed = false) =>
   Number.isSafeInteger(n) && (signed || n >= 0) && Math.abs(n) <= 1e14;
@@ -22,6 +23,7 @@ export function validateBackup(input) {
   if (input?.format !== "orbita-backup-v1" || !input.data || !input.createdAt)
     fail("formato não reconhecido.");
   const d = structuredClone(input.data);
+  d.tables ||= [];
   d.receipts ||= []; // Backups anteriores não possuíam entradas de nota.
   for (const key of BACKUP_COLLECTIONS) {
     if (!Array.isArray(d[key]) || d[key].length > 20000) fail("coleção " + key);
@@ -83,6 +85,60 @@ export function validateBackup(input) {
         !integer(p.amount)
       )
         fail("pagamento.");
+  }
+  if (
+    d.settings?.tablesEnabled != null &&
+    typeof d.settings.tablesEnabled !== "boolean"
+  )
+    fail("modo de mesas.");
+  for (const table of d.tables) {
+    if (
+      !["open", "closed", "cancelled"].includes(table.status) ||
+      typeof table.nickname !== "string" ||
+      !integer(table.total) ||
+      !integer(table.version) ||
+      !Array.isArray(table.items) ||
+      !Array.isArray(table.payments) ||
+      !Array.isArray(table.events)
+    )
+      fail("mesa.");
+    for (const i of table.items)
+      if (
+        !integer(i.quantity) ||
+        i.quantity < 1 ||
+        !integer(i.unitPrice) ||
+        !integer(i.total) ||
+        i.total !== i.quantity * i.unitPrice
+      )
+        fail("item da mesa.");
+    if (table.items.reduce((n, i) => n + i.total, 0) !== table.total)
+      fail("total da mesa.");
+    for (const p of table.payments)
+      if (
+        !integer(p.amount) ||
+        p.amount <= 0 ||
+        !["pix", "cash", "credit_card", "debit_card"].includes(p.method) ||
+        !p.payerName ||
+        (p.customerId && !customers.has(p.customerId))
+      )
+        fail("pagamento da mesa.");
+    if (table.payments.reduce((n, p) => n + p.amount, 0) > table.total)
+      fail("excesso de pagamento na mesa.");
+  }
+  for (const sale of d.sales.filter((s) => s.allocations)) {
+    const seen = new Set();
+    for (const a of sale.allocations) {
+      if (
+        !customers.has(a.customerId) ||
+        seen.has(a.customerId) ||
+        !integer(a.amount) ||
+        !integer(a.debt) ||
+        !integer(a.outstanding) ||
+        a.debt > a.amount
+      )
+        fail("rateio da mesa.");
+      seen.add(a.customerId);
+    }
   }
   for (const r of d.receipts) {
     if (

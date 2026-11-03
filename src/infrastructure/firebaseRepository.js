@@ -105,6 +105,12 @@ export const firebaseRepository = {
   async command(tenantId, action, payload) {
     if (
       [
+        "tableSettings",
+        "tableOpen",
+        "tableAdd",
+        "tablePay",
+        "tableClose",
+        "tableCancel",
         "archiveEstablishment",
         "stockReceipt",
         "productImage",
