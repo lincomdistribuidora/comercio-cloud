@@ -28,3 +28,6 @@ Thumbs.db
 
 # Dados de migração locais (não versionar dados de clientes)
 exports/
+
+# Banco do servidor de desenvolvimento
+.orbita-local/

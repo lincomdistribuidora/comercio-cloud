@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { sharedLocal } from "../infrastructure/localServerRepository";
 import { repository } from "../application/repository";
 import { PLATFORM_ADMIN_EMAIL, LOGIN_METHODS } from "../domain/access.js";
 import { Button, Card, Field } from "../components/ui";
@@ -18,6 +19,14 @@ export default function DemoAccess({ mode = "login", storeLoginPath = null }) {
         setSetupRequired(required);
       })
       .catch((e) => setError(e.message));
+  }, []);
+  const [migration, setMigration] = useState(false);
+  useEffect(() => {
+    if (sharedLocal && localStorage.getItem("orbita-demo-v1"))
+      repository
+        .migrationStatus()
+        .then((s) => setMigration(s.empty))
+        .catch((e) => setError(e.message));
   }, []);
   const setup = mode === "setup";
   const store = tenants.find((x) => x.path === storeLoginPath);
@@ -55,8 +64,38 @@ export default function DemoAccess({ mode = "login", storeLoginPath = null }) {
       <h1 className="mb-8 text-3xl font-bold text-brand">◉ {t("brand")}</h1>
       <Card title={t(setup ? "localAuth.setup" : "localAuth.login")}>
         <p className="mb-5 text-sm text-slate-500 dark:text-slate-300">
-          {t("localAuth.notice")}
+          {sharedLocal
+            ? "Teste local compartilhado neste computador. Contas e dados ficam no servidor de desenvolvimento, sem Firebase. Cada navegador tem sua própria sessão."
+            : t("localAuth.notice")}
         </p>
+        {migration && (
+          <div className="mb-5 space-y-3 rounded-xl border border-brand p-4">
+            <p>
+              Encontramos cadastros neste navegador. Transfira-os uma única vez
+              para entrar também em uma janela InPrivate, usando as mesmas
+              senhas. A cópia original será preservada. Arquivos e fotos
+              permanecem neste navegador.
+            </p>
+            <Button
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await repository.migrateBrowser(
+                    JSON.parse(localStorage.getItem("orbita-demo-v1")),
+                  );
+                  location.reload();
+                } catch (e) {
+                  setError(e.message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Transferir meus cadastros para o servidor local
+            </Button>
+          </div>
+        )}
         {setupRequired === null ? (
           <p>{t("loading")}</p>
         ) : setup && !setupRequired ? (
@@ -69,8 +108,16 @@ export default function DemoAccess({ mode = "login", storeLoginPath = null }) {
         ) : employeeLogin && !store ? (
           <div className="space-y-4">
             <p className="font-semibold">{t("localAuth.storeMissingTitle")}</p>
-            <p className="text-sm">{t("localAuth.storeMissingContext")}</p>
-            <p className="text-sm">{t("localAuth.storeMissingAction")}</p>
+            <p className="text-sm">
+              {sharedLocal
+                ? "Esta loja ainda não está na base compartilhada. Abra o login na janela original e transfira os cadastros locais pelo botão de transferência."
+                : t("localAuth.storeMissingContext")}
+            </p>
+            <p className="text-sm">
+              {sharedLocal
+                ? "Depois, clique em Verificar loja novamente. Use o endereço e a porta do mesmo servidor local."
+                : t("localAuth.storeMissingAction")}
+            </p>
             <p className="break-all rounded-lg bg-mist p-3 text-xs">
               {storeLoginPath}
             </p>

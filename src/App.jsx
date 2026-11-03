@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
+import { sharedLocal } from "./infrastructure/localServerRepository";
 import { isFirebase } from "./infrastructure/firebase";
 import { can } from "./domain/policy";
 import Auth from "./pages/Auth";
@@ -256,6 +257,7 @@ export default function App() {
           </nav>
           <div className="mt-auto pt-5">
             {!isFirebase &&
+              !sharedLocal &&
               import.meta.env.VITE_ENABLE_DEMO_SWITCHER === "true" && (
                 <DemoSessionSwitch
                   key={
@@ -336,15 +338,21 @@ export default function App() {
           <div className="w-full p-4 lg:p-6">
             {!isFirebase && (
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
-                <span>{t("demoNotice")}</span>
-                <button
-                  className="underline"
-                  onClick={() => {
-                    if (confirm(t("demoResetConfirm"))) repository.reset();
-                  }}
-                >
-                  {t("demoReset")}
-                </button>
+                <span>
+                  {sharedLocal
+                    ? "Desenvolvimento local • Contas e dados compartilhados neste computador. Arquivos neste navegador. Sem Firebase."
+                    : t("demoNotice")}
+                </span>
+                {!sharedLocal && (
+                  <button
+                    className="underline"
+                    onClick={() => {
+                      if (confirm(t("demoResetConfirm"))) repository.reset();
+                    }}
+                  >
+                    {t("demoReset")}
+                  </button>
+                )}
               </div>
             )}
             <div className="mb-8 flex items-end justify-between">
