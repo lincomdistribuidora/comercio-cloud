@@ -3,6 +3,29 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
+import { observed, usageReport } from "./usage.js";
+import {
+  workspaceSnapshot,
+  readPublicStore,
+  storeAccess,
+  publicPath,
+  routeKey,
+  slug,
+} from "./workspace.js";
+import { validateStorefront } from "./domain/storefront.js";
+import {
+  publicInstagramService,
+  instagramOptions,
+} from "./instagram/endpoints.js";
+export {
+  instagramStatus,
+  instagramStart,
+  instagramSelect,
+  instagramSync,
+  instagramPreferences,
+  instagramDisconnect,
+  instagramOAuth,
+} from "./instagram/endpoints.js";
 initializeApp();
 setGlobalOptions({
   region: "southamerica-east1",
@@ -19,6 +42,7 @@ const PERMISSIONS = [
   "finance.manage",
   "data.import",
   "reports.view",
+  "website.manage",
 ];
 /** Produz erros de domínio legíveis pelo SDK callable. */
 function fail(message, code = "invalid-argument") {
@@ -64,7 +88,7 @@ function one(value, values) {
 /** Checa a capacidade atual, relida dentro da transação. */
 function allowed(member, permission) {
   return (
-    member?.active !== false &&
+    member?.active === true &&
     (member?.role === "owner" || member?.permissions?.includes(permission))
   );
 }
@@ -88,7 +112,10 @@ export const memberships = onCall(async (req) => {
         db.doc(`tenants/${ref.id}`).get(),
         db.doc(`tenants/${ref.id}/members/${uid}`).get(),
       ]);
-      return tenant.exists && member.exists && member.data().active !== false
+      return tenant.exists &&
+        !tenant.data().archived &&
+        member.exists &&
+        member.data().active === true
         ? {
             id: ref.id,
             name: tenant.data().name,
@@ -101,7 +128,12 @@ export const memberships = onCall(async (req) => {
   return rows.filter(Boolean);
 });
 /** Comando de aplicação: valida escopo, permissão e efetiva todas as escritas atomicamente. */
-export const command = onCall(async (req) => {
+async function handleCommand(req, meter) {
+  const meteredGet = async (tx, ref) => {
+    const snap = await tx.get(ref);
+    meter.firestoreReads += snap.docs ? Math.max(1, snap.size) : 1;
+    return snap;
+  };
   const uid = uidOf(req),
     { action, payload: p = {} } = req.data || {};
   if (action === "onboard") {
@@ -109,7 +141,7 @@ export const command = onCall(async (req) => {
       tenant = db.collection("tenants").doc();
     await db.runTransaction(async (tx) => {
       const profile = db.doc(`users/${uid}`),
-        snapshot = await tx.get(profile);
+        snapshot = await meteredGet(tx, profile);
       const count = snapshot.data()?.ownedCount || 0;
       if (count >= 5)
         fail(
@@ -142,6 +174,10 @@ export const command = onCall(async (req) => {
         writes: 4,
       });
     });
+    meter.authorized = true;
+    meter.tenantId = tenant.id;
+    meter.uid = uid;
+    meter.firestoreWrites += 5;
     return tenant.id;
   }
   const tid = identifier(req.data.tenantId),
@@ -160,13 +196,16 @@ export const command = onCall(async (req) => {
   }
   return db.runTransaction(async (tx) => {
     const [ts, ms] = await Promise.all([
-      tx.get(tenant),
-      tx.get(tenant.collection("members").doc(uid)),
+      meteredGet(tx, tenant),
+      meteredGet(tx, tenant.collection("members").doc(uid)),
     ]);
     const settings = ts.data(),
       member = ms.data();
-    if (!settings || !member || member.active === false)
+    if (!settings || settings.archived || !member || member.active !== true)
       fail("Sem acesso ao estabelecimento.", "permission-denied");
+    meter.authorized = true;
+    meter.tenantId = tid;
+    meter.uid = uid;
     let writes = 0;
     /** Conta escritas de negócio; o documento de métricas fica fora do próprio contador. */
     const set = (ref, data, merge = false) => {
@@ -186,7 +225,7 @@ export const command = onCall(async (req) => {
     if (action === "product") {
       need("products.write");
       const r = ref("products", p.id ? identifier(p.id) : undefined);
-      const old = await tx.get(r);
+      const old = await meteredGet(tx, r);
       set(r, {
         name: text(p.name),
         sku: text(p.sku || "", 50, false),
@@ -203,7 +242,7 @@ export const command = onCall(async (req) => {
     } else if (action === "movement") {
       need("stock.adjust");
       const r = ref("products", identifier(p.productId)),
-        snap = await tx.get(r);
+        snap = await meteredGet(tx, r);
       if (!snap.exists) fail("Produto não encontrado.");
       const product = snap.data(),
         delta = quantity(p, product);
@@ -220,10 +259,10 @@ export const command = onCall(async (req) => {
     } else if (action === "sale") {
       need("sales.create");
       const saleRef = ref("sales", identifier(p.requestId)),
-        existing = await tx.get(saleRef);
+        existing = await meteredGet(tx, saleRef);
       if (existing.exists) return { id: saleRef.id, replayed: true };
       const pr = ref("products", identifier(p.productId)),
-        ps = await tx.get(pr);
+        ps = await meteredGet(tx, pr);
       if (!ps.exists) fail("Produto não encontrado.");
       const product = ps.data(),
         amount = quantity(p, product);
@@ -234,7 +273,7 @@ export const command = onCall(async (req) => {
       if (payment === "credit" && !customerId)
         fail("Selecione um cliente para venda a receber.");
       if (customerId) {
-        const customer = await tx.get(ref("customers", customerId));
+        const customer = await meteredGet(tx, ref("customers", customerId));
         if (!customer.exists) fail("Cliente não encontrado.");
       }
       const total = integer(amount * product.price),
@@ -283,13 +322,13 @@ export const command = onCall(async (req) => {
     } else if (action === "approve") {
       need("sales.approve");
       const sr = ref("sales", identifier(p.id)),
-        ss = await tx.get(sr);
+        ss = await meteredGet(tx, sr);
       if (!ss.exists) fail("Venda não encontrada.");
       const sale = ss.data();
       if (sale.status !== "pending")
         fail("Venda já processada.", "failed-precondition");
       const pr = ref("products", sale.productId),
-        ps = await tx.get(pr);
+        ps = await meteredGet(tx, pr);
       if (!ps.exists || ps.data().stock < sale.quantity)
         fail("Estoque insuficiente.", "failed-precondition");
       set(
@@ -371,10 +410,25 @@ export const command = onCall(async (req) => {
     } else if (action === "settle") {
       need("finance.manage");
       const er = ref("entries", identifier(p.id)),
-        es = await tx.get(er);
+        es = await meteredGet(tx, er);
       if (!es.exists) fail("Lançamento não encontrado.");
       if (es.data().status === "paid") return { alreadyPaid: true };
       set(er, { status: "paid", paidAt: stamp(), paidBy: uid }, true);
+    } else if (action === "websiteSettings") {
+      need("website.manage");
+      let site;
+      try {
+        site = validateStorefront(p);
+      } catch (e) {
+        fail(e.message);
+      }
+      const path = publicPath(tid, settings),
+        route = db.doc(`publicStoreRoutes/${routeKey(path)}`);
+      const existing = await meteredGet(tx, route);
+      if (existing.exists && existing.data().tenantId !== tid)
+        fail("Endereço já utilizado.");
+      set(tenant, { publicSite: site }, true);
+      set(route, { tenantId: tid });
     } else if (action === "settings") {
       if (member.role !== "owner")
         fail(
@@ -383,16 +437,39 @@ export const command = onCall(async (req) => {
         );
       const currency = one(p.currency, ["BRL", "USD", "EUR"]);
       if (currency !== settings.currency) {
-        const q = await tx.get(tenant.collection("entries").limit(1));
-        const products = await tx.get(tenant.collection("products").limit(1));
+        const q = await meteredGet(tx, tenant.collection("entries").limit(1));
+        const products = await meteredGet(
+          tx,
+          tenant.collection("products").limit(1),
+        );
         if (!q.empty || !products.empty)
           fail(
             "Moeda bloqueada após o primeiro produto ou lançamento financeiro.",
           );
       }
+      const current = storeAccess(tid, settings),
+        next = {
+          ...settings,
+          accountSlug: slug(p.accountSlug || current.accountSlug),
+          storeSlug: slug(p.storeSlug || current.storeSlug),
+        };
+      const path = publicPath(tid, next),
+        route = db.doc(`publicStoreRoutes/${routeKey(path)}`);
+      const existing = await meteredGet(tx, route);
+      if (existing.exists && existing.data().tenantId !== tid)
+        fail("Endereço público já utilizado.");
+      set(route, { tenantId: tid });
+      if (publicPath(tid, settings) !== path) {
+        tx.delete(
+          db.doc(`publicStoreRoutes/${routeKey(publicPath(tid, settings))}`),
+        );
+        writes++;
+      }
       set(
         tenant,
         {
+          accountSlug: next.accountSlug,
+          storeSlug: next.storeSlug,
           name: text(p.name),
           sector: one(p.sector, ["distributor", "snack", "other"]),
           currency,
@@ -413,9 +490,23 @@ export const command = onCall(async (req) => {
       },
       { merge: true },
     );
+    meter.firestoreWrites += writes + 1;
     return { ok: true };
   });
-});
+}
+export const command = onCall((req) => observed(db, handleCommand, req));
+export const workspace = onCall((req) =>
+  observed(db, (req, meter) => workspaceSnapshot(db, req, meter), req),
+);
+export const publicStore = onCall(instagramOptions, (req) =>
+  observed(
+    db,
+    (req, meter) =>
+      readPublicStore(db, req.data?.path, publicInstagramService(), meter),
+    req,
+  ),
+);
+export const tenantUsage = onCall((req) => usageReport(db, req));
 /** Visão global privada: exige claim definida pelo operador com Admin SDK. */
 export const platformUsage = onCall(async (req) => {
   uidOf(req);
@@ -427,6 +518,13 @@ export const platformUsage = onCall(async (req) => {
       id: t.id,
       name: t.data().name,
       plan: t.data().plan,
+      usageMonth:
+        (
+          await t.ref
+            .collection("usageMonths")
+            .doc(new Date().toISOString().slice(0, 7))
+            .get()
+        ).data() || {},
       ...(await t.ref.collection("metrics").doc("usage").get()).data(),
     })),
   );

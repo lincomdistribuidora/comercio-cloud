@@ -1,0 +1,185 @@
+import { publicMenus } from "./menus.js";
+/** Dados públicos são separados dos dados operacionais e projetados por lista permitida. */
+export const STORE_FONTS = {
+  system:
+    'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+  classic: 'Georgia, "Times New Roman", serif',
+  friendly: '"Trebuchet MS", Arial, sans-serif',
+  clean: "Arial, Helvetica, sans-serif",
+};
+export const STORE_PALETTES = [
+  { name: "Floresta", background: "#102b25", accent: "#6ee7b7" },
+  { name: "Oceano", background: "#eff6ff", accent: "#1d4ed8" },
+  { name: "Ameixa", background: "#46264f", accent: "#f0abfc" },
+  { name: "Areia", background: "#fff7ed", accent: "#9a3412" },
+];
+const text = (v, max) =>
+  String(v || "")
+    .trim()
+    .slice(0, max);
+export function publicUrl(value, hosts) {
+  if (!value) return "";
+  let u;
+  try {
+    u = new URL(value);
+  } catch {
+    throw Error("Informe um endereço completo com https://.");
+  }
+  if (
+    u.protocol !== "https:" ||
+    u.username ||
+    u.password ||
+    u.port ||
+    u.hostname === "localhost" ||
+    !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.hostname)
+  )
+    throw Error("Use um endereço público HTTPS válido.");
+  if (
+    hosts &&
+    !hosts.some((h) => u.hostname === h || u.hostname === `www.${h}`)
+  )
+    throw Error("O endereço não corresponde à rede social selecionada.");
+  return u.href;
+}
+export function internationalPhone(value) {
+  if (!value) return "";
+  const digits = String(value).replace(/[\s()+.-]/g, "");
+  if (!/^[1-9]\d{9,14}$/.test(digits))
+    throw Error(
+      "Informe telefone com código do país e DDD, por exemplo +55 27 99999-9999.",
+    );
+  return digits;
+}
+export function validateStorefront(input = {}) {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    throw Error("Configuração do site inválida.");
+  if ((input.posts?.length || 0) > 20 || (input.socials?.length || 0) > 10)
+    throw Error("Use até 20 publicações e 10 redes/links.");
+  const socials = (input.socials || []).map((s) => {
+    const kind = ["instagram", "facebook", "whatsapp", "other"].includes(s.kind)
+      ? s.kind
+      : "other";
+    const hosts = {
+      instagram: ["instagram.com"],
+      facebook: ["facebook.com", "fb.com"],
+      whatsapp: ["wa.me", "api.whatsapp.com", "whatsapp.com"],
+    };
+    const url = publicUrl(s.url, hosts[kind]);
+    if (!url) throw Error("Preencha o endereço da rede social.");
+    return {
+      kind,
+      label: text(s.label, 60) || kind,
+      url,
+      enabled: s.enabled === true,
+    };
+  });
+  const posts = (input.posts || []).map((p) => {
+    const url = publicUrl(p.url);
+    if (!url || !text(p.title, 120))
+      throw Error("Publicação precisa de título e link HTTPS.");
+    const social = socials.find((s) => s.url === publicUrl(p.socialUrl));
+    if (!social)
+      throw Error("Associe a publicação a uma rede ou link cadastrado.");
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(p.date || "") ||
+      !Number.isFinite(Date.parse(p.date))
+    )
+      throw Error("Informe a data da publicação.");
+    return {
+      title: text(p.title, 120),
+      summary: text(p.summary, 600),
+      url,
+      image: publicUrl(p.image),
+      date: p.date,
+      socialUrl: social.url,
+      enabled: p.enabled === true,
+    };
+  });
+  return {
+    enabled: input.enabled === true,
+    headline: text(input.headline, 140),
+    description: text(input.description, 1600),
+    address: text(input.address, 300),
+    mapsUrl: publicUrl(input.mapsUrl, [
+      "google.com",
+      "google.com.br",
+      "maps.google.com",
+      "maps.google.com.br",
+      "maps.app.goo.gl",
+      "goo.gl",
+    ]),
+    phone: internationalPhone(input.phone),
+    whatsapp: internationalPhone(input.whatsapp),
+    message: text(input.message, 500),
+    socials,
+    posts,
+  };
+}
+export function storefrontPaths(tenant) {
+  const base = `/${tenant.accountSlug}/${tenant.storeSlug}/`;
+  return { home: base + "home", login: base + "login" };
+}
+export function publicStoreProjection(
+  tenant,
+  settings,
+  data = { products: [], menus: [] },
+) {
+  if (!tenant || tenant.archived || settings?.publicSite?.enabled !== true)
+    return null;
+  const site = validateStorefront(settings.publicSite);
+  const paths = storefrontPaths(tenant);
+  return {
+    tenantId: tenant.id,
+    name: settings.name || tenant.name,
+    paths,
+    appearance: {
+      backgroundColor: settings.backgroundColor || "",
+      accentColor: settings.accentColor || "",
+      fontFamily: settings.fontFamily || "system",
+    },
+    logoId: settings.logoId || "",
+    menus: publicMenus(data),
+    currency: settings.currency || "BRL",
+    site: {
+      ...site,
+      socials: site.socials.filter((s) => s.enabled),
+      posts: site.posts
+        .filter(
+          (p) =>
+            p.enabled &&
+            site.socials.some((s) => s.enabled && s.url === p.socialUrl),
+        )
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    },
+  };
+}
+export function storefrontRoute(location) {
+  const pathname = location.pathname?.replace(/^\/|\/$/g, "");
+  const hash = location.hash?.replace(/^#\/?/, "");
+  const pattern = /^[a-z0-9-]+\/[a-z0-9-]+\/home$/;
+  return pattern.test(pathname || "")
+    ? "/" + pathname
+    : pattern.test(hash || "")
+      ? "/" + hash
+      : null;
+}
+export function storefrontLinks(site) {
+  return {
+    phone: site.phone ? "tel:+" + site.phone : "",
+    whatsapp: site.whatsapp
+      ? "https://wa.me/" +
+        site.whatsapp +
+        "?text=" +
+        encodeURIComponent(
+          site.message || "Olá! Gostaria de saber mais sobre a loja.",
+        )
+      : "",
+    maps:
+      site.mapsUrl ||
+      (site.address
+        ? "https://www.google.com/maps/search/?api=1&query=" +
+          encodeURIComponent(site.address)
+        : ""),
+    geo: site.address ? "geo:0,0?q=" + encodeURIComponent(site.address) : "",
+  };
+}

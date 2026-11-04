@@ -9,7 +9,7 @@ export function InstagramConnection({ tenantId }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
-  const available = sharedLocal && !isFirebase;
+  const available = isFirebase || sharedLocal;
   const dirty = useRef(false);
   async function refresh() {
     if (available) setStatus(await repository.instagramStatus(tenantId));
@@ -39,10 +39,18 @@ export function InstagramConnection({ tenantId }) {
     setError("");
     setNotice("");
     try {
-      await repository[method](tenantId, ...args);
+      const result = await repository[method](tenantId, ...args);
       dirty.current = false;
       await refresh();
-      setNotice("Conexão atualizada.");
+      setNotice(
+        method === "instagramStatus"
+          ? result.configured
+            ? "Estado da conexão consultado."
+            : "A configuração Meta ainda está pendente."
+          : result?.cached
+            ? "Conteúdo em cache. Novas consultas são liberadas após cinco minutos."
+            : "Alteração concluída.",
+      );
     } catch (e) {
       setError(e.message);
     } finally {
@@ -88,9 +96,12 @@ export function InstagramConnection({ tenantId }) {
   return (
     <Card title="Conectar Instagram da loja">
       <p className="mb-4 text-sm">
-        Autorize sua conta profissional na Meta e escolha a Página do Facebook
-        vinculada. Cada loja tem sua própria conexão. Sua senha é informada
-        somente na Meta.
+        Autorize sua conta profissional na Meta e escolha a conta desta loja.
+        Cada loja tem sua própria conexão. Sua senha é informada somente na
+        Meta.
+        {isFirebase
+          ? " Selecione o portfólio empresarial que possui a conta."
+          : " No modo local, selecione a Página vinculada."}
       </p>
       {!available ? (
         <p>
@@ -142,7 +153,7 @@ export function InstagramConnection({ tenantId }) {
                 Qual conta deve ser usada nesta loja?
               </p>
               <p className="text-sm">
-                Até 100 Páginas autorizadas são consultadas. Se faltar uma,
+                Até 100 contas autorizadas são consultadas. Se faltar uma,
                 confira os acessos concedidos na Meta.
               </p>
               {status.candidates.map((p) => (
@@ -174,7 +185,7 @@ export function InstagramConnection({ tenantId }) {
                 {status.username ? "@" + status.username : status.pageName}
               </p>
               <p className="text-sm">
-                Página: {status.pageName}.{" "}
+                {status.pageName ? "Página: " + status.pageName + ". " : ""}
                 {status.syncedAt
                   ? "Última consulta: " +
                     new Date(status.syncedAt).toLocaleString("pt-BR")
