@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { usePanelBack } from "../application/usePanelBack";
 import { prepareCompanyImport } from "../domain/legacyImport";
+import { isFirebase } from "../infrastructure/firebase";
 import { Card, Field, Button, Table, Cell } from "./ui";
 /** Importa o retrato de uma única empresa antiga para a unidade explicitamente selecionada. */
 export function ImportCompany({
@@ -55,6 +56,12 @@ export function ImportCompany({
         {t("migration.destination")}: <b>{tenantName}</b>
       </p>
       <p className="mb-5 text-sm">{f("hint")}</p>
+      {isFirebase && <p className="mb-5 text-sm">
+        Migração para o Firebase: use um estabelecimento vazio e confira a prévia.
+        O arquivo será importado em lotes. Se houver interrupção, selecione exatamente o mesmo JSON para retomar.
+        Durante a importação, alterações comerciais ficam bloqueadas.
+        Este processo importa produtos, clientes, estoque, saldos e vendas históricas; não transfere contas de acesso nem arquivos.
+      </p>}
       {done ? (
         <p role="status" className="my-5 text-brand">
           {f("done")}
@@ -63,6 +70,7 @@ export function ImportCompany({
         <>
           <Field
             label={t("migration.file")}
+            disabled={busy}
             type="file"
             accept=".json,application/json"
             onChange={select}
@@ -124,6 +132,7 @@ export function ImportCompany({
                   className="h-4 w-4 shrink-0"
                   type="checkbox"
                   checked={confirmed}
+                  disabled={busy}
                   onChange={(e) => setConfirmed(e.target.checked)}
                 />
                 {f("confirm")}
@@ -133,7 +142,7 @@ export function ImportCompany({
                   busy ||
                   !confirmed ||
                   !!preview.errors.length ||
-                  !preview.ready
+                  (!preview.ready && !isFirebase)
                 }
                 onClick={async () => {
                   if (await run("importCompany", { input })) {
@@ -143,6 +152,7 @@ export function ImportCompany({
               >
                 {t("migration.apply")}
               </Button>
+              {busy && <p role="status">Importando. Aguarde a conclusão; em caso de falha, retome com o mesmo arquivo.</p>}
             </div>
           )}
         </>

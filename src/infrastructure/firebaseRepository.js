@@ -109,6 +109,16 @@ export const firebaseRepository = {
   },
   /** Todas as escritas passam pelo backend, que valida usuário, empresa e capacidade. */
   async command(tenantId, action, payload) {
+    if (action === "importCompany") {
+      const apply = httpsCallable(firebase.functions, "command", { timeout: 120000 });
+      let previous = -1;
+      while (true) {
+        const { data } = await apply({ tenantId, action, payload });
+        if (data.completed) return data;
+        if (data.processed <= previous) throw Error("Importação interrompida. Retome o mesmo arquivo JSON.");
+        previous = data.processed;
+      }
+    }
     if (
       [
         "menuSave",
@@ -125,7 +135,6 @@ export const firebaseRepository = {
         "generateProductImage",
         "supplierOffer",
         "importLegacy",
-        "importCompany",
         "restoreBackup",
         "deleteItem",
         "unarchiveItem",

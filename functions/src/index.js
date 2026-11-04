@@ -4,6 +4,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { observed, usageReport } from "./usage.js";
+import { importCompany } from "./legacyMigration.js";
 import {
   workspaceSnapshot,
   readPublicStore,
@@ -182,6 +183,7 @@ async function handleCommand(req, meter) {
   }
   const tid = identifier(req.data.tenantId),
     tenant = db.doc(`tenants/${tid}`);
+  if (action === "importCompany") return importCompany(db, req, meter);
   // E-mail resolve identidade pelo Admin SDK; não cria senha nem expõe credenciais.
   let employeeUid;
   if (action === "employee") {
@@ -203,6 +205,8 @@ async function handleCommand(req, meter) {
       member = ms.data();
     if (!settings || settings.archived || !member || member.active !== true)
       fail("Sem acesso ao estabelecimento.", "permission-denied");
+    if (settings.legacyMigration?.status === "running")
+      fail("Migração em andamento. Retome o mesmo JSON em Backup e restauração antes de alterar dados.", "failed-precondition");
     meter.authorized = true;
     meter.tenantId = tid;
     meter.uid = uid;

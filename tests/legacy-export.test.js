@@ -14,15 +14,15 @@ const env = {
   VITE_LEGACY_FIREBASE_PROJECT_ID: "distribuidora-play-boy",
   VITE_LEGACY_FIREBASE_API_KEY: "web-config-test",
 };
-test("exportador só habilita em dev local e adaptador demo; bloqueia projeto novo", () => {
+test("exportador habilita em dev local, com sessão separada; bloqueia origem nova", () => {
   assert.equal(legacyExportEnabled(env, "localhost"), true);
   for (const [config, host] of [
     [{ ...env, DEV: false }, "localhost"],
     [{ ...env, VITE_ENABLE_LEGACY_EXPORT: "false" }, "localhost"],
-    [{ ...env, VITE_DATA_ADAPTER: "firebase" }, "localhost"],
     [env, "orbita.example.com"],
   ])
     assert.equal(legacyExportEnabled(config, host), false);
+  assert.equal(legacyExportEnabled({ ...env, VITE_DATA_ADAPTER: "firebase" }, "localhost"), true);
   assert.equal(
     legacyExportConfig(env, "localhost").projectId,
     "distribuidora-play-boy",

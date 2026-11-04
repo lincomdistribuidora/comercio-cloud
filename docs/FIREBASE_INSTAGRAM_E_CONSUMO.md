@@ -13,7 +13,7 @@ Branch: `feat/instagram-firebase-functions`, baseada em `feat/acesso-local-admin
 - Site público usa uma projeção por lista permitida, sem documentos operacionais. Endereços personalizados são únicos e registrados transacionalmente. Publicar/despublicar controla a disponibilidade.
 - Consumo instrumentado mensal por empresa e UID, com acessos públicos separados, no menu **Consumo**. Operador da plataforma pode escolher outra empresa.
 
-**Não é uma migração completa dos módulos locais.** Vendas novas/aprovação, mesas, importação, backups, arquivos/logos e outros comandos que já estavam bloqueados no adaptador Firebase continuam com seus avisos de indisponibilidade. Esta entrega cobre o Instagram, configurações/site público, o snapshot dos cadastros Firebase existentes e medição. Cardápios locais, imagens locais e dados da demonstração não são copiados automaticamente. No Firebase o site público desta etapa não publica cardápios ou logos locais. Use empresas de teste e preserve a base local até a migração dos demais módulos.
+**Não é uma migração completa dos módulos locais.** A importação específica do JSON do legado para um estabelecimento vazio está disponível (seção abaixo). Vendas novas/aprovação, mesas, backups, arquivos/logos e outros comandos que já estavam bloqueados no adaptador Firebase continuam com seus avisos de indisponibilidade. Esta entrega cobre o Instagram, configurações/site público, o snapshot dos cadastros Firebase existentes e medição. Cardápios locais, imagens locais e dados da demonstração não são copiados automaticamente. No Firebase o site público desta etapa não publica cardápios ou logos locais. Use empresas de teste e preserve a base local até a migração dos demais módulos.
 
 A autenticação Firebase continua sendo do Órbita; a autorização Meta só conecta uma conta social à loja. Não usar projetos ou credenciais corporativos da Macro Ambiental.
 
@@ -205,3 +205,29 @@ Ao atualizar a branch, executar `npm --prefix functions ci` para instalar exatam
 - https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication/
 
 As páginas Meta responderam com limitação de acesso durante a preparação. O fluxo implementa configuração SUAT e ativos atribuídos; a homologação com a configuração real do seu app ainda é necessária.
+
+
+## Migração do sistema antigo para o Firestore novo
+
+O exportador continua exclusivo do Vite em localhost e agora também funciona com o adaptador Firebase. Usa uma aplicação Firebase nomeada e autenticação antiga em memória, separada da sessão do Órbita. O cliente antigo contém apenas operações de leitura; não modifica regras nem documentos da origem.
+
+No `.env.local` da raiz, mantenha `VITE_DATA_ADAPTER=firebase` e as variáveis `VITE_LEGACY_FIREBASE_*` do projeto antigo. Habilite temporariamente:
+
+```dotenv
+VITE_ENABLE_LEGACY_EXPORT=true
+VITE_SHOW_LEGACY_EXPORT_MENU=true
+```
+
+Reinicie o Vite. No estabelecimento novo, entre como proprietário → **Exportar sistema antigo** → autentique com a conta antiga → leia as três coleções → baixe o JSON. O arquivo contém dados pessoais/comerciais: preserve uma cópia fora do Git (`exports/` já é ignorado). Leituras do projeto antigo são cobradas nele e não entram na medição do projeto novo. Para um retrato consistente, não registre operações no sistema antigo durante a exportação; depois de migrar para valer, não mantenha vendas simultâneas nos dois sistemas.
+
+Em **Backup e restauração → Restaurar**, selecione o JSON `orbita-legacy-v1`. Confira a prévia, a loja de destino, os avisos e confirme. O destino deve usar BRL e estar sem produtos/clientes/vendas/movimentos/lançamentos; configurações e conexão Instagram podem existir. Só o proprietário ativo pode importar. Não use as importações individuais de produto/cliente nesta etapa Firebase.
+
+O servidor valida novamente o arquivo completo. Importa produtos e estoque atual, clientes e saldo atual em centavos, vendas como histórico sem repetir efeitos em caixa, estoque ou dívida. Preserva IDs de origem/aliases e liga itens/clientes quando o vínculo é único. Não transfere usuários, senhas, fotos, cardápios, anexos ou coleções além de produtos/clientes/vendas. Esses recursos não existem no arquivo exportado.
+
+Até 20.000 registros por coleção, 8 MB de JSON compacto, 200 KB por documento convertido; cada transação confirma até 100 documentos e aproximadamente 500 KB junto com o cursor. Registros grandes/profundos são recusados antes do início. Há uma migração de arquivo único por estabelecimento: reenvio do mesmo arquivo é idempotente; arquivos diferentes são recusados após o início, inclusive após conclusão.
+
+Se cair a conexão, **retome com o mesmo arquivo**, em Backup e restauração. Lotes já confirmados ficam persistidos; comandos comerciais ficam bloqueados enquanto a migração não terminar. Não há rollback/cancelamento automático nem migração incremental nesta versão. A loja deve permanecer em teste até conferir o resultado completo. O resumo no documento do estabelecimento e na tela mostra contagens por coleção e documentos processados; documentos incluem `migrationHash` para rastreabilidade.
+
+A leitura do painel continua limitada a 100 registros recentes por coleção, embora todos os registros aceitos sejam importados. Saldos iniciais dos clientes retornados são incluídos mesmo fora dessa janela. Não use os relatórios limitados do painel como reconciliação contábil de toda a base. As operações comerciais ainda bloqueadas no adaptador Firebase permanecem bloqueadas: esta etapa permite conferir dados e testar Instagram, não substitui integralmente o sistema em produção.
+
+Após concluir, desabilite as duas flags do exportador. Nunca publique o JSON exportado nem credenciais administrativas em variáveis VITE.

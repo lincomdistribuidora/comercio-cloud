@@ -50,7 +50,7 @@ export async function workspaceSnapshot(db, req, meter) {
   )
     names.push("employees");
   if (member.role === "owner" || member.permissions?.includes("finance.manage"))
-    names.push("entries");
+    names.push("entries", "customerLedger");
   const rows = await Promise.all(
     names.map(async (name) => {
       const q = await tenant
@@ -67,10 +67,22 @@ export async function workspaceSnapshot(db, req, meter) {
       ? await tenant.collection("metrics").doc("usage").get()
       : null;
   if (usage) meter.firestoreReads++;
+  const result = Object.fromEntries(rows);
+  // O retrato geral limita cada coleção a 100. Inclui os saldos iniciais dos
+  // clientes retornados, mesmo que seus lançamentos não estejam nessa janela.
+  if (result.customerLedger) {
+    const present = new Set(result.customerLedger.map((r) => r.id));
+    for (const customer of result.customers) {
+      if (!customer.legacyOpeningLedgerId || present.has(customer.legacyOpeningLedgerId)) continue;
+      const ledger = await tenant.collection("customerLedger").doc(customer.legacyOpeningLedgerId).get();
+      meter.firestoreReads++;
+      if (ledger.exists) result.customerLedger.push({ ...ledger.data(), id: ledger.id });
+    }
+  }
   return {
     employees: [],
     entries: [],
-    ...Object.fromEntries(rows),
+    ...result,
     settings,
     subscription: { storeAccess: storeAccess(tid, settings) },
     usage: usage?.data() || { commands: 0, writes: 0 },
