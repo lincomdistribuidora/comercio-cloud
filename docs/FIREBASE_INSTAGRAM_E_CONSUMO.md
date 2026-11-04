@@ -188,6 +188,14 @@ firebase emulators:exec --only firestore --project demo-orbita "node --test test
 
 O projeto `demo-orbita` é deliberadamente fictício. Esse teste exercita onboarding, comandos, publicação, caminho único, snapshot, métricas, isolamento e negação de leitura/escrita de dados privados pelo SDK do navegador. Os testes unitários adicionais cobrem fluxo Unified Login, cifra, reinicialização, cookie/replay/expiração, opt-in, revogação e concorrência de desconexão. Não foi usado token Meta real nem feito deploy nesta entrega.
 
+## Dependências das Functions
+
+SDKs fixados em `firebase-admin@14.5.0` e `firebase-functions@7.4.0`, compatíveis com o runtime Node 22 do projeto. O lockfile elimina o `uuid` vulnerável apontado pelo advisory GHSA-w5hq-g745-h8pq.
+
+Há overrides limitados a `rimraf@6.1.4` nas dependências de `google-gax` e `gaxios`: versões transitivas ainda solicitam rimraf 5 e trazem glob/minimatch vulneráveis. Não se sobrescreve uuid entre versões incompatíveis. `rimraf@6.1.4` suporta Node 22; o uso da aplicação passa pelo Admin SDK, sem chamar rotinas de remoção de arquivos desses pacotes. Rever/remover os overrides quando as dependências upstream abandonarem a cadeia antiga.
+
+Ao atualizar a branch, executar `npm --prefix functions ci` para instalar exatamente o lockfile e `npm --prefix functions audit` para conferir avisos. Não é necessário `npm audit fix --force`. Testes unitários e integração no emulador são repetidos com os SDKs novos, sem implantar recursos reais.
+
 ## Referências
 
 - https://firebase.google.com/docs/functions/http-events
