@@ -32,7 +32,6 @@ function service() {
       version: version.value(),
       redirectUri: redirect.value(),
       appUrl: appUrl.value(),
-      emulator: process.env.FUNCTIONS_EMULATOR === "true",
     },
     verifyUser: async (uid) => {
       const u = await getAuth().getUser(uid);

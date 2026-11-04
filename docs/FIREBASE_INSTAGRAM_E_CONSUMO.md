@@ -85,7 +85,7 @@ META_REDIRECT_URI=https://southamerica-east1-ID_PROJETO.cloudfunctions.net/insta
 ORBITA_APP_URL=https://SEU_SITE.onrender.com/
 ```
 
-A versão deve ser `vN.0` suportada pelo app; não usar o texto do exemplo literalmente. `META_REDIRECT_URI` tem de corresponder ao endereço HTTPS publicado de `instagramOAuth`, seguido de `/callback`. `ORBITA_APP_URL` é a origem HTTPS do frontend, sem query/hash. Para emulação apenas, permite origem HTTP localhost. As variáveis `META_*` na `.env.local` da raiz são exclusivas do antigo servidor local e não configuram Functions.
+A versão deve ser `vN.0` suportada pelo app; não usar o texto do exemplo literalmente. `META_REDIRECT_URI` tem de corresponder ao endereço HTTPS publicado de `instagramOAuth`, seguido de `/callback`. `ORBITA_APP_URL` é a origem HTTPS do frontend, sem query/hash. Para desenvolvimento, permite origem HTTP localhost mesmo com backend publicado; o retorno Meta continua HTTPS. As variáveis `META_*` na `.env.local` da raiz são exclusivas do antigo servidor local e não configuram Functions.
 
 Criar os segredos em prompts privados:
 
@@ -126,7 +126,7 @@ Criar um **Static Site** do repositório na branch desta entrega:
 
 `render.yaml` fornece o modelo Blueprint equivalente, sem segredos. Não foi criado nenhum serviço no Render automaticamente. Depois de mudar uma variável `VITE_*`, refaça o build/deploy.
 
-Para testar o frontend local com o backend publicado: `npm run dev`, mantendo `VITE_USE_EMULATORS=false`. O retorno OAuth é sempre o HTTPS da Function; ao concluir, volte à aba original do Órbita e clique em **Verificar conexão**.
+Para testar o frontend local com o backend publicado: `npm run dev`, mantendo `VITE_USE_EMULATORS=false` e definindo `ORBITA_APP_URL=http://localhost:5173/` nos parâmetros das Functions. O retorno OAuth é sempre o HTTPS da Function; ao concluir, volte à aba original do Órbita e clique em **Verificar conexão**.
 
 ## 5. Configurar e validar Meta
 

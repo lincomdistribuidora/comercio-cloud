@@ -378,3 +378,11 @@ test("relatório é restrito ao dono ou plataforma; payload não escolhe usuári
   assert.equal(m.uid, "seller");
   assert.equal(m.firestoreReads, 7);
 });
+
+// Frontend local não altera a exigência de HTTPS no callback da Meta.
+test("backend publicado permite frontend localhost sem liberar callback HTTP", () => {
+  assert.equal(unifiedConfig({...config,appUrl:"http://localhost:5173/"}).ready,true);
+  assert.equal(unifiedConfig({...config,appUrl:"http://127.0.0.1:5173/"}).ready,true);
+  assert.equal(unifiedConfig({...config,appUrl:"http://orbita.example/"}).ready,false);
+  assert.equal(unifiedConfig({...config,appUrl:"http://localhost:5173/",redirectUri:"http://localhost:5001/instagramOAuth/callback"}).ready,false);
+});

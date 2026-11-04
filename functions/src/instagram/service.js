@@ -81,8 +81,7 @@ export function unifiedConfig(input) {
       !app.hash &&
       app.pathname === "/" &&
       (app.protocol === "https:" ||
-        (c.emulator === true &&
-          app.protocol === "http:" &&
+        (app.protocol === "http:" &&
           ["localhost", "127.0.0.1"].includes(app.hostname)));
   } catch {}
   c.ready = !!(
