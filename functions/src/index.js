@@ -1,3 +1,4 @@
+export { commercialPlans } from "./planCatalog.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";

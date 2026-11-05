@@ -25,6 +25,7 @@ export function Platform({ user, run, busy }) {
   if (!user.platformAdmin) return <Card>{t("denied")}</Card>;
   return (
     <div className="space-y-6">
+      <a href="/planos" className="block text-brand">Configurar planos e valores</a>
       <Card title={t("platform.title")}>
         <p className="mb-4 text-sm text-slate-500 dark:text-slate-300">
           {t("platform.hint")}

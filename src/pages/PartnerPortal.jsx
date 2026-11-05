@@ -8,6 +8,7 @@ import { Button, Card } from "../components/ui";
 export function PartnerPortal() {
   const [user, setUser] = useState(undefined);
   const [code, setCode] = useState("");
+  const [notice,setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => repository.observe(setUser), []);
@@ -15,10 +16,12 @@ export function PartnerPortal() {
   async function enroll(update = false) {
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       const response = await httpsCallable(firebase.functions, "partnerEnrollment")(update ? {contact} : {});
       setContact(response.data.contact || {name:"",phone:""});
       setCode(response.data.code);
+      if (update) setNotice("Contato público salvo. Seu link já apresenta essas informações.");
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -39,9 +42,11 @@ export function PartnerPortal() {
         <p>Quem abrir seu link verá esses dados.</p>
         <Button disabled={busy}>Salvar contato público</Button>
       </form>}
+      {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
     </Card>
-    <a href="/">Abrir Órbita</a>
+    <a href="/#/app">Continuar para cadastrar ou acessar minha loja</a>
+    <a className="block" href="/planos">Consultar planos</a>
     <button className="ml-5" onClick={async () => {setCode("");setError("");await repository.logout();}}>Sair</button>
   </main>;
 }
