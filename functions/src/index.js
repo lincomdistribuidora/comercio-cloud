@@ -134,12 +134,33 @@ export const partnerEnrollment = onCall(async (req) => {
   const ref = db.collection("partners").doc(uid);
   return db.runTransaction(async tx => {
     const existing = await tx.get(ref);
-    if (existing.exists) return {code: existing.get("code")};
+    if (existing.exists) {
+      const code = existing.get("code");
+      const contact = existing.get("contact") || {name:"", phone:""};
+      if (req.data?.contact === undefined) return {code, contact};
+      const {name, phone} = req.data.contact || {};
+      if (typeof name !== "string" || !name.trim() || name.length > 80 ||
+          typeof phone !== "string" || (phone && !/^\+?[0-9]{10,15}$/.test(phone)))
+        fail("Informe um nome e um telefone válido com DDD, ou deixe o telefone vazio.");
+      const updated = {name:name.trim(), phone};
+      tx.update(ref, {contact:updated});
+      tx.update(db.collection("partnerInvites").doc(code), {contact:updated});
+      return {code, contact:updated};
+    }
     const invite = db.collection("partnerInvites").doc();
     tx.create(ref, {code: invite.id, createdAt: FieldValue.serverTimestamp()});
     tx.create(invite, {uid});
     return {code: invite.id};
   });
+});
+
+export const referralPreview = onCall(async req => {
+  const code = req.data?.code;
+  if (typeof code !== "string" || !/^[a-zA-Z0-9]{20}$/.test(code)) fail("Código de indicação incompleto.");
+  const invite = await db.collection("partnerInvites").doc(code).get();
+  if (!invite.exists) fail("Convite não encontrado. Peça o link completo ao parceiro.", "not-found");
+  return {name: invite.get("contact")?.name || "", phone: invite.get("contact")?.phone || "",
+    own: !!req.auth && invite.get("uid") === req.auth.uid};
 });
 
 /** Comando de aplicação: valida escopo, permissão e efetiva todas as escritas atomicamente. */
@@ -166,7 +187,8 @@ async function handleCommand(req, meter) {
       if (p.referral && count === 0) {
         if (!/^[a-zA-Z0-9]{20}$/.test(p.referral)) fail("Indicação inválida.");
         const invite = await meteredGet(tx, db.collection("partnerInvites").doc(p.referral));
-        if (!invite.exists || invite.get("uid") === uid) fail("Indicação inválida.");
+        if (!invite.exists) fail("Convite não encontrado. Peça o link completo ao parceiro.");
+        if (invite.get("uid") === uid) fail("Este link é seu. Saia e entre com a conta da loja indicada.");
         tx.create(db.collection("partnerReferrals").doc(tenant.id), {
           partnerUid: invite.get("uid"), tenantId: tenant.id, status: "pending",
           createdAt: FieldValue.serverTimestamp(),

@@ -1,3 +1,4 @@
+import { ReferralNotice } from "./components/ReferralNotice";
 import { Menus } from "./pages/Menus";
 import { Storefront } from "./pages/Storefront";
 import { WebsiteSettings } from "./pages/WebsiteSettings";
@@ -118,7 +119,8 @@ export default function App() {
             {w.error}
           </p>
         )}
-        <Card title={t("onboard.title")}>
+        <ReferralNotice uid={w.user.uid}/>
+          <Card title={t("onboard.title")}>
           <form onSubmit={onboard} className="space-y-5">
             <p className="text-sm text-slate-500 dark:text-slate-300">
               {t("onboard.description")}

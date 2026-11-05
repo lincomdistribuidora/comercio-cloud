@@ -11,11 +11,13 @@ export function PartnerPortal() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => repository.observe(setUser), []);
-  async function enroll() {
+  const [contact, setContact] = useState({name:"", phone:""});
+  async function enroll(update = false) {
     setBusy(true);
     setError("");
     try {
-      const response = await httpsCallable(firebase.functions, "partnerEnrollment")();
+      const response = await httpsCallable(firebase.functions, "partnerEnrollment")(update ? {contact} : {});
+      setContact(response.data.contact || {name:"",phone:""});
       setCode(response.data.code);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
@@ -30,7 +32,13 @@ export function PartnerPortal() {
     <Card title={user.email}>
       {code ? <label className="block">Seu link de indicação
         <input className="mt-2 w-full rounded border p-2" readOnly value={link.href} onFocus={e => e.target.select()}/>
-      </label> : <Button disabled={busy} onClick={enroll}>Obter meu link de indicação</Button>}
+      </label> : <Button disabled={busy} onClick={() => enroll()}>Obter meu link de indicação</Button>}
+      {code && <form className="mt-5 grid gap-3" onSubmit={e => {e.preventDefault(); enroll(true);}}>
+        <label>Nome público do parceiro<input className="block w-full" required maxLength={80} value={contact.name} onChange={e => setContact({...contact,name:e.target.value})}/></label>
+        <label>Telefone público com DDD (opcional)<input className="block w-full" type="tel" placeholder="27999999999" value={contact.phone} onChange={e => setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label>
+        <p>Quem abrir seu link verá esses dados.</p>
+        <Button disabled={busy}>Salvar contato público</Button>
+      </form>}
       {error && <p role="alert">{error}</p>}
     </Card>
     <a href="/">Abrir Órbita</a>

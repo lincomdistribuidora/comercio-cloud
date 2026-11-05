@@ -1,3 +1,4 @@
+import { ReferralNotice } from "../components/ReferralNotice";
 import DemoAccess from "./DemoAccess";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -49,6 +50,7 @@ export default function Auth({ initialRegister = false, partner = false }) {
           <h2 className="text-3xl font-semibold">
             {partner ? (register ? "Criar conta de parceiro" : "Entrar como parceiro") : t(register ? "auth.register" : "auth.login")}
           </h2>
+          <ReferralNotice />
           <Field
             label={t("email")}
             name="email"
