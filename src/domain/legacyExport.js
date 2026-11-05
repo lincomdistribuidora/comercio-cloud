@@ -1,9 +1,8 @@
-/** Exportação temporária nunca é habilitada em build de produção ou no adaptador Firebase novo. */
+/** Exportação temporária só em desenvolvimento local; usa sessão de origem separada. */
 export function legacyExportEnabled(env, hostname) {
   return (
     env?.DEV === true &&
     env.VITE_ENABLE_LEGACY_EXPORT === "true" &&
-    env.VITE_DATA_ADAPTER !== "firebase" &&
     ["localhost", "127.0.0.1", "[::1]", "::1"].includes(hostname)
   );
 }
@@ -18,7 +17,7 @@ export function legacyExportMenuVisible(env, hostname) {
 export function legacyExportConfig(env, hostname) {
   if (!legacyExportEnabled(env, hostname))
     throw Error(
-      "Exportação temporária disponível apenas no Vite local, em modo demo, com a opção habilitada.",
+      "Exportação temporária disponível apenas no Vite local, com a opção habilitada.",
     );
   const projectId = String(env.VITE_LEGACY_FIREBASE_PROJECT_ID || "").trim(),
     apiKey = String(env.VITE_LEGACY_FIREBASE_API_KEY || "").trim();

@@ -1,1 +1,8 @@
-{ "indexes": [], "fieldOverrides": [] }
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {"collectionGroup":"instagramOAuthStates","fieldPath":"expireAt","ttl":true,"indexes":[]},
+    {"collectionGroup":"private","fieldPath":"connection","indexes":[]},
+    {"collectionGroup":"private","fieldPath":"pending","indexes":[]}
+  ]
+}

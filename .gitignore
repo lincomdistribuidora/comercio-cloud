@@ -31,3 +31,9 @@ exports/
 
 # Banco do servidor de desenvolvimento
 .orbita-local/
+
+# Segredos de emulação das Functions
+.secret.local
+
+# Também ignora links simbólicos usados no ambiente de desenvolvimento.
+functions/node_modules

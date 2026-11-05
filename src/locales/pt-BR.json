@@ -46,6 +46,7 @@
   "nav": {
     "overview": "Visão geral",
     "products": "Produtos",
+    "purchases": "Compras",
     "stock": "Estoque",
     "sales": "Vendas",
     "customers": "Clientes",
@@ -66,6 +67,7 @@
   "subtitle": {
     "overview": "Um olhar sobre a sua operação.",
     "products": "Seu catálogo, organizado desde a primeira unidade.",
+    "purchases": "Planeje a reposição e confira suas compras.",
     "stock": "Cada entrada e saída com um rastro.",
     "sales": "Venda com agilidade, mantenha o controle.",
     "customers": "Quem compra de você.",

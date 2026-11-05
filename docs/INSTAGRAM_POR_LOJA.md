@@ -1,5 +1,7 @@
 # Instagram por loja — conexão autorizada
 
+> **Firebase/Render:** ver [FIREBASE_INSTAGRAM_E_CONSUMO.md](FIREBASE_INSTAGRAM_E_CONSUMO.md). O fluxo abaixo documenta o servidor local legado com Facebook Login; no Firebase esta branch usa Unified Login/SUAT e contas atribuídas diretamente.
+
 ## O que está implementado
 
 Site da loja → **Conectar Instagram** abre a autorização da Meta em outra aba. Dono ou gerente com `website.manage` autoriza a conta e, ao voltar, escolhe uma Página do Facebook com Instagram profissional vinculado. É um aplicativo da plataforma atendendo várias lojas, com autorização e preferências independentes por unidade. Autorizar uma conta não modifica as redes cadastradas manualmente e não publica conteúdo por padrão.

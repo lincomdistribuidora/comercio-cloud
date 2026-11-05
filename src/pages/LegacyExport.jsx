@@ -4,7 +4,7 @@ import { Card, Field, Button, Table, Cell } from "../components/ui";
 import { connectLegacyExporter } from "../infrastructure/legacyExportClient";
 import { legacyExportConfig, legacyExportError } from "../domain/legacyExport";
 /** Tela temporária de leitura do legado; autenticação e dados jamais são incluídos em logs. */
-export function LegacyExport({ member }) {
+export function LegacyExport({ member, user }) {
   const { t } = useTranslation(),
     f = (k) => t("legacyExport." + k),
     [session, setSession] = useState(null),
@@ -30,7 +30,7 @@ export function LegacyExport({ member }) {
   } catch (e) {
     configError = e.message;
   }
-  if (member.role !== "owner") return <Card>{t("denied")}</Card>;
+  if (!user?.platformAdmin || member.role !== "owner") return <Card>{t("denied")}</Card>;
   async function login(e) {
     e.preventDefault();
     const form = e.currentTarget,

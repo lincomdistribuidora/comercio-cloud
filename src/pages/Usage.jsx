@@ -1,3 +1,5 @@
+import { FirebaseUsage } from "../components/FirebaseUsage";
+import { isFirebase } from "../infrastructure/firebase";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
@@ -10,9 +12,18 @@ import {
 } from "../domain/policy";
 import { money, form, Badge, Packaging } from "./shared";
 /** Mostra contadores instrumentados, nunca apresenta estimativa como fatura real. */
-export function Usage({ data: d, platform, loadPlatform, user }) {
+export function Usage({ data: d, platform, loadPlatform, user, tenantId }) {
   const { t } = useTranslation();
   const [rate, setRate] = useState(0);
+  if (isFirebase)
+    return (
+      <FirebaseUsage
+        tenantId={tenantId}
+        user={user}
+        platform={platform}
+        loadPlatform={loadPlatform}
+      />
+    );
   return (
     <div className="space-y-6">
       <Card title={t("usage.title")}>

@@ -1,3 +1,4 @@
+import { isFirebase } from "../infrastructure/firebase";
 import { InstagramConnection } from "../components/InstagramConnection";
 import { LinkInspection } from "../components/LinkInspection";
 import { useState } from "react";
@@ -43,7 +44,7 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
     setSaving(true);
     try {
       const valid = validateStorefront(site);
-      if (valid.enabled && data.settings.logoId)
+      if (!isFirebase && valid.enabled && data.settings.logoId)
         await syncPublicLogo(tenantId, data.settings.logoId);
       if ((await run("websiteSettings", valid)) !== false) setSaved(true);
     } catch (e) {

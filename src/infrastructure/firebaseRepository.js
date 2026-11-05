@@ -1,3 +1,4 @@
+import { isPlatformOperator } from "../../functions/src/domain/platformOperator.js";
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -6,19 +7,8 @@ import {
   sendPasswordResetEmail,
   getIdTokenResult,
 } from "firebase/auth";
-import {
-  collection,
-  getDocs,
-  getDoc,
-  doc,
-  query,
-  limit,
-  orderBy,
-} from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "./firebase";
-/** Traduz documentos do SDK para entidades sem dependências Firebase na interface. */
-const rows = (s) => s.docs.map((d) => ({ ...d.data(), id: d.id }));
 export const firebaseRepository = {
   /** Assina mudanças de sessão autenticadas pelo Firebase Auth. */
   observe(cb) {
@@ -33,7 +23,7 @@ export const firebaseRepository = {
           uid: user.uid,
           name: user.displayName || "",
           email: user.email,
-          platformAdmin: token.claims.platformAdmin === true,
+          platformAdmin: isPlatformOperator(token.claims),
         });
       } catch {
         cb({
@@ -62,53 +52,76 @@ export const firebaseRepository = {
   async memberships() {
     return (await httpsCallable(firebase.functions, "memberships")({})).data;
   },
-  /** Lê no máximo 100 registros por coleção, evitando download ilimitado. */
-  async read(tenantId, member) {
-    const root = `tenants/${tenantId}`;
-    const names = ["products", "sales", "movements", "customers", "suppliers"];
-    if (
-      member.role === "owner" ||
-      member.permissions.includes("employees.manage")
-    )
-      names.push("employees");
-    if (
-      member.role === "owner" ||
-      member.permissions.includes("finance.manage")
-    )
-      names.push("entries");
-    const docs = await Promise.all(
-      names.map((n) =>
-        getDocs(
-          query(
-            collection(firebase.db, root, n),
-            orderBy("createdAt", "desc"),
-            limit(100),
-          ),
-        ),
-      ),
-    );
-    const result = Object.fromEntries(names.map((n, i) => [n, rows(docs[i])]));
-    const settings = await getDoc(doc(firebase.db, root));
-    const usage =
-      member.role === "owner"
-        ? await getDoc(doc(firebase.db, root, "metrics", "usage"))
-        : null;
-    return {
-      employees: [],
-      entries: [],
-      ...result,
-      settings: settings.data(),
-      usage: usage?.data() || { commands: 0, writes: 0 },
-    };
+  /** Snapshot limitado e autorizado no servidor, com consumo atribuído ao usuário/empresa. */
+  async read(tenantId) {
+    return (await httpsCallable(firebase.functions, "workspace")({ tenantId }))
+      .data;
   },
-  async publicStore() {
-    return null;
+  async publicStore(path) {
+    return (await httpsCallable(firebase.functions, "publicStore")({ path }))
+      .data;
+  },
+  async instagramStatus(tenantId) {
+    return (
+      await httpsCallable(firebase.functions, "instagramStatus")({ tenantId })
+    ).data;
+  },
+  async instagramStart(tenantId) {
+    return (
+      await httpsCallable(firebase.functions, "instagramStart")({ tenantId })
+    ).data;
+  },
+  async instagramSelect(tenantId, accountId) {
+    return (
+      await httpsCallable(
+        firebase.functions,
+        "instagramSelect",
+      )({ tenantId, accountId })
+    ).data;
+  },
+  async instagramSync(tenantId) {
+    return (
+      await httpsCallable(firebase.functions, "instagramSync")({ tenantId })
+    ).data;
+  },
+  async instagramPreferences(tenantId, preferences) {
+    return (
+      await httpsCallable(
+        firebase.functions,
+        "instagramPreferences",
+      )({ tenantId, preferences })
+    ).data;
+  },
+  async instagramDisconnect(tenantId) {
+    return (
+      await httpsCallable(
+        firebase.functions,
+        "instagramDisconnect",
+      )({ tenantId })
+    ).data;
+  },
+  async usageReport(tenantId, month) {
+    return (
+      await httpsCallable(
+        firebase.functions,
+        "tenantUsage",
+      )({ tenantId, month })
+    ).data;
   },
   /** Todas as escritas passam pelo backend, que valida usuário, empresa e capacidade. */
   async command(tenantId, action, payload) {
+    if (action === "importCompany") {
+      const apply = httpsCallable(firebase.functions, "command", { timeout: 120000 });
+      let previous = -1;
+      while (true) {
+        const { data } = await apply({ tenantId, action, payload });
+        if (data.completed) return data;
+        if (data.processed <= previous) throw Error("Importação interrompida. Retome o mesmo arquivo JSON.");
+        previous = data.processed;
+      }
+    }
     if (
       [
-        "websiteSettings",
         "menuSave",
         "menuDelete",
         "tableSettings",
@@ -123,7 +136,6 @@ export const firebaseRepository = {
         "generateProductImage",
         "supplierOffer",
         "importLegacy",
-        "importCompany",
         "restoreBackup",
         "deleteItem",
         "unarchiveItem",

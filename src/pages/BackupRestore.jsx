@@ -8,6 +8,7 @@ import { usePanelBack } from "../application/usePanelBack";
 export function BackupRestore({
   tenantId,
   tenantName,
+  user,
   member,
   onRestored,
   data,
@@ -57,6 +58,7 @@ export function BackupRestore({
       setBusy(false);
     }
   }
+  if (preview?.kind === "legacy" && !user?.platformAdmin) return <Card>{t("denied")}</Card>;
   if (preview?.kind === "legacy")
     return (
       <div className="space-y-5">
@@ -82,6 +84,11 @@ export function BackupRestore({
       <p>
         {f("unit")}: <b>{tenantName}</b>
       </p>
+      {data.settings?.legacyMigration && <p role="status" className="rounded-xl bg-slate-100 p-4 text-sm dark:bg-slate-800">
+        Migração do sistema antigo: {data.settings.legacyMigration.status === "completed" ? "concluída" : "em andamento — selecione o mesmo JSON em Restaurar para retomar"}.
+        {" "}{data.settings.legacyMigration.cursor}/{data.settings.legacyMigration.total} documentos gravados.
+        {" "}A visão geral consulta até 100 registros recentes por coleção; esse limite de exibição não limita a importação.
+      </p>}
       <div className="flex gap-3">
         <Button
           disabled={busy}

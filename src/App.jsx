@@ -5,6 +5,7 @@ import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
 import { HelpTour } from "./components/HelpTour";
 import { companyAppearance } from "./domain/companyAppearance";
+import { Procurement } from "./components/Procurement";
 import { LegacyExport } from "./pages/LegacyExport";
 import { legacyExportMenuVisible } from "./domain/legacyExport";
 import { BackupRestore } from "./pages/BackupRestore";
@@ -149,6 +150,7 @@ export default function App() {
       : []),
     ["overview", LayoutDashboard],
     ["products", Package],
+    ...(can(member, "stock.adjust") ? [["purchases", Truck]] : []),
     ["stock", Warehouse],
     ...(can(member, "reports.view") ? [["reports", Activity]] : []),
     ["sales", ShoppingBag],
@@ -162,7 +164,7 @@ export default function App() {
     ...(w.user.platformAdmin ? [["platform", ShieldCheck]] : []),
     ...(member.role === "owner"
       ? [
-          ...(legacyExportMenuVisible(import.meta.env, window.location.hostname)
+          ...(w.user.platformAdmin && legacyExportMenuVisible(import.meta.env, window.location.hostname)
             ? [["legacyExport", FolderOpen]]
             : []),
           ["backup", FolderOpen],
@@ -202,6 +204,7 @@ export default function App() {
     overview: Overview,
     products: Products,
     stock: Stock,
+    purchases: Procurement,
     reports: Reports,
     backup: BackupRestore,
     legacyExport: LegacyExport,

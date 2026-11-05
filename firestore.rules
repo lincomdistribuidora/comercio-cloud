@@ -8,6 +8,9 @@ service cloud.firestore {
   match /tenants/{tid} {
    allow get: if active(tid);
    allow list, write: if false;
+   // Integrações, estados e métricas detalhadas passam somente pelas Functions.
+   match /private/{document=**} { allow read, write: if false; }
+   match /usageMonths/{document=**} { allow read, write: if false; }
    match /{collection}/{id} {
     allow read: if active(tid) && (
       collection in ['products','sales','movements','customers','suppliers'] ||
