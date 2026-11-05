@@ -133,6 +133,12 @@ export const memberships = onCall(async (req) => {
 export const partnerEnrollment = onCall(async (req) => {
   const uid = uidOf(req);
   const ref = db.collection("partners").doc(uid);
+  if (req.data?.action === "lookup") {
+    const existing = await ref.get();
+    return existing.exists
+      ? { enrolled: true, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""} }
+      : { enrolled: false };
+  }
   return db.runTransaction(async tx => {
     const existing = await tx.get(ref);
     if (existing.exists) {

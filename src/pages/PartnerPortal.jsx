@@ -13,6 +13,26 @@ export function PartnerPortal() {
   const [busy, setBusy] = useState(false);
   useEffect(() => repository.observe(setUser), []);
   const [contact, setContact] = useState({name:"", phone:""});
+  useEffect(() => {
+    setCode("");
+    setContact({name:"", phone:""});
+    setNotice("");
+    setError("");
+    if (!user) return;
+    let active = true;
+    setBusy(true);
+    httpsCallable(firebase.functions, "partnerEnrollment")({action:"lookup"})
+      .then(({data}) => {
+        if (!active) return;
+        if (data.enrolled) {
+          setCode(data.code);
+          setContact(data.contact);
+        }
+      })
+      .catch(e => { if (active) setError(e.message); })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, [user?.uid]);
   async function enroll(update = false) {
     setBusy(true);
     setError("");
@@ -45,7 +65,10 @@ export function PartnerPortal() {
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
     </Card>
-    <a href="/#/app">Continuar para cadastrar ou acessar minha loja</a>
+    <p>Você pode indicar a Órbita sem ter uma loja.</p>
+    <details><summary>Também sou lojista ou funcionário</summary>
+      <a href="/?area=loja#/app">Acessar ou cadastrar minha loja</a>
+    </details>
     <a className="block" href="/planos">Consultar planos</a>
     <button className="ml-5" onClick={async () => {setCode("");setError("");await repository.logout();}}>Sair</button>
   </main>;
