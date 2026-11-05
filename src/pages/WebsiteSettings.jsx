@@ -15,13 +15,17 @@ function previewLink(value) {
 }
 export function WebsiteSettings({ data, member, tenantId, run, busy }) {
   const [site, setSite] = useState(() =>
-      validateStorefront(data.settings.publicSite || {}),
-    ),
+    validateStorefront(data.settings.publicSite || {}),
+  ),
     [error, setError] = useState(""),
     [saving, setSaving] = useState(false),
     [saved, setSaved] = useState(false);
   const path =
     data.subscription?.storeAccess?.path?.replace(/login$/, "home") || "";
+
+  const storefrontHref = path
+    ? `${window.location.origin}/#/${path.replace(/^\/+/, "")}`
+    : "";
   if (!can(member, "website.manage"))
     return <Card>Sem permissão para gerenciar o site.</Card>;
   const change = (field, value) => {
@@ -56,14 +60,16 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
   return (
     <form onSubmit={save} className="space-y-6">
       <Card title="Seu endereço público">
-        <a
-          className="break-all text-brand underline"
-          href={path}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {location.origin + "/#/" + path}
-        </a>
+        {storefrontHref && (
+          <a
+            className="break-all text-brand underline"
+            href={storefrontHref}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {storefrontHref}
+          </a>
+        )}
         <p className="mt-2 text-sm">
           Divulgue este endereço após publicar. A página mostra somente as
           informações preenchidas neste módulo.
