@@ -62,7 +62,7 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
           target="_blank"
           rel="noopener noreferrer"
         >
-          {location.origin + path}
+          {location.origin + "/#/" + path}
         </a>
         <p className="mt-2 text-sm">
           Divulgue este endereço após publicar. A página mostra somente as
