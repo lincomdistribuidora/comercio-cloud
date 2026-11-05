@@ -219,7 +219,7 @@ export function InstagramConnection({ tenantId }) {
               </div>
               <p className="text-sm">
                 São consultados até 25 posts e 25 Stories recentes, conforme a
-                Meta disponibilizar. No site aparecem até 12 de cada. Stories
+                Meta disponibilizar. No site aparecem até 20 publicações e 12 stories. Stories
                 saem quando expiram. As mídias são carregadas do Instagram.
               </p>
               {["posts", "stories"].map((edge) => {

@@ -1,3 +1,4 @@
+import { isPlatformOperator } from "./domain/platformOperator.js";
 import { FieldValue } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
@@ -95,7 +96,7 @@ export async function usageReport(db, req) {
     .doc(`tenants/${tenantId}/members/${req.auth.uid}`)
     .get();
   if (
-    req.auth.token.platformAdmin !== true &&
+    !isPlatformOperator(req.auth.token) &&
     !(member.data()?.active === true && member.data()?.role === "owner")
   )
     throw new HttpsError(

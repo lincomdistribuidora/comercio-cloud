@@ -1,3 +1,4 @@
+import { isPlatformOperator } from "./domain/platformOperator.js";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -183,7 +184,10 @@ async function handleCommand(req, meter) {
   }
   const tid = identifier(req.data.tenantId),
     tenant = db.doc(`tenants/${tid}`);
-  if (action === "importCompany") return importCompany(db, req, meter);
+  if (action === "importCompany") {
+    if (!isPlatformOperator(req.auth.token)) throw new HttpsError("permission-denied", "Migração exclusiva da administração da plataforma.");
+    return importCompany(db, req, meter);
+  }
   // E-mail resolve identidade pelo Admin SDK; não cria senha nem expõe credenciais.
   let employeeUid;
   if (action === "employee") {
@@ -514,7 +518,7 @@ export const tenantUsage = onCall((req) => usageReport(db, req));
 /** Visão global privada: exige claim definida pelo operador com Admin SDK. */
 export const platformUsage = onCall(async (req) => {
   uidOf(req);
-  if (req.auth.token.platformAdmin !== true)
+  if (!isPlatformOperator(req.auth.token))
     fail("Acesso exclusivo do operador da plataforma.", "permission-denied");
   const tenants = await db.collection("tenants").limit(100).get();
   return Promise.all(

@@ -440,7 +440,7 @@ export function createInstagramConnection({
         posts: r.publishPosts
           ? (r.posts || [])
               .filter((p) => r.autoPosts || r.selectedPosts.includes(p.id))
-              .slice(0, 12)
+              .slice(0, 20)
           : [],
         stories: r.publishStories
           ? (r.stories || [])

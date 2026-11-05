@@ -8,6 +8,7 @@ import { usePanelBack } from "../application/usePanelBack";
 export function BackupRestore({
   tenantId,
   tenantName,
+  user,
   member,
   onRestored,
   data,
@@ -57,6 +58,7 @@ export function BackupRestore({
       setBusy(false);
     }
   }
+  if (preview?.kind === "legacy" && !user?.platformAdmin) return <Card>{t("denied")}</Card>;
   if (preview?.kind === "legacy")
     return (
       <div className="space-y-5">

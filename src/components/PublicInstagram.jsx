@@ -1,6 +1,9 @@
+import { useRef } from "react";
+
 /** Só recebe a projeção pública de conteúdos aprovados para esta loja. */
 export function PublicInstagram({ content }) {
-  const posts = content?.posts || [],
+  const rails = useRef({});
+  const posts = (content?.posts || []).slice(0, 20),
     stories = (content?.stories || []).filter(
       (s) => Date.parse(s.expiresAt) > Date.now(),
     );
@@ -22,12 +25,24 @@ export function PublicInstagram({ content }) {
         ([label, items]) =>
           items.length > 0 && (
             <div key={label} className="space-y-4">
-              <h3 className="text-xl font-semibold">{label}</h3>
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-xl font-semibold">{label} · {items.length}</h3>
+                <div className="flex gap-2">
+                  {[["Anterior", -1], ["Próximo", 1]].map(([text, direction]) => (
+                    <button type="button" key={text} aria-label={`${text}: ${label}`}
+                      className="rounded-xl border border-current/20 px-4 py-2"
+                      onClick={() => { const rail = rails.current[label]; rail?.scrollBy({ left: direction * rail.clientWidth, behavior: "smooth" }); }}>
+                      {text}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div ref={(node) => { rails.current[label] = node; }}
+                className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4">
                 {items.map((item) => (
                   <article
                     key={item.id}
-                    className="overflow-hidden rounded-2xl border border-current/20 bg-surface"
+                    className="w-[85%] shrink-0 snap-start overflow-hidden rounded-2xl border border-current/20 bg-surface sm:w-[48%] lg:w-[32%]"
                   >
                     {item.video ? (
                       <video

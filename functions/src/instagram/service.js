@@ -129,7 +129,7 @@ export function publicInstagram(r, now = Date.now()) {
     posts: c.publishPosts
       ? (c.posts || [])
           .filter((p) => c.autoPosts || c.selectedPosts?.includes(p.id))
-          .slice(0, 12)
+          .slice(0, 20)
       : [],
     stories: c.publishStories
       ? (c.stories || [])

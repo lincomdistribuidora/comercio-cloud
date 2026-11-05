@@ -1,3 +1,4 @@
+import { isPlatformOperator } from "../../functions/src/domain/platformOperator.js";
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -22,7 +23,7 @@ export const firebaseRepository = {
           uid: user.uid,
           name: user.displayName || "",
           email: user.email,
-          platformAdmin: token.claims.platformAdmin === true,
+          platformAdmin: isPlatformOperator(token.claims),
         });
       } catch {
         cb({
