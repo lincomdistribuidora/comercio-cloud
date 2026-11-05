@@ -1,3 +1,5 @@
+import { companyAppearance } from "../domain/companyAppearance";
+import { rateFor } from "../domain/partnerLedger";
 import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
@@ -6,6 +8,13 @@ import Auth from "./Auth";
 import { Button, Card } from "../components/ui";
 
 export function PartnerPortal() {
+  const [page, setPage] = useState("overview");
+  const [report, setReport] = useState(null);
+  const [reportError, setReportError] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [appearance, setAppearance] = useState({backgroundColor:"#f3f6f5",accentColor:"#065f46"});
+  const [draft, setDraft] = useState(appearance);
   const [user, setUser] = useState(undefined);
   const [code, setCode] = useState("");
   const [notice,setNotice] = useState("");
@@ -25,6 +34,7 @@ export function PartnerPortal() {
       .then(({data}) => {
         if (!active) return;
         if (data.enrolled) {
+          if (data.appearance) {setAppearance(data.appearance); setDraft(data.appearance);}
           setCode(data.code);
           setContact(data.contact);
         }
@@ -33,6 +43,22 @@ export function PartnerPortal() {
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [user?.uid]);
+  useEffect(() => {
+    setReport(null); setReportError("");
+    if (!user || !code) return;
+    let active = true;
+    httpsCallable(firebase.functions, "partnerReport")({}).then(({data}) => {
+      if (active) setReport(data);
+    }).catch(e => {if (active) setReportError(e.message);});
+    return () => {active = false;};
+  }, [user?.uid, code]);
+  async function saveAppearance(e) {
+    e.preventDefault(); setBusy(true); setError(""); setNotice("");
+    try {
+      await httpsCallable(firebase.functions, "partnerEnrollment")({action:"appearance", appearance:draft});
+      setAppearance(draft); setNotice("Aparência salva.");
+    } catch(e) {setError(e.message);} finally {setBusy(false);}
+  }
   async function enroll(update = false) {
     setBusy(true);
     setError("");
@@ -50,9 +76,23 @@ export function PartnerPortal() {
   const link = new URL("/", window.location.origin);
   link.searchParams.set("indicacao", code);
   link.hash = "/register";
-  return <main className="mx-auto max-w-xl space-y-5 p-8">
+  const activeStores = report?.referrals.filter(r => r.status === "active").length || 0;
+  const invalidRange = from && to && from > to;
+  const referrals = report?.referrals.filter(r => (!from || r.createdAt?.slice(0,10) >= from) && (!to || r.createdAt?.slice(0,10) <= to)) || [];
+  return <div className="min-h-screen lg:grid lg:grid-cols-[260px_1fr]" data-company-theme="true" style={companyAppearance(appearance.backgroundColor,appearance.accentColor)}>
+    <aside className="bg-surface p-6 lg:min-h-screen border-r">
+      <a href="/parceiros" className="text-3xl font-bold text-brand">◉ Órbita</a>
+      <p className="my-6 break-all">{user.email}<br/><span className="text-brand">Parceiro</span></p>
+      <nav aria-label="Área do parceiro" className="grid gap-2">
+        {[["overview","Visão geral"],["referrals","Clientes indicados"],["earnings","Ganhos e bonificação"],["contact","Meu link e contato"],["settings","Configurações"]].map(([id,label]) => <button key={id} aria-current={page===id ? "page" : undefined} className={`rounded-xl p-3 text-left ${page===id ? "bg-emerald-900 text-white" : ""}`} onClick={() => {setPage(id);setNotice("");setError("");}}>{label}</button>)}
+        <a className="p-3" href="/planos">Planos da Órbita</a>
+        <button className="p-3 text-left" onClick={() => repository.logout()}>Sair</button>
+      </nav>
+    </aside>
+    <main className="mx-auto w-full max-w-6xl space-y-5 p-6 lg:p-10">
+    <header className="flex flex-wrap items-center justify-between gap-4"><p>Programa de parceiros</p></header>
     <h1 className="text-3xl font-semibold">Área do parceiro</h1>
-    <Card title={user.email}>
+    {(page === "contact" || !code) && <Card title="Meu link e contato">
       {code ? <label className="block">Seu link de indicação
         <input className="mt-2 w-full rounded border p-2" readOnly value={link.href} onFocus={e => e.target.select()}/>
       </label> : <Button disabled={busy} onClick={() => enroll()}>Obter meu link de indicação</Button>}
@@ -64,12 +104,43 @@ export function PartnerPortal() {
       </form>}
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
-    </Card>
+    </Card>}
+    {code && (page === "overview" || page === "referrals" || page === "earnings") && <>
+      {reportError && <p role="alert">Não foi possível carregar o relatório: {reportError}</p>}
+      {!report && !reportError && <p role="status">Carregando relatório…</p>}
+      {report && <>
+        {page === "overview" && <Card title="Sua evolução">
+          <p className="text-3xl font-semibold">{activeStores} lojas ativas · {rateFor(activeStores)}% de comissão</p>
+          <progress className="mt-4 w-full" aria-label="Lojas ativas para atingir 20%" value={Math.min(activeStores,21)} max={21}/>
+          <p>{activeStores > 20 ? "Faixa máxima atingida." : `Faltam ${21-activeStores} lojas ativas para atingir 20%.`}</p>
+          <p className="mt-3">1–9 lojas: 5% · 10–14: 10% · 15–20: 15% · acima de 20: 20%.</p>
+          <p>A comissão depende de pagamentos confirmados. A faixa atual não recalcula ganhos anteriores.</p>
+        </Card>}
+        {page === "referrals" && <Card title="Clientes indicados">
+          <div className="mb-4 flex flex-wrap gap-4"><label>De<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>Até<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><Button secondary onClick={()=>{setFrom("");setTo("");}}>Limpar filtros</Button></div>
+          <p>Filtro pela data da indicação. O status é o atual.</p>
+          {invalidRange ? <p role="alert">A data final deve ser igual ou posterior à inicial.</p> : referrals.length ? <ul className="divide-y">{referrals.map(r => <li className="py-3 break-all" key={r.id}>Loja {r.id} · {({active:"Ativa",pending:"Pendente",inactive:"Inativa"})[r.status] || "Em análise"} · {r.createdAt ? new Date(r.createdAt).toLocaleDateString("pt-BR") : "Data indisponível"}</li>)}</ul> : <p className="py-6">Nenhuma indicação neste período.</p>}
+        </Card>}
+        {page === "earnings" && <>
+          <Card title="Comissões recebidas"><p>Apuração financeira ainda não integrada. Não há saldo ou pagamentos confirmados disponíveis para consulta.</p><p>Os ganhos por período serão exibidos após a integração dos pagamentos, estornos e repasses.</p></Card>
+          <Card title="Bonificação anual — proposta em preparação">
+            <p>A proposta reserva 10% do resultado líquido positivo anual da Órbita, após descontar custos das empresas e da plataforma, para divisão igual entre parceiros com ao menos uma loja indicada pagante no período, durante até cinco anos a partir da criação da conta.</p>
+            <p className="mt-3">Esta proposta ainda não está ativa e não representa saldo disponível. Critérios de elegibilidade, rateio de custos, fechamento e termos de aceite estão em definição.</p>
+          </Card>
+        </>}
+      </>}
+    </>}
+    {code && page === "settings" && <Card title="Aparência da área do parceiro"><form onSubmit={saveAppearance} className="grid gap-4">
+      <label>Cor do fundo<input type="color" value={draft.backgroundColor} onChange={e=>setDraft({...draft,backgroundColor:e.target.value})}/></label>
+      <label>Cor de destaque<input type="color" value={draft.accentColor} onChange={e=>setDraft({...draft,accentColor:e.target.value})}/></label>
+      <Button disabled={busy}>Salvar aparência</Button>
+      {notice && <p role="status">{notice}</p>}{error && <p role="alert">{error}</p>}
+    </form></Card>}
     <p>Você pode indicar a Órbita sem ter uma loja.</p>
     <details><summary>Também sou lojista ou funcionário</summary>
       <a href="/?area=loja#/app">Acessar ou cadastrar minha loja</a>
     </details>
     <a className="block" href="/planos">Consultar planos</a>
     <button className="ml-5" onClick={async () => {setCode("");setError("");await repository.logout();}}>Sair</button>
-  </main>;
+  </main></div>;
 }

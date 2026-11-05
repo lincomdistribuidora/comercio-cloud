@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 export { commercialPlans } from "./planCatalog.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { initializeApp } from "firebase-admin/app";
@@ -130,13 +131,54 @@ export const memberships = onCall(async (req) => {
   );
   return rows.filter(Boolean);
 });
+// Identifier-first entry intentionally returns only account existence, never profile data.
+export const accountEntry = onCall(async req => {
+  const email = typeof req.data?.email === "string" ? req.data.email.trim().toLowerCase() : "";
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail("Informe um e-mail válido.");
+  const key = createHash("sha256").update(req.rawRequest.ip || "unknown").digest("hex");
+  const ref = db.collection("authEntryLimits").doc(key);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref), now = Date.now();
+    const sameWindow = now - (snap.get("startedAt") || 0) < 600000;
+    const count = sameWindow ? (snap.get("count") || 0) : 0;
+    if (count >= 20) fail("Muitas tentativas. Aguarde dez minutos.", "resource-exhausted");
+    tx.set(ref, {count:count + 1, startedAt:sameWindow ? snap.get("startedAt") : now});
+  });
+  try {
+    await getAuth().getUserByEmail(email);
+    return {exists:true};
+  } catch (e) {
+    if (e.code === "auth/user-not-found") return {exists:false};
+    throw new HttpsError("unavailable", "Não foi possível verificar o e-mail. Tente novamente.");
+  }
+});
+
+export const partnerReport = onCall(async req => {
+  const uid = uidOf(req);
+  const partner = await db.collection("partners").doc(uid).get();
+  if (!partner.exists) fail("Cadastre-se como parceiro primeiro.", "failed-precondition");
+  const rows = await db.collection("partnerReferrals").where("partnerUid", "==", uid).limit(501).get();
+  if (rows.size > 500) fail("Relatório excedeu o limite. Solicite um relatório completo ao suporte.", "resource-exhausted");
+  return {createdAt:partner.get("createdAt")?.toDate().toISOString() || null,
+    referrals:rows.docs.map(doc => ({id:doc.id, status:doc.get("status") || "pending",
+      createdAt:doc.get("createdAt")?.toDate().toISOString() || null})),
+    financialStatus:"not-integrated"};
+});
+
 export const partnerEnrollment = onCall(async (req) => {
   const uid = uidOf(req);
   const ref = db.collection("partners").doc(uid);
+  if (req.data?.action === "appearance") {
+    const appearance = req.data.appearance || {};
+    if (![appearance.backgroundColor, appearance.accentColor].every(c => /^#[0-9a-f]{6}$/i.test(c || ""))) fail("Informe cores válidas.");
+    if (!(await ref.get()).exists) fail("Cadastre-se como parceiro primeiro.", "failed-precondition");
+    await ref.update({appearance:{backgroundColor:appearance.backgroundColor, accentColor:appearance.accentColor}});
+    return {saved:true};
+  }
   if (req.data?.action === "lookup") {
     const existing = await ref.get();
     return existing.exists
-      ? { enrolled: true, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""} }
+      ? { enrolled: true, appearance:existing.get("appearance") || null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""} }
       : { enrolled: false };
   }
   return db.runTransaction(async tx => {

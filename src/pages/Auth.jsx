@@ -1,3 +1,5 @@
+import { httpsCallable } from "firebase/functions";
+import { firebase } from "../infrastructure/firebase";
 import { ReferralNotice } from "../components/ReferralNotice";
 import DemoAccess from "./DemoAccess";
 import { useState } from "react";
@@ -8,6 +10,9 @@ import { Button, Field } from "../components/ui";
 /** Entrada real por e-mail/senha ou abertura explícita da demonstração local. */
 export default function Auth({ initialRegister = false, partner = false }) {
   const { t } = useTranslation();
+  const [step, setStep] = useState("email");
+  const [email, setEmail] = useState("");
+  const [notice, setNotice] = useState("");
   const [register, setRegister] = useState(initialRegister),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -18,9 +23,20 @@ export default function Auth({ initialRegister = false, partner = false }) {
     setError("");
     const f = new FormData(e.currentTarget);
     try {
-      await repository.login(f.get("email"), f.get("password"), register);
+      if (step === "email") {
+        const {data} = await httpsCallable(firebase.functions, "accountEntry")({email});
+        if (typeof data.exists !== "boolean") throw Error("Não foi possível verificar o e-mail.");
+        setRegister(!data.exists);
+        setNotice(data.exists ? "Este e-mail já está cadastrado. Digite sua senha para entrar." : "Vamos criar sua conta. Defina uma senha com pelo menos oito caracteres.");
+        setStep("password");
+      } else {
+        await repository.login(email.trim(), f.get("password"), register);
+      }
     } catch (e) {
-      setError(e.message);
+      if (e.code === "auth/email-already-in-use") {
+        setRegister(false);
+        setNotice("Este e-mail já está cadastrado. Digite sua senha para entrar.");
+      } else setError(e.code === "auth/invalid-credential" ? "Não foi possível entrar. Confira sua senha ou use Esqueci minha senha." : e.message);
     } finally {
       setBusy(false);
     }
@@ -48,7 +64,7 @@ export default function Auth({ initialRegister = false, partner = false }) {
         <form onSubmit={submit} className="w-full max-w-sm space-y-5">
           <p className="text-sm text-brand">{t("auth.welcome")}</p>
           <h2 className="text-3xl font-semibold">
-            {partner ? (register ? "Criar conta de parceiro" : "Entrar como parceiro") : t(register ? "auth.register" : "auth.login")}
+            {step === "email" ? (partner ? "Acesse a área do parceiro" : "Entre ou crie sua conta") : partner ? (register ? "Criar conta de parceiro" : "Entrar como parceiro") : t(register ? "auth.register" : "auth.login")}
           </h2>
           <ReferralNotice />
           <Field
@@ -56,16 +72,20 @@ export default function Auth({ initialRegister = false, partner = false }) {
             name="email"
             type="email"
             autoComplete="email"
+            value={email}
+            readOnly={step !== "email"}
+            onChange={e => setEmail(e.target.value)}
             required
           />
-          <Field
+          {notice && <p role="status">{notice}</p>}
+          {step === "password" && <Field
             label={t("password")}
             name="password"
             type="password"
-            minLength={8}
+            minLength={register ? 8 : undefined}
             autoComplete={register ? "new-password" : "current-password"}
             required
-          />
+          />}
           {error && (
             <p role="alert" className="text-sm text-red-600 dark:text-red-400">
               {error}
@@ -75,15 +95,15 @@ export default function Auth({ initialRegister = false, partner = false }) {
           <button
             type="button"
             className="ml-3 text-sm text-brand"
-            onClick={() => setRegister(!register)}
+            onClick={() => {setStep("email"); setNotice(""); setError("");}}
           >
-            {t(register ? "auth.haveAccount" : "auth.createAccount")}
+            {step === "password" ? "Alterar e-mail" : ""}
           </button>
           <button
             type="button"
             className="block text-sm text-slate-500 dark:text-slate-300"
             onClick={async () => {
-              const email = document.querySelector("[name=email]").value;
+
               if (!email) {
                 setError(t("auth.emailFirst"));
                 return;
