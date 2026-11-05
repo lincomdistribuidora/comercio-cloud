@@ -5,7 +5,7 @@ import { repository } from "../application/repository";
 import { isFirebase } from "../infrastructure/firebase";
 import { Button, Field } from "../components/ui";
 /** Entrada real por e-mail/senha ou abertura explícita da demonstração local. */
-export default function Auth({ initialRegister = false }) {
+export default function Auth({ initialRegister = false, partner = false }) {
   const { t } = useTranslation();
   const [register, setRegister] = useState(initialRegister),
     [error, setError] = useState(""),
@@ -47,7 +47,7 @@ export default function Auth({ initialRegister = false }) {
         <form onSubmit={submit} className="w-full max-w-sm space-y-5">
           <p className="text-sm text-brand">{t("auth.welcome")}</p>
           <h2 className="text-3xl font-semibold">
-            {t(register ? "auth.register" : "auth.login")}
+            {partner ? (register ? "Criar conta de parceiro" : "Entrar como parceiro") : t(register ? "auth.register" : "auth.login")}
           </h2>
           <Field
             label={t("email")}
@@ -96,6 +96,7 @@ export default function Auth({ initialRegister = false }) {
           >
             {t("auth.forgot")}
           </button>
+          {!partner && <a href="/parceiros" className="block font-semibold text-brand">Quero ser um parceiro</a>}
           {!isFirebase && (
             <p className="rounded-xl bg-amber-50 dark:bg-amber-950 p-4 text-sm text-amber-800 dark:text-amber-200">
               {t("demoNotice")}

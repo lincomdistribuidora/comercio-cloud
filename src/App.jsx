@@ -107,7 +107,7 @@ export default function App() {
   if (!w.user) return <PublicSite theme={theme} toggleTheme={toggleTheme} />;
   async function onboard(e) {
     e.preventDefault();
-    await w.run("onboard", { name: new FormData(e.currentTarget).get("name") });
+    await w.run("onboard", { name: new FormData(e.currentTarget).get("name"), referral: new URLSearchParams(window.location.search).get("indicacao") });
   }
   if (!w.tenant)
     return (

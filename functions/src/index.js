@@ -129,6 +129,19 @@ export const memberships = onCall(async (req) => {
   );
   return rows.filter(Boolean);
 });
+export const partnerEnrollment = onCall(async (req) => {
+  const uid = uidOf(req);
+  const ref = db.collection("partners").doc(uid);
+  return db.runTransaction(async tx => {
+    const existing = await tx.get(ref);
+    if (existing.exists) return {code: existing.get("code")};
+    const invite = db.collection("partnerInvites").doc();
+    tx.create(ref, {code: invite.id, createdAt: FieldValue.serverTimestamp()});
+    tx.create(invite, {uid});
+    return {code: invite.id};
+  });
+});
+
 /** Comando de aplicação: valida escopo, permissão e efetiva todas as escritas atomicamente. */
 async function handleCommand(req, meter) {
   const meteredGet = async (tx, ref) => {
@@ -150,6 +163,16 @@ async function handleCommand(req, meter) {
           "Limite inicial de cinco estabelecimentos por conta.",
           "resource-exhausted",
         );
+      if (p.referral && count === 0) {
+        if (!/^[a-zA-Z0-9]{20}$/.test(p.referral)) fail("Indicação inválida.");
+        const invite = await meteredGet(tx, db.collection("partnerInvites").doc(p.referral));
+        if (!invite.exists || invite.get("uid") === uid) fail("Indicação inválida.");
+        tx.create(db.collection("partnerReferrals").doc(tenant.id), {
+          partnerUid: invite.get("uid"), tenantId: tenant.id, status: "pending",
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        meter.firestoreWrites++;
+      }
       tx.set(profile, { ownedCount: count + 1 }, { merge: true });
       tx.create(tenant, {
         name,
