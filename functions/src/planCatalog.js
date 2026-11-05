@@ -2,7 +2,8 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 
-export const commercialPlans = onCall(async req => {
+// Imported modules are evaluated before index.js applies its global options.
+export const commercialPlans = onCall({ region: "southamerica-east1", minInstances: 0, maxInstances: 10 }, async req => {
   const db = getFirestore();
   if (req.data?.action === "save") {
     if (!isPlatformOperator(req.auth?.token)) throw new HttpsError("permission-denied", "Acesso exclusivo da administração.");
