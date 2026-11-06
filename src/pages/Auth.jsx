@@ -118,7 +118,7 @@ export default function Auth({ initialRegister = false, partner = false }) {
           >
             {t("auth.forgot")}
           </button>
-          {!partner && <a href="/parceiros" className="block font-semibold text-brand">Quero ser um parceiro</a>}
+          {!partner && <a href="/#/parceiros" className="block font-semibold text-brand">Quero ser um parceiro</a>}
           {!isFirebase && (
             <p className="rounded-xl bg-amber-50 dark:bg-amber-950 p-4 text-sm text-amber-800 dark:text-amber-200">
               {t("demoNotice")}
