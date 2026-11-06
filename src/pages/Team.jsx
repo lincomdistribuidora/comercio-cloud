@@ -27,6 +27,9 @@ export function Team({ data: d, member, run, busy }) {
       role,
       permissions,
       salary: cents(f.salary),
+      voucherEnabled: f.voucherEnabled === "on",
+      voucherLimit: cents(f.voucherLimit || 0),
+      settlementFrequency: f.settlementFrequency || "monthly",
       active: f.active === "on",
     });
     if (ok) {
