@@ -8,6 +8,7 @@ import {
   getIdTokenResult,
   GoogleAuthProvider,
   signInWithPopup,
+  linkWithPopup,
   sendEmailVerification,
 } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
@@ -49,6 +50,11 @@ export const firebaseRepository = {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
     return (await signInWithPopup(firebase.auth, provider)).user;
+  },
+  async linkGoogleToCurrentUser(user) {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    return (await linkWithPopup(user, provider)).user;
   },
   async sendVerificationEmail(user) {
     await sendEmailVerification(user);
