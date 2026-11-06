@@ -54,10 +54,13 @@ export async function workspaceSnapshot(db, req, meter) {
     names.push("entries", "customerLedger");
   const rows = await Promise.all(
     names.map(async (name) => {
+      // O histórico financeiro do cliente precisa ser completo: o limite de 100
+      // continua nas listas operacionais, mas não pode truncar vendas/extrato.
+      const limit = name === "sales" || name === "customerLedger" ? 20000 : 100;
       const q = await tenant
         .collection(name)
         .orderBy("createdAt", "desc")
-        .limit(100)
+        .limit(limit)
         .get();
       meter.firestoreReads += Math.max(1, q.size);
       return [name, q.docs.map((d) => ({ ...d.data(), id: d.id }))];
