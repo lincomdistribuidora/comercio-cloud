@@ -502,6 +502,7 @@ async function handleCommand(req, meter) {
         salary: integer(p.salary, 0, 1e11),
         notes: text(p.notes || "", 1000, false),
         voucherEnabled: p.voucherEnabled === true,
+        voucherHistoryEnabled: p.voucherEnabled === true || previousEmployee.data()?.voucherHistoryEnabled === true || previousEmployee.data()?.voucherEnabled === true,
         voucherLimit: integer(p.voucherLimit ?? 0, 0, 1e11),
         settlementFrequency: one(p.settlementFrequency || "monthly", ["daily", "weekly", "biweekly", "monthly"]),
         voucherBalance: previousEmployee.data()?.voucherBalance || 0,
