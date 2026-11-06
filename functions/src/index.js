@@ -8,6 +8,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { observed, usageReport } from "./usage.js";
 import { importCompany } from "./legacyMigration.js";
+import { tenantData as manageTenantData } from "./tenantData.js";
 import {
   workspaceSnapshot,
   readPublicStore,
@@ -636,3 +637,9 @@ export const platformUsage = onCall(async (req) => {
     })),
   );
 });
+
+
+/** Gerenciamento destrutivo de dados: proprietário validado no servidor, nunca pelo payload. */
+export const tenantData = onCall((req) =>
+  observed(db, (req, meter) => manageTenantData(db, req, meter), req),
+);

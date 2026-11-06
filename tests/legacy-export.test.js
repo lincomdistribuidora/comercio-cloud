@@ -14,12 +14,13 @@ const env = {
   VITE_LEGACY_FIREBASE_PROJECT_ID: "distribuidora-play-boy",
   VITE_LEGACY_FIREBASE_API_KEY: "web-config-test",
 };
-test("exportador habilita em dev local, com sessão separada; bloqueia origem nova", () => {
+test("exportador pode ser habilitado em produção, mantendo sessão de origem separada", () => {
   assert.equal(legacyExportEnabled(env, "localhost"), true);
+  assert.equal(legacyExportEnabled(env, "comercio-cloud.onrender.com"), true);
+  assert.equal(legacyExportConfig(env, "comercio-cloud.onrender.com").projectId, "distribuidora-play-boy");
   for (const [config, host] of [
-    [{ ...env, DEV: false }, "localhost"],
     [{ ...env, VITE_ENABLE_LEGACY_EXPORT: "false" }, "localhost"],
-    [env, "orbita.example.com"],
+    [{ ...env, VITE_ENABLE_LEGACY_EXPORT: "false" }, "comercio-cloud.onrender.com"],
   ])
     assert.equal(legacyExportEnabled(config, host), false);
   assert.equal(legacyExportEnabled({ ...env, VITE_DATA_ADAPTER: "firebase" }, "localhost"), true);
@@ -124,8 +125,15 @@ test("menu do exportador fica oculto mesmo com exportação técnica ativa", () 
   );
   assert.equal(
     legacyExportMenuVisible(
-      { ...env, VITE_SHOW_LEGACY_EXPORT_MENU: "true", DEV: false },
-      "localhost",
+      { ...env, VITE_SHOW_LEGACY_EXPORT_MENU: "true" },
+      "comercio-cloud.onrender.com",
+    ),
+    true,
+  );
+  assert.equal(
+    legacyExportMenuVisible(
+      { ...env, VITE_SHOW_LEGACY_EXPORT_MENU: "true", VITE_ENABLE_LEGACY_EXPORT: "false" },
+      "comercio-cloud.onrender.com",
     ),
     false,
   );

@@ -1,4 +1,5 @@
 import { ImportCompany } from "../components/ImportCompany";
+import { DataCleanup } from "../components/DataCleanup";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, Button, Field, Table, Cell } from "../components/ui";
@@ -31,7 +32,7 @@ export function BackupRestore({
       setPreview(null);
       setTab("export");
     },
-    tab === "restore",
+    tab === "restore" || tab === "cleanup",
     10,
   );
   if (member.role !== "owner") return <Card>{t("denied")}</Card>;
@@ -87,9 +88,9 @@ export function BackupRestore({
       {data.settings?.legacyMigration && <p role="status" className="rounded-xl bg-slate-100 p-4 text-sm dark:bg-slate-800">
         Migração do sistema antigo: {data.settings.legacyMigration.status === "completed" ? "concluída" : "em andamento — selecione o mesmo JSON em Restaurar para retomar"}.
         {" "}{data.settings.legacyMigration.cursor}/{data.settings.legacyMigration.total} documentos gravados.
-        {" "}A visão geral consulta até 100 registros recentes por coleção; esse limite de exibição não limita a importação.
+        {" "}Os indicadores financeiros da visão geral consideram o histórico completo; as listas operacionais exibem registros recentes para manter o carregamento rápido.
       </p>}
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <Button
           disabled={busy}
           secondary={tab !== "export"}
@@ -110,6 +111,17 @@ export function BackupRestore({
         >
           {f("restore")}
         </Button>
+        <Button
+          disabled={busy}
+          secondary={tab !== "cleanup"}
+          onClick={() => {
+            setTab("cleanup");
+            setNotice("");
+            setError("");
+          }}
+        >
+          Limpar dados
+        </Button>
       </div>
       {error && (
         <p
@@ -124,7 +136,9 @@ export function BackupRestore({
           {notice}
         </p>
       )}
-      {tab === "export" ? (
+      {tab === "cleanup" ? (
+        <DataCleanup tenantId={tenantId} tenantName={tenantName} run={run} onComplete={onRestored} />
+      ) : tab === "export" ? (
         <Card title={f("choose")}>
           <Field label={f("format")}>
             <select

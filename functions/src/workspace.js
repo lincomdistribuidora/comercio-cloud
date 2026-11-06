@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { HttpsError } from "firebase-functions/v2/https";
+import { AggregateField } from "firebase-admin/firestore";
 import { id } from "./instagram/service.js";
 import { publicStoreProjection } from "./domain/storefront.js";
 
@@ -62,14 +63,30 @@ export async function workspaceSnapshot(db, req, meter) {
       return [name, q.docs.map((d) => ({ ...d.data(), id: d.id }))];
     }),
   );
+  const [salesAggregate, pendingAggregate, productsAggregate] = await Promise.all([
+    tenant.collection("sales").where("status", "==", "completed")
+      .aggregate({ revenue: AggregateField.sum("total"), count: AggregateField.count() }).get(),
+    tenant.collection("sales").where("status", "==", "pending").count().get(),
+    tenant.collection("products").count().get(),
+  ]);
+  meter.firestoreReads += 3;
+  const salesTotals = salesAggregate.data();
+  const overview = {
+    ...(member.role === "owner" || member.permissions?.includes("finance.manage")
+      ? { completedRevenue: salesTotals.revenue || 0 }
+      : {}),
+    completedSalesCount: salesTotals.count || 0,
+    pendingSalesCount: pendingAggregate.data().count || 0,
+    productsCount: productsAggregate.data().count || 0,
+  };
   const usage =
     member.role === "owner"
       ? await tenant.collection("metrics").doc("usage").get()
       : null;
   if (usage) meter.firestoreReads++;
   const result = Object.fromEntries(rows);
-  // O retrato geral limita cada coleção a 100. Inclui os saldos iniciais dos
-  // clientes retornados, mesmo que seus lançamentos não estejam nessa janela.
+  // As listas operacionais são limitadas a 100 registros recentes; os indicadores
+  // financeiros acima são agregações históricas e não usam essa janela.
   if (result.customerLedger) {
     const present = new Set(result.customerLedger.map((r) => r.id));
     for (const customer of result.customers) {
@@ -84,6 +101,7 @@ export async function workspaceSnapshot(db, req, meter) {
     entries: [],
     ...result,
     settings,
+    overview,
     subscription: { storeAccess: storeAccess(tid, settings) },
     usage: usage?.data() || { commands: 0, writes: 0 },
   };

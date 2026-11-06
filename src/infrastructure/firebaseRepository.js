@@ -110,6 +110,12 @@ export const firebaseRepository = {
   },
   /** Todas as escritas passam pelo backend, que valida usuário, empresa e capacidade. */
   async command(tenantId, action, payload) {
+    if (action === "tenantData") {
+      return (await httpsCallable(firebase.functions, "tenantData", { timeout: 540000 })({
+        tenantId,
+        ...payload,
+      })).data;
+    }
     if (action === "importCompany") {
       const apply = httpsCallable(firebase.functions, "command", { timeout: 120000 });
       let previous = -1;

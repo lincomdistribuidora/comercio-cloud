@@ -10,13 +10,15 @@ import {
   forecast,
 } from "../domain/policy";
 import { money, form, Badge, Packaging } from "./shared";
-/** Indicadores operacionais; a consulta Firebase contém os 100 registros mais recentes. */
+/** Indicadores financeiros usam agregações históricas; a tabela mostra vendas recentes. */
 export function Overview({ data: d }) {
   const { t } = useTranslation();
   const m = (v) => money(v, d.settings.currency);
-  const total = d.sales
-    .filter((s) => s.status === "completed")
-    .reduce((a, s) => a + s.total, 0);
+  const total = d.overview?.completedRevenue ??
+    d.sales.filter((s) => s.status === "completed").reduce((a, s) => a + s.total, 0);
+  const productsCount = d.overview?.productsCount ?? d.products.length;
+  const pendingCount = d.overview?.pendingSalesCount ??
+    d.sales.filter((s) => s.status === "pending").length;
   return (
     <div className="space-y-6">
       {d.products.some((p) => stockStatus(p) !== "normal") && (
@@ -29,10 +31,10 @@ export function Overview({ data: d }) {
       <div className="grid gap-4 sm:grid-cols-3">
         {[
           [t("overview.revenue"), m(total)],
-          [t("overview.products"), d.products.length],
+          [t("overview.products"), productsCount],
           [
             t("overview.pending"),
-            d.sales.filter((s) => s.status === "pending").length,
+            pendingCount,
           ],
         ].map(([label, value]) => (
           <Card key={label}>

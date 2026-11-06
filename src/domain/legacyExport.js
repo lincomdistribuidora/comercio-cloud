@@ -1,12 +1,8 @@
-/** Exportação temporária só em desenvolvimento local; usa sessão de origem separada. */
+/** Exportação do legado habilitada por configuração; a interface também exige operador da plataforma. */
 export function legacyExportEnabled(env, hostname) {
-  return (
-    env?.DEV === true &&
-    env.VITE_ENABLE_LEGACY_EXPORT === "true" &&
-    ["localhost", "127.0.0.1", "[::1]", "::1"].includes(hostname)
-  );
+  return env?.VITE_ENABLE_LEGACY_EXPORT === "true";
 }
-/** Oculto no sidebar por padrão, mesmo quando o exportador técnico está habilitado. */
+/** O App só apresenta o item a usuários reconhecidos como operadores da plataforma. */
 export function legacyExportMenuVisible(env, hostname) {
   return (
     env?.VITE_SHOW_LEGACY_EXPORT_MENU === "true" &&
@@ -17,7 +13,7 @@ export function legacyExportMenuVisible(env, hostname) {
 export function legacyExportConfig(env, hostname) {
   if (!legacyExportEnabled(env, hostname))
     throw Error(
-      "Exportação temporária disponível apenas no Vite local, com a opção habilitada.",
+      "Exportação do sistema antigo desabilitada. Habilite VITE_ENABLE_LEGACY_EXPORT e configure as credenciais web do projeto de origem.",
     );
   const projectId = String(env.VITE_LEGACY_FIREBASE_PROJECT_ID || "").trim(),
     apiKey = String(env.VITE_LEGACY_FIREBASE_API_KEY || "").trim();
@@ -26,7 +22,7 @@ export function legacyExportConfig(env, hostname) {
       "O projeto de origem deve ser distribuidora-play-boy. Não use comercio-cloud aqui.",
     );
   if (!apiKey)
-    throw Error("Preencha VITE_LEGACY_FIREBASE_API_KEY no .env.local.");
+    throw Error("Configure VITE_LEGACY_FIREBASE_API_KEY no ambiente de execução.");
   return {
     apiKey,
     projectId,
@@ -95,7 +91,7 @@ export function legacyExportError(error) {
   if (code === "auth/operation-not-allowed")
     return "Acesso por e-mail/senha não está habilitado no Firebase antigo.";
   if (code === "auth/unauthorized-domain")
-    return "O Firebase antigo não autoriza este domínio local para autenticação.";
+    return "O Firebase antigo não autoriza o domínio atual para autenticação. Verifique os domínios autorizados no Firebase de origem.";
   if (code === "auth/too-many-requests")
     return "Muitas tentativas. Aguarde antes de tentar novamente.";
   if (code === "auth/network-request-failed" || code === "unavailable")
