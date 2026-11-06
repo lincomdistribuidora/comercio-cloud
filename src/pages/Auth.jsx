@@ -20,6 +20,7 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
   const [register, setRegister] = useState(initialRegister);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pendingGoogleLink, setPendingGoogleLink] = useState(false);
 
   if (!isFirebase) return <DemoAccess />;
 
@@ -39,6 +40,11 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
         setStep("password");
       } else {
         const user = await repository.login(email.trim(), form.get("password"), register);
+        if (pendingGoogleLink) {
+          await repository.linkGoogleToCurrentUser(user);
+          setPendingGoogleLink(false);
+          setNotice("Conta Google vinculada com sucesso.");
+        }
         if (partner && register) {
           const { data } = await httpsCallable(firebase.functions, "partnerEnrollment")({
             contact: { name: partnerName.trim(), phone: partnerPhone.replace(/[^0-9+]/g, "") },
@@ -80,9 +86,15 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
         onPartnerEnrolled?.(data);
       }
     } catch (e) {
-      setError(e.code === "auth/account-exists-with-different-credential"
-        ? "Este e-mail já possui cadastro por senha. Entre primeiro com e-mail e senha; depois será possível vincular o Google com segurança."
-        : e.message);
+      if (e.code === "auth/account-exists-with-different-credential" && e.customData?.email) {
+        setEmail(e.customData.email);
+        setRegister(false);
+        setPendingGoogleLink(true);
+        setStep("password");
+        setNotice("Este e-mail já tem uma conta por senha. Entre com a senha atual para vincular o Google com segurança.");
+      } else {
+        setError(e.message);
+      }
     } finally {
       setBusy(false);
     }
