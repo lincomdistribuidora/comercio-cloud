@@ -1,5 +1,5 @@
 export function rateFor(activeStores) {
-  if (activeStores > 20) return 20;
+  if (activeStores >= 20) return 20;
   if (activeStores >= 15) return 15;
   if (activeStores >= 10) return 10;
   return activeStores > 0 ? 5 : 0;
