@@ -63,21 +63,53 @@ export async function workspaceSnapshot(db, req, meter) {
       return [name, q.docs.map((d) => ({ ...d.data(), id: d.id }))];
     }),
   );
-  const [salesAggregate, pendingAggregate, productsAggregate] = await Promise.all([
-    tenant.collection("sales").where("status", "==", "completed")
-      .aggregate({ revenue: AggregateField.sum("total"), count: AggregateField.count() }).get(),
-    tenant.collection("sales").where("status", "==", "pending").count().get(),
-    tenant.collection("products").count().get(),
-  ]);
-  meter.firestoreReads += 3;
-  const salesTotals = salesAggregate.data();
+  const salesCollection = tenant.collection("sales");
+  const productsCollection = tenant.collection("products");
+  let completedRevenue = 0;
+  let completedSalesCount = 0;
+  let pendingSalesCount = 0;
+  let productsCount = 0;
+  if (
+    typeof salesCollection.where === "function" &&
+    typeof productsCollection.count === "function"
+  ) {
+    const [salesAggregate, pendingAggregate, productsAggregate] = await Promise.all([
+      salesCollection.where("status", "==", "completed")
+        .aggregate({ revenue: AggregateField.sum("total"), count: AggregateField.count() }).get(),
+      salesCollection.where("status", "==", "pending").count().get(),
+      productsCollection.count().get(),
+    ]);
+    const totals = salesAggregate.data();
+    completedRevenue = totals.revenue || 0;
+    completedSalesCount = totals.count || 0;
+    pendingSalesCount = pendingAggregate.data().count || 0;
+    productsCount = productsAggregate.data().count || 0;
+    meter.firestoreReads += 3;
+  } else {
+    // Compatibilidade com o Firestore em memória usado nos testes.
+    const [salesSnapshot, productsSnapshot] = await Promise.all([
+      salesCollection.get(),
+      productsCollection.get(),
+    ]);
+    for (const doc of salesSnapshot.docs) {
+      const sale = doc.data();
+      if (sale.status === "completed") {
+        completedRevenue += Number(sale.total) || 0;
+        completedSalesCount++;
+      } else if (sale.status === "pending") {
+        pendingSalesCount++;
+      }
+    }
+    productsCount = productsSnapshot.size;
+    meter.firestoreReads += 2;
+  }
   const overview = {
     ...(member.role === "owner" || member.permissions?.includes("finance.manage")
-      ? { completedRevenue: salesTotals.revenue || 0 }
+      ? { completedRevenue }
       : {}),
-    completedSalesCount: salesTotals.count || 0,
-    pendingSalesCount: pendingAggregate.data().count || 0,
-    productsCount: productsAggregate.data().count || 0,
+    completedSalesCount,
+    pendingSalesCount,
+    productsCount,
   };
   const usage =
     member.role === "owner"

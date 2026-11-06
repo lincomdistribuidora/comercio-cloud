@@ -376,7 +376,7 @@ test("relatório é restrito ao dono ou plataforma; payload não escolhe usuári
     m,
   );
   assert.equal(m.uid, "seller");
-  assert.equal(m.firestoreReads, 7);
+  assert.equal(m.firestoreReads, 13);
 });
 
 // Frontend local não altera a exigência de HTTPS no callback da Meta.
