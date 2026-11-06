@@ -70,7 +70,7 @@ export function PublicSite({ theme, toggleTheme }) {
             >
               {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
             </button>
-            {isFirebase && <a className="font-semibold text-brand" href="/parceiros">Quero ser um parceiro</a>}
+            {isFirebase && <a className="font-semibold text-brand" href="/#/parceiros">Quero ser um parceiro</a>}
             <a className="font-medium" href="#/login">
               {t("home.login")}
             </a>
