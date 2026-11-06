@@ -6,6 +6,7 @@ import { Card, Button, Field, Table, Cell } from "../components/ui";
 import { can, cents } from "../domain/policy";
 import { PAYMENT_METHODS } from "../domain/customerAccount";
 import { money, Packaging, Badge } from "./shared";
+import { formatDateTime } from "../domain/dateTime";
 /** Consulta e alteração são modos exclusivos; toda gravação exige conferência explícita. */
 export function SaleDetail({
   data,
@@ -118,9 +119,7 @@ export function SaleDetail({
               sale.customerName ||
               t("sales.walkIn")}{" "}
             •{" "}
-            {new Date(sale.date).toLocaleString(
-              data.settings.locale || "pt-BR",
-            )}
+            {formatDateTime(sale.date)}
           </p>
         </div>
         <Button
@@ -214,9 +213,7 @@ export function SaleDetail({
               receipts.map((e) => (
                 <div key={e.id} className="mb-3 text-sm">
                   <p className="text-slate-500 dark:text-slate-300">
-                    {new Date(e.date).toLocaleString(
-                      data.settings.locale || "pt-BR",
-                    )}
+                    {formatDateTime(e.date)}
                   </p>
                   {e.payments?.map((p, n) => (
                     <p key={n}>
