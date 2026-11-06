@@ -18,6 +18,7 @@ import {
   slug,
 } from "./workspace.js";
 import { validateStorefront } from "./domain/storefront.js";
+import { employeeVoucherBalance, canCreateEmployeeVoucher, canRegisterEmployeeVoucherPayment } from "./domain/employeeVouchers.js";
 import {
   publicInstagramService,
   instagramOptions,
@@ -532,16 +533,15 @@ async function handleCommand(req, meter) {
       const ledgerSnap = await meteredGet(tx, ledgerQuery);
       if (ledgerSnap.size >= 5000)
         fail("Histórico de vales excedeu o limite de segurança. Solicite um extrato ao suporte.", "resource-exhausted");
-      const balance = ledgerSnap.docs.reduce((sum, doc) => {
-        const entry = doc.data();
-        return sum + (entry.kind === "voucher" ? entry.amount : -entry.amount);
-      }, 0);
-      if (payment && amount > balance)
+      const entryRef = ref("employeeLedger", identifier(p.requestId));
+      const previousEntry = await meteredGet(tx, entryRef);
+      if (previousEntry.exists) return { ok: true, replayed: true };
+      const balance = employeeVoucherBalance(ledgerSnap.docs.map((doc) => doc.data()));
+      if (payment && !canRegisterEmployeeVoucherPayment(balance, amount))
         fail("O pagamento não pode ser maior que o saldo devedor do funcionário.", "failed-precondition");
-      if (!payment && balance + amount > (employee.voucherLimit || 0))
+      if (!payment && !canCreateEmployeeVoucher(balance, amount, employee.voucherLimit || 0))
         fail("Este vale ultrapassa o limite autorizado. Saldo disponível: " +
           Math.max(0, (employee.voucherLimit || 0) - balance) + " centavos.", "failed-precondition");
-      const entryRef = ref("employeeLedger");
       set(entryRef, {
         employeeUid: targetUid,
         employeeName: employee.name,
