@@ -39,6 +39,12 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
         setStep("password");
       } else {
         const user = await repository.login(email.trim(), form.get("password"), register);
+        if (partner && register) {
+          const { data } = await httpsCallable(firebase.functions, "partnerEnrollment")({
+            contact: { name: partnerName.trim(), phone: partnerPhone.replace(/[^0-9+]/g, "") },
+          });
+          onPartnerEnrolled?.(data);
+        }
         if (register) {
           await repository.sendVerificationEmail(user);
           await repository.logout();
@@ -46,12 +52,6 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
           setNotice("Conta criada. Enviamos um link de verificação para seu e-mail. Confirme o endereço e depois entre normalmente.");
           setRegister(false);
           return;
-        }
-        if (partner && register) {
-          const { data } = await httpsCallable(firebase.functions, "partnerEnrollment")({
-            contact: { name: partnerName.trim(), phone: partnerPhone.replace(/[^0-9+]/g, "") },
-          });
-          onPartnerEnrolled?.(data);
         }
       }
     } catch (e) {
