@@ -120,8 +120,8 @@ export async function workspaceSnapshot(db, req, meter) {
       : null;
   if (usage) meter.firestoreReads++;
   const result = Object.fromEntries(rows);
-  // As listas operacionais são limitadas a 100 registros recentes; os indicadores
-  // financeiros acima são agregações históricas e não usam essa janela.
+  // Listas operacionais de catálogo/contatos permanecem limitadas a 100 registros;
+  // vendas e movimentações financeiras do cliente são carregadas com histórico ampliado.
   if (result.customerLedger) {
     const present = new Set(result.customerLedger.map((r) => r.id));
     for (const customer of result.customers) {
