@@ -39,6 +39,7 @@ export function EmployeeVouchers({ data: d, member, run, busy }) {
       employeeUid: isOwner ? targetUid : member.uid,
       description: values.description,
       amount,
+      requestId: crypto.randomUUID(),
     });
     if (ok) element.reset();
   }
