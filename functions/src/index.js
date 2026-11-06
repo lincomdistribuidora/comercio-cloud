@@ -523,9 +523,11 @@ async function handleCommand(req, meter) {
         fail("Você só pode registrar seus próprios vales.", "permission-denied");
       const targetRef = ref("employees", targetUid);
       const targetSnap = await meteredGet(tx, targetRef);
-      if (!targetSnap.exists || targetSnap.data().active !== true)
-        fail("Funcionário não encontrado ou inativo.", "not-found");
+      if (!targetSnap.exists)
+        fail("Funcionário não encontrado.", "not-found");
       const employee = targetSnap.data();
+      if (!payment && employee.active !== true)
+        fail("Funcionário inativo não pode registrar novos vales.", "failed-precondition");
       if (!payment && employee.voucherEnabled !== true)
         fail("O proprietário ainda não habilitou os vales para este funcionário.", "failed-precondition");
       const amount = integer(p.amount, 1, 1e11);
