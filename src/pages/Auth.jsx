@@ -9,7 +9,7 @@ import { isFirebase } from "../infrastructure/firebase";
 import { Button, Field } from "../components/ui";
 
 /** Entrada por e-mail com decisão explícita entre entrar e cadastrar. */
-export default function Auth({ initialRegister = false, partner = false }) {
+export default function Auth({ initialRegister = false, partner = false, onPartnerEnrolled }) {
   const { t } = useTranslation();
   const [step, setStep] = useState("email");
   const [email, setEmail] = useState("");
@@ -39,9 +39,10 @@ export default function Auth({ initialRegister = false, partner = false }) {
       } else {
         await repository.login(email.trim(), form.get("password"), register);
         if (partner && register) {
-          await httpsCallable(firebase.functions, "partnerEnrollment")({
+          const { data } = await httpsCallable(firebase.functions, "partnerEnrollment")({
             contact: { name: partnerName.trim(), phone: partnerPhone.replace(/[^0-9+]/g, "") },
           });
+          onPartnerEnrolled?.(data);
         }
       }
     } catch (e) {
