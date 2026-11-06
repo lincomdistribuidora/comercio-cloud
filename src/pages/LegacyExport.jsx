@@ -86,9 +86,9 @@ export function LegacyExport({ member, user }) {
       const blob = new Blob([JSON.stringify(output, null, 2)], {
         type: "application/json",
       });
-      if (blob.size > 10 * 1024 * 1024)
+      if (blob.size > 8 * 1024 * 1024)
         throw Error(
-          "O arquivo completo excede 10 MB, limite atual do importador. Nenhum arquivo parcial foi gerado; os limites precisam ser adaptados.",
+          "O arquivo completo excede 8 MB, limite do importador Firebase. Nenhum arquivo parcial foi disponibilizado; reduza a origem ou adapte os limites antes de migrar.",
         );
       if (alive.current) setResult({ output, blob });
     } catch (e) {
