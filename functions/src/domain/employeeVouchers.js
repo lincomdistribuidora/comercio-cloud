@@ -7,7 +7,7 @@ export function employeeVoucherBalance(entries) {
   );
 }
 export function canCreateEmployeeVoucher(balance, amount, limit) {
-  return Number.isSafeInteger(balance) &&
+  return Number.isSafeInteger(balance) && balance >= 0 &&
     Number.isSafeInteger(amount) && amount > 0 &&
     Number.isSafeInteger(limit) && limit >= 0 &&
     balance + amount <= limit;
