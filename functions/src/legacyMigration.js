@@ -166,7 +166,7 @@ export async function importCompany(db, req, meter) {
       cursor: processed, total: plan.documents.length,
       status: completed ? "completed" : "running", counts: plan.counts,
       warnings: plan.warnings, startedAt, actorUid: req.auth.uid,
-      actorEmail: req.auth.token.email || "",
+      actorEmail: req.auth.token?.email || "",
       actorRole: platformOperator ? "platformOperator" : "owner",
       ...(completed ? { completedAt: new Date().toISOString() } : {}),
     };
