@@ -35,5 +35,8 @@
   },
   "nav": {
     "vouchers": "Vales"
+  },
+  "subtitle": {
+    "vouchers": "Consulte seus vales, limites e pagamentos registrados."
   }
 }
