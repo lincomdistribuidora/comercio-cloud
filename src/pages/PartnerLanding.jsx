@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, BadgeCheck, ChartNoAxesCombined, Gift, Handshake, Link2, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, BadgeCheck, TrendingUp, Gift, Handshake, Link2, ShieldCheck, Users } from "lucide-react";
 
 const tiers = [
   { range: "1 a 9 clientes ativos", rate: 5 },
@@ -56,7 +56,7 @@ export function PartnerLanding() {
             <div className="rounded-3xl border border-emerald-300/20 bg-[#14262e] p-6 shadow-2xl shadow-black/20 sm:p-8">
               <div className="flex items-center justify-between gap-3">
                 <div><p className="text-sm text-slate-400">Seu programa de indicações</p><h2 className="mt-1 text-xl font-semibold">Cresça junto com seus clientes</h2></div>
-                <div className="rounded-2xl bg-emerald-400/10 p-3 text-emerald-300"><ChartNoAxesCombined size={27}/></div>
+                <div className="rounded-2xl bg-emerald-400/10 p-3 text-emerald-300"><TrendingUp size={27}/></div>
               </div>
               <div className="mt-8 grid grid-cols-2 gap-3">
                 <div className="rounded-2xl bg-[#0d1b21] p-5"><Users className="text-emerald-400"/><p className="mt-4 text-3xl font-semibold">5%–20%</p><p className="mt-1 text-sm text-slate-400">Faixas de comissão</p></div>
@@ -121,7 +121,7 @@ export function PartnerLanding() {
             {[
               {icon: Link2, title:"1. Faça seu cadastro", body:"Crie sua conta de parceiro com seus dados pessoais e de contato. Não precisa abrir uma loja."},
               {icon: Users, title:"2. Indique empresas", body:"Compartilhe seu link individual com empresas que possam aproveitar a plataforma Órbita."},
-              {icon: ChartNoAxesCombined, title:"3. Acompanhe resultados", body:"Consulte clientes indicados, situação das contas e evolução das suas comissões na área do parceiro."},
+              {icon: TrendingUp, title:"3. Acompanhe resultados", body:"Consulte clientes indicados, situação das contas e evolução das suas comissões na área do parceiro."},
             ].map(item => <article key={item.title} className="rounded-2xl border border-white/10 bg-[#14232a] p-6"><item.icon className="text-emerald-400" size={25}/><h3 className="mt-5 text-lg font-semibold">{item.title}</h3><p className="mt-2 text-sm leading-relaxed text-slate-400">{item.body}</p></article>)}
           </div>
           <div className="mt-12 rounded-3xl bg-gradient-to-r from-emerald-500 to-teal-400 p-8 text-slate-950 sm:flex sm:items-center sm:justify-between sm:p-12">
