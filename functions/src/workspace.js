@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { HttpsError } from "firebase-functions/v2/https";
+import { AggregateField } from "firebase-admin/firestore";
 import { id } from "./instagram/service.js";
 import { publicStoreProjection } from "./domain/storefront.js";
 
@@ -53,23 +54,74 @@ export async function workspaceSnapshot(db, req, meter) {
     names.push("entries", "customerLedger");
   const rows = await Promise.all(
     names.map(async (name) => {
+      // O histórico financeiro do cliente precisa ser completo: o limite de 100
+      // continua nas listas operacionais, mas não pode truncar vendas/extrato.
+      const limit = name === "sales" || name === "customerLedger" ? 20000 : 100;
       const q = await tenant
         .collection(name)
         .orderBy("createdAt", "desc")
-        .limit(100)
+        .limit(limit)
         .get();
       meter.firestoreReads += Math.max(1, q.size);
       return [name, q.docs.map((d) => ({ ...d.data(), id: d.id }))];
     }),
   );
+  const salesCollection = tenant.collection("sales");
+  const productsCollection = tenant.collection("products");
+  let completedRevenue = 0;
+  let completedSalesCount = 0;
+  let pendingSalesCount = 0;
+  let productsCount = 0;
+  if (
+    typeof salesCollection.where === "function" &&
+    typeof productsCollection.count === "function"
+  ) {
+    const [salesAggregate, pendingAggregate, productsAggregate] = await Promise.all([
+      salesCollection.where("status", "==", "completed")
+        .aggregate({ revenue: AggregateField.sum("total"), count: AggregateField.count() }).get(),
+      salesCollection.where("status", "==", "pending").count().get(),
+      productsCollection.count().get(),
+    ]);
+    const totals = salesAggregate.data();
+    completedRevenue = totals.revenue || 0;
+    completedSalesCount = totals.count || 0;
+    pendingSalesCount = pendingAggregate.data().count || 0;
+    productsCount = productsAggregate.data().count || 0;
+    meter.firestoreReads += 3;
+  } else {
+    // Compatibilidade com o Firestore em memória usado nos testes.
+    const [salesSnapshot, productsSnapshot] = await Promise.all([
+      salesCollection.get(),
+      productsCollection.get(),
+    ]);
+    for (const doc of salesSnapshot.docs) {
+      const sale = doc.data();
+      if (sale.status === "completed") {
+        completedRevenue += Number(sale.total) || 0;
+        completedSalesCount++;
+      } else if (sale.status === "pending") {
+        pendingSalesCount++;
+      }
+    }
+    productsCount = productsSnapshot.size;
+    meter.firestoreReads += 2;
+  }
+  const overview = {
+    ...(member.role === "owner" || member.permissions?.includes("finance.manage")
+      ? { completedRevenue }
+      : {}),
+    completedSalesCount,
+    pendingSalesCount,
+    productsCount,
+  };
   const usage =
     member.role === "owner"
       ? await tenant.collection("metrics").doc("usage").get()
       : null;
   if (usage) meter.firestoreReads++;
   const result = Object.fromEntries(rows);
-  // O retrato geral limita cada coleção a 100. Inclui os saldos iniciais dos
-  // clientes retornados, mesmo que seus lançamentos não estejam nessa janela.
+  // Listas operacionais de catálogo/contatos permanecem limitadas a 100 registros;
+  // vendas e movimentações financeiras do cliente são carregadas com histórico ampliado.
   if (result.customerLedger) {
     const present = new Set(result.customerLedger.map((r) => r.id));
     for (const customer of result.customers) {
@@ -84,6 +136,7 @@ export async function workspaceSnapshot(db, req, meter) {
     entries: [],
     ...result,
     settings,
+    overview,
     subscription: { storeAccess: storeAccess(tid, settings) },
     usage: usage?.data() || { commands: 0, writes: 0 },
   };

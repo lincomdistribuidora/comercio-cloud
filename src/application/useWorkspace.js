@@ -64,12 +64,12 @@ export function useWorkspace() {
     };
   }, [tenantId, tenants]);
   /** Executa uma ação e recarrega dados somente após confirmação do backend. */
-  async function run(action, payload) {
+  async function run(action, payload, targetTenantId = tenantId) {
     setBusy(true);
     setError("");
     setNotice(null);
     try {
-      const result = await repository.command(tenantId, action, payload);
+      const result = await repository.command(targetTenantId, action, payload);
       if (
         action === "archiveEstablishment" ||
         action === "restoreBackup" ||
@@ -81,7 +81,7 @@ export function useWorkspace() {
         action === "createEstablishment"
       )
         await refreshMemberships();
-      else setData(await repository.read(tenantId, tenant.member));
+      else if (targetTenantId === tenantId) setData(await repository.read(tenantId, tenant.member));
       if (action === "employee")
         setNotice({ key: "team.saved", values: { name: payload.name } });
       return result;

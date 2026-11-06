@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { usePanelBack } from "../application/usePanelBack";
 import { prepareCompanyImport } from "../domain/legacyImport";
@@ -12,6 +12,7 @@ export function ImportCompany({
   busy,
   onClose,
   initialInput,
+  targetTenantId,
 }) {
   const { t } = useTranslation(),
     f = (k) => t("companyMigration." + k),
@@ -19,7 +20,9 @@ export function ImportCompany({
     [preview, setPreview] = useState(null),
     [error, setError] = useState(""),
     [confirmed, setConfirmed] = useState(false),
-    [done, setDone] = useState(false);
+    [done, setDone] = useState(false),
+    [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   useEffect(() => {
     if (!initialInput) return;
     setInput(initialInput);
@@ -51,6 +54,7 @@ export function ImportCompany({
     }
   }
   return (
+    <>
     <Card title={f("title")}>
       <p className="mb-3">
         {t("migration.destination")}: <b>{tenantName}</b>
@@ -140,19 +144,28 @@ export function ImportCompany({
               <Button
                 disabled={
                   busy ||
+                  submitting ||
                   !confirmed ||
                   !!preview.errors.length ||
                   (!preview.ready && !isFirebase)
                 }
                 onClick={async () => {
-                  if (await run("importCompany", { input })) {
-                    setDone(true);
+                  // Bloqueio síncrono evita duas chamadas antes da próxima renderização.
+                  if (submittingRef.current || busy) return;
+                  submittingRef.current = true;
+                  setSubmitting(true);
+                  try {
+                    if (await run("importCompany", { input }, targetTenantId)) {
+                      setDone(true);
+                    }
+                  } finally {
+                    submittingRef.current = false;
+                    setSubmitting(false);
                   }
                 }}
               >
                 {t("migration.apply")}
               </Button>
-              {busy && <p role="status">Importando. Aguarde a conclusão; em caso de falha, retome com o mesmo arquivo.</p>}
             </div>
           )}
         </>
@@ -163,5 +176,24 @@ export function ImportCompany({
         </Button>
       </div>
     </Card>
+    {(submitting || busy) && (
+      <div
+        className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/60 p-4"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="company-import-loading-title"
+        aria-describedby="company-import-loading-description"
+      >
+        <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-2xl dark:bg-slate-900">
+          <div className="mx-auto mb-5 h-12 w-12 animate-spin rounded-full border-4 border-slate-200 border-t-emerald-600" aria-hidden="true" />
+          <h2 id="company-import-loading-title" className="text-lg font-semibold">Importando os dados da empresa</h2>
+          <p id="company-import-loading-description" className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+            Aguarde enquanto produtos, clientes e vendas históricas são gravados. Não feche esta tela nem tente iniciar outra importação.
+          </p>
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">O processo pode levar alguns minutos. Em caso de interrupção, será possível retomá-lo com o mesmo arquivo JSON.</p>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

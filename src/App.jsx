@@ -164,7 +164,7 @@ export default function App() {
       ? [["files", FolderOpen]]
       : []),
     ...(w.user.platformAdmin ? [["platform", ShieldCheck]] : []),
-    ...(member.role === "owner"
+    ...(member.role === "owner" || w.user.platformAdmin
       ? [
           ...(w.user.platformAdmin && legacyExportMenuVisible(import.meta.env, window.location.hostname)
             ? [["legacyExport", FolderOpen]]
@@ -479,6 +479,15 @@ export default function App() {
               )}
             </div>
           </div>
+          <footer className="border-t border-slate-200 dark:border-slate-700 px-6 py-5 text-center text-xs leading-6 text-slate-500 dark:text-slate-400 lg:px-10">
+            <p className="font-medium">Ambiente em fase de desenvolvimento por Yuri Takeo Miyazaki.</p>
+            <p>
+              Contato: <a className="underline" href="https://wa.me/5527988792730" target="_blank" rel="noreferrer">WhatsApp +55 (27) 9 8879-2730</a>
+              {" "}·{" "}
+              <a className="underline" href="tel:+5527988792730">Ligação</a>
+            </p>
+            <p>Previsão de lançamento: 01/01/2027.</p>
+          </footer>
         </main>
       </div>
     </PanelBackContext.Provider>

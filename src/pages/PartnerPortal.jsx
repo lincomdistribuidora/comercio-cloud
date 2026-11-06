@@ -101,7 +101,7 @@ export function PartnerPortal() {
         <label>Telefone para contato com DDD<input className="block w-full" type="tel" placeholder="27999999999" required value={contact.phone} onChange={e => setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label>
         <p>Seu telefone será utilizado para contato e não será publicado no link de indicação.</p>
         <Button disabled={busy}>{code ? "Salvar meus dados" : "Concluir cadastro de parceiro"}</Button>
-      </form>}
+      </form>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
     </Card>}

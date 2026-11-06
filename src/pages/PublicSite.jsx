@@ -171,10 +171,16 @@ export function PublicSite({ theme, toggleTheme }) {
           </section>
         </main>
       )}
-      <footer className="mx-auto flex max-w-7xl flex-wrap justify-between gap-4 border-t border-slate-200 dark:border-slate-700 px-6 py-6 text-xs text-slate-500 dark:text-slate-300">
-        <span>
-          ◉ {t("brand")} · {t("appearance.language")}
-        </span>
+      <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 border-t border-slate-200 dark:border-slate-700 px-6 py-6 text-xs text-slate-500 dark:text-slate-300">
+        <div>
+          <p className="font-medium">Ambiente em fase de desenvolvimento por Yuri Takeo Miyazaki.</p>
+          <p>
+            Contato: <a className="underline" href="https://wa.me/5527988792730" target="_blank" rel="noreferrer">WhatsApp +55 (27) 9 8879-2730</a>
+            {" "}·{" "}
+            <a className="underline" href="tel:+5527988792730">Ligação</a>
+          </p>
+          <p>Previsão de lançamento: 01/01/2027.</p>
+        </div>
         {!employeeRoute && (
           <a className="underline" href="#/admin-setup">
             {t("localAuth.firstAdmin")}

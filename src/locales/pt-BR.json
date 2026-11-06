@@ -89,7 +89,7 @@
     "revenue": "Vendas concluídas",
     "products": "Produtos cadastrados",
     "pending": "Aguardando aprovação",
-    "window": "Base: até 100 registros recentes por coleção",
+    "window": "Indicadores com histórico completo; listas com registros recentes",
     "activity": "Últimas vendas",
     "start": "Comece por aqui",
     "step": {
@@ -144,7 +144,7 @@
     "notes": "Pendências / observações",
     "active": "Ativo",
     "inactive": "Inativo",
-    "hint": "No Firebase, a pessoa precisa criar sua conta antes de ser vinculada pelo e-mail. O salário é administrativo: não gera folha nem despesa automaticamente. Quem gerencia funcionários pode conceder as capacidades listadas; conceda essa permissão com cuidado.",
+    "hint": "Informe o e-mail do funcionário. Se ele ainda não tiver conta, a plataforma criará o acesso e enviará um e-mail para definir a senha; se já tiver, o vínculo será feito à conta existente. O salário é administrativo: não gera folha nem despesa automaticamente. Conceda capacidades com cuidado.",
     "demoHint": "Demonstração: após salvar o funcionário, escolha o nome dele em “Testar acesso como” no sidebar. As permissões e a política de baixa serão aplicadas à sessão de teste. Não é criada uma conta Firebase nem uma senha.",
     "localHint": "Defina ao menos um identificador permitido pela loja e uma senha inicial local. Na edição, deixe a senha vazia para mantê-la. O funcionário entra pela tela de acesso, escolhendo estabelecimento e tipo de identificador. As opções permitidas ficam em Configurações. Nenhum usuário Firebase é criado.",
     "passwordNeeded": "Este cadastro ainda não tem senha local. Preencha Senha inicial local para habilitar o acesso.",

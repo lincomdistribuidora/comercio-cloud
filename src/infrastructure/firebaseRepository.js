@@ -6,6 +6,10 @@ import {
   signOut,
   sendPasswordResetEmail,
   getIdTokenResult,
+  GoogleAuthProvider,
+  signInWithPopup,
+  linkWithPopup,
+  sendEmailVerification,
 } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "./firebase";
@@ -41,6 +45,19 @@ export const firebaseRepository = {
       ? createUserWithEmailAndPassword
       : signInWithEmailAndPassword;
     return (await fn(firebase.auth, email, password)).user;
+  },
+  async loginWithGoogle() {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    return (await signInWithPopup(firebase.auth, provider)).user;
+  },
+  async linkGoogleToCurrentUser(user) {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    return (await linkWithPopup(user, provider)).user;
+  },
+  async sendVerificationEmail(user) {
+    await sendEmailVerification(user);
   },
   async logout() {
     await signOut(firebase.auth);
@@ -110,6 +127,12 @@ export const firebaseRepository = {
   },
   /** Todas as escritas passam pelo backend, que valida usuário, empresa e capacidade. */
   async command(tenantId, action, payload) {
+    if (action === "tenantData") {
+      return (await httpsCallable(firebase.functions, "tenantData", { timeout: 540000 })({
+        tenantId,
+        ...payload,
+      })).data;
+    }
     if (action === "importCompany") {
       const apply = httpsCallable(firebase.functions, "command", { timeout: 120000 });
       let previous = -1;
@@ -150,12 +173,16 @@ export const firebaseRepository = {
       throw new Error(
         "Esta operação está disponível no modo local. A integração Firebase será feita na etapa final.",
       );
-    return (
+    const result = (
       await httpsCallable(
         firebase.functions,
         "command",
       )({ tenantId, action, payload })
     ).data;
+    if (action === "employee" && result.employeeCreated) {
+      await sendPasswordResetEmail(firebase.auth, payload.email.trim());
+    }
+    return result;
   },
   /** Restrito à custom claim platformAdmin, atribuída fora do navegador. */
   async platform() {

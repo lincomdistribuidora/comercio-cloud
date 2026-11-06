@@ -1,9 +1,12 @@
 import { ImportCompany } from "../components/ImportCompany";
+import { DataCleanup } from "../components/DataCleanup";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, Button, Field, Table, Cell } from "../components/ui";
 import { backupService } from "../application/backupService";
 import { usePanelBack } from "../application/usePanelBack";
+import { repository } from "../application/repository";
+import { useEffect } from "react";
 /** Exportação seletiva e restauração conferida, exclusivas do dono da unidade atual. */
 export function BackupRestore({
   tenantId,
@@ -25,16 +28,26 @@ export function BackupRestore({
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [preview, setPreview] = useState(null),
-    [confirmation, setConfirmation] = useState("");
+    [confirmation, setConfirmation] = useState(""),
+    [platformTenants, setPlatformTenants] = useState([]),
+    [targetTenantId, setTargetTenantId] = useState(tenantId);
+  const platformAdmin = user?.platformAdmin === true;
+  useEffect(() => {
+    setTargetTenantId(tenantId);
+  }, [tenantId]);
+  useEffect(() => {
+    if (!platformAdmin) return;
+    repository.platform().then(setPlatformTenants).catch((e) => setError(e.message));
+  }, [platformAdmin]);
   usePanelBack(
     () => {
       setPreview(null);
       setTab("export");
     },
-    tab === "restore",
+    tab === "restore" || tab === "cleanup",
     10,
   );
-  if (member.role !== "owner") return <Card>{t("denied")}</Card>;
+  if (member?.role !== "owner" && !platformAdmin) return <Card>{t("denied")}</Card>;
   async function exportFile() {
     setBusy(true);
     setError("");
@@ -58,19 +71,30 @@ export function BackupRestore({
       setBusy(false);
     }
   }
-  if (preview?.kind === "legacy" && !user?.platformAdmin) return <Card>{t("denied")}</Card>;
+  if (preview?.kind === "legacy" && member?.role !== "owner" && !platformAdmin) return <Card>{t("denied")}</Card>;
   if (preview?.kind === "legacy")
     return (
       <div className="space-y-5">
+        {platformAdmin && (
+          <Card title="Destino da migração">
+            <p className="mb-3 text-sm">Selecione a empresa que receberá os dados históricos. A importação só será aceita se o destino estiver vazio.</p>
+            <Field label="Empresa de destino">
+              <select className="w-full" value={targetTenantId} onChange={(e) => setTargetTenantId(e.target.value)}>
+                {platformTenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name} · {tenant.id}</option>)}
+              </select>
+            </Field>
+          </Card>
+        )}
         <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
           {f("legacyDetected")}
         </p>
         <ImportCompany
-          key={tenantId}
+          key={targetTenantId}
           initialInput={preview.input}
-          data={data}
-          tenantName={tenantName}
-          run={run}
+          data={platformAdmin ? { products: [], customers: [], sales: [] } : data}
+          tenantName={platformAdmin ? (platformTenants.find((x) => x.id === targetTenantId)?.name || tenantName) : tenantName}
+          targetTenantId={platformAdmin ? targetTenantId : tenantId}
+          run={(action, payload, target) => run(action, payload, target || tenantId)}
           busy={busy}
           onClose={() => {
             setPreview(null);
@@ -87,9 +111,9 @@ export function BackupRestore({
       {data.settings?.legacyMigration && <p role="status" className="rounded-xl bg-slate-100 p-4 text-sm dark:bg-slate-800">
         Migração do sistema antigo: {data.settings.legacyMigration.status === "completed" ? "concluída" : "em andamento — selecione o mesmo JSON em Restaurar para retomar"}.
         {" "}{data.settings.legacyMigration.cursor}/{data.settings.legacyMigration.total} documentos gravados.
-        {" "}A visão geral consulta até 100 registros recentes por coleção; esse limite de exibição não limita a importação.
+        {" "}Os indicadores financeiros da visão geral consideram o histórico completo; as listas operacionais exibem registros recentes para manter o carregamento rápido.
       </p>}
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <Button
           disabled={busy}
           secondary={tab !== "export"}
@@ -110,6 +134,17 @@ export function BackupRestore({
         >
           {f("restore")}
         </Button>
+        <Button
+          disabled={busy}
+          secondary={tab !== "cleanup"}
+          onClick={() => {
+            setTab("cleanup");
+            setNotice("");
+            setError("");
+          }}
+        >
+          Limpar dados
+        </Button>
       </div>
       {error && (
         <p
@@ -124,7 +159,9 @@ export function BackupRestore({
           {notice}
         </p>
       )}
-      {tab === "export" ? (
+      {tab === "cleanup" ? (
+        <DataCleanup tenantId={tenantId} tenantName={tenantName} run={run} onComplete={onRestored} />
+      ) : tab === "export" ? (
         <Card title={f("choose")}>
           <Field label={f("format")}>
             <select
