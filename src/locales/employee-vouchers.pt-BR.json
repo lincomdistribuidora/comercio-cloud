@@ -32,5 +32,8 @@
       "monthly": "Mensalmente"
     },
     "enable": "Habilitar vales para este funcionário"
+  },
+  "nav": {
+    "vouchers": "Vales"
   }
 }
