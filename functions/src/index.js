@@ -18,6 +18,8 @@ import {
   slug,
 } from "./workspace.js";
 import { validateStorefront } from "./domain/storefront.js";
+import { validateMenu } from "./domain/menus.js";
+import { canCreateEmployeeVoucher, canRegisterEmployeeVoucherPayment } from "./domain/employeeVouchers.js";
 import {
   publicInstagramService,
   instagramOptions,
@@ -360,6 +362,35 @@ async function handleCommand(req, meter) {
         createdAt: old.data()?.createdAt || stamp(),
         updatedAt: stamp(),
       });
+    } else if (action === "productImage") {
+      need("products.write");
+      const productRef = ref("products", identifier(p.id));
+      const productSnap = await meteredGet(tx, productRef);
+      if (!productSnap.exists) fail("Produto não encontrado.");
+      const imageId = p.imageId ? identifier(p.imageId) : "";
+      if (imageId && !/^[a-f0-9-]{36}$/i.test(imageId)) fail("Imagem inválida.");
+      set(productRef, { imageId, updatedAt: stamp() }, true);
+    } else if (action === "menuDelete") {
+      need("website.manage");
+      const menuRef = ref("menus", identifier(p.id));
+      const previous = await meteredGet(tx, menuRef);
+      if (!previous.exists) fail("Cardápio não encontrado.", "not-found");
+      if (previous.get("name") !== text(p.confirmName,120) ||
+          previous.get("version") !== integer(p.expectedVersion,0,1e9))
+        fail("O cardápio foi alterado. Atualize a tela antes de excluir.", "aborted");
+      tx.delete(menuRef);
+      writes++;
+    } else if (action === "menuSave") {
+      need("website.manage");
+      const productsSnap = await meteredGet(tx, tenant.collection("products").limit(500));
+      const products = productsSnap.docs.map(d => ({...d.data(),id:d.id}));
+      let menu;
+      try { menu = validateMenu(p, products); } catch (error) { fail(error.message); }
+      const menuRef = ref("menus", identifier(menu.id));
+      const previous = await meteredGet(tx, menuRef);
+      const version = previous.get("version") || 0;
+      if (version !== integer(p.expectedVersion,0,1e9)) fail("Este cardápio foi alterado em outra sessão. Atualize a tela antes de salvar.", "aborted");
+      set(menuRef, {...menu, version:version+1, createdAt:previous.get("createdAt") || stamp(), updatedAt:stamp()});
     } else if (action === "movement") {
       need("stock.adjust");
       const r = ref("products", identifier(p.productId)),
@@ -483,6 +514,8 @@ async function handleCommand(req, meter) {
       need("employees.manage");
       if (employeeUid === settings.ownerUid)
         fail("O proprietário não pode ser alterado aqui.");
+      const employeeRef = ref("employees", employeeUid);
+      const previousEmployee = await meteredGet(tx, employeeRef);
       const permissions = p.permissions;
       if (
         !Array.isArray(permissions) ||
@@ -498,13 +531,62 @@ async function handleCommand(req, meter) {
         active: p.active === true,
         salary: integer(p.salary, 0, 1e11),
         notes: text(p.notes || "", 1000, false),
+        voucherEnabled: p.voucherEnabled === true,
+        voucherHistoryEnabled: p.voucherEnabled === true || previousEmployee.data()?.voucherHistoryEnabled === true || previousEmployee.data()?.voucherEnabled === true,
+        voucherLimit: integer(p.voucherLimit ?? 0, 0, 1e11),
+        settlementFrequency: one(p.settlementFrequency || "monthly", ["daily", "weekly", "biweekly", "monthly"]),
+        voucherBalance: previousEmployee.data()?.voucherBalance || 0,
         createdAt: stamp(),
       };
-      set(ref("employees", employeeUid), employee);
-      const { salary, notes, ...access } = employee;
+      if (employee.voucherEnabled && employee.voucherLimit <= 0)
+        fail("Defina um limite maior que zero para habilitar vales.");
+      set(employeeRef, employee);
+      const { salary, notes, voucherBalance, ...access } = employee;
       set(ref("members", employeeUid), access);
       set(db.doc(`users/${employeeUid}/tenants/${tid}`), {
         name: settings.name,
+      });
+    } else if (action === "employeeVoucher" || action === "employeeVoucherPayment") {
+      const payment = action === "employeeVoucherPayment";
+      const targetUid = member.role === "owner"
+        ? identifier(p.employeeUid)
+        : uid;
+      if (payment && member.role !== "owner")
+        fail("Somente o proprietário pode registrar pagamentos de vales.", "permission-denied");
+      if (member.role !== "owner" && targetUid !== uid)
+        fail("Você só pode registrar seus próprios vales.", "permission-denied");
+      const targetRef = ref("employees", targetUid);
+      const targetSnap = await meteredGet(tx, targetRef);
+      if (!targetSnap.exists)
+        fail("Funcionário não encontrado.", "not-found");
+      const employee = targetSnap.data();
+      if (!payment && employee.active !== true)
+        fail("Funcionário inativo não pode registrar novos vales.", "failed-precondition");
+      if (!payment && employee.voucherEnabled !== true)
+        fail("O proprietário ainda não habilitou os vales para este funcionário.", "failed-precondition");
+      const amount = integer(p.amount, 1, 1e11);
+      const description = text(p.description, 160);
+      const entryRef = ref("employeeLedger", identifier(p.requestId));
+      const previousEntry = await meteredGet(tx, entryRef);
+      if (previousEntry.exists) return { ok: true, replayed: true };
+      const balance = integer(employee.voucherBalance || 0, 0, 1e11);
+      if (payment && !canRegisterEmployeeVoucherPayment(balance, amount))
+        fail("O pagamento não pode ser maior que o saldo devedor do funcionário.", "failed-precondition");
+      if (!payment && !canCreateEmployeeVoucher(balance, amount, employee.voucherLimit || 0))
+        fail("Este vale ultrapassa o limite autorizado. Saldo disponível: " +
+          Math.max(0, (employee.voucherLimit || 0) - balance) + " centavos.", "failed-precondition");
+      set(targetRef, { voucherBalance: payment ? balance - amount : balance + amount }, true);
+      set(entryRef, {
+        employeeUid: targetUid,
+        employeeName: employee.name,
+        kind: payment ? "payment" : "voucher",
+        amount,
+        description,
+        actorUid: uid,
+        actorName: member.name || req.auth.token.name || "Usuário",
+        date: now,
+        settlementFrequency: employee.settlementFrequency || "monthly",
+        createdAt: stamp(),
       });
     } else if (action === "customer" || action === "supplier") {
       need("sales.create");
@@ -550,6 +632,13 @@ async function handleCommand(req, meter) {
         fail("Endereço já utilizado.");
       set(tenant, { publicSite: site }, true);
       set(route, { tenantId: tid });
+    } else if (action === "companyLogo") {
+      if (member.role !== "owner")
+        fail("Apenas o proprietário pode alterar a logo da loja.", "permission-denied");
+      const logoId = p.logoId ? identifier(p.logoId) : "";
+      if (logoId && !/^[a-f0-9-]{36}$/i.test(logoId))
+        fail("Identificador da logo inválido.");
+      set(tenant, { logoId }, true);
     } else if (action === "settings") {
       if (member.role !== "owner")
         fail(

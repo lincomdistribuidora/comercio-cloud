@@ -9,6 +9,7 @@ const COLLECTIONS = [
   ["movements", "Movimentações de estoque"],
   ["entries", "Lançamentos financeiros"],
   ["customerLedger", "Contas de clientes"],
+  ["employeeLedger", "Vales e pagamentos de funcionários"],
   ["receipts", "Notas de entrada"],
   ["tables", "Mesas e comandas"],
   ["menus", "Cardápios"],

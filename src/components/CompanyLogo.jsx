@@ -70,7 +70,7 @@ export function CompanyLogoSettings({ tenantId, settings, run, busy }) {
     let stored;
     try {
       stored = await companyLogo.upload(tenantId, file);
-      const result = await run("settings", { logoId: stored.id });
+      const result = await run("companyLogo", { logoId: stored.id });
       if (result === false) {
         await companyLogo.discard(tenantId, stored.id);
         return;
@@ -111,8 +111,7 @@ export function CompanyLogoSettings({ tenantId, settings, run, busy }) {
             />
           </label>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            PNG, JPEG ou WebP, até 5 MB. Prefira fundo transparente. Neste modo
-            local, a imagem fica neste navegador; inclua mídias no backup ZIP.
+            PNG, JPEG ou WebP, até 5 MB. Prefira fundo transparente. As imagens ficam vinculadas à empresa no armazenamento configurado.
           </p>
           {settings.logoId && (
             <Button
@@ -121,7 +120,7 @@ export function CompanyLogoSettings({ tenantId, settings, run, busy }) {
               onClick={async () => {
                 setError("");
                 setNotice("");
-                if ((await run("settings", { logoId: "" })) !== false)
+                if ((await run("companyLogo", { logoId: "" })) !== false)
                   setNotice("Logo removida do menu desta empresa.");
               }}
             >

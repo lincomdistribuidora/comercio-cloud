@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { repository } from "../application/repository";
 import { sharedLocal } from "../infrastructure/localServerRepository";
 import { localFileStore } from "../infrastructure/localFileStore";
+import { isFirebase } from "../infrastructure/firebase";
+import { firebaseMediaStore } from "../infrastructure/firebaseMediaStore";
 import { companyAppearance } from "../domain/companyAppearance.js";
 import { storefrontLinks } from "../domain/storefront.js";
 function PublicLogo({ store }) {
@@ -14,7 +16,8 @@ function PublicLogo({ store }) {
       temp = "";
     setUrl("");
     if (store.logoId) {
-      if (sharedLocal)
+      if (isFirebase) firebaseMediaStore.read(store.tenantId,store.logoId,"logo",true).then(blob => { if (active && blob) { temp = URL.createObjectURL(blob); setUrl(temp); } }).catch(() => {});
+      else if (sharedLocal)
         setUrl(
           `/__orbita-media/${encodeURIComponent(store.tenantId)}/${encodeURIComponent(store.logoId)}`,
         );

@@ -27,6 +27,9 @@ export function Team({ data: d, member, run, busy }) {
       role,
       permissions,
       salary: cents(f.salary),
+      voucherEnabled: f.voucherEnabled === "on",
+      voucherLimit: cents(f.voucherLimit || 0),
+      settlementFrequency: f.settlementFrequency || "monthly",
       active: f.active === "on",
     });
     if (ok) {
@@ -110,6 +113,31 @@ export function Team({ data: d, member, run, busy }) {
               defaultValue={edit ? edit.salary / 100 : 0}
               required
             />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                className="w-auto"
+                name="voucherEnabled"
+                type="checkbox"
+                defaultChecked={edit?.voucherEnabled === true}
+              />
+              {t("employeeVouchers.enable")}
+            </label>
+            <Field
+              label={t("employeeVouchers.limit")}
+              name="voucherLimit"
+              type="number"
+              min="0"
+              step="0.01"
+              defaultValue={edit ? (edit.voucherLimit || 0) / 100 : 0}
+            />
+            <Field label={t("employeeVouchers.frequency")}>
+              <select name="settlementFrequency" defaultValue={edit?.settlementFrequency || "monthly"}>
+                <option value="daily">{t("employeeVouchers.frequencies.daily")}</option>
+                <option value="weekly">{t("employeeVouchers.frequencies.weekly")}</option>
+                <option value="biweekly">{t("employeeVouchers.frequencies.biweekly")}</option>
+                <option value="monthly">{t("employeeVouchers.frequencies.monthly")}</option>
+              </select>
+            </Field>
             <Field label={t("team.role")}>
               <select
                 value={role}
@@ -180,6 +208,7 @@ export function Team({ data: d, member, run, busy }) {
             t("name"),
             t("team.role"),
             t("team.salary"),
+            t("employeeVouchers.limit"),
             t("statusLabel"),
             t("actions"),
           ]}
@@ -195,6 +224,11 @@ export function Team({ data: d, member, run, busy }) {
               </Cell>
               <Cell>{t("roles." + e.role)}</Cell>
               <Cell>{money(e.salary, d.settings.currency)}</Cell>
+              <Cell>
+                {e.voucherEnabled
+                  ? <>{money(e.voucherLimit || 0, d.settings.currency)}<p className="text-xs text-slate-500">{t("employeeVouchers.frequencies." + (e.settlementFrequency || "monthly"))}</p></>
+                  : t("employeeVouchers.disabled")}
+              </Cell>
               <Cell>
                 {t(e.active ? "team.active" : "team.inactive")}
                 {!isFirebase && (

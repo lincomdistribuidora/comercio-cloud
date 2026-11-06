@@ -11,6 +11,7 @@ export const BACKUP_COLLECTIONS = [
   "entries",
   "employees",
   "customerLedger",
+  "employeeLedger",
   "imports",
   "receipts",
   "tables",
@@ -29,6 +30,7 @@ export function validateBackup(input) {
   d.tables ||= [];
   d.menus ||= [];
   d.receipts ||= []; // Backups anteriores não possuíam entradas de nota.
+  d.employeeLedger ||= []; // Backups anteriores não possuíam extrato de vales.
   for (const key of BACKUP_COLLECTIONS) {
     if (!Array.isArray(d[key]) || d[key].length > 20000) fail("coleção " + key);
     const ids = new Set();
@@ -175,6 +177,9 @@ export function validateBackup(input) {
   for (const e of d.customerLedger)
     if (!customers.has(e.customerId) || !integer(e.amount, true))
       fail("conta de cliente.");
+  for (const e of d.employeeLedger)
+    if (!e.employeeUid || !["voucher", "payment"].includes(e.kind) || !integer(e.amount) || e.amount <= 0)
+      fail("extrato de vales de funcionário.");
   if (
     !d.settings ||
     typeof d.settings.name !== "string" ||

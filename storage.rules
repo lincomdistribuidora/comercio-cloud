@@ -1,2 +1,47 @@
 rules_version = '2';
-service firebase.storage { match /b/{bucket}/o { match /{path=**} { allow read, write: if false; } } }
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signed() { return request.auth != null; }
+    function member(tid) {
+      return signed() && firestore.get(/databases/(default)/documents/tenants/$(tid)/members/$(request.auth.uid)).data.active == true;
+    }
+    function role(tid) {
+      return firestore.get(/databases/(default)/documents/tenants/$(tid)/members/$(request.auth.uid)).data.role;
+    }
+    function permitted(tid, permission) {
+      let m = firestore.get(/databases/(default)/documents/tenants/$(tid)/members/$(request.auth.uid)).data;
+      return member(tid) && (m.role == "owner" || permission in m.permissions);
+    }
+    function published(tid) {
+      return firestore.get(/databases/(default)/documents/tenants/$(tid)).data.publicSite.enabled == true;
+    }
+    function image() {
+      return request.resource.size > 0 && request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(png|jpeg|webp)');
+    }
+    match /tenants/{tid}/public/{category}/{id} {
+      allow read: if (member(tid) || published(tid)) &&
+        category in ["logo","menus"];
+      allow create, update: if category == "logo"
+        ? (permitted(tid,"files.manage") && role(tid) == "owner" && image())
+        : (permitted(tid,"website.manage") && image());
+      allow delete: if category == "logo"
+        ? (permitted(tid,"files.manage") && role(tid) == "owner")
+        : permitted(tid,"website.manage");
+    }
+    match /tenants/{tid}/private/{category}/{id} {
+      allow read: if member(tid) && (
+        (category == "products" && member(tid)) ||
+        (category == "files" && permitted(tid,"files.manage"))
+      );
+      allow create, update: if category == "products"
+        ? (permitted(tid,"products.write") && image())
+        : (category == "files" && permitted(tid,"files.manage") &&
+          request.resource.size > 0 && request.resource.size <= 5 * 1024 * 1024 &&
+          request.resource.contentType in ["image/png","image/jpeg","image/webp","application/pdf","text/plain"]);
+      allow delete: if (category == "products" && permitted(tid,"products.write")) ||
+        (category == "files" && permitted(tid,"files.manage"));
+    }
+    match /{path=**} { allow read, write: if false; }
+  }
+}
