@@ -12,7 +12,7 @@ export const companyLogo = {
   },
   async upload(tenantId, file) {
     
-    await repository.assertLogoAccess(tenantId, true);
+    if (!isFirebase) await repository.assertLogoAccess(tenantId, true);
     validateFile(file);
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
       throw Error("Use uma logo PNG, JPEG ou WebP de até 5 MB.");
@@ -26,7 +26,7 @@ export const companyLogo = {
       : localFileStore.upload(tenantId, file);
   },
   async discard(tenantId, id) {
-    await repository.assertLogoAccess(tenantId, true);
+    if (!isFirebase) await repository.assertLogoAccess(tenantId, true);
     return isFirebase
       ? firebaseMediaStore.remove(tenantId,id,"logo",true)
       : localFileStore.remove(tenantId, id);
