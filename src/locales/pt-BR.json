@@ -604,6 +604,7 @@
       "entries": "Lançamentos financeiros",
       "employees": "Equipe",
       "customerLedger": "Extratos dos clientes",
+      "employeeLedger": "Extrato de vales dos funcionários",
       "imports": "Registro de importações",
       "menus": "Cardápios"
     },
