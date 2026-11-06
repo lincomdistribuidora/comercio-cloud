@@ -81,7 +81,7 @@ export function PartnerPortal() {
   const referrals = report?.referrals.filter(r => (!from || r.createdAt?.slice(0,10) >= from) && (!to || r.createdAt?.slice(0,10) <= to)) || [];
   return <div className="min-h-screen lg:grid lg:grid-cols-[260px_1fr]" data-company-theme="true" style={companyAppearance(appearance.backgroundColor,appearance.accentColor)}>
     <aside className="bg-surface p-6 lg:min-h-screen border-r">
-      <a href="/#/parceiros" className="text-3xl font-bold text-brand">◉ Órbita</a>
+      <a href="/#/parceiros/portal" className="text-3xl font-bold text-brand">◉ Órbita</a>
       <p className="my-6 break-all">{user.email}<br/><span className="text-brand">Parceiro</span></p>
       <nav aria-label="Área do parceiro" className="grid gap-2">
         {[["overview","Visão geral"],["referrals","Clientes indicados"],["earnings","Ganhos e bonificação"],["contact","Meu link e contato"],["settings","Configurações"]].map(([id,label]) => <button key={id} aria-current={page===id ? "page" : undefined} className={`rounded-xl p-3 text-left ${page===id ? "bg-emerald-900 text-white" : ""}`} onClick={() => {setPage(id);setNotice("");setError("");}}>{label}</button>)}
