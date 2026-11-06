@@ -1,0 +1,35 @@
+{
+  "employeeVouchers": {
+    "title": "Vales e acertos",
+    "teamBalances": "Limites e saldos da equipe",
+    "noEmployees": "Nenhum funcionário ativo cadastrado.",
+    "employee": "Funcionário",
+    "selectEmployee": "Selecione um funcionário",
+    "limit": "Limite autorizado",
+    "balance": "Saldo devedor",
+    "available": "Limite disponível",
+    "frequency": "Periodicidade de acerto",
+    "operation": "Tipo de lançamento",
+    "newVoucher": "Registrar vale",
+    "registerPayment": "Registrar pagamento / acerto",
+    "description": "Descrição / referência",
+    "amount": "Valor (R$)",
+    "save": "Registrar lançamento",
+    "requestVoucher": "Registrar meu vale",
+    "disabled": "O controle de vales está desabilitado para este funcionário.",
+    "history": "Histórico de vales e pagamentos",
+    "date": "Data e hora",
+    "actor": "Lançado por",
+    "owner": "Proprietário",
+    "kinds": {
+      "voucher": "Vale",
+      "payment": "Pagamento"
+    },
+    "frequencies": {
+      "daily": "Diariamente",
+      "weekly": "Semanalmente",
+      "biweekly": "Quinzenalmente",
+      "monthly": "Mensalmente"
+    }
+  }
+}
