@@ -99,11 +99,14 @@ export async function importCompany(db, req, meter) {
   if (typeof tid !== "string" || !/^[\w-]{1,128}$/.test(tid))
     reject("Estabelecimento inválido.", "invalid-argument");
   const tenant = db.doc(`tenants/${tid}`);
-  // Autoriza antes de converter arquivos potencialmente grandes.
+  // Operadores globais podem prestar suporte em qualquer destino; lojistas somente na própria loja.
+  const platformOperator = (await import("./domain/platformOperator.js")).isPlatformOperator(req.auth.token);
   const initial = await tenant.collection("members").doc(req.auth.uid).get();
   meter.firestoreReads++;
-  if (initial.data()?.active !== true || initial.data()?.role !== "owner")
-    reject("Migração exclusiva do proprietário.", "permission-denied");
+  const initialMember = initial.data();
+  const isOwner = initialMember?.active === true && initialMember?.role === "owner";
+  if (!platformOperator && !isOwner)
+    reject("Migração exclusiva do proprietário ou da administração da plataforma.", "permission-denied");
   const plan = migrationPlan(req.data?.payload?.input);
   return db.runTransaction(async (tx) => {
     const get = async (ref) => {
@@ -115,7 +118,8 @@ export async function importCompany(db, req, meter) {
       get(tenant), get(tenant.collection("members").doc(req.auth.uid)),
     ]);
     const settings = ts.data(), member = ms.data();
-    if (!settings || settings.archived || member?.active !== true || member.role !== "owner" || settings.ownerUid !== req.auth.uid)
+    const ownerAccess = member?.active === true && member.role === "owner" && settings?.ownerUid === req.auth.uid;
+    if (!settings || settings.archived || (!platformOperator && !ownerAccess))
       reject("Sem acesso ao estabelecimento.", "permission-denied");
     if (settings.currency !== "BRL") reject("A origem usa reais. O destino deve estar em BRL.");
     meter.authorized = true;
@@ -162,6 +166,8 @@ export async function importCompany(db, req, meter) {
       cursor: processed, total: plan.documents.length,
       status: completed ? "completed" : "running", counts: plan.counts,
       warnings: plan.warnings, startedAt, actorUid: req.auth.uid,
+      actorEmail: req.auth.token.email || "",
+      actorRole: platformOperator ? "platformOperator" : "owner",
       ...(completed ? { completedAt: new Date().toISOString() } : {}),
     };
     tx.set(tenant, { legacyMigration: job }, { merge: true });
