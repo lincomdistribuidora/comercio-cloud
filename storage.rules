@@ -22,7 +22,7 @@ service firebase.storage {
     match /tenants/{tid}/public/{category}/{id} {
       allow read: if (member(tid) || published(tid)) &&
         category in ["logo","menus"];
-      allow write: if category == "logo"
+      allow create, update: if category == "logo"
         ? (permitted(tid,"files.manage") && role(tid) == "owner" && image())
         : (permitted(tid,"website.manage") && image());
       allow delete: if category == "logo"
@@ -34,7 +34,7 @@ service firebase.storage {
         (category == "products" && member(tid)) ||
         (category == "files" && permitted(tid,"files.manage"))
       );
-      allow write: if category == "products"
+      allow create, update: if category == "products"
         ? (permitted(tid,"products.write") && image())
         : (category == "files" && permitted(tid,"files.manage") &&
           request.resource.size > 0 && request.resource.size <= 5 * 1024 * 1024 &&
