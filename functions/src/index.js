@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 export { commercialPlans } from "./planCatalog.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { initializeApp } from "firebase-admin/app";
@@ -290,14 +290,27 @@ async function handleCommand(req, meter) {
   }
   // E-mail resolve identidade pelo Admin SDK; não cria senha nem expõe credenciais.
   let employeeUid;
+  let employeeCreated = false;
   if (action === "employee") {
     const access = await tenant.collection("members").doc(uid).get();
     if (!allowed(access.data(), "employees.manage"))
       fail("Sem permissão.", "permission-denied");
+    const email = text(p.email, 254).toLowerCase();
     try {
-      employeeUid = (await getAuth().getUserByEmail(text(p.email, 254))).uid;
-    } catch {
-      fail("O funcionário precisa criar a conta com esse e-mail primeiro.");
+      employeeUid = (await getAuth().getUserByEmail(email)).uid;
+    } catch (error) {
+      if (error.code !== "auth/user-not-found") {
+        throw new HttpsError("unavailable", "Não foi possível preparar o acesso do funcionário.");
+      }
+      const created = await getAuth().createUser({
+        email,
+        password: randomBytes(32).toString("base64url"),
+        displayName: text(p.name),
+        emailVerified: false,
+        disabled: false,
+      });
+      employeeUid = created.uid;
+      employeeCreated = true;
     }
   }
   return db.runTransaction(async (tx) => {
@@ -599,7 +612,7 @@ async function handleCommand(req, meter) {
       { merge: true },
     );
     meter.firestoreWrites += writes + 1;
-    return { ok: true };
+    return { ok: true, employeeCreated };
   });
 }
 export const command = onCall((req) => observed(db, handleCommand, req));
