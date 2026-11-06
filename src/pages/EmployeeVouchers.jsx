@@ -10,7 +10,7 @@ export function EmployeeVouchers({ data: d, member, run, busy }) {
   const { t } = useTranslation();
   const isOwner = member.role === "owner";
   const employees = (d.employees || []).filter((e) => e.active !== false);
-  const [targetUid, setTargetUid] = useState(member.uid);
+  const [targetUid, setTargetUid] = useState(isOwner ? "" : member.uid);
   const [kind, setKind] = useState("voucher");
   const target = isOwner
     ? employees.find((e) => e.uid === targetUid)
@@ -30,6 +30,7 @@ export function EmployeeVouchers({ data: d, member, run, busy }) {
 
   async function submit(e) {
     e.preventDefault();
+    const element = e.currentTarget;
     const values = form(e);
     const amount = cents(values.amount);
     if (amount <= 0) return;
@@ -39,7 +40,7 @@ export function EmployeeVouchers({ data: d, member, run, busy }) {
       description: values.description,
       amount,
     });
-    if (ok) e.currentTarget.reset();
+    if (ok) element.reset();
   }
 
   return (
@@ -106,17 +107,17 @@ export function EmployeeVouchers({ data: d, member, run, busy }) {
             <p className="mb-4 text-sm text-slate-500">
               {t("employeeVouchers.frequency")}: {t("employeeVouchers.frequencies." + frequency)}
             </p>
-            {isOwner && target.voucherEnabled && (
+            {isOwner && (
               <form onSubmit={submit} className="grid gap-4 sm:grid-cols-3">
                 <Field label={t("employeeVouchers.operation")}>
                   <select value={kind} onChange={(e) => setKind(e.target.value)}>
-                    <option value="voucher">{t("employeeVouchers.newVoucher")}</option>
+                    <option value="voucher" disabled={!target.voucherEnabled}>{t("employeeVouchers.newVoucher")}</option>
                     <option value="payment">{t("employeeVouchers.registerPayment")}</option>
                   </select>
                 </Field>
                 <Field name="description" label={t("employeeVouchers.description")} required maxLength={160} />
                 <Field name="amount" label={t("employeeVouchers.amount")} type="number" min="0.01" step="0.01" required />
-                <Button disabled={busy}>{t("employeeVouchers.save")}</Button>
+                <Button disabled={busy || (kind === "voucher" && !target.voucherEnabled) || (kind === "payment" && balance <= 0)}>{t("employeeVouchers.save")}</Button>
               </form>
             )}
             {!isOwner && (
