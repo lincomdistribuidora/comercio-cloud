@@ -197,9 +197,14 @@ export const partnerEnrollment = onCall(async (req) => {
       return {code, contact:updated};
     }
     const invite = db.collection("partnerInvites").doc();
-    tx.create(ref, {code: invite.id, createdAt: FieldValue.serverTimestamp()});
-    tx.create(invite, {uid});
-    return {code: invite.id};
+    const submitted = req.data?.contact || {};
+    const name = text(submitted.name, 80);
+    const phone = text(submitted.phone, 20);
+    if (!/^\+?[0-9]{10,15}$/.test(phone)) fail("Informe um telefone válido com DDD.");
+    const contact = {name, phone};
+    tx.create(ref, {code: invite.id, contact, createdAt: FieldValue.serverTimestamp()});
+    tx.create(invite, {uid, contact});
+    return {code: invite.id, contact};
   });
 });
 
@@ -208,7 +213,7 @@ export const referralPreview = onCall(async req => {
   if (typeof code !== "string" || !/^[a-zA-Z0-9]{20}$/.test(code)) fail("Código de indicação incompleto.");
   const invite = await db.collection("partnerInvites").doc(code).get();
   if (!invite.exists) fail("Convite não encontrado. Peça o link completo ao parceiro.", "not-found");
-  return {name: invite.get("contact")?.name || "", phone: invite.get("contact")?.phone || "",
+  return {name: invite.get("contact")?.name || "",
     own: !!req.auth && invite.get("uid") === req.auth.uid};
 });
 
