@@ -157,7 +157,7 @@ export default function App() {
     ["stock", Warehouse],
     ...(can(member, "reports.view") ? [["reports", Activity]] : []),
     ["sales", ShoppingBag],
-    ...(member.role === "owner" || member.voucherEnabled || (w.data?.employeeLedger?.length || 0) > 0 ? [["vouchers", Wallet]] : []),
+    ...(member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (w.data?.employeeLedger?.length || 0) > 0 ? [["vouchers", Wallet]] : []),
     ["customers", Contact],
     ["suppliers", Truck],
     ...(can(member, "employees.manage") ? [["team", Users]] : []),
