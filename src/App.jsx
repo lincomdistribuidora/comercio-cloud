@@ -164,7 +164,7 @@ export default function App() {
       ? [["files", FolderOpen]]
       : []),
     ...(w.user.platformAdmin ? [["platform", ShieldCheck]] : []),
-    ...(member.role === "owner"
+    ...(member.role === "owner" || w.user.platformAdmin
       ? [
           ...(w.user.platformAdmin && legacyExportMenuVisible(import.meta.env, window.location.hostname)
             ? [["legacyExport", FolderOpen]]
