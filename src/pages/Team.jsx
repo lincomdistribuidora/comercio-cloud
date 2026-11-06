@@ -208,6 +208,7 @@ export function Team({ data: d, member, run, busy }) {
             t("name"),
             t("team.role"),
             t("team.salary"),
+            t("employeeVouchers.limit"),
             t("statusLabel"),
             t("actions"),
           ]}
@@ -223,6 +224,11 @@ export function Team({ data: d, member, run, busy }) {
               </Cell>
               <Cell>{t("roles." + e.role)}</Cell>
               <Cell>{money(e.salary, d.settings.currency)}</Cell>
+              <Cell>
+                {e.voucherEnabled
+                  ? <>{money(e.voucherLimit || 0, d.settings.currency)}<p className="text-xs text-slate-500">{t("employeeVouchers.frequencies." + (e.settlementFrequency || "monthly"))}</p></>
+                  : t("employeeVouchers.disabled")}
+              </Cell>
               <Cell>
                 {t(e.active ? "team.active" : "team.inactive")}
                 {!isFirebase && (
