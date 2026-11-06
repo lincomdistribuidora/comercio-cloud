@@ -18,7 +18,7 @@ import {
   slug,
 } from "./workspace.js";
 import { validateStorefront } from "./domain/storefront.js";
-import { employeeVoucherBalance, canCreateEmployeeVoucher, canRegisterEmployeeVoucherPayment } from "./domain/employeeVouchers.js";
+import { canCreateEmployeeVoucher, canRegisterEmployeeVoucherPayment } from "./domain/employeeVouchers.js";
 import {
   publicInstagramService,
   instagramOptions,
@@ -484,6 +484,8 @@ async function handleCommand(req, meter) {
       need("employees.manage");
       if (employeeUid === settings.ownerUid)
         fail("O proprietário não pode ser alterado aqui.");
+      const employeeRef = ref("employees", employeeUid);
+      const previousEmployee = await meteredGet(tx, employeeRef);
       const permissions = p.permissions;
       if (
         !Array.isArray(permissions) ||
@@ -502,12 +504,13 @@ async function handleCommand(req, meter) {
         voucherEnabled: p.voucherEnabled === true,
         voucherLimit: integer(p.voucherLimit ?? 0, 0, 1e11),
         settlementFrequency: one(p.settlementFrequency || "monthly", ["daily", "weekly", "biweekly", "monthly"]),
+        voucherBalance: previousEmployee.data()?.voucherBalance || 0,
         createdAt: stamp(),
       };
       if (employee.voucherEnabled && employee.voucherLimit <= 0)
         fail("Defina um limite maior que zero para habilitar vales.");
-      set(ref("employees", employeeUid), employee);
-      const { salary, notes, ...access } = employee;
+      set(employeeRef, employee);
+      const { salary, notes, voucherBalance, ...access } = employee;
       set(ref("members", employeeUid), access);
       set(db.doc(`users/${employeeUid}/tenants/${tid}`), {
         name: settings.name,
@@ -532,20 +535,16 @@ async function handleCommand(req, meter) {
         fail("O proprietário ainda não habilitou os vales para este funcionário.", "failed-precondition");
       const amount = integer(p.amount, 1, 1e11);
       const description = text(p.description, 160);
-      const ledgerQuery = tenant.collection("employeeLedger")
-        .where("employeeUid", "==", targetUid).limit(5000);
-      const ledgerSnap = await meteredGet(tx, ledgerQuery);
-      if (ledgerSnap.size >= 5000)
-        fail("Histórico de vales excedeu o limite de segurança. Solicite um extrato ao suporte.", "resource-exhausted");
       const entryRef = ref("employeeLedger", identifier(p.requestId));
       const previousEntry = await meteredGet(tx, entryRef);
       if (previousEntry.exists) return { ok: true, replayed: true };
-      const balance = employeeVoucherBalance(ledgerSnap.docs.map((doc) => doc.data()));
+      const balance = integer(employee.voucherBalance || 0, 0, 1e11);
       if (payment && !canRegisterEmployeeVoucherPayment(balance, amount))
         fail("O pagamento não pode ser maior que o saldo devedor do funcionário.", "failed-precondition");
       if (!payment && !canCreateEmployeeVoucher(balance, amount, employee.voucherLimit || 0))
         fail("Este vale ultrapassa o limite autorizado. Saldo disponível: " +
           Math.max(0, (employee.voucherLimit || 0) - balance) + " centavos.", "failed-precondition");
+      set(targetRef, { voucherBalance: payment ? balance - amount : balance + amount }, true);
       set(entryRef, {
         employeeUid: targetUid,
         employeeName: employee.name,
