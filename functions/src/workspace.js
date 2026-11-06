@@ -59,9 +59,21 @@ export async function workspaceSnapshot(db, req, meter) {
       // continua nas listas operacionais, mas não pode truncar vendas/extrato.
       const limit = name === "sales" || name === "customerLedger" || name === "employeeLedger" ? 20000 : 100;
       const collection = tenant.collection(name);
-      const q = name === "employeeLedger" && member.role !== "owner"
-        ? await collection.where("employeeUid", "==", uid).limit(limit).get()
-        : await collection.orderBy("createdAt", "desc").limit(limit).get();
+      let q;
+      if (name === "employeeLedger" && member.role !== "owner") {
+        if (typeof collection.where === "function") {
+          q = await collection.where("employeeUid", "==", uid).limit(limit).get();
+        } else {
+          // Compatibilidade com adaptadores/testes sem suporte a where().
+          const all = await collection.orderBy("createdAt", "desc").limit(limit).get();
+          q = {
+            size: all.docs.filter((doc) => doc.data().employeeUid === uid).length,
+            docs: all.docs.filter((doc) => doc.data().employeeUid === uid),
+          };
+        }
+      } else {
+        q = await collection.orderBy("createdAt", "desc").limit(limit).get();
+      }
       meter.firestoreReads += Math.max(1, q.size);
       return [name, q.docs.map((d) => ({ ...d.data(), id: d.id }))];
     }),
