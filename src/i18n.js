@@ -4,7 +4,7 @@ import pt from "./locales/pt-BR.json";
 import employeeVouchers from "./locales/employee-vouchers.pt-BR.json";
 /** Registra o idioma inicial; novas traduções entram como recursos por locale. */
 i18n.use(initReactI18next).init({
-  resources: { "pt-BR": { translation: { ...pt, ...employeeVouchers } } },
+  resources: { "pt-BR": { translation: { ...pt, ...employeeVouchers, nav: { ...pt.nav, ...employeeVouchers.nav } } } },
   lng: "pt-BR",
   fallbackLng: "pt-BR",
   interpolation: { escapeValue: false },
