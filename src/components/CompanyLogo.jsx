@@ -70,7 +70,7 @@ export function CompanyLogoSettings({ tenantId, settings, run, busy }) {
     let stored;
     try {
       stored = await companyLogo.upload(tenantId, file);
-      const result = await run("settings", { logoId: stored.id });
+      const result = await run("companyLogo", { logoId: stored.id });
       if (result === false) {
         await companyLogo.discard(tenantId, stored.id);
         return;
@@ -120,7 +120,7 @@ export function CompanyLogoSettings({ tenantId, settings, run, busy }) {
               onClick={async () => {
                 setError("");
                 setNotice("");
-                if ((await run("settings", { logoId: "" })) !== false)
+                if ((await run("companyLogo", { logoId: "" })) !== false)
                   setNotice("Logo removida do menu desta empresa.");
               }}
             >
