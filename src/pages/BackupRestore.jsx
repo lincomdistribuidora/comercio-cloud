@@ -84,7 +84,7 @@ export function BackupRestore({
               </select>
             </Field>
           </Card>
-        }
+        )}
         <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
           {f("legacyDetected")}
         </p>
