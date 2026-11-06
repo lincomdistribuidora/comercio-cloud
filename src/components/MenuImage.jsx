@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { sharedLocal } from "../infrastructure/localServerRepository";
 import { localFileStore } from "../infrastructure/localFileStore";
+import { isFirebase } from "../infrastructure/firebase";
+import { firebaseMediaStore } from "../infrastructure/firebaseMediaStore";
 export function MenuImage({
   tenantId,
   id,
@@ -15,7 +17,8 @@ export function MenuImage({
     setImage(null);
     if (id) {
       const remote = `/__orbita-media/${encodeURIComponent(tenantId)}/${encodeURIComponent(id)}`;
-      if (publicView && sharedLocal) setImage({ id, tenantId, url: remote });
+      if (isFirebase) firebaseMediaStore.read(tenantId,id,"menus",true).then(blob => { if (active && blob) { temp = URL.createObjectURL(blob); setImage({id,tenantId,url:temp}); } }).catch(() => {});
+      else if (publicView && sharedLocal) setImage({ id, tenantId, url: remote });
       else
         localFileStore
           .download(tenantId, id)
