@@ -6,6 +6,9 @@ import {
   signOut,
   sendPasswordResetEmail,
   getIdTokenResult,
+  GoogleAuthProvider,
+  signInWithPopup,
+  sendEmailVerification,
 } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "./firebase";
@@ -41,6 +44,14 @@ export const firebaseRepository = {
       ? createUserWithEmailAndPassword
       : signInWithEmailAndPassword;
     return (await fn(firebase.auth, email, password)).user;
+  },
+  async loginWithGoogle() {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    return (await signInWithPopup(firebase.auth, provider)).user;
+  },
+  async sendVerificationEmail(user) {
+    await sendEmailVerification(user);
   },
   async logout() {
     await signOut(firebase.auth);
