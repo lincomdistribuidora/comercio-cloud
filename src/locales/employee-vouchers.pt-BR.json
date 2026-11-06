@@ -30,6 +30,7 @@
       "weekly": "Semanalmente",
       "biweekly": "Quinzenalmente",
       "monthly": "Mensalmente"
-    }
+    },
+    "enable": "Habilitar vales para este funcionário"
   }
 }
