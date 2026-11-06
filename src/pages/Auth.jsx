@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
 import { isFirebase } from "../infrastructure/firebase";
 import { Button, Field } from "../components/ui";
+import { Chrome } from "lucide-react";
 
 /** Entrada por e-mail com decisão explícita entre entrar e cadastrar. */
 export default function Auth({ initialRegister = false, partner = false, onPartnerEnrolled }) {
@@ -37,7 +38,15 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
           : "Ainda não existe uma conta com este e-mail. Preencha os dados para cadastrar.");
         setStep("password");
       } else {
-        await repository.login(email.trim(), form.get("password"), register);
+        const user = await repository.login(email.trim(), form.get("password"), register);
+        if (register) {
+          await repository.sendVerificationEmail(user);
+          await repository.logout();
+          setStep("email");
+          setNotice("Conta criada. Enviamos um link de verificação para seu e-mail. Confirme o endereço e depois entre normalmente.");
+          setRegister(false);
+          return;
+        }
         if (partner && register) {
           const { data } = await httpsCallable(firebase.functions, "partnerEnrollment")({
             contact: { name: partnerName.trim(), phone: partnerPhone.replace(/[^0-9+]/g, "") },
@@ -54,6 +63,26 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
           ? "Não foi possível entrar. Confira sua senha ou use Esqueci minha senha."
           : e.message);
       }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function continueWithGoogle() {
+    setBusy(true);
+    setError("");
+    try {
+      const user = await repository.loginWithGoogle();
+      if (partner) {
+        const { data } = await httpsCallable(firebase.functions, "partnerEnrollment")({
+          contact: { name: user.displayName || user.email || "Parceiro", phone: "" },
+        });
+        onPartnerEnrolled?.(data);
+      }
+    } catch (e) {
+      setError(e.code === "auth/account-exists-with-different-credential"
+        ? "Este e-mail já possui cadastro por senha. Entre primeiro com e-mail e senha; depois será possível vincular o Google com segurança."
+        : e.message);
     } finally {
       setBusy(false);
     }
@@ -98,6 +127,10 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
                 : t(register ? "auth.register" : "auth.login")}
           </h2>
           <ReferralNotice />
+          <button type="button" onClick={continueWithGoogle} disabled={busy} className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-3 font-semibold disabled:opacity-50">
+            <Chrome size={19} /> Continuar com Google
+          </button>
+          <div className="flex items-center gap-3 text-xs text-slate-400"><span className="h-px flex-1 bg-slate-200 dark:bg-slate-700"/><span>ou use seu e-mail</span><span className="h-px flex-1 bg-slate-200 dark:bg-slate-700"/></div>
           <Field
             label={t("email")}
             name="email"
