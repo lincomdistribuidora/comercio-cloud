@@ -64,7 +64,7 @@ export function PartnerPortal() {
     setError("");
     setNotice("");
     try {
-      const response = await httpsCallable(firebase.functions, "partnerEnrollment")(update ? {contact} : {});
+      const response = await httpsCallable(firebase.functions, "partnerEnrollment")({contact});
       setContact(response.data.contact || {name:"",phone:""});
       setCode(response.data.code);
       if (update) setNotice("Contato público salvo. Seu link já apresenta essas informações.");
@@ -96,10 +96,10 @@ export function PartnerPortal() {
       {code ? <label className="block">Seu link de indicação
         <input className="mt-2 w-full rounded border p-2" readOnly value={link.href} onFocus={e => e.target.select()}/>
       </label> : <Button disabled={busy} onClick={() => enroll()}>Obter meu link de indicação</Button>}
-      {code && <form className="mt-5 grid gap-3" onSubmit={e => {e.preventDefault(); enroll(true);}}>
+      <form className="mt-5 grid gap-3" onSubmit={e => {e.preventDefault(); enroll(!!code);}}>
         <label>Nome público do parceiro<input className="block w-full" required maxLength={80} value={contact.name} onChange={e => setContact({...contact,name:e.target.value})}/></label>
-        <label>Telefone público com DDD (opcional)<input className="block w-full" type="tel" placeholder="27999999999" value={contact.phone} onChange={e => setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label>
-        <p>Quem abrir seu link verá esses dados.</p>
+        <label>Telefone para contato com DDD<input className="block w-full" type="tel" placeholder="27999999999" required value={contact.phone} onChange={e => setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label>
+        <p>Seu telefone será utilizado para contato e não será publicado no link de indicação.</p>
         <Button disabled={busy}>Salvar contato público</Button>
       </form>}
       {notice && <p role="status">{notice}</p>}
@@ -110,10 +110,10 @@ export function PartnerPortal() {
       {!report && !reportError && <p role="status">Carregando relatório…</p>}
       {report && <>
         {page === "overview" && <Card title="Sua evolução">
-          <p className="text-3xl font-semibold">{activeStores} lojas ativas · {rateFor(activeStores)}% de comissão</p>
-          <progress className="mt-4 w-full" aria-label="Lojas ativas para atingir 20%" value={Math.min(activeStores,21)} max={21}/>
-          <p>{activeStores > 20 ? "Faixa máxima atingida." : `Faltam ${21-activeStores} lojas ativas para atingir 20%.`}</p>
-          <p className="mt-3">1–9 lojas: 5% · 10–14: 10% · 15–20: 15% · acima de 20: 20%.</p>
+          <p className="text-3xl font-semibold">{activeStores} clientes ativos · {rateFor(activeStores)}% de comissão</p>
+          <progress className="mt-4 w-full" aria-label="Lojas ativas para atingir 20%" value={Math.min(activeStores,20)} max={20}/>
+          <p>{activeStores >= 20 ? "Faixa máxima atingida." : `Faltam ${20-activeStores} clientes ativos para atingir 20%.`}</p>
+          <p className="mt-3">1–9 clientes: 5% · 10–14: 10% · 15–19: 15% · 20 ou mais: 20%.</p>
           <p>A comissão depende de pagamentos confirmados. A faixa atual não recalcula ganhos anteriores.</p>
         </Card>}
         {page === "referrals" && <Card title="Clientes indicados">
@@ -123,9 +123,10 @@ export function PartnerPortal() {
         </Card>}
         {page === "earnings" && <>
           <Card title="Comissões recebidas"><p>Apuração financeira ainda não integrada. Não há saldo ou pagamentos confirmados disponíveis para consulta.</p><p>Os ganhos por período serão exibidos após a integração dos pagamentos, estornos e repasses.</p></Card>
-          <Card title="Bonificação anual — proposta em preparação">
-            <p>A proposta reserva 10% do resultado líquido positivo anual da Órbita, após descontar custos das empresas e da plataforma, para divisão igual entre parceiros com ao menos uma loja indicada pagante no período, durante até cinco anos a partir da criação da conta.</p>
-            <p className="mt-3">Esta proposta ainda não está ativa e não representa saldo disponível. Critérios de elegibilidade, rateio de custos, fechamento e termos de aceite estão em definição.</p>
+          <Card title="Bônus anual — 20% do lucro líquido elegível">
+            <p>Além da comissão por indicação, a regra comercial prevê um bônus de 20% sobre o lucro líquido efetivamente gerado pelos clientes indicados em cada ciclo de 12 meses, conforme prazo dos contratos, permanência dos clientes e pagamentos realizados.</p>
+            <p className="mt-3">Exemplo fictício: 20 clientes com R$ 80 de lucro líquido mensal cada, ativos por 12 meses, geram R$ 19.200 de lucro líquido acumulado. O bônus ilustrativo de 20% seria R$ 3.840.</p>
+            <p className="mt-3">A apuração financeira e os repasses ainda não estão integrados ao sistema. Este exemplo não representa saldo disponível ou promessa de pagamento; a apuração dependerá dos dados reais e do contrato de parceria.</p>
           </Card>
         </>}
       </>}
