@@ -152,7 +152,17 @@ export function CustomerPurchases({ sales, settings, onOpen }) {
                             </Cell>
                             <Cell>
                               <div className="max-w-xs whitespace-normal">
-                                {sale.product}
+                                {sale.items?.length ? (
+                                  <div className="space-y-1">
+                                    {sale.items.map((item, index) => (
+                                      <p key={index}>
+                                        {item.product} ({m(item.unitPrice)} × {item.quantity} = {m(item.total)})
+                                      </p>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  sale.product
+                                )}
                                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">
                                   {sale.tableAllocation
                                     ? t("tables.allocatedShare")
@@ -185,9 +195,17 @@ export function CustomerPurchases({ sales, settings, onOpen }) {
                           <p className="text-sm">
                             {new Date(sale.date).toLocaleString(locale)}
                           </p>
-                          <p className="break-words font-medium">
-                            {sale.product}
-                          </p>
+                          <div className="space-y-1 break-words font-medium">
+                            {sale.items?.length ? (
+                              sale.items.map((item, index) => (
+                                <p key={index}>
+                                  {item.product} ({m(item.unitPrice)} × {item.quantity} = {m(item.total)})
+                                </p>
+                              ))
+                            ) : (
+                              <p>{sale.product}</p>
+                            )}
+                          </div>
                           <p className="text-xs text-slate-500 dark:text-slate-300">
                             {sale.tableAllocation
                               ? t("tables.allocatedShare")
