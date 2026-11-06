@@ -213,7 +213,7 @@ export const referralPreview = onCall(async req => {
   if (typeof code !== "string" || !/^[a-zA-Z0-9]{20}$/.test(code)) fail("Código de indicação incompleto.");
   const invite = await db.collection("partnerInvites").doc(code).get();
   if (!invite.exists) fail("Convite não encontrado. Peça o link completo ao parceiro.", "not-found");
-  return {name: invite.get("contact")?.name || "", phone: invite.get("contact")?.phone || "",
+  return {name: invite.get("contact")?.name || "",
     own: !!req.auth && invite.get("uid") === req.auth.uid};
 });
 
