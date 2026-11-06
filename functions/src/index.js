@@ -498,6 +498,9 @@ async function handleCommand(req, meter) {
         active: p.active === true,
         salary: integer(p.salary, 0, 1e11),
         notes: text(p.notes || "", 1000, false),
+        voucherEnabled: p.voucherEnabled === true,
+        voucherLimit: integer(p.voucherLimit ?? 0, 0, 1e11),
+        settlementFrequency: one(p.settlementFrequency || "monthly", ["daily", "weekly", "biweekly", "monthly"]),
         createdAt: stamp(),
       };
       set(ref("employees", employeeUid), employee);
@@ -505,6 +508,51 @@ async function handleCommand(req, meter) {
       set(ref("members", employeeUid), access);
       set(db.doc(`users/${employeeUid}/tenants/${tid}`), {
         name: settings.name,
+      });
+    } else if (action === "employeeVoucher" || action === "employeeVoucherPayment") {
+      const payment = action === "employeeVoucherPayment";
+      const targetUid = member.role === "owner"
+        ? identifier(p.employeeUid)
+        : uid;
+      if (payment && member.role !== "owner")
+        fail("Somente o proprietário pode registrar pagamentos de vales.", "permission-denied");
+      if (member.role !== "owner" && targetUid !== uid)
+        fail("Você só pode registrar seus próprios vales.", "permission-denied");
+      const targetRef = ref("employees", targetUid);
+      const targetSnap = await meteredGet(tx, targetRef);
+      if (!targetSnap.exists || targetSnap.data().active !== true)
+        fail("Funcionário não encontrado ou inativo.", "not-found");
+      const employee = targetSnap.data();
+      if (!payment && employee.voucherEnabled !== true)
+        fail("O proprietário ainda não habilitou os vales para este funcionário.", "failed-precondition");
+      const amount = integer(p.amount, 1, 1e11);
+      const description = text(p.description, 160);
+      const ledgerQuery = tenant.collection("employeeLedger")
+        .where("employeeUid", "==", targetUid).limit(5000);
+      const ledgerSnap = await meteredGet(tx, ledgerQuery);
+      if (ledgerSnap.size >= 5000)
+        fail("Histórico de vales excedeu o limite de segurança. Solicite um extrato ao suporte.", "resource-exhausted");
+      const balance = ledgerSnap.docs.reduce((sum, doc) => {
+        const entry = doc.data();
+        return sum + (entry.kind === "voucher" ? entry.amount : -entry.amount);
+      }, 0);
+      if (payment && amount > balance)
+        fail("O pagamento não pode ser maior que o saldo devedor do funcionário.", "failed-precondition");
+      if (!payment && balance + amount > (employee.voucherLimit || 0))
+        fail("Este vale ultrapassa o limite autorizado. Saldo disponível: " +
+          Math.max(0, (employee.voucherLimit || 0) - balance) + " centavos.", "failed-precondition");
+      const entryRef = ref("employeeLedger");
+      set(entryRef, {
+        employeeUid: targetUid,
+        employeeName: employee.name,
+        kind: payment ? "payment" : "voucher",
+        amount,
+        description,
+        actorUid: uid,
+        actorName: member.name || req.auth.token.name || "Usuário",
+        date: now,
+        settlementFrequency: employee.settlementFrequency || "monthly",
+        createdAt: stamp(),
       });
     } else if (action === "customer" || action === "supplier") {
       need("sales.create");
