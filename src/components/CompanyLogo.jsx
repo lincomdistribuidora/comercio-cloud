@@ -111,8 +111,7 @@ export function CompanyLogoSettings({ tenantId, settings, run, busy }) {
             />
           </label>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            PNG, JPEG ou WebP, até 5 MB. Prefira fundo transparente. Neste modo
-            local, a imagem fica neste navegador; inclua mídias no backup ZIP.
+            PNG, JPEG ou WebP, até 5 MB. Prefira fundo transparente. As imagens ficam vinculadas à empresa no armazenamento configurado.
           </p>
           {settings.logoId && (
             <Button
