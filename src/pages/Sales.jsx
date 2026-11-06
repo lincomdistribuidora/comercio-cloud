@@ -7,6 +7,7 @@ import { Button, Field, Card, Table, Cell } from "../components/ui";
 import { localDateKey, saleInDateRange } from "../domain/saleDateFilter";
 import { can } from "../domain/policy";
 import { money, Badge } from "./shared";
+import { formatDateTime } from "../domain/dateTime";
 import { SaleDetail } from "./SaleDetail";
 import { NewSale } from "./NewSale";
 /** Uma tela por tarefa: consulta, criação guiada ou detalhe de uma venda. */
@@ -105,6 +106,7 @@ export function Sales(props) {
               : "settled") === status) &&
       [
         s.product,
+        ...(s.items || []).map((item) => item.product),
         d.customers.find((c) => c.id === s.customerId)?.name ||
           s.customerName ||
           t("sales.walkIn"),
@@ -269,9 +271,7 @@ export function Sales(props) {
           {rows.map((s) => (
             <tr key={s.id}>
               <Cell>
-                {new Date(s.date).toLocaleDateString(
-                  d.settings.locale || "pt-BR",
-                )}
+                {formatDateTime(s.date)}
               </Cell>
               <Cell>
                 <p>
@@ -279,9 +279,17 @@ export function Sales(props) {
                     s.customerName ||
                     t("sales.walkIn")}
                 </p>
-                <p className="mt-1 max-w-64 truncate text-xs text-slate-500 dark:text-slate-300">
-                  {s.product}
-                </p>
+                <div className="mt-1 max-w-80 space-y-1 whitespace-normal text-xs text-slate-500 dark:text-slate-300">
+                  {s.items?.length ? (
+                    s.items.map((item, index) => (
+                      <p key={item.id || index}>
+                        {item.product} ({money(item.unitPrice, d.settings.currency, d.settings.locale || "pt-BR")} × {item.quantity} = {money(item.total, d.settings.currency, d.settings.locale || "pt-BR")})
+                      </p>
+                    ))
+                  ) : (
+                    <p>{s.product}</p>
+                  )}
+                </div>
               </Cell>
               <Cell>{money(s.total, d.settings.currency)}</Cell>
               <Cell>
