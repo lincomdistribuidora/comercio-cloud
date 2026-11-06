@@ -285,7 +285,7 @@ async function handleCommand(req, meter) {
   const tid = identifier(req.data.tenantId),
     tenant = db.doc(`tenants/${tid}`);
   if (action === "importCompany") {
-    if (!isPlatformOperator(req.auth.token)) throw new HttpsError("permission-denied", "Migração exclusiva da administração da plataforma.");
+    // importCompany valida no servidor: operador global ou proprietário do próprio tenant.
     return importCompany(db, req, meter);
   }
   // E-mail resolve identidade pelo Admin SDK; não cria senha nem expõe credenciais.
