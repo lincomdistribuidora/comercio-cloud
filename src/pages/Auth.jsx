@@ -7,64 +7,94 @@ import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
 import { isFirebase } from "../infrastructure/firebase";
 import { Button, Field } from "../components/ui";
-/** Entrada real por e-mail/senha ou abertura explícita da demonstração local. */
+
+/** Entrada por e-mail com decisão explícita entre entrar e cadastrar. */
 export default function Auth({ initialRegister = false, partner = false }) {
   const { t } = useTranslation();
   const [step, setStep] = useState("email");
   const [email, setEmail] = useState("");
+  const [partnerName, setPartnerName] = useState("");
+  const [partnerPhone, setPartnerPhone] = useState("");
   const [notice, setNotice] = useState("");
-  const [register, setRegister] = useState(initialRegister),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+  const [register, setRegister] = useState(initialRegister);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
   if (!isFirebase) return <DemoAccess />;
+
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const f = new FormData(e.currentTarget);
+    const form = new FormData(e.currentTarget);
     try {
       if (step === "email") {
-        const {data} = await httpsCallable(firebase.functions, "accountEntry")({email});
+        const { data } = await httpsCallable(firebase.functions, "accountEntry")({ email: email.trim() });
         if (typeof data.exists !== "boolean") throw Error("Não foi possível verificar o e-mail.");
         setRegister(!data.exists);
-        setNotice(data.exists ? "Este e-mail já está cadastrado. Digite sua senha para entrar." : "Vamos criar sua conta. Defina uma senha com pelo menos oito caracteres.");
+        setNotice(data.exists
+          ? "Encontramos sua conta. Informe sua senha para entrar."
+          : "Ainda não existe uma conta com este e-mail. Preencha os dados para cadastrar.");
         setStep("password");
       } else {
-        await repository.login(email.trim(), f.get("password"), register);
+        await repository.login(email.trim(), form.get("password"), register);
+        if (partner && register) {
+          await httpsCallable(firebase.functions, "partnerEnrollment")({
+            contact: { name: partnerName.trim(), phone: partnerPhone.replace(/[^0-9+]/g, "") },
+          });
+        }
       }
     } catch (e) {
       if (e.code === "auth/email-already-in-use") {
         setRegister(false);
-        setNotice("Este e-mail já está cadastrado. Digite sua senha para entrar.");
-      } else setError(e.code === "auth/invalid-credential" ? "Não foi possível entrar. Confira sua senha ou use Esqueci minha senha." : e.message);
+        setNotice("Este e-mail já está cadastrado. Informe sua senha para entrar.");
+      } else {
+        setError(e.code === "auth/invalid-credential"
+          ? "Não foi possível entrar. Confira sua senha ou use Esqueci minha senha."
+          : e.message);
+      }
     } finally {
       setBusy(false);
     }
   }
+
+  function backToEmail() {
+    setStep("email");
+    setEmail("");
+    setNotice("");
+    setError("");
+  }
+
+  const actionLabel = step === "email"
+    ? "Verificar e-mail"
+    : partner
+      ? (register ? "Cadastrar parceiro" : "Entrar")
+      : t(register ? "auth.createAccount" : "auth.login");
+
   return (
     <main className="grid min-h-screen lg:grid-cols-2">
       <section className="flex flex-col justify-between bg-[#142b2a] p-10 text-white lg:p-16">
-        <span className="text-3xl font-bold tracking-tight">
-          ◉ {t("brand")}
-        </span>
+        <a href="/#/parceiros" className="text-3xl font-bold tracking-tight">◉ {t("brand")}</a>
         <div>
-          <span className="text-sm text-emerald-300">{t("auth.eyebrow")}</span>
+          <span className="text-sm text-emerald-300">{partner ? "PROGRAMA DE PARCEIROS ÓRBITA" : t("auth.eyebrow")}</span>
           <h1 className="mt-5 max-w-lg text-5xl font-semibold leading-tight">
-            {t("auth.headline")}
+            {partner ? "Seu relacionamento com a Órbita começa aqui." : t("auth.headline")}
           </h1>
           <p className="mt-6 max-w-md text-slate-300">
-            {t("auth.description")}
+            {partner ? "Indique empresas, acompanhe seus resultados e tenha uma área exclusiva para gerenciar suas indicações." : t("auth.description")}
           </p>
         </div>
-        <p className="mt-10 text-sm text-slate-400 dark:text-slate-400">
-          {t("auth.footer")}
-        </p>
+        <p className="mt-10 text-sm text-slate-400">{t("auth.footer")}</p>
       </section>
       <section className="flex items-center justify-center p-8">
         <form onSubmit={submit} className="w-full max-w-sm space-y-5">
           <p className="text-sm text-brand">{t("auth.welcome")}</p>
           <h2 className="text-3xl font-semibold">
-            {step === "email" ? (partner ? "Acesse a área do parceiro" : "Entre ou crie sua conta") : partner ? (register ? "Criar conta de parceiro" : "Entrar como parceiro") : t(register ? "auth.register" : "auth.login")}
+            {step === "email"
+              ? (partner ? "Acesse o programa de parceiros" : "Entre ou crie sua conta")
+              : partner
+                ? (register ? "Criar cadastro de parceiro" : "Entrar na área do parceiro")
+                : t(register ? "auth.register" : "auth.login")}
           </h2>
           <ReferralNotice />
           <Field
@@ -77,7 +107,10 @@ export default function Auth({ initialRegister = false, partner = false }) {
             onChange={e => setEmail(e.target.value)}
             required
           />
-          {notice && <p role="status">{notice}</p>}
+          {step === "password" && partner && register && <>
+            <Field label="Nome completo" name="partnerName" autoComplete="name" value={partnerName} onChange={e=>setPartnerName(e.target.value)} required minLength={2}/>
+            <Field label="Telefone com DDD" name="partnerPhone" type="tel" autoComplete="tel" placeholder="(27) 99999-9999" value={partnerPhone} onChange={e=>setPartnerPhone(e.target.value)} required/>
+          </>}
           {step === "password" && <Field
             label={t("password")}
             name="password"
@@ -86,44 +119,26 @@ export default function Auth({ initialRegister = false, partner = false }) {
             autoComplete={register ? "new-password" : "current-password"}
             required
           />}
-          {error && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-              {error}
-            </p>
-          )}
-          <Button disabled={busy}>{t("auth.continue")}</Button>
-          <button
-            type="button"
-            className="ml-3 text-sm text-brand"
-            onClick={() => {setStep("email"); setNotice(""); setError("");}}
-          >
-            {step === "password" ? "Alterar e-mail" : ""}
-          </button>
+          {notice && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{notice}</p>}
+          {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+          <Button disabled={busy || (step === "password" && partner && register && (!partnerName.trim() || partnerPhone.replace(/\D/g, "").length < 10))}>
+            {busy ? "Aguarde…" : actionLabel}
+          </Button>
+          {step === "password" && <button type="button" className="block text-sm text-brand" onClick={backToEmail}>Voltar e informar outro e-mail</button>}
           <button
             type="button"
             className="block text-sm text-slate-500 dark:text-slate-300"
             onClick={async () => {
-
-              if (!email) {
-                setError(t("auth.emailFirst"));
-                return;
-              }
+              if (!email) { setError(t("auth.emailFirst")); return; }
               try {
-                await repository.resetPassword(email);
+                await repository.resetPassword(email.trim());
                 setError(t("auth.resetSent"));
-              } catch (e) {
-                setError(e.message);
-              }
+              } catch (e) { setError(e.message); }
             }}
           >
             {t("auth.forgot")}
           </button>
           {!partner && <a href="/#/parceiros" className="block font-semibold text-brand">Quero ser um parceiro</a>}
-          {!isFirebase && (
-            <p className="rounded-xl bg-amber-50 dark:bg-amber-950 p-4 text-sm text-amber-800 dark:text-amber-200">
-              {t("demoNotice")}
-            </p>
-          )}
         </form>
       </section>
     </main>
