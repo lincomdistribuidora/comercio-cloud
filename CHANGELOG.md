@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- Evita exibir o cadastro de estabelecimento enquanto as associações do usuário ainda estão sendo carregadas; contas com empresa existente seguem diretamente para o painel.
+- Melhora a acessibilidade e a apresentação do cadastro de condições por fornecedor na tela de Compras, com cabeçalho visual, descrição e indicador animado de expansão.
+
 ## 0.3.0 — proposta neste PR
 
 - Restaurar backup reconhece o JSON do sistema antigo e abre a prévia de migração da empresa selecionada, sem erro genérico de formato e sem substituir configurações.

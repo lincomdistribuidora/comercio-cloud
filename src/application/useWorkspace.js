@@ -4,6 +4,7 @@ import { repository } from "./repository";
 export function useWorkspace() {
   const [user, setUser] = useState(undefined),
     [tenants, setTenants] = useState([]),
+    [membershipsLoading, setMembershipsLoading] = useState(false),
     [tenantId, setTenantId] = useState(""),
     [data, setData] = useState(null),
     [error, setError] = useState(""),
@@ -19,11 +20,33 @@ export function useWorkspace() {
     return list;
   }
   useEffect(() => {
+    let active = true;
     setData(null);
     setNotice(null);
+    setError("");
     setTenants([]);
     setTenantId("");
-    if (user) refreshMemberships().catch((e) => setError(e.message));
+    if (!user) {
+      setMembershipsLoading(false);
+      return () => { active = false; };
+    }
+    setMembershipsLoading(true);
+    repository
+      .memberships()
+      .then((list) => {
+        if (!active) return;
+        setTenants(list);
+        setTenantId((old) =>
+          list.some((x) => x.id === old) ? old : list[0]?.id || "",
+        );
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setMembershipsLoading(false);
+      });
+    return () => { active = false; };
   }, [user?.uid]);
   const tenant = tenants.find((x) => x.id === tenantId);
   useEffect(() => {
@@ -84,6 +107,7 @@ export function useWorkspace() {
   return {
     user,
     tenants,
+    membershipsLoading,
     tenantId,
     setTenantId,
     tenant,

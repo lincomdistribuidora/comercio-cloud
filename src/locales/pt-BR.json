@@ -740,7 +740,8 @@
     "fixedCosts": "Custos fixos lançados",
     "variableCosts": "Custos variáveis lançados",
     "commercialHint": "Vendas pela data da compra, incluindo histórico importado. Pagamentos sem mercadorias não contam como venda. Este relatório não soma vendas ao caixa: recebimentos e despesas continuam no financeiro abaixo. Custos incluem pagos e previstos; não representam lucro contábil, pois custos antigos podem estar ausentes.",
-    "reportMonth": "Mês do relatório"
+    "reportMonth": "Mês do relatório",
+    "supplierTermsHint": "Informe preço, embalagem e prazo de cada fornecedor para comparar as opções de reposição."
   },
   "stockUX": {
     "autocompletePlaceholder": "Digite para buscar e selecione uma opção",

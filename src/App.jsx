@@ -99,10 +99,10 @@ export default function App() {
   }
   if (storefrontRoute(window.location))
     return <Storefront path={storefrontRoute(window.location)} />;
-  if (w.user === undefined)
+  if (w.user === undefined || w.membershipsLoading)
     return (
       <main className="grid min-h-screen place-items-center">
-        {t("loading")}
+        <p role="status" aria-live="polite">{t("loading")}</p>
       </main>
     );
   if (!w.user) return <PublicSite theme={theme} toggleTheme={toggleTheme} />;
