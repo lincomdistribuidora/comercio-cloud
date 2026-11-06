@@ -504,6 +504,8 @@ async function handleCommand(req, meter) {
         settlementFrequency: one(p.settlementFrequency || "monthly", ["daily", "weekly", "biweekly", "monthly"]),
         createdAt: stamp(),
       };
+      if (employee.voucherEnabled && employee.voucherLimit <= 0)
+        fail("Defina um limite maior que zero para habilitar vales.");
       set(ref("employees", employeeUid), employee);
       const { salary, notes, ...access } = employee;
       set(ref("members", employeeUid), access);
