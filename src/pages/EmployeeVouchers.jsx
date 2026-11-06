@@ -26,8 +26,6 @@ export function EmployeeVouchers({ data: d, member, run, busy }) {
   const available = Math.max(0, limit - balance);
   const frequency = target?.settlementFrequency || "monthly";
 
-  if (!isOwner && !member.voucherEnabled) return <Card>{t("denied")}</Card>;
-
   async function submit(e) {
     e.preventDefault();
     const element = e.currentTarget;
