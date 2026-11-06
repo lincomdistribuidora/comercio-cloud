@@ -12,6 +12,7 @@ export function ImportCompany({
   busy,
   onClose,
   initialInput,
+  targetTenantId,
 }) {
   const { t } = useTranslation(),
     f = (k) => t("companyMigration." + k),
@@ -145,7 +146,7 @@ export function ImportCompany({
                   (!preview.ready && !isFirebase)
                 }
                 onClick={async () => {
-                  if (await run("importCompany", { input })) {
+                  if (await run("importCompany", { input }, targetTenantId)) {
                     setDone(true);
                   }
                 }}
