@@ -72,7 +72,7 @@ export function PartnerPortal() {
     finally { setBusy(false); }
   }
   if (user === undefined) return <p>Carregando…</p>;
-  if (!user) return <Auth partner initialRegister />;
+  if (!user) return <Auth partner initialRegister onPartnerEnrolled={({code, contact: savedContact}) => { setCode(code); setContact(savedContact || {name:"",phone:""}); }} />;
   const link = new URL("/", window.location.origin);
   link.searchParams.set("indicacao", code);
   link.hash = "/register";
