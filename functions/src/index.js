@@ -18,6 +18,7 @@ import {
   slug,
 } from "./workspace.js";
 import { validateStorefront } from "./domain/storefront.js";
+import { validateMenu } from "./domain/menus.js";
 import { canCreateEmployeeVoucher, canRegisterEmployeeVoucherPayment } from "./domain/employeeVouchers.js";
 import {
   publicInstagramService,
@@ -361,6 +362,25 @@ async function handleCommand(req, meter) {
         createdAt: old.data()?.createdAt || stamp(),
         updatedAt: stamp(),
       });
+    } else if (action === "productImage") {
+      need("products.write");
+      const productRef = ref("products", identifier(p.id));
+      const productSnap = await meteredGet(tx, productRef);
+      if (!productSnap.exists) fail("Produto não encontrado.");
+      const imageId = p.imageId ? identifier(p.imageId) : "";
+      if (imageId && !/^[a-f0-9-]{36}$/i.test(imageId)) fail("Imagem inválida.");
+      set(productRef, { imageId, updatedAt: stamp() }, true);
+    } else if (action === "menuSave") {
+      need("website.manage");
+      const productsSnap = await meteredGet(tx, tenant.collection("products").limit(500));
+      const products = productsSnap.docs.map(d => ({...d.data(),id:d.id}));
+      let menu;
+      try { menu = validateMenu(p, products); } catch (error) { fail(error.message); }
+      const menuRef = ref("menus", identifier(menu.id));
+      const previous = await meteredGet(tx, menuRef);
+      const version = previous.get("version") || 0;
+      if (version !== integer(p.expectedVersion,0,1e9)) fail("Este cardápio foi alterado em outra sessão. Atualize a tela antes de salvar.", "aborted");
+      set(menuRef, {...menu, version:version+1, createdAt:previous.get("createdAt") || stamp(), updatedAt:stamp()});
     } else if (action === "movement") {
       need("stock.adjust");
       const r = ref("products", identifier(p.productId)),
