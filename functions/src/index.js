@@ -632,6 +632,13 @@ async function handleCommand(req, meter) {
         fail("Endereço já utilizado.");
       set(tenant, { publicSite: site }, true);
       set(route, { tenantId: tid });
+    } else if (action === "companyLogo") {
+      if (member.role !== "owner")
+        fail("Apenas o proprietário pode alterar a logo da loja.", "permission-denied");
+      const logoId = p.logoId ? identifier(p.logoId) : "";
+      if (logoId && !/^[a-f0-9-]{36}$/i.test(logoId))
+        fail("Identificador da logo inválido.");
+      set(tenant, { logoId }, true);
     } else if (action === "settings") {
       if (member.role !== "owner")
         fail(
