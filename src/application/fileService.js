@@ -2,7 +2,7 @@ import { repository } from "./repository";
 import { localFileStore } from "../infrastructure/localFileStore.js";
 import { isFirebase } from "../infrastructure/firebase";
 import { firebaseMediaStore } from "../infrastructure/firebaseMediaStore";
-/** Porta de armazenamento; modo Firebase permanece bloqueado até a integração futura. */
+/** Porta de armazenamento: IndexedDB no modo local e Firebase Storage no modo em nuvem. */
 async function authorize(tenantId) {
   if (!isFirebase) await repository.assertFileAccess(tenantId);
 }
