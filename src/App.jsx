@@ -49,6 +49,7 @@ import { sharedLocal } from "./infrastructure/localServerRepository";
 import { isFirebase } from "./infrastructure/firebase";
 import { can } from "./domain/policy";
 import Auth from "./pages/Auth";
+import { EmployeeVouchers } from "./pages/EmployeeVouchers";
 import {
   Overview,
   Products,
@@ -156,6 +157,7 @@ export default function App() {
     ["stock", Warehouse],
     ...(can(member, "reports.view") ? [["reports", Activity]] : []),
     ["sales", ShoppingBag],
+    ...(member.role === "owner" || member.voucherEnabled ? [["vouchers", Wallet]] : []),
     ["customers", Contact],
     ["suppliers", Truck],
     ...(can(member, "employees.manage") ? [["team", Users]] : []),
@@ -211,6 +213,7 @@ export default function App() {
     backup: BackupRestore,
     legacyExport: LegacyExport,
     sales: Sales,
+    vouchers: EmployeeVouchers,
     team: Team,
     finance: Finance,
     settings: Settings,
