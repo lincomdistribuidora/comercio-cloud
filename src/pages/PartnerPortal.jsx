@@ -95,12 +95,12 @@ export function PartnerPortal() {
     {(page === "contact" || !code) && <Card title="Meu link e contato">
       {code ? <label className="block">Seu link de indicação
         <input className="mt-2 w-full rounded border p-2" readOnly value={link.href} onFocus={e => e.target.select()}/>
-      </label> : <Button disabled={busy} onClick={() => enroll()}>Obter meu link de indicação</Button>}
+      </label> : null}
       <form className="mt-5 grid gap-3" onSubmit={e => {e.preventDefault(); enroll(!!code);}}>
         <label>Nome público do parceiro<input className="block w-full" required maxLength={80} value={contact.name} onChange={e => setContact({...contact,name:e.target.value})}/></label>
         <label>Telefone para contato com DDD<input className="block w-full" type="tel" placeholder="27999999999" required value={contact.phone} onChange={e => setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label>
         <p>Seu telefone será utilizado para contato e não será publicado no link de indicação.</p>
-        <Button disabled={busy}>Salvar contato público</Button>
+        <Button disabled={busy}>{code ? "Salvar meus dados" : "Concluir cadastro de parceiro"}</Button>
       </form>}
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
