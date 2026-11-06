@@ -67,7 +67,7 @@ export function PartnerPortal() {
       const response = await httpsCallable(firebase.functions, "partnerEnrollment")({contact});
       setContact(response.data.contact || {name:"",phone:""});
       setCode(response.data.code);
-      if (update) setNotice("Contato público salvo. Seu link já apresenta essas informações.");
+      if (update) setNotice("Dados de contato atualizados.");
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
