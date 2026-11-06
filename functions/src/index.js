@@ -370,6 +370,16 @@ async function handleCommand(req, meter) {
       const imageId = p.imageId ? identifier(p.imageId) : "";
       if (imageId && !/^[a-f0-9-]{36}$/i.test(imageId)) fail("Imagem inválida.");
       set(productRef, { imageId, updatedAt: stamp() }, true);
+    } else if (action === "menuDelete") {
+      need("website.manage");
+      const menuRef = ref("menus", identifier(p.id));
+      const previous = await meteredGet(tx, menuRef);
+      if (!previous.exists) fail("Cardápio não encontrado.", "not-found");
+      if (previous.get("name") !== text(p.confirmName,120) ||
+          previous.get("version") !== integer(p.expectedVersion,0,1e9))
+        fail("O cardápio foi alterado. Atualize a tela antes de excluir.", "aborted");
+      tx.delete(menuRef);
+      writes++;
     } else if (action === "menuSave") {
       need("website.manage");
       const productsSnap = await meteredGet(tx, tenant.collection("products").limit(500));
