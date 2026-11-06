@@ -10,5 +10,5 @@ export function formatDateTime(value) {
     minute: "2-digit",
     second: "2-digit",
     hourCycle: "h23",
-  }).format(date);
+  }).format(date).replace(",", "");
 }
