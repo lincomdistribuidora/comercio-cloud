@@ -47,7 +47,7 @@ export function BackupRestore({
     tab === "restore" || tab === "cleanup",
     10,
   );
-  if (member.role !== "owner" && !platformAdmin) return <Card>{t("denied")}</Card>;
+  if (member?.role !== "owner" && !platformAdmin) return <Card>{t("denied")}</Card>;
   async function exportFile() {
     setBusy(true);
     setError("");
@@ -71,7 +71,7 @@ export function BackupRestore({
       setBusy(false);
     }
   }
-  if (preview?.kind === "legacy" && !platformAdmin) return <Card>{t("denied")}</Card>;
+  if (preview?.kind === "legacy" && member?.role !== "owner" && !platformAdmin) return <Card>{t("denied")}</Card>;
   if (preview?.kind === "legacy")
     return (
       <div className="space-y-5">
