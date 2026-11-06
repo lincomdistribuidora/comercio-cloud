@@ -50,8 +50,7 @@ export async function workspaceSnapshot(db, req, meter) {
     member.permissions?.includes("employees.manage")
   )
     names.push("employees");
-  if (member.role === "owner" || member.voucherEnabled === true)
-    names.push("employeeLedger");
+  names.push("employeeLedger");
   if (member.role === "owner" || member.permissions?.includes("finance.manage"))
     names.push("entries", "customerLedger");
   const rows = await Promise.all(
