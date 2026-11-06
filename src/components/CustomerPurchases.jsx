@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button, Table, Cell, Empty } from "./ui";
 import { customerPeriods, purchaseValues } from "../domain/customerPeriods";
 import { money } from "../pages/shared";
+import { formatDateTime } from "../domain/dateTime";
 
 /** Sinal e texto mantêm o significado acessível mesmo sem distinguir as cores. */
 export function SignedValue({ value, format }) {
@@ -148,7 +149,7 @@ export function CustomerPurchases({ sales, settings, onOpen }) {
                         {mo.rows.map((sale) => (
                           <tr key={sale.id}>
                             <Cell>
-                              {new Date(sale.date).toLocaleString(locale)}
+                              {formatDateTime(sale.date)}
                             </Cell>
                             <Cell>
                               <div className="max-w-xs whitespace-normal">

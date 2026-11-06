@@ -7,6 +7,7 @@ import { Button, Card, Field, Table, Cell } from "../components/ui";
 import { can, cents } from "../domain/policy";
 import { PAYMENT_METHODS } from "../domain/customerAccount";
 import { money, Packaging } from "./shared";
+import { formatDateTime } from "../domain/dateTime";
 /** Uma tarefa por tela: mesas abertas são persistidas na loja, independentes do rascunho da aba. */
 export function Tables({
   data,
@@ -177,7 +178,7 @@ export function Tables({
                 <tr key={item.id}>
                   <Cell>{item.nickname}</Cell>
                   <Cell>
-                    {new Date(item.date).toLocaleString(data.settings.locale)}
+                    {formatDateTime(item.date)}
                   </Cell>
                   <Cell>{m(item.total)}</Cell>
                   <Cell>{m(received)}</Cell>
@@ -450,7 +451,7 @@ export function Tables({
       <Card title={table.nickname}>
         <p>
           {f(table.status)} •{" "}
-          {new Date(table.date).toLocaleString(data.settings.locale)}
+          {formatDateTime(table.date)}
         </p>
         <div className="my-4 flex flex-wrap gap-6">
           <p>
@@ -508,7 +509,7 @@ export function Tables({
           {table.items.map((item) => (
             <tr key={item.id}>
               <Cell>
-                {new Date(item.date).toLocaleString(data.settings.locale)}
+                {formatDateTime(item.date)}
               </Cell>
               <Cell>{item.product}</Cell>
               <Cell>{item.quantity}</Cell>
@@ -526,7 +527,7 @@ export function Tables({
             <tr key={payment.id}>
               <Cell>{payment.payerName}</Cell>
               <Cell>
-                {new Date(payment.date).toLocaleString(data.settings.locale)}
+                {formatDateTime(payment.date)}
               </Cell>
               <Cell>{t("saleFlow." + payment.method)}</Cell>
               <Cell>{m(payment.amount)}</Cell>
