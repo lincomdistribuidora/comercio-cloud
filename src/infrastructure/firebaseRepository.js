@@ -145,8 +145,7 @@ export const firebaseRepository = {
     }
     if (
       [
-        "menuSave",
-        "menuDelete",
+
         "tableSettings",
         "tableOpen",
         "tableAdd",
@@ -155,7 +154,7 @@ export const firebaseRepository = {
         "tableCancel",
         "archiveEstablishment",
         "stockReceipt",
-        "productImage",
+
         "generateProductImage",
         "supplierOffer",
         "importLegacy",
