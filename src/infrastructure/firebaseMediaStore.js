@@ -20,8 +20,9 @@ export const firebaseMediaStore = {
     return {id,name:file.name,size:file.size,type:file.type,date,category,public:isPublic};
   },
   async read(tenantId,id,category,isPublic = false) {
-    const bytes = await getBytes(ref(firebase.storage,path(tenantId,id,category,isPublic)));
-    return new Blob([bytes]);
+    const target = ref(firebase.storage,path(tenantId,id,category,isPublic));
+    const [metadata,bytes] = await Promise.all([getMetadata(target),getBytes(target)]);
+    return new Blob([bytes],{type:metadata.contentType || "application/octet-stream"});
   },
   async url(tenantId,id,category,isPublic = false) {
     return getDownloadURL(ref(firebase.storage,path(tenantId,id,category,isPublic)));
@@ -49,6 +50,25 @@ export const firebaseMediaStore = {
       }));
     }));
     return groups.flat();
+  },
+  async replace(tenantId, records) {
+    const previous = await this.snapshot(tenantId);
+    try {
+      for (const item of previous) await this.remove(tenantId,item.id,item.category,item.public);
+      for (const item of records) {
+        const target = ref(firebase.storage,path(tenantId,item.id,item.category,item.public));
+        await uploadBytes(target,item.blob,{contentType:item.type,customMetadata:{tenantId,id:item.id,category:item.category,name:item.name,date:item.date}});
+      }
+      return true;
+    } catch (error) {
+      const current = await this.snapshot(tenantId).catch(()=>[]);
+      await Promise.all(current.map(item=>this.remove(tenantId,item.id,item.category,item.public).catch(()=>{})));
+      for (const item of previous) {
+        const target = ref(firebase.storage,path(tenantId,item.id,item.category,item.public));
+        await uploadBytes(target,item.blob,{contentType:item.type,customMetadata:{tenantId,id:item.id,category:item.category,name:item.name,date:item.date}}).catch(()=>{});
+      }
+      throw error;
+    }
   },
 };
 export const firebaseMediaEnabled = isFirebase;
