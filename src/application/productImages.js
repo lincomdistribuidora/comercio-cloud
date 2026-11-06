@@ -11,7 +11,7 @@ export const productImages = {
   },
   async upload(tenantId, file) {
     
-    await repository.assertProductAccess(tenantId, true);
+    if (!isFirebase) await repository.assertProductAccess(tenantId, true);
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
       throw Error("Use imagem PNG, JPEG ou WebP de até 5 MB.");
     return isFirebase
@@ -19,7 +19,7 @@ export const productImages = {
       : localFileStore.upload(tenantId, file);
   },
   async remove(tenantId, id) {
-    await repository.assertProductAccess(tenantId, true);
+    if (!isFirebase) await repository.assertProductAccess(tenantId, true);
     return isFirebase
       ? firebaseMediaStore.remove(tenantId,id,"products",false)
       : localFileStore.remove(tenantId, id);
