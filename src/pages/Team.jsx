@@ -113,6 +113,31 @@ export function Team({ data: d, member, run, busy }) {
               defaultValue={edit ? edit.salary / 100 : 0}
               required
             />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                className="w-auto"
+                name="voucherEnabled"
+                type="checkbox"
+                defaultChecked={edit?.voucherEnabled === true}
+              />
+              {t("employeeVouchers.enable")}
+            </label>
+            <Field
+              label={t("employeeVouchers.limit")}
+              name="voucherLimit"
+              type="number"
+              min="0"
+              step="0.01"
+              defaultValue={edit ? (edit.voucherLimit || 0) / 100 : 0}
+            />
+            <Field label={t("employeeVouchers.frequency")}>
+              <select name="settlementFrequency" defaultValue={edit?.settlementFrequency || "monthly"}>
+                <option value="daily">{t("employeeVouchers.frequencies.daily")}</option>
+                <option value="weekly">{t("employeeVouchers.frequencies.weekly")}</option>
+                <option value="biweekly">{t("employeeVouchers.frequencies.biweekly")}</option>
+                <option value="monthly">{t("employeeVouchers.frequencies.monthly")}</option>
+              </select>
+            </Field>
             <Field label={t("team.role")}>
               <select
                 value={role}
