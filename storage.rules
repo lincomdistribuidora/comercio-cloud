@@ -31,7 +31,7 @@ service firebase.storage {
     }
     match /tenants/{tid}/private/{category}/{id} {
       allow read: if member(tid) && (
-        (category == "products" && permitted(tid,"products.write")) ||
+        (category == "products" && member(tid)) ||
         (category == "files" && permitted(tid,"files.manage"))
       );
       allow write: if category == "products"
