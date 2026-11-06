@@ -167,12 +167,16 @@ export const firebaseRepository = {
       throw new Error(
         "Esta operação está disponível no modo local. A integração Firebase será feita na etapa final.",
       );
-    return (
+    const result = (
       await httpsCallable(
         firebase.functions,
         "command",
       )({ tenantId, action, payload })
     ).data;
+    if (action === "employee" && result.employeeCreated) {
+      await sendPasswordResetEmail(firebase.auth, payload.email.trim());
+    }
+    return result;
   },
   /** Restrito à custom claim platformAdmin, atribuída fora do navegador. */
   async platform() {
