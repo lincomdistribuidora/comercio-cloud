@@ -49,7 +49,7 @@ export function PartnerLanding() {
               <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">Conecte empresas à gestão comercial da Órbita e acompanhe suas indicações em uma área exclusiva. Quanto maior sua carteira de clientes ativos, maior sua faixa de comissão.</p>
               <div className="mt-9 flex flex-wrap gap-3">
                 <a href="/#/parceiros/cadastro" className="inline-flex items-center gap-3 rounded-xl bg-emerald-500 px-6 py-4 font-semibold text-slate-950 hover:bg-emerald-400">Quero ser parceiro <ArrowRight size={18}/></a>
-                <a href="#comissoes" className="rounded-xl border border-white/20 px-6 py-4 font-semibold text-white hover:bg-white/5">Ver como funciona</a>
+                <button type="button" onClick={() => document.getElementById("comissoes")?.scrollIntoView({ behavior: "smooth" })} className="rounded-xl border border-white/20 px-6 py-4 font-semibold text-white hover:bg-white/5">Ver como funciona</button>
               </div>
               <p className="mt-4 text-xs text-slate-400">Cadastro individual: não é necessário criar empresa ou loja na Órbita.</p>
             </div>
