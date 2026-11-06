@@ -9,7 +9,7 @@ import { formatDateTime } from "../domain/dateTime";
 export function EmployeeVouchers({ data: d, member, run, busy }) {
   const { t } = useTranslation();
   const isOwner = member.role === "owner";
-  const employees = (d.employees || []).filter((e) => e.active !== false);
+  const employees = d.employees || [];
   const [targetUid, setTargetUid] = useState(isOwner ? "" : member.uid);
   const [kind, setKind] = useState("voucher");
   const target = isOwner
@@ -67,7 +67,7 @@ export function EmployeeVouchers({ data: d, member, run, busy }) {
                     onClick={() => setTargetUid(employee.uid)}
                     className={`rounded-xl border p-4 text-left ${targetUid === employee.uid ? "border-brand bg-emerald-50 dark:bg-emerald-950" : "border-slate-200 dark:border-slate-700"}`}
                   >
-                    <b>{employee.name}</b>
+                    <b>{employee.name}</b>{employee.active === false && <span className="ml-2 text-xs text-slate-500">({t("employeeVouchers.inactive")})</span>}
                     <p className="mt-2 text-sm">{t("employeeVouchers.balance")}: {money(amount, d.settings.currency)}</p>
                     <p className="text-xs text-slate-500">{t("employeeVouchers.limit")}: {money(employee.voucherLimit || 0, d.settings.currency)}</p>
                   </button>
@@ -112,7 +112,7 @@ export function EmployeeVouchers({ data: d, member, run, busy }) {
               <form onSubmit={submit} className="grid gap-4 sm:grid-cols-3">
                 <Field label={t("employeeVouchers.operation")}>
                   <select value={kind} onChange={(e) => setKind(e.target.value)}>
-                    <option value="voucher" disabled={!target.voucherEnabled}>{t("employeeVouchers.newVoucher")}</option>
+                    <option value="voucher" disabled={!target.voucherEnabled || target.active === false}>{t("employeeVouchers.newVoucher")}</option>
                     <option value="payment">{t("employeeVouchers.registerPayment")}</option>
                   </select>
                 </Field>
@@ -121,7 +121,7 @@ export function EmployeeVouchers({ data: d, member, run, busy }) {
                 <Button disabled={busy || (kind === "voucher" && !target.voucherEnabled) || (kind === "payment" && balance <= 0)}>{t("employeeVouchers.save")}</Button>
               </form>
             )}
-            {!isOwner && (
+            {!isOwner && member.voucherEnabled && (
               <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
                 <Field name="description" label={t("employeeVouchers.description")} required maxLength={160} />
                 <Field name="amount" label={t("employeeVouchers.amount")} type="number" min="0.01" step="0.01" required />
@@ -129,6 +129,9 @@ export function EmployeeVouchers({ data: d, member, run, busy }) {
               </form>
             )}
             {!target.voucherEnabled && isOwner && (
+              <p className="text-sm text-slate-500">{t("employeeVouchers.disabled")}</p>
+            )}
+            {!isOwner && !member.voucherEnabled && (
               <p className="text-sm text-slate-500">{t("employeeVouchers.disabled")}</p>
             )}
           </>
