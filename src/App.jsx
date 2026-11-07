@@ -339,9 +339,9 @@ export default function App() {
         <main className="min-w-0 flex-1">
           <header
             data-help-header
-            className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700 bg-surface px-6 py-5 lg:px-10"
+            className="sticky top-0 z-10 flex flex-col gap-3 border-b border-slate-200 dark:border-slate-700 bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:py-5 lg:px-10"
           >
-            <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 aria-label={t("header.backLabel")}
@@ -352,24 +352,25 @@ export default function App() {
                     !pageHistory.length &&
                     page === "overview")
                 }
-                className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700"
+                className="flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-2 text-sm dark:border-slate-700 sm:gap-2 sm:px-3"
               >
                 <ArrowLeft size={17} />
                 <span>{t("header.back")}</span>
               </button>
               <button
+                type="button"
                 aria-label={t("menu")}
-                className="lg:hidden"
+                className="shrink-0 rounded-xl p-2 lg:hidden"
                 onClick={() => setMobile(!mobile)}
               >
                 <Menu />
               </button>
-              <span className="text-sm text-slate-400 dark:text-slate-400">
+              <span className="min-w-0 truncate text-xs text-slate-400 dark:text-slate-400 sm:text-sm">
                 {t("workspace")} /{" "}
                 <b className="font-medium text-ink">{t("nav." + page)}</b>
               </span>
             </div>
-            <div className="ml-auto flex min-w-0 max-w-full items-center gap-3">
+            <div className="flex min-w-0 items-center justify-end gap-3 sm:ml-auto">
               <SessionGreeting user={w.user} member={member} />
               <button
                 type="button"
