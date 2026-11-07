@@ -1,0 +1,25 @@
+[
+  {
+    "origin": [
+      "https://comercio-cloud.onrender.com",
+      "http://localhost:5173"
+    ],
+    "method": [
+      "GET",
+      "HEAD",
+      "POST",
+      "PUT",
+      "DELETE"
+    ],
+    "responseHeader": [
+      "Content-Type",
+      "Content-Length",
+      "Content-Range",
+      "Authorization",
+      "ETag",
+      "Cache-Control",
+      "x-goog-resumable"
+    ],
+    "maxAgeSeconds": 3600
+  }
+]
