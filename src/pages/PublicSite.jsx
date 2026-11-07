@@ -43,7 +43,7 @@ export function PublicSite() {
     { icon: Users, title: "Equipe e permissões", description: "Cadastre colaboradores e defina o que cada pessoa pode acessar e realizar." },
     { icon: Building2, title: "Empresas e unidades", description: "Gerencie estabelecimentos e filiais respeitando a realidade de cada operação." },
     { icon: ClipboardList, title: "Cardápios e presença digital", description: "Organize cardápios e informações públicas para aproximar sua empresa dos clientes." },
-    { icon: ChartNoAxesCombined, title: "Indicadores e relatórios", description: "Tenha uma visão mais clara da operação para acompanhar resultados e tomar decisões." },
+    { icon: BarChart3, title: "Indicadores e relatórios", description: "Tenha uma visão mais clara da operação para acompanhar resultados e tomar decisões." },
   ];
   const segments = ["Distribuidoras", "Tabacarias", "Restaurantes", "Padarias", "Lanchonetes", "Mercados", "Lojas e outros comércios"];
 
@@ -104,7 +104,7 @@ export function PublicSite() {
                     {[["Produtos","Catálogo organizado",Package],["Estoque","Movimentações",Store],["Financeiro","Entradas e saídas",Wallet],["Equipe","Acessos e funções",Users]].map(([title,sub,Icon]) => <div key={title} className="rounded-2xl border border-white/10 bg-white/[.035] p-4"><Icon className="text-cyan-300" size={22}/><p className="mt-5 font-semibold">{title}</p><p className="mt-1 text-xs text-slate-400">{sub}</p></div>)}
                   </div>
                   <div className="mt-4 rounded-2xl border border-cyan-300/20 bg-cyan-300/[.07] p-4">
-                    <div className="flex items-center gap-3"><ChartNoAxesCombined className="text-cyan-200"/><div><p className="text-sm font-semibold">Mais clareza para decidir</p><p className="mt-1 text-xs text-slate-400">Acompanhe os dados importantes da sua empresa.</p></div></div>
+                    <div className="flex items-center gap-3"><BarChart3 className="text-cyan-200"/><div><p className="text-sm font-semibold">Mais clareza para decidir</p><p className="mt-1 text-xs text-slate-400">Acompanhe os dados importantes da sua empresa.</p></div></div>
                   </div>
                   <p className="mt-5 text-center text-[11px] text-slate-500">Imagem ilustrativa da experiência da plataforma</p>
                 </div>
