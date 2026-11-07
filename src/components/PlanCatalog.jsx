@@ -9,16 +9,16 @@ export function PlanCatalog() {
       {Object.values(PLANS).map((p) => (
         <section
           key={p.id}
-          className="rounded-2xl border border-slate-200 bg-surface p-5 dark:border-slate-700"
+          className="rounded-2xl border border-slate-700 bg-[#172635] p-5 text-slate-100 shadow-sm"
         >
-          <h3 className="text-xl font-semibold">{t("plans." + p.id)}</h3>
-          <p className="my-4 text-2xl font-bold">
+          <h3 className="text-xl font-semibold text-white">{t("plans." + p.id)}</h3>
+          <p className="my-4 text-2xl font-bold text-white">
             {money(p.monthlyPrice, "BRL")}
-            <span className="text-xs font-normal">
+            <span className="text-xs font-normal text-slate-400">
               {t("subscriptions.perMonth")}
             </span>
           </p>
-          <ul className="space-y-3 text-sm">
+          <ul className="space-y-3 text-sm leading-relaxed text-slate-300">
             <li>
               {p.companies === null
                 ? t("subscriptions.freeLimits")

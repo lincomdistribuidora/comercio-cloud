@@ -1,126 +1,126 @@
 import { Autocomplete } from "../components/Autocomplete";
 import { PlanCatalog } from "../components/PlanCatalog";
 import { PLANS } from "../domain/plans";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
 import { Card, Button, Field, Table, Cell } from "../components/ui";
 import { isFirebase } from "../infrastructure/firebase";
-/** Painel global do operador: não confunde propriedade da loja com administração da plataforma. */
+
+const statusLabels = {
+  active: "Ativo · até 30 dias de atraso",
+  pending: "Pendente · de 31 a 60 dias",
+  canceled: "Cancelado · acima de 60 dias",
+  free: "Plano gratuito",
+  unconfigured: "Cobrança não configurada",
+};
+const statusStyles = {
+  active: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+  pending: "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+  canceled: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
+  free: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+  unconfigured: "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+};
+
+/** Painel global do operador: visão administrativa não confunde propriedade da loja com administração da plataforma. */
 export function Platform({ user, run, busy }) {
   const { t } = useTranslation();
-  const [rows, setRows] = useState([]),
-    [error, setError] = useState("");
+  const [rows, setRows] = useState([]);
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(false);
+
   async function reload() {
+    setLoading(true);
     try {
-      setRows(await repository.platform());
+      const result = await repository.platform();
+      setRows(Array.isArray(result) ? result : []);
       setError("");
     } catch (e) {
       setError(e.message);
+    } finally {
+      setLoading(false);
     }
   }
+
   useEffect(() => {
     if (user.platformAdmin) reload();
   }, [user.uid]);
+
+  const counts = useMemo(() => rows.reduce((acc, row) => {
+    const status = row.billingStatus || (row.plan === "free" ? "free" : "unconfigured");
+    acc.total++;
+    acc[status] = (acc[status] || 0) + 1;
+    return acc;
+  }, { total: 0, active: 0, pending: 0, canceled: 0, free: 0, unconfigured: 0 }), [rows]);
+
+  const filtered = useMemo(() => rows.filter(row => {
+    const status = row.billingStatus || (row.plan === "free" ? "free" : "unconfigured");
+    const matchesStatus = filter === "all" || status === filter;
+    const needle = query.trim().toLowerCase();
+    const matchesQuery = !needle || [row.name, row.ownerEmail, row.ownerUid, row.id].some(value => String(value || "").toLowerCase().includes(needle));
+    return matchesStatus && matchesQuery;
+  }), [rows, filter, query]);
+
   if (!user.platformAdmin) return <Card>{t("denied")}</Card>;
+
   return (
     <div className="space-y-6">
-      <a href="/planos" className="block text-brand">Configurar planos e valores</a>
-      <Card title={t("platform.title")}>
-        <p className="mb-4 text-sm text-slate-500 dark:text-slate-300">
-          {t("platform.hint")}
-        </p>
-        <p className="mb-4 text-sm">
-          <b>{t("email")}:</b> {user.email}
-        </p>
-        <Button secondary onClick={reload}>
-          {t("refresh")}
-        </Button>
-        {error && (
-          <p role="alert" className="mt-4 text-red-600">
-            {error}
-          </p>
-        )}
+      <Card title="Administração da plataforma">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div><p className="text-sm text-slate-500 dark:text-slate-300">Acompanhe os estabelecimentos cadastrados, os responsáveis e a situação de cobrança.</p><p className="mt-2 text-sm"><b>{t("email")}:</b> {user.email}</p></div>
+          <Button secondary disabled={loading} onClick={reload}>{loading ? "Atualizando…" : t("refresh")}</Button>
+        </div>
+        {error && <p role="alert" className="mt-4 text-red-600">{error}</p>}
       </Card>
-      {!isFirebase && (
-        <Card title={t("platform.newStore")}>
-          <form
-            className="flex flex-wrap items-end gap-4"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const name = new FormData(e.currentTarget).get("name");
-              if (await run("onboard", { name })) reload();
-            }}
-          >
-            <Field
-              name="name"
-              label={t("settings.name")}
-              required
-              minLength={2}
-            />
-            <Button disabled={busy}>{t("onboard.create")}</Button>
-          </form>
-        </Card>
-      )}
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+        {[["Estabelecimentos", counts.total, "all"],["Ativos", counts.active, "active"],["Pendentes", counts.pending, "pending"],["Cancelados", counts.canceled, "canceled"],["Gratuitos", counts.free, "free"],["Sem cobrança", counts.unconfigured, "unconfigured"]].map(([label,value,key]) => (
+          <button key={key} type="button" onClick={() => setFilter(key)} className={`rounded-2xl border p-4 text-left transition ${filter === key ? "border-brand bg-mist" : "border-slate-200 dark:border-slate-700 bg-surface hover:border-slate-400"}`}>
+            <p className="text-xs text-slate-500 dark:text-slate-300">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
+          </button>
+        ))}
+      </div>
+
+      <Card title="Estabelecimentos cadastrados">
+        <div className="mb-5 flex flex-wrap gap-3">
+          <input aria-label="Buscar estabelecimento ou responsável" className="min-w-[220px] flex-1 rounded-xl border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700" placeholder="Buscar por empresa, e-mail ou ID…" value={query} onChange={e => setQuery(e.target.value)} />
+          <select aria-label="Filtrar situação" className="rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm dark:border-slate-700" value={filter} onChange={e => setFilter(e.target.value)}>
+            <option value="all">Todas as situações</option><option value="active">Ativos</option><option value="pending">Pendentes</option><option value="canceled">Cancelados</option><option value="free">Gratuitos</option><option value="unconfigured">Sem cobrança configurada</option>
+          </select>
+        </div>
+        {loading && <p role="status" className="mb-3 text-sm text-slate-500">Carregando estabelecimentos…</p>}
+        {!loading && rows.length === 0 && !error && <p className="mb-4 rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-500 dark:border-slate-700">A consulta administrativa não encontrou documentos na coleção de estabelecimentos. Cadastre uma empresa com uma conta de cliente e atualize esta lista. Se você já possui empresas cadastradas, vamos verificar a consulta e as permissões da função no servidor.</p>}
+        <Table headers={["Estabelecimento","Responsável","Plano","Situação","Dias em atraso","Cadastro"]} empty={!filtered.length}>
+          {filtered.map(row => {
+            const status = row.billingStatus || (row.plan === "free" ? "free" : "unconfigured");
+            return <tr key={row.id}>
+              <Cell><div className="font-semibold">{row.name || "Sem nome"}</div><div className="mt-1 text-xs text-slate-400">{row.id}</div></Cell>
+              <Cell><div>{row.ownerEmail || "E-mail indisponível"}</div><div className="mt-1 text-xs text-slate-400">{row.ownerUid || ""}</div></Cell>
+              <Cell>{t("plans." + row.plan) || row.plan || "—"}</Cell>
+              <Cell><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[status] || statusStyles.unconfigured}`}>{statusLabels[status] || statusLabels.unconfigured}</span></Cell>
+              <Cell>{Number.isFinite(row.daysOverdue) ? row.daysOverdue : "—"}</Cell>
+              <Cell>{row.createdAt ? new Date(row.createdAt).toLocaleDateString("pt-BR") : "—"}</Cell>
+            </tr>;
+          })}
+        </Table>
+        <p className="mt-4 text-xs leading-relaxed text-slate-500">Regra de referência: até 30 dias de atraso = ativo; de 31 a 60 = pendente; acima de 60 = cancelado. A situação só pode ser calculada quando houver uma data de vencimento registrada. A baixa automática e a confirmação de pagamentos dependem da integração com o meio de cobrança.</p>
+      </Card>
+
       <Card title={t("subscriptions.title")}>
         <p className="mb-5 text-sm">{t("subscriptions.localNotice")}</p>
         <PlanCatalog />
-        {!isFirebase && (
-          <form
-            className="mt-6 grid gap-4 sm:grid-cols-3"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const values = Object.fromEntries(new FormData(e.currentTarget));
-              if (await run("setPlan", values)) reload();
-            }}
-          >
-            <Field label={t("subscriptions.account")}>
-              <Autocomplete
-                name="tenantId"
-                required
-                options={rows.map((row) => ({
-                  value: row.id,
-                  label: row.name,
-                  description: row.id.slice(0, 8),
-                }))}
-              />
-            </Field>
-            <Field label={t("platform.plan")}>
-              <select name="plan">
-                {Object.keys(PLANS).map((id) => (
-                  <option key={id} value={id}>
-                    {t("plans." + id)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Button disabled={busy}>{t("subscriptions.applyTest")}</Button>
-          </form>
-        )}
-        <p className="mt-4 text-sm">{t("subscriptions.scope")}</p>
-        <p className="mt-3 text-sm">{t("subscriptions.aiNotice")}</p>
-      </Card>
-      <Card title={t("platform.stores")}>
-        <Table
-          headers={[
-            t("settings.name"),
-            t("platform.plan"),
-            t("nav.team"),
-            t("usage.commands"),
-            t("usage.writes"),
-          ]}
-          empty={!rows.length}
-        >
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <Cell>{row.name}</Cell>
-              <Cell>{t("plans." + row.plan)}</Cell>
-              <Cell>{row.employees ?? "—"}</Cell>
-              <Cell>{row.commands || 0}</Cell>
-              <Cell>{row.writes || 0}</Cell>
-            </tr>
-          ))}
-        </Table>
+        {!isFirebase && <form className="mt-6 grid gap-4 sm:grid-cols-3" onSubmit={async e => {
+          e.preventDefault();
+          const values = Object.fromEntries(new FormData(e.currentTarget));
+          if (await run("setPlan", values)) reload();
+        }}>
+          <Field label={t("subscriptions.account")}><Autocomplete name="tenantId" required options={rows.map(row => ({value:row.id,label:row.name,description:row.id.slice(0,8)}))}/></Field>
+          <Field label={t("platform.plan")}><select name="plan">{Object.keys(PLANS).map(id => <option key={id} value={id}>{t("plans." + id)}</option>)}</select></Field>
+          <Button disabled={busy}>{t("subscriptions.applyTest")}</Button>
+        </form>}
+        <p className="mt-4 text-sm">{t("subscriptions.scope")}</p><p className="mt-3 text-sm">{t("subscriptions.aiNotice")}</p>
       </Card>
     </div>
   );
