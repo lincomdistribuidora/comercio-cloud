@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 export { commercialPlans } from "./planCatalog.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
+import { subscriptionBillingStatus } from "./domain/subscriptionBillingStatus.js";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -723,7 +724,6 @@ export const platformUsage = onCall(async (req) => {
   if (!isPlatformOperator(req.auth.token))
     fail("Acesso exclusivo do operador da plataforma.", "permission-denied");
   const tenants = await db.collection("tenants").limit(500).get();
-  const now = Date.now();
   const asDate = (value) => {
     if (!value) return null;
     if (typeof value.toDate === "function") return value.toDate();
@@ -734,21 +734,8 @@ export const platformUsage = onCall(async (req) => {
   return Promise.all(tenants.docs.map(async (t) => {
     const data = t.data();
     const billing = data.billing || data.subscription || {};
-    const dueAt = asDate(
-      billing.dueAt || data.billingDueAt || data.subscriptionDueAt || null,
-    );
-    let billingStatus = data.plan === "free" ? "free" : "unconfigured";
-    let daysOverdue = null;
-    if (billing.status === "canceled" || billing.status === "cancelled") {
-      billingStatus = "canceled";
-    } else if (dueAt) {
-      daysOverdue = Math.max(0, Math.floor((now - dueAt.getTime()) / 86400000));
-      billingStatus = daysOverdue <= 30
-        ? "active"
-        : daysOverdue <= 60
-          ? "pending"
-          : "canceled";
-    }
+    const dueAtValue = billing.dueAt || data.billingDueAt || data.subscriptionDueAt || null;
+    const status = subscriptionBillingStatus({ plan: data.plan || "free", billingStatus: billing.status, dueAt: dueAtValue });
     const owner = data.ownerUid
       ? await getAuth().getUser(data.ownerUid).catch(() => null)
       : null;
@@ -763,9 +750,9 @@ export const platformUsage = onCall(async (req) => {
       ownerUid: data.ownerUid || "",
       ownerEmail: owner?.email || "",
       createdAt: asDate(data.createdAt)?.toISOString() || null,
-      dueAt: dueAt?.toISOString() || null,
-      daysOverdue,
-      billingStatus,
+      dueAt: asDate(dueAtValue)?.toISOString() || null,
+      daysOverdue: status.daysOverdue,
+      billingStatus: status.status,
       archived: data.archived === true,
       usageMonth: usageMonth.data() || {},
       ...(metrics.data() || {}),
