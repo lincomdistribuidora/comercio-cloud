@@ -150,6 +150,7 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
             autoComplete="email"
             value={email}
             readOnly={step !== "email"}
+            autoFocus={step === "email"}
             onChange={e => setEmail(e.target.value)}
             required
           />
@@ -163,6 +164,7 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
             type="password"
             minLength={register ? 8 : undefined}
             autoComplete={register ? "new-password" : "current-password"}
+            autoFocus
             required
           />}
           {notice && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{notice}</p>}

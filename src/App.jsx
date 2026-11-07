@@ -339,12 +339,13 @@ export default function App() {
         <main className="min-w-0 flex-1">
           <header
             data-help-header
-            className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700 bg-surface px-6 py-5 lg:px-10"
+            className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10"
           >
-            <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
               <button
                 type="button"
                 aria-label={t("header.backLabel")}
+                title={t("header.back")}
                 onClick={goBack}
                 disabled={
                   w.busy ||
@@ -352,31 +353,35 @@ export default function App() {
                     !pageHistory.length &&
                     page === "overview")
                 }
-                className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 sm:h-auto sm:w-auto sm:gap-2 sm:px-3 sm:py-2"
               >
-                <ArrowLeft size={17} />
-                <span>{t("header.back")}</span>
+                <ArrowLeft size={18} />
+                <span className="hidden sm:inline">{t("header.back")}</span>
               </button>
               <button
+                type="button"
                 aria-label={t("menu")}
-                className="lg:hidden"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl lg:hidden"
                 onClick={() => setMobile(!mobile)}
               >
-                <Menu />
+                <Menu size={20} />
               </button>
-              <span className="text-sm text-slate-400 dark:text-slate-400">
-                {t("workspace")} /{" "}
+              <span className="min-w-0 truncate text-xs text-slate-500 dark:text-slate-300 sm:text-sm">
+                <span className="hidden sm:inline">{t("workspace")} / </span>
                 <b className="font-medium text-ink">{t("nav." + page)}</b>
               </span>
             </div>
-            <div className="ml-auto flex min-w-0 max-w-full items-center gap-3">
-              <SessionGreeting user={w.user} member={member} />
+            <div className="flex shrink-0 items-center gap-3">
+              <div className="hidden sm:block">
+                <SessionGreeting user={w.user} member={member} />
+              </div>
               <button
                 type="button"
                 disabled={w.busy}
                 onClick={reload}
                 aria-label={t("refresh")}
-                className="shrink-0 rounded-xl border border-slate-200 p-2 dark:border-slate-700"
+                title={t("refresh")}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 sm:h-auto sm:w-auto sm:p-2"
               >
                 <RefreshCw size={17} />
               </button>
