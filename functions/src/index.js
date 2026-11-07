@@ -717,27 +717,60 @@ export const publicStore = onCall(instagramOptions, (req) =>
   ),
 );
 export const tenantUsage = onCall((req) => usageReport(db, req));
-/** Visão global privada: exige claim definida pelo operador com Admin SDK. */
+/** Visão global privada: somente operadores autorizados podem consultar os estabelecimentos. */
 export const platformUsage = onCall(async (req) => {
   uidOf(req);
   if (!isPlatformOperator(req.auth.token))
     fail("Acesso exclusivo do operador da plataforma.", "permission-denied");
-  const tenants = await db.collection("tenants").limit(100).get();
-  return Promise.all(
-    tenants.docs.map(async (t) => ({
+  const tenants = await db.collection("tenants").limit(500).get();
+  const now = Date.now();
+  const asDate = (value) => {
+    if (!value) return null;
+    if (typeof value.toDate === "function") return value.toDate();
+    if (typeof value.seconds === "number") return new Date(value.seconds * 1000);
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date;
+  };
+  return Promise.all(tenants.docs.map(async (t) => {
+    const data = t.data();
+    const billing = data.billing || data.subscription || {};
+    const dueAt = asDate(
+      billing.dueAt || data.billingDueAt || data.subscriptionDueAt || null,
+    );
+    let billingStatus = data.plan === "free" ? "free" : "unconfigured";
+    let daysOverdue = null;
+    if (billing.status === "canceled" || billing.status === "cancelled") {
+      billingStatus = "canceled";
+    } else if (dueAt) {
+      daysOverdue = Math.max(0, Math.floor((now - dueAt.getTime()) / 86400000));
+      billingStatus = daysOverdue <= 30
+        ? "active"
+        : daysOverdue <= 60
+          ? "pending"
+          : "canceled";
+    }
+    const owner = data.ownerUid
+      ? await getAuth().getUser(data.ownerUid).catch(() => null)
+      : null;
+    const [usageMonth, metrics] = await Promise.all([
+      t.ref.collection("usageMonths").doc(new Date().toISOString().slice(0, 7)).get(),
+      t.ref.collection("metrics").doc("usage").get(),
+    ]);
+    return {
       id: t.id,
-      name: t.data().name,
-      plan: t.data().plan,
-      usageMonth:
-        (
-          await t.ref
-            .collection("usageMonths")
-            .doc(new Date().toISOString().slice(0, 7))
-            .get()
-        ).data() || {},
-      ...(await t.ref.collection("metrics").doc("usage").get()).data(),
-    })),
-  );
+      name: data.name || "Estabelecimento sem nome",
+      plan: data.plan || "free",
+      ownerUid: data.ownerUid || "",
+      ownerEmail: owner?.email || "",
+      createdAt: asDate(data.createdAt)?.toISOString() || null,
+      dueAt: dueAt?.toISOString() || null,
+      daysOverdue,
+      billingStatus,
+      archived: data.archived === true,
+      usageMonth: usageMonth.data() || {},
+      ...(metrics.data() || {}),
+    };
+  }));
 });
 
 
