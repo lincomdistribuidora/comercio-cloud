@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Package, Users, Wallet, Building2, ArrowRight, Check, Sun, Moon,
-  Store, ChartNoAxesCombined, ShieldCheck, ClipboardList, Smartphone,
+  Store, BarChart3, ShieldCheck, ClipboardList, Smartphone,
 } from "lucide-react";
 import DemoAccess from "./DemoAccess";
 import Auth from "./Auth";
