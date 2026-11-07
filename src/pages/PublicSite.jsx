@@ -2,7 +2,7 @@ import { PlanCatalog } from "../components/PlanCatalog";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Package, Users, Wallet, Building2, ArrowRight, Check, Sun, Moon,
+  Package, Users, Wallet, Building2, ArrowRight, Check,
   Store, BarChart3, ShieldCheck, ClipboardList, Smartphone,
 } from "lucide-react";
 import DemoAccess from "./DemoAccess";
@@ -17,7 +17,7 @@ const currentRoute = () =>
   "home";
 
 /** Site institucional da Órbita: apresenta a plataforma, seus recursos e caminhos de conversão. */
-export function PublicSite({ theme, toggleTheme }) {
+export function PublicSite() {
   const { t } = useTranslation();
   const [route, setRoute] = useState(currentRoute);
   useEffect(() => {
@@ -59,9 +59,6 @@ export function PublicSite({ theme, toggleTheme }) {
             <a className="hidden text-slate-300 transition hover:text-white md:inline" href="#recursos">Recursos</a>
             <a className="hidden text-slate-300 transition hover:text-white md:inline" href="#segmentos">Para seu segmento</a>
             <a className="hidden text-slate-300 transition hover:text-white md:inline" href="#planos">Planos</a>
-            <button className="rounded-lg p-2 text-slate-300 hover:bg-white/10" onClick={toggleTheme} aria-label={t(theme === "dark" ? "appearance.light" : "appearance.dark")}>
-              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
             {isFirebase && <a className="hidden rounded-xl border border-white/15 px-3 py-2 font-semibold text-cyan-200 hover:bg-white/5 sm:inline-flex" href="/#/parceiros">Seja parceiro</a>}
             <a className="font-semibold text-white hover:text-cyan-200" href="#/login">{t("home.login")}</a>
             <a className="rounded-xl bg-cyan-300 px-4 py-2.5 font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200" href="#/register">{t("home.create")}</a>
