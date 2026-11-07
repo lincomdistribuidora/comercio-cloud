@@ -9,8 +9,7 @@
       "HEAD",
       "POST",
       "PUT",
-      "DELETE",
-      "OPTIONS"
+      "DELETE"
     ],
     "responseHeader": [
       "Content-Type",
