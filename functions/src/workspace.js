@@ -50,6 +50,8 @@ export async function workspaceSnapshot(db, req, meter) {
     member.permissions?.includes("employees.manage")
   )
     names.push("employees");
+  if (member.role === "owner" || member.permissions?.includes("properties.manage"))
+    names.push("properties");
   if (member.role === "owner" || member.voucherEnabled === true || member.voucherHistoryEnabled === true)
     names.push("employeeLedger");
   if (member.role === "owner" || member.permissions?.includes("finance.manage"))
