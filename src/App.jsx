@@ -18,6 +18,7 @@ import { PanelBackContext, useBackRegistry } from "./application/usePanelBack";
 import { SessionGreeting } from "./components/SessionGreeting";
 import { PublicSite } from "./pages/PublicSite";
 import { Businesses } from "./pages/Businesses";
+import { PropertyManagement } from "./pages/PropertyManagement";
 import { Platform } from "./pages/Platform";
 import { Files } from "./pages/Files";
 import { useEffect } from "react";
@@ -44,6 +45,7 @@ import {
   ShieldCheck,
   FolderOpen,
   Building2,
+  Home,
   ArrowLeft,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
@@ -172,6 +174,7 @@ export default function App() {
       : []),
     ["overview", LayoutDashboard],
     ["products", Package],
+    ...((w.data?.settings?.sectors || []).some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && (member.role === "owner" || can(member, "properties.manage")) ? [["properties", Home]] : []),
     ...(can(member, "stock.adjust") ? [["purchases", Truck]] : []),
     ["stock", Warehouse],
     ...(can(member, "reports.view") ? [["reports", Activity]] : []),
@@ -226,6 +229,7 @@ export default function App() {
   const components = {
     overview: Overview,
     products: Products,
+    properties: PropertyManagement,
     stock: Stock,
     purchases: Procurement,
     reports: Reports,
@@ -243,7 +247,7 @@ export default function App() {
     platform: Platform,
   };
   const enabledModules = new Set(w.data?.settings?.enabledModules || ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"]);
-  const pageModules = { products: "products", sales: "sales", stock: "stock", purchases: "stock", reports: "reports", website: "website", menus: "menus", customers: "customers", suppliers: "suppliers", team: "team", finance: "finance", vouchers: "finance" };
+  const pageModules = { properties: "property_management", products: "products", sales: "sales", stock: "stock", purchases: "stock", reports: "reports", website: "website", menus: "menus", customers: "customers", suppliers: "suppliers", team: "team", finance: "finance", vouchers: "finance" };
   const visiblePages = pages.filter(([key]) => !pageModules[key] || enabledModules.has(pageModules[key]));
   const effectivePage = visiblePages.some(([key]) => key === page) ? page : "overview";
   const Page = components[effectivePage];
