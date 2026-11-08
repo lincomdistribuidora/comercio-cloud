@@ -1,0 +1,83 @@
+export const INDUSTRIES = Object.freeze([
+  { id: "distributor", label: "Distribuidora", active: true },
+  { id: "restaurant", label: "Restaurante", active: true },
+  { id: "snack_bar", label: "Lanchonete", active: true },
+  { id: "real_estate", label: "Imobiliária", active: false },
+  { id: "real_estate_agent", label: "Corretor(a)", active: false },
+  { id: "market", label: "Mercado", active: true },
+  { id: "bakery", label: "Padaria", active: true },
+  { id: "butcher", label: "Açougue", active: true },
+  { id: "barbershop", label: "Barbearia", active: false },
+  { id: "beauty_salon", label: "Salão de beleza", active: false },
+  { id: "law", label: "Advocacia", active: false },
+  { id: "engineering", label: "Engenharia", active: false },
+  { id: "pharmacy", label: "Farmácia", active: false },
+  { id: "clinic", label: "Clínica", active: false },
+  { id: "petshop", label: "Petshop", active: false },
+  { id: "independent_seller", label: "Vendedor(a) independente", active: true },
+]);
+
+export const MODULES = Object.freeze([
+  { id: "products", label: "Produtos e catálogo", active: true },
+  { id: "sales", label: "Vendas", active: true },
+  { id: "stock", label: "Estoque", active: true },
+  { id: "customers", label: "Clientes", active: true },
+  { id: "suppliers", label: "Fornecedores", active: true },
+  { id: "team", label: "Equipe e funcionários", active: true },
+  { id: "finance", label: "Financeiro", active: true },
+  { id: "reports", label: "Relatórios", active: true },
+  { id: "website", label: "Site público", active: true },
+  { id: "menus", label: "Cardápios e vitrines", active: true },
+  { id: "cash_register", label: "Frente de caixa e leitor de código de barras", active: false },
+  { id: "cash_sessions", label: "Abertura, suprimento, conferência e fechamento de caixa", active: false },
+  { id: "appointments", label: "Agendamentos e fila de atendimento", active: false },
+  { id: "services", label: "Serviços e profissionais", active: false },
+  { id: "commissions", label: "Salários, comissões e extras", active: false },
+  { id: "loyalty", label: "Programa de fidelidade personalizado", active: false },
+  { id: "property_management", label: "Imóveis, locações e carteira de clientes", active: false },
+  { id: "professional_cases", label: "Processos e projetos profissionais", active: false },
+  { id: "health_records", label: "Prontuários e rotinas clínicas", active: false },
+  { id: "pet_care", label: "Serviços e histórico pet", active: false },
+]);
+
+const COMMON = ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website"];
+const PRESETS = Object.freeze({
+  distributor: [...COMMON, "menus"],
+  restaurant: [...COMMON, "menus"],
+  snack_bar: [...COMMON, "menus"],
+  market: [...COMMON],
+  bakery: [...COMMON, "menus"],
+  butcher: [...COMMON],
+  independent_seller: ["products", "sales", "customers", "finance", "website"],
+});
+
+export function normalizeIndustries(values) {
+  const allowed = new Set(INDUSTRIES.filter((item) => item.active).map((item) => item.id));
+  return [...new Set((Array.isArray(values) ? values : []).filter((id) => allowed.has(id)))];
+}
+
+export function modulesForIndustries(industries) {
+  const selected = normalizeIndustries(industries);
+  return [...new Set(selected.flatMap((id) => PRESETS[id] || []))];
+}
+
+export function normalizeModules(values) {
+  const allowed = new Set(MODULES.filter((item) => item.active).map((item) => item.id));
+  return [...new Set((Array.isArray(values) ? values : []).filter((id) => allowed.has(id)))];
+}
+
+export function industryLabels(values) {
+  const selected = new Set(Array.isArray(values) ? values : []);
+  return INDUSTRIES.filter((item) => selected.has(item.id)).map((item) => item.label);
+}
+
+export function websiteSuggestions(name, industries) {
+  const business = (name || "seu negócio").trim() || "seu negócio";
+  const labels = industryLabels(industries);
+  const focus = labels.length ? labels.join(", ").toLowerCase() : "comércio e serviços";
+  return {
+    headline: `${business}: qualidade e atendimento para você.`,
+    description: `A ${business} atua em ${focus}. Trabalhamos para oferecer produtos e serviços com qualidade, praticidade e um atendimento próximo. Conheça nossas opções e fale com a nossa equipe.`,
+    message: `Olá! Encontrei a ${business} pelo site e gostaria de saber mais sobre os produtos e serviços disponíveis.`,
+  };
+}
