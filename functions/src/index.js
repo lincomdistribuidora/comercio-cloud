@@ -374,11 +374,9 @@ async function handleCommand(req, meter) {
   if (action === "archiveEstablishment") {
     const targetId = identifier(p.id);
     const targetRef = db.doc(`tenants/${targetId}`);
-    const profile = db.doc(`users/${uid}`);
     await db.runTransaction(async (tx) => {
-      const [targetSnap, profileSnap, refs] = await Promise.all([
+      const [targetSnap, refs] = await Promise.all([
         tx.get(targetRef),
-        tx.get(profile),
         tx.get(db.collection(`users/${uid}/tenants`).limit(100)),
       ]);
       const ownedSnaps = await Promise.all(
@@ -417,7 +415,6 @@ async function handleCommand(req, meter) {
         createdAt: FieldValue.serverTimestamp(),
       });
       // Mantém o índice users/{uid}/tenants para permitir reativação futura.
-      void profileSnap;
     });
     return true;
   }
