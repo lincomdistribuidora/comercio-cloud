@@ -1,4 +1,4 @@
-import { X, Sparkles, Globe, Instagram, CircleHelp } from "lucide-react";
+import { X, Globe, Instagram, CircleHelp } from "lucide-react";
 import { Button } from "./ui";
 import { OrbiAvatar } from "./OrbiAvatar";
 
