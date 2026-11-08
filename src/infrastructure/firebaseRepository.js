@@ -69,6 +69,18 @@ export const firebaseRepository = {
   async memberships() {
     return (await httpsCallable(firebase.functions, "memberships")({})).data;
   },
+  async ownedEstablishments() {
+    const rows = await this.memberships();
+    return rows
+      .filter((row) => row.member?.role === "owner")
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        ownerEmail: firebase.auth.currentUser?.email || "",
+        parentTenantId: row.parentTenantId || null,
+        archived: false,
+      }));
+  },
   /** Snapshot limitado e autorizado no servidor, com consumo atribuído ao usuário/empresa. */
   async read(tenantId) {
     return (await httpsCallable(firebase.functions, "workspace")({ tenantId }))
