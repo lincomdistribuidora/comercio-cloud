@@ -76,6 +76,7 @@ export const firebaseRepository = {
       .map((row) => ({
         id: row.id,
         name: row.name,
+        plan: row.plan || "free",
         ownerEmail: firebase.auth.currentUser?.email || "",
         parentTenantId: row.parentTenantId || null,
         archived: false,
