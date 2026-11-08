@@ -71,7 +71,7 @@ export function InstallAppButton() {
       {showHelp && (
         <div
           id="orbita-install-help"
-          className="absolute left-0 top-full z-40 mt-3 w-[min( min( calc(100vw - 2.5rem), 22rem), 22rem)] rounded-2xl border border-white/15 bg-[#102033] p-4 text-left text-sm text-slate-200 shadow-2xl"
+          className="absolute left-0 top-full z-40 mt-3 w-[min(22rem,calc(100vw-2.5rem))] rounded-2xl border border-white/15 bg-[#102033] p-4 text-left text-sm text-slate-200 shadow-2xl"
         >
           <p className="font-semibold text-white">Instale a Órbita no seu dispositivo</p>
           {ios ? (
