@@ -69,6 +69,10 @@ export const firebaseRepository = {
   async memberships() {
     return (await httpsCallable(firebase.functions, "memberships")({})).data;
   },
+  /** Lista empresas próprias, inclusive arquivadas; o servidor filtra por ownerUid. */
+  async ownedEstablishments() {
+    return (await httpsCallable(firebase.functions, "ownedEstablishments")({})).data;
+  },
   /** Snapshot limitado e autorizado no servidor, com consumo atribuído ao usuário/empresa. */
   async read(tenantId) {
     return (await httpsCallable(firebase.functions, "workspace")({ tenantId }))
@@ -152,7 +156,6 @@ export const firebaseRepository = {
         "tablePay",
         "tableClose",
         "tableCancel",
-        "archiveEstablishment",
         "stockReceipt",
 
         "generateProductImage",
