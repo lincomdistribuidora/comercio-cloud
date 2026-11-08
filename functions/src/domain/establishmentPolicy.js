@@ -5,6 +5,7 @@ export function assertEstablishmentArchiveAllowed({
   reactivate,
   activeOwnedCount,
   activeChildCount,
+  parentArchived = false,
 }) {
   if (confirmName !== targetName)
     throw new Error("Confirme o nome exato da empresa.");
@@ -14,4 +15,6 @@ export function assertEstablishmentArchiveAllowed({
     throw new Error("Mantenha ao menos uma empresa ativa nesta conta.");
   if (!reactivate && activeChildCount > 0)
     throw new Error("Arquive as filiais primeiro.");
+  if (reactivate && parentArchived)
+    throw new Error("Reative a empresa matriz antes de reativar esta filial.");
 }
