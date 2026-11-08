@@ -402,6 +402,9 @@ async function handleCommand(req, meter) {
           reactivate: p.reactivate,
           activeOwnedCount: activeCount,
           activeChildCount: activeChildren,
+          parentArchived: target.parentTenantId
+            ? owned.find((snap) => snap.id === target.parentTenantId)?.get("archived") === true
+            : false,
         });
       } catch (error) {
         fail(error.message, "failed-precondition");
