@@ -74,6 +74,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             currency: "BRL",
             locale: "pt-BR",
             salePolicy: "automatic",
+            allowNegativeStock: false,
             loginMethods: ["email", "phone", "username"],
             location: "",
             website: "",
@@ -101,6 +102,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         "phone",
         "username",
       ];
+      state.data[tenant.id].settings.allowNegativeStock ??= false;
     }
     for (const d of Object.values(state.data)) {
       d.tables ||= [];
@@ -299,7 +301,8 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         : [{ method: "cash", amount: sale.total }]);
     for (const i of items) {
       const p = d.products.find((p) => p.id === i.productId);
-      if (!p || p.stock < i.quantity) throw new Error("Estoque insuficiente.");
+      if (!p || (p.stock < i.quantity && d.settings.allowNegativeStock !== true))
+        throw new Error("Estoque insuficiente.");
     }
     for (const i of items) {
       d.products.find((p) => p.id === i.productId).stock -= i.quantity;
@@ -1102,7 +1105,10 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             "Selecione um cliente para saldo pendente ou crédito.",
           );
         for (const i of items)
-          if (d.products.find((p) => p.id === i.productId).stock < i.quantity)
+          if (
+            d.products.find((p) => p.id === i.productId).stock < i.quantity &&
+            d.settings.allowNegativeStock !== true
+          )
             throw new Error("Estoque insuficiente.");
         const pending =
           d.settings.salePolicy === "approval" && !can(member, "sales.approve");
@@ -1397,6 +1403,11 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             ...payload,
             publicSite: validateStorefront(payload.publicSite),
           };
+        if (
+          payload.allowNegativeStock !== undefined &&
+          typeof payload.allowNegativeStock !== "boolean"
+        )
+          throw Error("Configuração de estoque inválida.");
         if (payload.loginMethods) {
           const methods = validateLoginMethods(payload.loginMethods);
           if (
