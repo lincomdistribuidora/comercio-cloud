@@ -76,7 +76,8 @@ export default function App() {
   }, [w.user?.uid, w.tenantId]);
   const [page, setPage] = useState("overview"),
     [mobile, setMobile] = useState(false),
-    [platform, setPlatform] = useState(null);
+    [platform, setPlatform] = useState(null),
+    [showBusinesses, setShowBusinesses] = useState(false);
   useEffect(() => {
     setPage("overview");
     setPlatform(null);
@@ -135,14 +136,26 @@ export default function App() {
             <Button disabled={w.busy}>{t("onboard.create")}</Button>
           </form>
         </Card>
-        <button className="mt-5 text-sm" onClick={() => repository.logout()}>
+        <button
+          type="button"
+          className="mt-5 text-sm font-medium text-brand underline"
+          onClick={() => setShowBusinesses((value) => !value)}
+        >
+          {showBusinesses ? "Fechar gerenciamento de empresas" : "Gerenciar minhas empresas"}
+        </button>
+        {showBusinesses && (
+          <div className="mt-6">
+            <Businesses run={w.run} busy={w.busy} tenantId="" user={w.user} />
+          </div>
+        )}
+        <button className="mt-5 block text-sm" onClick={() => repository.logout()}>
           {t("logout")}
         </button>
       </main>
     );
   const member = w.tenant.member;
   const pages = [
-    ...(member.role === "owner" && !isFirebase
+    ...(member.role === "owner" || w.user.platformAdmin
       ? [["businesses", Building2]]
       : []),
     ...(can(member, "website.manage")
