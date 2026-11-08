@@ -745,6 +745,7 @@ async function handleCommand(req, meter) {
       const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, settings.sectors || (settings.sector === "distributor" ? ["distributor"] : settings.sector === "snack" ? ["snack_bar"] : []));
       if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
       const enabledModules = selectedCatalogValues(p.modules, ACTIVE_MODULES, settings.enabledModules || ["products", "sales", "stock", "customers", "finance", "website"]);
+      if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
       if (currency !== settings.currency) {
         const q = await meteredGet(tx, tenant.collection("entries").limit(1));
         const products = await meteredGet(
