@@ -163,6 +163,12 @@ export const ownedEstablishments = onCall(async (req) => {
       archived: data.archived === true,
       loginPath: storeAccess(ref.id, data).path,
       ownerEmail: req.auth.token.email || "",
+      sectors: Array.isArray(data.sectors) ? data.sectors : [],
+      enabledModules: Array.isArray(data.enabledModules) ? data.enabledModules : [],
+      currency: data.currency || "BRL",
+      location: data.location || "",
+      salePolicy: data.salePolicy || "automatic",
+      allowNegativeStock: data.allowNegativeStock === true,
     };
   }));
   return rows.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
