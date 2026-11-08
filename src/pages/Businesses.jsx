@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
 import { Card, Field, Button, Table, Cell } from "../components/ui";
 /** Proprietário administra suas empresas e filiais, com operação isolada por unidade. */
-export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
+export function Businesses({ run, busy, tenantId }) {
   const { t } = useTranslation();
   const [rows, setRows] = useState([]),
     [kind, setKind] = useState("company"),
