@@ -136,6 +136,27 @@ export const memberships = onCall(async (req) => {
   );
   return rows.filter(Boolean);
 });
+/** Lista somente empresas cujo ownerUid é o usuário autenticado, inclusive arquivadas. */
+export const ownedEstablishments = onCall(async (req) => {
+  const uid = uidOf(req);
+  const refs = await db.collection(`users/${uid}/tenants`).limit(100).get();
+  const rows = await Promise.all(refs.docs.map(async (ref) => {
+    const snapshot = await db.doc(`tenants/${ref.id}`).get();
+    if (!snapshot.exists || snapshot.get("ownerUid") !== uid) return null;
+    const data = snapshot.data();
+    return {
+      id: ref.id,
+      name: data.name || "Empresa sem nome",
+      companyId: data.companyId || ref.id,
+      parentTenantId: data.parentTenantId || null,
+      plan: data.plan || "free",
+      archived: data.archived === true,
+      loginPath: storeAccess(ref.id, data).path,
+      ownerEmail: req.auth.token.email || "",
+    };
+  }));
+  return rows.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+});
 // Identifier-first entry intentionally returns only account existence, never profile data.
 export const accountEntry = onCall(async req => {
   const email = typeof req.data?.email === "string" ? req.data.email.trim().toLowerCase() : "";
@@ -286,6 +307,117 @@ async function handleCommand(req, meter) {
     meter.uid = uid;
     meter.firestoreWrites += 5;
     return tenant.id;
+  }
+  if (action === "createEstablishment") {
+    const name = text(p.name);
+    const profile = db.doc(`users/${uid}`);
+    const tenantRef = db.collection("tenants").doc();
+    await db.runTransaction(async (tx) => {
+      const [profileSnap, refs] = await Promise.all([
+        tx.get(profile),
+        tx.get(db.collection(`users/${uid}/tenants`).limit(100)),
+      ]);
+      const ownedSnaps = await Promise.all(
+        refs.docs.map((ref) => tx.get(db.doc(`tenants/${ref.id}`))),
+      );
+      const owned = ownedSnaps
+        .filter((snap) => snap.exists && snap.get("ownerUid") === uid)
+        .map((snap) => ({ id: snap.id, data: snap.data() }));
+      const count = Math.max(profileSnap.get("ownedCount") || 0, owned.length);
+      if (count >= 5)
+        fail("Limite inicial de cinco estabelecimentos por conta.", "resource-exhausted");
+      if (owned.some((row) => !row.data.archived &&
+          String(row.data.name || "").trim().toLowerCase() === name.toLowerCase()))
+        fail("Você já possui uma empresa com esse nome. Use um nome que identifique a unidade.");
+      let parent = null;
+      if (p.parentTenantId) {
+        const parentId = identifier(p.parentTenantId);
+        parent = owned.find((row) => row.id === parentId)?.data || null;
+        if (!parent || parent.archived || parent.parentTenantId)
+          fail("Empresa matriz não encontrada ou sem permissão para criar filial.", "permission-denied");
+      }
+      const companyId = parent
+        ? (parent.companyId || p.parentTenantId)
+        : tenantRef.id;
+      tx.set(profile, { ownedCount: count + 1 }, { merge: true });
+      tx.create(tenantRef, {
+        name,
+        plan: "free",
+        ownerUid: uid,
+        companyId,
+        parentTenantId: parent ? p.parentTenantId : null,
+        sector: "distributor",
+        currency: "BRL",
+        locale: "pt-BR",
+        salePolicy: "automatic",
+        allowNegativeStock: false,
+        location: "",
+        website: "",
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      tx.create(tenantRef.collection("members").doc(uid), {
+        uid,
+        role: "owner",
+        permissions: PERMISSIONS,
+        active: true,
+        name: req.auth.token.name || "Administrador",
+      });
+      tx.create(db.doc(`users/${uid}/tenants/${tenantRef.id}`), { name });
+      tx.create(tenantRef.collection("metrics").doc("usage"), {
+        commands: 1,
+        writes: 4,
+      });
+    });
+    return tenantRef.id;
+  }
+  if (action === "archiveEstablishment") {
+    const targetId = identifier(p.id);
+    const targetRef = db.doc(`tenants/${targetId}`);
+    const profile = db.doc(`users/${uid}`);
+    await db.runTransaction(async (tx) => {
+      const [targetSnap, profileSnap, refs] = await Promise.all([
+        tx.get(targetRef),
+        tx.get(profile),
+        tx.get(db.collection(`users/${uid}/tenants`).limit(100)),
+      ]);
+      const ownedSnaps = await Promise.all(
+        refs.docs.map((ref) => tx.get(db.doc(`tenants/${ref.id}`))),
+      );
+      const owned = ownedSnaps.filter(
+        (snap) => snap.exists && snap.get("ownerUid") === uid,
+      );
+      const target = targetSnap.data();
+      if (!targetSnap.exists || target?.ownerUid !== uid ||
+          !owned.some((snap) => snap.id === targetId))
+        fail("Apenas o proprietário pode gerenciar esta empresa.", "permission-denied");
+      if (p.confirmName !== target.name)
+        fail("Confirme o nome exato da empresa.", "invalid-argument");
+      if (typeof p.reactivate !== "boolean")
+        fail("Ação de arquivamento inválida.", "invalid-argument");
+      if (!p.reactivate) {
+        const activeCount = owned.filter((snap) => snap.get("archived") !== true).length;
+        if (activeCount <= 1)
+          fail("Mantenha ao menos uma empresa ativa nesta conta.", "failed-precondition");
+        const activeChildren = owned.some((snap) =>
+          snap.get("parentTenantId") === targetId && snap.get("archived") !== true
+        );
+        if (activeChildren)
+          fail("Arquive as filiais primeiro.", "failed-precondition");
+      }
+      if (target.archived === p.reactivate) return;
+      tx.update(targetRef, {
+        archived: !p.reactivate,
+        archivedAt: p.reactivate ? FieldValue.delete() : FieldValue.serverTimestamp(),
+      });
+      tx.create(targetRef.collection("audit").doc(), {
+        action: p.reactivate ? "establishment.reactivate" : "establishment.archive",
+        actorUid: uid,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      // Mantém o índice users/{uid}/tenants para permitir reativação futura.
+      void profileSnap;
+    });
+    return true;
   }
   const tid = identifier(req.data.tenantId),
     tenant = db.doc(`tenants/${tid}`);
