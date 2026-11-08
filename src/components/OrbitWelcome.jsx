@@ -1,5 +1,6 @@
 import { X, Sparkles, Globe, Instagram, CircleHelp } from "lucide-react";
 import { Button } from "./ui";
+import { OrbiAvatar } from "./OrbiAvatar";
 
 /** Primeira orientação do Orbit após a configuração inicial da empresa. */
 export function OrbitWelcome({ onDismiss, onOpenWebsite }) {
@@ -7,7 +8,7 @@ export function OrbitWelcome({ onDismiss, onOpenWebsite }) {
     <section className="relative mb-6 rounded-2xl border border-cyan-800/30 bg-gradient-to-br from-cyan-50 to-white p-5 shadow-sm dark:from-cyan-950/40 dark:to-slate-900">
       <button type="button" onClick={onDismiss} aria-label="Ocultar apresentação do Orbit" className="absolute right-3 top-3 rounded-lg p-2 text-slate-500 hover:bg-black/5 dark:hover:bg-white/10"><X size={18} /></button>
       <div className="flex items-start gap-3 pr-8">
-        <div className="rounded-xl bg-cyan-700 p-3 text-white"><Sparkles size={22} /></div>
+        <div className="shrink-0 rounded-xl bg-cyan-700 p-1"><OrbiAvatar /></div>
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">Seu guia está por aqui</p>
           <h2 className="mt-1 text-xl font-semibold">Olá! Eu sou o Orbit.</h2>
