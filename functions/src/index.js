@@ -341,11 +341,12 @@ async function handleCommand(req, meter) {
     await db.runTransaction(async (tx) => {
       const profileRef = db.doc(`users/${uid}`);
       const parentRef = parentTenantId ? db.doc(`tenants/${parentTenantId}`) : tenant;
-      const [profileSnap, parentSnap, parentMemberSnap] = await Promise.all([
-        meteredGet(tx, profileRef),
-        meteredGet(tx, parentRef),
-        meteredGet(tx, parentRef.collection("members").doc(uid)),
-      ]);
+      const profileSnap = await meteredGet(tx, profileRef);
+      const parentSnap = await meteredGet(tx, parentRef);
+      const parentMemberSnap = await meteredGet(
+        tx,
+        parentRef.collection("members").doc(uid),
+      );
       if (!parentSnap.exists || parentSnap.get("ownerUid") !== uid ||
           !parentMemberSnap.exists || parentMemberSnap.get("role") !== "owner" ||
           parentMemberSnap.get("active") !== true)
