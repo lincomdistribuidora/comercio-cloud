@@ -80,7 +80,17 @@ export function NewSale({
     account = customerSummary(d, draft.customerId),
     projected = account.balance + paid - total;
   const p = d.products.find((p) => p.id === productId),
-    customer = d.customers.find((c) => c.id === draft.customerId);
+    customer = d.customers.find((c) => c.id === draft.customerId),
+    allowNegativeStock = d.settings.allowNegativeStock === true,
+    stockImpact = [...new Set(items.map((item) => item.productId))]
+      .map((id) => {
+        const product = d.products.find((item) => item.id === id);
+        const sold = items
+          .filter((item) => item.productId === id)
+          .reduce((sum, item) => sum + item.units, 0);
+        return product ? { ...product, remaining: product.stock - sold } : null;
+      })
+      .filter((product) => product && product.remaining < 0);
   function go(n) {
     setError("");
     setAccepted(false);
@@ -99,7 +109,7 @@ export function NewSale({
       !Number.isSafeInteger(q) ||
       q <= 0 ||
       units <= 0 ||
-      units + already > p.stock
+      (!allowNegativeStock && units + already > p.stock)
     ) {
       setError(u("stockError"));
       return;
@@ -422,6 +432,19 @@ export function NewSale({
                   {projected < 0 ? u("customerWillOwe") : u("customerCredit")}:{" "}
                   <b>{m(Math.abs(projected))}</b>
                 </p>
+              </div>
+            )}
+            {allowNegativeStock && stockImpact.length > 0 && (
+              <div role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+                <p className="font-semibold">Atenção: esta venda deixará o estoque negativo.</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {stockImpact.map((product) => (
+                    <li key={product.id}>
+                      {product.name}: saldo atual {product.stock}; após a venda {product.remaining}.
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2">Confirme se a divergência de estoque é conhecida e se a operação deve continuar. A movimentação será registrada para conferência.</p>
               </div>
             )}
             <p className="mb-4 text-sm">
