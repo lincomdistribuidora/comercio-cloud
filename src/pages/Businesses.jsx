@@ -1,4 +1,7 @@
 import { Autocomplete } from "../components/Autocomplete";
+import { IndustrySetupFields } from "../components/IndustrySetupFields";
+import { websiteSuggestions } from "../domain/industryCatalog";
+import { isFirebase } from "../infrastructure/firebase";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
@@ -9,7 +12,10 @@ export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
   const [rows, setRows] = useState([]),
     [kind, setKind] = useState("company"),
     [error, setError] = useState(""),
-    [archiveTarget, setArchiveTarget] = useState(null);
+    [archiveTarget, setArchiveTarget] = useState(null),
+    [businessName, setBusinessName] = useState(""),
+    [industries, setIndustries] = useState([]),
+    [modules, setModules] = useState([]);
   useEffect(() => {
     let active = true;
     repository
@@ -28,9 +34,16 @@ export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
   async function submit(e) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget));
+    if (!industries.length) {
+      setError("Selecione pelo menos um segmento disponível.");
+      return;
+    }
     const result = await run("createEstablishment", {
-      name: f.name,
+      name: businessName,
       parentTenantId: kind === "branch" ? f.parentTenantId : null,
+      sectors: industries,
+      modules,
+      siteSuggestions: websiteSuggestions(businessName, industries),
     });
     if (result) setRows(await repository.ownedEstablishments());
   }
@@ -48,6 +61,8 @@ export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
           <Field
             label={t("name")}
             name="name"
+            value={businessName}
+            onChange={(e) => setBusinessName(e.target.value)}
             required
             minLength={2}
             maxLength={120}
@@ -67,6 +82,9 @@ export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
               />
             </Field>
           )}
+          <div className="sm:col-span-3">
+            <IndustrySetupFields industries={industries} onIndustriesChange={setIndustries} modules={modules} onModulesChange={setModules} businessName={businessName} />
+          </div>
           <div className="flex items-end">
             <Button disabled={busy}>{t("save")}</Button>
           </div>
@@ -80,7 +98,7 @@ export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
           </p>
         )}
       </Card>
-      {archiveTarget && (
+      {!isFirebase && archiveTarget && (
         <Card title={t("upgrade.archiveCompany")}>
           <p className="mb-3">
             {archiveTarget.name} • {archiveTarget.ownerEmail} •{" "}
@@ -133,7 +151,7 @@ export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
             t("businesses.parent"),
             t("platform.plan"),
             t("upgrade.employeeLink"),
-            t("actions"),
+            ...(!isFirebase ? [t("actions")] : []),
           ]}
           empty={!rows.length}
         >
@@ -157,21 +175,15 @@ export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
                 {rows.find((parent) => parent.id === row.parentTenantId)
                   ?.name || "—"}
               </Cell>
-              <Cell>{t("plans." + row.plan)}</Cell>
+              <Cell>{t("plans." + (row.plan || "free"))}</Cell>
               <Cell>
-                <a className="text-brand underline" href={row.loginPath}>
-                  {row.loginPath}
-                </a>
+                {row.loginPath ? <a className="text-brand underline" href={row.loginPath}>{row.loginPath}</a> : "—"}
               </Cell>
-              <Cell>
+              {!isFirebase && <Cell>
                 <Button secondary onClick={() => setArchiveTarget(row)}>
-                  {t(
-                    row.archived
-                      ? "upgrade.reactivate"
-                      : "upgrade.archiveCompany",
-                  )}
+                  {t(row.archived ? "upgrade.reactivate" : "upgrade.archiveCompany")}
                 </Button>
-              </Cell>
+              </Cell>}
             </tr>
           ))}
         </Table>
