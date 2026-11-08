@@ -308,7 +308,7 @@ export default function App() {
             </p>
           </div>
           <nav className="space-y-1">
-            {pages.map(([key, Icon]) => (
+            {visiblePages.map(([key, Icon]) => (
               <button
                 key={key}
                 onClick={() => {
