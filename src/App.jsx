@@ -78,7 +78,7 @@ export default function App() {
   const [businessName, setBusinessName] = useState(() => (w.user?.email || "").split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()));
   const [showOrbitWelcome, setShowOrbitWelcome] = useState(false);
   useEffect(() => { if (!businessName && w.user?.email) setBusinessName(w.user.email.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())); }, [w.user?.email]);
-  useEffect(() => { if (!w.data?.onboardingComplete || !w.tenantId || !w.user?.uid) { setShowOrbitWelcome(false); return; } const key = `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`; setShowOrbitWelcome(localStorage.getItem(key) !== "dismissed"); }, [w.data?.onboardingComplete, w.tenantId, w.user?.uid]);
+  useEffect(() => { if (!w.data?.settings?.onboardingComplete || !w.tenantId || !w.user?.uid) { setShowOrbitWelcome(false); return; } const key = `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`; setShowOrbitWelcome(localStorage.getItem(key) !== "dismissed"); }, [w.data?.settings?.onboardingComplete, w.tenantId, w.user?.uid]);
   function dismissOrbitWelcome() { localStorage.setItem(`orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`, "dismissed"); setShowOrbitWelcome(false); }
   const [saleContext, setSaleContext] = useState(null);
   useEffect(() => {
@@ -242,7 +242,7 @@ export default function App() {
     businesses: Businesses,
     platform: Platform,
   };
-  const enabledModules = new Set(w.data?.enabledModules || ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"]);
+  const enabledModules = new Set(w.data?.settings?.enabledModules || ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"]);
   const pageModules = { products: "products", sales: "sales", stock: "stock", purchases: "stock", reports: "reports", website: "website", menus: "menus", customers: "customers", suppliers: "suppliers", team: "team", finance: "finance", vouchers: "finance" };
   const visiblePages = pages.filter(([key]) => !pageModules[key] || enabledModules.has(pageModules[key]));
   const effectivePage = visiblePages.some(([key]) => key === page) ? page : "overview";
