@@ -9,7 +9,8 @@ test("catálogo mantém todos os segmentos solicitados", () => {
 
 test("segmentos não implementados ficam indisponíveis para seleção", () => {
   const selected = normalizeIndustries(["distributor", "barbershop", "clinic", "market"]);
-  assert.deepEqual(selected, ["distributor", "market"]);
+  assert.deepEqual(selected, ["distributor"]);
+  assert.equal(INDUSTRIES.find((x) => x.id === "market").active, false);
 });
 
 test("presets de módulos combinam segmentos sem duplicar", () => {
