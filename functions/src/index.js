@@ -21,6 +21,7 @@ import {
 import { validateStorefront } from "./domain/storefront.js";
 import { validateMenu } from "./domain/menus.js";
 import { canSellWithStock } from "./domain/stockPolicy.js";
+import { assertEstablishmentArchiveAllowed } from "./domain/establishmentPolicy.js";
 import { canCreateEmployeeVoucher, canRegisterEmployeeVoucherPayment } from "./domain/employeeVouchers.js";
 import {
   publicInstagramService,
@@ -390,19 +391,20 @@ async function handleCommand(req, meter) {
       if (!targetSnap.exists || target?.ownerUid !== uid ||
           !owned.some((snap) => snap.id === targetId))
         fail("Apenas o proprietário pode gerenciar esta empresa.", "permission-denied");
-      if (p.confirmName !== target.name)
-        fail("Confirme o nome exato da empresa.", "invalid-argument");
-      if (typeof p.reactivate !== "boolean")
-        fail("Ação de arquivamento inválida.", "invalid-argument");
-      if (!p.reactivate) {
-        const activeCount = owned.filter((snap) => snap.get("archived") !== true).length;
-        if (activeCount <= 1)
-          fail("Mantenha ao menos uma empresa ativa nesta conta.", "failed-precondition");
-        const activeChildren = owned.some((snap) =>
-          snap.get("parentTenantId") === targetId && snap.get("archived") !== true
-        );
-        if (activeChildren)
-          fail("Arquive as filiais primeiro.", "failed-precondition");
+      const activeCount = owned.filter((snap) => snap.get("archived") !== true).length;
+      const activeChildren = owned.filter((snap) =>
+        snap.get("parentTenantId") === targetId && snap.get("archived") !== true
+      ).length;
+      try {
+        assertEstablishmentArchiveAllowed({
+          confirmName: p.confirmName,
+          targetName: target.name,
+          reactivate: p.reactivate,
+          activeOwnedCount: activeCount,
+          activeChildCount: activeChildren,
+        });
+      } catch (error) {
+        fail(error.message, "failed-precondition");
       }
       if (target.archived === p.reactivate) return;
       tx.update(targetRef, {
