@@ -9,6 +9,7 @@ import DemoAccess from "./DemoAccess";
 import Auth from "./Auth";
 import { Signup } from "./Signup";
 import { isFirebase } from "../infrastructure/firebase";
+import { InstallAppButton } from "../components/InstallAppButton";
 
 /** Rotas públicas em hash, compatíveis com hospedagem estática e recarga direta. */
 const currentRoute = () =>
@@ -87,10 +88,12 @@ export function PublicSite() {
                     Começar agora <ArrowRight size={18}/>
                   </a>
                   <a href="#recursos" className="rounded-xl border border-white/15 px-6 py-3.5 font-semibold text-white transition hover:bg-white/5">Conhecer a plataforma</a>
+                  <InstallAppButton />
                 </div>
                 <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-400">
                   {["Para diferentes tipos de comércio", "Acesso online", "Gestão em um só lugar"].map(x => <span key={x} className="inline-flex items-center gap-2"><Check size={16} className="text-cyan-300"/>{x}</span>)}
                 </div>
+                <p className="mt-4 max-w-xl text-xs leading-relaxed text-slate-500">A Órbita pode ser adicionada à tela inicial no iPhone e Android e instalada como aplicativo no Windows e Linux por navegadores compatíveis (Chrome, Edge e outros).</p>
               </div>
 
               <div className="relative">
