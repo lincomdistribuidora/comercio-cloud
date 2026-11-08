@@ -589,6 +589,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           s.memberships.find((t) => t.id === tenantId).member.uid,
         ),
       };
+      if (access.member.role !== "owner") data.properties = data.properties.filter((property) => property.brokerUid === access.member.uid);
       if (!can(access.member, "employees.manage")) data.employees = [];
       else
         data.employees = data.employees.map((e) => ({
