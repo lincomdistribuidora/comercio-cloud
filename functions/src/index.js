@@ -43,8 +43,8 @@ setGlobalOptions({
   maxInstances: 10,
 });
 const db = getFirestore();
-const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller"]);
-const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"]);
+const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent"]);
+const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "property_management"]);
 function selectedCatalogValues(value, allowed, fallback = []) {
   if (value === undefined) return fallback;
   if (!Array.isArray(value) || value.length > 20) fail("Seleção de segmentos ou módulos inválida.");
@@ -62,6 +62,7 @@ const PERMISSIONS = [
   "data.import",
   "reports.view",
   "website.manage",
+  "properties.manage",
 ];
 /** Produz erros de domínio legíveis pelo SDK callable. */
 function fail(message, code = "invalid-argument") {
@@ -712,11 +713,12 @@ async function handleCommand(req, meter) {
         permissions.some((x) => !PERMISSIONS.includes(x))
       )
         fail("Permissões inválidas.");
+      if (p.role === "broker" && !permissions.includes("properties.manage")) fail("O perfil de corretor precisa ter acesso ao módulo de imóveis.");
       const employee = {
         uid: employeeUid,
         email: text(p.email, 254),
         name: text(p.name),
-        role: one(p.role, ["manager", "seller"]),
+        role: one(p.role, settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && settings.enabledModules?.includes("property_management") ? ["manager", "seller", "broker"] : ["manager", "seller"]),
         permissions: [...new Set(permissions)],
         active: p.active === true,
         salary: integer(p.salary, 0, 1e11),
@@ -736,6 +738,56 @@ async function handleCommand(req, meter) {
       set(db.doc(`users/${employeeUid}/tenants/${tid}`), {
         name: settings.name,
       });
+    } else if (action === "property") {
+      need("properties.manage");
+      if (!Array.isArray(settings.sectors) || !settings.sectors.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) || !settings.enabledModules?.includes("property_management"))
+        fail("O módulo imobiliário não está habilitado neste estabelecimento.", "failed-precondition");
+      const propertyRef = ref("properties", p.id ? identifier(p.id) : undefined);
+      const previous = await meteredGet(tx, propertyRef);
+      if (p.id && !previous.exists) fail("Imóvel não encontrado.", "not-found");
+      if (previous.exists && member.role !== "owner" && previous.get("brokerUid") !== uid)
+        fail("Você só pode alterar os imóveis atribuídos a você.", "permission-denied");
+      if (typeof p.archived === "boolean") {
+        if (!previous.exists) fail("Imóvel não encontrado.", "not-found");
+        set(propertyRef, { archived: p.archived, updatedAt: stamp() }, true);
+      } else {
+        const brokerUid = member.role === "owner" ? identifier(p.brokerUid || uid) : uid;
+        if (member.role === "owner" && brokerUid !== uid) {
+          const broker = await meteredGet(tx, tenant.collection("employees").doc(brokerUid));
+          if (!broker.exists || broker.get("active") !== true || broker.get("role") !== "broker")
+            fail("Selecione um corretor ativo cadastrado nesta imobiliária.");
+        }
+        const property = {
+          title: text(p.title, 120),
+          code: text(p.code || "", 30, false),
+          propertyType: one(p.propertyType, ["house", "apartment", "land", "lot", "commercial", "rural", "other"]),
+          purpose: one(p.purpose, ["sale", "rent", "both"]),
+          status: one(p.status, ["available", "reserved", "negotiating", "sold", "rented"]),
+          salePrice: integer(p.salePrice ?? 0, 0, 1e13),
+          rentPrice: integer(p.rentPrice ?? 0, 0, 1e13),
+          condominium: integer(p.condominium ?? 0, 0, 1e12),
+          propertyTax: integer(p.propertyTax ?? 0, 0, 1e12),
+          area: Number(p.area || 0),
+          bedrooms: integer(p.bedrooms ?? 0, 0, 100),
+          bathrooms: integer(p.bathrooms ?? 0, 0, 100),
+          parkingSpaces: integer(p.parkingSpaces ?? 0, 0, 100),
+          street: text(p.street || "", 120, false),
+          number: text(p.number || "", 80, false),
+          neighborhood: text(p.neighborhood || "", 80, false),
+          city: text(p.city, 80),
+          state: text(p.state || "", 2, false).toUpperCase(),
+          description: text(p.description || "", 3000, false),
+          brokerUid,
+          archived: false,
+          createdAt: previous.get("createdAt") || stamp(),
+          updatedAt: stamp(),
+        };
+        if (!Number.isFinite(property.area) || property.area < 0 || property.area > 1e7)
+          fail("Informe uma área válida em metros quadrados.");
+        if (property.purpose === "sale" && property.status === "rented") fail("Um imóvel somente para venda não pode estar marcado como alugado.");
+        if (property.purpose === "rent" && property.status === "sold") fail("Um imóvel somente para locação não pode estar marcado como vendido.");
+        set(propertyRef, property);
+      }
     } else if (action === "employeeVoucher" || action === "employeeVoucherPayment") {
       const payment = action === "employeeVoucherPayment";
       const targetUid = member.role === "owner"
