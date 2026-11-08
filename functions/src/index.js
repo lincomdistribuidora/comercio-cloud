@@ -250,6 +250,7 @@ async function handleCommand(req, meter) {
     const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, ["distributor"]);
     if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
     const enabledModules = selectedCatalogValues(p.modules, ACTIVE_MODULES, ["products", "sales", "stock", "customers", "finance", "website"]);
+    if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
     const suggestions = p.siteSuggestions && typeof p.siteSuggestions === "object" ? p.siteSuggestions : {};
     const publicSite = validateStorefront({
       enabled: false,
@@ -327,6 +328,7 @@ async function handleCommand(req, meter) {
     const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, ["distributor"]);
     if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
     const enabledModules = selectedCatalogValues(p.modules, ACTIVE_MODULES, ["products", "sales", "stock", "customers", "finance", "website"]);
+    if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
     const suggestions = p.siteSuggestions && typeof p.siteSuggestions === "object" ? p.siteSuggestions : {};
     const publicSite = validateStorefront({
       enabled: false,
