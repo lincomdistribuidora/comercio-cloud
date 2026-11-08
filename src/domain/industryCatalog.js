@@ -15,7 +15,7 @@ export const INDUSTRIES = Object.freeze([
   { id: "pharmacy", label: "Farmácia", active: false },
   { id: "clinic", label: "Clínica", active: false },
   { id: "petshop", label: "Petshop", active: false },
-  { id: "independent_seller", label: "Vendedor(a) independente", active: true },
+  { id: "independent_seller", label: "Vendedores independentes", active: true },
 ]);
 
 export const MODULES = Object.freeze([
