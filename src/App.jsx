@@ -145,7 +145,7 @@ export default function App() {
         </button>
         {showBusinesses && (
           <div className="mt-6">
-            <Businesses run={w.run} busy={w.busy} tenantId="" user={w.user} />
+            <Businesses run={w.run} busy={w.busy} tenantId="" />
           </div>
         )}
         <button className="mt-5 block text-sm" onClick={() => repository.logout()}>
