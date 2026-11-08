@@ -1,6 +1,5 @@
 import { PlanCatalog } from "../components/PlanCatalog";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
 import {
   Package, Users, Wallet, Building2, ArrowRight, Check,
   Store, BarChart3, ShieldCheck, ClipboardList, Smartphone,
@@ -19,7 +18,6 @@ const currentRoute = () =>
 
 /** Site institucional da Órbita: apresenta a plataforma, seus recursos e caminhos de conversão. */
 export function PublicSite() {
-  const { t } = useTranslation();
   const [route, setRoute] = useState(currentRoute);
   useEffect(() => {
     const update = () => setRoute(currentRoute());
@@ -61,7 +59,7 @@ export function PublicSite() {
             <a className="hidden text-slate-300 transition hover:text-white md:inline" href="#segmentos">Para seu segmento</a>
             <a className="hidden text-slate-300 transition hover:text-white md:inline" href="#planos">Planos</a>
             {isFirebase && <a className="hidden rounded-xl border border-white/15 px-3 py-2 font-semibold text-cyan-200 hover:bg-white/5 sm:inline-flex" href="/#/parceiros">Seja parceiro</a>}
-            <a className="rounded-xl bg-cyan-300 px-4 py-2.5 font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200" href="#/register">{t("home.create")}</a>
+            <a className="rounded-xl bg-cyan-300 px-4 py-2.5 font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200" href="#/register">Criar minha conta ou Entrar</a>
           </div>
         </nav>
       </header>
