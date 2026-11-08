@@ -19,6 +19,9 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
   const [methods, setMethods] = useState(
     d.settings.loginMethods || ["email", "phone", "username"],
   );
+  const [allowNegativeStock, setAllowNegativeStock] = useState(
+    d.settings.allowNegativeStock === true,
+  );
   if (member.role !== "owner") return <Card>{t("denied")}</Card>;
   const s = d.settings;
   return (
@@ -35,6 +38,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             e.preventDefault();
             await run("settings", {
               ...form(e),
+              allowNegativeStock,
               ...(!isFirebase ? { loginMethods: methods } : {}),
             });
           }}
@@ -100,6 +104,28 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
               <option value="approval">{t("settings.approval")}</option>
             </select>
           </Field>
+          <fieldset className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30 sm:col-span-2">
+            <legend className="px-2 font-medium">Política de estoque</legend>
+            <label className="flex items-start gap-3 text-sm font-medium">
+              <input
+                className="mt-0.5 h-4 w-4 shrink-0 rounded p-0"
+                type="checkbox"
+                checked={allowNegativeStock}
+                onChange={(e) => setAllowNegativeStock(e.target.checked)}
+              />
+              Permitir registrar vendas mesmo quando o estoque disponível for insuficiente
+            </label>
+            <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+              Quando ativada, o sistema exibirá um alerta na venda e permitirá saldo negativo.
+              A movimentação será registrada e o saldo negativo deverá ser conferido no inventário.
+              Isso não emite nota fiscal nem substitui integração fiscal; valide separadamente a
+              disponibilidade de emissão de NF-e/NFC-e.
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Desmarcada: o backend bloqueia a venda sem saldo suficiente, inclusive se alguém
+              tentar ignorar a validação da tela.
+            </p>
+          </fieldset>
           <Field label={t("settings.currency")}>
             <select name="currency" defaultValue={s.currency}>
               <option>BRL</option>
