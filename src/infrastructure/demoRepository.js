@@ -460,16 +460,26 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
       if (!state.user) throw new Error("Entre na sua conta.");
       return state.memberships
         .filter((t) => t.member.uid === state.user.uid)
-        .map((t) => ({
-          id: t.id,
-          name: t.name,
-          companyId: t.companyId,
-          parentTenantId: t.parentTenantId,
-          plan: t.plan,
-          archived: !!t.archived,
-          loginPath: storePath(t),
-          ownerEmail: t.member.email,
-        }));
+        .map((t) => {
+          const settings = state.data[t.id]?.settings || {};
+          return {
+            id: t.id,
+            name: t.name,
+            companyId: t.companyId,
+            parentTenantId: t.parentTenantId,
+            plan: t.plan,
+            archived: !!t.archived,
+            loginPath: storePath(t),
+            ownerEmail: t.member.email,
+            sectors: settings.sectors || [],
+            enabledModules: settings.enabledModules || [],
+            currency: settings.currency || "BRL",
+            location: settings.location || "",
+            website: settings.website || "",
+            salePolicy: settings.salePolicy || "automatic",
+            allowNegativeStock: settings.allowNegativeStock === true,
+          };
+        });
     },
     /** Indica se falta definir a primeira senha do administrador local. */
     async localSetupRequired() {
@@ -1460,9 +1470,10 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             t.accountSlug = accountSlug;
           tenant.storeSlug = storeSlug;
         }
-        const { accountSlug, storeSlug, clearBackground, ...settingsPayload } =
+        const { accountSlug, storeSlug, clearBackground, modules, ...settingsPayload } =
           payload;
         if (clearBackground) settingsPayload.backgroundColor = "";
+        if (modules) settingsPayload.enabledModules = modules;
         d.settings = { ...d.settings, ...settingsPayload };
         s.memberships.find((x) => x.id === tenantId).name = d.settings.name;
       }

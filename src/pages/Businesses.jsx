@@ -12,6 +12,15 @@ export function Businesses({ run, busy, tenantId }) {
     [kind, setKind] = useState("company"),
     [error, setError] = useState(""),
     [archiveTarget, setArchiveTarget] = useState(null),
+    [editTarget, setEditTarget] = useState(null),
+    [editName, setEditName] = useState(""),
+    [editIndustries, setEditIndustries] = useState([]),
+    [editModules, setEditModules] = useState([]),
+    [editCurrency, setEditCurrency] = useState("BRL"),
+    [editLocation, setEditLocation] = useState(""),
+    [editSalePolicy, setEditSalePolicy] = useState("automatic"),
+    [editAllowNegativeStock, setEditAllowNegativeStock] = useState(false),
+    [savingEdit, setSavingEdit] = useState(false),
     [businessName, setBusinessName] = useState(""),
     [industries, setIndustries] = useState(["distributor"]),
     [modules, setModules] = useState(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"]);
@@ -42,6 +51,44 @@ export function Businesses({ run, busy, tenantId }) {
     });
     if (result) setRows(await repository.ownedEstablishments());
   }
+  function startEditing(row) {
+    setError("");
+    setEditTarget(row);
+    setEditName(row.name || "");
+    setEditIndustries(row.sectors?.length ? row.sectors : ["distributor"]);
+    setEditModules(row.enabledModules?.length ? row.enabledModules : ["products", "sales", "stock", "customers", "finance", "website"]);
+    setEditCurrency(row.currency || "BRL");
+    setEditLocation(row.location || "");
+    setEditSalePolicy(row.salePolicy || "automatic");
+    setEditAllowNegativeStock(row.allowNegativeStock === true);
+  }
+  async function saveEditing(e) {
+    e.preventDefault();
+    if (!editTarget || !editIndustries.length || !editModules.length) {
+      setError("Selecione pelo menos um segmento e um módulo disponível.");
+      return;
+    }
+    setSavingEdit(true);
+    setError("");
+    try {
+      await repository.command(editTarget.id, "settings", {
+        name: editName,
+        sectors: editIndustries,
+        modules: editModules,
+        currency: editCurrency,
+        location: editLocation,
+        website: editTarget.website || "",
+        salePolicy: editSalePolicy,
+        allowNegativeStock: editAllowNegativeStock,
+      });
+      setRows(await repository.ownedEstablishments());
+      setEditTarget(null);
+    } catch (e) {
+      setError(e.message || "Não foi possível atualizar a empresa.");
+    } finally {
+      setSavingEdit(false);
+    }
+  }
   const companies = rows.filter((row) => !row.parentTenantId);
   return (
     <div className="space-y-6">
@@ -61,6 +108,7 @@ export function Businesses({ run, busy, tenantId }) {
             required
             minLength={2}
             maxLength={120}
+            placeholder="Insira o nome da sua Empresa"
           />
           {kind === "branch" && (
             <Field label={t("businesses.parent")}>
@@ -93,6 +141,45 @@ export function Businesses({ run, busy, tenantId }) {
           </p>
         )}
       </Card>
+      {editTarget && (
+        <Card title={`Editar empresa: ${editTarget.name}`}>
+          <form onSubmit={saveEditing} className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("name")} name="editName">
+              <input value={editName} onChange={(e) => setEditName(e.target.value)} required minLength={2} maxLength={120} placeholder="Insira o nome da sua Empresa" />
+            </Field>
+            <Field label={t("settings.currency")}>
+              <select value={editCurrency} onChange={(e) => setEditCurrency(e.target.value)}>
+                <option value="BRL">BRL</option>
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+              </select>
+            </Field>
+            <div className="sm:col-span-2">
+              <IndustrySetupFields industries={editIndustries} onIndustriesChange={setEditIndustries} modules={editModules} onModulesChange={setEditModules} businessName={editName} />
+            </div>
+            <Field label={t("settings.location")} name="editLocation">
+              <input value={editLocation} onChange={(e) => setEditLocation(e.target.value)} maxLength={300} />
+            </Field>
+            <Field label={t("settings.policy")}>
+              <select value={editSalePolicy} onChange={(e) => setEditSalePolicy(e.target.value)}>
+                <option value="automatic">{t("settings.automatic")}</option>
+                <option value="approval">{t("settings.approval")}</option>
+              </select>
+            </Field>
+            <fieldset className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30">
+              <label className="flex items-start gap-3 text-sm font-medium">
+                <input className="mt-0.5 w-auto" type="checkbox" checked={editAllowNegativeStock} onChange={(e) => setEditAllowNegativeStock(e.target.checked)} />
+                Permitir vendas com estoque insuficiente
+              </label>
+              <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Quando ativada, o estoque poderá ficar negativo. Essa opção não emite nota fiscal.</p>
+            </fieldset>
+            <div className="sm:col-span-2 flex flex-wrap gap-2">
+              <Button disabled={savingEdit || busy || !editIndustries.length || !editModules.length}>{savingEdit ? "Salvando..." : t("save")}</Button>
+              <Button type="button" secondary onClick={() => setEditTarget(null)}>{t("cancel")}</Button>
+            </div>
+          </form>
+        </Card>
+      )}
       {archiveTarget && (
         <Card title={t("upgrade.archiveCompany")}>
           <p className="mb-3">
@@ -177,13 +264,16 @@ export function Businesses({ run, busy, tenantId }) {
                 </a>
               </Cell>
               <Cell>
-                <Button secondary onClick={() => setArchiveTarget(row)}>
-                  {t(
-                    row.archived
-                      ? "upgrade.reactivate"
-                      : "upgrade.archiveCompany",
-                  )}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {!row.archived && <Button secondary onClick={() => startEditing(row)}>Editar</Button>}
+                  <Button secondary onClick={() => setArchiveTarget(row)}>
+                    {t(
+                      row.archived
+                        ? "upgrade.reactivate"
+                        : "upgrade.archiveCompany",
+                    )}
+                  </Button>
+                </div>
               </Cell>
             </tr>
           ))}
