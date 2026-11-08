@@ -1,6 +1,5 @@
 import { PlanCatalog } from "../components/PlanCatalog";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
 import {
   Package, Users, Wallet, Building2, ArrowRight, Check,
   Store, BarChart3, ShieldCheck, ClipboardList, Smartphone,
@@ -9,6 +8,7 @@ import DemoAccess from "./DemoAccess";
 import Auth from "./Auth";
 import { Signup } from "./Signup";
 import { isFirebase } from "../infrastructure/firebase";
+import { InstallAppButton } from "../components/InstallAppButton";
 
 /** Rotas públicas em hash, compatíveis com hospedagem estática e recarga direta. */
 const currentRoute = () =>
@@ -18,7 +18,6 @@ const currentRoute = () =>
 
 /** Site institucional da Órbita: apresenta a plataforma, seus recursos e caminhos de conversão. */
 export function PublicSite() {
-  const { t } = useTranslation();
   const [route, setRoute] = useState(currentRoute);
   useEffect(() => {
     const update = () => setRoute(currentRoute());
@@ -60,8 +59,7 @@ export function PublicSite() {
             <a className="hidden text-slate-300 transition hover:text-white md:inline" href="#segmentos">Para seu segmento</a>
             <a className="hidden text-slate-300 transition hover:text-white md:inline" href="#planos">Planos</a>
             {isFirebase && <a className="hidden rounded-xl border border-white/15 px-3 py-2 font-semibold text-cyan-200 hover:bg-white/5 sm:inline-flex" href="/#/parceiros">Seja parceiro</a>}
-            <a className="font-semibold text-white hover:text-cyan-200" href="#/login">{t("home.login")}</a>
-            <a className="rounded-xl bg-cyan-300 px-4 py-2.5 font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200" href="#/register">{t("home.create")}</a>
+            <a className="rounded-xl bg-cyan-300 px-4 py-2.5 font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200" href="#/register">Criar minha conta ou Entrar</a>
           </div>
         </nav>
       </header>
@@ -87,10 +85,12 @@ export function PublicSite() {
                     Começar agora <ArrowRight size={18}/>
                   </a>
                   <a href="#recursos" className="rounded-xl border border-white/15 px-6 py-3.5 font-semibold text-white transition hover:bg-white/5">Conhecer a plataforma</a>
+                  <InstallAppButton />
                 </div>
                 <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-400">
                   {["Para diferentes tipos de comércio", "Acesso online", "Gestão em um só lugar"].map(x => <span key={x} className="inline-flex items-center gap-2"><Check size={16} className="text-cyan-300"/>{x}</span>)}
                 </div>
+                <p className="mt-4 max-w-xl text-xs leading-relaxed text-slate-500">A Órbita pode ser adicionada à tela inicial no iPhone e Android e instalada como aplicativo no Windows e Linux por navegadores compatíveis (Chrome, Edge e outros).</p>
               </div>
 
               <div className="relative">

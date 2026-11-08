@@ -328,10 +328,11 @@ export default function App() {
               {w.user.email || w.user.username || w.user.phone}
             </p>
             <button
+              type="button"
               onClick={() => repository.logout()}
-              className="mt-3 flex items-center gap-3 px-3 text-sm text-slate-500 dark:text-slate-300"
+              className="mt-4 flex w-full items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-left text-sm font-semibold text-red-700 transition hover:border-red-300 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300 dark:hover:border-red-800 dark:hover:bg-red-950"
             >
-              <LogOut size={17} />
+              <LogOut size={18} className="shrink-0" />
               {t("logout")}
             </button>
           </div>
