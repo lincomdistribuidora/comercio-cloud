@@ -76,6 +76,11 @@ export default function App() {
   const [businessName, setBusinessName] = useState(() => (w.user?.email || "").split("@")[0].replace(/[._-]+/g, " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase()));
   const [saleContext, setSaleContext] = useState(null);
   useEffect(() => {
+    if (!businessName && w.user?.email) {
+      setBusinessName(w.user.email.split("@")[0].replace(/[._-]+/g, " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase()));
+    }
+  }, [w.user?.email]);
+  useEffect(() => {
     setSaleContext(null);
     setPageHistory([]);
   }, [w.user?.uid, w.tenantId]);
@@ -157,9 +162,7 @@ export default function App() {
     );
   const member = w.tenant.member;
   const pages = [
-    ...(member.role === "owner" && !isFirebase
-      ? [["businesses", Building2]]
-      : []),
+    ...(member.role === "owner" ? [["businesses", Building2]] : []),
     ...(can(member, "website.manage")
       ? [
           ["website", Building2],
