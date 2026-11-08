@@ -6,7 +6,7 @@ import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
 import { HelpTour } from "./components/HelpTour";
 import { IndustrySetupFields } from "./components/IndustrySetupFields";
-import { modulesForIndustries, websiteSuggestions } from "./domain/industryCatalog";
+import { websiteSuggestions } from "./domain/industryCatalog";
 import { companyAppearance } from "./domain/companyAppearance";
 import { Procurement } from "./components/Procurement";
 import { LegacyExport } from "./pages/LegacyExport";
@@ -73,11 +73,11 @@ export default function App() {
   const [pageHistory, setPageHistory] = useState([]);
   const [onboardIndustries, setOnboardIndustries] = useState([]);
   const [onboardModules, setOnboardModules] = useState([]);
-  const [businessName, setBusinessName] = useState(() => (w.user?.email || "").split("@")[0].replace(/[._-]+/g, " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase()));
+  const [businessName, setBusinessName] = useState(() => (w.user?.email || "").split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()));
   const [saleContext, setSaleContext] = useState(null);
   useEffect(() => {
     if (!businessName && w.user?.email) {
-      setBusinessName(w.user.email.split("@")[0].replace(/[._-]+/g, " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase()));
+      setBusinessName(w.user.email.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()));
     }
   }, [w.user?.email]);
   useEffect(() => {
