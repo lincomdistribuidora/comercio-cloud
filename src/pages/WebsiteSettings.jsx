@@ -84,7 +84,7 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
           Publicar site da loja
         </label>
       </Card>
-      <Card title="Apresentação e contato">
+      <Card title="Apresentação e contato">\n        <p className="mb-4 text-sm text-slate-500 dark:text-slate-300">O Orbit preparou sugestões para a chamada principal, o texto sobre a loja e a mensagem inicial do WhatsApp com base no nome e nos segmentos cadastrados. Edite livremente os textos antes de publicar o site.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label="Chamada principal"
