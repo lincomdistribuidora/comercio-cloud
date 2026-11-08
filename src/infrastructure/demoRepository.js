@@ -305,12 +305,17 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         throw new Error("Estoque insuficiente.");
     }
     for (const i of items) {
-      d.products.find((p) => p.id === i.productId).stock -= i.quantity;
+      const product = d.products.find((p) => p.id === i.productId);
+      const stockBefore = product.stock;
+      product.stock -= i.quantity;
       d.movements.unshift({
         id: id(),
         product: i.product,
         delta: -i.quantity,
+        stockBefore,
+        stockAfter: product.stock,
         reason: "Venda",
+        saleId: sale.id,
         date: sale.date,
       });
     }
