@@ -5,6 +5,9 @@ import { WebsiteSettings } from "./pages/WebsiteSettings";
 import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
 import { HelpTour } from "./components/HelpTour";
+import { IndustrySetupFields } from "./components/IndustrySetupFields";
+import { OrbitWelcome } from "./components/OrbitWelcome";
+import { websiteSuggestions } from "./domain/industryCatalog";
 import { companyAppearance } from "./domain/companyAppearance";
 import { Procurement } from "./components/Procurement";
 import { LegacyExport } from "./pages/LegacyExport";
@@ -69,6 +72,14 @@ export default function App() {
   const { t } = useTranslation();
   const backRegistry = useBackRegistry();
   const [pageHistory, setPageHistory] = useState([]);
+  const [onboardIndustries, setOnboardIndustries] = useState([]);
+  const [onboardModules, setOnboardModules] = useState([]);
+  const [onboardStep, setOnboardStep] = useState(0);
+  const [businessName, setBusinessName] = useState(() => (w.user?.email || "").split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()));
+  const [showOrbitWelcome, setShowOrbitWelcome] = useState(false);
+  useEffect(() => { if (!businessName && w.user?.email) setBusinessName(w.user.email.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())); }, [w.user?.email]);
+  useEffect(() => { if (!w.data?.onboardingComplete || !w.tenantId || !w.user?.uid) { setShowOrbitWelcome(false); return; } const key = `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`; setShowOrbitWelcome(localStorage.getItem(key) !== "dismissed"); }, [w.data?.onboardingComplete, w.tenantId, w.user?.uid]);
+  function dismissOrbitWelcome() { localStorage.setItem(`orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`, "dismissed"); setShowOrbitWelcome(false); }
   const [saleContext, setSaleContext] = useState(null);
   useEffect(() => {
     setSaleContext(null);
