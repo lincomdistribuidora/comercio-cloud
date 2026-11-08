@@ -167,6 +167,7 @@ export const ownedEstablishments = onCall(async (req) => {
       enabledModules: Array.isArray(data.enabledModules) ? data.enabledModules : [],
       currency: data.currency || "BRL",
       location: data.location || "",
+      website: data.website || "",
       salePolicy: data.salePolicy || "automatic",
       allowNegativeStock: data.allowNegativeStock === true,
     };
