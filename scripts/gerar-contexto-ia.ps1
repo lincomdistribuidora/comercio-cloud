@@ -6,9 +6,10 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
+$docsRoot = Join-Path $PSScriptRoot "..\\docs"
 $docs = @(
-  (Join-Path $PSScriptRoot "ESTADO_ATUAL_DO_SISTEMA.md"),
-  (Join-Path $PSScriptRoot "CONTEXTO_PARA_IA.md")
+  (Join-Path $docsRoot "ESTADO_ATUAL_DO_SISTEMA.md"),
+  (Join-Path $docsRoot "CONTEXTO_PARA_IA.md")
 )
 
 $parts = [System.Collections.Generic.List[string]]::new()
