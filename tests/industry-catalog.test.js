@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { INDUSTRIES, MODULES, normalizeIndustries, normalizeModules, modulesForIndustries, websiteSuggestions } from "../src/domain/industryCatalog.js";
 
 test("catálogo mantém todos os segmentos solicitados", () => {
-  assert.equal(INDUSTRIES.length, 16);
+  assert.equal(INDUSTRIES.length, 17);
   assert.ok(INDUSTRIES.some((x) => x.id === "independent_seller"));
 });
 
