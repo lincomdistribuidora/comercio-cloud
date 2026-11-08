@@ -1,6 +1,6 @@
 # Diretrizes de produto — configurações, módulos e operação offline
 
-> Documento de trabalho da branch `feat/saas-configurable-modules-pwa`. Requisitos e propostas para validação do responsável pelo produto; não representam funcionalidades já homologadas.
+> Documento de trabalho da branch `feat/saas-configurable-modules-pwa`. Distingue implementação desta branch, propostas de produto e itens ainda não homologados.
 
 ## 1. Princípio de configuração por estabelecimento
 
@@ -8,11 +8,13 @@ O proprietário deve escolher as políticas operacionais da própria loja. A con
 
 ### 1.1 Venda com estoque insuficiente
 
-Proposta de configuração:
+<status>Implementado nesta branch no frontend, Cloud Functions e adaptador local; aguarda testes do responsável pelo produto e execução da suíte de testes.</status>
+
+Configuração já adicionada em Configurações da loja:
 
 - **Bloquear venda sem estoque:** ao tentar adicionar/confirmar item sem saldo suficiente, informar que a loja configurou o bloqueio e indicar o saldo disponível.
 - **Permitir venda com alerta:** permitir que o operador prossiga após visualizar o saldo insuficiente e confirmar a decisão. Registrar saldo anterior, quantidade vendida, saldo resultante, usuário, data e motivo/contexto.
-- O padrão inicial deve ser conservador (bloquear), até que o proprietário escolha outra política.
+- O padrão inicial é conservador (bloquear). O proprietário pode ativar a permissão para saldo negativo. A confirmação da venda apresenta alerta com saldo atual e saldo projetado.
 
 Regras obrigatórias independentemente da opção:
 - A venda confirmada deve gerar exatamente uma movimentação de estoque.
@@ -21,7 +23,7 @@ Regras obrigatórias independentemente da opção:
 - Reenvio da mesma operação após timeout/reconexão não pode duplicar venda, baixa ou lançamento financeiro (idempotência).
 - A política deve ser validada no backend no momento da confirmação, considerando vendas simultâneas.
 
-**Ponto de produto para confirmar:** a permissão para vender sem estoque será geral para a loja, por usuário/perfil, por produto ou uma combinação dessas opções? Proposta inicial: política geral do estabelecimento, com permissão adicional para determinados perfis autorizarem exceções.
+**Decisão ainda aberta:** a primeira implementação aplica uma política geral do estabelecimento. Permissão por usuário/perfil ou por produto pode ser avaliada em uma próxima etapa.
 
 ### 1.2 Financeiro e meios de pagamento
 
