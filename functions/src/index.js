@@ -389,6 +389,8 @@ async function handleCommand(req, meter) {
       if (!targetSnap.exists || target?.ownerUid !== uid ||
           !owned.some((snap) => snap.id === targetId))
         fail("Apenas o proprietário pode gerenciar esta empresa.", "permission-denied");
+      const currentlyArchived = target.archived === true;
+      if (currentlyArchived === !p.reactivate) return;
       const activeCount = owned.filter((snap) => snap.get("archived") !== true).length;
       const activeChildren = owned.filter((snap) =>
         snap.get("parentTenantId") === targetId && snap.get("archived") !== true
@@ -404,7 +406,6 @@ async function handleCommand(req, meter) {
       } catch (error) {
         fail(error.message, "failed-precondition");
       }
-      if (target.archived === p.reactivate) return;
       tx.update(targetRef, {
         archived: !p.reactivate,
         archivedAt: p.reactivate ? FieldValue.delete() : FieldValue.serverTimestamp(),
