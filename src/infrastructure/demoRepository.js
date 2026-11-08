@@ -215,7 +215,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
     return [...accounts.values()];
   }
   /** Cria empresa ou filial com dados operacionais próprios e mesmo proprietário. */
-  function addEstablishment(state, owner, name, parentId = null) {
+  function addEstablishment(state, owner, name, parentId = null, setup = {}) {
     const cleanName = String(name || "").trim();
     if (cleanName.length < 2 || cleanName.length > 120)
       throw new Error("Informe um nome de 2 a 120 caracteres.");
@@ -265,6 +265,10 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
     });
     state.data[tenantId] = structuredClone(seed().data["demo-store"]);
     state.data[tenantId].settings.name = cleanName;
+    state.data[tenantId].settings.sectors = Array.isArray(setup.sectors) ? setup.sectors : ["distributor"];
+    state.data[tenantId].settings.enabledModules = Array.isArray(setup.modules) ? setup.modules : ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"];
+    state.data[tenantId].settings.onboardingComplete = true;
+    state.data[tenantId].publicSite = setup.siteSuggestions ? { enabled: false, headline: setup.siteSuggestions.headline, description: setup.siteSuggestions.description, message: setup.siteSuggestions.message, socials: [], posts: [] } : null;
     ensureStoreRoutes(state.memberships);
     return tenantId;
   }
@@ -655,7 +659,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
       if (action === "onboard") {
         if (!s.memberships.some((t) => t.member.uid === s.user.uid))
           throw new Error("Apenas o proprietário pode cadastrar empresas.");
-        const tid = addEstablishment(s, s.user, payload.name);
+        const tid = addEstablishment(s, s.user, payload.name, null, payload);
         save(s);
         return tid;
       }
@@ -670,6 +674,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           s.user,
           payload.name,
           payload.parentTenantId || null,
+          payload,
         );
         save(s);
         return tid;
