@@ -5,6 +5,9 @@ import { WebsiteSettings } from "./pages/WebsiteSettings";
 import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
 import { HelpTour } from "./components/HelpTour";
+import { IndustrySetupFields } from "./components/IndustrySetupFields";
+import { OrbitWelcome } from "./components/OrbitWelcome";
+import { websiteSuggestions } from "./domain/industryCatalog";
 import { companyAppearance } from "./domain/companyAppearance";
 import { Procurement } from "./components/Procurement";
 import { LegacyExport } from "./pages/LegacyExport";
@@ -69,6 +72,14 @@ export default function App() {
   const { t } = useTranslation();
   const backRegistry = useBackRegistry();
   const [pageHistory, setPageHistory] = useState([]);
+  const [onboardIndustries, setOnboardIndustries] = useState([]);
+  const [onboardModules, setOnboardModules] = useState([]);
+  const [onboardStep, setOnboardStep] = useState(0);
+  const [businessName, setBusinessName] = useState(() => (w.user?.email || "").split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()));
+  const [showOrbitWelcome, setShowOrbitWelcome] = useState(false);
+  useEffect(() => { if (!businessName && w.user?.email) setBusinessName(w.user.email.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())); }, [w.user?.email]);
+  useEffect(() => { if (!w.data?.settings?.onboardingComplete || !w.tenantId || !w.user?.uid) { setShowOrbitWelcome(false); return; } const key = `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`; setShowOrbitWelcome(localStorage.getItem(key) !== "dismissed"); }, [w.data?.settings?.onboardingComplete, w.tenantId, w.user?.uid]);
+  function dismissOrbitWelcome() { localStorage.setItem(`orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`, "dismissed"); setShowOrbitWelcome(false); }
   const [saleContext, setSaleContext] = useState(null);
   useEffect(() => {
     setSaleContext(null);
@@ -110,7 +121,8 @@ export default function App() {
   if (!w.user) return <PublicSite theme={theme} toggleTheme={toggleTheme} />;
   async function onboard(e) {
     e.preventDefault();
-    await w.run("onboard", { name: new FormData(e.currentTarget).get("name"), referral: new URLSearchParams(window.location.search).get("indicacao") });
+    if (!onboardIndustries.length) { w.setError("Selecione pelo menos um segmento disponível."); return; }
+    await w.run("onboard", { name: businessName, sectors: onboardIndustries, modules: onboardModules, siteSuggestions: websiteSuggestions(businessName, onboardIndustries), referral: new URLSearchParams(window.location.search).get("indicacao") });
   }
   if (!w.tenant)
     return (
@@ -124,16 +136,10 @@ export default function App() {
         <ReferralNotice uid={w.user.uid}/>
           <Card title={t("onboard.title")}>
           <form onSubmit={onboard} className="space-y-5">
-            <p className="text-sm text-slate-500 dark:text-slate-300">
-              {t("onboard.description")}
-            </p>
-            <Field
-              label={t("settings.name")}
-              name="name"
-              required
-              minLength={2}
-            />
-            <Button disabled={w.busy}>{t("onboard.create")}</Button>
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">{["Sua empresa", "Segmentos e módulos", "Site e conexão"].map((label, index) => <div key={label} className={`flex-1 rounded-full px-2 py-2 text-center ${onboardStep === index ? "bg-cyan-700 text-white" : onboardStep > index ? "bg-cyan-100 text-cyan-900 dark:bg-cyan-900 dark:text-cyan-100" : "bg-slate-100 dark:bg-slate-800"}`}>{index + 1}. {label}</div>)}</div>
+            {onboardStep === 0 && <><div className="rounded-2xl border border-cyan-800/30 bg-cyan-50 p-4 dark:bg-cyan-950/30"><p className="font-semibold text-cyan-950 dark:text-cyan-100">Olá! Eu sou o Orbit, seu guia na Órbita.</p><p className="mt-1 text-sm text-cyan-900/80 dark:text-cyan-100/80">Vamos configurar sua empresa juntos. Primeiro, confirme o nome do negócio.</p></div><p className="text-sm text-slate-500 dark:text-slate-300">{t("onboard.description")}</p><Field label={t("settings.name")} name="name" value={businessName} onChange={(e) => setBusinessName(e.target.value)} required minLength={2} maxLength={120}/><Button type="button" disabled={businessName.trim().length < 2} onClick={() => setOnboardStep(1)}>Continuar</Button></>}
+            {onboardStep === 1 && <><p className="text-sm text-slate-500 dark:text-slate-300">Selecione os segmentos da operação. O Orbit sugere módulos disponíveis; os recursos em desenvolvimento ficam bloqueados.</p><IndustrySetupFields industries={onboardIndustries} onIndustriesChange={setOnboardIndustries} modules={onboardModules} onModulesChange={setOnboardModules} businessName={businessName} showSitePreview={false} showInstagramGuidance={false}/><div className="flex gap-3"><Button type="button" secondary onClick={() => setOnboardStep(0)}>Voltar</Button><Button type="button" disabled={!onboardIndustries.length} onClick={() => setOnboardStep(2)}>Continuar</Button></div></>}
+            {onboardStep === 2 && <><div className="rounded-2xl border border-cyan-900/20 bg-cyan-50 p-4 dark:bg-cyan-950/30"><h3 className="font-semibold">Sugestões iniciais para o site</h3><p className="mt-1 text-sm">Os textos serão salvos como rascunho; você poderá editar antes de publicar.</p><div className="mt-3 space-y-3 text-sm"><div><b>Chamada principal</b><p>{websiteSuggestions(businessName, onboardIndustries).headline}</p></div><div><b>Sobre a loja</b><p>{websiteSuggestions(businessName, onboardIndustries).description}</p></div><div><b>Mensagem inicial do WhatsApp</b><p>{websiteSuggestions(businessName, onboardIndustries).message}</p></div></div></div><div className="rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700"><b>Instagram empresarial</b><p className="mt-1 text-slate-500 dark:text-slate-300">A conexão exige uma conta profissional Business ou Creator vinculada a uma Página do Facebook. Contas pessoais não são compatíveis. Você poderá conectar depois nas configurações do site.</p></div><div className="flex flex-wrap gap-3"><Button type="button" secondary onClick={() => setOnboardStep(1)}>Voltar</Button><Button disabled={w.busy || !onboardIndustries.length}>{w.busy ? "Preparando sua empresa..." : "Criar empresa"}</Button></div></>}
           </form>
         </Card>
         <button
@@ -236,7 +242,10 @@ export default function App() {
     businesses: Businesses,
     platform: Platform,
   };
-  const effectivePage = pages.some(([key]) => key === page) ? page : "overview";
+  const enabledModules = new Set(w.data?.settings?.enabledModules || ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"]);
+  const pageModules = { products: "products", sales: "sales", stock: "stock", purchases: "stock", reports: "reports", website: "website", menus: "menus", customers: "customers", suppliers: "suppliers", team: "team", finance: "finance", vouchers: "finance" };
+  const visiblePages = pages.filter(([key]) => !pageModules[key] || enabledModules.has(pageModules[key]));
+  const effectivePage = visiblePages.some(([key]) => key === page) ? page : "overview";
   const Page = components[effectivePage];
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
@@ -299,7 +308,7 @@ export default function App() {
             </p>
           </div>
           <nav className="space-y-1">
-            {pages.map(([key, Icon]) => (
+            {visiblePages.map(([key, Icon]) => (
               <button
                 key={key}
                 onClick={() => {
@@ -421,6 +430,7 @@ export default function App() {
                 )}
               </div>
             )}
+            {showOrbitWelcome && <OrbitWelcome onDismiss={dismissOrbitWelcome} onRestartTour={() => { dismissOrbitWelcome(); document.querySelector("[data-help-tour-trigger]")?.click(); }} onOpenWebsite={() => { dismissOrbitWelcome(); navigate("website"); }} />}
             <div
               className="mb-8 flex items-end justify-between"
               data-help-title

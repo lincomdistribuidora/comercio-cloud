@@ -1,4 +1,6 @@
 import { AppearanceFields } from "../components/AppearanceFields";
+import { IndustrySetupFields } from "../components/IndustrySetupFields";
+import { modulesForIndustries } from "../domain/industryCatalog";
 import { CompanyLogoSettings } from "../components/CompanyLogo";
 import { isFirebase } from "../infrastructure/firebase";
 import { LOGIN_METHODS } from "../domain/access.js";
@@ -19,6 +21,8 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
   const [methods, setMethods] = useState(
     d.settings.loginMethods || ["email", "phone", "username"],
   );
+  const [industries, setIndustries] = useState(d.settings.sectors?.length ? d.settings.sectors : d.settings.sector === "distributor" ? ["distributor"] : d.settings.sector === "snack" ? ["snack_bar"] : ["independent_seller"]);
+  const [modules, setModules] = useState(d.settings.enabledModules || modulesForIndustries(industries));
   const [allowNegativeStock, setAllowNegativeStock] = useState(
     d.settings.allowNegativeStock === true,
   );
@@ -39,6 +43,8 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             await run("settings", {
               ...form(e),
               allowNegativeStock,
+              sectors: industries,
+              modules,
               ...(!isFirebase ? { loginMethods: methods } : {}),
             });
           }}
@@ -73,13 +79,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
               {d.subscription?.storeAccess?.path}
             </a>
           </p>
-          <Field label={t("settings.sector")}>
-            <select name="sector" defaultValue={s.sector}>
-              <option value="distributor">{t("settings.distributor")}</option>
-              <option value="snack">{t("settings.snack")}</option>
-              <option value="other">{t("settings.other")}</option>
-            </select>
-          </Field>
+          <div className="sm:col-span-2"><IndustrySetupFields industries={industries} onIndustriesChange={setIndustries} modules={modules} onModulesChange={setModules} businessName={s.name} /></div>
           <Field
             name="location"
             label={t("settings.location")}

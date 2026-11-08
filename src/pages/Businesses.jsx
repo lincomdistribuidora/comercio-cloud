@@ -1,4 +1,6 @@
 import { Autocomplete } from "../components/Autocomplete";
+import { IndustrySetupFields } from "../components/IndustrySetupFields";
+import { websiteSuggestions } from "../domain/industryCatalog";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
@@ -9,7 +11,10 @@ export function Businesses({ run, busy, tenantId }) {
   const [rows, setRows] = useState([]),
     [kind, setKind] = useState("company"),
     [error, setError] = useState(""),
-    [archiveTarget, setArchiveTarget] = useState(null);
+    [archiveTarget, setArchiveTarget] = useState(null),
+    [businessName, setBusinessName] = useState(""),
+    [industries, setIndustries] = useState(["distributor"]),
+    [modules, setModules] = useState(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"]);
   useEffect(() => {
     let active = true;
     repository
@@ -27,9 +32,13 @@ export function Businesses({ run, busy, tenantId }) {
   async function submit(e) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget));
+    if (!industries.length) { setError("Selecione pelo menos um segmento disponível."); return; }
     const result = await run("createEstablishment", {
-      name: f.name,
+      name: businessName,
       parentTenantId: kind === "branch" ? f.parentTenantId : null,
+      sectors: industries,
+      modules,
+      siteSuggestions: websiteSuggestions(businessName, industries),
     });
     if (result) setRows(await repository.ownedEstablishments());
   }
@@ -47,6 +56,8 @@ export function Businesses({ run, busy, tenantId }) {
           <Field
             label={t("name")}
             name="name"
+            value={businessName}
+            onChange={(e) => setBusinessName(e.target.value)}
             required
             minLength={2}
             maxLength={120}
@@ -66,8 +77,11 @@ export function Businesses({ run, busy, tenantId }) {
               />
             </Field>
           )}
+          <div className="sm:col-span-3">
+            <IndustrySetupFields industries={industries} onIndustriesChange={setIndustries} modules={modules} onModulesChange={setModules} businessName={businessName} />
+          </div>
           <div className="flex items-end">
-            <Button disabled={busy}>{t("save")}</Button>
+            <Button disabled={busy || !industries.length}>{t("save")}</Button>
           </div>
         </form>
         <p className="mt-4 text-xs text-slate-500 dark:text-slate-300">

@@ -43,6 +43,15 @@ setGlobalOptions({
   maxInstances: 10,
 });
 const db = getFirestore();
+const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller"]);
+const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"]);
+function selectedCatalogValues(value, allowed, fallback = []) {
+  if (value === undefined) return fallback;
+  if (!Array.isArray(value) || value.length > 20) fail("Seleção de segmentos ou módulos inválida.");
+  const values = [...new Set(value)];
+  if (values.some((item) => typeof item !== "string" || !allowed.has(item))) fail("Um dos segmentos ou módulos ainda não está disponível.");
+  return values;
+}
 const PERMISSIONS = [
   "products.write",
   "sales.create",
@@ -254,8 +263,20 @@ async function handleCommand(req, meter) {
   const uid = uidOf(req),
     { action, payload: p = {} } = req.data || {};
   if (action === "onboard") {
-    const name = text(p.name),
-      tenant = db.collection("tenants").doc();
+    const name = text(p.name);
+    const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, ["distributor"]);
+    if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
+    const enabledModules = selectedCatalogValues(p.modules, ACTIVE_MODULES, ["products", "sales", "stock", "customers", "finance", "website"]);
+    if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
+    const suggestions = p.siteSuggestions && typeof p.siteSuggestions === "object" ? p.siteSuggestions : {};
+    const publicSite = validateStorefront({
+      enabled: false,
+      headline: text(suggestions.headline || `${name}: qualidade e atendimento para você.`, 140),
+      description: text(suggestions.description || `Conheça a ${name} e fale com nossa equipe.`, 1600),
+      message: text(suggestions.message || `Olá! Encontrei a ${name} pelo site e gostaria de saber mais.`, 500),
+      socials: [], posts: [],
+    });
+    const tenant = db.collection("tenants").doc();
     await db.runTransaction(async (tx) => {
       const profile = db.doc(`users/${uid}`),
         snapshot = await meteredGet(tx, profile);
@@ -281,7 +302,11 @@ async function handleCommand(req, meter) {
         name,
         plan: "free",
         ownerUid: uid,
-        sector: "distributor",
+        sector: sectors[0] === "distributor" ? "distributor" : sectors[0] === "snack_bar" ? "snack" : "other",
+        sectors,
+        enabledModules,
+        publicSite,
+        onboardingComplete: true,
         currency: "BRL",
         locale: "pt-BR",
         salePolicy: "automatic",
@@ -311,6 +336,18 @@ async function handleCommand(req, meter) {
   }
   if (action === "createEstablishment") {
     const name = text(p.name);
+    const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, ["distributor"]);
+    if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
+    const enabledModules = selectedCatalogValues(p.modules, ACTIVE_MODULES, ["products", "sales", "stock", "customers", "finance", "website"]);
+    if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
+    const suggestions = p.siteSuggestions && typeof p.siteSuggestions === "object" ? p.siteSuggestions : {};
+    const publicSite = validateStorefront({
+      enabled: false,
+      headline: text(suggestions.headline || `${name}: qualidade e atendimento para você.`, 140),
+      description: text(suggestions.description || `Conheça a ${name} e fale com nossa equipe.`, 1600),
+      message: text(suggestions.message || `Olá! Encontrei a ${name} pelo site e gostaria de saber mais.`, 500),
+      socials: [], posts: [],
+    });
     const profile = db.doc(`users/${uid}`);
     const tenantRef = db.collection("tenants").doc();
     await db.runTransaction(async (tx) => {
@@ -347,7 +384,11 @@ async function handleCommand(req, meter) {
         ownerUid: uid,
         companyId,
         parentTenantId: parent ? p.parentTenantId : null,
-        sector: "distributor",
+        sector: sectors[0] === "distributor" ? "distributor" : sectors[0] === "snack_bar" ? "snack" : "other",
+        sectors,
+        enabledModules,
+        publicSite,
+        onboardingComplete: true,
         currency: "BRL",
         locale: "pt-BR",
         salePolicy: "automatic",
@@ -788,6 +829,10 @@ async function handleCommand(req, meter) {
           "permission-denied",
         );
       const currency = one(p.currency, ["BRL", "USD", "EUR"]);
+      const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, settings.sectors || (settings.sector === "distributor" ? ["distributor"] : settings.sector === "snack" ? ["snack_bar"] : ["independent_seller"]));
+      if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
+      const enabledModules = selectedCatalogValues(p.modules, ACTIVE_MODULES, settings.enabledModules || ["products", "sales", "stock", "customers", "finance", "website"]);
+      if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
       if (p.allowNegativeStock !== undefined && typeof p.allowNegativeStock !== "boolean")
         fail("Configuração de estoque inválida.");
       const allowNegativeStock = p.allowNegativeStock === undefined
@@ -828,7 +873,9 @@ async function handleCommand(req, meter) {
           accountSlug: next.accountSlug,
           storeSlug: next.storeSlug,
           name: text(p.name),
-          sector: one(p.sector, ["distributor", "snack", "other"]),
+          sector: sectors[0] === "distributor" ? "distributor" : sectors[0] === "snack_bar" ? "snack" : "other",
+          sectors,
+          enabledModules,
           currency,
           location: text(p.location || "", 300, false),
           website: text(p.website || "", 300, false),
