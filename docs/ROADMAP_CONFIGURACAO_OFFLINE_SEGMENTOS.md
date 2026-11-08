@@ -8,7 +8,7 @@ O proprietário deve escolher as políticas operacionais da própria loja. A con
 
 ### 1.1 Venda com estoque insuficiente
 
-<status>Implementado nesta branch no frontend, Cloud Functions e adaptador local; aguarda testes do responsável pelo produto e execução da suíte de testes.</status>
+**Status:** implementado nesta branch no frontend, Cloud Functions e adaptador local; aguarda testes do responsável pelo produto e execução da suíte de testes.
 
 Configuração já adicionada em Configurações da loja:
 
