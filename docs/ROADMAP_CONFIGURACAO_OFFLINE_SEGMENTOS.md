@@ -13,7 +13,7 @@ O proprietário deve escolher as políticas operacionais da própria loja. A con
 Configuração já adicionada em Configurações da loja:
 
 - **Bloquear venda sem estoque:** ao tentar adicionar/confirmar item sem saldo suficiente, informar que a loja configurou o bloqueio e indicar o saldo disponível.
-- **Permitir venda com alerta:** permitir que o operador prossiga após visualizar o saldo insuficiente e confirmar a decisão. Registrar saldo anterior, quantidade vendida, saldo resultante, usuário, data e motivo/contexto.
+- **Permitir venda com alerta:** permitir que o operador prossiga após visualizar o saldo insuficiente e confirmar a decisão. A baixa gera movimentação vinculada à venda, com quantidade, data e usuário; saldo anterior e resultante podem ser conferidos pelo histórico e inventário.
 - O padrão inicial é conservador (bloquear). O proprietário pode ativar a permissão para saldo negativo. A confirmação da venda apresenta alerta com saldo atual e saldo projetado.
 
 Regras obrigatórias independentemente da opção:
