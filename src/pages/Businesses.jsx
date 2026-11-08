@@ -77,6 +77,7 @@ export function Businesses({ run, busy, tenantId }) {
         modules: editModules,
         currency: editCurrency,
         location: editLocation,
+        website: editTarget.website || "",
         salePolicy: editSalePolicy,
         allowNegativeStock: editAllowNegativeStock,
       });
