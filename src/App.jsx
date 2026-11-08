@@ -74,6 +74,7 @@ export default function App() {
   const [pageHistory, setPageHistory] = useState([]);
   const [onboardIndustries, setOnboardIndustries] = useState([]);
   const [onboardModules, setOnboardModules] = useState([]);
+  const [onboardStep, setOnboardStep] = useState(0);
   const [businessName, setBusinessName] = useState(() => (w.user?.email || "").split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()));
   const [saleContext, setSaleContext] = useState(null);
   const [showOrbitWelcome, setShowOrbitWelcome] = useState(false);
@@ -158,15 +159,42 @@ export default function App() {
         <ReferralNotice uid={w.user.uid}/>
           <Card title={t("onboard.title")}>
           <form onSubmit={onboard} className="space-y-5">
-            <div className="rounded-2xl border border-cyan-800/30 bg-cyan-50 p-4 dark:bg-cyan-950/30">
-              <p className="font-semibold text-cyan-950 dark:text-cyan-100">Olá! Eu sou o Orbit, seu guia na Órbita.</p>
-              <p className="mt-1 text-sm text-cyan-900/80 dark:text-cyan-100/80">Vou ajudar você a preparar sua empresa, escolher os módulos ideais e montar a primeira apresentação do seu site. Depois, você poderá me chamar pelo botão de ajuda passo a passo que ficará disponível no painel.</p>
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+              {["Sua empresa", "Segmentos e módulos", "Site e conexão"].map((label, index) => (
+                <div key={label} className={`flex-1 rounded-full px-2 py-2 text-center ${onboardStep === index ? "bg-cyan-700 text-white" : onboardStep > index ? "bg-cyan-100 text-cyan-900 dark:bg-cyan-900 dark:text-cyan-100" : "bg-slate-100 dark:bg-slate-800"}`}>{index + 1}. {label}</div>
+              ))}
             </div>
-            <p className="text-sm text-slate-500 dark:text-slate-300">{t("onboard.description")}</p>
-            <Field label={t("settings.name")} name="name" value={businessName} onChange={(e) => setBusinessName(e.target.value)} required minLength={2} maxLength={120} />
-            <p className="text-xs text-slate-500 dark:text-slate-300">Sugerimos esse nome a partir do seu e-mail. Você pode editar livremente antes de continuar.</p>
-            <IndustrySetupFields industries={onboardIndustries} onIndustriesChange={setOnboardIndustries} modules={onboardModules} onModulesChange={setOnboardModules} businessName={businessName} />
-            <Button disabled={w.busy || !onboardIndustries.length}>{w.busy ? "Preparando sua empresa..." : "Criar empresa e continuar"}</Button>
+            {onboardStep === 0 && <>
+              <div className="rounded-2xl border border-cyan-800/30 bg-cyan-50 p-4 dark:bg-cyan-950/30">
+                <p className="font-semibold text-cyan-950 dark:text-cyan-100">Olá! Eu sou o Orbit, seu guia na Órbita.</p>
+                <p className="mt-1 text-sm text-cyan-900/80 dark:text-cyan-100/80">Vamos montar sua empresa juntos. Primeiro, confirme o nome do negócio. Depois escolhemos seus segmentos e preparo uma sugestão para o seu site.</p>
+              </div>
+              <p className="text-sm text-slate-500 dark:text-slate-300">{t("onboard.description")}</p>
+              <Field label={t("settings.name")} name="name" value={businessName} onChange={(e) => setBusinessName(e.target.value)} required minLength={2} maxLength={120} />
+              <p className="text-xs text-slate-500 dark:text-slate-300">Sugerimos esse nome a partir do seu e-mail. Você pode editar livremente.</p>
+              <Button type="button" disabled={businessName.trim().length < 2} onClick={() => setOnboardStep(1)}>Continuar</Button>
+            </>}
+            {onboardStep === 1 && <>
+              <div className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800">Ótimo! Agora selecione os segmentos que representam sua operação. O Orbit marcará os módulos recomendados; você pode ajustar as opções disponíveis.</div>
+              <IndustrySetupFields industries={onboardIndustries} onIndustriesChange={setOnboardIndustries} modules={onboardModules} onModulesChange={setOnboardModules} businessName={businessName} showSitePreview={false} showInstagramGuidance={false} />
+              <div className="flex gap-3"><Button type="button" secondary onClick={() => setOnboardStep(0)}>Voltar</Button><Button type="button" disabled={!onboardIndustries.length} onClick={() => setOnboardStep(2)}>Continuar</Button></div>
+            </>}
+            {onboardStep === 2 && <>
+              <div className="rounded-2xl border border-cyan-900/20 bg-cyan-50 p-4 dark:bg-cyan-950/30">
+                <h3 className="font-semibold text-cyan-950 dark:text-cyan-100">Primeira apresentação do seu site</h3>
+                <p className="mt-1 text-sm text-cyan-900/80 dark:text-cyan-100/80">O Orbit vai salvar estes textos como rascunho. Você poderá editar tudo e só publicar quando estiver pronto.</p>
+                <div className="mt-3 space-y-3 text-sm">
+                  <div><b>Chamada principal</b><p>{websiteSuggestions(businessName, onboardIndustries).headline}</p></div>
+                  <div><b>Sobre a loja</b><p>{websiteSuggestions(businessName, onboardIndustries).description}</p></div>
+                  <div><b>Mensagem inicial do WhatsApp</b><p>{websiteSuggestions(businessName, onboardIndustries).message}</p></div>
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
+                <b>Instagram empresarial</b>
+                <p className="mt-1 text-slate-500 dark:text-slate-300">A conexão exige uma conta profissional do Instagram (Business ou Creator) vinculada a uma Página do Facebook. Conta pessoal não funciona. Você poderá autorizar a Meta depois, nas configurações do site.</p>
+              </div>
+              <div className="flex flex-wrap gap-3"><Button type="button" secondary onClick={() => setOnboardStep(1)}>Voltar</Button><Button disabled={w.busy || !onboardIndustries.length}>{w.busy ? "Preparando sua empresa..." : "Criar empresa"}</Button></div>
+            </>}
           </form>
         </Card>
         <button className="mt-5 text-sm" onClick={() => repository.logout()}>
