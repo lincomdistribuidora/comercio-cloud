@@ -113,6 +113,7 @@ export function HelpTour({ page, tenantId, disabled, onStart }) {
     <>
       <button
         ref={trigger}
+        data-help-tour-trigger
         type="button"
         disabled={disabled}
         onClick={start}
