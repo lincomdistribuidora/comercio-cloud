@@ -67,7 +67,7 @@ export function InstallAppButton() {
   if (!installPrompt) {
     return (
       <span className="inline-flex items-center rounded-xl border border-white/10 px-4 py-3.5 text-sm text-slate-400">
-        Instalação não compatível neste navegador
+        Navegador não compatível com instalação automática
       </span>
     );
   }
