@@ -320,6 +320,66 @@ async function handleCommand(req, meter) {
     // importCompany valida no servidor: operador global ou proprietário do próprio tenant.
     return importCompany(db, req, meter);
   }
+  if (action === "createEstablishment") {
+    const name = text(p.name);
+    const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, ["distributor"]);
+    if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
+    const enabledModules = selectedCatalogValues(p.modules, ACTIVE_MODULES, ["products", "sales", "stock", "customers", "finance", "website"]);
+    const suggestions = p.siteSuggestions && typeof p.siteSuggestions === "object" ? p.siteSuggestions : {};
+    const publicSite = validateStorefront({
+      enabled: false,
+      headline: text(suggestions.headline || `${name}: qualidade e atendimento para você.`, 140),
+      description: text(suggestions.description || `Conheça a ${name} e fale com nossa equipe.`, 1600),
+      message: text(suggestions.message || `Olá! Encontrei a ${name} pelo site e gostaria de saber mais.`, 500),
+      socials: [],
+      posts: [],
+    });
+    const createdTenant = db.collection("tenants").doc();
+    const parentTenantId = p.parentTenantId ? identifier(p.parentTenantId) : null;
+    await db.runTransaction(async (tx) => {
+      const profileRef = db.doc(`users/${uid}`);
+      const parentRef = parentTenantId ? db.doc(`tenants/${parentTenantId}`) : tenant;
+      const [profileSnap, parentSnap, parentMemberSnap] = await Promise.all([
+        meteredGet(tx, profileRef),
+        meteredGet(tx, parentRef),
+        meteredGet(tx, parentRef.collection("members").doc(uid)),
+      ]);
+      if (!parentSnap.exists || parentSnap.get("ownerUid") !== uid ||
+          !parentMemberSnap.exists || parentMemberSnap.get("role") !== "owner" ||
+          parentMemberSnap.get("active") !== true)
+        fail("Somente o proprietário pode criar empresas ou filiais.");
+      const count = profileSnap.data()?.ownedCount || 0;
+      if (count >= 5) fail("Limite atual de cinco estabelecimentos por conta.", "resource-exhausted");
+      tx.set(profileRef, { ownedCount: count + 1 }, { merge: true });
+      tx.create(createdTenant, {
+        name,
+        plan: "free",
+        ownerUid: uid,
+        parentTenantId,
+        sector: sectors[0] === "distributor" ? "distributor" : sectors[0] === "snack_bar" ? "snack" : "other",
+        sectors,
+        enabledModules,
+        publicSite,
+        currency: parentSnap.get("currency") || "BRL",
+        locale: parentSnap.get("locale") || "pt-BR",
+        salePolicy: "automatic",
+        location: "",
+        website: "",
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      tx.create(createdTenant.collection("members").doc(uid), {
+        uid, role: "owner", permissions: PERMISSIONS, active: true,
+        name: req.auth.token.name || "Administrador",
+      });
+      tx.create(db.doc(`users/${uid}/tenants/${createdTenant.id}`), { name });
+      tx.create(createdTenant.collection("metrics").doc("usage"), { commands: 1, writes: 4 });
+    });
+    meter.authorized = true;
+    meter.tenantId = createdTenant.id;
+    meter.uid = uid;
+    meter.firestoreWrites += 5;
+    return createdTenant.id;
+  }
   // E-mail resolve identidade pelo Admin SDK; não cria senha nem expõe credenciais.
   let employeeUid;
   let employeeCreated = false;
