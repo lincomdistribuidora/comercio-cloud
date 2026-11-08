@@ -5,6 +5,8 @@ import { WebsiteSettings } from "./pages/WebsiteSettings";
 import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
 import { HelpTour } from "./components/HelpTour";
+import { IndustrySetupFields } from "./components/IndustrySetupFields";
+import { modulesForIndustries, websiteSuggestions } from "./domain/industryCatalog";
 import { companyAppearance } from "./domain/companyAppearance";
 import { Procurement } from "./components/Procurement";
 import { LegacyExport } from "./pages/LegacyExport";
@@ -69,6 +71,9 @@ export default function App() {
   const { t } = useTranslation();
   const backRegistry = useBackRegistry();
   const [pageHistory, setPageHistory] = useState([]);
+  const [onboardIndustries, setOnboardIndustries] = useState([]);
+  const [onboardModules, setOnboardModules] = useState([]);
+  const [businessName, setBusinessName] = useState(() => (w.user?.email || "").split("@")[0].replace(/[._-]+/g, " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase()));
   const [saleContext, setSaleContext] = useState(null);
   useEffect(() => {
     setSaleContext(null);
@@ -109,7 +114,18 @@ export default function App() {
   if (!w.user) return <PublicSite theme={theme} toggleTheme={toggleTheme} />;
   async function onboard(e) {
     e.preventDefault();
-    await w.run("onboard", { name: new FormData(e.currentTarget).get("name"), referral: new URLSearchParams(window.location.search).get("indicacao") });
+    if (!onboardIndustries.length) {
+      w.setError("Selecione pelo menos um segmento disponível para continuar.");
+      return;
+    }
+    const suggestions = websiteSuggestions(businessName, onboardIndustries);
+    await w.run("onboard", {
+      name: businessName,
+      sectors: onboardIndustries,
+      modules: onboardModules,
+      siteSuggestions: suggestions,
+      referral: new URLSearchParams(window.location.search).get("indicacao"),
+    });
   }
   if (!w.tenant)
     return (
@@ -123,16 +139,15 @@ export default function App() {
         <ReferralNotice uid={w.user.uid}/>
           <Card title={t("onboard.title")}>
           <form onSubmit={onboard} className="space-y-5">
-            <p className="text-sm text-slate-500 dark:text-slate-300">
-              {t("onboard.description")}
-            </p>
-            <Field
-              label={t("settings.name")}
-              name="name"
-              required
-              minLength={2}
-            />
-            <Button disabled={w.busy}>{t("onboard.create")}</Button>
+            <div className="rounded-2xl border border-cyan-800/30 bg-cyan-50 p-4 dark:bg-cyan-950/30">
+              <p className="font-semibold text-cyan-950 dark:text-cyan-100">Olá! Eu sou o Orbit, seu guia na Órbita.</p>
+              <p className="mt-1 text-sm text-cyan-900/80 dark:text-cyan-100/80">Vou ajudar você a preparar sua empresa, escolher os módulos ideais e montar a primeira apresentação do seu site. Depois, você poderá me chamar pelo botão de ajuda passo a passo que ficará disponível no painel.</p>
+            </div>
+            <p className="text-sm text-slate-500 dark:text-slate-300">{t("onboard.description")}</p>
+            <Field label={t("settings.name")} name="name" value={businessName} onChange={(e) => setBusinessName(e.target.value)} required minLength={2} maxLength={120} />
+            <p className="text-xs text-slate-500 dark:text-slate-300">Sugerimos esse nome a partir do seu e-mail. Você pode editar livremente antes de continuar.</p>
+            <IndustrySetupFields industries={onboardIndustries} onIndustriesChange={setOnboardIndustries} modules={onboardModules} onModulesChange={setOnboardModules} businessName={businessName} />
+            <Button disabled={w.busy || !onboardIndustries.length}>{w.busy ? "Preparando sua empresa..." : "Criar empresa e continuar"}</Button>
           </form>
         </Card>
         <button className="mt-5 text-sm" onClick={() => repository.logout()}>
