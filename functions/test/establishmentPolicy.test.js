@@ -57,3 +57,17 @@ test("exige confirmação exata do nome e permite reativação", () => {
     activeChildCount: 0,
   }));
 });
+
+test("impede reativar filial enquanto a matriz estiver arquivada", () => {
+  assert.throws(
+    () => assertEstablishmentArchiveAllowed({
+      confirmName: "Filial",
+      targetName: "Filial",
+      reactivate: true,
+      activeOwnedCount: 0,
+      activeChildCount: 0,
+      parentArchived: true,
+    }),
+    /Reative a empresa matriz/,
+  );
+});
