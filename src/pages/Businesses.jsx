@@ -24,7 +24,6 @@ export function Businesses({ member, run, busy, tenantId, data, tenantName }) {
       active = false;
     };
   }, [tenantId]);
-  if (member.role !== "owner") return <Card>{t("denied")}</Card>;
   async function submit(e) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget));
