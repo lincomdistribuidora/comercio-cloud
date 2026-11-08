@@ -62,6 +62,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
       data: {
         [tenantId]: {
           products: [],
+          properties: [],
           employees: [],
           sales: [],
           movements: [],
@@ -71,6 +72,8 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           settings: {
             name: "Meu estabelecimento",
             sector: "distributor",
+            sectors: ["distributor"],
+            enabledModules: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"],
             currency: "BRL",
             locale: "pt-BR",
             salePolicy: "automatic",
@@ -105,6 +108,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
       state.data[tenant.id].settings.allowNegativeStock ??= false;
     }
     for (const d of Object.values(state.data)) {
+      d.properties ||= [];
       d.tables ||= [];
       d.menus ||= [];
       d.receipts ||= [];
@@ -1341,11 +1345,12 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if ((!existing || !s.credentials[employeeId]) && !credential)
           throw new Error("Defina uma senha inicial para o funcionário.");
         if (
-          !["seller", "manager"].includes(payload.role) ||
+          !["seller", "manager", ...(d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && d.settings.enabledModules?.includes("property_management") ? ["broker"] : [])].includes(payload.role) ||
           !Array.isArray(payload.permissions) ||
           payload.permissions.some((p) => !rolePermissions("owner").includes(p))
         )
           throw new Error("Perfil ou permissões inválidos.");
+        if (payload.role === "broker" && !payload.permissions.includes("properties.manage")) throw new Error("O perfil de corretor precisa ter acesso ao módulo de imóveis.");
         const e = {
           id: employeeId,
           uid: employeeId,
@@ -1364,6 +1369,57 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if (credential) s.credentials[employeeId] = credential;
       }
 
+      if (action === "property") {
+        need("properties.manage");
+        if (!d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) || !d.settings.enabledModules?.includes("property_management"))
+          throw new Error("O módulo imobiliário não está habilitado neste estabelecimento.");
+        const current = payload.id ? d.properties.find((item) => item.id === payload.id) : null;
+        if (payload.id && !current) throw new Error("Imóvel não encontrado.");
+        if (current && member.role !== "owner" && current.brokerUid !== member.uid)
+          throw new Error("Você só pode alterar os imóveis atribuídos a você.");
+        if (typeof payload.archived === "boolean") {
+          current.archived = payload.archived;
+          current.updatedAt = new Date().toISOString();
+        } else {
+          const brokerUid = member.role === "owner" ? (payload.brokerUid || member.uid) : member.uid;
+          if (member.role === "owner" && brokerUid !== member.uid) {
+            const broker = d.employees.find((employee) => employee.uid === brokerUid && employee.active && employee.role === "broker");
+            if (!broker) throw new Error("Selecione um corretor ativo cadastrado nesta imobiliária.");
+          }
+          const property = {
+            id: current?.id || id(),
+            title: String(payload.title || "").trim(),
+            code: String(payload.code || "").trim(),
+            propertyType: payload.propertyType,
+            purpose: payload.purpose,
+            status: payload.status,
+            salePrice: Number(payload.salePrice || 0),
+            rentPrice: Number(payload.rentPrice || 0),
+            condominium: Number(payload.condominium || 0),
+            propertyTax: Number(payload.propertyTax || 0),
+            area: Number(payload.area || 0),
+            bedrooms: Number(payload.bedrooms || 0),
+            bathrooms: Number(payload.bathrooms || 0),
+            parkingSpaces: Number(payload.parkingSpaces || 0),
+            street: String(payload.street || "").trim(),
+            number: String(payload.number || "").trim(),
+            neighborhood: String(payload.neighborhood || "").trim(),
+            city: String(payload.city || "").trim(),
+            state: String(payload.state || "").trim().toUpperCase(),
+            description: String(payload.description || "").trim(),
+            brokerUid,
+            archived: false,
+            createdAt: current?.createdAt || new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+          if (!property.title || property.title.length > 120 || !property.city || !["house", "apartment", "land", "lot", "commercial", "rural", "other"].includes(property.propertyType) || !["sale", "rent", "both"].includes(property.purpose) || !["available", "reserved", "negotiating", "sold", "rented"].includes(property.status) || ![property.salePrice, property.rentPrice, property.condominium, property.propertyTax, property.area, property.bedrooms, property.bathrooms, property.parkingSpaces].every((value) => Number.isFinite(value) && value >= 0))
+            throw new Error("Confira os dados do imóvel antes de salvar.");
+          if (property.purpose === "sale" && property.status === "rented") throw new Error("Um imóvel somente para venda não pode estar marcado como alugado.");
+          if (property.purpose === "rent" && property.status === "sold") throw new Error("Um imóvel somente para locação não pode estar marcado como vendido.");
+          if (current) d.properties[d.properties.indexOf(current)] = property;
+          else d.properties.unshift(property);
+        }
+      }
       if (action === "entry") {
         need("finance.manage");
         d.entries.unshift({ ...payload, id: id() });
