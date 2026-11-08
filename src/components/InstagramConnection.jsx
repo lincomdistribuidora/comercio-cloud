@@ -96,9 +96,7 @@ export function InstagramConnection({ tenantId }) {
   return (
     <Card title="Conectar Instagram da loja">
       <p className="mb-4 text-sm">
-        Autorize sua conta profissional na Meta e escolha a conta desta loja.
-        Cada loja tem sua própria conexão. Sua senha é informada somente na
-        Meta.
+        Autorize uma conta profissional do Instagram (Business ou Creator), vinculada a uma Página do Facebook, e escolha a conta desta loja. Contas pessoais não são compatíveis com esta integração. Cada loja tem sua própria conexão; sua senha é informada somente na Meta.
         {isFirebase
           ? " Selecione o portfólio empresarial que possui a conta."
           : " No modo local, selecione a Página vinculada."}
