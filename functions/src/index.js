@@ -142,6 +142,7 @@ export const memberships = onCall(async (req) => {
             id: ref.id,
             name: tenant.data().name,
             plan: tenant.data().plan,
+            parentTenantId: tenant.data().parentTenantId || null,
             member: member.data(),
           }
         : null;
