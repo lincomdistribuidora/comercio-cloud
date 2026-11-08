@@ -209,6 +209,25 @@ export default function App() {
         ]
       : []),
   ];
+  const enabledModules = new Set(w.data?.enabledModules || [
+    "products", "sales", "stock", "customers", "suppliers", "team",
+    "finance", "reports", "website", "menus",
+  ]);
+  const pageModules = {
+    products: "products",
+    sales: "sales",
+    stock: "stock",
+    purchases: "stock",
+    reports: "reports",
+    website: "website",
+    menus: "menus",
+    customers: "customers",
+    suppliers: "suppliers",
+    team: "team",
+    finance: "finance",
+    vouchers: "finance",
+  };
+  const visiblePages = pages.filter(([key]) => !pageModules[key] || enabledModules.has(pageModules[key]));
   const props = {
     data: w.data,
     member,
@@ -255,7 +274,7 @@ export default function App() {
     businesses: Businesses,
     platform: Platform,
   };
-  const effectivePage = pages.some(([key]) => key === page) ? page : "overview";
+  const effectivePage = visiblePages.some(([key]) => key === page) ? page : "overview";
   const Page = components[effectivePage];
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
@@ -318,7 +337,7 @@ export default function App() {
             </p>
           </div>
           <nav className="space-y-1">
-            {pages.map(([key, Icon]) => (
+            {visiblePages.map(([key, Icon]) => (
               <button
                 key={key}
                 onClick={() => {
