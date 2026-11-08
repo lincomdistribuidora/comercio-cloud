@@ -1460,9 +1460,10 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             t.accountSlug = accountSlug;
           tenant.storeSlug = storeSlug;
         }
-        const { accountSlug, storeSlug, clearBackground, ...settingsPayload } =
+        const { accountSlug, storeSlug, clearBackground, modules, ...settingsPayload } =
           payload;
         if (clearBackground) settingsPayload.backgroundColor = "";
+        if (modules) settingsPayload.enabledModules = modules;
         d.settings = { ...d.settings, ...settingsPayload };
         s.memberships.find((x) => x.id === tenantId).name = d.settings.name;
       }
