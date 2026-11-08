@@ -42,7 +42,7 @@ setGlobalOptions({
 });
 const db = getFirestore();
 const ACTIVE_INDUSTRIES = new Set([
-  "distributor", "restaurant", "snack_bar", "market", "bakery", "butcher", "independent_seller",
+  "distributor", "restaurant", "snack_bar", "independent_seller",
 ]);
 const ACTIVE_MODULES = new Set([
   "products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus",
