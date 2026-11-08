@@ -20,6 +20,7 @@ import {
 } from "./workspace.js";
 import { validateStorefront } from "./domain/storefront.js";
 import { validateMenu } from "./domain/menus.js";
+import { canSellWithStock } from "./domain/stockPolicy.js";
 import { canCreateEmployeeVoucher, canRegisterEmployeeVoucherPayment } from "./domain/employeeVouchers.js";
 import {
   publicInstagramService,
@@ -262,6 +263,7 @@ async function handleCommand(req, meter) {
         currency: "BRL",
         locale: "pt-BR",
         salePolicy: "automatic",
+        allowNegativeStock: false,
         location: "",
         website: "",
         createdAt: FieldValue.serverTimestamp(),
@@ -419,8 +421,8 @@ async function handleCommand(req, meter) {
       if (!ps.exists) fail("Produto não encontrado.");
       const product = ps.data(),
         amount = quantity(p, product);
-      if (product.stock < amount)
-        fail("Estoque insuficiente.", "failed-precondition");
+      if (!canSellWithStock(product.stock, amount, settings.allowNegativeStock))
+        fail("Estoque insuficiente. O proprietário configurou o bloqueio de vendas sem saldo.", "failed-precondition");
       const payment = one(p.payment, ["cash", "credit"]);
       const customerId = p.customerId ? identifier(p.customerId) : "";
       if (payment === "credit" && !customerId)
@@ -482,8 +484,8 @@ async function handleCommand(req, meter) {
         fail("Venda já processada.", "failed-precondition");
       const pr = ref("products", sale.productId),
         ps = await meteredGet(tx, pr);
-      if (!ps.exists || ps.data().stock < sale.quantity)
-        fail("Estoque insuficiente.", "failed-precondition");
+      if (!ps.exists || !canSellWithStock(ps.data().stock, sale.quantity, settings.allowNegativeStock))
+        fail("Estoque insuficiente. O proprietário configurou o bloqueio de vendas sem saldo.", "failed-precondition");
       set(
         sr,
         { status: "completed", approvedBy: uid, approvedAt: stamp() },
@@ -647,6 +649,11 @@ async function handleCommand(req, meter) {
           "permission-denied",
         );
       const currency = one(p.currency, ["BRL", "USD", "EUR"]);
+      if (p.allowNegativeStock !== undefined && typeof p.allowNegativeStock !== "boolean")
+        fail("Configuração de estoque inválida.");
+      const allowNegativeStock = p.allowNegativeStock === undefined
+        ? settings.allowNegativeStock === true
+        : p.allowNegativeStock;
       if (currency !== settings.currency) {
         const q = await meteredGet(tx, tenant.collection("entries").limit(1));
         const products = await meteredGet(
@@ -687,6 +694,7 @@ async function handleCommand(req, meter) {
           location: text(p.location || "", 300, false),
           website: text(p.website || "", 300, false),
           salePolicy: one(p.salePolicy, ["automatic", "approval"]),
+          allowNegativeStock,
         },
         true,
       );
