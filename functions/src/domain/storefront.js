@@ -96,11 +96,11 @@ export function validateStorefront(input = {}) {
     };
   });
   const news = (input.news || []).map((item) => {
-    if (!text(item.title, 120) || !text(item.body, 3000))
-      throw Error("Cada notícia precisa de título e conteúdo.");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(item.date || "") || !Number.isFinite(Date.parse(item.date)))
+    if (item.enabled === true && (!text(item.title, 120) || !text(item.body, 3000)))
+      throw Error("Cada notícia publicada precisa de título e conteúdo.");
+    if ((item.date && (!/^\d{4}-\d{2}-\d{2}$/.test(item.date) || !Number.isFinite(Date.parse(item.date)))) || (item.enabled === true && !item.date))
       throw Error("Informe uma data válida para cada notícia.");
-    return { title: text(item.title, 120), body: text(item.body, 3000), date: item.date, image: publicUrl(item.image), enabled: item.enabled === true };
+    return { title: text(item.title, 120), body: text(item.body, 3000), date: item.date || "", image: publicUrl(item.image), enabled: item.enabled === true };
   });
   return {
     enabled: input.enabled === true,
