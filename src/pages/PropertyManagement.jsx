@@ -8,6 +8,7 @@ export function PropertyManagement({ data, member, run, busy, user }) {
   const isOwner = member.role === "owner";
   const [editing, setEditing] = useState(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [newsItems, setNewsItems] = useState(() => data.settings?.publicSite?.news || []);
   const visible = useMemo(() => rows
     .filter((item) => showArchived ? item.archived === true : item.archived !== true)
     .filter((item) => isOwner || item.brokerUid === user?.uid), [rows, showArchived, isOwner, user?.uid]);
@@ -30,6 +31,15 @@ export function PropertyManagement({ data, member, run, busy, user }) {
       published: values.published === "on",
     };
     if (await run("property", payload)) setEditing(null);
+  }
+
+  async function saveNews(event) {
+    event.preventDefault();
+    await run("propertyNews", { news: newsItems });
+  }
+
+  function updateNews(index, field, value) {
+    setNewsItems((items) => items.map((item, i) => i === index ? { ...item, [field]: value } : item));
   }
 
   function startEdit(item) {
@@ -88,6 +98,26 @@ export function PropertyManagement({ data, member, run, busy, user }) {
           <div className="flex flex-wrap items-end gap-3 sm:col-span-2 lg:col-span-3">
             <Button disabled={busy}>{busy ? "Salvando..." : editing ? "Salvar alterações" : "Cadastrar imóvel"}</Button>
             {editing && <Button type="button" secondary onClick={() => setEditing(null)}>Cancelar edição</Button>}
+          </div>
+        </form>
+      </Card>
+      <Card title="Notícias do site">
+        <p className="mb-4 text-sm text-slate-500">O proprietário e os corretores podem publicar notícias, comunicados e novidades diretamente no site da imobiliária.</p>
+        <form onSubmit={saveNews} className="space-y-4">
+          {newsItems.map((item, index) => (
+            <fieldset key={index} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2">
+              <legend className="px-2">Notícia {index + 1}</legend>
+              <Field label="Data"><input type="date" value={item.date || ""} onChange={(event) => updateNews(index, "date", event.target.value)} required /></Field>
+              <Field label="Título"><input value={item.title || ""} maxLength={120} onChange={(event) => updateNews(index, "title", event.target.value)} required /></Field>
+              <Field label="Imagem HTTPS (opcional)"><input type="url" value={item.image || ""} onChange={(event) => updateNews(index, "image", event.target.value)} placeholder="https://..." /></Field>
+              <Field label="Conteúdo"><textarea rows="4" value={item.body || ""} maxLength={3000} onChange={(event) => updateNews(index, "body", event.target.value)} required /></Field>
+              <label className="flex items-center gap-2 text-sm"><input className="w-auto" type="checkbox" checked={item.enabled === true} onChange={(event) => updateNews(index, "enabled", event.target.checked)} />Publicar no site</label>
+              <button type="button" className="text-left text-sm underline" onClick={() => setNewsItems((items) => items.filter((_, i) => i !== index))}>Remover notícia</button>
+            </fieldset>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" secondary disabled={newsItems.length >= 30} onClick={() => setNewsItems((items) => [...items, { title: "", body: "", date: new Date().toLocaleDateString("en-CA"), image: "", enabled: false }])}>Adicionar notícia</Button>
+            <Button disabled={busy}>{busy ? "Salvando..." : "Salvar notícias"}</Button>
           </div>
         </form>
       </Card>
