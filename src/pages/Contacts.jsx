@@ -138,7 +138,7 @@ export function Contacts({
         <Table
           headers={[
             t("name"),
-            t("email"),
+            ...(!isBrokerWorkspace ? [t("email")] : []),
             t("contacts.phone"),
             ...(type === "customer"
               ? (isBrokerWorkspace
