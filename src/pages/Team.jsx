@@ -1,5 +1,5 @@
 import { usePanelBack } from "../application/usePanelBack";
-import { filterPermissionsForIndustries } from "../domain/industryCatalog";
+import { filterPermissionsForModules } from "../domain/industryCatalog";
 import { LOGIN_METHODS } from "../domain/access.js";
 import { isFirebase } from "../infrastructure/firebase";
 import { useState } from "react";
@@ -37,14 +37,14 @@ export function Team({ data: d, member, run, busy }) {
     if (ok) {
       setEdit(null);
       setRole("seller");
-      setPermissions(filterPermissionsForIndustries(rolePermissions("seller"), d.settings?.sectors));
+      setPermissions(filterPermissionsForModules(rolePermissions("seller"), d.settings?.enabledModules));
     }
   }
   usePanelBack(
     () => {
       setEdit(null);
       setRole("seller");
-      setPermissions(filterPermissionsForIndustries(rolePermissions("seller"), d.settings?.sectors));
+      setPermissions(filterPermissionsForModules(rolePermissions("seller"), d.settings?.enabledModules));
     },
     !!edit,
     10,
@@ -135,7 +135,7 @@ export function Team({ data: d, member, run, busy }) {
                 value={role}
                 onChange={(e) => {
                   setRole(e.target.value);
-                  setPermissions(filterPermissionsForIndustries(rolePermissions(e.target.value), d.settings?.sectors));
+                  setPermissions(filterPermissionsForModules(rolePermissions(e.target.value), d.settings?.enabledModules));
                 }}
               >
                 <option value="seller">{t("roles.seller")}</option>
