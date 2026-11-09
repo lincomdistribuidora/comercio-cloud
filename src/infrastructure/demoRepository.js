@@ -1580,6 +1580,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             actorName: member.name || "Corretora",
             date: new Date().toISOString(),
           });
+          if (payload.channel === "whatsapp" && customer.stage === "new") customer.stage = "contacted";
         }
       }
       d.usage.commands++;
