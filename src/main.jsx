@@ -19,7 +19,13 @@ function currentRoute() {
 function Root() {
   const [route, setRoute] = useState(currentRoute);
   useEffect(() => {
-    const update = () => setRoute(currentRoute());
+    const update = () => {
+      const nextRoute = currentRoute();
+      setRoute(nextRoute);
+      if (nextRoute === "parceiros" || nextRoute.startsWith("parceiros/")) {
+        window.scrollTo({ top: 0, left: 0 });
+      }
+    };
     window.addEventListener("hashchange", update);
     window.addEventListener("popstate", update);
     return () => {
