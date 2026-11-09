@@ -501,9 +501,17 @@ async function handleCommand(req, meter) {
   let employeeUid;
   let employeeCreated = false;
   if (action === "employee") {
-    const access = await tenant.collection("members").doc(uid).get();
+    const [access, tenantSettings] = await Promise.all([
+      tenant.collection("members").doc(uid).get(),
+      tenant.get(),
+    ]);
     if (!allowed(access.data(), "employees.manage"))
       fail("Sem permissão.", "permission-denied");
+    const currentSettings = tenantSettings.data();
+    const compatible = currentSettings ? modulesForSectors(currentSettings.sectors || []) : [];
+    const activeModules = Array.isArray(currentSettings?.enabledModules) ? currentSettings.enabledModules : compatible;
+    if (!activeModules.includes("team") || !compatible.includes("team"))
+      fail("O módulo de equipe não está habilitado para esta empresa.", "failed-precondition");
     const email = text(p.email, 254).toLowerCase();
     try {
       employeeUid = (await getAuth().getUserByEmail(email)).uid;
@@ -555,7 +563,7 @@ async function handleCommand(req, meter) {
     const sectors = Array.isArray(settings.sectors) && settings.sectors.length
       ? settings.sectors
       : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : "independent_seller"];
-    const enabledModules = new Set((settings.enabledModules || []).filter((module) => modulesForSectors(sectors).includes(module)));
+    const compatibleModules = modulesForSectors(sectors);\n    const enabledModules = new Set((Array.isArray(settings.enabledModules) ? settings.enabledModules : compatibleModules).filter((module) => compatibleModules.includes(module)));
     const actionModules = {
       product: "products", productImage: "products",
       sale: "sales", approve: "sales",
