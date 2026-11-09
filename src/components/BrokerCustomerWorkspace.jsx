@@ -16,6 +16,7 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
   const [error, setError] = useState("");
   const interactions = [...(customer.interactions || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const firstWhatsAppLogged = interactions.some((item) => item.channel === "whatsapp");
+  const hasStartedRelationship = (customer.stage || "new") !== "new" || firstWhatsAppLogged;
   const firstMessageUrl = buildWhatsAppUrl(customer.phone, FIRST_CONTACT_TEMPLATE({ name: customer.name }));
 
   async function saveInteraction(event) {
@@ -75,13 +76,13 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
           {firstMessageUrl && (
             <div className="space-y-2">
               <Button type="button" onClick={() => window.open(
-                firstWhatsAppLogged ? buildWhatsAppUrl(customer.phone, "") : firstMessageUrl,
+                hasStartedRelationship ? buildWhatsAppUrl(customer.phone, "") : firstMessageUrl,
                 "_blank",
                 "noopener,noreferrer",
               )}>
-                {firstWhatsAppLogged ? t("brokerCustomers.openWhatsApp") : t("brokerCustomers.firstMessage")}
+                {hasStartedRelationship ? t("brokerCustomers.openWhatsApp") : t("brokerCustomers.firstMessage")}
               </Button>
-              {!firstWhatsAppLogged && <p className="max-w-xs text-xs text-slate-500">{t("brokerCustomers.whatsappHint")}</p>}
+              {!hasStartedRelationship && <p className="max-w-xs text-xs text-slate-500">{t("brokerCustomers.whatsappHint")}</p>}
             </div>
           )}
         </div>
