@@ -2,7 +2,7 @@ import { ref, uploadBytes, getBytes, getDownloadURL, deleteObject, listAll, getM
 import { firebase } from "./firebase";
 import { isFirebase } from "./firebase";
 const LIMIT = 5 * 1024 * 1024;
-const TYPES = ["image/png","image/jpeg","image/webp","application/pdf","text/plain"];
+const TYPES = ["image/png","image/jpeg","image/webp","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"];
 function path(tenantId, id, category, isPublic = false) {
   if (!tenantId || tenantId.includes("/") || !id || !/^[a-zA-Z0-9-]{1,128}$/.test(id) || !["logo","products","menus","files","customer-attachments"].includes(category)) throw Error("Identificador de mídia inválido.");
   return `tenants/${tenantId}/${isPublic ? "public" : "private"}/${category}/${id}`;
