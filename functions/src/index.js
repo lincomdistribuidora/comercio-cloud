@@ -43,7 +43,7 @@ setGlobalOptions({
   maxInstances: 10,
 });
 const db = getFirestore();
-const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent"]);
+const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company"]);
 const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management"]);
 const INDUSTRY_MODULES = {
   distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
@@ -53,13 +53,23 @@ const INDUSTRY_MODULES = {
   independent_seller: ["products", "sales", "customers", "finance", "website"],
   real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
   real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
+  construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
+};
+const OPTIONAL_INDUSTRY_MODULES = {
+  real_estate_agent: ["stock"],
 };
 function modulesForSectors(sectors) {
   return [...new Set(sectors.flatMap((sector) => INDUSTRY_MODULES[sector] || []))];
 }
+function compatibleModulesForSectors(sectors) {
+  return [...new Set([
+    ...modulesForSectors(sectors),
+    ...sectors.flatMap((sector) => OPTIONAL_INDUSTRY_MODULES[sector] || []),
+  ])];
+}
 function compatibleModules(value, sectors, fallback) {
   const selected = selectedCatalogValues(value, ACTIVE_MODULES, fallback);
-  const compatible = new Set(modulesForSectors(sectors));
+  const compatible = new Set(compatibleModulesForSectors(sectors));
   if (selected.some((module) => !compatible.has(module))) fail("Um módulo selecionado não é compatível com os segmentos desta empresa.");
   return selected;
 }
@@ -82,8 +92,9 @@ const MODULE_PERMISSIONS = {
   property_management: ["properties.manage"],
 };
 function permissionsForSectors(sectors, selectedModules) {
-  const compatible = modulesForSectors(sectors);
-  const enabled = new Set((Array.isArray(selectedModules) ? selectedModules : compatible).filter((module) => compatible.includes(module)));
+  const defaults = modulesForSectors(sectors);
+  const compatible = compatibleModulesForSectors(sectors);
+  const enabled = new Set((Array.isArray(selectedModules) ? selectedModules : defaults).filter((module) => compatible.includes(module)));
   return new Set([...enabled].flatMap((module) => MODULE_PERMISSIONS[module] || []));
 }
 /** Produz erros de domínio legíveis pelo SDK callable. */
@@ -764,13 +775,13 @@ async function handleCommand(req, meter) {
         permissions.some((permission) => !PERMISSIONS.includes(permission) || !allowedPermissions.has(permission))
       )
         fail("A permissão selecionada não pertence aos módulos habilitados para esta empresa.");
-      if (p.role === "broker" && (!settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) || !settings.enabledModules?.includes("property_management") || !permissions.includes("properties.manage")))
+      if (p.role === "broker" && (!settings.sectors?.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) || !settings.enabledModules?.includes("property_management") || !permissions.includes("properties.manage")))
         fail("O perfil de corretor exige o segmento imobiliário e o módulo de imóveis habilitado.");
       const employee = {
         uid: employeeUid,
         email: text(p.email, 254),
         name: text(p.name),
-        role: one(p.role, settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && settings.enabledModules?.includes("property_management") ? ["manager", "seller", "broker"] : ["manager", "seller"]),
+        role: one(p.role, settings.sectors?.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) && settings.enabledModules?.includes("property_management") ? ["manager", "seller", "broker"] : ["manager", "seller"]),
         permissions: [...new Set(permissions)],
         active: p.active === true,
         salary: integer(p.salary, 0, 1e11),
@@ -792,7 +803,7 @@ async function handleCommand(req, meter) {
       });
     } else if (action === "propertyNews") {
       need("properties.manage");
-      if (!Array.isArray(settings.sectors) || !settings.sectors.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) || !settings.enabledModules?.includes("property_management"))
+      if (!Array.isArray(settings.sectors) || !settings.sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) || !settings.enabledModules?.includes("property_management"))
         fail("O módulo imobiliário não está habilitado neste estabelecimento.", "failed-precondition");
       let site;
       try { site = validateStorefront({ ...(settings.publicSite || {}), news: Array.isArray(p.news) ? p.news : [] }); }
@@ -800,7 +811,7 @@ async function handleCommand(req, meter) {
       set(tenant, { publicSite: site }, true);
     } else if (action === "property") {
       need("properties.manage");
-      if (!Array.isArray(settings.sectors) || !settings.sectors.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) || !settings.enabledModules?.includes("property_management"))
+      if (!Array.isArray(settings.sectors) || !settings.sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) || !settings.enabledModules?.includes("property_management"))
         fail("O módulo imobiliário não está habilitado neste estabelecimento.", "failed-precondition");
       const propertyRef = ref("properties", p.id ? identifier(p.id) : undefined);
       const previous = await meteredGet(tx, propertyRef);
