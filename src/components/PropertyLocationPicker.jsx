@@ -54,7 +54,7 @@ async function geocodeAddress(address) {
   return rows[0] ? { latitude: Number(rows[0].lat), longitude: Number(rows[0].lon) } : null;
 }
 
-export function PropertyLocationPicker({ value = {}, onChange }) {
+export function PropertyLocationPicker({ value = {}, onChange, active = true }) {
   const mapElement = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
@@ -104,6 +104,10 @@ export function PropertyLocationPicker({ value = {}, onChange }) {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (active && mapRef.current) setTimeout(() => mapRef.current?.invalidateSize(), 100);
+  }, [active]);
 
   useEffect(() => {
     const latitude = Number(value.latitude), longitude = Number(value.longitude);
