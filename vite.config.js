@@ -4,6 +4,13 @@ import { localDevelopmentServer } from "./server/localDevelopmentServer.js";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
+    server: {
+      // Mantém o HMR no mesmo endereço IPv4 usado pelo servidor local.
+      host: "127.0.0.1",
+      port: 5173,
+      strictPort: true,
+      hmr: { host: "127.0.0.1" },
+    },
     plugins: [
       react(),
       localDevelopmentServer({
