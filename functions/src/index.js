@@ -82,7 +82,7 @@ function selectedCatalogValues(value, allowed, fallback = []) {
 }
 const PERMISSIONS = [
   "products.write", "sales.create", "sales.approve", "stock.adjust",
-  "employees.manage", "finance.manage", "data.import", "reports.view",
+  "employees.manage", "finance.manage", "files.manage", "data.import", "reports.view",
   "website.manage", "properties.manage", "customers.manage",
 ];
 const MODULE_PERMISSIONS = {
@@ -90,7 +90,7 @@ const MODULE_PERMISSIONS = {
   stock: ["stock.adjust"], team: ["employees.manage"], finance: ["finance.manage"],
   reports: ["reports.view"], website: ["website.manage"],
   property_management: ["properties.manage"],
-  customers: ["customers.manage"],
+  customers: ["customers.manage", "files.manage"],
 };
 function permissionsForSectors(sectors, selectedModules) {
   const defaults = modulesForSectors(sectors);
@@ -951,7 +951,7 @@ async function handleCommand(req, meter) {
         actorName: text(member.name || req.auth.token.name || "Corretora", 120),
         date: now,
       };
-      set(customerRef, { interactions: [...interactions, interaction], updatedAt: stamp() }, true);
+      set(customerRef, { interactions: [...interactions, interaction], ...(interaction.channel === "whatsapp" && customer.stage === "new" ? { stage: "contacted" } : {}), updatedAt: stamp() }, true);
     } else if (action === "entry") {
       need("finance.manage");
       const due = text(p.due, 10);
