@@ -1,7 +1,7 @@
 import { ref, uploadBytes, getBytes, getDownloadURL, deleteObject, listAll, getMetadata } from "firebase/storage";
 import { firebase } from "./firebase";
 import { isFirebase } from "./firebase";
-const LIMIT = 5 * 1024 * 1024;
+const LIMIT = 20 * 1024 * 1024;
 const TYPES = ["image/png","image/jpeg","image/webp","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
 function path(tenantId, id, category, isPublic = false) {
   if (!tenantId || tenantId.includes("/") || !id || !/^[a-zA-Z0-9-]{1,128}$/.test(id) || !["logo","products","menus","files","customer-attachments","property-attachments"].includes(category)) throw Error("Identificador de mídia inválido.");
@@ -9,7 +9,7 @@ function path(tenantId, id, category, isPublic = false) {
 }
 function validate(file, imagesOnly = false) {
   if (!file || !(imagesOnly ? TYPES.slice(0,3) : TYPES).includes(file.type)) throw Error("Tipo de arquivo não permitido.");
-  if (file.size < 1 || file.size > LIMIT) throw Error("O arquivo deve ter até 5 MB.");
+  if (file.size < 1 || file.size > LIMIT) throw Error("O arquivo deve ter até 20 MB.");
 }
 export const firebaseMediaStore = {
   async upload(tenantId, file, category, isPublic = false, imagesOnly = false) {
