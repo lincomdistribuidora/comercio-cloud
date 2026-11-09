@@ -83,13 +83,14 @@ function selectedCatalogValues(value, allowed, fallback = []) {
 const PERMISSIONS = [
   "products.write", "sales.create", "sales.approve", "stock.adjust",
   "employees.manage", "finance.manage", "data.import", "reports.view",
-  "website.manage", "properties.manage",
+  "website.manage", "properties.manage", "customers.manage",
 ];
 const MODULE_PERMISSIONS = {
   products: ["products.write"], sales: ["sales.create", "sales.approve"],
   stock: ["stock.adjust"], team: ["employees.manage"], finance: ["finance.manage"],
   reports: ["reports.view"], website: ["website.manage"],
   property_management: ["properties.manage"],
+  customers: ["customers.manage"],
 };
 function permissionsForSectors(sectors, selectedModules) {
   const defaults = modulesForSectors(sectors);
@@ -586,7 +587,7 @@ async function handleCommand(req, meter) {
       property: "property_management",
       employee: "team",
       employeeVoucher: "employee_vouchers", employeeVoucherPayment: "employee_vouchers",
-      customer: "customers", supplier: "suppliers",
+      customer: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
       entry: "finance", settle: "finance",
       websiteSettings: "website", companyLogo: "website",
     };
@@ -904,12 +905,53 @@ async function handleCommand(req, meter) {
       });
     } else if (action === "customer" || action === "supplier") {
       need("sales.create");
-      set(ref(action === "customer" ? "customers" : "suppliers"), {
+      const customer = action === "customer";
+      set(ref(customer ? "customers" : "suppliers"), {
         name: text(p.name),
         email: text(p.email || "", 254, false),
         phone: text(p.phone || "", 50, false),
+        ...(customer ? { brokerUid: uid, stage: "new", interactions: [] } : {}),
         createdAt: stamp(),
       });
+    } else if (action === "customerStage") {
+      need("customers.manage");
+      const customerRef = ref("customers", identifier(p.customerId));
+      const customerSnap = await meteredGet(tx, customerRef);
+      if (!customerSnap.exists) fail("Cliente não encontrado.", "not-found");
+      if (member.role === "broker" && customerSnap.get("brokerUid") !== uid)
+        fail("Este cliente não pertence à sua carteira.", "permission-denied");
+      const stage = one(p.stage, ["new", "contacted", "qualified", "visit_scheduled", "proposal", "converted", "inactive"]);
+      set(customerRef, { stage, updatedAt: stamp() }, true);
+    } else if (action === "customerInteraction") {
+      need("customers.manage");
+      const customerRef = ref("customers", identifier(p.customerId));
+      const customerSnap = await meteredGet(tx, customerRef);
+      if (!customerSnap.exists) fail("Cliente não encontrado.", "not-found");
+      const customer = customerSnap.data();
+      if (member.role === "broker" && customer.brokerUid !== uid)
+        fail("Este cliente não pertence à sua carteira.", "permission-denied");
+      const interactions = Array.isArray(customer.interactions) ? customer.interactions : [];
+      if (interactions.length >= 100) fail("Este histórico atingiu o limite de 100 registros.");
+      if (!Array.isArray(p.attachments) || p.attachments.length > 10)
+        fail("Anexos inválidos.");
+      const attachments = p.attachments.map((file) => ({
+        id: identifier(file.id),
+        name: text(file.name, 180),
+        size: integer(file.size, 1, 5 * 1024 * 1024),
+        type: one(file.type, ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain"]),
+      }));
+      const note = text(p.text || "", 3000, false);
+      if (!note && !attachments.length) fail("Escreva uma observação ou anexe um arquivo.");
+      const interaction = {
+        id: identifier(p.interactionId),
+        channel: one(p.channel, ["whatsapp", "phone", "in_person", "email", "note"]),
+        text: note,
+        attachments,
+        actorUid: uid,
+        actorName: text(member.name || req.auth.token.name || "Corretora", 120),
+        date: now,
+      };
+      set(customerRef, { interactions: [...interactions, interaction], updatedAt: stamp() }, true);
     } else if (action === "entry") {
       need("finance.manage");
       const due = text(p.due, 10);
