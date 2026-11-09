@@ -44,7 +44,25 @@ setGlobalOptions({
 });
 const db = getFirestore();
 const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent"]);
-const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "property_management"]);
+const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management"]);
+const INDUSTRY_MODULES = {
+  distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
+  restaurant: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
+  snack_bar: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
+  tobacco_shop: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "employee_vouchers"],
+  independent_seller: ["products", "sales", "customers", "finance", "website"],
+  real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
+  real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
+};
+function modulesForSectors(sectors) {
+  return [...new Set(sectors.flatMap((sector) => INDUSTRY_MODULES[sector] || []))];
+}
+function compatibleModules(value, sectors, fallback) {
+  const selected = selectedCatalogValues(value, ACTIVE_MODULES, fallback);
+  const compatible = new Set(modulesForSectors(sectors));
+  if (selected.some((module) => !compatible.has(module))) fail("Um módulo selecionado não é compatível com os segmentos desta empresa.");
+  return selected;
+}
 function selectedCatalogValues(value, allowed, fallback = []) {
   if (value === undefined) return fallback;
   if (!Array.isArray(value) || value.length > 20) fail("Seleção de segmentos ou módulos inválida.");
@@ -274,7 +292,7 @@ async function handleCommand(req, meter) {
     const name = text(p.name);
     const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, ["distributor"]);
     if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
-    const enabledModules = selectedCatalogValues(p.modules, ACTIVE_MODULES, ["products", "sales", "stock", "customers", "finance", "website"]);
+    const enabledModules = compatibleModules(p.modules, sectors, modulesForSectors(sectors));
     if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
     const suggestions = p.siteSuggestions && typeof p.siteSuggestions === "object" ? p.siteSuggestions : {};
     const publicSite = validateStorefront({
@@ -890,7 +908,7 @@ async function handleCommand(req, meter) {
       const currency = one(p.currency, ["BRL", "USD", "EUR"]);
       const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, settings.sectors || (settings.sector === "distributor" ? ["distributor"] : settings.sector === "snack" ? ["snack_bar"] : ["independent_seller"]));
       if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
-      const enabledModules = selectedCatalogValues(p.modules, ACTIVE_MODULES, settings.enabledModules || ["products", "sales", "stock", "customers", "finance", "website"]);
+      const enabledModules = compatibleModules(p.modules, sectors, modulesForSectors(sectors));
       if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
       if (p.allowNegativeStock !== undefined && typeof p.allowNegativeStock !== "boolean")
         fail("Configuração de estoque inválida.");
