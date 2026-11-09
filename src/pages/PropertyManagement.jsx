@@ -17,6 +17,26 @@ const ACQUISITION_STAGES = [
 ];
 const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
 
+function PropertyCover({ tenantId, property }) {
+  const [src, setSrc] = useState("");
+  const image = (property.attachments || []).find((file) => file.type?.startsWith("image/"));
+  useEffect(() => {
+    let active = true;
+    let url = "";
+    setSrc("");
+    if (image?.id) propertyAttachmentStore.url(tenantId, image.id).then((value) => {
+      url = value;
+      if (active) setSrc(value);
+      else if (value.startsWith("blob:")) URL.revokeObjectURL(value);
+    }).catch(() => {});
+    return () => {
+      active = false;
+      if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+    };
+  }, [tenantId, image?.id]);
+  return src ? <img src={src} alt={image?.name || "Foto do imóvel"} className="mb-4 h-44 w-full rounded-xl object-cover" /> : null;
+}
+
 /** Jornada guiada de captação, avaliação, documentação e gestão da carteira imobiliária. */
 export function PropertyManagement({ data, member, run, busy, user, tenantId }) {
   const rows = data.properties || [];
@@ -300,6 +320,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visible.map((item) => (
             <Card key={item.id}>
+              <PropertyCover tenantId={tenantId} property={item} />
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{item.code || "CAPTAÇÃO"}</p><h3 className="mt-1 line-clamp-2 font-semibold">{item.title || "Imóvel sem título"}</h3><p className="mt-1 text-sm text-slate-500">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ") || "Localização não informada"}</p>
                   {item.isDraft && <span className="mt-2 inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-200">Rascunho · continuar depois</span>}</div>
