@@ -166,14 +166,15 @@ export function publicStoreProjection(
   };
 }
 export function storefrontRoute(location) {
-  const pathname = location.pathname?.replace(/^\/|\/$/g, "");
-  const hash = location.hash?.replace(/^#\/?/, "");
-  const pattern = /^[a-z0-9-]+\/[a-z0-9-]+\/home$/;
-  return pattern.test(pathname || "")
-    ? "/" + pathname
-    : pattern.test(hash || "")
-      ? "/" + hash
-      : null;
+  const pathname = location.pathname?.replace(/^\\/|\\/$/g, "");
+  const hash = location.hash?.replace(/^#\\/?/, "").split("?")[0];
+  const pattern = /^[a-z0-9-]+\\/[a-z0-9-]+\\/home$/;
+
+  // A vitrine permanece ativa quando o hash aponta para uma seção interna.
+  if (pattern.test(pathname || "")) return "/" + pathname;
+
+  // Compatibilidade com links antigos que carregam a rota da loja no hash.
+  return pattern.test(hash || "") ? "/" + hash : null;
 }
 
 const PROPERTY_STATUS_LABELS = {
