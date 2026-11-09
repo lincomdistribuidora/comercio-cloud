@@ -10,7 +10,8 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
   function toggleModule(id, checked) {
     onModulesChange(checked ? [...modules, id] : modules.filter((item) => item !== id));
   }
-  const suggestions = websiteSuggestions(businessName, industries);\n  const availableModules = modulesAvailableForIndustries(industries);
+  const suggestions = websiteSuggestions(businessName, industries);
+  const availableModules = modulesAvailableForIndustries(industries);
   return (
     <div className="space-y-5">
       <section className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
