@@ -15,6 +15,8 @@ test("gera link público do WhatsApp com mensagem de apresentação codificada",
   assert.match(url, /^https:\/\/wa\.me\/5527999991234\?text=/);
   assert.ok(decodeURIComponent(url.split("?text=")[1]).includes("Vanessa Laudisse"));
   assert.ok(decodeURIComponent(url.split("?text=")[1]).includes("Maria"));
+  assert.ok(!decodeURIComponent(url.split("?text=")[1]).includes("�"));
+  assert.ok(!decodeURIComponent(url.split("?text=")[1]).includes("😊"));
 });
 
 test("não gera link quando o cliente não tem telefone válido", () => {
