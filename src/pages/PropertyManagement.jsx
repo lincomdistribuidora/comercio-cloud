@@ -54,6 +54,15 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     .filter((item) => stageFilter === "all" || (item.acquisitionStage || "new") === stageFilter),
   [rows, showArchived, isOwner, user?.uid, search, purposeFilter, stageFilter]);
 
+  function updateGeo(next) {
+    setGeo(next);
+    const formElement = document.querySelector("[data-property-form]");
+    ["street", "number", "neighborhood", "city", "state"].forEach((name) => {
+      const field = formElement?.elements.namedItem(name);
+      if (field && next[name] !== undefined) field.value = next[name];
+    });
+  }
+
   async function submit(event) {
     event.preventDefault();
     const values = form(event);
@@ -211,7 +220,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
           <div className="mb-6 grid grid-cols-2 gap-2 md:grid-cols-4">
             {STEPS.map((label, index) => <button key={label} type="button" onClick={() => setStep(index)} className={"rounded-xl border p-3 text-left text-sm transition " + (step === index ? "border-brand bg-emerald-50 font-semibold text-brand dark:bg-emerald-950" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800")}><span className="mb-1 block text-xs text-slate-400">Etapa {index + 1}</span>{label}</button>)}
           </div>
-          <form key={editing?.id || (creating ? "new-property" : "closed")} onSubmit={submit} className="space-y-5">
+          <form data-property-form="true" key={editing?.id || (creating ? "new-property" : "closed")} onSubmit={submit} className="space-y-5">
             <section className={step === 0 ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "hidden"}>
               <Field label="Nome do proprietário"><input name="ownerName" defaultValue={editing?.ownerName || ""} maxLength={120} placeholder="Nome completo" /></Field>
               <Field label="Telefone do proprietário"><input name="ownerPhone" defaultValue={editing?.ownerPhone || ""} maxLength={50} placeholder="DDD + telefone" /></Field>
@@ -243,7 +252,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               <Field label="Bairro"><input name="neighborhood" defaultValue={editing?.neighborhood || ""} maxLength={80} /></Field>
               <Field label="Cidade"><input name="city" defaultValue={editing?.city || ""} maxLength={80} /></Field>
               <Field label="UF"><input name="state" defaultValue={editing?.state || ""} maxLength={2} /></Field>
-              <PropertyLocationPicker value={geo} onChange={setGeo} />
+              <PropertyLocationPicker value={geo} onChange={updateGeo} />
               <div className="sm:col-span-2 lg:col-span-3"><Field label="Descrição e características"><textarea name="description" rows="4" defaultValue={editing?.description || ""} maxLength={3000} placeholder="Diferenciais, conservação, infraestrutura e localização." /></Field></div>
             </section>
             <section className={step === 3 ? "space-y-4" : "hidden"}>
