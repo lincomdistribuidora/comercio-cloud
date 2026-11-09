@@ -117,7 +117,7 @@ export function PropertyManagement({ data, member, run, busy, user }) {
   }
 
   function tabButton(key, label, count, Icon) {
-    const selected = view === key || (key === "list" && view === "archived");
+    const selected = view === key;
     return (
       <button
         type="button"
