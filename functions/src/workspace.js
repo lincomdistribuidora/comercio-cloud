@@ -159,7 +159,7 @@ export async function workspaceSnapshot(db, req, meter) {
   // vendas e movimentações financeiras do cliente são carregadas com histórico ampliado.
   if (result.customerLedger) {
     const present = new Set(result.customerLedger.map((r) => r.id));
-    for (const customer of result.customers) {
+    for (const customer of result.customers || []) {
       if (!customer.legacyOpeningLedgerId || present.has(customer.legacyOpeningLedgerId)) continue;
       const ledger = await tenant.collection("customerLedger").doc(customer.legacyOpeningLedgerId).get();
       meter.firestoreReads++;
