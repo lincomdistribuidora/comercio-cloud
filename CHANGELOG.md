@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.3
+
+- Corrige a navegação da vitrine pública para manter a página da corretora ativa ao acessar as seções Imóveis, Notícias e Contato e localização pelos links internos.
+- Mantém a compatibilidade com endereços antigos que utilizam a rota da vitrine no hash e adiciona testes automatizados para os cenários de navegação.
+
 ## 0.10.2
 
 - Consolida o módulo financeiro (despesas, atalhos de custos, fornecedores, classificação e histórico) com a gestão imobiliária e a vitrine pública.
