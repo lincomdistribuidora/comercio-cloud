@@ -176,11 +176,12 @@ export function Contacts({
                       <Cell>
                         <div className="flex flex-wrap gap-2">
                           <Button secondary onClick={() => setSelected(c.id)}>Acompanhar</Button>
-                          {buildWhatsAppUrl(c.phone, FIRST_CONTACT_TEMPLATE({ name: c.name })) && !c.interactions?.some((item) => item.channel === "whatsapp") && (
+                          {buildWhatsAppUrl(c.phone, FIRST_CONTACT_TEMPLATE({ name: c.name })) && (
                             <Button onClick={() => {
-                              const url = buildWhatsAppUrl(c.phone, FIRST_CONTACT_TEMPLATE({ name: c.name }));
+                              const hasWhatsApp = c.interactions?.some((item) => item.channel === "whatsapp");
+                              const url = buildWhatsAppUrl(c.phone, hasWhatsApp ? "" : FIRST_CONTACT_TEMPLATE({ name: c.name }));
                               if (url) window.open(url, "_blank", "noopener,noreferrer");
-                            }}>{t("brokerCustomers.firstMessage")}</Button>
+                            }}>{c.interactions?.some((item) => item.channel === "whatsapp") ? t("brokerCustomers.openWhatsApp") : t("brokerCustomers.firstMessage")}</Button>
                           )}
                           <ManageItem item={c} collection="customers" member={member} run={run} busy={busy} />
                         </div>
