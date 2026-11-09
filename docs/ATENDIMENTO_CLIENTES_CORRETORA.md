@@ -4,7 +4,7 @@ O segmento Imobiliária/Corretor(a) oferece uma área de acompanhamento individu
 
 ## Primeiro contato pelo WhatsApp
 
-O botão **Enviar primeira mensagem** aparece quando há um telefone válido no cadastro e ainda não existe uma interação de WhatsApp registrada para aquele cliente. Ele abre o link público `https://wa.me/` com o número normalizado e uma apresentação preenchida para Vanessa Laudisse.
+O botão **Enviar primeira mensagem** aparece quando há um telefone válido e ainda não existe uma interação de WhatsApp registrada. Depois do primeiro registro, o botão passa a abrir a conversa existente. Ele abre o link público `https://wa.me/` com o número normalizado e uma apresentação preenchida para Vanessa Laudisse.
 
 O WhatsApp exige que a corretora revise e envie a mensagem. A integração pública de link não permite enviar mensagens automaticamente nem ler o histórico da conversa.
 
