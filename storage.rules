@@ -61,12 +61,14 @@ service firebase.storage {
     match /tenants/{tid}/private/{category}/{id} {
       allow read: if activeMember(tid) && (
         category == "products" ||
-        (category == "files" && permitted(tid, "files.manage"))
+        (category == "files" && permitted(tid, "files.manage")) ||
+        (category == "customer-attachments" && permitted(tid, "customers.manage"))
       );
 
       allow create, update: if category == "products"
         ? (permitted(tid, "products.write") && image())
-        : (category == "files" && permitted(tid, "files.manage") &&
+        : ((category == "files" && permitted(tid, "files.manage") ||
+            category == "customer-attachments" && permitted(tid, "customers.manage")) &&
           request.resource.size > 0 &&
           request.resource.size <= 5 * 1024 * 1024 &&
           request.resource.contentType in [
@@ -79,7 +81,8 @@ service firebase.storage {
 
       allow delete: if
         (category == "products" && permitted(tid, "products.write")) ||
-        (category == "files" && permitted(tid, "files.manage"));
+        (category == "files" && permitted(tid, "files.manage")) ||
+        (category == "customer-attachments" && permitted(tid, "customers.manage"));
     }
 
     match /{path=**} {
