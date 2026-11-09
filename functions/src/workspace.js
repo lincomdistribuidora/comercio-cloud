@@ -55,7 +55,7 @@ export async function workspaceSnapshot(db, req, meter) {
   };
   const sectors = Array.isArray(settings.sectors) && settings.sectors.length
     ? settings.sectors
-    : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : "independent_seller"];
+    : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : settings.sector ? "independent_seller" : "distributor"];
   const compatible = new Set([...new Set(sectors.flatMap((sector) => industryModules[sector] || []))]);
   const modules = (Array.isArray(settings.enabledModules) ? settings.enabledModules : [...compatible])
     .filter((module) => compatible.has(module));
