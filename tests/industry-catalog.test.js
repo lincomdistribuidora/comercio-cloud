@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { INDUSTRIES, MODULES, normalizeIndustries, normalizeModules, modulesForIndustries, normalizeModulesForIndustries, filterPermissionsForIndustries, websiteSuggestions } from "../src/domain/industryCatalog.js";
+import { INDUSTRIES, MODULES, normalizeIndustries, normalizeModules, modulesForIndustries, normalizeModulesForIndustries, filterPermissionsForIndustries, filterPermissionsForModules, websiteSuggestions } from "../src/domain/industryCatalog.js";
 
 test("catálogo lista os segmentos acordados", () => {
   for (const id of ["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent"])
@@ -54,4 +54,11 @@ test("permissões de equipe respeitam os módulos do segmento", () => {
 test("vales continuam habilitados por compatibilidade nos segmentos comerciais antigos", () => {
   assert.ok(normalizeModulesForIndustries(["products", "team"], ["distributor"]).includes("employee_vouchers"));
   assert.equal(normalizeModulesForIndustries(["products", "team"], ["real_estate"]).includes("employee_vouchers"), false);
+});
+
+test("permissões de funcionários respeitam módulos efetivamente selecionados", () => {
+  assert.deepEqual(
+    filterPermissionsForModules(["properties.manage", "finance.manage", "employees.manage"], ["property_management"]),
+    ["properties.manage"],
+  );
 });
