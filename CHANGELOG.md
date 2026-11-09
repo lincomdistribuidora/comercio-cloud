@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- Adiciona acompanhamento de clientes para os segmentos Imobiliária e Corretor(a), com etapas da carteira, histórico manual de conversas e anexos privados.
+- Inclui mensagem inicial de apresentação para Vanessa Laudisse, aberta no WhatsApp por link público com o número e o texto preenchidos; o envio permanece sob confirmação da corretora.
+- Restringe a carteira dos usuários com perfil Corretor aos clientes atribuídos a eles e adiciona permissões específicas para acompanhamento e anexos.
+
 ## 0.5.3
 
 - Reorganiza Empresas e filiais: a lista de empresas gerenciadas aparece primeiro e o cadastro é aberto sob demanda por um botão.
