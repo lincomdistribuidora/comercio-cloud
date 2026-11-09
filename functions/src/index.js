@@ -82,7 +82,7 @@ function selectedCatalogValues(value, allowed, fallback = []) {
 }
 const PERMISSIONS = [
   "products.write", "sales.create", "sales.approve", "stock.adjust",
-  "employees.manage", "finance.manage", "files.manage", "data.import", "reports.view",
+  "employees.manage", "finance.manage", "data.import", "reports.view",
   "website.manage", "properties.manage", "customers.manage",
 ];
 const MODULE_PERMISSIONS = {
