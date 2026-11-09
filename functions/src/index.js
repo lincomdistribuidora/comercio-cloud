@@ -829,6 +829,7 @@ async function handleCommand(req, meter) {
           city: text(p.city, 80),
           state: text(p.state || "", 2, false).toUpperCase(),
           description: text(p.description || "", 3000, false),
+          published: p.published === true,
           brokerUid,
           archived: false,
           createdAt: previous.get("createdAt") || stamp(),
