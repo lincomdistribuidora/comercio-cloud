@@ -588,7 +588,7 @@ async function handleCommand(req, meter) {
       employee: "team",
       employeeVoucher: "employee_vouchers", employeeVoucherPayment: "employee_vouchers",
       customer: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
-      entry: "finance", settle: "finance",
+      entry: "finance", financeSupplier: "finance", settle: "finance",
       websiteSettings: "website", companyLogo: "website",
     };
     const requiredModule = actionModules[action];
@@ -993,11 +993,24 @@ async function handleCommand(req, meter) {
         date: now,
       };
       set(customerRef, { interactions: [...interactions, interaction], ...(interaction.channel === "whatsapp" && customer.stage === "new" ? { stage: "contacted" } : {}), updatedAt: stamp() }, true);
+    } else if (action === "financeSupplier") {
+      need("finance.manage");
+      const name = text(p.name, 120);
+      const phone = text(p.phone || "", 50, false);
+      const email = text(p.email || "", 254, false);
+      set(ref("suppliers"), { name, email, phone, createdAt: stamp() });
     } else if (action === "entry") {
       need("finance.manage");
       const due = text(p.due, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || isNaN(Date.parse(due)))
         fail("Data inválida.");
+      const supplierId = p.supplierId ? identifier(p.supplierId) : "";
+      let supplierName = "";
+      if (supplierId) {
+        const supplierSnap = await meteredGet(tx, ref("suppliers", supplierId));
+        if (!supplierSnap.exists) fail("Fornecedor não encontrado.", "not-found");
+        supplierName = text(supplierSnap.get("name"), 120);
+      }
       set(ref("entries"), {
         description: text(p.description, 200),
         amount: integer(p.amount, 1, 1e11),
@@ -1005,6 +1018,7 @@ async function handleCommand(req, meter) {
         kind: one(p.kind, ["income", "expense"]),
         category: one(p.category, ["fixed", "variable"]),
         status: one(p.status, ["paid", "planned"]),
+        ...(supplierId ? { supplierId, supplierName } : {}),
         createdAt: stamp(),
       });
     } else if (action === "settle") {

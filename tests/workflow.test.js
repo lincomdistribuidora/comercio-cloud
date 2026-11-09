@@ -141,3 +141,34 @@ test("contas antigas sem lista de identidades preservam cadastro e histórico", 
     before.sales.length,
   );
 });
+
+
+test("financeiro cadastra fornecedor e vincula ao lançamento de despesa", async () => {
+  await repo.switchDemoUser("demo-owner");
+  const tid = "demo-store";
+  await repo.command(tid, "financeSupplier", { name: "Companhia de Energia Teste", phone: "27999990000" });
+  const supplier = (await repo.read(tid)).suppliers.find((item) => item.name === "Companhia de Energia Teste");
+  assert.ok(supplier?.id);
+  await repo.command(tid, "entry", {
+    description: "Conta de energia elétrica",
+    amount: 18590,
+    due: "2026-11-20",
+    kind: "expense",
+    category: "variable",
+    status: "planned",
+    supplierId: supplier.id,
+  });
+  const entry = (await repo.read(tid)).entries[0];
+  assert.equal(entry.supplierId, supplier.id);
+  assert.equal(entry.supplierName, supplier.name);
+  assert.equal(entry.category, "variable");
+  await assert.rejects(() => repo.command(tid, "entry", {
+    description: "Fornecedor inválido",
+    amount: 1000,
+    due: "2026-11-21",
+    kind: "expense",
+    category: "fixed",
+    status: "planned",
+    supplierId: "fornecedor-inexistente",
+  }), /Fornecedor não encontrado/);
+});
