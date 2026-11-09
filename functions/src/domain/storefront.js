@@ -148,7 +148,7 @@ export function publicStoreProjection(
     },
     logoId: settings.logoId || "",
     menus: isRealEstate ? [] : publicMenus(data),
-    properties: isRealEstate ? (data.properties || []).filter((item) => item.published === true && item.archived !== true && item.status === "available").slice(0, 100).map((item) => ({ id: item.id, title: text(item.title, 120), propertyType: item.propertyType, purpose: item.purpose, salePrice: Number(item.salePrice) || 0, rentPrice: Number(item.rentPrice) || 0, condominium: Number(item.condominium) || 0, propertyTax: Number(item.propertyTax) || 0, area: Number(item.area) || 0, bedrooms: Number(item.bedrooms) || 0, bathrooms: Number(item.bathrooms) || 0, parkingSpaces: Number(item.parkingSpaces) || 0, neighborhood: text(item.neighborhood, 80), city: text(item.city, 80), state: text(item.state, 2), description: text(item.description, 3000) })) : [],
+    properties: isRealEstate ? (data.properties || []).filter((item) => item.published === true && item.archived !== true && item.status === "available").slice(0, 100).map((item) => ({ id: item.id, title: text(item.title, 120), status: item.status, propertyType: item.propertyType, purpose: item.purpose, salePrice: Number(item.salePrice) || 0, rentPrice: Number(item.rentPrice) || 0, condominium: Number(item.condominium) || 0, propertyTax: Number(item.propertyTax) || 0, area: Number(item.area) || 0, bedrooms: Number(item.bedrooms) || 0, bathrooms: Number(item.bathrooms) || 0, parkingSpaces: Number(item.parkingSpaces) || 0, neighborhood: text(item.neighborhood, 80), city: text(item.city, 80), state: text(item.state, 2), description: text(item.description, 3000) })) : [],
     industry: isRealEstate ? "real_estate" : "commerce",
     currency: settings.currency || "BRL",
     site: {
@@ -175,6 +175,61 @@ export function storefrontRoute(location) {
       ? "/" + hash
       : null;
 }
+
+const PROPERTY_STATUS_LABELS = {
+  available: "Disponível",
+  reserved: "Reservado",
+  negotiating: "Em negociação",
+  sold: "Vendido",
+  rented: "Alugado",
+};
+const PROPERTY_TYPE_LABELS = {
+  apartment: "Apartamento",
+  house: "Casa",
+  land: "Terreno",
+  lot: "Lote",
+  commercial: "Imóvel comercial",
+  rural: "Imóvel rural",
+  other: "Imóvel",
+};
+const PROPERTY_PURPOSE_LABELS = {
+  sale: "Venda",
+  rent: "Locação",
+  both: "Venda e locação",
+};
+const publicMoney = (value) =>
+  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((Number(value) || 0) / 100);
+
+/** Monta a mensagem de interesse usando somente informações públicas do anúncio. */
+export function propertyInterestMessage(property = {}) {
+  const lines = [
+    "Olá! Tenho interesse neste imóvel anunciado no site.",
+    "",
+    `Imóvel: ${text(property.title, 120) || "Imóvel anunciado"}`,
+    `Tipo: ${PROPERTY_TYPE_LABELS[property.propertyType] || "Imóvel"}`,
+    `Finalidade: ${PROPERTY_PURPOSE_LABELS[property.purpose] || "Não informada"}`,
+    `Situação comercial: ${PROPERTY_STATUS_LABELS[property.status] || "Não informada"}`,
+  ];
+  const location = [property.neighborhood, property.city, property.state].filter(Boolean).join(" · ");
+  if (location) lines.push(`Localização: ${location}`);
+  const prices = [];
+  if ((property.purpose === "sale" || property.purpose === "both") && Number(property.salePrice) > 0)
+    prices.push(`Venda: ${publicMoney(property.salePrice)}`);
+  if ((property.purpose === "rent" || property.purpose === "both") && Number(property.rentPrice) > 0)
+    prices.push(`Aluguel: ${publicMoney(property.rentPrice)}/mês`);
+  if (prices.length) lines.push(...prices);
+  if (Number(property.condominium) > 0) lines.push(`Condomínio: ${publicMoney(property.condominium)}/mês`);
+  if (Number(property.propertyTax) > 0) lines.push(`IPTU: ${publicMoney(property.propertyTax)}`);
+  const features = [];
+  if (Number(property.area) > 0) features.push(`${property.area} m²`);
+  if (Number(property.bedrooms) > 0) features.push(`${property.bedrooms} quarto(s)`);
+  if (Number(property.bathrooms) > 0) features.push(`${property.bathrooms} banheiro(s)`);
+  if (Number(property.parkingSpaces) > 0) features.push(`${property.parkingSpaces} vaga(s)`);
+  if (features.length) lines.push(`Características: ${features.join(", ")}`);
+  lines.push("", "Gostaria de receber mais informações e agendar uma visita.");
+  return lines.join("\n");
+}
+
 export function storefrontLinks(site) {
   return {
     phone: site.phone ? "tel:+" + site.phone : "",

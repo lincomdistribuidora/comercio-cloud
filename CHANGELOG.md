@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.3
+
+- Personaliza a mensagem do botão “Tenho interesse” no catálogo público de imóveis com identificação, situação comercial, finalidade, localização, valores e características disponíveis no anúncio.
+- Mantém o contato geral pelo WhatsApp com a mensagem institucional e adiciona testes para conferir os dados incluídos e a ausência de informações não cadastradas.
+
 ## 0.9.2
 
 - Corrige a finalização do wizard de captação: preço de venda/aluguel deixa de ser obrigatório para registrar o imóvel, permitindo salvar antes da avaliação comercial.
