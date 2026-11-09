@@ -6,6 +6,7 @@ export const INDUSTRIES = Object.freeze([
   { id: "independent_seller", label: "Vendedor independente", active: true },
   { id: "real_estate", label: "Imobiliária", active: true },
   { id: "real_estate_agent", label: "Corretor(a)", active: true },
+  { id: "construction_company", label: "Construtora", active: true },
   { id: "market", label: "Mercado", active: false },
   { id: "bakery", label: "Padaria", active: false },
   { id: "butcher", label: "Açougue", active: false },
@@ -51,6 +52,12 @@ const PRESETS = Object.freeze({
   independent_seller: ["products", "sales", "customers", "finance", "website"],
   real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
   real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
+  construction_company: [...COMMERCE, "property_management"],
+});
+
+// Corretoras podem ativar estoque manualmente, mas ele não é habilitado por padrão.
+const OPTIONAL_MODULES_BY_INDUSTRY = Object.freeze({
+  real_estate_agent: ["stock"],
 });
 
 const INDUSTRY_PERMISSIONS = Object.freeze({
@@ -75,7 +82,11 @@ export function modulesForIndustries(industries) {
 }
 
 export function modulesAvailableForIndustries(industries) {
-  const allowed = new Set(modulesForIndustries(industries));
+  const selectedIndustries = normalizeIndustries(industries);
+  const allowed = new Set([
+    ...modulesForIndustries(selectedIndustries),
+    ...selectedIndustries.flatMap((id) => OPTIONAL_MODULES_BY_INDUSTRY[id] || []),
+  ]);
   return MODULES.filter((item) => item.active && allowed.has(item.id));
 }
 
@@ -85,8 +96,12 @@ export function normalizeModules(values) {
 }
 
 export function normalizeModulesForIndustries(values, industries) {
-  const compatible = new Set(modulesForIndustries(industries));
-  const selected = Array.isArray(values) ? [...values] : [...compatible];
+  const selectedIndustries = normalizeIndustries(industries);
+  const compatible = new Set([
+    ...modulesForIndustries(selectedIndustries),
+    ...selectedIndustries.flatMap((id) => OPTIONAL_MODULES_BY_INDUSTRY[id] || []),
+  ]);
+  const selected = Array.isArray(values) ? [...values] : modulesForIndustries(selectedIndustries);
   // Compatibilidade: empresas comerciais antigas já usavam vales sem módulo explícito.
   if (Array.isArray(values) && compatible.has("employee_vouchers") && values.includes("team")) selected.push("employee_vouchers");
   return [...new Set(selected.filter((id) => compatible.has(id)))];
