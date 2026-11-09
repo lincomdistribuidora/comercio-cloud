@@ -1,4 +1,5 @@
 import { usePanelBack } from "../application/usePanelBack";
+import { filterPermissionsForModules } from "../domain/industryCatalog";
 import { LOGIN_METHODS } from "../domain/access.js";
 import { isFirebase } from "../infrastructure/firebase";
 import { useState } from "react";
@@ -15,7 +16,14 @@ import { money, form, Badge, Packaging } from "./shared";
 /** Funcionário com salário administrativo e capacidades independentes do perfil inicial. */
 export function Team({ data: d, member, run, busy }) {
   const { t } = useTranslation();
-  const realEstateEnabled = (d.settings?.sectors || []).some((sector) => ["real_estate", "real_estate_agent"].includes(sector));
+  const realEstateEnabled = (d.settings?.sectors || []).some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && (d.settings?.enabledModules || []).includes("property_management");
+  const enabledModules = d.settings?.enabledModules || [];
+  const vouchersEnabled = enabledModules.includes("employee_vouchers");
+  const availablePermissions = PERMISSIONS.filter(
+    (permission) =>
+      ["files.manage", "data.import"].includes(permission) ||
+      filterPermissionsForModules([permission], enabledModules).length > 0,
+  );
   const [edit, setEdit] = useState(null),
     [role, setRole] = useState("seller"),
     [permissions, setPermissions] = useState(rolePermissions("seller"));
@@ -36,14 +44,14 @@ export function Team({ data: d, member, run, busy }) {
     if (ok) {
       setEdit(null);
       setRole("seller");
-      setPermissions(rolePermissions("seller"));
+      setPermissions(filterPermissionsForModules(rolePermissions("seller"), d.settings?.enabledModules));
     }
   }
   usePanelBack(
     () => {
       setEdit(null);
       setRole("seller");
-      setPermissions(rolePermissions("seller"));
+      setPermissions(filterPermissionsForModules(rolePermissions("seller"), d.settings?.enabledModules));
     },
     !!edit,
     10,
@@ -114,37 +122,27 @@ export function Team({ data: d, member, run, busy }) {
               defaultValue={edit ? edit.salary / 100 : 0}
               required
             />
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                className="w-auto"
-                name="voucherEnabled"
-                type="checkbox"
-                defaultChecked={edit?.voucherEnabled === true}
-              />
-              {t("employeeVouchers.enable")}
-            </label>
-            <Field
-              label={t("employeeVouchers.limit")}
-              name="voucherLimit"
-              type="number"
-              min="0"
-              step="0.01"
-              defaultValue={edit ? (edit.voucherLimit || 0) / 100 : 0}
-            />
-            <Field label={t("employeeVouchers.frequency")}>
-              <select name="settlementFrequency" defaultValue={edit?.settlementFrequency || "monthly"}>
-                <option value="daily">{t("employeeVouchers.frequencies.daily")}</option>
-                <option value="weekly">{t("employeeVouchers.frequencies.weekly")}</option>
-                <option value="biweekly">{t("employeeVouchers.frequencies.biweekly")}</option>
-                <option value="monthly">{t("employeeVouchers.frequencies.monthly")}</option>
-              </select>
-            </Field>
+            {vouchersEnabled && <>
+              <label className="flex items-center gap-2 text-sm">
+                <input className="w-auto" name="voucherEnabled" type="checkbox" defaultChecked={edit?.voucherEnabled === true} />
+                {t("employeeVouchers.enable")}
+              </label>
+              <Field label={t("employeeVouchers.limit")} name="voucherLimit" type="number" min="0" step="0.01" defaultValue={edit ? (edit.voucherLimit || 0) / 100 : 0} />
+              <Field label={t("employeeVouchers.frequency")}>
+                <select name="settlementFrequency" defaultValue={edit?.settlementFrequency || "monthly"}>
+                  <option value="daily">{t("employeeVouchers.frequencies.daily")}</option>
+                  <option value="weekly">{t("employeeVouchers.frequencies.weekly")}</option>
+                  <option value="biweekly">{t("employeeVouchers.frequencies.biweekly")}</option>
+                  <option value="monthly">{t("employeeVouchers.frequencies.monthly")}</option>
+                </select>
+              </Field>
+            </>}
             <Field label={t("team.role")}>
               <select
                 value={role}
                 onChange={(e) => {
                   setRole(e.target.value);
-                  setPermissions(rolePermissions(e.target.value));
+                  setPermissions(filterPermissionsForModules(rolePermissions(e.target.value), d.settings?.enabledModules));
                 }}
               >
                 <option value="seller">{t("roles.seller")}</option>
@@ -168,7 +166,7 @@ export function Team({ data: d, member, run, busy }) {
             </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            {PERMISSIONS.filter(
+            {availablePermissions.filter(
               (p) =>
                 !isFirebase ||
                 (p !== "files.manage" && p !== "tables.configure"),

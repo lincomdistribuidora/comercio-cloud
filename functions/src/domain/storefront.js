@@ -53,8 +53,8 @@ export function internationalPhone(value) {
 export function validateStorefront(input = {}) {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw Error("Configuração do site inválida.");
-  if ((input.posts?.length || 0) > 20 || (input.socials?.length || 0) > 10)
-    throw Error("Use até 20 publicações e 10 redes/links.");
+  if ((input.posts?.length || 0) > 20 || (input.news?.length || 0) > 30 || (input.socials?.length || 0) > 10)
+    throw Error("Use até 20 publicações externas, 30 notícias e 10 redes/links.");
   const socials = (input.socials || []).map((s) => {
     const kind = ["instagram", "facebook", "whatsapp", "other"].includes(s.kind)
       ? s.kind
@@ -95,6 +95,13 @@ export function validateStorefront(input = {}) {
       enabled: p.enabled === true,
     };
   });
+  const news = (input.news || []).map((item) => {
+    if (item.enabled === true && (!text(item.title, 120) || !text(item.body, 3000)))
+      throw Error("Cada notícia publicada precisa de título e conteúdo.");
+    if ((item.date && (!/^\d{4}-\d{2}-\d{2}$/.test(item.date) || !Number.isFinite(Date.parse(item.date)))) || (item.enabled === true && !item.date))
+      throw Error("Informe uma data válida para cada notícia.");
+    return { title: text(item.title, 120), body: text(item.body, 3000), date: item.date || "", image: publicUrl(item.image), enabled: item.enabled === true };
+  });
   return {
     enabled: input.enabled === true,
     headline: text(input.headline, 140),
@@ -113,6 +120,7 @@ export function validateStorefront(input = {}) {
     message: text(input.message, 500),
     socials,
     posts,
+    news,
   };
 }
 export function storefrontPaths(tenant) {
@@ -128,6 +136,7 @@ export function publicStoreProjection(
     return null;
   const site = validateStorefront(settings.publicSite);
   const paths = storefrontPaths(tenant);
+  const isRealEstate = settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && settings.enabledModules?.includes("property_management");
   return {
     tenantId: tenant.id,
     name: settings.name || tenant.name,
@@ -138,11 +147,14 @@ export function publicStoreProjection(
       fontFamily: settings.fontFamily || "system",
     },
     logoId: settings.logoId || "",
-    menus: publicMenus(data),
+    menus: isRealEstate ? [] : publicMenus(data),
+    properties: isRealEstate ? (data.properties || []).filter((item) => item.published === true && item.archived !== true && item.status === "available").slice(0, 100).map((item) => ({ id: item.id, title: text(item.title, 120), propertyType: item.propertyType, purpose: item.purpose, salePrice: Number(item.salePrice) || 0, rentPrice: Number(item.rentPrice) || 0, condominium: Number(item.condominium) || 0, propertyTax: Number(item.propertyTax) || 0, area: Number(item.area) || 0, bedrooms: Number(item.bedrooms) || 0, bathrooms: Number(item.bathrooms) || 0, parkingSpaces: Number(item.parkingSpaces) || 0, neighborhood: text(item.neighborhood, 80), city: text(item.city, 80), state: text(item.state, 2), description: text(item.description, 3000) })) : [],
+    industry: isRealEstate ? "real_estate" : "commerce",
     currency: settings.currency || "BRL",
     site: {
       ...site,
       socials: site.socials.filter((s) => s.enabled),
+      news: site.news.filter((item) => item.enabled).sort((a, b) => b.date.localeCompare(a.date)),
       posts: site.posts
         .filter(
           (p) =>

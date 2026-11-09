@@ -43,8 +43,36 @@ setGlobalOptions({
   maxInstances: 10,
 });
 const db = getFirestore();
-const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent"]);
-const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "property_management"]);
+const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company"]);
+const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management"]);
+const INDUSTRY_MODULES = {
+  distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
+  restaurant: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
+  snack_bar: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
+  tobacco_shop: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "employee_vouchers"],
+  independent_seller: ["products", "sales", "customers", "finance", "website"],
+  real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
+  real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
+  construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
+};
+const OPTIONAL_INDUSTRY_MODULES = {
+  real_estate_agent: ["stock"],
+};
+function modulesForSectors(sectors) {
+  return [...new Set(sectors.flatMap((sector) => INDUSTRY_MODULES[sector] || []))];
+}
+function compatibleModulesForSectors(sectors) {
+  return [...new Set([
+    ...modulesForSectors(sectors),
+    ...sectors.flatMap((sector) => OPTIONAL_INDUSTRY_MODULES[sector] || []),
+  ])];
+}
+function compatibleModules(value, sectors, fallback) {
+  const selected = selectedCatalogValues(value, ACTIVE_MODULES, fallback);
+  const compatible = new Set(compatibleModulesForSectors(sectors));
+  if (selected.some((module) => !compatible.has(module))) fail("Um módulo selecionado não é compatível com os segmentos desta empresa.");
+  return selected;
+}
 function selectedCatalogValues(value, allowed, fallback = []) {
   if (value === undefined) return fallback;
   if (!Array.isArray(value) || value.length > 20) fail("Seleção de segmentos ou módulos inválida.");
@@ -53,17 +81,22 @@ function selectedCatalogValues(value, allowed, fallback = []) {
   return values;
 }
 const PERMISSIONS = [
-  "products.write",
-  "sales.create",
-  "sales.approve",
-  "stock.adjust",
-  "employees.manage",
-  "finance.manage",
-  "data.import",
-  "reports.view",
-  "website.manage",
-  "properties.manage",
+  "products.write", "sales.create", "sales.approve", "stock.adjust",
+  "employees.manage", "finance.manage", "data.import", "reports.view",
+  "website.manage", "properties.manage",
 ];
+const MODULE_PERMISSIONS = {
+  products: ["products.write"], sales: ["sales.create", "sales.approve"],
+  stock: ["stock.adjust"], team: ["employees.manage"], finance: ["finance.manage"],
+  reports: ["reports.view"], website: ["website.manage"],
+  property_management: ["properties.manage"],
+};
+function permissionsForSectors(sectors, selectedModules) {
+  const defaults = modulesForSectors(sectors);
+  const compatible = compatibleModulesForSectors(sectors);
+  const enabled = new Set((Array.isArray(selectedModules) ? selectedModules : defaults).filter((module) => compatible.includes(module)));
+  return new Set([...enabled].flatMap((module) => MODULE_PERMISSIONS[module] || []));
+}
 /** Produz erros de domínio legíveis pelo SDK callable. */
 function fail(message, code = "invalid-argument") {
   throw new HttpsError(code, message);
@@ -274,7 +307,7 @@ async function handleCommand(req, meter) {
     const name = text(p.name);
     const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, ["distributor"]);
     if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
-    const enabledModules = selectedCatalogValues(p.modules, ACTIVE_MODULES, ["products", "sales", "stock", "customers", "finance", "website"]);
+    const enabledModules = compatibleModules(p.modules, sectors, modulesForSectors(sectors));
     if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
     const suggestions = p.siteSuggestions && typeof p.siteSuggestions === "object" ? p.siteSuggestions : {};
     const publicSite = validateStorefront({
@@ -481,9 +514,17 @@ async function handleCommand(req, meter) {
   let employeeUid;
   let employeeCreated = false;
   if (action === "employee") {
-    const access = await tenant.collection("members").doc(uid).get();
+    const [access, tenantSettings] = await Promise.all([
+      tenant.collection("members").doc(uid).get(),
+      tenant.get(),
+    ]);
     if (!allowed(access.data(), "employees.manage"))
       fail("Sem permissão.", "permission-denied");
+    const currentSettings = tenantSettings.data();
+    const compatible = currentSettings ? modulesForSectors(currentSettings.sectors || []) : [];
+    const activeModules = Array.isArray(currentSettings?.enabledModules) ? currentSettings.enabledModules : compatible;
+    if (!activeModules.includes("team") || !compatible.includes("team"))
+      fail("O módulo de equipe não está habilitado para esta empresa.", "failed-precondition");
     const email = text(p.email, 254).toLowerCase();
     try {
       employeeUid = (await getAuth().getUserByEmail(email)).uid;
@@ -532,6 +573,26 @@ async function handleCommand(req, meter) {
     };
     const stamp = () => FieldValue.serverTimestamp();
     const now = new Date().toISOString();
+    const sectors = Array.isArray(settings.sectors) && settings.sectors.length
+      ? settings.sectors
+      : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : "independent_seller"];
+    const compatibleModuleIds = compatibleModulesForSectors(sectors);
+    const enabledModules = new Set((Array.isArray(settings.enabledModules) ? settings.enabledModules : modulesForSectors(sectors)).filter((module) => compatibleModuleIds.includes(module)));
+    const actionModules = {
+      product: "products", productImage: "products",
+      sale: "sales", approve: "sales",
+      movement: "stock", stockReceipt: "stock",
+      menuSave: "menus", menuDelete: "menus",
+      property: "property_management",
+      employee: "team",
+      employeeVoucher: "employee_vouchers", employeeVoucherPayment: "employee_vouchers",
+      customer: "customers", supplier: "suppliers",
+      entry: "finance", settle: "finance",
+      websiteSettings: "website", companyLogo: "website",
+    };
+    const requiredModule = actionModules[action];
+    if (requiredModule && !enabledModules.has(requiredModule))
+      fail("Este módulo não está habilitado para o segmento desta empresa.", "failed-precondition");
     if (action === "product") {
       need("products.write");
       const r = ref("products", p.id ? identifier(p.id) : undefined);
@@ -708,17 +769,19 @@ async function handleCommand(req, meter) {
       const employeeRef = ref("employees", employeeUid);
       const previousEmployee = await meteredGet(tx, employeeRef);
       const permissions = p.permissions;
+      const allowedPermissions = permissionsForSectors(settings.sectors || [], settings.enabledModules);
       if (
         !Array.isArray(permissions) ||
-        permissions.some((x) => !PERMISSIONS.includes(x))
+        permissions.some((permission) => !PERMISSIONS.includes(permission) || !allowedPermissions.has(permission))
       )
-        fail("Permissões inválidas.");
-      if (p.role === "broker" && !permissions.includes("properties.manage")) fail("O perfil de corretor precisa ter acesso ao módulo de imóveis.");
+        fail("A permissão selecionada não pertence aos módulos habilitados para esta empresa.");
+      if (p.role === "broker" && (!settings.sectors?.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) || !settings.enabledModules?.includes("property_management") || !permissions.includes("properties.manage")))
+        fail("O perfil de corretor exige o segmento imobiliário e o módulo de imóveis habilitado.");
       const employee = {
         uid: employeeUid,
         email: text(p.email, 254),
         name: text(p.name),
-        role: one(p.role, settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && settings.enabledModules?.includes("property_management") ? ["manager", "seller", "broker"] : ["manager", "seller"]),
+        role: one(p.role, settings.sectors?.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) && settings.enabledModules?.includes("property_management") ? ["manager", "seller", "broker"] : ["manager", "seller"]),
         permissions: [...new Set(permissions)],
         active: p.active === true,
         salary: integer(p.salary, 0, 1e11),
@@ -738,9 +801,17 @@ async function handleCommand(req, meter) {
       set(db.doc(`users/${employeeUid}/tenants/${tid}`), {
         name: settings.name,
       });
+    } else if (action === "propertyNews") {
+      need("properties.manage");
+      if (!Array.isArray(settings.sectors) || !settings.sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) || !settings.enabledModules?.includes("property_management"))
+        fail("O módulo imobiliário não está habilitado neste estabelecimento.", "failed-precondition");
+      let site;
+      try { site = validateStorefront({ ...(settings.publicSite || {}), news: Array.isArray(p.news) ? p.news : [] }); }
+      catch (error) { fail(error.message); }
+      set(tenant, { publicSite: site }, true);
     } else if (action === "property") {
       need("properties.manage");
-      if (!Array.isArray(settings.sectors) || !settings.sectors.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) || !settings.enabledModules?.includes("property_management"))
+      if (!Array.isArray(settings.sectors) || !settings.sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) || !settings.enabledModules?.includes("property_management"))
         fail("O módulo imobiliário não está habilitado neste estabelecimento.", "failed-precondition");
       const propertyRef = ref("properties", p.id ? identifier(p.id) : undefined);
       const previous = await meteredGet(tx, propertyRef);
@@ -777,6 +848,7 @@ async function handleCommand(req, meter) {
           city: text(p.city, 80),
           state: text(p.state || "", 2, false).toUpperCase(),
           description: text(p.description || "", 3000, false),
+          published: p.published === true,
           brokerUid,
           archived: false,
           createdAt: previous.get("createdAt") || stamp(),
@@ -890,13 +962,13 @@ async function handleCommand(req, meter) {
       const currency = one(p.currency, ["BRL", "USD", "EUR"]);
       const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, settings.sectors || (settings.sector === "distributor" ? ["distributor"] : settings.sector === "snack" ? ["snack_bar"] : ["independent_seller"]));
       if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
-      const enabledModules = selectedCatalogValues(p.modules, ACTIVE_MODULES, settings.enabledModules || ["products", "sales", "stock", "customers", "finance", "website"]);
+      const enabledModules = compatibleModules(p.modules, sectors, modulesForSectors(sectors));
       if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
       if (p.allowNegativeStock !== undefined && typeof p.allowNegativeStock !== "boolean")
         fail("Configuração de estoque inválida.");
-      const allowNegativeStock = p.allowNegativeStock === undefined
+      const allowNegativeStock = enabledModules.includes("stock") && (p.allowNegativeStock === undefined
         ? settings.allowNegativeStock === true
-        : p.allowNegativeStock;
+        : p.allowNegativeStock);
       if (currency !== settings.currency) {
         const q = await meteredGet(tx, tenant.collection("entries").limit(1));
         const products = await meteredGet(

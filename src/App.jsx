@@ -7,7 +7,7 @@ import { CompanyLogo } from "./components/CompanyLogo";
 import { HelpTour } from "./components/HelpTour";
 import { IndustrySetupFields } from "./components/IndustrySetupFields";
 import { OrbitWelcome } from "./components/OrbitWelcome";
-import { websiteSuggestions } from "./domain/industryCatalog";
+import { websiteSuggestions, normalizeModulesForIndustries } from "./domain/industryCatalog";
 import { companyAppearance } from "./domain/companyAppearance";
 import { Procurement } from "./components/Procurement";
 import { LegacyExport } from "./pages/LegacyExport";
@@ -16,6 +16,7 @@ import { BackupRestore } from "./pages/BackupRestore";
 import { Reports } from "./pages/Reports";
 import { PanelBackContext, useBackRegistry } from "./application/usePanelBack";
 import { SessionGreeting } from "./components/SessionGreeting";
+import { AppVersion } from "./components/AppVersion";
 import { PublicSite } from "./pages/PublicSite";
 import { Businesses } from "./pages/Businesses";
 import { PropertyManagement } from "./pages/PropertyManagement";
@@ -77,9 +78,8 @@ export default function App() {
   const [onboardIndustries, setOnboardIndustries] = useState([]);
   const [onboardModules, setOnboardModules] = useState([]);
   const [onboardStep, setOnboardStep] = useState(0);
-  const [businessName, setBusinessName] = useState(() => (w.user?.email || "").split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()));
+  const [businessName, setBusinessName] = useState("");
   const [showOrbitWelcome, setShowOrbitWelcome] = useState(false);
-  useEffect(() => { if (!businessName && w.user?.email) setBusinessName(w.user.email.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())); }, [w.user?.email]);
   useEffect(() => { if (!w.data?.settings?.onboardingComplete || !w.tenantId || !w.user?.uid) { setShowOrbitWelcome(false); return; } const key = `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`; setShowOrbitWelcome(localStorage.getItem(key) !== "dismissed"); }, [w.data?.settings?.onboardingComplete, w.tenantId, w.user?.uid]);
   function dismissOrbitWelcome() { localStorage.setItem(`orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`, "dismissed"); setShowOrbitWelcome(false); }
   const [saleContext, setSaleContext] = useState(null);
@@ -139,7 +139,7 @@ export default function App() {
           <Card title={t("onboard.title")}>
           <form onSubmit={onboard} className="space-y-5">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">{["Sua empresa", "Segmentos e módulos", "Site e conexão"].map((label, index) => <div key={label} className={`flex-1 rounded-full px-2 py-2 text-center ${onboardStep === index ? "bg-cyan-700 text-white" : onboardStep > index ? "bg-cyan-100 text-cyan-900 dark:bg-cyan-900 dark:text-cyan-100" : "bg-slate-100 dark:bg-slate-800"}`}>{index + 1}. {label}</div>)}</div>
-            {onboardStep === 0 && <><div className="rounded-2xl border border-cyan-800/30 bg-cyan-50 p-4 dark:bg-cyan-950/30"><p className="font-semibold text-cyan-950 dark:text-cyan-100">Olá! Eu sou o Orbit, seu guia na Órbita.</p><p className="mt-1 text-sm text-cyan-900/80 dark:text-cyan-100/80">Vamos configurar sua empresa juntos. Primeiro, confirme o nome do negócio.</p></div><p className="text-sm text-slate-500 dark:text-slate-300">{t("onboard.description")}</p><Field label={t("settings.name")} name="name" value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Insira o nome da sua Empresa" required minLength={2} maxLength={120}/><Button type="button" disabled={businessName.trim().length < 2} onClick={() => setOnboardStep(1)}>Continuar</Button></>}
+            {onboardStep === 0 && <><div className="rounded-2xl border border-cyan-800/30 bg-cyan-50 p-4 dark:bg-cyan-950/30"><p className="font-semibold text-cyan-950 dark:text-cyan-100">Olá! Eu sou o Orbit, seu guia na Órbita.</p><p className="mt-1 text-sm text-cyan-900/80 dark:text-cyan-100/80">Vamos configurar sua empresa juntos. Primeiro, confirme o nome do negócio.</p></div><p className="text-sm text-slate-500 dark:text-slate-300">{t("onboard.description")}</p><Field label={t("settings.name")} name="name" value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Digite o nome da sua Empresa" required minLength={2} maxLength={120}/><Button type="button" disabled={businessName.trim().length < 2} onClick={() => setOnboardStep(1)}>Continuar</Button></>}
             {onboardStep === 1 && <><p className="text-sm text-slate-500 dark:text-slate-300">Selecione os segmentos da operação. O Orbit sugere módulos disponíveis; os recursos em desenvolvimento ficam bloqueados.</p><IndustrySetupFields industries={onboardIndustries} onIndustriesChange={setOnboardIndustries} modules={onboardModules} onModulesChange={setOnboardModules} businessName={businessName} showSitePreview={false} showInstagramGuidance={false}/><div className="flex gap-3"><Button type="button" secondary onClick={() => setOnboardStep(0)}>Voltar</Button><Button type="button" disabled={!onboardIndustries.length} onClick={() => setOnboardStep(2)}>Continuar</Button></div></>}
             {onboardStep === 2 && <><div className="rounded-2xl border border-cyan-900/20 bg-cyan-50 p-4 dark:bg-cyan-950/30"><h3 className="font-semibold">Sugestões iniciais para o site</h3><p className="mt-1 text-sm">Os textos serão salvos como rascunho; você poderá editar antes de publicar.</p><div className="mt-3 space-y-3 text-sm"><div><b>Chamada principal</b><p>{websiteSuggestions(businessName, onboardIndustries).headline}</p></div><div><b>Sobre a loja</b><p>{websiteSuggestions(businessName, onboardIndustries).description}</p></div><div><b>Mensagem inicial do WhatsApp</b><p>{websiteSuggestions(businessName, onboardIndustries).message}</p></div></div></div><div className="rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700"><b>Instagram empresarial</b><p className="mt-1 text-slate-500 dark:text-slate-300">A conexão exige uma conta profissional Business ou Creator vinculada a uma Página do Facebook. Contas pessoais não são compatíveis. Você poderá conectar depois nas configurações do site.</p></div><div className="flex flex-wrap gap-3"><Button type="button" secondary onClick={() => setOnboardStep(1)}>Voltar</Button><Button disabled={w.busy || !onboardIndustries.length}>{w.busy ? "Preparando sua empresa..." : "Criar empresa"}</Button></div></>}
           </form>
@@ -162,42 +162,35 @@ export default function App() {
       </main>
     );
   const member = w.tenant.member;
+  const sectors = w.data?.settings?.sectors || (w.data?.settings?.sector === "distributor" ? ["distributor"] : []);
+  // Compatibilidade defensiva: módulos antigos/incompatíveis não aparecem nem em contas já criadas.
+  const enabledModules = new Set(normalizeModulesForIndustries(w.data?.settings?.enabledModules, sectors));
+  const hasModule = (id) => enabledModules.has(id);
+  const isRealEstate = sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector));
   const pages = [
-    ...(member.role === "owner" || w.user.platformAdmin
-      ? [["businesses", Building2]]
-      : []),
-    ...(can(member, "website.manage")
-      ? [
-          ["website", Building2],
-          ["menus", BookOpen],
-        ]
-      : []),
+    ...(member.role === "owner" || w.user.platformAdmin ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
-    ["products", Package],
-    ...((w.data?.settings?.sectors || []).some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && (member.role === "owner" || can(member, "properties.manage")) ? [["properties", Home]] : []),
-    ...(can(member, "stock.adjust") ? [["purchases", Truck]] : []),
-    ["stock", Warehouse],
-    ...(can(member, "reports.view") ? [["reports", Activity]] : []),
-    ["sales", ShoppingBag],
-    ...(member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (w.data?.employeeLedger?.length || 0) > 0 ? [["vouchers", Wallet]] : []),
-    ["customers", Contact],
-    ["suppliers", Truck],
-    ...(can(member, "employees.manage") ? [["team", Users]] : []),
-    ...(can(member, "finance.manage") ? [["finance", Wallet]] : []),
-    ...(can(member, "files.manage") && !isFirebase
-      ? [["files", FolderOpen]]
-      : []),
+    ...(hasModule("property_management") && isRealEstate && (member.role === "owner" || can(member, "properties.manage")) ? [["properties", Home]] : []),
+    ...(hasModule("products") ? [["products", Package]] : []),
+    ...(hasModule("sales") ? [["sales", ShoppingBag]] : []),
+    ...(hasModule("stock") ? [["stock", Warehouse]] : []),
+    ...(hasModule("stock") && can(member, "stock.adjust") ? [["purchases", Truck]] : []),
+    ...(hasModule("reports") && can(member, "reports.view") ? [["reports", Activity]] : []),
+    ...(hasModule("customers") ? [["customers", Contact]] : []),
+    ...(hasModule("suppliers") ? [["suppliers", Truck]] : []),
+    ...(hasModule("team") && can(member, "employees.manage") ? [["team", Users]] : []),
+    ...(hasModule("finance") && can(member, "finance.manage") ? [["finance", Wallet]] : []),
+    ...(hasModule("website") && can(member, "website.manage") ? [["website", Building2]] : []),
+    ...(hasModule("menus") && can(member, "website.manage") ? [["menus", BookOpen]] : []),
+    ...(hasModule("employee_vouchers") && (member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (w.data?.employeeLedger?.length || 0) > 0) ? [["vouchers", Wallet]] : []),
+    ...(can(member, "files.manage") && !isFirebase ? [["files", FolderOpen]] : []),
     ...(w.user.platformAdmin ? [["platform", ShieldCheck]] : []),
-    ...(member.role === "owner" || w.user.platformAdmin
-      ? [
-          ...(w.user.platformAdmin && legacyExportMenuVisible(import.meta.env, window.location.hostname)
-            ? [["legacyExport", FolderOpen]]
-            : []),
-          ["backup", FolderOpen],
-          ["usage", Activity],
-          ["settings", SettingsIcon],
-        ]
-      : []),
+    ...(member.role === "owner" || w.user.platformAdmin ? [
+      ...(w.user.platformAdmin && legacyExportMenuVisible(import.meta.env, window.location.hostname) ? [["legacyExport", FolderOpen]] : []),
+      ["backup", FolderOpen],
+      ["usage", Activity],
+      ["settings", SettingsIcon],
+    ] : []),
   ];
   const props = {
     data: w.data,
@@ -246,9 +239,7 @@ export default function App() {
     businesses: Businesses,
     platform: Platform,
   };
-  const enabledModules = new Set(w.data?.settings?.enabledModules || ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"]);
-  const pageModules = { properties: "property_management", products: "products", sales: "sales", stock: "stock", purchases: "stock", reports: "reports", website: "website", menus: "menus", customers: "customers", suppliers: "suppliers", team: "team", finance: "finance", vouchers: "finance" };
-  const visiblePages = pages.filter(([key]) => !pageModules[key] || enabledModules.has(pageModules[key]));
+  const visiblePages = pages;
   const effectivePage = visiblePages.some(([key]) => key === page) ? page : "overview";
   const Page = components[effectivePage];
   return (
@@ -353,6 +344,9 @@ export default function App() {
             <p className="mt-3 truncate px-3 text-xs text-slate-400 dark:text-slate-400">
               {w.user.email || w.user.username || w.user.phone}
             </p>
+            <p className="mt-1 px-3 text-xs text-slate-500 dark:text-slate-400">
+              <AppVersion />
+            </p>
             <button
               type="button"
               onClick={() => repository.logout()}
@@ -399,7 +393,7 @@ export default function App() {
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-3">
-              <div className="hidden sm:block">
+              <div className="min-w-0 max-w-[42vw] sm:max-w-none">
                 <SessionGreeting user={w.user} member={member} />
               </div>
               <button
@@ -523,6 +517,7 @@ export default function App() {
               <a className="underline" href="tel:+5527988792730">Ligação</a>
             </p>
             <p>Previsão de lançamento: 01/01/2027.</p>
+            <p className="mt-1"><AppVersion /></p>
           </footer>
         </main>
       </div>

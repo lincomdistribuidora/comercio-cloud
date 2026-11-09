@@ -44,18 +44,39 @@ export async function workspaceSnapshot(db, req, meter) {
   meter.authorized = true;
   meter.tenantId = tid;
   meter.uid = uid;
-  const names = ["products", "sales", "movements", "customers", "suppliers"];
-  if (
-    member.role === "owner" ||
-    member.permissions?.includes("employees.manage")
-  )
-    names.push("employees");
-  if (member.role === "owner" || member.permissions?.includes("properties.manage"))
-    names.push("properties");
-  if (member.role === "owner" || member.voucherEnabled === true || member.voucherHistoryEnabled === true)
-    names.push("employeeLedger");
-  if (member.role === "owner" || member.permissions?.includes("finance.manage"))
-    names.push("entries", "customerLedger");
+  const industryModules = {
+    distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
+    restaurant: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
+    snack_bar: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
+    tobacco_shop: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "employee_vouchers"],
+    independent_seller: ["products", "sales", "customers", "finance", "website"],
+    real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
+    real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
+    construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
+  };
+  const optionalIndustryModules = { real_estate_agent: ["stock"] };
+  const sectors = Array.isArray(settings.sectors) && settings.sectors.length
+    ? settings.sectors
+    : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : settings.sector ? "independent_seller" : "distributor"];
+  const defaults = [...new Set(sectors.flatMap((sector) => industryModules[sector] || []))];
+  const compatible = new Set([...defaults, ...sectors.flatMap((sector) => optionalIndustryModules[sector] || [])]);
+  const modules = (Array.isArray(settings.enabledModules) ? settings.enabledModules : defaults)
+    .filter((module) => compatible.has(module));
+  // Empresas comerciais antigas já possuíam vales vinculados à equipe.
+  if (compatible.has("employee_vouchers") && modules.includes("team") && !modules.includes("employee_vouchers"))
+    modules.push("employee_vouchers");
+  const effectiveSettings = { ...settings, sectors, enabledModules: modules };
+  const enabled = new Set(modules);
+  const names = [];
+  if (enabled.has("products")) names.push("products");
+  if (enabled.has("sales")) names.push("sales");
+  if (enabled.has("stock")) names.push("movements");
+  if (enabled.has("customers")) names.push("customers");
+  if (enabled.has("suppliers")) names.push("suppliers");
+  if (enabled.has("team") && (member.role === "owner" || member.permissions?.includes("employees.manage"))) names.push("employees");
+  if (enabled.has("property_management") && (member.role === "owner" || member.permissions?.includes("properties.manage"))) names.push("properties");
+  if (enabled.has("employee_vouchers") && (member.role === "owner" || member.voucherEnabled === true || member.voucherHistoryEnabled === true)) names.push("employeeLedger");
+  if (enabled.has("finance") && (member.role === "owner" || member.permissions?.includes("finance.manage"))) names.push("entries", "customerLedger");
   const rows = await Promise.all(
     names.map(async (name) => {
       // O histórico financeiro do cliente precisa ser completo: o limite de 100
@@ -89,7 +110,7 @@ export async function workspaceSnapshot(db, req, meter) {
   let completedSalesCount = 0;
   let pendingSalesCount = 0;
   let productsCount = 0;
-  if (
+  if (enabled.has("sales") && enabled.has("products") &&
     typeof salesCollection.where === "function" &&
     typeof productsCollection.count === "function"
   ) {
@@ -105,7 +126,7 @@ export async function workspaceSnapshot(db, req, meter) {
     pendingSalesCount = pendingAggregate.data().count || 0;
     productsCount = productsAggregate.data().count || 0;
     meter.firestoreReads += 3;
-  } else {
+  } else if (enabled.has("sales") && enabled.has("products")) {
     // Compatibilidade com o Firestore em memória usado nos testes.
     const [salesSnapshot, productsSnapshot] = await Promise.all([
       salesCollection.get(),
@@ -141,7 +162,7 @@ export async function workspaceSnapshot(db, req, meter) {
   // vendas e movimentações financeiras do cliente são carregadas com histórico ampliado.
   if (result.customerLedger) {
     const present = new Set(result.customerLedger.map((r) => r.id));
-    for (const customer of result.customers) {
+    for (const customer of result.customers || []) {
       if (!customer.legacyOpeningLedgerId || present.has(customer.legacyOpeningLedgerId)) continue;
       const ledger = await tenant.collection("customerLedger").doc(customer.legacyOpeningLedgerId).get();
       meter.firestoreReads++;
@@ -149,10 +170,18 @@ export async function workspaceSnapshot(db, req, meter) {
     }
   }
   return {
+    products: [],
+    sales: [],
+    movements: [],
+    customers: [],
+    suppliers: [],
+    properties: [],
     employees: [],
     entries: [],
+    employeeLedger: [],
+    customerLedger: [],
     ...result,
-    settings,
+    settings: effectiveSettings,
     overview,
     subscription: { storeAccess: storeAccess(tid, settings) },
     usage: usage?.data() || { commands: 0, writes: 0 },
@@ -183,9 +212,17 @@ export async function readPublicStore(db, path, instagram, meter) {
   meter.uid = null;
   meter.authorized = true;
   const access = storeAccess(tid, settings);
-  const result = publicStoreProjection({ id: tid, ...access }, settings, {
+  const realEstate = Array.isArray(settings.sectors) && settings.sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) && settings.enabledModules?.includes("property_management");
+  let properties = [];
+  if (realEstate) {
+    const snapshot = await db.collection(`tenants/${tid}/properties`).where("published", "==", true).limit(100).get();
+    meter.firestoreReads += Math.max(1, snapshot.size);
+    properties = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
+  }
+  const result = publicStoreProjection({ id: tid, ...access, sectors: settings.sectors }, settings, {
     products: [],
     menus: [],
+    properties,
   });
   if (result) result.instagram = await instagram.public(tid, meter);
   return result;

@@ -20,6 +20,19 @@ test("módulos imobiliários são habilitados sem liberar módulos ainda em dese
   assert.equal(INDUSTRIES.find((item) => item.id === "real_estate").active, true);
 });
 
+test("corretor pode ativar estoque opcional sem recebê-lo por padrão", () => {
+  const defaults = modulesForIndustries(["real_estate_agent"]);
+  assert.equal(defaults.includes("stock"), false);
+  assert.ok(MODULES.find((item) => item.id === "stock")?.active);
+});
+
+test("construtora habilita gestão de estoque e imóveis", () => {
+  const modules = modulesForIndustries(["construction_company"]);
+  assert.ok(modules.includes("stock"));
+  assert.ok(modules.includes("products"));
+  assert.ok(modules.includes("property_management"));
+});
+
 test("perfil corretor recebe permissão de gerenciar imóveis", () => {
   assert.ok(rolePermissions("broker").includes("properties.manage"));
   assert.ok(rolePermissions("broker").includes("sales.create"));

@@ -1,4 +1,5 @@
 import { validateMenu } from "../domain/menus.js";
+import { modulesForIndustries } from "../domain/industryCatalog.js";
 import {
   validateStorefront,
   publicStoreProjection,
@@ -270,7 +271,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
     state.data[tenantId] = structuredClone(seed().data["demo-store"]);
     state.data[tenantId].settings.name = cleanName;
     state.data[tenantId].settings.sectors = Array.isArray(setup.sectors) ? setup.sectors : ["distributor"];
-    state.data[tenantId].settings.enabledModules = Array.isArray(setup.modules) ? setup.modules : ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"];
+    state.data[tenantId].settings.enabledModules = Array.isArray(setup.modules) ? setup.modules : modulesForIndustries(state.data[tenantId].settings.sectors);
     state.data[tenantId].settings.onboardingComplete = true;
     state.data[tenantId].settings.publicSite = setup.siteSuggestions ? { enabled: false, headline: setup.siteSuggestions.headline, description: setup.siteSuggestions.description, message: setup.siteSuggestions.message, socials: [], posts: [] } : null;
     ensureStoreRoutes(state.memberships);
@@ -1346,7 +1347,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if ((!existing || !s.credentials[employeeId]) && !credential)
           throw new Error("Defina uma senha inicial para o funcionário.");
         if (
-          !["seller", "manager", ...(d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && d.settings.enabledModules?.includes("property_management") ? ["broker"] : [])].includes(payload.role) ||
+          !["seller", "manager", ...(d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) && d.settings.enabledModules?.includes("property_management") ? ["broker"] : [])].includes(payload.role) ||
           !Array.isArray(payload.permissions) ||
           payload.permissions.some((p) => !rolePermissions("owner").includes(p))
         )
@@ -1370,9 +1371,15 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if (credential) s.credentials[employeeId] = credential;
       }
 
+      if (action === "propertyNews") {
+        need("properties.manage");
+        if (!d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) || !d.settings.enabledModules?.includes("property_management"))
+          throw new Error("O módulo imobiliário não está habilitado neste estabelecimento.");
+        d.settings.publicSite = validateStorefront({ ...(d.settings.publicSite || {}), news: Array.isArray(payload.news) ? payload.news : [] });
+      }
       if (action === "property") {
         need("properties.manage");
-        if (!d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) || !d.settings.enabledModules?.includes("property_management"))
+        if (!d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) || !d.settings.enabledModules?.includes("property_management"))
           throw new Error("O módulo imobiliário não está habilitado neste estabelecimento.");
         const current = payload.id ? d.properties.find((item) => item.id === payload.id) : null;
         if (payload.id && !current) throw new Error("Imóvel não encontrado.");
@@ -1408,6 +1415,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             city: String(payload.city || "").trim(),
             state: String(payload.state || "").trim().toUpperCase(),
             description: String(payload.description || "").trim(),
+            published: payload.published === true,
             brokerUid,
             archived: false,
             createdAt: current?.createdAt || new Date().toISOString(),
@@ -1530,7 +1538,10 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         const { accountSlug, storeSlug, clearBackground, modules, ...settingsPayload } =
           payload;
         if (clearBackground) settingsPayload.backgroundColor = "";
-        if (modules) settingsPayload.enabledModules = modules;
+        if (modules) {
+          settingsPayload.enabledModules = modules;
+          if (!modules.includes("stock")) settingsPayload.allowNegativeStock = false;
+        }
         d.settings = { ...d.settings, ...settingsPayload };
         s.memberships.find((x) => x.id === tenantId).name = d.settings.name;
       }

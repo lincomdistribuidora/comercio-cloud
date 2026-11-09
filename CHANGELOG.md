@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.3
+
+- Reorganiza Empresas e filiais: a lista de empresas gerenciadas aparece primeiro e o cadastro é aberto sob demanda por um botão.
+- Centraliza a confirmação visual “Dados registrados com sucesso” após operações concluídas de gravação.
+- Corrige o fluxo de edição de empresas para usar a orquestração comum de gravação e atualizar a lista após salvar.
+- Oculta a política de estoque negativo quando o módulo de estoque não está habilitado.
+
+## 0.5.2
+
+- Segmentação de módulos por setor, com isolamento dos recursos comerciais para imobiliárias e corretores; estoque opcional para corretor e segmento Construtora com controle de estoque.
+- Gestão de imóveis, permissões específicas de corretores e vitrine pública de imóveis publicados.
+- Ajustes no fluxo de equipe, permissões e compatibilidade dos módulos de vales.
+- Exibição da versão da Órbita no rodapé do site e na navegação autenticada.
+- Saudação contextual pelo horário, identificando a pessoa conectada no cabeçalho.
+- Navegação para o Programa de Parceiros inicia a página no topo, inclusive em dispositivos móveis.
+
 ## 0.4.1
 
 - Evita exibir o cadastro de estabelecimento enquanto as associações do usuário ainda estão sendo carregadas; contas com empresa existente seguem diretamente para o painel.
