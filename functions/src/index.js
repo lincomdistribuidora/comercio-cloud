@@ -790,6 +790,14 @@ async function handleCommand(req, meter) {
       set(db.doc(`users/${employeeUid}/tenants/${tid}`), {
         name: settings.name,
       });
+    } else if (action === "propertyNews") {
+      need("properties.manage");
+      if (!Array.isArray(settings.sectors) || !settings.sectors.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) || !settings.enabledModules?.includes("property_management"))
+        fail("O módulo imobiliário não está habilitado neste estabelecimento.", "failed-precondition");
+      let site;
+      try { site = validateStorefront({ ...(settings.publicSite || {}), news: Array.isArray(p.news) ? p.news : [] }); }
+      catch (error) { fail(error.message); }
+      set(tenant, { publicSite: site }, true);
     } else if (action === "property") {
       need("properties.manage");
       if (!Array.isArray(settings.sectors) || !settings.sectors.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) || !settings.enabledModules?.includes("property_management"))
