@@ -167,9 +167,16 @@ export function publicStoreProjection(
 }
 /** Gera URLs internas preservando a rota da aplicação no hash. */
 export function storefrontSectionUrl(path, section) {
-  const route = String(path || "").replace(/^\\/+/, "").split("#")[0];
+  const rawRoute = String(path || "").split("#")[0];
+  const route = rawRoute.startsWith("/") ? rawRoute.slice(1) : rawRoute;
+  const segments = route.split("/");
   const target = String(section || "").replace(/^#/, "");
-  if (!route || !/^[a-z0-9-]+\\/[a-z0-9-]+\\/home$/.test(route) || !/^[a-z0-9-]+$/.test(target)) {
+  if (
+    segments.length !== 3 ||
+    segments[2] !== "home" ||
+    segments.some((segment) => !/^[a-z0-9-]+$/.test(segment)) ||
+    !/^[a-z0-9-]+$/.test(target)
+  ) {
     throw Error("Rota ou seção da vitrine inválida.");
   }
   return "/#/" + route + "?section=" + encodeURIComponent(target);
