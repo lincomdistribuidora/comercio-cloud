@@ -1605,7 +1605,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
     /** Valida capacidade antes de acessar arquivos; local não substitui regras de produção. */
     async assertFileAccess(tenantId) {
       const access = membershipFor(load(), tenantId);
-      if (!can(access?.member, "files.manage"))
+      if (!can(access?.member, "files.manage") && !can(access?.member, "customers.manage"))
         throw new Error("Sem permissão para arquivos.");
     },
     /** Oferece somente identidades locais; nunca é exposto pelo adaptador Firebase. */
