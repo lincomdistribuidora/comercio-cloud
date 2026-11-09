@@ -1,6 +1,7 @@
 import { repository } from "../application/repository";
 import { localFileStore } from "./localFileStore";
-import { isFirebase, firebaseMediaStore } from "./firebaseMediaStore";
+import { isFirebase } from "./firebase";
+import { firebaseMediaStore } from "./firebaseMediaStore";
 
 /** Arquivos privados exclusivos do histórico de atendimento imobiliário. */
 async function authorize(tenantId) {
