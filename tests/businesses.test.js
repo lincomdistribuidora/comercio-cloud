@@ -55,6 +55,28 @@ test("proprietário cria filial e nova empresa, com estoque e equipe separados",
   assert.equal((await repo.read(company)).products.length, 1);
   assert.equal((await repo.read(branch)).employees.length, 0);
 });
+
+test("edição da empresa persiste nome, segmento, módulos e localização na lista gerenciada", async () => {
+  state.clear();
+  const tid = await owner();
+  await repo.command(tid, "settings", {
+    name: "Imobiliária Horizonte",
+    sectors: ["real_estate_agent"],
+    modules: ["customers", "team", "finance", "reports", "website", "property_management"],
+    currency: "BRL",
+    location: "Vitória - ES",
+    website: "",
+    salePolicy: "automatic",
+    allowNegativeStock: false,
+  });
+  const updated = (await repo.ownedEstablishments()).find((row) => row.id === tid);
+  assert.equal(updated.name, "Imobiliária Horizonte");
+  assert.deepEqual(updated.sectors, ["real_estate_agent"]);
+  assert.ok(updated.enabledModules.includes("property_management"));
+  assert.equal(updated.enabledModules.includes("stock"), false);
+  assert.equal(updated.location, "Vitória - ES");
+});
+
 test("outro proprietário não lista ou acessa empresa e não cria filial nela", async () => {
   state.clear();
   const ana = await owner();
