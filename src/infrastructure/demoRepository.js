@@ -1425,6 +1425,15 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             acquisitionStage: payload.acquisitionStage || "new",
             exclusivityUntil: String(payload.exclusivityUntil || ""),
             attachments: current?.attachments || [],
+            ownerName: String(payload.ownerName || "").trim(),
+            ownerPhone: String(payload.ownerPhone || "").trim(),
+            ownerEmail: String(payload.ownerEmail || "").trim(),
+            marketValue: Number(payload.marketValue || 0),
+            ownerAskingPrice: Number(payload.ownerAskingPrice || 0),
+            evaluationNotes: String(payload.evaluationNotes || "").trim(),
+            acquisitionStage: payload.acquisitionStage || "new",
+            exclusivityUntil: String(payload.exclusivityUntil || ""),
+            attachments: current?.attachments || [],
             published: payload.published === true,
             brokerUid,
             archived: false,
@@ -1629,7 +1638,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
     /** Valida capacidade antes de acessar arquivos; local não substitui regras de produção. */
     async assertFileAccess(tenantId) {
       const access = membershipFor(load(), tenantId);
-      if (!can(access?.member, "files.manage") && !can(access?.member, "customers.manage") && !can(access?.member, "properties.manage") && !can(access?.member, "properties.manage"))
+      if (!can(access?.member, "files.manage") && !can(access?.member, "customers.manage") && !can(access?.member, "properties.manage"))
         throw new Error("Sem permissão para arquivos.");
     },
     /** Oferece somente identidades locais; nunca é exposto pelo adaptador Firebase. */
