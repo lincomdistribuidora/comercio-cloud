@@ -27,6 +27,7 @@ export function PropertyManagement({ data, member, run, busy, user }) {
       bathrooms: Number(values.bathrooms || 0),
       parkingSpaces: Number(values.parkingSpaces || 0),
       brokerUid: isOwner ? (values.brokerUid || user?.uid || "") : user?.uid || "",
+      published: values.published === "on",
     };
     if (await run("property", payload)) setEditing(null);
   }
@@ -82,6 +83,7 @@ export function PropertyManagement({ data, member, run, busy, user }) {
           <Field label="UF"><input name="state" defaultValue={editing?.state || ""} maxLength={2} /></Field>
           <div className="sm:col-span-2 lg:col-span-3">
             <Field label="Descrição e características"><textarea name="description" rows="4" defaultValue={editing?.description || ""} maxLength={3000} placeholder="Descreva diferenciais, documentação, localização e condições do imóvel." /></Field>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-3"><input className="w-auto" type="checkbox" name="published" defaultChecked={editing?.published === true} />Publicar este imóvel no site da imobiliária quando estiver disponível</label>
           </div>
           <div className="flex flex-wrap items-end gap-3 sm:col-span-2 lg:col-span-3">
             <Button disabled={busy}>{busy ? "Salvando..." : editing ? "Salvar alterações" : "Cadastrar imóvel"}</Button>
@@ -97,7 +99,7 @@ export function PropertyManagement({ data, member, run, busy, user }) {
             <Cell>{item.purpose === "both" ? "Venda e locação" : item.purpose === "rent" ? "Locação" : "Venda"}</Cell>
             <Cell><p>{item.salePrice ? "Venda: " + money(item.salePrice) : ""}</p><p>{item.rentPrice ? "Aluguel: " + money(item.rentPrice) : ""}</p></Cell>
             <Cell>{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ")}</Cell>
-            <Cell>{item.archived ? "Arquivado" : ({ available: "Disponível", reserved: "Reservado", negotiating: "Em negociação", sold: "Vendido", rented: "Alugado" }[item.status] || item.status)}</Cell>
+            <Cell>{item.archived ? "Arquivado" : ({ available: "Disponível", reserved: "Reservado", negotiating: "Em negociação", sold: "Vendido", rented: "Alugado" }[item.status] || item.status)}<p className="text-xs text-slate-500">{item.published ? "Publicado no site" : "Não publicado"}</p></Cell>
             <Cell><div className="flex flex-wrap gap-2"><Button type="button" secondary onClick={() => startEdit(item)}>Editar</Button><Button type="button" secondary onClick={() => run("property", { id: item.id, archived: !item.archived })}>{item.archived ? "Reativar" : "Arquivar"}</Button></div></Cell>
           </tr>)}
         </Table>}
