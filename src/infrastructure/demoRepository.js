@@ -1433,6 +1433,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           };
           if (!property.title || property.title.length > 120 || !property.city || !["house", "apartment", "land", "lot", "commercial", "rural", "other"].includes(property.propertyType) || !["sale", "rent", "both"].includes(property.purpose) || !["available", "reserved", "negotiating", "sold", "rented"].includes(property.status) || ![property.salePrice, property.rentPrice, property.condominium, property.propertyTax, property.area, property.bedrooms, property.bathrooms, property.parkingSpaces].every((value) => Number.isFinite(value) && value >= 0))
             throw new Error("Confira os dados do imóvel antes de salvar.");
+          if (property.published && !["authorized", "published"].includes(property.acquisitionStage)) throw new Error("A captação precisa estar autorizada antes da publicação.");
           if (property.purpose === "sale" && property.status === "rented") throw new Error("Um imóvel somente para venda não pode estar marcado como alugado.");
           if (property.purpose === "rent" && property.status === "sold") throw new Error("Um imóvel somente para locação não pode estar marcado como vendido.");
           if (current) d.properties[d.properties.indexOf(current)] = property;
