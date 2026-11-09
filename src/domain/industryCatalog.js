@@ -4,8 +4,8 @@ export const INDUSTRIES = Object.freeze([
   { id: "snack_bar", label: "Lanchonete", active: true },
   { id: "tobacco_shop", label: "Tabacaria", active: true },
   { id: "independent_seller", label: "Vendedor independente", active: true },
-  { id: "real_estate", label: "Imobiliária", active: false },
-  { id: "real_estate_agent", label: "Corretor(a)", active: false },
+  { id: "real_estate", label: "Imobiliária", active: true },
+  { id: "real_estate_agent", label: "Corretor(a)", active: true },
   { id: "market", label: "Mercado", active: false },
   { id: "bakery", label: "Padaria", active: false },
   { id: "butcher", label: "Açougue", active: false },
@@ -35,7 +35,7 @@ export const MODULES = Object.freeze([
   { id: "services", label: "Serviços e profissionais", active: false },
   { id: "commissions", label: "Comissões e folha", active: false },
   { id: "loyalty", label: "Programa de fidelidade", active: false },
-  { id: "property_management", label: "Imóveis e locações", active: false },
+  { id: "property_management", label: "Imóveis, vendas e locações", active: true },
   { id: "professional_cases", label: "Processos e projetos profissionais", active: false },
   { id: "health_records", label: "Prontuários e rotinas clínicas", active: false },
   { id: "pet_care", label: "Serviços e histórico pet", active: false },
@@ -48,6 +48,8 @@ const PRESETS = Object.freeze({
   snack_bar: [...COMMON, "menus"],
   tobacco_shop: [...COMMON],
   independent_seller: ["products", "sales", "customers", "finance", "website"],
+  real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
+  real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
 });
 
 export function normalizeIndustries(values) {

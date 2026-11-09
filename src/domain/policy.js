@@ -11,12 +11,15 @@ export const PERMISSIONS = [
   "reports.view",
   "tables.configure",
   "website.manage",
+  "properties.manage",
 ];
 /** Retorna um novo conjunto de permissões iniciais, editável por funcionário. */
 export function rolePermissions(role) {
   return role === "owner"
     ? [...PERMISSIONS]
-    : role === "manager"
+     : role === "broker"
+      ? ["sales.create", "properties.manage"]
+      : role === "manager"
       ? [
           "products.write",
           "sales.create",

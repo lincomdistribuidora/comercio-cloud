@@ -62,7 +62,8 @@
     "backup": "Backup e restauração",
     "legacyExport": "Exportar sistema antigo",
     "website": "Site da loja",
-    "menus": "Cardápios"
+    "menus": "Cardápios",
+    "properties": "Imóveis"
   },
   "subtitle": {
     "overview": "Um olhar sobre a sua operação.",
@@ -83,7 +84,8 @@
     "backup": "Exporte seus dados e mídias ou restaure uma cópia conferida.",
     "legacyExport": "Ferramenta temporária de leitura para teste da migração.",
     "website": "Sua loja, também na internet.",
-    "menus": "Selecione o que sua loja quer apresentar ao público."
+    "menus": "Selecione o que sua loja quer apresentar ao público.",
+    "properties": "Cadastre imóveis, organize a carteira e acompanhe vendas e locações."
   },
   "overview": {
     "revenue": "Vendas concluídas",
@@ -155,7 +157,8 @@
   "roles": {
     "owner": "Proprietário",
     "manager": "Gerente",
-    "seller": "Vendedor"
+    "seller": "Vendedor",
+    "broker": "Corretor"
   },
   "permissions": {
     "products.write": "Cadastrar e alterar preços",
@@ -168,7 +171,8 @@
     "data.import": "Importar produtos e clientes",
     "reports.view": "Consultar e exportar relatórios",
     "tables.configure": "Configurar mesas e comandas",
-    "website.manage": "Gerenciar site e cardápios públicos"
+    "website.manage": "Gerenciar site e cardápios públicos",
+    "properties.manage": "Gerenciar imóveis, anúncios, vendas e locações"
   },
   "contacts": {
     "newCustomer": "Novo cliente",
