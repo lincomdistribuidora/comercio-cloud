@@ -866,6 +866,7 @@ async function handleCommand(req, meter) {
         };
         if (!Number.isFinite(property.area) || property.area < 0 || property.area > 1e7)
           fail("Informe uma área válida em metros quadrados.");
+        if (property.published && !["authorized", "published"].includes(property.acquisitionStage)) fail("A captação precisa estar autorizada antes da publicação.");
         if (property.purpose === "sale" && property.status === "rented") fail("Um imóvel somente para venda não pode estar marcado como alugado.");
         if (property.purpose === "rent" && property.status === "sold") fail("Um imóvel somente para locação não pode estar marcado como vendido.");
         set(propertyRef, property);
