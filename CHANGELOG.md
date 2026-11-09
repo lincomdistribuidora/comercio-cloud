@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.4
+
+- Corrige os links da vitrine pública para manter a rota da corretora no hash da aplicação ao navegar entre Imóveis, Notícias, Contato e demais seções.
+- Rola até a seção selecionada sem transformar a URL em uma rota de servidor independente.
+- Adiciona testes para a geração dos links internos e validação de rota/seção.
+
 ## 0.10.3
 
 - Corrige a navegação da vitrine pública para manter a página da corretora ativa ao acessar as seções Imóveis, Notícias e Contato e localização pelos links internos.
