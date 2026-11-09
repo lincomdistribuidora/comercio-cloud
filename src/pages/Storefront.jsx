@@ -152,6 +152,32 @@ function News({ posts }) {
     </section>
   );
 }
+function PropertyCatalog({ properties, currency, whatsapp }) {
+  const [purpose, setPurpose] = useState("all");
+  const [region, setRegion] = useState("");
+  const [bedrooms, setBedrooms] = useState("0");
+  const [garage, setGarage] = useState(false);
+  const money = (value) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: currency || "BRL" }).format((Number(value) || 0) / 100);
+  const visible = properties.filter((item) => {
+    const place = [item.neighborhood, item.city, item.state].filter(Boolean).join(" ").toLocaleLowerCase();
+    return (purpose === "all" || item.purpose === purpose || item.purpose === "both") &&
+      (!region || place.includes(region.toLocaleLowerCase())) &&
+      item.bedrooms >= Number(bedrooms || 0) &&
+      (!garage || item.parkingSpaces > 0);
+  });
+  return (
+    <section id="imoveis" className="scroll-mt-8 space-y-6">
+      <div><p className="text-xs font-semibold uppercase tracking-widest text-brand">Catálogo imobiliário</p><h2 className="mt-2 text-3xl font-semibold">Imóveis disponíveis</h2><p className="mt-2 text-sm opacity-75">Encontre opções para comprar ou alugar e fale diretamente com a equipe.</p></div>
+      <div className="grid gap-3 rounded-2xl border border-current/15 bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="text-sm">Finalidade<select className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={purpose} onChange={(e) => setPurpose(e.target.value)}><option value="all">Compra e locação</option><option value="sale">Comprar</option><option value="rent">Alugar</option></select></label>
+        <label className="text-sm">Região, bairro ou cidade<input className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={region} onChange={(e) => setRegion(e.target.value)} placeholder="Ex.: Centro, Vitória" /></label>
+        <label className="text-sm">Quartos<select className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={bedrooms} onChange={(e) => setBedrooms(e.target.value)}><option value="0">Qualquer quantidade</option><option value="1">1 ou mais</option><option value="2">2 ou mais</option><option value="3">3 ou mais</option><option value="4">4 ou mais</option></select></label>
+        <label className="flex items-center gap-2 self-end pb-2 text-sm"><input className="w-auto" type="checkbox" checked={garage} onChange={(e) => setGarage(e.target.checked)} />Com garagem</label>
+      </div>
+      {!visible.length ? <p className="rounded-xl border border-current/15 p-6 text-center">Nenhum imóvel encontrado com esses filtros.</p> : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visible.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{item.propertyType === "apartment" ? "Apartamento" : item.propertyType === "house" ? "Casa" : item.propertyType === "land" ? "Terreno" : item.propertyType === "lot" ? "Lote" : item.propertyType === "commercial" ? "Comercial" : item.propertyType === "rural" ? "Rural" : "Imóvel"}</p><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-1 text-sm opacity-75">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ")}</p><div className="mt-4 flex flex-wrap gap-3 text-sm">{item.area > 0 && <span>{item.area} m²</span>}{item.bedrooms > 0 && <span>{item.bedrooms} quartos</span>}{item.bathrooms > 0 && <span>{item.bathrooms} banheiros</span>}{item.parkingSpaces > 0 && <span>{item.parkingSpaces} vagas</span>}</div>{item.description && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed">{item.description}</p>}<div className="mt-4 space-y-1 font-semibold">{(item.purpose === "sale" || item.purpose === "both") && item.salePrice > 0 && <p>{money(item.salePrice)}</p>}{(item.purpose === "rent" || item.purpose === "both") && item.rentPrice > 0 && <p>{money(item.rentPrice)} <span className="text-xs font-normal">/ mês</span></p>}</div>{whatsapp && <a className="mt-5 inline-flex rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white" href={whatsapp} target="_blank" rel="noopener noreferrer">Tenho interesse</a>}</article>)}</div>}
+    </section>
+  );
+}
 export function Storefront({ path }) {
   const [store, setStore] = useState(undefined),
     [error, setError] = useState("");
@@ -231,6 +257,7 @@ export function Storefront({ path }) {
             className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium"
             aria-label="Navegação da loja"
           >
+            {store.industry === "real_estate" && store.properties?.length > 0 && <a href={store.paths.home + "#imoveis"}>Imóveis</a>}
             {menus.length > 0 && (
               <a href={store.paths.home + "#cardapios"}>Cardápios</a>
             )}
@@ -252,7 +279,7 @@ export function Storefront({ path }) {
               Bem-vindo à {store.name}
             </p>
             <h1 className="text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
-              {site.headline || "Boas escolhas para os seus melhores momentos"}
+              {site.headline || (store.industry === "real_estate" ? "Encontre seu próximo imóvel" : "Boas escolhas para os seus melhores momentos")}
             </h1>
             {site.description && (
               <p className="mt-6 max-w-2xl whitespace-pre-line text-base leading-8 sm:text-lg">
@@ -330,8 +357,10 @@ export function Storefront({ path }) {
             </div>
           )}
         </section>
+        {store.industry === "real_estate" && <PropertyCatalog properties={store.properties || []} currency={store.currency} whatsapp={links.whatsapp} />}
         <PublicMenus store={store} />
         <PublicInstagram content={store.instagram} />
+        {site.news?.length > 0 && <section id="noticias" className="scroll-mt-8 space-y-5"><div><p className="text-xs font-semibold uppercase tracking-widest text-brand">Informações da equipe</p><h2 className="mt-2 text-3xl font-semibold">Notícias e novidades</h2></div><div className="grid gap-5 md:grid-cols-2">{site.news.map((item, index) => <article key={index} className="rounded-2xl border border-current/15 bg-surface p-5">{item.image && <img src={item.image} alt="" loading="lazy" className="mb-4 max-h-64 w-full rounded-xl object-cover" />}<time className="text-xs opacity-70">{item.date.split("-").reverse().join("/")}</time><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-3 whitespace-pre-line leading-relaxed">{item.body}</p></article>)}</div></section>}
         {site.posts.length > 0 && (
           <section id="novidades" className="scroll-mt-8 space-y-5">
             <div>
