@@ -7,6 +7,8 @@ import { can } from "../domain/policy";
 import { customerSummary } from "../domain/customerAccount";
 import { money, form } from "./shared";
 import { CustomerAccount } from "./CustomerAccount";
+import { BrokerCustomerWorkspace } from "../components/BrokerCustomerWorkspace";
+import { buildWhatsAppUrl, FIRST_CONTACT_TEMPLATE } from "../domain/customerRelationship";
 /** Lista, cadastro e conta do cliente nunca exibem formulários simultaneamente. */
 export function Contacts({
   data: d,
@@ -16,12 +18,14 @@ export function Contacts({
   member,
   onNewSale,
   tenantName,
+  tenantId,
 }) {
   const [showArchived, setShowArchived] = useState(false);
   const { t } = useTranslation(),
     [selected, setSelected] = useState(""),
     [creating, setCreating] = useState(false),
     [search, setSearch] = useState("");
+  const isBrokerWorkspace = (d.settings.sectors || []).some((sector) => ["real_estate", "real_estate_agent"].includes(sector));
   const rows = (type === "customer" ? d.customers : d.suppliers)
     .filter((c) => showArchived || !c.archived)
     .filter((c) =>
@@ -44,14 +48,24 @@ export function Contacts({
         <Button secondary onClick={() => setSelected("")}>
           {t("salesUX.backCustomers")}
         </Button>
-        <CustomerAccount
-          data={d}
-          customerId={selected}
-          member={member}
-          run={run}
-          busy={busy}
-          onNewSale={onNewSale}
-        />
+        {isBrokerWorkspace ? (
+          <BrokerCustomerWorkspace
+            customer={d.customers.find((customer) => customer.id === selected)}
+            tenantId={tenantId}
+            member={member}
+            run={run}
+            busy={busy}
+          />
+        ) : (
+          <CustomerAccount
+            data={d}
+            customerId={selected}
+            member={member}
+            run={run}
+            busy={busy}
+            onNewSale={onNewSale}
+          />
+        )}
       </div>
     );
   if (creating)
@@ -127,7 +141,9 @@ export function Contacts({
             t("email"),
             t("contacts.phone"),
             ...(type === "customer"
-              ? [t("saleFlow.balance"), t("actions")]
+              ? (isBrokerWorkspace
+                  ? [t("brokerCustomers.stage"), t("actions")]
+                  : [t("saleFlow.balance"), t("actions")])
               : [t("actions")]),
           ]}
           empty={!rows.length}
@@ -135,7 +151,7 @@ export function Contacts({
           {rows.map((c) => (
             <tr key={c.id}>
               <Cell>{c.name}</Cell>
-              <Cell>{c.email}</Cell>
+              {!isBrokerWorkspace && <Cell>{c.email}</Cell>}
               <Cell>{c.phone}</Cell>
               {type === "supplier" && (
                 <Cell>
@@ -150,31 +166,36 @@ export function Contacts({
               )}
               {type === "customer" && (
                 <>
-                  <Cell>
-                    {money(
-                      customerSummary(d, c.id).balance,
-                      d.settings.currency,
-                    )}
-                  </Cell>
-                  <Cell>
-                    <div className="flex gap-2">
-                      <Button secondary onClick={() => setSelected(c.id)}>
-                        {t("saleFlow.statement")}
-                      </Button>
-                      <ManageItem
-                        item={c}
-                        collection="customers"
-                        member={member}
-                        run={run}
-                        busy={busy}
-                      />
-                      {can(member, "sales.create") && !c.archived && (
-                        <Button secondary onClick={() => onNewSale(c.id)}>
-                          {t("saleFlow.newSale")}
-                        </Button>
-                      )}
-                    </div>
-                  </Cell>
+                  {isBrokerWorkspace ? (
+                    <>
+                      <Cell>{t("brokerCustomers.stages." + (c.stage || "new"))}</Cell>
+                      <Cell>
+                        <div className="flex flex-wrap gap-2">
+                          <Button secondary onClick={() => setSelected(c.id)}>Acompanhar</Button>
+                          {c.phone && !c.interactions?.some((item) => item.channel === "whatsapp") && (
+                            <Button onClick={() => {
+                              const url = buildWhatsAppUrl(c.phone, FIRST_CONTACT_TEMPLATE({ name: c.name }));
+                              if (url) window.open(url, "_blank", "noopener,noreferrer");
+                            }}>{t("brokerCustomers.firstMessage")}</Button>
+                          )}
+                          <ManageItem item={c} collection="customers" member={member} run={run} busy={busy} />
+                        </div>
+                      </Cell>
+                    </>
+                  ) : (
+                    <>
+                      <Cell>{money(customerSummary(d, c.id).balance, d.settings.currency)}</Cell>
+                      <Cell>
+                        <div className="flex gap-2">
+                          <Button secondary onClick={() => setSelected(c.id)}>{t("saleFlow.statement")}</Button>
+                          <ManageItem item={c} collection="customers" member={member} run={run} busy={busy} />
+                          {can(member, "sales.create") && !c.archived && (
+                            <Button secondary onClick={() => onNewSale(c.id)}>{t("saleFlow.newSale")}</Button>
+                          )}
+                        </div>
+                      </Cell>
+                    </>
+                  )}
                 </>
               )}
             </tr>
