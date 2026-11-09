@@ -52,12 +52,15 @@ export async function workspaceSnapshot(db, req, meter) {
     independent_seller: ["products", "sales", "customers", "finance", "website"],
     real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
     real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
+    construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
   };
+  const optionalIndustryModules = { real_estate_agent: ["stock"] };
   const sectors = Array.isArray(settings.sectors) && settings.sectors.length
     ? settings.sectors
     : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : settings.sector ? "independent_seller" : "distributor"];
-  const compatible = new Set([...new Set(sectors.flatMap((sector) => industryModules[sector] || []))]);
-  const modules = (Array.isArray(settings.enabledModules) ? settings.enabledModules : [...compatible])
+  const defaults = [...new Set(sectors.flatMap((sector) => industryModules[sector] || []))];
+  const compatible = new Set([...defaults, ...sectors.flatMap((sector) => optionalIndustryModules[sector] || [])]);
+  const modules = (Array.isArray(settings.enabledModules) ? settings.enabledModules : defaults)
     .filter((module) => compatible.has(module));
   // Empresas comerciais antigas já possuíam vales vinculados à equipe.
   if (compatible.has("employee_vouchers") && modules.includes("team") && !modules.includes("employee_vouchers"))
@@ -209,7 +212,7 @@ export async function readPublicStore(db, path, instagram, meter) {
   meter.uid = null;
   meter.authorized = true;
   const access = storeAccess(tid, settings);
-  const realEstate = Array.isArray(settings.sectors) && settings.sectors.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && settings.enabledModules?.includes("property_management");
+  const realEstate = Array.isArray(settings.sectors) && settings.sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) && settings.enabledModules?.includes("property_management");
   let properties = [];
   if (realEstate) {
     const snapshot = await db.collection(`tenants/${tid}/properties`).where("published", "==", true).limit(100).get();
