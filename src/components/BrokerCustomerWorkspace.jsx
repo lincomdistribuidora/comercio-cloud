@@ -176,7 +176,7 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
             </select>
           </Field>
           <Field label={t("brokerCustomers.attachments")}>
-            <input className="block w-full text-sm" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.txt" onChange={(event) => setFiles([...event.target.files])} />
+            <input className="block w-full text-sm" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx" onChange={(event) => setFiles([...event.target.files])} />
           </Field>
           {files.length > 0 && <p className="text-xs text-slate-500">{files.map((file) => file.name).join(" · ")}</p>}
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
