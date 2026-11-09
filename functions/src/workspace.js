@@ -209,9 +209,17 @@ export async function readPublicStore(db, path, instagram, meter) {
   meter.uid = null;
   meter.authorized = true;
   const access = storeAccess(tid, settings);
-  const result = publicStoreProjection({ id: tid, ...access }, settings, {
+  const realEstate = Array.isArray(settings.sectors) && settings.sectors.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && settings.enabledModules?.includes("property_management");
+  let properties = [];
+  if (realEstate) {
+    const snapshot = await db.collection(`tenants/${tid}/properties`).where("published", "==", true).limit(100).get();
+    meter.firestoreReads += Math.max(1, snapshot.size);
+    properties = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
+  }
+  const result = publicStoreProjection({ id: tid, ...access, sectors: settings.sectors }, settings, {
     products: [],
     menus: [],
+    properties,
   });
   if (result) result.instagram = await instagram.public(tid, meter);
   return result;
