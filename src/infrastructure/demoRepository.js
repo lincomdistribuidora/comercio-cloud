@@ -1575,12 +1575,33 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             id: payload.interactionId || id(),
             channel: payload.channel,
             text: String(payload.text || "").trim().slice(0, 3000),
-            attachments: payload.attachments,
+            attachments: payload.attachments.map((file) => ({
+              ...file,
+              category: ["contract", "identity", "property", "other"].includes(file.category) ? file.category : "other",
+            })),
             actorUid: member.uid,
             actorName: member.name || "Corretora",
             date: new Date().toISOString(),
           });
           if (payload.channel === "whatsapp" && customer.stage === "new") customer.stage = "contacted";
+        }
+      }
+      if (action === "customerReminder") {
+        need("customers.manage");
+        const customer = d.customers.find((item) => item.id === payload.customerId);
+        if (!customer) throw new Error("Cliente não encontrado.");
+        if (member.role === "broker" && customer.brokerUid !== member.uid)
+          throw new Error("Este cliente não pertence à sua carteira.");
+        if (payload.clear === true) customer.followUp = null;
+        else {
+          if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(payload.due || "") || Number.isNaN(Date.parse(payload.due + "T12:00:00Z")))
+            throw new Error("Informe uma data válida para o próximo contato.");
+          customer.followUp = {
+            due: payload.due,
+            note: String(payload.note || "").trim().slice(0, 240),
+            updatedAt: new Date().toISOString(),
+            updatedBy: member.uid,
+          };
         }
       }
       d.usage.commands++;
