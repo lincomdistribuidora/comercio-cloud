@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { INDUSTRIES, MODULES, normalizeIndustries, normalizeModules, modulesForIndustries, normalizeModulesForIndustries, filterPermissionsForIndustries, filterPermissionsForModules, websiteSuggestions } from "../src/domain/industryCatalog.js";
+import { INDUSTRIES, MODULES, normalizeIndustries, normalizeModules, modulesForIndustries, modulesAvailableForIndustries, normalizeModulesForIndustries, filterPermissionsForIndustries, filterPermissionsForModules, websiteSuggestions } from "../src/domain/industryCatalog.js";
 
 test("catálogo lista os segmentos acordados", () => {
   for (const id of ["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company"])
@@ -39,7 +39,8 @@ test("imobiliária e corretor recebem somente módulos da operação imobiliári
 
 test("estoque é opcional para corretor e não vem ativado por padrão", () => {
   assert.equal(modulesForIndustries(["real_estate_agent"]).includes("stock"), false);
-  assert.ok(MODULES.find((item) => item.id === "stock" && item.active));
+  assert.ok(modulesAvailableForIndustries(["real_estate_agent"]).some((item) => item.id === "stock"));
+  assert.equal(modulesAvailableForIndustries(["real_estate"]).some((item) => item.id === "stock"), false);
   assert.ok(normalizeModulesForIndustries(["customers", "property_management", "stock"], ["real_estate_agent"]).includes("stock"));
   assert.equal(normalizeModulesForIndustries(undefined, ["real_estate_agent"]).includes("stock"), false);
 });
