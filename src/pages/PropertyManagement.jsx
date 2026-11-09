@@ -337,7 +337,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
         </Card>
       )}
 
-      {!showNews && <Card title={showArchived ? "Buscar captação arquivada" : "Encontrar um imóvel"}>
+      {!creating && !editing && !showNews && <Card title={showArchived ? "Buscar captação arquivada" : "Encontrar um imóvel"}>
         <div className="grid gap-3 md:grid-cols-3">
           <Field label="Buscar por imóvel ou proprietário"><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nome, código, bairro, cidade ou proprietário" /></Field>
           <Field label="Finalidade"><select value={purposeFilter} onChange={(event) => setPurposeFilter(event.target.value)}><option value="all">Todas</option><option value="sale">Venda</option><option value="rent">Locação</option><option value="both">Venda e locação</option></select></Field>
@@ -345,7 +345,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
         </div>
       </Card>}
 
-      {!showNews && (visible.length === 0 ? <Card><div className="py-8 text-center"><p className="font-semibold">{showArchived ? "Nenhuma captação arquivada" : "Nenhum imóvel encontrado"}</p><p className="mt-1 text-sm text-slate-500">{showArchived ? "Quando você arquivar um imóvel, ele ficará disponível aqui para restauração." : "Ajuste os filtros ou comece uma nova captação."}</p><div className="mt-4">{!showArchived && <Button onClick={startCreate}>Iniciar captação</Button>}</div></div></Card> : (
+      {!creating && !editing && !showNews && (visible.length === 0 ? <Card><div className="py-8 text-center"><p className="font-semibold">{showArchived ? "Nenhuma captação arquivada" : "Nenhum imóvel encontrado"}</p><p className="mt-1 text-sm text-slate-500">{showArchived ? "Quando você arquivar um imóvel, ele ficará disponível aqui para restauração." : "Ajuste os filtros ou comece uma nova captação."}</p><div className="mt-4">{!showArchived && <Button onClick={startCreate}>Iniciar captação</Button>}</div></div></Card> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visible.map((item) => (
             <Card key={item.id}>
