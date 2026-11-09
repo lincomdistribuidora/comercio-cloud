@@ -18,7 +18,7 @@ export function rolePermissions(role) {
   return role === "owner"
     ? [...PERMISSIONS]
      : role === "broker"
-      ? ["properties.manage"]
+      ? ["sales.create", "properties.manage"]
       : role === "manager"
       ? [
           "products.write",
