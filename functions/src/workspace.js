@@ -85,7 +85,13 @@ export async function workspaceSnapshot(db, req, meter) {
       const collection = tenant.collection(name);
       let q;
       if ((name === "properties" || name === "customers") && member.role === "broker") {
-        q = await collection.where("brokerUid", "==", uid).limit(limit).get();
+        if (typeof collection.where === "function") {
+          q = await collection.where("brokerUid", "==", uid).limit(limit).get();
+        } else {
+          const all = await collection.orderBy("createdAt", "desc").limit(limit).get();
+          const docs = all.docs.filter((doc) => doc.data().brokerUid === uid);
+          q = { size: docs.length, docs };
+        }
       } else if (name === "employeeLedger" && member.role !== "owner") {
         if (typeof collection.where === "function") {
           q = await collection.where("employeeUid", "==", uid).limit(limit).get();
