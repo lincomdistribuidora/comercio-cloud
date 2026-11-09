@@ -14,7 +14,7 @@ const ACQUISITION_STAGES = [
   ["published", "Captado e publicado"],
   ["closed", "Captação encerrada"],
 ];
-const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain"];
+const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
 
 /** Jornada guiada de captação, avaliação, documentação e gestão da carteira imobiliária. */
 export function PropertyManagement({ data, member, run, busy, user, tenantId }) {
@@ -239,8 +239,8 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       {editing?.id && (
         <Card title="Fotos, documentos e contratos do imóvel">
           <p className="mb-4 text-sm text-slate-500">Anexos privados da imobiliária. Inclua fotos, matrícula, documentos do proprietário, autorização de venda/locação, proposta e contrato. Limite de 30 arquivos, até 5 MB cada.</p>
-          <Field label="Adicionar fotos ou documentos (PNG, JPEG, WebP, PDF ou TXT)">
-            <input type="file" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.txt" onChange={uploadAttachments} disabled={uploading || busy} />
+          <Field label="Adicionar fotos ou documentos (PNG, JPEG, WebP, PDF, TXT, DOC ou DOCX)">
+            <input type="file" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.doc,.docx" onChange={uploadAttachments} disabled={uploading || busy} />
           </Field>
           {uploading && <p className="mt-3 text-sm text-slate-500">Enviando arquivos...</p>}
           {fileError && <p role="alert" className="mt-3 text-sm text-red-600">{fileError}</p>}
