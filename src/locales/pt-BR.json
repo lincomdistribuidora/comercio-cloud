@@ -845,7 +845,7 @@
       "note": "Observação"
     },
     "note": "O que foi conversado?",
-    "attachments": "Documentos e contratos (PDF, imagens ou TXT; até 5 MB cada)",
+    "attachments": "Documentos e contratos (PDF, imagens, TXT, DOC ou DOCX; até 5 MB cada)",
     "saveInteraction": "Salvar no histórico",
     "noHistory": "Ainda não há conversas ou observações registradas.",
     "download": "Abrir anexo",
