@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button, Field, Card } from "../components/ui";
 import { form } from "./shared";
 import { propertyAttachmentStore } from "../infrastructure/propertyAttachmentStore";
+import { PropertyLocationPicker } from "../components/PropertyLocationPicker";
 
 const STEPS = ["Proprietário e identificação", "Finalidade e avaliação", "Características e localização", "Conferência"];
 const ACQUISITION_STAGES = [
@@ -32,6 +33,19 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   const [newsItems, setNewsItems] = useState(() => data.settings?.publicSite?.news || []);
   const [uploading, setUploading] = useState(false);
   const [fileError, setFileError] = useState("");
+  const [geo, setGeo] = useState({});
+  const [photoUrls, setPhotoUrls] = useState({});
+
+  useEffect(() => {
+    let active = true;
+    const images = (editing?.attachments || []).filter((file) => file.type?.startsWith("image/"));
+    Promise.all(images.map(async (file) => [file.id, await propertyAttachmentStore.url(tenantId, file.id).catch(() => "")]))
+      .then((entries) => { if (active) setPhotoUrls(Object.fromEntries(entries.filter(([, url]) => url))); });
+    return () => {
+      active = false;
+      Object.values(photoUrls).forEach((url) => { if (url.startsWith("blob:")) URL.revokeObjectURL(url); });
+    };
+  }, [editing?.id, editing?.attachments, tenantId]);
   const visible = useMemo(() => rows
     .filter((item) => showArchived ? item.archived === true : item.archived !== true)
     .filter((item) => isOwner || item.brokerUid === user?.uid)
@@ -43,29 +57,33 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   async function submit(event) {
     event.preventDefault();
     const values = form(event);
-    if (!values.title?.trim() || !values.city?.trim()) {
+    const isDraft = event.nativeEvent?.submitter?.dataset?.draft === "true";
+    if (!isDraft && (!values.title?.trim() || !(values.city?.trim() || geo.city?.trim()))) {
       setStep(0);
       return;
     }
-    if (purpose === "sale" && !values.salePrice) {
+    if (!isDraft && purpose === "sale" && !values.salePrice) {
       setStep(1);
       return;
     }
-    if ((purpose === "rent" || purpose === "both") && !values.rentPrice) {
+    if (!isDraft && (purpose === "rent" || purpose === "both") && !values.rentPrice) {
       setStep(1);
       return;
     }
-    if (purpose === "both" && !values.salePrice) {
+    if (!isDraft && purpose === "both" && !values.salePrice) {
       setStep(1);
       return;
     }
-    if (values.published === "on" && !["authorized", "published"].includes(values.acquisitionStage)) {
+    if (!isDraft && values.published === "on" && !["authorized", "published"].includes(values.acquisitionStage)) {
       setStep(1);
       return;
     }
     const payload = {
       ...values,
-      id: editing?.id || "",
+      ...geo,
+      id: editing?.id || (isDraft ? crypto.randomUUID() : ""),
+      createIfMissing: isDraft && !editing?.id,
+      isDraft,
       purpose,
       salePrice: purpose === "rent" ? 0 : Math.round(Number(values.salePrice || 0) * 100),
       rentPrice: purpose === "sale" ? 0 : Math.round(Number(values.rentPrice || 0) * 100),
@@ -83,6 +101,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     if (await run("property", payload)) {
       setEditing(null);
       setCreating(false);
+      setGeo({});
       setPurpose("sale");
       setStep(0);
     }
@@ -101,6 +120,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     setCreating(false);
     setEditing(item);
     setPurpose(item.purpose || "sale");
+    setGeo({ latitude: item.latitude ?? "", longitude: item.longitude ?? "", postalCode: item.postalCode || "", street: item.street || "", number: item.number || "", neighborhood: item.neighborhood || "", city: item.city || "", state: item.state || "" });
     setStep(0);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -113,8 +133,8 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       setFileError("O imóvel pode ter até 30 anexos.");
       return;
     }
-    if (selected.some((file) => !FILE_TYPES.includes(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024)) {
-      setFileError("Use imagens PNG/JPEG/WebP, PDF, TXT, DOC ou DOCX de até 5 MB cada.");
+    if (selected.some((file) => !FILE_TYPES.includes(file.type) || file.size < 1 || file.size > 20 * 1024 * 1024)) {
+      setFileError("Use imagens PNG/JPEG/WebP, PDF, TXT, DOC ou DOCX de até 20 MB cada.");
       return;
     }
     setUploading(true);
@@ -173,7 +193,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-xl font-semibold">Carteira de imóveis</h2><p className="mt-1 text-sm text-slate-500">Capte, avalie e organize seus imóveis em um só lugar.</p></div>
-        {!creating && !editing && <Button onClick={() => { setEditing(null); setCreating(true); setPurpose("sale"); setStep(0); }}>+ Nova captação</Button>}
+        {!creating && !editing && <Button onClick={() => { setEditing(null); setCreating(true); setGeo({}); setPurpose("sale"); setStep(0); }}>+ Nova captação</Button>}
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -223,6 +243,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               <Field label="Bairro"><input name="neighborhood" defaultValue={editing?.neighborhood || ""} maxLength={80} /></Field>
               <Field label="Cidade"><input name="city" defaultValue={editing?.city || ""} maxLength={80} /></Field>
               <Field label="UF"><input name="state" defaultValue={editing?.state || ""} maxLength={2} /></Field>
+              <PropertyLocationPicker value={geo} onChange={setGeo} />
               <div className="sm:col-span-2 lg:col-span-3"><Field label="Descrição e características"><textarea name="description" rows="4" defaultValue={editing?.description || ""} maxLength={3000} placeholder="Diferenciais, conservação, infraestrutura e localização." /></Field></div>
             </section>
             <section className={step === 3 ? "space-y-4" : "hidden"}>
@@ -233,7 +254,10 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
             </section>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
               {step > 0 ? <Button type="button" secondary onClick={() => setStep((value) => Math.max(0, value - 1))}>Voltar</Button> : <span />}
-              {step < STEPS.length - 1 ? <Button type="button" onClick={() => setStep((value) => Math.min(STEPS.length - 1, value + 1))}>Continuar</Button> : <Button disabled={busy}>{busy ? "Salvando..." : editing ? "Salvar alterações" : "Salvar captação"}</Button>}
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" secondary data-draft="true" disabled={busy}>{busy ? "Salvando..." : "Salvar rascunho"}</Button>
+                {step < STEPS.length - 1 ? <Button type="button" onClick={() => setStep((value) => Math.min(STEPS.length - 1, value + 1))}>Continuar</Button> : <Button disabled={busy}>{busy ? "Salvando..." : editing ? "Finalizar captação" : "Salvar captação"}</Button>}
+              </div>
             </div>
           </form>
         </Card>
@@ -241,11 +265,11 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
 
       {editing?.id && (
         <Card title="Fotos, documentos e contratos">
-          <p className="mb-4 text-sm text-slate-500">Adicione fotos, matrícula, documentos do proprietário, autorizações, propostas e contratos. Até 30 arquivos de 5 MB.</p>
-          <Field label="Adicionar fotos ou documentos"><input type="file" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.doc,.docx" onChange={uploadAttachments} disabled={uploading || busy} /></Field>
+          <p className="mb-4 text-sm text-slate-500">Adicione fotos, matrícula, documentos do proprietário, autorizações, propostas e contratos. Até 30 arquivos de 20 MB cada. Fotos podem ser visualizadas na carteira do imóvel.</p>
+          <Field label="Adicionar fotos do imóvel, documentos e contratos"><input type="file" multiple accept="image/png,image/jpeg,image/webp,.pdf,.txt,.doc,.docx" onChange={uploadAttachments} disabled={uploading || busy} /></Field>
           {uploading && <p className="mt-3 text-sm text-slate-500">Enviando arquivos...</p>}
           {fileError && <p role="alert" className="mt-3 text-sm text-red-600">{fileError}</p>}
-          {(editing.attachments || []).length ? <div className="mt-4 grid gap-2 sm:grid-cols-2">{editing.attachments.map((file) => <div key={file.id} className="flex items-center justify-between gap-3 rounded-xl border p-3 dark:border-slate-700"><span className="min-w-0 break-all text-sm">{file.type.startsWith("image/") ? "Foto" : "Documento"} · {file.name}</span><div className="flex gap-3 text-sm"><button type="button" className="underline" onClick={() => downloadAttachment(file)}>Abrir</button><button type="button" className="text-red-600 underline" onClick={() => removeAttachment(file)}>Remover</button></div></div>)}</div> : <p className="mt-3 text-sm text-slate-500">Nenhum anexo cadastrado.</p>}
+          {(editing.attachments || []).length ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{editing.attachments.map((file) => <div key={file.id} className="flex min-w-0 items-center gap-3 rounded-xl border p-3 dark:border-slate-700">{file.type.startsWith("image/") && photoUrls[file.id] ? <img src={photoUrls[file.id]} alt={file.name} className="h-20 w-24 shrink-0 rounded-lg object-cover" /> : <div className="flex h-20 w-24 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs dark:bg-slate-800">{file.type.startsWith("image/") ? "Foto" : "Documento"}</div>}<div className="min-w-0 flex-1"><p className="break-all text-sm">{file.name}</p><div className="mt-2 flex gap-3 text-sm"><button type="button" className="underline" onClick={() => downloadAttachment(file)}>Abrir</button><button type="button" className="text-red-600 underline" onClick={() => removeAttachment(file)}>Remover</button></div></div></div>)}</div> : <p className="mt-3 text-sm text-slate-500">Nenhum anexo cadastrado.</p>}
         </Card>
       )}
 
@@ -263,7 +287,8 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
           {visible.map((item) => (
             <Card key={item.id}>
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{item.code || "CAPTAÇÃO"}</p><h3 className="mt-1 line-clamp-2 font-semibold">{item.title || "Imóvel sem título"}</h3><p className="mt-1 text-sm text-slate-500">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ") || "Localização não informada"}</p></div>
+                <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{item.code || "CAPTAÇÃO"}</p><h3 className="mt-1 line-clamp-2 font-semibold">{item.title || "Imóvel sem título"}</h3><p className="mt-1 text-sm text-slate-500">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ") || "Localização não informada"}</p>
+                  {item.isDraft && <span className="mt-2 inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-200">Rascunho · continuar depois</span>}</div>
                 <span className="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{purposeLabel(item.purpose)}</span>
               </div>
               <div className="my-4 space-y-1 border-y border-slate-100 py-3 text-sm dark:border-slate-700">
@@ -273,7 +298,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
                 <p><span className="text-slate-500">Proprietário:</span> {item.ownerName || "Não informado"}</p>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium dark:bg-slate-800">{stageLabel(item.acquisitionStage)}</span><p className="mt-2 text-xs text-slate-500">{item.attachments?.length || 0} arquivo(s) · {item.area ? item.area + " m²" : "Área não informada"}</p></div>
+                <div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium dark:bg-slate-800">{item.isDraft ? "Rascunho" : stageLabel(item.acquisitionStage)}</span><p className="mt-2 text-xs text-slate-500">{item.attachments?.length || 0} arquivo(s) · {item.area ? item.area + " m²" : "Área não informada"}</p></div>
                 <div className="flex flex-wrap gap-2"><Button type="button" secondary onClick={() => startEdit(item)}>Abrir</Button><Button type="button" secondary onClick={() => run("property", { id: item.id, archived: !item.archived })}>{item.archived ? "Reativar" : "Arquivar"}</Button></div>
               </div>
             </Card>
