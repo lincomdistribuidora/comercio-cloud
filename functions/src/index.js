@@ -552,6 +552,25 @@ async function handleCommand(req, meter) {
     };
     const stamp = () => FieldValue.serverTimestamp();
     const now = new Date().toISOString();
+    const sectors = Array.isArray(settings.sectors) && settings.sectors.length
+      ? settings.sectors
+      : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : "independent_seller"];
+    const enabledModules = new Set((settings.enabledModules || []).filter((module) => modulesForSectors(sectors).includes(module)));
+    const actionModules = {
+      product: "products", productImage: "products",
+      sale: "sales", approve: "sales",
+      movement: "stock", stockReceipt: "stock",
+      menuSave: "menus", menuDelete: "menus",
+      property: "property_management",
+      employee: "team",
+      employeeVoucher: "employee_vouchers", employeeVoucherPayment: "employee_vouchers",
+      customer: "customers", supplier: "suppliers",
+      entry: "finance", settle: "finance",
+      websiteSettings: "website", companyLogo: "website",
+    };
+    const requiredModule = actionModules[action];
+    if (requiredModule && !enabledModules.has(requiredModule))
+      fail("Este módulo não está habilitado para o segmento desta empresa.", "failed-precondition");
     if (action === "product") {
       need("products.write");
       const r = ref("products", p.id ? identifier(p.id) : undefined);
