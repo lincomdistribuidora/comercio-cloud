@@ -226,18 +226,27 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="text-xl font-semibold">Carteira de imóveis</h2><p className="mt-1 text-sm text-slate-500">Capte, avalie e organize seus imóveis em um só lugar.</p></div>
-        {!creating && !editing && <Button onClick={() => { setEditing(null); setCreating(true); setGeo({}); setPurpose("sale"); setStep(0); }}>+ Nova captação</Button>}
+        <div>
+          <h2 className="text-xl font-semibold">{creating || editing ? (editing ? "Editar captação" : "Nova captação") : showNews ? "Conteúdo do site" : showArchived ? "Captações arquivadas" : "Carteira de imóveis"}</h2>
+          <p className="mt-1 text-sm text-slate-500">{creating || editing ? "Preencha as etapas no seu ritmo e salve como rascunho quando precisar." : showNews ? "Gerencie notícias e comunicados sem misturar com a rotina de captação." : showArchived ? "Captações arquivadas ficam guardadas aqui e podem ser restauradas a qualquer momento." : "Encontre, acompanhe e organize suas captações em um só lugar."}</p>
+        </div>
+        {!creating && !editing && !showNews && !showArchived && <Button onClick={() => { setEditing(null); setCreating(true); setGeo({}); setPurpose("sale"); setStep(0); }}>+ Nova captação</Button>}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      {!creating && !editing && <nav aria-label="Seções de imóveis" className="grid grid-cols-3 gap-2">
+        <button type="button" onClick={() => { setShowArchived(false); setShowNews(false); }} aria-current={!showArchived && !showNews ? "page" : undefined} className={"rounded-xl border px-3 py-3 text-sm font-semibold transition " + (!showArchived && !showNews ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800")}>Carteira <span className="ml-1 opacity-80">({rows.filter((item) => item.archived !== true && (isOwner || item.brokerUid === user?.uid)).length})</span></button>
+        <button type="button" onClick={() => { setShowArchived(true); setShowNews(false); }} aria-current={showArchived ? "page" : undefined} className={"rounded-xl border px-3 py-3 text-sm font-semibold transition " + (showArchived ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800")}>Arquivados <span className="ml-1 opacity-80">({rows.filter((item) => item.archived === true && (isOwner || item.brokerUid === user?.uid)).length})</span></button>
+        <button type="button" onClick={() => { setShowArchived(false); setShowNews(true); }} aria-current={showNews ? "page" : undefined} className={"rounded-xl border px-3 py-3 text-sm font-semibold transition " + (showNews ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800")}>Conteúdo do site</button>
+      </nav>}
+
+      {!creating && !editing && !showNews && !showArchived && <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
           ["Imóveis na carteira", activeRows.length],
           ["Novas captações", countByStage("new")],
           ["Em avaliação", countByStage("under_evaluation")],
           ["Autorizados / publicados", countByStage("authorized") + countByStage("published")],
         ].map(([label, value]) => <Card key={label}><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-semibold tabular-nums">{value}</p></Card>)}
-      </div>
+      </div>}
 
       {(creating || editing) && (
         <Card title={editing ? "Editar captação" : "Nova captação de imóvel"}>
@@ -308,16 +317,15 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
         </Card>
       )}
 
-      <Card title="Filtros da carteira">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <Field label="Buscar imóvel"><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nome, código, bairro, cidade ou proprietário" /></Field>
+      {!showNews && <Card title={showArchived ? "Buscar captação arquivada" : "Encontrar um imóvel"}>
+        <div className="grid gap-3 md:grid-cols-3">
+          <Field label="Buscar por imóvel ou proprietário"><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nome, código, bairro, cidade ou proprietário" /></Field>
           <Field label="Finalidade"><select value={purposeFilter} onChange={(event) => setPurposeFilter(event.target.value)}><option value="all">Todas</option><option value="sale">Venda</option><option value="rent">Locação</option><option value="both">Venda e locação</option></select></Field>
           <Field label="Etapa da captação"><select value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}><option value="all">Todas as etapas</option>{ACQUISITION_STAGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
-          <label className="flex items-end gap-2 pb-2 text-sm"><input className="w-auto" type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />Mostrar arquivados</label>
         </div>
-      </Card>
+      </Card>}
 
-      {visible.length === 0 ? <Card><div className="py-8 text-center"><p className="font-semibold">Nenhum imóvel encontrado</p><p className="mt-1 text-sm text-slate-500">Ajuste os filtros ou comece uma nova captação.</p><div className="mt-4"><Button onClick={() => { setEditing(null); setCreating(true); setStep(0); }}>Iniciar captação</Button></div></div></Card> : (
+      {!showNews && (visible.length === 0 ? <Card><div className="py-8 text-center"><p className="font-semibold">{showArchived ? "Nenhuma captação arquivada" : "Nenhum imóvel encontrado"}</p><p className="mt-1 text-sm text-slate-500">{showArchived ? "Quando você arquivar um imóvel, ele ficará disponível aqui para restauração." : "Ajuste os filtros ou comece uma nova captação."}</p><div className="mt-4">{!showArchived && <Button onClick={() => { setEditing(null); setCreating(true); setStep(0); }}>Iniciar captação</Button>}</div></div></Card> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visible.map((item) => (
             <Card key={item.id}>
@@ -335,20 +343,21 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium dark:bg-slate-800">{item.isDraft ? "Rascunho" : stageLabel(item.acquisitionStage)}</span><p className="mt-2 text-xs text-slate-500">{item.attachments?.length || 0} arquivo(s) · {item.area ? item.area + " m²" : "Área não informada"}</p></div>
-                <div className="flex flex-wrap gap-2"><Button type="button" secondary onClick={() => startEdit(item)}>Abrir</Button><Button type="button" secondary onClick={() => run("property", { id: item.id, archived: !item.archived })}>{item.archived ? "Reativar" : "Arquivar"}</Button></div>
+                <div className="flex flex-wrap gap-2"><Button type="button" secondary onClick={() => startEdit(item)}>Abrir</Button><Button type="button" secondary onClick={() => run("property", { id: item.id, archived: !item.archived })}>{item.archived ? "Restaurar na carteira" : "Arquivar"}</Button></div>
               </div>
             </Card>
           ))}
         </div>
-      )}
+      ))}
 
-      <Card title="Publicações no site">
+      {showNews && <Card title="Publicações no site">
         <div className="flex items-center justify-between gap-3"><p className="text-sm text-slate-500">Notícias, comunicados e novidades da imobiliária.</p><Button type="button" secondary onClick={() => setShowNews((value) => !value)}>{showNews ? "Ocultar" : "Gerenciar notícias"}</Button></div>
-        {showNews && <form onSubmit={saveNews} className="mt-4 space-y-4">
+        <form onSubmit={saveNews} className="mt-4 space-y-4">
+          {newsItems.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-800">Nenhuma notícia cadastrada.</p>}
           {newsItems.map((item, index) => <fieldset key={index} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2"><legend className="px-2">Notícia {index + 1}</legend><Field label="Data"><input type="date" value={item.date || ""} onChange={(event) => updateNews(index, "date", event.target.value)} required /></Field><Field label="Título"><input value={item.title || ""} maxLength={120} onChange={(event) => updateNews(index, "title", event.target.value)} required /></Field><Field label="Imagem HTTPS (opcional)"><input type="url" value={item.image || ""} onChange={(event) => updateNews(index, "image", event.target.value)} placeholder="https://..." /></Field><Field label="Conteúdo"><textarea rows="4" value={item.body || ""} maxLength={3000} onChange={(event) => updateNews(index, "body", event.target.value)} required /></Field><label className="flex items-center gap-2 text-sm"><input className="w-auto" type="checkbox" checked={item.enabled === true} onChange={(event) => updateNews(index, "enabled", event.target.checked)} />Publicar no site</label><button type="button" className="text-left text-sm underline" onClick={() => setNewsItems((items) => items.filter((_, i) => i !== index))}>Remover notícia</button></fieldset>)}
           <div className="flex flex-wrap gap-2"><Button type="button" secondary disabled={newsItems.length >= 30} onClick={() => setNewsItems((items) => [...items, { title: "", body: "", date: new Date().toLocaleDateString("en-CA"), image: "", enabled: false }])}>Adicionar notícia</Button><Button disabled={busy}>{busy ? "Salvando..." : "Salvar notícias"}</Button></div>
-        </form>}
-      </Card>
+        </form>
+      </Card>}
     </div>
   );
 }
