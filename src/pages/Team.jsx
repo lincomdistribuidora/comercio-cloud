@@ -16,7 +16,7 @@ import { money, form, Badge, Packaging } from "./shared";
 /** Funcionário com salário administrativo e capacidades independentes do perfil inicial. */
 export function Team({ data: d, member, run, busy }) {
   const { t } = useTranslation();
-  const realEstateEnabled = (d.settings?.sectors || []).some((sector) => ["real_estate", "real_estate_agent"].includes(sector));
+  const realEstateEnabled = (d.settings?.sectors || []).some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && (d.settings?.enabledModules || []).includes("property_management");
   const [edit, setEdit] = useState(null),
     [role, setRole] = useState("seller"),
     [permissions, setPermissions] = useState(rolePermissions("seller"));
