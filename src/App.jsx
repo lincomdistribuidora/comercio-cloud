@@ -7,7 +7,7 @@ import { CompanyLogo } from "./components/CompanyLogo";
 import { HelpTour } from "./components/HelpTour";
 import { IndustrySetupFields } from "./components/IndustrySetupFields";
 import { OrbitWelcome } from "./components/OrbitWelcome";
-import { websiteSuggestions } from "./domain/industryCatalog";
+import { websiteSuggestions, normalizeModulesForIndustries } from "./domain/industryCatalog";
 import { companyAppearance } from "./domain/companyAppearance";
 import { Procurement } from "./components/Procurement";
 import { LegacyExport } from "./pages/LegacyExport";
@@ -162,42 +162,35 @@ export default function App() {
       </main>
     );
   const member = w.tenant.member;
+  const sectors = w.data?.settings?.sectors || (w.data?.settings?.sector === "distributor" ? ["distributor"] : []);
+  // Compatibilidade defensiva: módulos antigos/incompatíveis não aparecem nem em contas já criadas.
+  const enabledModules = new Set(normalizeModulesForIndustries(w.data?.settings?.enabledModules, sectors));
+  const hasModule = (id) => enabledModules.has(id);
+  const isRealEstate = sectors.some((sector) => ["real_estate", "real_estate_agent"].includes(sector));
   const pages = [
-    ...(member.role === "owner" || w.user.platformAdmin
-      ? [["businesses", Building2]]
-      : []),
-    ...(can(member, "website.manage")
-      ? [
-          ["website", Building2],
-          ["menus", BookOpen],
-        ]
-      : []),
+    ...(member.role === "owner" || w.user.platformAdmin ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
-    ["products", Package],
-    ...((w.data?.settings?.sectors || []).some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && (member.role === "owner" || can(member, "properties.manage")) ? [["properties", Home]] : []),
-    ...(can(member, "stock.adjust") ? [["purchases", Truck]] : []),
-    ["stock", Warehouse],
-    ...(can(member, "reports.view") ? [["reports", Activity]] : []),
-    ["sales", ShoppingBag],
-    ...(member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (w.data?.employeeLedger?.length || 0) > 0 ? [["vouchers", Wallet]] : []),
-    ["customers", Contact],
-    ["suppliers", Truck],
-    ...(can(member, "employees.manage") ? [["team", Users]] : []),
-    ...(can(member, "finance.manage") ? [["finance", Wallet]] : []),
-    ...(can(member, "files.manage") && !isFirebase
-      ? [["files", FolderOpen]]
-      : []),
+    ...(hasModule("property_management") && isRealEstate && (member.role === "owner" || can(member, "properties.manage")) ? [["properties", Home]] : []),
+    ...(hasModule("products") ? [["products", Package]] : []),
+    ...(hasModule("sales") ? [["sales", ShoppingBag]] : []),
+    ...(hasModule("stock") ? [["stock", Warehouse]] : []),
+    ...(hasModule("stock") && can(member, "stock.adjust") ? [["purchases", Truck]] : []),
+    ...(hasModule("reports") && can(member, "reports.view") ? [["reports", Activity]] : []),
+    ...(hasModule("customers") ? [["customers", Contact]] : []),
+    ...(hasModule("suppliers") ? [["suppliers", Truck]] : []),
+    ...(hasModule("team") && can(member, "employees.manage") ? [["team", Users]] : []),
+    ...(hasModule("finance") && can(member, "finance.manage") ? [["finance", Wallet]] : []),
+    ...(hasModule("website") && can(member, "website.manage") ? [["website", Building2]] : []),
+    ...(hasModule("menus") && can(member, "website.manage") ? [["menus", BookOpen]] : []),
+    ...(hasModule("employee_vouchers") && (member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (w.data?.employeeLedger?.length || 0) > 0) ? [["vouchers", Wallet]] : []),
+    ...(can(member, "files.manage") && !isFirebase ? [["files", FolderOpen]] : []),
     ...(w.user.platformAdmin ? [["platform", ShieldCheck]] : []),
-    ...(member.role === "owner" || w.user.platformAdmin
-      ? [
-          ...(w.user.platformAdmin && legacyExportMenuVisible(import.meta.env, window.location.hostname)
-            ? [["legacyExport", FolderOpen]]
-            : []),
-          ["backup", FolderOpen],
-          ["usage", Activity],
-          ["settings", SettingsIcon],
-        ]
-      : []),
+    ...(member.role === "owner" || w.user.platformAdmin ? [
+      ...(w.user.platformAdmin && legacyExportMenuVisible(import.meta.env, window.location.hostname) ? [["legacyExport", FolderOpen]] : []),
+      ["backup", FolderOpen],
+      ["usage", Activity],
+      ["settings", SettingsIcon],
+    ] : []),
   ];
   const props = {
     data: w.data,
@@ -246,10 +239,7 @@ export default function App() {
     businesses: Businesses,
     platform: Platform,
   };
-  const enabledModules = new Set(w.data?.settings?.enabledModules || ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"]);
-  const pageModules = { properties: "property_management", products: "products", sales: "sales", stock: "stock", purchases: "stock", reports: "reports", website: "website", menus: "menus", customers: "customers", suppliers: "suppliers", team: "team", finance: "finance", vouchers: "finance" };
-  const visiblePages = pages.filter(([key]) => !pageModules[key] || enabledModules.has(pageModules[key]));
-  const effectivePage = visiblePages.some(([key]) => key === page) ? page : "overview";
+  const effectivePage = pages.some(([key]) => key === page) ? page : "overview";
   const Page = components[effectivePage];
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
