@@ -34,7 +34,7 @@ test("arquivos vazios, executáveis, SVG e tamanho acima do limite são recusado
     new File([], "vazio.txt", { type: "text/plain" }),
     new File(["x"], "x.svg", { type: "image/svg+xml" }),
     new File(["x"], "x.exe", { type: "application/octet-stream" }),
-    new File([new Uint8Array(5 * 1024 * 1024 + 1)], "grande.pdf", {
+    new File([new Uint8Array(20 * 1024 * 1024 + 1)], "grande.pdf", {
       type: "application/pdf",
     }),
   ])
