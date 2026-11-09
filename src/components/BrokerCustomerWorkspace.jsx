@@ -125,7 +125,7 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
               className="block w-full text-sm"
               type="file"
               multiple
-              accept=".png,.jpg,.jpeg,.webp,.pdf,.txt"
+              accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.doc,.docx"
               onChange={(event) => setFiles([...event.target.files])}
             />
           </Field>
