@@ -21,35 +21,49 @@ export const INDUSTRIES = Object.freeze([
 export const MODULES = Object.freeze([
   { id: "products", label: "Produtos e catálogo", active: true },
   { id: "sales", label: "Vendas", active: true },
-  { id: "stock", label: "Estoque", active: true },
-  { id: "customers", label: "Clientes", active: true },
+  { id: "stock", label: "Estoque e compras", active: true },
+  { id: "customers", label: "Clientes e contatos", active: true },
   { id: "suppliers", label: "Fornecedores", active: true },
   { id: "team", label: "Equipe e funcionários", active: true },
   { id: "finance", label: "Financeiro", active: true },
   { id: "reports", label: "Relatórios", active: true },
-  { id: "website", label: "Site público", active: true },
+  { id: "website", label: "Site institucional", active: true },
   { id: "menus", label: "Cardápios e vitrines", active: true },
+  { id: "employee_vouchers", label: "Vales de funcionários", active: true },
+  { id: "property_management", label: "Imóveis, vendas e locações", active: true },
   { id: "cash_register", label: "Frente de caixa e leitor de código de barras", active: false },
   { id: "cash_sessions", label: "Abertura, suprimento e fechamento de caixa", active: false },
   { id: "appointments", label: "Agendamentos e fila de atendimento", active: false },
   { id: "services", label: "Serviços e profissionais", active: false },
   { id: "commissions", label: "Comissões e folha", active: false },
   { id: "loyalty", label: "Programa de fidelidade", active: false },
-  { id: "property_management", label: "Imóveis, vendas e locações", active: true },
   { id: "professional_cases", label: "Processos e projetos profissionais", active: false },
   { id: "health_records", label: "Prontuários e rotinas clínicas", active: false },
   { id: "pet_care", label: "Serviços e histórico pet", active: false },
 ]);
 
-const COMMON = ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website"];
+const COMMERCE = ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website"];
 const PRESETS = Object.freeze({
-  distributor: [...COMMON, "menus"],
-  restaurant: [...COMMON, "menus"],
-  snack_bar: [...COMMON, "menus"],
-  tobacco_shop: [...COMMON],
+  distributor: [...COMMERCE, "menus", "employee_vouchers"],
+  restaurant: [...COMMERCE, "menus", "employee_vouchers"],
+  snack_bar: [...COMMERCE, "menus", "employee_vouchers"],
+  tobacco_shop: [...COMMERCE, "employee_vouchers"],
   independent_seller: ["products", "sales", "customers", "finance", "website"],
   real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
   real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
+});
+
+const INDUSTRY_PERMISSIONS = Object.freeze({
+  products: ["products.write"],
+  sales: ["sales.create", "sales.approve"],
+  stock: ["stock.adjust"],
+  team: ["employees.manage"],
+  finance: ["finance.manage"],
+  reports: ["reports.view"],
+  website: ["website.manage"],
+  menus: ["tables.configure"],
+  property_management: ["properties.manage"],
+  employee_vouchers: ["employee.vouchers"],
 });
 
 export function normalizeIndustries(values) {
@@ -61,9 +75,30 @@ export function modulesForIndustries(industries) {
   return [...new Set(normalizeIndustries(industries).flatMap((id) => PRESETS[id] || []))];
 }
 
+export function modulesAvailableForIndustries(industries) {
+  const allowed = new Set(modulesForIndustries(industries));
+  return MODULES.filter((item) => item.active && allowed.has(item.id));
+}
+
 export function normalizeModules(values) {
   const allowed = new Set(MODULES.filter((item) => item.active).map((item) => item.id));
   return [...new Set((Array.isArray(values) ? values : []).filter((id) => allowed.has(id)))];
+}
+
+export function normalizeModulesForIndustries(values, industries) {
+  const compatible = new Set(modulesForIndustries(industries));
+  const selected = Array.isArray(values) ? values : [...compatible];
+  return [...new Set(selected.filter((id) => compatible.has(id)))];
+}
+
+export function permissionsForIndustries(industries) {
+  const modules = new Set(modulesForIndustries(industries));
+  return [...new Set([...modules].flatMap((id) => INDUSTRY_PERMISSIONS[id] || []))];
+}
+
+export function filterPermissionsForIndustries(permissions, industries) {
+  const allowed = new Set(permissionsForIndustries(industries));
+  return (Array.isArray(permissions) ? permissions : []).filter((permission) => allowed.has(permission));
 }
 
 export function industryLabels(values) {
@@ -77,7 +112,7 @@ export function websiteSuggestions(name, industries) {
   const focus = labels.length ? labels.join(", ").toLowerCase() : "comércio e serviços";
   return {
     headline: `${business}: qualidade e atendimento para você.`,
-    description: `A ${business} atua em ${focus}. Trabalhamos para oferecer produtos e serviços com qualidade, praticidade e um atendimento próximo. Conheça nossas opções e fale com a nossa equipe.`,
-    message: `Olá! Encontrei a ${business} pelo site e gostaria de saber mais sobre os produtos e serviços disponíveis.`,
+    description: `A ${business} atua em ${focus}. Trabalhamos para oferecer soluções e serviços com qualidade, praticidade e um atendimento próximo. Conheça nossa operação e fale com a nossa equipe.`,
+    message: `Olá! Encontrei a ${business} pelo site e gostaria de saber mais sobre os serviços disponíveis.`,
   };
 }
