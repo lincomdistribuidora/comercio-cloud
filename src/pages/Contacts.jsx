@@ -25,7 +25,8 @@ export function Contacts({
     [selected, setSelected] = useState(""),
     [creating, setCreating] = useState(false),
     [search, setSearch] = useState("");
-  const isBrokerWorkspace = (d.settings.sectors || []).some((sector) => ["real_estate", "real_estate_agent"].includes(sector));
+  const industries = d.settings.sectors || (d.settings.sector === "distributor" ? ["distributor"] : [d.settings.sector]);
+  const isBrokerWorkspace = industries.some((sector) => ["real_estate", "real_estate_agent"].includes(sector));
   const rows = (type === "customer" ? d.customers : d.suppliers)
     .filter((c) => showArchived || !c.archived)
     .filter((c) =>
@@ -172,7 +173,7 @@ export function Contacts({
                       <Cell>
                         <div className="flex flex-wrap gap-2">
                           <Button secondary onClick={() => setSelected(c.id)}>Acompanhar</Button>
-                          {c.phone && !c.interactions?.some((item) => item.channel === "whatsapp") && (
+                          {buildWhatsAppUrl(c.phone, FIRST_CONTACT_TEMPLATE({ name: c.name })) && !c.interactions?.some((item) => item.channel === "whatsapp") && (
                             <Button onClick={() => {
                               const url = buildWhatsAppUrl(c.phone, FIRST_CONTACT_TEMPLATE({ name: c.name }));
                               if (url) window.open(url, "_blank", "noopener,noreferrer");
