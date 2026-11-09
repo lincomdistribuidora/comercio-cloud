@@ -72,7 +72,7 @@ service firebase.storage {
             category == "customer-attachments" && permitted(tid, "customers.manage") ||
             category == "property-attachments" && permitted(tid, "properties.manage")) &&
           request.resource.size > 0 &&
-          request.resource.size <= 5 * 1024 * 1024 &&
+          request.resource.size <= 20 * 1024 * 1024 &&
           request.resource.contentType in [
             "image/png",
             "image/jpeg",
