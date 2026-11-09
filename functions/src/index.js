@@ -90,7 +90,7 @@ const MODULE_PERMISSIONS = {
   stock: ["stock.adjust"], team: ["employees.manage"], finance: ["finance.manage"],
   reports: ["reports.view"], website: ["website.manage"],
   property_management: ["properties.manage"],
-  customers: ["customers.manage", "files.manage"],
+  customers: ["customers.manage"],
 };
 function permissionsForSectors(sectors, selectedModules) {
   const defaults = modulesForSectors(sectors);
