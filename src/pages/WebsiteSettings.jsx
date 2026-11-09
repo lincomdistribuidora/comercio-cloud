@@ -42,6 +42,8 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
       "posts",
       site.posts.map((p, i) => (i === index ? { ...p, [field]: value } : p)),
     );
+  const newsChange = (index, field, value) =>
+    change("news", site.news.map((item, i) => i === index ? { ...item, [field]: value } : item));
   async function save(e) {
     e.preventDefault();
     setError("");
@@ -231,6 +233,23 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
         >
           Adicionar rede ou link
         </Button>
+      </Card>
+      <Card title="Notícias da imobiliária">
+        <p className="mb-4 text-sm">Publique comunicados, novidades e conteúdos próprios diretamente no site da imobiliária ou do corretor. Estas notícias não precisam de link em rede social.</p>
+        <div className="space-y-4">
+          {site.news.map((item, i) => (
+            <fieldset key={i} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2">
+              <legend className="px-2">Notícia {i + 1}</legend>
+              <Field label="Data" type="date" value={item.date} onChange={(e) => newsChange(i, "date", e.target.value)} />
+              <Field label="Título" value={item.title} maxLength={120} onChange={(e) => newsChange(i, "title", e.target.value)} />
+              <Field label="URL HTTPS da imagem (opcional)" type="url" value={item.image} onChange={(e) => newsChange(i, "image", e.target.value)} placeholder="https://..." />
+              <Field label="Conteúdo da notícia"><textarea rows={4} value={item.body} maxLength={3000} onChange={(e) => newsChange(i, "body", e.target.value)} /></Field>
+              <label className="flex items-center gap-2"><input className="w-auto" type="checkbox" checked={item.enabled} onChange={(e) => newsChange(i, "enabled", e.target.checked)} />Publicar no site</label>
+              <button type="button" className="text-left text-sm underline" onClick={() => change("news", site.news.filter((_, n) => n !== i))}>Remover notícia</button>
+            </fieldset>
+          ))}
+        </div>
+        <Button type="button" disabled={site.news.length >= 30} onClick={() => change("news", [...site.news, { title: "", body: "", date: new Date().toLocaleDateString("en-CA"), image: "", enabled: false }])}>Adicionar notícia</Button>
       </Card>
       <Card title="Notícias e publicações do carrossel">
         <p className="mb-4 text-sm">
