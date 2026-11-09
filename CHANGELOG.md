@@ -2,11 +2,11 @@
 
 ## 0.5.2
 
-- Segmentação de módulos por setor, com isolamento dos recursos comerciais para imobiliárias e corretores.
+- Segmentação de módulos por setor, com isolamento dos recursos comerciais para imobiliárias e corretores; estoque opcional para corretor e segmento Construtora com controle de estoque.
 - Gestão de imóveis, permissões específicas de corretores e vitrine pública de imóveis publicados.
 - Ajustes no fluxo de equipe, permissões e compatibilidade dos módulos de vales.
 - Exibição da versão da Órbita no rodapé do site e na navegação autenticada.
-- Saudação contextual pelo horário, identificando a empresa ativa no cabeçalho.
+- Saudação contextual pelo horário, identificando a pessoa conectada no cabeçalho.
 - Navegação para o Programa de Parceiros inicia a página no topo, inclusive em dispositivos móveis.
 
 ## 0.4.1
