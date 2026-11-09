@@ -1383,7 +1383,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if (!d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) || !d.settings.enabledModules?.includes("property_management"))
           throw new Error("O módulo imobiliário não está habilitado neste estabelecimento.");
         const current = payload.id ? d.properties.find((item) => item.id === payload.id) : null;
-        if (payload.id && !current) throw new Error("Imóvel não encontrado.");
+        if (payload.id && !current && payload.createIfMissing !== true) throw new Error("Imóvel não encontrado.");
         if (current && member.role !== "owner" && current.brokerUid !== member.uid)
           throw new Error("Você só pode alterar os imóveis atribuídos a você.");
         if (typeof payload.archived === "boolean") {
@@ -1396,7 +1396,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             if (!broker) throw new Error("Selecione um corretor ativo cadastrado nesta imobiliária.");
           }
           const property = {
-            id: current?.id || id(),
+            id: current?.id || payload.id || id(),
             title: String(payload.title || "").trim(),
             code: String(payload.code || "").trim(),
             propertyType: payload.propertyType,
