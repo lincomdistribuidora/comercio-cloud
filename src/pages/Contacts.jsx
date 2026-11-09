@@ -32,7 +32,7 @@ export function Contacts({
   const selectedCustomer = d.customers.find((customer) => customer.id === selected);
   const allRows = (type === "customer" ? d.customers : d.suppliers)
     .filter((c) => showArchived || !c.archived);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const brokerStats = isBrokerWorkspace ? {
     total: allRows.length,
     new: allRows.filter((c) => (c.stage || "new") === "new").length,
