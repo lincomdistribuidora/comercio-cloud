@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildWhatsAppUrl, normalizeWhatsAppNumber, FIRST_CONTACT_TEMPLATE } from "../src/domain/customerRelationship.js";
+import { rolePermissions } from "../src/domain/policy.js";
 
 test("normaliza telefone brasileiro para o formato internacional do WhatsApp", () => {
   assert.equal(normalizeWhatsAppNumber("(27) 99999-1234"), "5527999991234");
@@ -18,4 +19,10 @@ test("gera link público do WhatsApp com mensagem de apresentação codificada",
 
 test("não gera link quando o cliente não tem telefone válido", () => {
   assert.equal(buildWhatsAppUrl("", "Olá"), "");
+});
+
+test("perfil corretor recebe permissões para carteira, conversas e anexos", () => {
+  const permissions = rolePermissions("broker");
+  assert.ok(permissions.includes("customers.manage"));
+  assert.ok(permissions.includes("files.manage"));
 });
