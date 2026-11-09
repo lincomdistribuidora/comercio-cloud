@@ -4,7 +4,7 @@ import { isFirebase } from "./firebase";
 const LIMIT = 5 * 1024 * 1024;
 const TYPES = ["image/png","image/jpeg","image/webp","application/pdf","text/plain"];
 function path(tenantId, id, category, isPublic = false) {
-  if (!tenantId || tenantId.includes("/") || !id || !/^[a-zA-Z0-9-]{1,128}$/.test(id) || !["logo","products","menus","files","customer-attachments"].includes(category)) throw Error("Identificador de mídia inválido.");
+  if (!tenantId || tenantId.includes("/") || !id || !/^[a-zA-Z0-9-]{1,128}$/.test(id) || !["logo","products","menus","files","customer-attachments","property-attachments"].includes(category)) throw Error("Identificador de mídia inválido.");
   return `tenants/${tenantId}/${isPublic ? "public" : "private"}/${category}/${id}`;
 }
 function validate(file, imagesOnly = false) {
