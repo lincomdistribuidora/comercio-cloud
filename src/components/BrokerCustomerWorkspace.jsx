@@ -64,7 +64,7 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 text-base [&_button]:min-h-11 [&_button]:text-base [&_select]:min-h-11 [&_select]:text-base">
       <Card title={t("brokerCustomers.title")}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
