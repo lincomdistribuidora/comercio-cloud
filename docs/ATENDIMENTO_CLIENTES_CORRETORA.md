@@ -25,3 +25,20 @@ Os anexos aceitos são PNG, JPEG, WebP, PDF e TXT, com limite de 5 MB por arquiv
 - Sem interesse no momento
 
 O primeiro registro de conversa pelo WhatsApp avança automaticamente um cliente que ainda esteja em **Novo contato** para **Primeiro contato realizado**.
+
+
+## Documentos e contratos
+
+Cada registro do histórico pode incluir anexos classificados como contrato, documento pessoal, documento do imóvel ou outro arquivo. São aceitos PDF, PNG, JPEG, WebP, TXT, Word e Excel, com até 5 MB por arquivo e 10 anexos por registro. Os arquivos permanecem privados e vinculados ao estabelecimento e ao cliente. O sistema guarda os arquivos e seus metadados; não interpreta nem valida juridicamente contratos.
+
+## Retornos e alertas
+
+A corretora pode programar uma data e uma observação para o próximo contato de cada cliente. A carteira destaca retornos vencidos ou previstos para hoje e permite filtrar clientes com ou sem retorno programado. Ao registrar uma nova conversa ou observação, o alerta anterior é encerrado automaticamente. Os alertas aparecem dentro da tela de Clientes; nesta versão não há envio de notificações push, e-mail ou WhatsApp automático.
+
+## Indicadores e filtros
+
+A carteira apresenta total de clientes, novos contatos, clientes em atendimento, convertidos e retornos pendentes. Os filtros permitem combinar busca por nome/telefone/e-mail, etapa do atendimento e situação do retorno.
+
+## Regras de abordagem
+
+A mensagem inicial do WhatsApp só é oferecida enquanto o cliente estiver em Novo contato e ainda não houver conversa de WhatsApp registrada. Ao avançar para outra etapa, a ação de primeira mensagem desaparece. Se já houver conversa registrada, permanece disponível o atalho para abrir o WhatsApp. O link não envia mensagens automaticamente e não sincroniza o histórico.
