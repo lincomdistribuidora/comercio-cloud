@@ -591,6 +591,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         ),
       };
       if (access.member.role !== "owner") data.properties = data.properties.filter((property) => property.brokerUid === access.member.uid);
+      if (access.member.role === "broker") data.customers = data.customers.filter((customer) => customer.brokerUid === access.member.uid);
       if (!can(access.member, "employees.manage")) data.employees = [];
       else
         data.employees = data.employees.map((e) => ({
@@ -1382,7 +1383,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if (!d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) || !d.settings.enabledModules?.includes("property_management"))
           throw new Error("O módulo imobiliário não está habilitado neste estabelecimento.");
         const current = payload.id ? d.properties.find((item) => item.id === payload.id) : null;
-        if (payload.id && !current) throw new Error("Imóvel não encontrado.");
+        if (payload.id && !current && payload.createIfMissing !== true) throw new Error("Imóvel não encontrado.");
         if (current && member.role !== "owner" && current.brokerUid !== member.uid)
           throw new Error("Você só pode alterar os imóveis atribuídos a você.");
         if (typeof payload.archived === "boolean") {
@@ -1395,7 +1396,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             if (!broker) throw new Error("Selecione um corretor ativo cadastrado nesta imobiliária.");
           }
           const property = {
-            id: current?.id || id(),
+            id: current?.id || payload.id || id(),
             title: String(payload.title || "").trim(),
             code: String(payload.code || "").trim(),
             propertyType: payload.propertyType,
@@ -1414,20 +1415,49 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             neighborhood: String(payload.neighborhood || "").trim(),
             city: String(payload.city || "").trim(),
             state: String(payload.state || "").trim().toUpperCase(),
+            postalCode: String(payload.postalCode || "").trim(),
+            latitude: payload.latitude == null || payload.latitude === "" ? null : Number(payload.latitude),
+            longitude: payload.longitude == null || payload.longitude === "" ? null : Number(payload.longitude),
             description: String(payload.description || "").trim(),
-            published: payload.published === true,
+            ownerName: String(payload.ownerName || "").trim(),
+            ownerPhone: String(payload.ownerPhone || "").trim(),
+            ownerEmail: String(payload.ownerEmail || "").trim(),
+            marketValue: Number(payload.marketValue || 0),
+            ownerAskingPrice: Number(payload.ownerAskingPrice || 0),
+            evaluationNotes: String(payload.evaluationNotes || "").trim(),
+            acquisitionStage: payload.acquisitionStage || "new",
+            exclusivityUntil: String(payload.exclusivityUntil || ""),
+            attachments: current?.attachments || [],
+            published: payload.published === true && payload.isDraft !== true,
+            isDraft: payload.isDraft === true,
             brokerUid,
             archived: false,
             createdAt: current?.createdAt || new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           };
-          if (!property.title || property.title.length > 120 || !property.city || !["house", "apartment", "land", "lot", "commercial", "rural", "other"].includes(property.propertyType) || !["sale", "rent", "both"].includes(property.purpose) || !["available", "reserved", "negotiating", "sold", "rented"].includes(property.status) || ![property.salePrice, property.rentPrice, property.condominium, property.propertyTax, property.area, property.bedrooms, property.bathrooms, property.parkingSpaces].every((value) => Number.isFinite(value) && value >= 0))
+          if ((payload.isDraft !== true && (!property.title || property.title.length > 120 || !property.city)) || !["house", "apartment", "land", "lot", "commercial", "rural", "other"].includes(property.propertyType) || !["sale", "rent", "both"].includes(property.purpose) || !["available", "reserved", "negotiating", "sold", "rented"].includes(property.status) || ![property.salePrice, property.rentPrice, property.condominium, property.propertyTax, property.area, property.bedrooms, property.bathrooms, property.parkingSpaces].every((value) => Number.isFinite(value) && value >= 0))
             throw new Error("Confira os dados do imóvel antes de salvar.");
+          if (property.published && !["authorized", "published"].includes(property.acquisitionStage)) throw new Error("A captação precisa estar autorizada antes da publicação.");
           if (property.purpose === "sale" && property.status === "rented") throw new Error("Um imóvel somente para venda não pode estar marcado como alugado.");
           if (property.purpose === "rent" && property.status === "sold") throw new Error("Um imóvel somente para locação não pode estar marcado como vendido.");
           if (current) d.properties[d.properties.indexOf(current)] = property;
           else d.properties.unshift(property);
         }
+      }
+      if (action === "propertyAttachment") {
+        need("properties.manage");
+        const property = d.properties.find((item) => item.id === payload.propertyId);
+        if (!property) throw new Error("Imóvel não encontrado.");
+        if (member.role !== "owner" && property.brokerUid !== member.uid) throw new Error("Você só pode alterar imóveis atribuídos a você.");
+        property.attachments ||= [];
+        if (payload.removeId) property.attachments = property.attachments.filter((file) => file.id !== payload.removeId);
+        else {
+          const file = payload.attachment || {};
+          if (!file.id || !file.name || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > 20 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(file.type)) throw new Error("Anexo inválido.");
+          if (property.attachments.length >= 30) throw new Error("Este imóvel atingiu o limite de 30 anexos.");
+          property.attachments.push({ id: file.id, name: file.name, size: file.size, type: file.type, date: new Date().toISOString() });
+        }
+        property.updatedAt = new Date().toISOString();
       }
       if (action === "entry") {
         need("finance.manage");
@@ -1549,8 +1579,38 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         need("sales.create");
         d[action === "customer" ? "customers" : "suppliers"].push({
           ...payload,
+          ...(action === "customer" ? { brokerUid: member.uid, stage: "new", interactions: [] } : {}),
           id: id(),
         });
+      }
+      if (action === "customerStage" || action === "customerInteraction") {
+        need("customers.manage");
+        const customer = d.customers.find((item) => item.id === payload.customerId);
+        if (!customer) throw new Error("Cliente não encontrado.");
+        if (member.role === "broker" && customer.brokerUid !== member.uid)
+          throw new Error("Este cliente não pertence à sua carteira.");
+        if (action === "customerStage") {
+          if (!["new", "contacted", "qualified", "visit_scheduled", "proposal", "converted", "inactive"].includes(payload.stage))
+            throw new Error("Etapa inválida.");
+          customer.stage = payload.stage;
+        } else {
+          customer.interactions ||= [];
+          if (customer.interactions.length >= 100) throw new Error("Este histórico atingiu o limite de 100 registros.");
+          if (!Array.isArray(payload.attachments) || payload.attachments.length > 10)
+            throw new Error("Anexos inválidos.");
+          if (!String(payload.text || "").trim() && !payload.attachments.length)
+            throw new Error("Escreva uma observação ou anexe um arquivo.");
+          customer.interactions.push({
+            id: payload.interactionId || id(),
+            channel: payload.channel,
+            text: String(payload.text || "").trim().slice(0, 3000),
+            attachments: payload.attachments,
+            actorUid: member.uid,
+            actorName: member.name || "Corretora",
+            date: new Date().toISOString(),
+          });
+          if (payload.channel === "whatsapp" && customer.stage === "new") customer.stage = "contacted";
+        }
       }
       d.usage.commands++;
       d.usage.writes++;
@@ -1574,7 +1634,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
     /** Valida capacidade antes de acessar arquivos; local não substitui regras de produção. */
     async assertFileAccess(tenantId) {
       const access = membershipFor(load(), tenantId);
-      if (!can(access?.member, "files.manage"))
+      if (!can(access?.member, "files.manage") && !can(access?.member, "customers.manage") && !can(access?.member, "properties.manage"))
         throw new Error("Sem permissão para arquivos.");
     },
     /** Oferece somente identidades locais; nunca é exposto pelo adaptador Firebase. */

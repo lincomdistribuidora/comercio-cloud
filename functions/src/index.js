@@ -83,13 +83,14 @@ function selectedCatalogValues(value, allowed, fallback = []) {
 const PERMISSIONS = [
   "products.write", "sales.create", "sales.approve", "stock.adjust",
   "employees.manage", "finance.manage", "data.import", "reports.view",
-  "website.manage", "properties.manage",
+  "website.manage", "properties.manage", "customers.manage",
 ];
 const MODULE_PERMISSIONS = {
   products: ["products.write"], sales: ["sales.create", "sales.approve"],
   stock: ["stock.adjust"], team: ["employees.manage"], finance: ["finance.manage"],
   reports: ["reports.view"], website: ["website.manage"],
   property_management: ["properties.manage"],
+  customers: ["customers.manage"],
 };
 function permissionsForSectors(sectors, selectedModules) {
   const defaults = modulesForSectors(sectors);
@@ -583,10 +584,10 @@ async function handleCommand(req, meter) {
       sale: "sales", approve: "sales",
       movement: "stock", stockReceipt: "stock",
       menuSave: "menus", menuDelete: "menus",
-      property: "property_management",
+      property: "property_management", propertyAttachment: "property_management",
       employee: "team",
       employeeVoucher: "employee_vouchers", employeeVoucherPayment: "employee_vouchers",
-      customer: "customers", supplier: "suppliers",
+      customer: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
       entry: "finance", settle: "finance",
       websiteSettings: "website", companyLogo: "website",
     };
@@ -815,7 +816,7 @@ async function handleCommand(req, meter) {
         fail("O módulo imobiliário não está habilitado neste estabelecimento.", "failed-precondition");
       const propertyRef = ref("properties", p.id ? identifier(p.id) : undefined);
       const previous = await meteredGet(tx, propertyRef);
-      if (p.id && !previous.exists) fail("Imóvel não encontrado.", "not-found");
+      if (p.id && !previous.exists && p.createIfMissing !== true) fail("Imóvel não encontrado.", "not-found");
       if (previous.exists && member.role !== "owner" && previous.get("brokerUid") !== uid)
         fail("Você só pode alterar os imóveis atribuídos a você.", "permission-denied");
       if (typeof p.archived === "boolean") {
@@ -829,11 +830,11 @@ async function handleCommand(req, meter) {
             fail("Selecione um corretor ativo cadastrado nesta imobiliária.");
         }
         const property = {
-          title: text(p.title, 120),
+          title: text(p.title || "", 120, p.isDraft !== true),
           code: text(p.code || "", 30, false),
-          propertyType: one(p.propertyType, ["house", "apartment", "land", "lot", "commercial", "rural", "other"]),
-          purpose: one(p.purpose, ["sale", "rent", "both"]),
-          status: one(p.status, ["available", "reserved", "negotiating", "sold", "rented"]),
+          propertyType: one(p.propertyType || "apartment", ["house", "apartment", "land", "lot", "commercial", "rural", "other"]),
+          purpose: one(p.purpose || "sale", ["sale", "rent", "both"]),
+          status: one(p.status || "available", ["available", "reserved", "negotiating", "sold", "rented"]),
           salePrice: integer(p.salePrice ?? 0, 0, 1e13),
           rentPrice: integer(p.rentPrice ?? 0, 0, 1e13),
           condominium: integer(p.condominium ?? 0, 0, 1e12),
@@ -843,22 +844,63 @@ async function handleCommand(req, meter) {
           bathrooms: integer(p.bathrooms ?? 0, 0, 100),
           parkingSpaces: integer(p.parkingSpaces ?? 0, 0, 100),
           street: text(p.street || "", 120, false),
+          postalCode: text(p.postalCode || "", 9, false),
+          latitude: p.latitude == null || p.latitude === "" ? null : Number(p.latitude),
+          longitude: p.longitude == null || p.longitude === "" ? null : Number(p.longitude),
           number: text(p.number || "", 80, false),
           neighborhood: text(p.neighborhood || "", 80, false),
-          city: text(p.city, 80),
+          city: text(p.city || "", 80, p.isDraft !== true),
           state: text(p.state || "", 2, false).toUpperCase(),
           description: text(p.description || "", 3000, false),
-          published: p.published === true,
+          ownerName: text(p.ownerName || "", 120, false),
+          ownerPhone: text(p.ownerPhone || "", 50, false),
+          ownerEmail: text(p.ownerEmail || "", 254, false),
+          marketValue: integer(p.marketValue ?? 0, 0, 1e13),
+          ownerAskingPrice: integer(p.ownerAskingPrice ?? 0, 0, 1e13),
+          evaluationNotes: text(p.evaluationNotes || "", 3000, false),
+          acquisitionStage: one(p.acquisitionStage || "new", ["new", "contacted", "visit_scheduled", "under_evaluation", "documentation", "authorized", "published", "closed"]),
+          exclusivityUntil: text(p.exclusivityUntil || "", 10, false),
+          attachments: previous.data()?.attachments || [],
+          published: p.published === true && p.isDraft !== true,
+          isDraft: p.isDraft === true,
           brokerUid,
           archived: false,
           createdAt: previous.get("createdAt") || stamp(),
           updatedAt: stamp(),
         };
+        if (property.latitude != null && (!Number.isFinite(property.latitude) || property.latitude < -90 || property.latitude > 90)) fail("Latitude inválida.");
+        if (property.longitude != null && (!Number.isFinite(property.longitude) || property.longitude < -180 || property.longitude > 180)) fail("Longitude inválida.");
         if (!Number.isFinite(property.area) || property.area < 0 || property.area > 1e7)
           fail("Informe uma área válida em metros quadrados.");
+        if (property.published && !["authorized", "published"].includes(property.acquisitionStage)) fail("A captação precisa estar autorizada antes da publicação.");
         if (property.purpose === "sale" && property.status === "rented") fail("Um imóvel somente para venda não pode estar marcado como alugado.");
         if (property.purpose === "rent" && property.status === "sold") fail("Um imóvel somente para locação não pode estar marcado como vendido.");
         set(propertyRef, property);
+      }
+    } else if (action === "propertyAttachment") {
+      need("properties.manage");
+      const propertyRef = ref("properties", identifier(p.propertyId));
+      const propertySnap = await meteredGet(tx, propertyRef);
+      if (!propertySnap.exists) fail("Imóvel não encontrado.", "not-found");
+      const property = propertySnap.data();
+      if (member.role !== "owner" && property.brokerUid !== uid)
+        fail("Você só pode alterar imóveis atribuídos a você.", "permission-denied");
+      const attachments = Array.isArray(property.attachments) ? property.attachments : [];
+      if (p.removeId) {
+        const removeId = identifier(p.removeId);
+        set(propertyRef, { attachments: attachments.filter((file) => file.id !== removeId), updatedAt: stamp() }, true);
+      } else {
+        if (attachments.length >= 30) fail("Este imóvel atingiu o limite de 30 anexos.");
+        const file = p.attachment || {};
+        const attachment = {
+          id: identifier(file.id),
+          name: text(file.name, 180),
+          size: integer(file.size, 1, 20 * 1024 * 1024),
+          type: one(file.type, ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]),
+          date: now,
+        };
+        if (attachments.some((item) => item.id === attachment.id)) fail("Este arquivo já está vinculado ao imóvel.");
+        set(propertyRef, { attachments: [...attachments, attachment], updatedAt: stamp() }, true);
       }
     } else if (action === "employeeVoucher" || action === "employeeVoucherPayment") {
       const payment = action === "employeeVoucherPayment";
@@ -904,12 +946,53 @@ async function handleCommand(req, meter) {
       });
     } else if (action === "customer" || action === "supplier") {
       need("sales.create");
-      set(ref(action === "customer" ? "customers" : "suppliers"), {
+      const customer = action === "customer";
+      set(ref(customer ? "customers" : "suppliers"), {
         name: text(p.name),
         email: text(p.email || "", 254, false),
         phone: text(p.phone || "", 50, false),
+        ...(customer ? { brokerUid: uid, stage: "new", interactions: [] } : {}),
         createdAt: stamp(),
       });
+    } else if (action === "customerStage") {
+      need("customers.manage");
+      const customerRef = ref("customers", identifier(p.customerId));
+      const customerSnap = await meteredGet(tx, customerRef);
+      if (!customerSnap.exists) fail("Cliente não encontrado.", "not-found");
+      if (member.role === "broker" && customerSnap.get("brokerUid") !== uid)
+        fail("Este cliente não pertence à sua carteira.", "permission-denied");
+      const stage = one(p.stage, ["new", "contacted", "qualified", "visit_scheduled", "proposal", "converted", "inactive"]);
+      set(customerRef, { stage, updatedAt: stamp() }, true);
+    } else if (action === "customerInteraction") {
+      need("customers.manage");
+      const customerRef = ref("customers", identifier(p.customerId));
+      const customerSnap = await meteredGet(tx, customerRef);
+      if (!customerSnap.exists) fail("Cliente não encontrado.", "not-found");
+      const customer = customerSnap.data();
+      if (member.role === "broker" && customer.brokerUid !== uid)
+        fail("Este cliente não pertence à sua carteira.", "permission-denied");
+      const interactions = Array.isArray(customer.interactions) ? customer.interactions : [];
+      if (interactions.length >= 100) fail("Este histórico atingiu o limite de 100 registros.");
+      if (!Array.isArray(p.attachments) || p.attachments.length > 10)
+        fail("Anexos inválidos.");
+      const attachments = p.attachments.map((file) => ({
+        id: identifier(file.id),
+        name: text(file.name, 180),
+        size: integer(file.size, 1, 20 * 1024 * 1024),
+        type: one(file.type, ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]),
+      }));
+      const note = text(p.text || "", 3000, false);
+      if (!note && !attachments.length) fail("Escreva uma observação ou anexe um arquivo.");
+      const interaction = {
+        id: identifier(p.interactionId),
+        channel: one(p.channel, ["whatsapp", "phone", "in_person", "email", "note"]),
+        text: note,
+        attachments,
+        actorUid: uid,
+        actorName: text(member.name || req.auth.token.name || "Corretora", 120),
+        date: now,
+      };
+      set(customerRef, { interactions: [...interactions, interaction], ...(interaction.channel === "whatsapp" && customer.stage === "new" ? { stage: "contacted" } : {}), updatedAt: stamp() }, true);
     } else if (action === "entry") {
       need("finance.manage");
       const due = text(p.due, 10);

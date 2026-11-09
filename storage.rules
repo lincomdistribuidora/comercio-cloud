@@ -37,7 +37,7 @@ service firebase.storage {
 
     function image() {
       return request.resource.size > 0 &&
-        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.size <= 20 * 1024 * 1024 &&
         request.resource.contentType.matches('image/(png|jpeg|webp)');
     }
 
@@ -61,25 +61,33 @@ service firebase.storage {
     match /tenants/{tid}/private/{category}/{id} {
       allow read: if activeMember(tid) && (
         category == "products" ||
-        (category == "files" && permitted(tid, "files.manage"))
+        (category == "files" && permitted(tid, "files.manage")) ||
+        (category == "customer-attachments" && permitted(tid, "customers.manage")) ||
+        (category == "property-attachments" && permitted(tid, "properties.manage"))
       );
 
       allow create, update: if category == "products"
         ? (permitted(tid, "products.write") && image())
-        : (category == "files" && permitted(tid, "files.manage") &&
+        : ((category == "files" && permitted(tid, "files.manage") ||
+            category == "customer-attachments" && permitted(tid, "customers.manage") ||
+            category == "property-attachments" && permitted(tid, "properties.manage")) &&
           request.resource.size > 0 &&
-          request.resource.size <= 5 * 1024 * 1024 &&
+          request.resource.size <= 20 * 1024 * 1024 &&
           request.resource.contentType in [
             "image/png",
             "image/jpeg",
             "image/webp",
             "application/pdf",
-            "text/plain"
+            "text/plain",
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           ]);
 
       allow delete: if
         (category == "products" && permitted(tid, "products.write")) ||
-        (category == "files" && permitted(tid, "files.manage"));
+        (category == "files" && permitted(tid, "files.manage")) ||
+        (category == "customer-attachments" && permitted(tid, "customers.manage")) ||
+        (category == "property-attachments" && permitted(tid, "properties.manage"));
     }
 
     match /{path=**} {

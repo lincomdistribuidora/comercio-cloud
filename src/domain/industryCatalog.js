@@ -70,6 +70,7 @@ const INDUSTRY_PERMISSIONS = Object.freeze({
   website: ["website.manage"],
   menus: ["tables.configure"],
   property_management: ["properties.manage"],
+  customers: ["customers.manage"],
 });
 
 export function normalizeIndustries(values) {

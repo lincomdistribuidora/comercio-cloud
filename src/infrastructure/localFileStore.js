@@ -1,6 +1,6 @@
 const DATABASE = "orbita-files-v1";
 const STORE = "files";
-const MAX_FILE = 5 * 1024 * 1024;
+const MAX_FILE = 20 * 1024 * 1024;
 const MAX_TOTAL = 50 * 1024 * 1024;
 const TYPES = [
   "image/png",
@@ -8,13 +8,15 @@ const TYPES = [
   "image/webp",
   "application/pdf",
   "text/plain",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
 /** Valida anexos locais. Firebase terá validação independente nas regras e no backend. */
 export function validateFile(file) {
   if (!file || !TYPES.includes(file.type))
-    throw new Error("Use PNG, JPEG, WebP, PDF ou TXT.");
+    throw new Error("Use PNG, JPEG, WebP, PDF, TXT, DOC ou DOCX.");
   if (file.size <= 0 || file.size > MAX_FILE)
-    throw new Error("O arquivo precisa ter entre 1 byte e 5 MB.");
+    throw new Error("O arquivo precisa ter entre 1 byte e 20 MB.");
 }
 /** Abre o banco de blobs local sem carregar arquivos para o localStorage. */
 function open() {

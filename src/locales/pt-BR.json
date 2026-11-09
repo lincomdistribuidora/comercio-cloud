@@ -72,7 +72,7 @@
     "purchases": "Planeje a reposição e confira suas compras.",
     "stock": "Cada entrada e saída com um rastro.",
     "sales": "Venda com agilidade, mantenha o controle.",
-    "customers": "Quem compra de você.",
+    "customers": "Organize sua carteira e acompanhe cada atendimento.",
     "suppliers": "Seus parceiros de abastecimento.",
     "team": "As pessoas certas, com os acessos certos.",
     "finance": "Entradas, saídas e próximos compromissos.",
@@ -173,7 +173,8 @@
     "reports.view": "Consultar e exportar relatórios",
     "tables.configure": "Configurar mesas e comandas",
     "website.manage": "Gerenciar site e cardápios públicos",
-    "properties.manage": "Gerenciar imóveis, anúncios, vendas e locações"
+    "properties.manage": "Gerenciar imóveis, anúncios, vendas e locações",
+    "customers.manage": "Acompanhar clientes e registrar conversas"
   },
   "contacts": {
     "newCustomer": "Novo cliente",
@@ -819,5 +820,37 @@
     "assigned": "Consumo atribuído",
     "allocatedShare": "Parcela atribuída ao cliente nesta mesa",
     "remainingAtClose": "Restante atribuído no fechamento"
+  },
+  "brokerCustomers": {
+    "title": "Acompanhamento do cliente",
+    "firstMessage": "Enviar primeira mensagem",
+    "stage": "Etapa do atendimento",
+    "stages": {
+      "new": "Novo contato",
+      "contacted": "Primeiro contato realizado",
+      "qualified": "Em atendimento",
+      "visit_scheduled": "Visita agendada",
+      "proposal": "Proposta enviada",
+      "converted": "Cliente convertido",
+      "inactive": "Sem interesse no momento"
+    },
+    "history": "Histórico de conversas e atendimentos",
+    "addInteraction": "Registrar conversa ou observação",
+    "channel": "Como foi o contato?",
+    "channels": {
+      "whatsapp": "WhatsApp",
+      "phone": "Ligação",
+      "in_person": "Presencial",
+      "email": "E-mail",
+      "note": "Observação"
+    },
+    "note": "O que foi conversado?",
+    "attachments": "Documentos e contratos (PDF, imagens, TXT, DOC ou DOCX; até 5 MB cada)",
+    "saveInteraction": "Salvar no histórico",
+    "noHistory": "Ainda não há conversas ou observações registradas.",
+    "download": "Abrir anexo",
+    "whatsappHint": "O WhatsApp será aberto com a mensagem pronta. Revise e toque em Enviar no aplicativo.",
+    "clientOnly": "A carteira e o histórico são individuais para cada corretor.",
+    "openWhatsApp": "Abrir conversa no WhatsApp"
   }
 }

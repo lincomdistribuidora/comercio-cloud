@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.9.0
+
+- Reorganiza a gestão imobiliária em áreas separadas: Carteira, Arquivados e Conteúdo do site, mantendo indicadores e filtros contextuais.
+- Torna a recuperação de captações arquivadas mais evidente, com contador próprio, orientação e ação "Restaurar na carteira".
+- Preserva integralmente a jornada de captação em quatro etapas, o mapa interativo, a localização por CEP/GPS, os rascunhos e o gerenciamento de fotos, documentos e contratos.
+- Ajusta o endereço local do servidor Vite/HMR para IPv4, evitando divergência entre `localhost` e `127.0.0.1`.
+
+## 0.8.0
+
+- Adiciona salvamento de captações como rascunho, permitindo continuar depois sem concluir os campos obrigatórios.
+- Inclui localização por CEP, localização atual com permissão do navegador e mapa interativo para marcar o ponto exato do imóvel.
+- Destaca o envio e a visualização de fotos do imóvel, armazenadas no Firebase Storage junto aos documentos e contratos.
+- Amplia o limite individual de mídias para 20 MB no aplicativo, nas validações do backend e nas regras do Firebase Storage.
+
+## 0.7.0
+
+- Redesenha a carteira de imóveis em cards responsivos, com indicadores, filtros por finalidade/etapa e formulário de captação aberto sob demanda.
+
+- Transforma o cadastro de imóveis em uma jornada guiada de captação, com dados do proprietário, finalidade dinâmica (venda, locação ou ambas), avaliação, etapa da captação e conferência.
+- Permite anexar fotos, documentos e contratos privados aos imóveis, com limite de 30 arquivos de até 20 MB e permissões específicas.
+- Adiciona indicadores e filtros à carteira de clientes da corretora, com alertas configuráveis no navegador para contatos sem interação recente.
+- Corrige o texto inicial do WhatsApp para evitar o caractere de substituição e altera a ação após o início do relacionamento para “Abrir conversa no WhatsApp”.
+
+## 0.6.0
+
+- Adiciona acompanhamento de clientes para os segmentos Imobiliária e Corretor(a), com etapas da carteira, histórico manual de conversas e anexos privados.
+- Inclui mensagem inicial de apresentação para Vanessa Laudisse, aberta no WhatsApp por link público com o número e o texto preenchidos; o envio permanece sob confirmação da corretora.
+- Restringe a carteira dos usuários com perfil Corretor aos clientes atribuídos a eles e adiciona permissões específicas para acompanhamento e anexos.
+
 ## 0.5.3
 
 - Reorganiza Empresas e filiais: a lista de empresas gerenciadas aparece primeiro e o cadastro é aberto sob demanda por um botão.
