@@ -81,8 +81,10 @@ const MODULE_PERMISSIONS = {
   reports: ["reports.view"], website: ["website.manage"],
   property_management: ["properties.manage"],
 };
-function permissionsForSectors(sectors) {
-  return new Set(modulesForSectors(sectors).flatMap((module) => MODULE_PERMISSIONS[module] || []));
+function permissionsForSectors(sectors, selectedModules) {
+  const compatible = modulesForSectors(sectors);
+  const enabled = new Set((Array.isArray(selectedModules) ? selectedModules : compatible).filter((module) => compatible.includes(module)));
+  return new Set([...enabled].flatMap((module) => MODULE_PERMISSIONS[module] || []));
 }
 /** Produz erros de domínio legíveis pelo SDK callable. */
 function fail(message, code = "invalid-argument") {
@@ -756,7 +758,7 @@ async function handleCommand(req, meter) {
       const employeeRef = ref("employees", employeeUid);
       const previousEmployee = await meteredGet(tx, employeeRef);
       const permissions = p.permissions;
-      const allowedPermissions = permissionsForSectors(settings.sectors || []);
+      const allowedPermissions = permissionsForSectors(settings.sectors || [], settings.enabledModules);
       if (
         !Array.isArray(permissions) ||
         permissions.some((permission) => !PERMISSIONS.includes(permission) || !allowedPermissions.has(permission))
