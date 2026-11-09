@@ -20,6 +20,7 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
 
   async function saveInteraction(event) {
     event.preventDefault();
+    const formElement = event.currentTarget;
     if (saving || busy) return;
     setSaving(true);
     setError("");
@@ -36,7 +37,7 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
       if (result) {
         setNote("");
         setFiles([]);
-        event.currentTarget.reset();
+        formElement.reset();
       } else {
         await Promise.all(uploaded.map((file) => fileService.remove(tenantId, file.id).catch(() => {})));
       }
