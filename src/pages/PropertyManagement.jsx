@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Field, Card } from "../components/ui";
 import { form } from "./shared";
+import { getPropertySubmissionIssue } from "./propertySubmission.js";
 import { propertyAttachmentStore } from "../infrastructure/propertyAttachmentStore";
 import { PropertyLocationPicker } from "../components/PropertyLocationPicker";
 
@@ -54,6 +55,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   const [uploading, setUploading] = useState(false);
   const [fileError, setFileError] = useState("");
   const [geo, setGeo] = useState({});
+  const [submitError, setSubmitError] = useState("");
   const [photoUrls, setPhotoUrls] = useState({});
   const acquisitionFormRef = useRef(null);
 
@@ -102,25 +104,14 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     event.preventDefault();
     const values = form(event);
     const isDraft = event.nativeEvent?.submitter?.dataset?.draft === "true";
-    if (!isDraft && (!values.title?.trim() || !(values.city?.trim() || geo.city?.trim()))) {
-      setStep(0);
-      return;
-    }
-    if (!isDraft && purpose === "sale" && !values.salePrice) {
-      setStep(1);
-      return;
-    }
-    if (!isDraft && (purpose === "rent" || purpose === "both") && !values.rentPrice) {
-      setStep(1);
-      return;
-    }
-    if (!isDraft && purpose === "both" && !values.salePrice) {
-      setStep(1);
-      return;
-    }
-    if (!isDraft && values.published === "on" && !["authorized", "published"].includes(values.acquisitionStage)) {
-      setStep(1);
-      return;
+    setSubmitError("");
+    if (!isDraft) {
+      const issue = getPropertySubmissionIssue({ ...values, city: values.city || geo.city });
+      if (issue) {
+        setStep(issue.step);
+        setSubmitError(issue.message);
+        return;
+      }
     }
     const payload = {
       ...values,
@@ -271,7 +262,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
         <Card title={editing ? "Editar captação" : "Nova captação de imóvel"}>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-slate-500">Siga as etapas para registrar o imóvel sem preencher tudo de uma vez.</p><Button type="button" secondary onClick={() => { setEditing(null); setCreating(false); setPurpose("sale"); setStep(0); }}>Fechar cadastro</Button></div>
           <div className="mb-6 grid grid-cols-2 gap-2 md:grid-cols-4">
-            {STEPS.map((label, index) => <button key={label} type="button" onClick={() => setStep(index)} className={"rounded-xl border p-3 text-left text-sm transition " + (step === index ? "border-brand bg-emerald-50 font-semibold text-brand dark:bg-emerald-950" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800")}><span className="mb-1 block text-xs text-slate-400">Etapa {index + 1}</span>{label}</button>)}
+            {STEPS.map((label, index) => <button key={label} type="button" onClick={() => { setSubmitError(""); setStep(index); }} className={"rounded-xl border p-3 text-left text-sm transition " + (step === index ? "border-brand bg-emerald-50 font-semibold text-brand dark:bg-emerald-950" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800")}><span className="mb-1 block text-xs text-slate-400">Etapa {index + 1}</span>{label}</button>)}
           </div>
           <form data-property-form="true" key={editing?.id || (creating ? "new-property" : "closed")} onSubmit={submit} className="space-y-5">
             <section className={step === 0 ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "hidden"}>
@@ -315,11 +306,12 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               {!editing?.id && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-900">Para adicionar fotos e documentos, salve primeiro como rascunho. Depois, abra a captação e inclua os arquivos.</p>}
               <div className="rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-900"><b>Conferência antes de salvar</b><p className="mt-2">Confira proprietário, finalidade, valores, avaliação e localização.</p></div>
             </section>
+            {submitError && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">{submitError}</p>}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-              {step > 0 ? <Button type="button" secondary onClick={() => setStep((value) => Math.max(0, value - 1))}>Voltar</Button> : <span />}
+              {step > 0 ? <Button type="button" secondary onClick={() => { setSubmitError(""); setStep((value) => Math.max(0, value - 1)); }}>Voltar</Button> : <span />}
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" secondary data-draft="true" disabled={busy}>{busy ? "Salvando..." : "Salvar rascunho"}</Button>
-                {step < STEPS.length - 1 ? <Button type="button" onClick={() => setStep((value) => Math.min(STEPS.length - 1, value + 1))}>Continuar</Button> : <Button disabled={busy}>{busy ? "Salvando..." : editing ? "Finalizar captação" : "Salvar captação"}</Button>}
+                {step < STEPS.length - 1 ? <Button type="button" onClick={() => { setSubmitError(""); setStep((value) => Math.min(STEPS.length - 1, value + 1)); }}>Continuar</Button> : <Button type="submit" disabled={busy}>{busy ? "Salvando..." : editing ? "Finalizar captação" : "Salvar captação"}</Button>}
               </div>
             </div>
           </form>

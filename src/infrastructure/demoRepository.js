@@ -1459,9 +1459,20 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         }
         property.updatedAt = new Date().toISOString();
       }
+      if (action === "financeSupplier") {
+        need("finance.manage");
+        const name = String(payload.name || "").trim();
+        if (name.length < 2 || name.length > 120)
+          throw new Error("Informe um fornecedor com nome de 2 a 120 caracteres.");
+        if (d.suppliers.some((supplier) => !supplier.archived && supplier.name.trim().toLowerCase() === name.toLowerCase()))
+          throw new Error("Este fornecedor já está cadastrado.");
+        d.suppliers.push({ id: id(), name, email: String(payload.email || "").trim(), phone: String(payload.phone || "").trim() });
+      }
       if (action === "entry") {
         need("finance.manage");
-        d.entries.unshift({ ...payload, id: id() });
+        const supplier = payload.supplierId ? d.suppliers.find((item) => item.id === payload.supplierId && !item.archived) : null;
+        if (payload.supplierId && !supplier) throw new Error("Fornecedor não encontrado ou arquivado.");
+        d.entries.unshift({ ...payload, ...(supplier ? { supplierId: supplier.id, supplierName: supplier.name } : {}), id: id() });
       }
       if (action === "settle") {
         need("finance.manage");

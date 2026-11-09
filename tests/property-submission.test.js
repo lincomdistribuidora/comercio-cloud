@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { getPropertySubmissionIssue } from "../src/pages/propertySubmission.js";
+
+test("permite salvar captação de venda sem preço definido", () => {
+  assert.equal(getPropertySubmissionIssue({ title: "Casa em Jucu", city: "Vila Velha" }), null);
+});
+
+test("permite salvar captação de locação sem aluguel definido", () => {
+  assert.equal(getPropertySubmissionIssue({ title: "Apartamento", city: "Vila Velha" }), null);
+});
+
+test("continua exigindo título e cidade para concluir a captação", () => {
+  const issue = getPropertySubmissionIssue({ title: "", city: "Vila Velha" });
+  assert.equal(issue.step, 0);
+  assert.match(issue.message, /título/);
+});
+
+test("bloqueia publicação sem autorização e informa a etapa correta", () => {
+  const issue = getPropertySubmissionIssue({
+    title: "Casa",
+    city: "Vila Velha",
+    published: "on",
+    acquisitionStage: "new",
+  });
+  assert.equal(issue.step, 1);
+  assert.match(issue.message, /publicar no site/);
+});
+
+test("permite publicação quando a captação está autorizada", () => {
+  assert.equal(getPropertySubmissionIssue({
+    title: "Casa",
+    city: "Vila Velha",
+    published: "on",
+    acquisitionStage: "authorized",
+  }), null);
+});

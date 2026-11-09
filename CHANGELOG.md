@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.10.2
+
+- Consolida o módulo financeiro (despesas, atalhos de custos, fornecedores, classificação e histórico) com a gestão imobiliária e a vitrine pública.
+- Inclui a criação de fornecedores em modal com retorno do identificador pela Cloud Function, além das correções de mapa, wizard e mensagem de interesse no WhatsApp.
+- Adiciona a cobertura automatizada combinada e alinha a versão do aplicativo para 0.10.2.
+
+## 0.10.1
+
+- Organiza o cadastro de fornecedores em modal, com chamada de primeiro cadastro quando ainda não existem fornecedores.
+- Retorna o identificador do fornecedor criado pela Cloud Function para permitir vinculá-lo imediatamente ao lançamento.
+
+## 0.10.0
+
+- Reorganiza o lançamento de despesas com atalhos para custos comuns, preenchendo descrição e classificação de custos fixos ou variáveis.
+- Permite cadastrar fornecedores diretamente no Financeiro e vinculá-los aos lançamentos, mantendo o vínculo e o nome do fornecedor no histórico.
+- Amplia a identificação dos lançamentos com fornecedor e classificação na listagem financeira.
+
+
+## 0.9.3
+
+- Personaliza a mensagem do botão “Tenho interesse” no catálogo público de imóveis com identificação, situação comercial, finalidade, localização, valores e características disponíveis no anúncio.
+- Mantém o contato geral pelo WhatsApp com a mensagem institucional e adiciona testes para conferir os dados incluídos e a ausência de informações não cadastradas.
+
+## 0.9.2
+
+- Corrige a finalização do wizard de captação: preço de venda/aluguel deixa de ser obrigatório para registrar o imóvel, permitindo salvar antes da avaliação comercial.
+- Mantém a validação de identificação do imóvel e a autorização obrigatória quando a publicação no site é solicitada, exibindo mensagem clara e direcionando para a etapa correspondente.
+- Define explicitamente o botão final como envio do formulário e adiciona testes automatizados para as regras de validação.
+
+## 0.9.1
+
+- Corrige a identificação do município no mapa, priorizando município/cidade sobre localidades e bairros (ex.: Jucu dentro de Vila Velha).
+- Identifica a UF pelo código ISO ou pelo nome do estado, incluindo Espírito Santo → ES.
+- Preserva campos não retornados pelo geocodificador e só preenche o número quando o provedor informa o número do imóvel.
+- Adiciona testes automatizados para normalização de cidade, bairro, UF e número.
+
 ## 0.9.0
 
 - Reorganiza a gestão imobiliária em áreas separadas: Carteira, Arquivados e Conteúdo do site, mantendo indicadores e filtros contextuais.
