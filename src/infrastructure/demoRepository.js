@@ -1448,7 +1448,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if (payload.removeId) property.attachments = property.attachments.filter((file) => file.id !== payload.removeId);
         else {
           const file = payload.attachment || {};
-          if (!file.id || !file.name || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > 5 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain"].includes(file.type)) throw new Error("Anexo inválido.");
+          if (!file.id || !file.name || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > 5 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(file.type)) throw new Error("Anexo inválido.");
           if (property.attachments.length >= 30) throw new Error("Este imóvel atingiu o limite de 30 anexos.");
           property.attachments.push({ id: file.id, name: file.name, size: file.size, type: file.type, date: new Date().toISOString() });
         }
