@@ -25,7 +25,8 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
     ? buildWhatsAppUrl(customer.phone, FIRST_CONTACT_TEMPLATE({ name: customer.name }))
     : "";
   const conversationUrl = firstWhatsAppLogged ? buildWhatsAppUrl(customer.phone, "") : "";
-  const followUpOverdue = customer.followUp?.due && customer.followUp.due < new Date().toISOString().slice(0, 10);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const followUpOverdue = customer.followUp?.due && customer.followUp.due < today;
 
   async function saveInteraction(event) {
     event.preventDefault();
