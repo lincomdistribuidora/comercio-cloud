@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.1
+
+- Corrige a identificação do município no mapa, priorizando município/cidade sobre localidades e bairros (ex.: Jucu dentro de Vila Velha).
+- Identifica a UF pelo código ISO ou pelo nome do estado, incluindo Espírito Santo → ES.
+- Preserva campos não retornados pelo geocodificador e só preenche o número quando o provedor informa o número do imóvel.
+- Adiciona testes automatizados para normalização de cidade, bairro, UF e número.
+
 ## 0.9.0
 
 - Reorganiza a gestão imobiliária em áreas separadas: Carteira, Arquivados e Conteúdo do site, mantendo indicadores e filtros contextuais.

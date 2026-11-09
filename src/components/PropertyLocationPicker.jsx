@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { normalizeReverseGeocodeAddress } from "./propertyLocation";
 
 let leafletPromise;
 function loadLeaflet() {
@@ -31,18 +32,10 @@ function loadLeaflet() {
 }
 
 async function reverseGeocode(latitude, longitude) {
-  const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&accept-language=pt-BR`);
+  const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${latitude}&lon=${longitude}&accept-language=pt-BR`);
   if (!response.ok) return {};
   const data = await response.json();
-  const a = data.address || {};
-  return {
-    street: a.road || a.pedestrian || a.residential || "",
-    number: a.house_number || "",
-    neighborhood: a.suburb || a.neighbourhood || a.city_district || "",
-    city: a.city || a.town || a.village || a.municipality || "",
-    state: a.state_code?.replace(/^BR-/, "") || "",
-    postalCode: a.postcode || "",
-  };
+  return normalizeReverseGeocodeAddress(data);
 }
 
 async function geocodeAddress(address) {
@@ -61,9 +54,11 @@ export function PropertyLocationPicker({ value = {}, onChange, active = true }) 
   const [cep, setCep] = useState(value.postalCode || "");
   const [message, setMessage] = useState("");
   const [working, setWorking] = useState(false);
+  const valueRef = useRef(value);
+  valueRef.current = value;
 
   function updatePoint(latitude, longitude, address = {}) {
-    onChange?.({ ...value, ...address, latitude, longitude });
+    onChange?.({ ...valueRef.current, ...address, latitude, longitude });
   }
 
   useEffect(() => {
