@@ -8,11 +8,13 @@ const TYPES = [
   "image/webp",
   "application/pdf",
   "text/plain",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
 /** Valida anexos locais. Firebase terá validação independente nas regras e no backend. */
 export function validateFile(file) {
   if (!file || !TYPES.includes(file.type))
-    throw new Error("Use PNG, JPEG, WebP, PDF ou TXT.");
+    throw new Error("Use PNG, JPEG, WebP, PDF, TXT, DOC ou DOCX.");
   if (file.size <= 0 || file.size > MAX_FILE)
     throw new Error("O arquivo precisa ter entre 1 byte e 5 MB.");
 }
