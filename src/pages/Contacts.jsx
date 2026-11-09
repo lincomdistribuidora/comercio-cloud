@@ -27,6 +27,7 @@ export function Contacts({
     [search, setSearch] = useState("");
   const industries = d.settings.sectors || (d.settings.sector === "distributor" ? ["distributor"] : [d.settings.sector]);
   const isBrokerWorkspace = industries.some((sector) => ["real_estate", "real_estate_agent"].includes(sector));
+  const selectedCustomer = d.customers.find((customer) => customer.id === selected);
   const rows = (type === "customer" ? d.customers : d.suppliers)
     .filter((c) => showArchived || !c.archived)
     .filter((c) =>
@@ -50,13 +51,15 @@ export function Contacts({
           {t("salesUX.backCustomers")}
         </Button>
         {isBrokerWorkspace ? (
-          <BrokerCustomerWorkspace
-            customer={d.customers.find((customer) => customer.id === selected)}
-            tenantId={tenantId}
-            member={member}
-            run={run}
-            busy={busy}
-          />
+          selectedCustomer ? (
+            <BrokerCustomerWorkspace
+              customer={selectedCustomer}
+              tenantId={tenantId}
+              member={member}
+              run={run}
+              busy={busy}
+            />
+          ) : <Card>{t("empty")}</Card>
         ) : (
           <CustomerAccount
             data={d}
