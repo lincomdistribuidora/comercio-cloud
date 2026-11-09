@@ -1415,6 +1415,9 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             neighborhood: String(payload.neighborhood || "").trim(),
             city: String(payload.city || "").trim(),
             state: String(payload.state || "").trim().toUpperCase(),
+            postalCode: String(payload.postalCode || "").trim(),
+            latitude: payload.latitude == null || payload.latitude === "" ? null : Number(payload.latitude),
+            longitude: payload.longitude == null || payload.longitude === "" ? null : Number(payload.longitude),
             description: String(payload.description || "").trim(),
             ownerName: String(payload.ownerName || "").trim(),
             ownerPhone: String(payload.ownerPhone || "").trim(),
@@ -1425,13 +1428,14 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             acquisitionStage: payload.acquisitionStage || "new",
             exclusivityUntil: String(payload.exclusivityUntil || ""),
             attachments: current?.attachments || [],
-            published: payload.published === true,
+            published: payload.published === true && payload.isDraft !== true,
+            isDraft: payload.isDraft === true,
             brokerUid,
             archived: false,
             createdAt: current?.createdAt || new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           };
-          if (!property.title || property.title.length > 120 || !property.city || !["house", "apartment", "land", "lot", "commercial", "rural", "other"].includes(property.propertyType) || !["sale", "rent", "both"].includes(property.purpose) || !["available", "reserved", "negotiating", "sold", "rented"].includes(property.status) || ![property.salePrice, property.rentPrice, property.condominium, property.propertyTax, property.area, property.bedrooms, property.bathrooms, property.parkingSpaces].every((value) => Number.isFinite(value) && value >= 0))
+          if ((payload.isDraft !== true && (!property.title || property.title.length > 120 || !property.city)) || !["house", "apartment", "land", "lot", "commercial", "rural", "other"].includes(property.propertyType) || !["sale", "rent", "both"].includes(property.purpose) || !["available", "reserved", "negotiating", "sold", "rented"].includes(property.status) || ![property.salePrice, property.rentPrice, property.condominium, property.propertyTax, property.area, property.bedrooms, property.bathrooms, property.parkingSpaces].every((value) => Number.isFinite(value) && value >= 0))
             throw new Error("Confira os dados do imóvel antes de salvar.");
           if (property.published && !["authorized", "published"].includes(property.acquisitionStage)) throw new Error("A captação precisa estar autorizada antes da publicação.");
           if (property.purpose === "sale" && property.status === "rented") throw new Error("Um imóvel somente para venda não pode estar marcado como alugado.");
@@ -1449,7 +1453,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if (payload.removeId) property.attachments = property.attachments.filter((file) => file.id !== payload.removeId);
         else {
           const file = payload.attachment || {};
-          if (!file.id || !file.name || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > 5 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(file.type)) throw new Error("Anexo inválido.");
+          if (!file.id || !file.name || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > 20 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(file.type)) throw new Error("Anexo inválido.");
           if (property.attachments.length >= 30) throw new Error("Este imóvel atingiu o limite de 30 anexos.");
           property.attachments.push({ id: file.id, name: file.name, size: file.size, type: file.type, date: new Date().toISOString() });
         }
