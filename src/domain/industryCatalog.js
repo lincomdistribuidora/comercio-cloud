@@ -63,7 +63,6 @@ const INDUSTRY_PERMISSIONS = Object.freeze({
   website: ["website.manage"],
   menus: ["tables.configure"],
   property_management: ["properties.manage"],
-  employee_vouchers: ["employee.vouchers"],
 });
 
 export function normalizeIndustries(values) {
@@ -87,7 +86,9 @@ export function normalizeModules(values) {
 
 export function normalizeModulesForIndustries(values, industries) {
   const compatible = new Set(modulesForIndustries(industries));
-  const selected = Array.isArray(values) ? values : [...compatible];
+  const selected = Array.isArray(values) ? [...values] : [...compatible];
+  // Compatibilidade: empresas comerciais antigas já usavam vales sem módulo explícito.
+  if (Array.isArray(values) && compatible.has("employee_vouchers") && values.includes("team")) selected.push("employee_vouchers");
   return [...new Set(selected.filter((id) => compatible.has(id)))];
 }
 
