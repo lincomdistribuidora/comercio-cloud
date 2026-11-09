@@ -587,7 +587,7 @@ async function handleCommand(req, meter) {
       property: "property_management",
       employee: "team",
       employeeVoucher: "employee_vouchers", employeeVoucherPayment: "employee_vouchers",
-      customer: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
+      customer: "customers", customerInteraction: "customers", customerStage: "customers", customerReminder: "customers", supplier: "suppliers",
       entry: "finance", settle: "finance",
       websiteSettings: "website", companyLogo: "website",
     };
@@ -939,6 +939,7 @@ async function handleCommand(req, meter) {
         name: text(file.name, 180),
         size: integer(file.size, 1, 5 * 1024 * 1024),
         type: one(file.type, ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain"]),
+        category: one(file.category || "other", ["contract", "identity", "property", "other"]),
       }));
       const note = text(p.text || "", 3000, false);
       if (!note && !attachments.length) fail("Escreva uma observação ou anexe um arquivo.");
@@ -952,6 +953,30 @@ async function handleCommand(req, meter) {
         date: now,
       };
       set(customerRef, { interactions: [...interactions, interaction], ...(interaction.channel === "whatsapp" && customer.stage === "new" ? { stage: "contacted" } : {}), updatedAt: stamp() }, true);
+    } else if (action === "customerReminder") {
+      need("customers.manage");
+      const customerRef = ref("customers", identifier(p.customerId));
+      const customerSnap = await meteredGet(tx, customerRef);
+      if (!customerSnap.exists) fail("Cliente não encontrado.", "not-found");
+      const customer = customerSnap.data();
+      if (member.role === "broker" && customer.brokerUid !== uid)
+        fail("Este cliente não pertence à sua carteira.", "permission-denied");
+      if (p.clear === true) {
+        set(customerRef, { followUp: null, updatedAt: stamp() }, true);
+      } else {
+        const due = text(p.due, 10);
+        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(due) || Number.isNaN(Date.parse(due + "T12:00:00Z")))
+          fail("Informe uma data válida para o próximo contato.");
+        set(customerRef, {
+          followUp: {
+            due,
+            note: text(p.note || "", 240, false),
+            updatedAt: now,
+            updatedBy: uid,
+          },
+          updatedAt: stamp(),
+        }, true);
+      }
     } else if (action === "entry") {
       need("finance.manage");
       const due = text(p.due, 10);
