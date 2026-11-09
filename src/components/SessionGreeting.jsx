@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { greetingPeriod, sessionDisplayName } from "../domain/greeting";
 /** Mantém identidade visível e atualiza a saudação quando muda o horário ou a aba volta ao foco. */
-export function SessionGreeting({ user, member, tenantName }) {
+export function SessionGreeting({ user, member }) {
   const { t } = useTranslation(),
     [hour, setHour] = useState(() => new Date().getHours());
   useEffect(() => {
@@ -14,7 +14,7 @@ export function SessionGreeting({ user, member, tenantName }) {
       window.removeEventListener("focus", update);
     };
   }, []);
-  const name = String(tenantName || "").trim() || sessionDisplayName(user, member) || t("header.user");
+  const name = sessionDisplayName(user, member) || t("header.user");
   return (
     <div className="min-w-0 text-right">
       <p className="break-words text-sm font-semibold">
