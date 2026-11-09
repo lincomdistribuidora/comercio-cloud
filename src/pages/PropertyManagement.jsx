@@ -45,7 +45,11 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       setStep(1);
       return;
     }
-    if (purpose === "rent" && !values.rentPrice) {
+    if ((purpose === "rent" || purpose === "both") && !values.rentPrice) {
+      setStep(1);
+      return;
+    }
+    if (purpose === "both" && !values.salePrice) {
       setStep(1);
       return;
     }
