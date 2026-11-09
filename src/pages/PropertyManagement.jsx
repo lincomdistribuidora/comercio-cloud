@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Field, Card } from "../components/ui";
 import { form } from "./shared";
 import { propertyAttachmentStore } from "../infrastructure/propertyAttachmentStore";
@@ -55,6 +55,16 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   const [fileError, setFileError] = useState("");
   const [geo, setGeo] = useState({});
   const [photoUrls, setPhotoUrls] = useState({});
+  const acquisitionFormRef = useRef(null);
+
+  useEffect(() => {
+    if (!creating && !editing) return;
+    const frame = requestAnimationFrame(() => {
+      acquisitionFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      acquisitionFormRef.current?.querySelector("input:not([type=hidden]), select, textarea")?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [creating, editing?.id]);
 
   useEffect(() => {
     let active = true;
@@ -150,6 +160,14 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     setNewsItems((items) => items.map((item, i) => i === index ? { ...item, [field]: value } : item));
   }
 
+  function startCreate() {
+    setEditing(null);
+    setCreating(true);
+    setGeo({});
+    setPurpose("sale");
+    setStep(0);
+  }
+
   function startEdit(item) {
     setCreating(false);
     setEditing(item);
@@ -230,7 +248,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
           <h2 className="text-xl font-semibold">{creating || editing ? (editing ? "Editar captação" : "Nova captação") : showNews ? "Conteúdo do site" : showArchived ? "Captações arquivadas" : "Carteira de imóveis"}</h2>
           <p className="mt-1 text-sm text-slate-500">{creating || editing ? "Preencha as etapas no seu ritmo e salve como rascunho quando precisar." : showNews ? "Gerencie notícias e comunicados sem misturar com a rotina de captação." : showArchived ? "Captações arquivadas ficam guardadas aqui e podem ser restauradas a qualquer momento." : "Encontre, acompanhe e organize suas captações em um só lugar."}</p>
         </div>
-        {!creating && !editing && !showNews && !showArchived && <Button onClick={() => { setEditing(null); setCreating(true); setGeo({}); setPurpose("sale"); setStep(0); }}>+ Nova captação</Button>}
+        {!creating && !editing && !showNews && !showArchived && <Button onClick={startCreate}>+ Nova captação</Button>}
       </div>
 
       {!creating && !editing && <nav aria-label="Seções de imóveis" className="grid grid-cols-3 gap-2">
@@ -249,6 +267,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       </div>}
 
       {(creating || editing) && (
+        <div ref={acquisitionFormRef} className="scroll-mt-6" tabIndex={-1}>
         <Card title={editing ? "Editar captação" : "Nova captação de imóvel"}>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-slate-500">Siga as etapas para registrar o imóvel sem preencher tudo de uma vez.</p><Button type="button" secondary onClick={() => { setEditing(null); setCreating(false); setPurpose("sale"); setStep(0); }}>Fechar cadastro</Button></div>
           <div className="mb-6 grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -305,6 +324,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
             </div>
           </form>
         </Card>
+        </div>
       )}
 
       {editing?.id && (
@@ -325,7 +345,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
         </div>
       </Card>}
 
-      {!showNews && (visible.length === 0 ? <Card><div className="py-8 text-center"><p className="font-semibold">{showArchived ? "Nenhuma captação arquivada" : "Nenhum imóvel encontrado"}</p><p className="mt-1 text-sm text-slate-500">{showArchived ? "Quando você arquivar um imóvel, ele ficará disponível aqui para restauração." : "Ajuste os filtros ou comece uma nova captação."}</p><div className="mt-4">{!showArchived && <Button onClick={() => { setEditing(null); setCreating(true); setStep(0); }}>Iniciar captação</Button>}</div></div></Card> : (
+      {!showNews && (visible.length === 0 ? <Card><div className="py-8 text-center"><p className="font-semibold">{showArchived ? "Nenhuma captação arquivada" : "Nenhum imóvel encontrado"}</p><p className="mt-1 text-sm text-slate-500">{showArchived ? "Quando você arquivar um imóvel, ele ficará disponível aqui para restauração." : "Ajuste os filtros ou comece uma nova captação."}</p><div className="mt-4">{!showArchived && <Button onClick={startCreate}>Iniciar captação</Button>}</div></div></Card> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visible.map((item) => (
             <Card key={item.id}>
