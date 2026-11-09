@@ -29,6 +29,16 @@ test("IndexedDB preserva bytes e isola arquivos por estabelecimento", async () =
   await localFileStore.remove("loja-a", row.id);
   assert.equal((await localFileStore.list("loja-a")).length, 0);
 });
+test("documentos comuns de contratos e atendimento são aceitos", () => {
+  for (const [name, type] of [
+    ["contrato.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+    ["contrato.doc", "application/msword"],
+    ["planilha.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+    ["planilha.xls", "application/vnd.ms-excel"],
+  ]) {
+    assert.doesNotThrow(() => validateFile(new File(["documento"], name, { type })));
+  }
+});
 test("arquivos vazios, executáveis, SVG e tamanho acima do limite são recusados", () => {
   for (const file of [
     new File([], "vazio.txt", { type: "text/plain" }),
