@@ -180,7 +180,8 @@ function PropertyCatalog({ properties, currency, whatsapp }) {
 }
 export function Storefront({ path }) {
   const [store, setStore] = useState(undefined),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [locationHash, setLocationHash] = useState(() => window.location.hash);
   useEffect(() => {
     let active = true;
     setStore(undefined);
@@ -209,13 +210,18 @@ export function Storefront({ path }) {
     };
   }, [path]);
   useEffect(() => {
-    const section = new URLSearchParams(window.location.hash.split("?")[1] || "").get("section");
+    const updateHash = () => setLocationHash(window.location.hash);
+    window.addEventListener("hashchange", updateHash);
+    return () => window.removeEventListener("hashchange", updateHash);
+  }, []);
+  useEffect(() => {
+    const section = new URLSearchParams(locationHash.split("?")[1] || "").get("section");
     if (!store || !section) return;
     const frame = window.requestAnimationFrame(() => {
       document.getElementById(section)?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [store, window.location.hash]);
+  }, [store, locationHash]);
   useEffect(() => {
     const previous = document.title;
     if (store) document.title = store.name + " · Sua loja";
