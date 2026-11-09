@@ -14,6 +14,38 @@ export function Reports({ data, member, tenantName }) {
     [to, setTo] = useState(""),
     [view, setView] = useState("inventory");
   if (!can(member, "reports.view")) return <Card>{t("denied")}</Card>;
+  const isRealEstate = data.settings?.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector));
+  if (isRealEstate) {
+    const properties = (data.properties || []).filter((item) => item.archived !== true);
+    const csv = reportCSV(
+      ["Imóvel", "Código", "Tipo", "Finalidade", "Status", "Cidade", "Bairro", "Quartos", "Garagem", "Corretor", "Publicado", "Data de captação"],
+      properties.map((item) => [item.title, item.code, item.propertyType, item.purpose, item.status, item.city, item.neighborhood, item.bedrooms, item.parkingSpaces, (data.employees || []).find((employee) => employee.uid === item.brokerUid)?.name || "Proprietário", item.published ? "Sim" : "Não", item.createdAt || ""]),
+    );
+    const downloadCapture = () => {
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "orbita-captacao-imoveis.csv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">{tenantName} · Captação de imóveis</h2><Button onClick={downloadCapture}>Exportar captação CSV</Button></div>
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Card><p className="text-sm text-slate-500">Imóveis captados</p><p className="mt-2 text-2xl font-semibold">{properties.length}</p></Card>
+          <Card><p className="text-sm text-slate-500">Disponíveis</p><p className="mt-2 text-2xl font-semibold">{properties.filter((item) => item.status === "available").length}</p></Card>
+          <Card><p className="text-sm text-slate-500">Em negociação</p><p className="mt-2 text-2xl font-semibold">{properties.filter((item) => item.status === "negotiating" || item.status === "reserved").length}</p></Card>
+          <Card><p className="text-sm text-slate-500">Publicados no site</p><p className="mt-2 text-2xl font-semibold">{properties.filter((item) => item.published && item.status === "available").length}</p></Card>
+        </div>
+        <Card title="Relatório de captação">
+          <Table headers={["Imóvel", "Finalidade", "Localização", "Quartos / garagem", "Corretor", "Situação", "Site"]} empty={!properties.length}>
+            {properties.map((item) => <tr key={item.id}><Cell><b>{item.title}</b><p className="text-xs text-slate-500">{item.code || item.propertyType}</p></Cell><Cell>{item.purpose === "both" ? "Venda e locação" : item.purpose === "rent" ? "Locação" : "Venda"}</Cell><Cell>{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ")}</Cell><Cell>{item.bedrooms || 0} quartos · {item.parkingSpaces || 0} vagas</Cell><Cell>{(data.employees || []).find((employee) => employee.uid === item.brokerUid)?.name || "Proprietário"}</Cell><Cell>{item.status}</Cell><Cell>{item.published ? "Publicado" : "Rascunho"}</Cell></tr>)}
+          </Table>
+        </Card>
+      </div>
+    );
+  }
   const inventory = inventoryReport(data.products),
     rows = inventory.filter(
       (p) =>
