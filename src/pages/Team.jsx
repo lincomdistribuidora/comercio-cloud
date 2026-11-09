@@ -159,7 +159,7 @@ export function Team({ data: d, member, run, busy }) {
             </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            {PERMISSIONS.filter(
+            {availablePermissions.filter(
               (p) =>
                 !isFirebase ||
                 (p !== "files.manage" && p !== "tables.configure"),
