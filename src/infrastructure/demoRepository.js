@@ -1584,6 +1584,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             date: new Date().toISOString(),
           });
           if (payload.channel === "whatsapp" && customer.stage === "new") customer.stage = "contacted";
+          customer.followUp = null;
         }
       }
       if (action === "customerReminder") {
