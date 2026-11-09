@@ -38,12 +38,17 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
 
   useEffect(() => {
     let active = true;
+    let generatedUrls = [];
+    setPhotoUrls({});
     const images = (editing?.attachments || []).filter((file) => file.type?.startsWith("image/"));
     Promise.all(images.map(async (file) => [file.id, await propertyAttachmentStore.url(tenantId, file.id).catch(() => "")]))
-      .then((entries) => { if (active) setPhotoUrls(Object.fromEntries(entries.filter(([, url]) => url))); });
+      .then((entries) => {
+        generatedUrls = entries.map(([, url]) => url).filter(Boolean);
+        if (active) setPhotoUrls(Object.fromEntries(entries.filter(([, url]) => url)));
+      });
     return () => {
       active = false;
-      Object.values(photoUrls).forEach((url) => { if (url.startsWith("blob:")) URL.revokeObjectURL(url); });
+      generatedUrls.forEach((url) => { if (url.startsWith("blob:")) URL.revokeObjectURL(url); });
     };
   }, [editing?.id, editing?.attachments, tenantId]);
   const visible = useMemo(() => rows
