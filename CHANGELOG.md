@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2
+
+- Corrige a finalização do wizard de captação: preço de venda/aluguel deixa de ser obrigatório para registrar o imóvel, permitindo salvar antes da avaliação comercial.
+- Mantém a validação de identificação do imóvel e a autorização obrigatória quando a publicação no site é solicitada, exibindo mensagem clara e direcionando para a etapa correspondente.
+- Define explicitamente o botão final como envio do formulário e adiciona testes automatizados para as regras de validação.
+
 ## 0.9.1
 
 - Corrige a identificação do município no mapa, priorizando município/cidade sobre localidades e bairros (ex.: Jucu dentro de Vila Velha).
