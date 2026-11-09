@@ -5,6 +5,7 @@ import {
   validateStorefront,
   storefrontLinks,
   storefrontRoute,
+  publicStoreProjection,
 } from "../src/domain/storefront.js";
 import {
   companyAppearance,
@@ -129,4 +130,26 @@ test("tema mantém contraste mínimo no fundo e superfície mesmo com destaque i
     assert.ok(contrastRatio(surface, style.color) >= 4.5);
     assert.match(style.fontFamily, /Georgia/);
   }
+});
+
+test("site imobiliário publica apenas imóveis disponíveis autorizados e notícias habilitadas", () => {
+  const publicSite = validateStorefront({
+    enabled: true,
+    news: [{ title: "Feirão de imóveis", body: "Condições especiais neste mês.", date: "2026-11-08", enabled: true }],
+  });
+  const result = publicStoreProjection(
+    { id: "tenant-1", accountSlug: "conta", storeSlug: "imobiliaria" },
+    { name: "Imobiliária Teste", sectors: ["real_estate"], enabledModules: ["property_management"], publicSite },
+    { properties: [
+      { id: "p1", title: "Apartamento", status: "available", published: true, archived: false, city: "Vitória", brokerUid: "private-uid" },
+      { id: "p2", title: "Rascunho", status: "available", published: false, archived: false },
+      { id: "p3", title: "Vendido", status: "sold", published: true, archived: false },
+    ] },
+  );
+  assert.equal(result.industry, "real_estate");
+  assert.equal(result.menus.length, 0);
+  assert.deepEqual(result.properties.map((item) => item.id), ["p1"]);
+  assert.equal("brokerUid" in result.properties[0], false);
+  assert.equal(result.site.news.length, 1);
+  assert.equal(result.site.news[0].title, "Feirão de imóveis");
 });
