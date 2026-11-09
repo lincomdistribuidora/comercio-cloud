@@ -270,7 +270,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
     state.data[tenantId] = structuredClone(seed().data["demo-store"]);
     state.data[tenantId].settings.name = cleanName;
     state.data[tenantId].settings.sectors = Array.isArray(setup.sectors) ? setup.sectors : ["distributor"];
-    state.data[tenantId].settings.enabledModules = Array.isArray(setup.modules) ? setup.modules : ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"];
+    state.data[tenantId].settings.enabledModules = Array.isArray(setup.modules) ? setup.modules : modulesForIndustries(state.data[tenantId].settings.sectors);
     state.data[tenantId].settings.onboardingComplete = true;
     state.data[tenantId].settings.publicSite = setup.siteSuggestions ? { enabled: false, headline: setup.siteSuggestions.headline, description: setup.siteSuggestions.description, message: setup.siteSuggestions.message, socials: [], posts: [] } : null;
     ensureStoreRoutes(state.memberships);
