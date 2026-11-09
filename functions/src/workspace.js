@@ -59,6 +59,9 @@ export async function workspaceSnapshot(db, req, meter) {
   const compatible = new Set([...new Set(sectors.flatMap((sector) => industryModules[sector] || []))]);
   const modules = (Array.isArray(settings.enabledModules) ? settings.enabledModules : [...compatible])
     .filter((module) => compatible.has(module));
+  // Empresas comerciais antigas já possuíam vales vinculados à equipe.
+  if (compatible.has("employee_vouchers") && modules.includes("team") && !modules.includes("employee_vouchers"))
+    modules.push("employee_vouchers");
   const effectiveSettings = { ...settings, sectors, enabledModules: modules };
   const enabled = new Set(modules);
   const names = [];
