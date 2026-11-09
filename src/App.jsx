@@ -394,7 +394,7 @@ export default function App() {
             </div>
             <div className="flex shrink-0 items-center gap-3">
               <div className="min-w-0 max-w-[42vw] sm:max-w-none">
-                <SessionGreeting user={w.user} member={member} tenantName={w.tenant.name} />
+                <SessionGreeting user={w.user} member={member} />
               </div>
               <button
                 type="button"
