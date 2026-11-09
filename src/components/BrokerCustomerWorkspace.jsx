@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Card, Field } from "./ui";
-import { fileService } from "../application/fileService";
+import { customerAttachmentStore } from "../infrastructure/customerAttachmentStore";
 import { buildWhatsAppUrl, FIRST_CONTACT_TEMPLATE } from "../domain/customerRelationship";
 
 const STAGES = ["new", "contacted", "qualified", "visit_scheduled", "proposal", "converted", "inactive"];
@@ -26,7 +26,7 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
     setError("");
     const uploaded = [];
     try {
-      for (const file of files) uploaded.push(await fileService.upload(tenantId, file));
+      for (const file of files) uploaded.push(await customerAttachmentStore.upload(tenantId, file));
       const result = await run("customerInteraction", {
         customerId: customer.id,
         interactionId: crypto.randomUUID(),
@@ -39,10 +39,10 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
         setFiles([]);
         formElement.reset();
       } else {
-        await Promise.all(uploaded.map((file) => fileService.remove(tenantId, file.id).catch(() => {})));
+        await Promise.all(uploaded.map((file) => customerAttachmentStore.remove(tenantId, file.id).catch(() => {})));
       }
     } catch (cause) {
-      await Promise.all(uploaded.map((file) => fileService.remove(tenantId, file.id).catch(() => {})));
+      await Promise.all(uploaded.map((file) => customerAttachmentStore.remove(tenantId, file.id).catch(() => {})));
       setError(cause.message || t("brokerCustomers.uploadError"));
     } finally {
       setSaving(false);
@@ -51,7 +51,7 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
 
   async function download(file) {
     try {
-      const blob = await fileService.download(tenantId, file.id);
+      const blob = await customerAttachmentStore.download(tenantId, file.id);
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
