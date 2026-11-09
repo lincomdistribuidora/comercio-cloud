@@ -72,12 +72,16 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
             <p className="mt-1 text-sm text-slate-500">{customer.phone || "Telefone não cadastrado"}</p>
             {customer.email && <p className="text-sm text-slate-500">{customer.email}</p>}
           </div>
-          {firstMessageUrl && !firstWhatsAppLogged && (
+          {firstMessageUrl && (
             <div className="space-y-2">
-              <Button type="button" onClick={() => window.open(firstMessageUrl, "_blank", "noopener,noreferrer")}>
-                {t("brokerCustomers.firstMessage")}
+              <Button type="button" onClick={() => window.open(
+                firstWhatsAppLogged ? buildWhatsAppUrl(customer.phone, "") : firstMessageUrl,
+                "_blank",
+                "noopener,noreferrer",
+              )}>
+                {firstWhatsAppLogged ? t("brokerCustomers.openWhatsApp") : t("brokerCustomers.firstMessage")}
               </Button>
-              <p className="max-w-xs text-xs text-slate-500">{t("brokerCustomers.whatsappHint")}</p>
+              {!firstWhatsAppLogged && <p className="max-w-xs text-xs text-slate-500">{t("brokerCustomers.whatsappHint")}</p>}
             </div>
           )}
         </div>
