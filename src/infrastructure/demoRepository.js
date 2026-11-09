@@ -1595,7 +1595,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           throw new Error("Este cliente não pertence à sua carteira.");
         if (payload.clear === true) customer.followUp = null;
         else {
-          if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(payload.due || "") || Number.isNaN(Date.parse(payload.due + "T12:00:00Z")))
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.due || "") || Number.isNaN(Date.parse(payload.due + "T12:00:00Z")))
             throw new Error("Informe uma data válida para o próximo contato.");
           customer.followUp = {
             due: payload.due,
