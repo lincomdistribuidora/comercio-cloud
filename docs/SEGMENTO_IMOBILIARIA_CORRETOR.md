@@ -44,3 +44,18 @@ npm test
 ```
 
 Não executar deploy Firebase para validar esta branch. O projeto Firebase `comercio-cloud` é o ambiente de produção.
+
+## Catálogo público, notícias e captação
+
+- O relatório do segmento imobiliário é específico: **Captação de imóveis**, com totais por situação, corretor responsável, visibilidade no site e exportação CSV. O relatório de estoque continua reservado aos segmentos comerciais.
+- Cada imóvel possui a opção explícita **Publicar este imóvel no site**. Apenas imóveis publicados, não arquivados e com situação disponível entram no catálogo público.
+- O catálogo público exibe descrição, finalidade, preço, bairro/cidade/UF, área, quartos, banheiros e vagas.
+- Visitantes podem filtrar por compra/locação, região (bairro/cidade/UF), quantidade mínima de quartos e existência de garagem.
+- A projeção pública usa lista permitida de campos; UID do corretor e demais dados internos não são expostos.
+- O proprietário/corretor pode criar notícias próprias com título, conteúdo, data e imagem HTTPS opcional. Notícias só aparecem no site quando marcadas para publicação.
+- O cadastro inicial da empresa começa vazio; o e-mail do usuário não é mais usado para preencher automaticamente o nome.
+
+### Limites atuais
+- O catálogo não inclui upload de fotos dos imóveis; a imagem opcional disponível nesta etapa é para notícias.
+- Não há formulário de proposta/visita integrado nem captação automática de leads nesta entrega.
+- A consulta pública carrega até 100 imóveis publicados por site.
