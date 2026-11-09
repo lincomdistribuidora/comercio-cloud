@@ -2,6 +2,8 @@
 
 ## 0.7.0
 
+- Redesenha a carteira de imóveis em cards responsivos, com indicadores, filtros por finalidade/etapa e formulário de captação aberto sob demanda.
+
 - Transforma o cadastro de imóveis em uma jornada guiada de captação, com dados do proprietário, finalidade dinâmica (venda, locação ou ambas), avaliação, etapa da captação e conferência.
 - Permite anexar fotos, documentos e contratos privados aos imóveis, com limite de 30 arquivos de até 5 MB e permissões específicas.
 - Adiciona indicadores e filtros à carteira de clientes da corretora, com alertas configuráveis no navegador para contatos sem interação recente.
