@@ -277,13 +277,14 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               <Field label="Bairro"><input name="neighborhood" defaultValue={editing?.neighborhood || ""} maxLength={80} /></Field>
               <Field label="Cidade"><input name="city" defaultValue={editing?.city || ""} maxLength={80} /></Field>
               <Field label="UF"><input name="state" defaultValue={editing?.state || ""} maxLength={2} /></Field>
-              <PropertyLocationPicker value={geo} onChange={updateGeo} />
+              <PropertyLocationPicker value={geo} onChange={updateGeo} active={step === 2} />
               <div className="sm:col-span-2 lg:col-span-3"><Field label="Descrição e características"><textarea name="description" rows="4" defaultValue={editing?.description || ""} maxLength={3000} placeholder="Diferenciais, conservação, infraestrutura e localização." /></Field></div>
             </section>
             <section className={step === 3 ? "space-y-4" : "hidden"}>
               <Field label="Situação comercial"><select name="status" defaultValue={editing?.status || "available"}><option value="available">Disponível</option><option value="reserved">Reservado</option><option value="negotiating">Em negociação</option><option value="sold">Vendido</option><option value="rented">Alugado</option></select></Field>
               <label className="flex items-center gap-2 text-sm"><input className="w-auto" type="checkbox" name="published" defaultChecked={editing?.published === true} />Publicar no site da imobiliária quando estiver autorizado</label>
               <p className="text-xs text-slate-500">A publicação exige a etapa “Autorizado para divulgação” ou “Captado e publicado”.</p>
+              {!editing?.id && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-900">Para adicionar fotos e documentos, salve primeiro como rascunho. Depois, abra a captação e inclua os arquivos.</p>}
               <div className="rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-900"><b>Conferência antes de salvar</b><p className="mt-2">Confira proprietário, finalidade, valores, avaliação e localização.</p></div>
             </section>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
