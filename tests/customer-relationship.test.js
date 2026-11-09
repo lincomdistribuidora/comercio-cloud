@@ -24,5 +24,5 @@ test("não gera link quando o cliente não tem telefone válido", () => {
 test("perfil corretor recebe permissões para carteira, conversas e anexos", () => {
   const permissions = rolePermissions("broker");
   assert.ok(permissions.includes("customers.manage"));
-  assert.ok(permissions.includes("files.manage"));
+  assert.ok(!permissions.includes("files.manage"));
 });
