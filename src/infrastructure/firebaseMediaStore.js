@@ -4,7 +4,7 @@ import { isFirebase } from "./firebase";
 const LIMIT = 5 * 1024 * 1024;
 const TYPES = ["image/png","image/jpeg","image/webp","application/pdf","text/plain"];
 function path(tenantId, id, category, isPublic = false) {
-  if (!tenantId || tenantId.includes("/") || !id || !/^[a-zA-Z0-9-]{1,128}$/.test(id) || !["logo","products","menus","files"].includes(category)) throw Error("Identificador de mídia inválido.");
+  if (!tenantId || tenantId.includes("/") || !id || !/^[a-zA-Z0-9-]{1,128}$/.test(id) || !["logo","products","menus","files","customer-attachments"].includes(category)) throw Error("Identificador de mídia inválido.");
   return `tenants/${tenantId}/${isPublic ? "public" : "private"}/${category}/${id}`;
 }
 function validate(file, imagesOnly = false) {
@@ -39,7 +39,7 @@ export const firebaseMediaStore = {
     })).then(rows => rows.sort((a,b)=>b.date.localeCompare(a.date)));
   },
   async snapshot(tenantId) {
-    const categories = ["logo","products","menus","files"];
+    const categories = ["logo","products","menus","files","customer-attachments"];
     const groups = await Promise.all(categories.map(async category => {
       const isPublic = category === "logo" || category === "menus";
       const prefix = ref(firebase.storage,`tenants/${tenantId}/${isPublic ? "public" : "private"}/${category}`);
