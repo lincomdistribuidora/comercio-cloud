@@ -166,9 +166,9 @@ export function publicStoreProjection(
   };
 }
 export function storefrontRoute(location) {
-  const pathname = location.pathname?.replace(/^\\/|\\/$/g, "");
-  const hash = location.hash?.replace(/^#\\/?/, "").split("?")[0];
-  const pattern = /^[a-z0-9-]+\\/[a-z0-9-]+\\/home$/;
+  const pathname = location.pathname?.replace(/^\/|\/$/g, "");
+  const hash = location.hash?.replace(/^#\/?/, "").split("?")[0];
+  const pattern = /^[a-z0-9-]+\/[a-z0-9-]+\/home$/;
 
   // A vitrine permanece ativa quando o hash aponta para uma seção interna.
   if (pattern.test(pathname || "")) return "/" + pathname;
