@@ -29,7 +29,7 @@ const BRAZILIAN_STATE_CODES = {
 };
 
 function normalizeText(value) {
-  return String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
 }
 
 function normalizeStateCode(address) {
