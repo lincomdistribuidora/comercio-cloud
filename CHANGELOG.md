@@ -1,11 +1,18 @@
 # Changelog
 
+## 0.8.0
+
+- Adiciona salvamento de captações como rascunho, permitindo continuar depois sem concluir os campos obrigatórios.
+- Inclui localização por CEP, localização atual com permissão do navegador e mapa interativo para marcar o ponto exato do imóvel.
+- Destaca o envio e a visualização de fotos do imóvel, armazenadas no Firebase Storage junto aos documentos e contratos.
+- Amplia o limite individual de mídias para 20 MB no aplicativo, nas validações do backend e nas regras do Firebase Storage.
+
 ## 0.7.0
 
 - Redesenha a carteira de imóveis em cards responsivos, com indicadores, filtros por finalidade/etapa e formulário de captação aberto sob demanda.
 
 - Transforma o cadastro de imóveis em uma jornada guiada de captação, com dados do proprietário, finalidade dinâmica (venda, locação ou ambas), avaliação, etapa da captação e conferência.
-- Permite anexar fotos, documentos e contratos privados aos imóveis, com limite de 30 arquivos de até 5 MB e permissões específicas.
+- Permite anexar fotos, documentos e contratos privados aos imóveis, com limite de 30 arquivos de até 20 MB e permissões específicas.
 - Adiciona indicadores e filtros à carteira de clientes da corretora, com alertas configuráveis no navegador para contatos sem interação recente.
 - Corrige o texto inicial do WhatsApp para evitar o caractere de substituição e altera a ação após o início do relacionamento para “Abrir conversa no WhatsApp”.
 
