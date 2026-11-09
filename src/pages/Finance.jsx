@@ -33,6 +33,7 @@ export function Finance({ data: d, member, run, busy }) {
   const [supplierId, setSupplierId] = useState("");
   const [newSupplierName, setNewSupplierName] = useState("");
   const [newSupplierPhone, setNewSupplierPhone] = useState("");
+  const [showSupplierModal, setShowSupplierModal] = useState(false);
   if (!can(member, "finance.manage")) return <Card>{t("denied")}</Card>;
   const suppliers = (d.suppliers || []).filter((supplier) => !supplier.archived);
   const entries = d.entries.filter((e) => e.due.startsWith(month));
@@ -63,8 +64,10 @@ export function Finance({ data: d, member, run, busy }) {
     if (!name) return;
     const saved = await run("financeSupplier", { name, phone: newSupplierPhone.trim() });
     if (saved) {
+      if (saved.supplierId) setSupplierId(saved.supplierId);
       setNewSupplierName("");
       setNewSupplierPhone("");
+      setShowSupplierModal(false);
     }
   }
 
@@ -118,20 +121,71 @@ export function Finance({ data: d, member, run, busy }) {
           </Field>
           <div className="flex items-end"><Button disabled={busy}>{t("save")}</Button></div>
         </form>
-        <div className="mt-6 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <div className="mb-3">
+        <div className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
             <h3 className="font-semibold">{t("finance.manageSuppliers")}</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">{t("finance.supplierHint")}</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">
+              {suppliers.length ? t("finance.supplierHint") : t("finance.firstSupplierHint")}
+            </p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-            <Field label={t("finance.supplierName")} value={newSupplierName} onChange={(e) => setNewSupplierName(e.target.value)} placeholder={t("finance.supplierNamePlaceholder")} />
-            <Field label={t("finance.supplierPhone")} value={newSupplierPhone} onChange={(e) => setNewSupplierPhone(e.target.value)} placeholder="(00) 00000-0000" />
-            <div className="flex items-end">
-              <Button type="button" secondary disabled={busy || !newSupplierName.trim()} onClick={createSupplier}>{t("finance.addSupplier")}</Button>
-            </div>
-          </div>
+          {suppliers.length === 0 ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setShowSupplierModal(true)}
+              className="shrink-0 rounded-xl border border-dashed border-emerald-600 px-4 py-3 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-50 dark:text-emerald-300 dark:hover:bg-emerald-950"
+            >
+              {t("finance.firstSupplier")}
+            </button>
+          ) : (
+            <Button type="button" secondary disabled={busy} onClick={() => setShowSupplierModal(true)}>
+              {t("finance.newSupplier")}
+            </Button>
+          )}
         </div>
       </Card>
+      {showSupplierModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setShowSupplierModal(false); }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="finance-supplier-modal-title"
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-surface p-6 shadow-2xl dark:border-slate-700"
+          >
+            <div className="mb-5">
+              <h2 id="finance-supplier-modal-title" className="text-lg font-semibold">{t("finance.supplierModalTitle")}</h2>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">{t("finance.supplierModalHint")}</p>
+            </div>
+            <form onSubmit={(event) => { event.preventDefault(); createSupplier(); }} className="space-y-4">
+              <Field
+                label={t("finance.supplierName")}
+                value={newSupplierName}
+                onChange={(event) => setNewSupplierName(event.target.value)}
+                placeholder={t("finance.supplierNamePlaceholder")}
+                required
+                autoFocus
+              />
+              <Field
+                label={t("finance.supplierPhone")}
+                value={newSupplierPhone}
+                onChange={(event) => setNewSupplierPhone(event.target.value)}
+                placeholder="(00) 00000-0000"
+              />
+              <div className="flex flex-col-reverse justify-end gap-2 pt-2 sm:flex-row">
+                <Button type="button" secondary disabled={busy} onClick={() => setShowSupplierModal(false)}>
+                  {t("cancel")}
+                </Button>
+                <Button type="submit" disabled={busy || newSupplierName.trim().length < 2}>
+                  {t("finance.addSupplier")}
+                </Button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
       <Card title={t("finance.summary")}>
         <div className="flex flex-wrap items-center gap-6">
           <input aria-label={t("upgrade.reportMonth")} className="max-w-48" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />

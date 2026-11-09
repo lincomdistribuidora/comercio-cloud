@@ -199,13 +199,18 @@
     "supplierName": "Nome do fornecedor",
     "supplierNamePlaceholder": "Ex.: Companhia de energia",
     "supplierPhone": "Telefone (opcional)",
-    "addSupplier": "Cadastrar fornecedor",
+    "addSupplier": "Salvar fornecedor",
     "summary": "Resumo do mês selecionado",
     "realized": "Saldo realizado no período",
     "projected": "Saldo projetado no período",
     "hint": "Projeção simples dos lançamentos carregados, com saldo inicial zero. Não inclui recorrências automáticas, salários, feriados ou sazonalidade. A receber usa a data da venda como vencimento inicial.",
     "entries": "Lançamentos",
-    "settle": "Liquidar"
+    "settle": "Liquidar",
+    "newSupplier": "Novo fornecedor",
+    "firstSupplier": "Crie seu primeiro fornecedor aqui",
+    "firstSupplierHint": "Ainda não há fornecedores cadastrados. Cadastre o primeiro para vinculá-lo aos lançamentos.",
+    "supplierModalTitle": "Cadastrar fornecedor",
+    "supplierModalHint": "Informe os dados do fornecedor. Você poderá vinculá-lo aos próximos lançamentos."
   },
   "settings": {
     "title": "Informações e regras",

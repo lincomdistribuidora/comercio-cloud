@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1
+
+- Organiza o cadastro de fornecedores em modal, com chamada de primeiro cadastro quando ainda não existem fornecedores.
+- Retorna o identificador do fornecedor criado pela Cloud Function para permitir vinculá-lo imediatamente ao lançamento.
+
 ## 0.10.0
 
 - Reorganiza o lançamento de despesas com atalhos para custos comuns, preenchendo descrição e classificação de custos fixos ou variáveis.

@@ -514,6 +514,7 @@ async function handleCommand(req, meter) {
   // E-mail resolve identidade pelo Admin SDK; não cria senha nem expõe credenciais.
   let employeeUid;
   let employeeCreated = false;
+  let createdSupplierId = "";
   if (action === "employee") {
     const [access, tenantSettings] = await Promise.all([
       tenant.collection("members").doc(uid).get(),
@@ -998,7 +999,9 @@ async function handleCommand(req, meter) {
       const name = text(p.name, 120);
       const phone = text(p.phone || "", 50, false);
       const email = text(p.email || "", 254, false);
-      set(ref("suppliers"), { name, email, phone, createdAt: stamp() });
+      const supplierRef = ref("suppliers");
+      createdSupplierId = supplierRef.id;
+      set(supplierRef, { name, email, phone, createdAt: stamp() });
     } else if (action === "entry") {
       need("finance.manage");
       const due = text(p.due, 10);
@@ -1124,7 +1127,7 @@ async function handleCommand(req, meter) {
       { merge: true },
     );
     meter.firestoreWrites += writes + 1;
-    return { ok: true, employeeCreated };
+    return { ok: true, employeeCreated, ...(createdSupplierId ? { supplierId: createdSupplierId } : {}) };
   });
 }
 export const command = onCall((req) => observed(db, handleCommand, req));
