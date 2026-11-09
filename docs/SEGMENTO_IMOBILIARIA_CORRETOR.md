@@ -4,7 +4,7 @@
 Habilitar os segmentos **Imobiliária** (`real_estate`) e **Corretor(a)** (`real_estate_agent`) para testes, compartilhando a carteira de imóveis e as rotinas iniciais de venda e locação.
 
 ## Configuração da empresa
-Ao selecionar **Imobiliária** ou **Corretor(a)**, o sistema recomenda somente os módulos compatíveis com essa operação: clientes, equipe, financeiro, relatórios, site institucional e gestão de imóveis. Produtos, vendas de mercadorias, estoque, fornecedores, cardápios e vales não são incluídos automaticamente. Os módulos de outros segmentos só aparecem quando o cliente também seleciona explicitamente outro segmento que os utiliza.
+Ao selecionar **Imobiliária** ou **Corretor(a)**, o sistema recomenda clientes, equipe, financeiro, relatórios, site institucional e gestão de imóveis. Para **Corretor(a)**, o módulo **Estoque e compras** também fica disponível como opção, mas permanece desmarcado por padrão; só é habilitado se o proprietário optar por ele. Assim, uma corretora que também atua como construtora pode ativar o controle de estoque sem obrigar os demais corretores a utilizá-lo.\n\nO segmento **Construtora** combina os módulos de produtos, vendas, estoque, fornecedores, clientes, equipe, financeiro, relatórios, site institucional e gestão de imóveis. Cardápios e vales não são incluídos nesse segmento.
 
 ## Módulo de imóveis
 O módulo permite:
