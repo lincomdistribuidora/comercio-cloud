@@ -165,6 +165,16 @@ export function publicStoreProjection(
     },
   };
 }
+/** Gera URLs internas preservando a rota da aplicação no hash. */
+export function storefrontSectionUrl(path, section) {
+  const route = String(path || "").replace(/^\\/+/, "").split("#")[0];
+  const target = String(section || "").replace(/^#/, "");
+  if (!route || !/^[a-z0-9-]+\\/[a-z0-9-]+\\/home$/.test(route) || !/^[a-z0-9-]+$/.test(target)) {
+    throw Error("Rota ou seção da vitrine inválida.");
+  }
+  return "/#/" + route + "?section=" + encodeURIComponent(target);
+}
+
 export function storefrontRoute(location) {
   const pathname = location.pathname?.replace(/^\/|\/$/g, "");
   const hash = location.hash?.replace(/^#\/?/, "").split("?")[0];
