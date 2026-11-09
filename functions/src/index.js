@@ -563,7 +563,8 @@ async function handleCommand(req, meter) {
     const sectors = Array.isArray(settings.sectors) && settings.sectors.length
       ? settings.sectors
       : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : "independent_seller"];
-    const compatibleModules = modulesForSectors(sectors);\n    const enabledModules = new Set((Array.isArray(settings.enabledModules) ? settings.enabledModules : compatibleModules).filter((module) => compatibleModules.includes(module)));
+    const compatibleModules = modulesForSectors(sectors);
+    const enabledModules = new Set((Array.isArray(settings.enabledModules) ? settings.enabledModules : compatibleModules).filter((module) => compatibleModules.includes(module)));
     const actionModules = {
       product: "products", productImage: "products",
       sale: "sales", approve: "sales",
