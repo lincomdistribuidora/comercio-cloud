@@ -44,18 +44,33 @@ export async function workspaceSnapshot(db, req, meter) {
   meter.authorized = true;
   meter.tenantId = tid;
   meter.uid = uid;
-  const names = ["products", "sales", "movements", "customers", "suppliers"];
-  if (
-    member.role === "owner" ||
-    member.permissions?.includes("employees.manage")
-  )
-    names.push("employees");
-  if (member.role === "owner" || member.permissions?.includes("properties.manage"))
-    names.push("properties");
-  if (member.role === "owner" || member.voucherEnabled === true || member.voucherHistoryEnabled === true)
-    names.push("employeeLedger");
-  if (member.role === "owner" || member.permissions?.includes("finance.manage"))
-    names.push("entries", "customerLedger");
+  const industryModules = {
+    distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
+    restaurant: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
+    snack_bar: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
+    tobacco_shop: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "employee_vouchers"],
+    independent_seller: ["products", "sales", "customers", "finance", "website"],
+    real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
+    real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
+  };
+  const sectors = Array.isArray(settings.sectors) && settings.sectors.length
+    ? settings.sectors
+    : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : "independent_seller"];
+  const compatible = new Set([...new Set(sectors.flatMap((sector) => industryModules[sector] || []))]);
+  const modules = (Array.isArray(settings.enabledModules) ? settings.enabledModules : [...compatible])
+    .filter((module) => compatible.has(module));
+  const effectiveSettings = { ...settings, sectors, enabledModules: modules };
+  const enabled = new Set(modules);
+  const names = [];
+  if (enabled.has("products")) names.push("products");
+  if (enabled.has("sales")) names.push("sales");
+  if (enabled.has("stock")) names.push("movements");
+  if (enabled.has("customers")) names.push("customers");
+  if (enabled.has("suppliers")) names.push("suppliers");
+  if (enabled.has("team") && (member.role === "owner" || member.permissions?.includes("employees.manage"))) names.push("employees");
+  if (enabled.has("property_management") && (member.role === "owner" || member.permissions?.includes("properties.manage"))) names.push("properties");
+  if (enabled.has("employee_vouchers") && (member.role === "owner" || member.voucherEnabled === true || member.voucherHistoryEnabled === true)) names.push("employeeLedger");
+  if (enabled.has("finance") && (member.role === "owner" || member.permissions?.includes("finance.manage"))) names.push("entries", "customerLedger");
   const rows = await Promise.all(
     names.map(async (name) => {
       // O histórico financeiro do cliente precisa ser completo: o limite de 100
@@ -89,7 +104,7 @@ export async function workspaceSnapshot(db, req, meter) {
   let completedSalesCount = 0;
   let pendingSalesCount = 0;
   let productsCount = 0;
-  if (
+  if (enabled.has("sales") && enabled.has("products") &&
     typeof salesCollection.where === "function" &&
     typeof productsCollection.count === "function"
   ) {
@@ -105,7 +120,7 @@ export async function workspaceSnapshot(db, req, meter) {
     pendingSalesCount = pendingAggregate.data().count || 0;
     productsCount = productsAggregate.data().count || 0;
     meter.firestoreReads += 3;
-  } else {
+  } else if (enabled.has("sales") && enabled.has("products")) {
     // Compatibilidade com o Firestore em memória usado nos testes.
     const [salesSnapshot, productsSnapshot] = await Promise.all([
       salesCollection.get(),
@@ -149,10 +164,18 @@ export async function workspaceSnapshot(db, req, meter) {
     }
   }
   return {
+    products: [],
+    sales: [],
+    movements: [],
+    customers: [],
+    suppliers: [],
+    properties: [],
     employees: [],
     entries: [],
+    employeeLedger: [],
+    customerLedger: [],
     ...result,
-    settings,
+    settings: effectiveSettings,
     overview,
     subscription: { storeAccess: storeAccess(tid, settings) },
     usage: usage?.data() || { commands: 0, writes: 0 },
