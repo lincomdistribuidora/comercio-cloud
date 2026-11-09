@@ -52,7 +52,7 @@ Não executar deploy Firebase para validar esta branch. O projeto Firebase `come
 - O catálogo público exibe descrição, finalidade, preço, bairro/cidade/UF, área, quartos, banheiros e vagas.
 - Visitantes podem filtrar por compra/locação, região (bairro/cidade/UF), quantidade mínima de quartos e existência de garagem.
 - A projeção pública usa lista permitida de campos; UID do corretor e demais dados internos não são expostos.
-- O proprietário/corretor pode criar notícias próprias com título, conteúdo, data e imagem HTTPS opcional. Notícias só aparecem no site quando marcadas para publicação.
+- O proprietário e os corretores podem criar notícias próprias diretamente na tela de gestão imobiliária, com título, conteúdo, data e imagem HTTPS opcional. A ação do backend exige acesso ao módulo de imóveis. Notícias só aparecem no site quando marcadas para publicação.
 - O cadastro inicial da empresa começa vazio; o e-mail do usuário não é mais usado para preencher automaticamente o nome.
 
 ### Limites atuais
