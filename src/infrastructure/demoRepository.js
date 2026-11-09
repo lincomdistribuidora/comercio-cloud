@@ -1,4 +1,5 @@
 import { validateMenu } from "../domain/menus.js";
+import { modulesForIndustries } from "../domain/industryCatalog.js";
 import {
   validateStorefront,
   publicStoreProjection,
