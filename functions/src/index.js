@@ -816,7 +816,7 @@ async function handleCommand(req, meter) {
         fail("O módulo imobiliário não está habilitado neste estabelecimento.", "failed-precondition");
       const propertyRef = ref("properties", p.id ? identifier(p.id) : undefined);
       const previous = await meteredGet(tx, propertyRef);
-      if (p.id && !previous.exists) fail("Imóvel não encontrado.", "not-found");
+      if (p.id && !previous.exists && p.createIfMissing !== true) fail("Imóvel não encontrado.", "not-found");
       if (previous.exists && member.role !== "owner" && previous.get("brokerUid") !== uid)
         fail("Você só pode alterar os imóveis atribuídos a você.", "permission-denied");
       if (typeof p.archived === "boolean") {
@@ -830,11 +830,11 @@ async function handleCommand(req, meter) {
             fail("Selecione um corretor ativo cadastrado nesta imobiliária.");
         }
         const property = {
-          title: text(p.title, 120),
+          title: text(p.title || "", 120, p.isDraft !== true),
           code: text(p.code || "", 30, false),
-          propertyType: one(p.propertyType, ["house", "apartment", "land", "lot", "commercial", "rural", "other"]),
-          purpose: one(p.purpose, ["sale", "rent", "both"]),
-          status: one(p.status, ["available", "reserved", "negotiating", "sold", "rented"]),
+          propertyType: one(p.propertyType || "apartment", ["house", "apartment", "land", "lot", "commercial", "rural", "other"]),
+          purpose: one(p.purpose || "sale", ["sale", "rent", "both"]),
+          status: one(p.status || "available", ["available", "reserved", "negotiating", "sold", "rented"]),
           salePrice: integer(p.salePrice ?? 0, 0, 1e13),
           rentPrice: integer(p.rentPrice ?? 0, 0, 1e13),
           condominium: integer(p.condominium ?? 0, 0, 1e12),
@@ -844,9 +844,12 @@ async function handleCommand(req, meter) {
           bathrooms: integer(p.bathrooms ?? 0, 0, 100),
           parkingSpaces: integer(p.parkingSpaces ?? 0, 0, 100),
           street: text(p.street || "", 120, false),
+          postalCode: text(p.postalCode || "", 9, false),
+          latitude: p.latitude == null || p.latitude === "" ? null : Number(p.latitude),
+          longitude: p.longitude == null || p.longitude === "" ? null : Number(p.longitude),
           number: text(p.number || "", 80, false),
           neighborhood: text(p.neighborhood || "", 80, false),
-          city: text(p.city, 80),
+          city: text(p.city || "", 80, p.isDraft !== true),
           state: text(p.state || "", 2, false).toUpperCase(),
           description: text(p.description || "", 3000, false),
           ownerName: text(p.ownerName || "", 120, false),
@@ -858,12 +861,15 @@ async function handleCommand(req, meter) {
           acquisitionStage: one(p.acquisitionStage || "new", ["new", "contacted", "visit_scheduled", "under_evaluation", "documentation", "authorized", "published", "closed"]),
           exclusivityUntil: text(p.exclusivityUntil || "", 10, false),
           attachments: previous.data()?.attachments || [],
-          published: p.published === true,
+          published: p.published === true && p.isDraft !== true,
+          isDraft: p.isDraft === true,
           brokerUid,
           archived: false,
           createdAt: previous.get("createdAt") || stamp(),
           updatedAt: stamp(),
         };
+        if (property.latitude != null && (!Number.isFinite(property.latitude) || property.latitude < -90 || property.latitude > 90)) fail("Latitude inválida.");
+        if (property.longitude != null && (!Number.isFinite(property.longitude) || property.longitude < -180 || property.longitude > 180)) fail("Longitude inválida.");
         if (!Number.isFinite(property.area) || property.area < 0 || property.area > 1e7)
           fail("Informe uma área válida em metros quadrados.");
         if (property.published && !["authorized", "published"].includes(property.acquisitionStage)) fail("A captação precisa estar autorizada antes da publicação.");
@@ -889,7 +895,7 @@ async function handleCommand(req, meter) {
         const attachment = {
           id: identifier(file.id),
           name: text(file.name, 180),
-          size: integer(file.size, 1, 5 * 1024 * 1024),
+          size: integer(file.size, 1, 20 * 1024 * 1024),
           type: one(file.type, ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]),
           date: now,
         };
