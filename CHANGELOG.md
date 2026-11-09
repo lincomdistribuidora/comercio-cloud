@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- Reorganiza a gestão de imóveis por tarefa: carteira, nova captação e conteúdo do site em áreas separadas.
+- Adiciona busca por título, código e localização, filtros de situação e cartões responsivos para a carteira.
+- Cria uma seção destacada de imóveis arquivados, com contagem, busca e ação explícita para restaurar captações sem perder seus dados.
+- Fixa o servidor Vite e o HMR no IPv4 local para evitar falhas de resolução do WebSocket entre `localhost` e `::1`.
+
 ## 0.6.0
 
 - Adiciona acompanhamento de clientes para os segmentos Imobiliária e Corretor(a), com etapas da carteira, histórico manual de conversas e anexos privados.
