@@ -84,7 +84,7 @@ export async function workspaceSnapshot(db, req, meter) {
       const limit = name === "sales" || name === "customerLedger" || name === "employeeLedger" ? 20000 : 100;
       const collection = tenant.collection(name);
       let q;
-      if ((name === "properties" || name === "customers") && member.role === "broker") {
+      if ((name === "properties" && member.role !== "owner") || (name === "customers" && member.role === "broker")) {
         if (typeof collection.where === "function") {
           q = await collection.where("brokerUid", "==", uid).limit(limit).get();
         } else {
