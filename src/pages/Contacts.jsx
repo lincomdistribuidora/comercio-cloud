@@ -30,6 +30,8 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantNa
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState("all");
+  const alertPreferenceKey = "orbita:broker-alert-days:" + tenantId + ":" + (member.uid || "user");
+  const [alertDays, setAlertDays] = useState(() => Number(window.localStorage.getItem(alertPreferenceKey)) || 7);
   const industries = d.settings.sectors || (d.settings.sector === "distributor" ? ["distributor"] : [d.settings.sector]);
   const isBrokerWorkspace = industries.some((sector) => ["real_estate", "real_estate_agent"].includes(sector));
   const selectedCustomer = d.customers.find((customer) => customer.id === selected);
@@ -38,7 +40,7 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantNa
   const staleCustomers = customers.filter((customer) => {
     if (["converted", "inactive"].includes(customer.stage)) return false;
     const last = lastCustomerActivity(customer);
-    return !last || now - last >= 7 * 24 * 60 * 60 * 1000;
+    return !last || now - last >= alertDays * 24 * 60 * 60 * 1000;
   });
   const stageCounts = BROKER_STAGES.reduce((result, stage) => {
     result[stage] = customers.filter((customer) => (customer.stage || "new") === stage).length;
@@ -105,7 +107,8 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantNa
           {staleCustomers.length > 0 && (
             <Card>
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div><p className="font-semibold text-amber-700 dark:text-amber-300">Atenção: clientes sem retorno recente</p><p className="mt-1 text-sm text-slate-500">{staleCustomers.length} cliente(s) sem interação registrada nos últimos 7 dias. Revise a carteira para evitar oportunidades esquecidas.</p></div>
+                <div><p className="font-semibold text-amber-700 dark:text-amber-300">Atenção: clientes sem retorno recente</p><p className="mt-1 text-sm text-slate-500">{staleCustomers.length} cliente(s) sem interação registrada nos últimos {alertDays} dias. Revise a carteira para evitar oportunidades esquecidas.</p></div>
+                <label className="text-sm">Alertar após <select className="ml-2 rounded-lg border p-2" value={alertDays} onChange={(event) => { const value = Number(event.target.value); setAlertDays(value); window.localStorage.setItem(alertPreferenceKey, String(value)); }}><option value={3}>3 dias</option><option value={7}>7 dias</option><option value={14}>14 dias</option><option value={30}>30 dias</option></select></label>
                 <Button secondary onClick={() => setStageFilter("attention")}>Ver oportunidades</Button>
               </div>
               {stageFilter === "attention" && <p className="mt-3 text-sm">A lista abaixo está filtrada para clientes que precisam de atenção.</p>}
@@ -140,7 +143,7 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantNa
           t("contacts.phone"),
           ...(type === "customer" ? (isBrokerWorkspace ? [t("brokerCustomers.stage"), "Último contato", t("actions")] : [t("saleFlow.balance"), t("actions")]) : [t("actions")]),
         ]} empty={!rows.length}>
-          {rows.filter((customer) => stageFilter !== "attention" || (isBrokerWorkspace && !["converted", "inactive"].includes(customer.stage) && (!lastCustomerActivity(customer) || now - lastCustomerActivity(customer) >= 7 * 24 * 60 * 60 * 1000))).map((customer) => (
+          {rows.filter((customer) => stageFilter !== "attention" || (isBrokerWorkspace && !["converted", "inactive"].includes(customer.stage) && (!lastCustomerActivity(customer) || now - lastCustomerActivity(customer) >= alertDays * 24 * 60 * 60 * 1000))).map((customer) => (
             <tr key={customer.id}>
               <Cell>{customer.name}</Cell>
               {!isBrokerWorkspace && <Cell>{customer.email}</Cell>}
