@@ -261,6 +261,7 @@ export function Storefront({ path }) {
             {menus.length > 0 && (
               <a href={store.paths.home + "#cardapios"}>Cardápios</a>
             )}
+            {site.news?.length > 0 && <a href={store.paths.home + "#noticias"}>Notícias</a>}
             {site.posts.length > 0 && (
               <a href={store.paths.home + "#novidades"}>Novidades</a>
             )}
