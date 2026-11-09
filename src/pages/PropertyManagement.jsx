@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
+import { Button, Field, Card } from "../components/ui";
 import { form } from "./shared";
 import { propertyAttachmentStore } from "../infrastructure/propertyAttachmentStore";
 
@@ -114,7 +114,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       return;
     }
     if (selected.some((file) => !FILE_TYPES.includes(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024)) {
-      setFileError("Use imagens PNG/JPEG/WebP, PDF ou TXT de até 5 MB cada.");
+      setFileError("Use imagens PNG/JPEG/WebP, PDF, TXT, DOC ou DOCX de até 5 MB cada.");
       return;
     }
     setUploading(true);
@@ -196,16 +196,16 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               <Field label="Nome do proprietário"><input name="ownerName" defaultValue={editing?.ownerName || ""} maxLength={120} placeholder="Nome completo" /></Field>
               <Field label="Telefone do proprietário"><input name="ownerPhone" defaultValue={editing?.ownerPhone || ""} maxLength={50} placeholder="DDD + telefone" /></Field>
               <Field label="E-mail do proprietário"><input name="ownerEmail" type="email" defaultValue={editing?.ownerEmail || ""} maxLength={254} /></Field>
-              <Field label="Título / identificação do imóvel"><input name="title" defaultValue={editing?.title || ""} placeholder="Ex.: Apartamento de 3 quartos no Centro" maxLength={120} required /></Field>
+              <Field label="Título / identificação do imóvel"><input name="title" defaultValue={editing?.title || ""} placeholder="Ex.: Apartamento de 3 quartos no Centro" maxLength={120} /></Field>
               <Field label="Código interno"><input name="code" defaultValue={editing?.code || ""} placeholder="Ex.: CAP-001" maxLength={30} /></Field>
               <Field label="Tipo de imóvel"><select name="propertyType" defaultValue={editing?.propertyType || "apartment"}><option value="house">Casa</option><option value="apartment">Apartamento</option><option value="land">Terreno</option><option value="lot">Lote</option><option value="commercial">Comercial</option><option value="rural">Rural / sítio / fazenda</option><option value="other">Outro</option></select></Field>
               {isOwner && <Field label="Corretor responsável"><select name="brokerUid" defaultValue={editing?.brokerUid || user?.uid || ""}><option value={user?.uid || ""}>Proprietário / responsável</option>{(data.employees || []).filter((employee) => employee.active && employee.role === "broker").map((employee) => <option key={employee.uid} value={employee.uid}>{employee.name}</option>)}</select></Field>}
             </section>
             <section className={step === 1 ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "hidden"}>
               <Field label="Finalidade do imóvel"><select name="purpose" value={purpose} onChange={(event) => setPurpose(event.target.value)}><option value="sale">Somente venda</option><option value="rent">Somente locação</option><option value="both">Venda e locação</option></select></Field>
-              {(purpose === "sale" || purpose === "both") && <Field label="Valor pretendido para venda (R$)"><input name="salePrice" type="number" min="0" step="0.01" defaultValue={editing?.salePrice ? editing.salePrice / 100 : ""} /></Field>}
-              {(purpose === "rent" || purpose === "both") && <Field label="Aluguel mensal pretendido (R$)"><input name="rentPrice" type="number" min="0" step="0.01" defaultValue={editing?.rentPrice ? editing.rentPrice / 100 : ""} /></Field>}
-              {(purpose === "rent" || purpose === "both") && <Field label="Condomínio mensal (R$)"><input name="condominium" type="number" min="0" step="0.01" defaultValue={editing?.condominium ? editing.condominium / 100 : ""} /></Field>}
+              <div className={(purpose === "sale" || purpose === "both") ? "" : "hidden"}><Field label="Valor pretendido para venda (R$)"><input name="salePrice" type="number" min="0" step="0.01" defaultValue={editing?.salePrice ? editing.salePrice / 100 : ""} /></Field></div>
+              <div className={(purpose === "rent" || purpose === "both") ? "" : "hidden"}><Field label="Aluguel mensal pretendido (R$)"><input name="rentPrice" type="number" min="0" step="0.01" defaultValue={editing?.rentPrice ? editing.rentPrice / 100 : ""} /></Field></div>
+              <div className={(purpose === "rent" || purpose === "both") ? "" : "hidden"}><Field label="Condomínio mensal (R$)"><input name="condominium" type="number" min="0" step="0.01" defaultValue={editing?.condominium ? editing.condominium / 100 : ""} /></Field></div>
               <Field label="IPTU (R$)"><input name="propertyTax" type="number" min="0" step="0.01" defaultValue={editing?.propertyTax ? editing.propertyTax / 100 : ""} /></Field>
               <Field label="Avaliação de mercado (R$)"><input name="marketValue" type="number" min="0" step="0.01" defaultValue={editing?.marketValue ? editing.marketValue / 100 : ""} /></Field>
               <Field label="Valor mínimo aceito pelo proprietário (R$)"><input name="ownerAskingPrice" type="number" min="0" step="0.01" defaultValue={editing?.ownerAskingPrice ? editing.ownerAskingPrice / 100 : ""} /></Field>
@@ -221,7 +221,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               <Field label="Logradouro"><input name="street" defaultValue={editing?.street || ""} maxLength={120} /></Field>
               <Field label="Número / complemento"><input name="number" defaultValue={editing?.number || ""} maxLength={80} /></Field>
               <Field label="Bairro"><input name="neighborhood" defaultValue={editing?.neighborhood || ""} maxLength={80} /></Field>
-              <Field label="Cidade"><input name="city" defaultValue={editing?.city || ""} maxLength={80} required /></Field>
+              <Field label="Cidade"><input name="city" defaultValue={editing?.city || ""} maxLength={80} /></Field>
               <Field label="UF"><input name="state" defaultValue={editing?.state || ""} maxLength={2} /></Field>
               <div className="sm:col-span-2 lg:col-span-3"><Field label="Descrição e características"><textarea name="description" rows="4" defaultValue={editing?.description || ""} maxLength={3000} placeholder="Diferenciais, conservação, infraestrutura e localização." /></Field></div>
             </section>
