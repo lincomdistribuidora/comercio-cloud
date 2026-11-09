@@ -584,7 +584,7 @@ async function handleCommand(req, meter) {
       sale: "sales", approve: "sales",
       movement: "stock", stockReceipt: "stock",
       menuSave: "menus", menuDelete: "menus",
-      property: "property_management",
+      property: "property_management", propertyAttachment: "property_management",
       employee: "team",
       employeeVoucher: "employee_vouchers", employeeVoucherPayment: "employee_vouchers",
       customer: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
@@ -860,6 +860,31 @@ async function handleCommand(req, meter) {
         if (property.purpose === "sale" && property.status === "rented") fail("Um imóvel somente para venda não pode estar marcado como alugado.");
         if (property.purpose === "rent" && property.status === "sold") fail("Um imóvel somente para locação não pode estar marcado como vendido.");
         set(propertyRef, property);
+      }
+    } else if (action === "propertyAttachment") {
+      need("properties.manage");
+      const propertyRef = ref("properties", identifier(p.propertyId));
+      const propertySnap = await meteredGet(tx, propertyRef);
+      if (!propertySnap.exists) fail("Imóvel não encontrado.", "not-found");
+      const property = propertySnap.data();
+      if (member.role !== "owner" && property.brokerUid !== uid)
+        fail("Você só pode alterar imóveis atribuídos a você.", "permission-denied");
+      const attachments = Array.isArray(property.attachments) ? property.attachments : [];
+      if (p.removeId) {
+        const removeId = identifier(p.removeId);
+        set(propertyRef, { attachments: attachments.filter((file) => file.id !== removeId), updatedAt: stamp() }, true);
+      } else {
+        if (attachments.length >= 30) fail("Este imóvel atingiu o limite de 30 anexos.");
+        const file = p.attachment || {};
+        const attachment = {
+          id: identifier(file.id),
+          name: text(file.name, 180),
+          size: integer(file.size, 1, 5 * 1024 * 1024),
+          type: one(file.type, ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain"]),
+          date: now,
+        };
+        if (attachments.some((item) => item.id === attachment.id)) fail("Este arquivo já está vinculado ao imóvel.");
+        set(propertyRef, { attachments: [...attachments, attachment], updatedAt: stamp() }, true);
       }
     } else if (action === "employeeVoucher" || action === "employeeVoucherPayment") {
       const payment = action === "employeeVoucherPayment";
