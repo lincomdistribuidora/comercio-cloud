@@ -166,7 +166,7 @@ export default function App() {
   // Compatibilidade defensiva: módulos antigos/incompatíveis não aparecem nem em contas já criadas.
   const enabledModules = new Set(normalizeModulesForIndustries(w.data?.settings?.enabledModules, sectors));
   const hasModule = (id) => enabledModules.has(id);
-  const isRealEstate = sectors.some((sector) => ["real_estate", "real_estate_agent"].includes(sector));
+  const isRealEstate = sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector));
   const pages = [
     ...(member.role === "owner" || w.user.platformAdmin ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
