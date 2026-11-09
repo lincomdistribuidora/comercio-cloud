@@ -42,7 +42,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             e.preventDefault();
             await run("settings", {
               ...form(e),
-              allowNegativeStock,
+              allowNegativeStock: modules.includes("stock") && allowNegativeStock,
               sectors: industries,
               modules,
               ...(!isFirebase ? { loginMethods: methods } : {}),
