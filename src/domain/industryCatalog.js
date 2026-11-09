@@ -92,14 +92,22 @@ export function normalizeModulesForIndustries(values, industries) {
   return [...new Set(selected.filter((id) => compatible.has(id)))];
 }
 
+export function permissionsForModules(modules) {
+  const selected = new Set(Array.isArray(modules) ? modules : []);
+  return [...new Set([...selected].flatMap((id) => INDUSTRY_PERMISSIONS[id] || []))];
+}
+
+export function filterPermissionsForModules(permissions, modules) {
+  const allowed = new Set(permissionsForModules(modules));
+  return (Array.isArray(permissions) ? permissions : []).filter((permission) => allowed.has(permission));
+}
+
 export function permissionsForIndustries(industries) {
-  const modules = new Set(modulesForIndustries(industries));
-  return [...new Set([...modules].flatMap((id) => INDUSTRY_PERMISSIONS[id] || []))];
+  return permissionsForModules(modulesForIndustries(industries));
 }
 
 export function filterPermissionsForIndustries(permissions, industries) {
-  const allowed = new Set(permissionsForIndustries(industries));
-  return (Array.isArray(permissions) ? permissions : []).filter((permission) => allowed.has(permission));
+  return filterPermissionsForModules(permissions, modulesForIndustries(industries));
 }
 
 export function industryLabels(values) {
