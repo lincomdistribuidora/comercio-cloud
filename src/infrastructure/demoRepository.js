@@ -1370,6 +1370,12 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if (credential) s.credentials[employeeId] = credential;
       }
 
+      if (action === "propertyNews") {
+        need("properties.manage");
+        if (!d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) || !d.settings.enabledModules?.includes("property_management"))
+          throw new Error("O módulo imobiliário não está habilitado neste estabelecimento.");
+        d.settings.publicSite = validateStorefront({ ...(d.settings.publicSite || {}), news: Array.isArray(payload.news) ? payload.news : [] });
+      }
       if (action === "property") {
         need("properties.manage");
         if (!d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) || !d.settings.enabledModules?.includes("property_management"))
