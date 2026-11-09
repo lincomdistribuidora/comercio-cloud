@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { storefrontRoute } from "../src/domain/storefront.js";
+import { storefrontRoute, storefrontSectionUrl } from "../src/domain/storefront.js";
 
 const base = "/conta-c12f5c54f3be/loja-fmxezqpesxqv7fin5nyi/home";
 
@@ -26,4 +26,18 @@ test("mantém compatibilidade com rota antiga armazenada no hash", () => {
 
 test("não trata hashes de seção como rotas públicas isoladas", () => {
   assert.equal(storefrontRoute({ pathname: "/", hash: "#imoveis" }), null);
+});
+
+test("gera links de seção mantendo a rota pública dentro do hash", () => {
+  for (const section of ["imoveis", "noticias", "contato"]) {
+    assert.equal(
+      storefrontSectionUrl(base, section),
+      "/#/conta-c12f5c54f3be/loja-fmxezqpesxqv7fin5nyi/home?section=" + section,
+    );
+  }
+});
+
+test("rejeita rota ou seção inválida ao gerar link interno", () => {
+  assert.throws(() => storefrontSectionUrl("/", "imoveis"), /inválida/);
+  assert.throws(() => storefrontSectionUrl(base, "../admin"), /inválida/);
 });
