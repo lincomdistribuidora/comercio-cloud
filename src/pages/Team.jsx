@@ -17,6 +17,13 @@ import { money, form, Badge, Packaging } from "./shared";
 export function Team({ data: d, member, run, busy }) {
   const { t } = useTranslation();
   const realEstateEnabled = (d.settings?.sectors || []).some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && (d.settings?.enabledModules || []).includes("property_management");
+  const enabledModules = d.settings?.enabledModules || [];
+  const vouchersEnabled = enabledModules.includes("employee_vouchers");
+  const availablePermissions = PERMISSIONS.filter(
+    (permission) =>
+      ["files.manage", "data.import"].includes(permission) ||
+      filterPermissionsForModules([permission], enabledModules).length > 0,
+  );
   const [edit, setEdit] = useState(null),
     [role, setRole] = useState("seller"),
     [permissions, setPermissions] = useState(rolePermissions("seller"));
