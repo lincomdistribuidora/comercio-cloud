@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.3
+
+- Reorganiza Empresas e filiais: a lista de empresas gerenciadas aparece primeiro e o cadastro é aberto sob demanda por um botão.
+- Centraliza a confirmação visual “Dados registrados com sucesso” após operações concluídas de gravação.
+- Corrige o fluxo de edição de empresas para usar a orquestração comum de gravação e atualizar a lista após salvar.
+- Oculta a política de estoque negativo quando o módulo de estoque não está habilitado.
+
 ## 0.5.2
 
 - Segmentação de módulos por setor, com isolamento dos recursos comerciais para imobiliárias e corretores; estoque opcional para corretor e segmento Construtora com controle de estoque.
