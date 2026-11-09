@@ -1416,6 +1416,15 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             city: String(payload.city || "").trim(),
             state: String(payload.state || "").trim().toUpperCase(),
             description: String(payload.description || "").trim(),
+            ownerName: String(payload.ownerName || "").trim(),
+            ownerPhone: String(payload.ownerPhone || "").trim(),
+            ownerEmail: String(payload.ownerEmail || "").trim(),
+            marketValue: Number(payload.marketValue || 0),
+            ownerAskingPrice: Number(payload.ownerAskingPrice || 0),
+            evaluationNotes: String(payload.evaluationNotes || "").trim(),
+            acquisitionStage: payload.acquisitionStage || "new",
+            exclusivityUntil: String(payload.exclusivityUntil || ""),
+            attachments: current?.attachments || [],
             published: payload.published === true,
             brokerUid,
             archived: false,
@@ -1430,7 +1439,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           else d.properties.unshift(property);
         }
       }
-      if (action === "propertyAttachment") {\n        need("properties.manage");\n        const property = d.properties.find((item) => item.id === payload.propertyId);\n        if (!property) throw new Error("Imóvel não encontrado.");\n        if (member.role !== "owner" && property.brokerUid !== member.uid) throw new Error("Você só pode alterar imóveis atribuídos a você.");\n        property.attachments ||= [];\n        if (payload.removeId) property.attachments = property.attachments.filter((file) => file.id !== payload.removeId);\n        else {\n          const file = payload.attachment || {};\n          if (!file.id || !file.name || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > 5 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain"].includes(file.type)) throw new Error("Anexo inválido.");\n          if (property.attachments.length >= 30) throw new Error("Este imóvel atingiu o limite de 30 anexos.");\n          property.attachments.push({ id: file.id, name: file.name, size: file.size, type: file.type, date: new Date().toISOString() });\n        }\n        property.updatedAt = new Date().toISOString();\n      }\n      if (action === "propertyAttachment") {
+      if (action === "propertyAttachment") {
         need("properties.manage");
         const property = d.properties.find((item) => item.id === payload.propertyId);
         if (!property) throw new Error("Imóvel não encontrado.");
@@ -1620,7 +1629,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
     /** Valida capacidade antes de acessar arquivos; local não substitui regras de produção. */
     async assertFileAccess(tenantId) {
       const access = membershipFor(load(), tenantId);
-      if (!can(access?.member, "files.manage") && !can(access?.member, "customers.manage") && !can(access?.member, "properties.manage"))
+      if (!can(access?.member, "files.manage") && !can(access?.member, "customers.manage") && !can(access?.member, "properties.manage") && !can(access?.member, "properties.manage"))
         throw new Error("Sem permissão para arquivos.");
     },
     /** Oferece somente identidades locais; nunca é exposto pelo adaptador Firebase. */
