@@ -98,13 +98,13 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             readOnly
             type="url"
           />
-          <Field label={t("settings.policy")}>
+          {modules.includes("sales") && <Field label={t("settings.policy")}>
             <select name="salePolicy" defaultValue={s.salePolicy}>
               <option value="automatic">{t("settings.automatic")}</option>
               <option value="approval">{t("settings.approval")}</option>
             </select>
-          </Field>
-          <fieldset className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30 sm:col-span-2">
+          </Field>}
+          {modules.includes("stock") && <fieldset className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30 sm:col-span-2">
             <legend className="px-2 font-medium">Política de estoque</legend>
             <label className="flex items-start gap-3 text-sm font-medium">
               <input
@@ -125,7 +125,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
               Desmarcada: o backend bloqueia a venda sem saldo suficiente, inclusive se alguém
               tentar ignorar a validação da tela.
             </p>
-          </fieldset>
+          </fieldset>}
           <Field label={t("settings.currency")}>
             <select name="currency" defaultValue={s.currency}>
               <option>BRL</option>
