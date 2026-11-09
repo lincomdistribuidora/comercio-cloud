@@ -70,6 +70,7 @@ export function useWorkspace() {
     setNotice(null);
     try {
       const result = await repository.command(targetTenantId, action, payload);
+      if (result !== false) setNotice({ key: "saved" });
       if (
         action === "archiveEstablishment" ||
         action === "restoreBackup" ||
@@ -82,8 +83,6 @@ export function useWorkspace() {
       )
         await refreshMemberships();
       else if (targetTenantId === tenantId) setData(await repository.read(tenantId, tenant.member));
-      if (action === "employee")
-        setNotice({ key: "team.saved", values: { name: payload.name } });
       return result;
     } catch (e) {
       setError(e.message);
