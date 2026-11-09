@@ -39,7 +39,7 @@ export const firebaseMediaStore = {
     })).then(rows => rows.sort((a,b)=>b.date.localeCompare(a.date)));
   },
   async snapshot(tenantId) {
-    const categories = ["logo","products","menus","files","customer-attachments"];
+    const categories = ["logo","products","menus","files","customer-attachments","property-attachments"];
     const groups = await Promise.all(categories.map(async category => {
       const isPublic = category === "logo" || category === "menus";
       const prefix = ref(firebase.storage,`tenants/${tenantId}/${isPublic ? "public" : "private"}/${category}`);
