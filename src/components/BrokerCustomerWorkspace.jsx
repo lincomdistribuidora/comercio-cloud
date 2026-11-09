@@ -6,17 +6,26 @@ import { buildWhatsAppUrl, FIRST_CONTACT_TEMPLATE } from "../domain/customerRela
 
 const STAGES = ["new", "contacted", "qualified", "visit_scheduled", "proposal", "converted", "inactive"];
 const CHANNELS = ["whatsapp", "phone", "in_person", "email", "note"];
+const DOCUMENT_CATEGORIES = ["contract", "identity", "property", "other"];
 
 export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member }) {
   const { t } = useTranslation();
   const [channel, setChannel] = useState("whatsapp");
   const [note, setNote] = useState("");
   const [files, setFiles] = useState([]);
+  const [documentCategory, setDocumentCategory] = useState("other");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [reminderDate, setReminderDate] = useState(customer.followUp?.due || "");
+  const [reminderNote, setReminderNote] = useState(customer.followUp?.note || "");
+  const [reminderSaving, setReminderSaving] = useState(false);
   const interactions = [...(customer.interactions || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const firstWhatsAppLogged = interactions.some((item) => item.channel === "whatsapp");
-  const firstMessageUrl = buildWhatsAppUrl(customer.phone, FIRST_CONTACT_TEMPLATE({ name: customer.name }));
+  const firstMessageUrl = customer.stage === "new" && !firstWhatsAppLogged
+    ? buildWhatsAppUrl(customer.phone, FIRST_CONTACT_TEMPLATE({ name: customer.name }))
+    : "";
+  const conversationUrl = firstWhatsAppLogged ? buildWhatsAppUrl(customer.phone, "") : "";
+  const followUpOverdue = customer.followUp?.due && customer.followUp.due < new Date().toISOString().slice(0, 10);
 
   async function saveInteraction(event) {
     event.preventDefault();
@@ -32,7 +41,7 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
         interactionId: crypto.randomUUID(),
         channel,
         text: note.trim(),
-        attachments: uploaded.map(({ id, name, size, type }) => ({ id, name, size, type })),
+        attachments: uploaded.map(({ id, name, size, type }) => ({ id, name, size, type, category: documentCategory })),
       });
       if (result) {
         setNote("");
@@ -46,6 +55,39 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
       setError(cause.message || t("brokerCustomers.uploadError"));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function saveReminder(event) {
+    event.preventDefault();
+    if (reminderSaving || busy) return;
+    setReminderSaving(true);
+    setError("");
+    try {
+      await run("customerReminder", {
+        customerId: customer.id,
+        due: reminderDate,
+        note: reminderNote.trim(),
+      });
+    } catch (cause) {
+      setError(cause.message || t("brokerCustomers.reminderError"));
+    } finally {
+      setReminderSaving(false);
+    }
+  }
+
+  async function clearReminder() {
+    if (reminderSaving || busy) return;
+    setReminderSaving(true);
+    setError("");
+    try {
+      await run("customerReminder", { customerId: customer.id, clear: true });
+      setReminderDate("");
+      setReminderNote("");
+    } catch (cause) {
+      setError(cause.message || t("brokerCustomers.reminderError"));
+    } finally {
+      setReminderSaving(false);
     }
   }
 
@@ -72,16 +114,12 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
             <p className="mt-1 text-sm text-slate-500">{customer.phone || "Telefone não cadastrado"}</p>
             {customer.email && <p className="text-sm text-slate-500">{customer.email}</p>}
           </div>
-          {firstMessageUrl && (
+          {(firstMessageUrl || conversationUrl) && (
             <div className="space-y-2">
-              <Button type="button" onClick={() => window.open(
-                firstWhatsAppLogged ? buildWhatsAppUrl(customer.phone, "") : firstMessageUrl,
-                "_blank",
-                "noopener,noreferrer",
-              )}>
-                {firstWhatsAppLogged ? t("brokerCustomers.openWhatsApp") : t("brokerCustomers.firstMessage")}
+              <Button type="button" onClick={() => window.open(conversationUrl || firstMessageUrl, "_blank", "noopener,noreferrer")}>
+                {conversationUrl ? t("brokerCustomers.openWhatsApp") : t("brokerCustomers.firstMessage")}
               </Button>
-              {!firstWhatsAppLogged && <p className="max-w-xs text-xs text-slate-500">{t("brokerCustomers.whatsappHint")}</p>}
+              {firstMessageUrl && <p className="max-w-xs text-xs text-slate-500">{t("brokerCustomers.whatsappHint")}</p>}
             </div>
           )}
         </div>
@@ -97,42 +135,52 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
             </select>
           </Field>
         </div>
+        {customer.stage === "converted" && <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{t("brokerCustomers.convertedHint")}</p>}
+        {customer.stage === "inactive" && <p className="mt-3 rounded-xl bg-slate-100 p-3 text-sm text-slate-700">{t("brokerCustomers.inactiveHint")}</p>}
+      </Card>
+
+      <Card title={t("brokerCustomers.reminderTitle")}>
+        {customer.followUp?.due && (
+          <p className={"mb-3 rounded-xl p-3 text-sm " + (followUpOverdue ? "bg-amber-50 text-amber-900" : "bg-slate-50 text-slate-700")}>
+            {followUpOverdue ? t("brokerCustomers.reminderOverdue") : t("brokerCustomers.reminderScheduled")} {new Date(customer.followUp.due + "T12:00:00").toLocaleDateString("pt-BR")}
+            {customer.followUp.note ? " — " + customer.followUp.note : ""}
+          </p>
+        )}
+        <form onSubmit={saveReminder} className="grid gap-3 sm:grid-cols-2">
+          <Field label={t("brokerCustomers.reminderDate")}>
+            <input className="min-h-11 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2.5 dark:border-slate-700" type="date" required value={reminderDate} onChange={(event) => setReminderDate(event.target.value)} />
+          </Field>
+          <Field label={t("brokerCustomers.reminderNote")}>
+            <input className="min-h-11 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2.5 dark:border-slate-700" maxLength={240} value={reminderNote} onChange={(event) => setReminderNote(event.target.value)} placeholder={t("brokerCustomers.reminderPlaceholder")} />
+          </Field>
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
+            <Button disabled={reminderSaving || busy || !reminderDate}>{reminderSaving ? t("brokerCustomers.saving") : t("brokerCustomers.saveReminder")}</Button>
+            {customer.followUp?.due && <Button type="button" secondary disabled={reminderSaving || busy} onClick={clearReminder}>{t("brokerCustomers.clearReminder")}</Button>}
+          </div>
+        </form>
       </Card>
 
       <Card title={t("brokerCustomers.addInteraction")}>
         <form onSubmit={saveInteraction} className="space-y-4">
           <Field label={t("brokerCustomers.channel")}>
-            <select
-              className="w-full rounded-xl border border-slate-200 bg-surface px-3 py-2.5 dark:border-slate-700"
-              value={channel}
-              onChange={(event) => setChannel(event.target.value)}
-            >
+            <select className="w-full rounded-xl border border-slate-200 bg-surface px-3 py-2.5 dark:border-slate-700" value={channel} onChange={(event) => setChannel(event.target.value)}>
               {CHANNELS.map((item) => <option key={item} value={item}>{t("brokerCustomers.channels." + item)}</option>)}
             </select>
           </Field>
           <Field label={t("brokerCustomers.note")}>
-            <textarea
-              className="min-h-28 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2.5 dark:border-slate-700"
-              maxLength={3000}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              placeholder="Ex.: Conversamos sobre apartamento de 2 quartos na região de..."
-            />
+            <textarea className="min-h-28 w-full rounded-xl border border-slate-200 bg-surface px-3 py-2.5 dark:border-slate-700" maxLength={3000} value={note} onChange={(event) => setNote(event.target.value)} placeholder={t("brokerCustomers.notePlaceholder")} />
+          </Field>
+          <Field label={t("brokerCustomers.documentCategory")}>
+            <select className="w-full rounded-xl border border-slate-200 bg-surface px-3 py-2.5 dark:border-slate-700" value={documentCategory} onChange={(event) => setDocumentCategory(event.target.value)}>
+              {DOCUMENT_CATEGORIES.map((item) => <option key={item} value={item}>{t("brokerCustomers.documentCategories." + item)}</option>)}
+            </select>
           </Field>
           <Field label={t("brokerCustomers.attachments")}>
-            <input
-              className="block w-full text-sm"
-              type="file"
-              multiple
-              accept=".png,.jpg,.jpeg,.webp,.pdf,.txt"
-              onChange={(event) => setFiles([...event.target.files])}
-            />
+            <input className="block w-full text-sm" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.txt" onChange={(event) => setFiles([...event.target.files])} />
           </Field>
           {files.length > 0 && <p className="text-xs text-slate-500">{files.map((file) => file.name).join(" · ")}</p>}
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-          <Button disabled={saving || busy || (!note.trim() && files.length === 0)}>
-            {saving ? "Salvando..." : t("brokerCustomers.saveInteraction")}
-          </Button>
+          <Button disabled={saving || busy || (!note.trim() && files.length === 0)}>{saving ? t("brokerCustomers.saving") : t("brokerCustomers.saveInteraction")}</Button>
         </form>
       </Card>
 
@@ -154,7 +202,7 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
                     {item.attachments.map((file) => (
                       <li key={file.id}>
                         <button type="button" className="text-sm font-medium text-brand underline" onClick={() => download(file)}>
-                          {t("brokerCustomers.download")}: {file.name}
+                          {t("brokerCustomers.documentCategories." + (file.category || "other"))}: {file.name}
                         </button>
                       </li>
                     ))}
