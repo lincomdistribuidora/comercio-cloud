@@ -1,6 +1,6 @@
 import { AppearanceFields } from "../components/AppearanceFields";
 import { IndustrySetupFields } from "../components/IndustrySetupFields";
-import { modulesForIndustries } from "../domain/industryCatalog";
+import { normalizeModulesForIndustries } from "../domain/industryCatalog";
 import { CompanyLogoSettings } from "../components/CompanyLogo";
 import { isFirebase } from "../infrastructure/firebase";
 import { LOGIN_METHODS } from "../domain/access.js";
@@ -22,7 +22,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
     d.settings.loginMethods || ["email", "phone", "username"],
   );
   const [industries, setIndustries] = useState(d.settings.sectors?.length ? d.settings.sectors : d.settings.sector === "distributor" ? ["distributor"] : d.settings.sector === "snack" ? ["snack_bar"] : ["independent_seller"]);
-  const [modules, setModules] = useState(d.settings.enabledModules || modulesForIndustries(industries));
+  const [modules, setModules] = useState(() => normalizeModulesForIndustries(d.settings.enabledModules, industries));
   const [allowNegativeStock, setAllowNegativeStock] = useState(
     d.settings.allowNegativeStock === true,
   );
