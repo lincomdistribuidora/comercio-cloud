@@ -1,6 +1,6 @@
 import { ManageItem } from "../components/ManageItem";
 import { usePanelBack } from "../application/usePanelBack";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell } from "../components/ui";
 import { can } from "../domain/policy";
@@ -9,200 +9,167 @@ import { money, form } from "./shared";
 import { CustomerAccount } from "./CustomerAccount";
 import { BrokerCustomerWorkspace } from "../components/BrokerCustomerWorkspace";
 import { buildWhatsAppUrl, FIRST_CONTACT_TEMPLATE } from "../domain/customerRelationship";
+
+const BROKER_STAGES = ["new", "contacted", "qualified", "visit_scheduled", "proposal", "converted", "inactive"];
+const dateValue = (value) => {
+  if (!value) return 0;
+  const date = value?.toDate ? value.toDate() : new Date(value);
+  return Number.isNaN(date.getTime()) ? 0 : date.getTime();
+};
+const lastCustomerActivity = (customer) => {
+  const interactions = customer.interactions || [];
+  const latest = interactions.reduce((max, item) => Math.max(max, dateValue(item.date)), 0);
+  return latest || dateValue(customer.updatedAt) || dateValue(customer.createdAt);
+};
+
 /** Lista, cadastro e conta do cliente nunca exibem formulários simultaneamente. */
-export function Contacts({
-  data: d,
-  run,
-  busy,
-  type,
-  member,
-  onNewSale,
-  tenantName,
-  tenantId,
-}) {
+export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantName, tenantId }) {
   const [showArchived, setShowArchived] = useState(false);
-  const { t } = useTranslation(),
-    [selected, setSelected] = useState(""),
-    [creating, setCreating] = useState(false),
-    [search, setSearch] = useState("");
+  const { t } = useTranslation();
+  const [selected, setSelected] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [search, setSearch] = useState("");
+  const [stageFilter, setStageFilter] = useState("all");
   const industries = d.settings.sectors || (d.settings.sector === "distributor" ? ["distributor"] : [d.settings.sector]);
   const isBrokerWorkspace = industries.some((sector) => ["real_estate", "real_estate_agent"].includes(sector));
   const selectedCustomer = d.customers.find((customer) => customer.id === selected);
-  const rows = (type === "customer" ? d.customers : d.suppliers)
-    .filter((c) => showArchived || !c.archived)
-    .filter((c) =>
-      [c.name, c.email, c.phone]
-        .join(" ")
-        .toLocaleLowerCase()
-        .includes(search.toLocaleLowerCase()),
-    );
-  usePanelBack(
-    () => {
-      if (creating) setCreating(false);
-      else setSelected("");
-    },
-    creating || !!selected,
-    10,
+  const customers = (d.customers || []).filter((customer) => !customer.archived);
+  const now = Date.now();
+  const staleCustomers = customers.filter((customer) => {
+    if (["converted", "inactive"].includes(customer.stage)) return false;
+    const last = lastCustomerActivity(customer);
+    return !last || now - last >= 7 * 24 * 60 * 60 * 1000;
+  });
+  const stageCounts = BROKER_STAGES.reduce((result, stage) => {
+    result[stage] = customers.filter((customer) => (customer.stage || "new") === stage).length;
+    return result;
+  }, {});
+  const rows = useMemo(() => (type === "customer" ? d.customers : d.suppliers)
+    .filter((customer) => showArchived || !customer.archived)
+    .filter((customer) => !isBrokerWorkspace || stageFilter === "all" || (customer.stage || "new") === stageFilter)
+    .filter((customer) => [customer.name, customer.email, customer.phone].join(" ").toLocaleLowerCase().includes(search.toLocaleLowerCase())),
+  [type, d.customers, d.suppliers, showArchived, isBrokerWorkspace, stageFilter, search]);
+
+  usePanelBack(() => {
+    if (creating) setCreating(false);
+    else setSelected("");
+  }, creating || !!selected, 10);
+
+  if (type === "customer" && selected) return (
+    <div className="space-y-5">
+      <Button secondary onClick={() => setSelected("")}>{t("salesUX.backCustomers")}</Button>
+      {isBrokerWorkspace ? (
+        selectedCustomer ? <BrokerCustomerWorkspace customer={selectedCustomer} tenantId={tenantId} member={member} run={run} busy={busy} /> : <Card>{t("empty")}</Card>
+      ) : (
+        <CustomerAccount data={d} customerId={selected} member={member} run={run} busy={busy} onNewSale={onNewSale} />
+      )}
+    </div>
   );
-  if (type === "customer" && selected)
-    return (
-      <div className="space-y-5">
-        <Button secondary onClick={() => setSelected("")}>
-          {t("salesUX.backCustomers")}
-        </Button>
-        {isBrokerWorkspace ? (
-          selectedCustomer ? (
-            <BrokerCustomerWorkspace
-              customer={selectedCustomer}
-              tenantId={tenantId}
-              member={member}
-              run={run}
-              busy={busy}
-            />
-          ) : <Card>{t("empty")}</Card>
-        ) : (
-          <CustomerAccount
-            data={d}
-            customerId={selected}
-            member={member}
-            run={run}
-            busy={busy}
-            onNewSale={onNewSale}
-          />
-        )}
-      </div>
-    );
-  if (creating)
-    return (
-      <Card
-        title={t(
-          type === "customer" ? "contacts.newCustomer" : "contacts.newSupplier",
-        )}
-      >
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (await run(type, form(e))) setCreating(false);
-          }}
-          className="grid gap-4 sm:grid-cols-3"
-        >
-          <Field name="name" label={t("name")} required />
-          <Field name="email" label={t("email")} type="email" />
-          <Field name="phone" label={t("contacts.phone")} />
-          <div className="flex gap-3 sm:col-span-3">
-            <Button
-              secondary
-              type="button"
-              disabled={busy}
-              onClick={() => setCreating(false)}
-            >
-              {t("close")}
-            </Button>
-            <Button disabled={busy}>{t("save")}</Button>
-          </div>
-        </form>
-      </Card>
-    );
+
+  if (creating) return (
+    <Card title={t(type === "customer" ? "contacts.newCustomer" : "contacts.newSupplier")}>
+      <form onSubmit={async (event) => {
+        event.preventDefault();
+        if (await run(type, form(event))) setCreating(false);
+      }} className="grid gap-4 sm:grid-cols-3">
+        <Field name="name" label={t("name")} required />
+        <Field name="email" label={t("email")} type="email" />
+        <Field name="phone" label={t("contacts.phone")} />
+        <div className="flex gap-3 sm:col-span-3">
+          <Button secondary type="button" disabled={busy} onClick={() => setCreating(false)}>{t("close")}</Button>
+          <Button disabled={busy}>{t("save")}</Button>
+        </div>
+      </form>
+    </Card>
+  );
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">
-          {t(type === "customer" ? "nav.customers" : "nav.suppliers")}
-        </h2>
-        {can(member, "sales.create") && (
-          <Button onClick={() => setCreating(true)}>
-            {t(
-              type === "customer"
-                ? "contacts.newCustomer"
-                : "contacts.newSupplier",
-            )}
-          </Button>
-        )}
+        <h2 className="text-xl font-semibold">{t(type === "customer" ? "nav.customers" : "nav.suppliers")}</h2>
+        {can(member, "sales.create") && <Button onClick={() => setCreating(true)}>{t(type === "customer" ? "contacts.newCustomer" : "contacts.newSupplier")}</Button>}
       </div>
+
+      {isBrokerWorkspace && type === "customer" && (
+        <>
+          <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
+            {[
+              ["Clientes ativos", customers.length],
+              ["Novos contatos", stageCounts.new],
+              ["Em atendimento", stageCounts.contacted + stageCounts.qualified + stageCounts.visit_scheduled + stageCounts.proposal],
+              ["Convertidos", stageCounts.converted],
+            ].map(([label, value]) => (
+              <Card key={label}><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-semibold tabular-nums">{value}</p></Card>
+            ))}
+          </div>
+          {staleCustomers.length > 0 && (
+            <Card>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div><p className="font-semibold text-amber-700 dark:text-amber-300">Atenção: clientes sem retorno recente</p><p className="mt-1 text-sm text-slate-500">{staleCustomers.length} cliente(s) sem interação registrada nos últimos 7 dias. Revise a carteira para evitar oportunidades esquecidas.</p></div>
+                <Button secondary onClick={() => setStageFilter("attention")}>Ver oportunidades</Button>
+              </div>
+              {stageFilter === "attention" && <p className="mt-3 text-sm">A lista abaixo está filtrada para clientes que precisam de atenção.</p>}
+            </Card>
+          )}
+        </>
+      )}
+
       {member.role === "owner" && (
         <label className="flex items-center gap-3 text-sm">
-          <input
-            className="h-4 w-4"
-            type="checkbox"
-            checked={showArchived}
-            onChange={(e) => setShowArchived(e.target.checked)}
-          />
+          <input className="h-4 w-4" type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
           {t("management.showArchived")}
         </label>
       )}
+
       <Card>
-        <div className="mb-5">
-          <Field
-            label={t("salesUX.searchContact")}
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        <div className="mb-5 grid gap-3 md:grid-cols-2">
+          <Field label={t("salesUX.searchContact")}><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></Field>
+          {isBrokerWorkspace && type === "customer" && (
+            <Field label="Filtrar por etapa">
+              <select value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}>
+                <option value="all">Todas as etapas</option>
+                <option value="attention">Precisa de atenção (7 dias sem retorno)</option>
+                {BROKER_STAGES.map((stage) => <option key={stage} value={stage}>{t("brokerCustomers.stages." + stage)}</option>)}
+              </select>
+            </Field>
+          )}
         </div>
-        <Table
-          headers={[
-            t("name"),
-            ...(!isBrokerWorkspace ? [t("email")] : []),
-            t("contacts.phone"),
-            ...(type === "customer"
-              ? (isBrokerWorkspace
-                  ? [t("brokerCustomers.stage"), t("actions")]
-                  : [t("saleFlow.balance"), t("actions")])
-              : [t("actions")]),
-          ]}
-          empty={!rows.length}
-        >
-          {rows.map((c) => (
-            <tr key={c.id}>
-              <Cell>{c.name}</Cell>
-              {!isBrokerWorkspace && <Cell>{c.email}</Cell>}
-              <Cell>{c.phone}</Cell>
-              {type === "supplier" && (
-                <Cell>
-                  <ManageItem
-                    item={c}
-                    collection="suppliers"
-                    member={member}
-                    run={run}
-                    busy={busy}
-                  />
-                </Cell>
-              )}
-              {type === "customer" && (
+        <Table headers={[
+          t("name"),
+          ...(!isBrokerWorkspace ? [t("email")] : []),
+          t("contacts.phone"),
+          ...(type === "customer" ? (isBrokerWorkspace ? [t("brokerCustomers.stage"), "Último contato", t("actions")] : [t("saleFlow.balance"), t("actions")]) : [t("actions")]),
+        ]} empty={!rows.length}>
+          {rows.filter((customer) => stageFilter !== "attention" || (isBrokerWorkspace && !["converted", "inactive"].includes(customer.stage) && (!lastCustomerActivity(customer) || now - lastCustomerActivity(customer) >= 7 * 24 * 60 * 60 * 1000))).map((customer) => (
+            <tr key={customer.id}>
+              <Cell>{customer.name}</Cell>
+              {!isBrokerWorkspace && <Cell>{customer.email}</Cell>}
+              <Cell>{customer.phone}</Cell>
+              {type === "supplier" && <Cell><ManageItem item={customer} collection="suppliers" member={member} run={run} busy={busy} /></Cell>}
+              {type === "customer" && (isBrokerWorkspace ? (
                 <>
-                  {isBrokerWorkspace ? (
-                    <>
-                      <Cell>{t("brokerCustomers.stages." + (c.stage || "new"))}</Cell>
-                      <Cell>
-                        <div className="flex flex-wrap gap-2">
-                          <Button secondary onClick={() => setSelected(c.id)}>Acompanhar</Button>
-                          {buildWhatsAppUrl(c.phone, FIRST_CONTACT_TEMPLATE({ name: c.name })) && (
-                            <Button onClick={() => {
-                              const hasWhatsApp = c.interactions?.some((item) => item.channel === "whatsapp");
-                              const url = buildWhatsAppUrl(c.phone, hasWhatsApp ? "" : FIRST_CONTACT_TEMPLATE({ name: c.name }));
-                              if (url) window.open(url, "_blank", "noopener,noreferrer");
-                            }}>{c.interactions?.some((item) => item.channel === "whatsapp") ? t("brokerCustomers.openWhatsApp") : t("brokerCustomers.firstMessage")}</Button>
-                          )}
-                          <ManageItem item={c} collection="customers" member={member} run={run} busy={busy} />
-                        </div>
-                      </Cell>
-                    </>
-                  ) : (
-                    <>
-                      <Cell>{money(customerSummary(d, c.id).balance, d.settings.currency)}</Cell>
-                      <Cell>
-                        <div className="flex gap-2">
-                          <Button secondary onClick={() => setSelected(c.id)}>{t("saleFlow.statement")}</Button>
-                          <ManageItem item={c} collection="customers" member={member} run={run} busy={busy} />
-                          {can(member, "sales.create") && !c.archived && (
-                            <Button secondary onClick={() => onNewSale(c.id)}>{t("saleFlow.newSale")}</Button>
-                          )}
-                        </div>
-                      </Cell>
-                    </>
-                  )}
+                  <Cell>{t("brokerCustomers.stages." + (customer.stage || "new"))}</Cell>
+                  <Cell>{lastCustomerActivity(customer) ? new Date(lastCustomerActivity(customer)).toLocaleDateString("pt-BR") : "Sem registro"}</Cell>
+                  <Cell><div className="flex flex-wrap gap-2">
+                    <Button secondary onClick={() => setSelected(customer.id)}>Acompanhar</Button>
+                    {buildWhatsAppUrl(customer.phone, "") && <Button onClick={() => {
+                      const hasStarted = (customer.stage || "new") !== "new" || customer.interactions?.some((item) => item.channel === "whatsapp");
+                      const url = buildWhatsAppUrl(customer.phone, hasStarted ? "" : FIRST_CONTACT_TEMPLATE({ name: customer.name }));
+                      if (url) window.open(url, "_blank", "noopener,noreferrer");
+                    }}>{(customer.stage || "new") === "new" && !customer.interactions?.some((item) => item.channel === "whatsapp") ? t("brokerCustomers.firstMessage") : t("brokerCustomers.openWhatsApp")}</Button>}
+                    <ManageItem item={customer} collection="customers" member={member} run={run} busy={busy} />
+                  </div></Cell>
                 </>
-              )}
+              ) : (
+                <>
+                  <Cell>{money(customerSummary(d, customer.id).balance, d.settings.currency)}</Cell>
+                  <Cell><div className="flex gap-2">
+                    <Button secondary onClick={() => setSelected(customer.id)}>{t("saleFlow.statement")}</Button>
+                    <ManageItem item={customer} collection="customers" member={member} run={run} busy={busy} />
+                    {can(member, "sales.create") && !customer.archived && <Button secondary onClick={() => onNewSale(customer.id)}>{t("saleFlow.newSale")}</Button>}
+                  </div></Cell>
+                </>
+              ))}
             </tr>
           ))}
         </Table>
