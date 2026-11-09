@@ -16,6 +16,7 @@ import { BackupRestore } from "./pages/BackupRestore";
 import { Reports } from "./pages/Reports";
 import { PanelBackContext, useBackRegistry } from "./application/usePanelBack";
 import { SessionGreeting } from "./components/SessionGreeting";
+import { AppVersion } from "./components/AppVersion";
 import { PublicSite } from "./pages/PublicSite";
 import { Businesses } from "./pages/Businesses";
 import { PropertyManagement } from "./pages/PropertyManagement";
@@ -343,6 +344,9 @@ export default function App() {
             <p className="mt-3 truncate px-3 text-xs text-slate-400 dark:text-slate-400">
               {w.user.email || w.user.username || w.user.phone}
             </p>
+            <p className="mt-1 px-3 text-xs text-slate-500 dark:text-slate-400">
+              <AppVersion />
+            </p>
             <button
               type="button"
               onClick={() => repository.logout()}
@@ -389,8 +393,8 @@ export default function App() {
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-3">
-              <div className="hidden sm:block">
-                <SessionGreeting user={w.user} member={member} />
+              <div className="min-w-0 max-w-[42vw] sm:max-w-none">
+                <SessionGreeting user={w.user} member={member} tenantName={w.tenant.name} />
               </div>
               <button
                 type="button"
@@ -513,6 +517,7 @@ export default function App() {
               <a className="underline" href="tel:+5527988792730">Ligação</a>
             </p>
             <p>Previsão de lançamento: 01/01/2027.</p>
+            <p className="mt-1"><AppVersion /></p>
           </footer>
         </main>
       </div>
