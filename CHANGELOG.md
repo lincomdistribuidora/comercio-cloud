@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.10.2
+
+- Consolida o módulo financeiro (despesas, atalhos de custos, fornecedores, classificação e histórico) com a gestão imobiliária e a vitrine pública.
+- Inclui a criação de fornecedores em modal com retorno do identificador pela Cloud Function, além das correções de mapa, wizard e mensagem de interesse no WhatsApp.
+- Adiciona a cobertura automatizada combinada e alinha a versão do aplicativo para 0.10.2.
+
+## 0.10.1
+
+- Organiza o cadastro de fornecedores em modal, com chamada de primeiro cadastro quando ainda não existem fornecedores.
+- Retorna o identificador do fornecedor criado pela Cloud Function para permitir vinculá-lo imediatamente ao lançamento.
+
+## 0.10.0
+
+- Reorganiza o lançamento de despesas com atalhos para custos comuns, preenchendo descrição e classificação de custos fixos ou variáveis.
+- Permite cadastrar fornecedores diretamente no Financeiro e vinculá-los aos lançamentos, mantendo o vínculo e o nome do fornecedor no histórico.
+- Amplia a identificação dos lançamentos com fornecedor e classificação na listagem financeira.
+
+## 0.10.0
+
+- Reorganiza o lançamento de despesas com atalhos para custos comuns, preenchendo descrição e classificação de custos fixos ou variáveis.
+- Permite cadastrar fornecedores diretamente no Financeiro e vinculá-los aos lançamentos, mantendo o vínculo e o nome do fornecedor no histórico.
+- Amplia a identificação dos lançamentos com fornecedor e classificação na listagem financeira.
+
+
 ## 0.9.3
 
 - Personaliza a mensagem do botão “Tenho interesse” no catálogo público de imóveis com identificação, situação comercial, finalidade, localização, valores e características disponíveis no anúncio.
