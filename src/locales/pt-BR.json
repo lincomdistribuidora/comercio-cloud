@@ -845,7 +845,7 @@
       "note": "Observação"
     },
     "note": "O que foi conversado?",
-    "attachments": "Anexos (PDF, imagens ou TXT; até 5 MB cada)",
+    "attachments": "Anexos (PDF, imagens, Word ou Excel; até 5 MB cada)",
     "saveInteraction": "Salvar no histórico",
     "noHistory": "Ainda não há conversas ou observações registradas.",
     "download": "Abrir anexo",
@@ -856,6 +856,7 @@
     "inactiveHint": "Este contato está marcado como sem interesse no momento. Reative a etapa antes de iniciar uma nova abordagem.",
     "notePlaceholder": "Ex.: Conversamos sobre apartamento de 2 quartos na região de...",
     "saving": "Salvando...",
+    "uploadError": "Não foi possível enviar o arquivo. Confira o formato e o limite de 5 MB.",
     "documentCategory": "Tipo de documento",
     "documentCategories": {
       "contract": "Contrato",
