@@ -1408,6 +1408,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             city: String(payload.city || "").trim(),
             state: String(payload.state || "").trim().toUpperCase(),
             description: String(payload.description || "").trim(),
+            published: payload.published === true,
             brokerUid,
             archived: false,
             createdAt: current?.createdAt || new Date().toISOString(),
