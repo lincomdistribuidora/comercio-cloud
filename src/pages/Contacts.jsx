@@ -38,6 +38,7 @@ export function Contacts({
     new: allRows.filter((c) => (c.stage || "new") === "new").length,
     active: allRows.filter((c) => ["contacted", "qualified", "visit_scheduled", "proposal"].includes(c.stage)).length,
     converted: allRows.filter((c) => c.stage === "converted").length,
+    conversionRate: allRows.length ? Math.round((allRows.filter((c) => c.stage === "converted").length / allRows.length) * 100) : 0,
     due: allRows.filter((c) => c.followUp?.due && c.followUp.due <= today).length,
   } : null;
   const rows = allRows
@@ -151,12 +152,13 @@ export function Contacts({
       )}
       {isBrokerWorkspace && (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
             {[
               [t("brokerCustomers.indicators.total"), brokerStats.total],
               [t("brokerCustomers.indicators.new"), brokerStats.new],
               [t("brokerCustomers.indicators.active"), brokerStats.active],
               [t("brokerCustomers.indicators.converted"), brokerStats.converted],
+              [t("brokerCustomers.indicators.conversionRate"), brokerStats.conversionRate + "%"],
               [t("brokerCustomers.indicators.followUps"), brokerStats.due],
             ].map(([label, value]) => (
               <Card key={label}>
