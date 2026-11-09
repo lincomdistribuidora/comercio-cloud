@@ -966,9 +966,9 @@ async function handleCommand(req, meter) {
       if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
       if (p.allowNegativeStock !== undefined && typeof p.allowNegativeStock !== "boolean")
         fail("Configuração de estoque inválida.");
-      const allowNegativeStock = p.allowNegativeStock === undefined
+      const allowNegativeStock = enabledModules.includes("stock") && (p.allowNegativeStock === undefined
         ? settings.allowNegativeStock === true
-        : p.allowNegativeStock;
+        : p.allowNegativeStock);
       if (currency !== settings.currency) {
         const q = await meteredGet(tx, tenant.collection("entries").limit(1));
         const products = await meteredGet(
