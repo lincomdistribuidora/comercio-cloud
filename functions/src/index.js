@@ -71,17 +71,19 @@ function selectedCatalogValues(value, allowed, fallback = []) {
   return values;
 }
 const PERMISSIONS = [
-  "products.write",
-  "sales.create",
-  "sales.approve",
-  "stock.adjust",
-  "employees.manage",
-  "finance.manage",
-  "data.import",
-  "reports.view",
-  "website.manage",
-  "properties.manage",
+  "products.write", "sales.create", "sales.approve", "stock.adjust",
+  "employees.manage", "finance.manage", "data.import", "reports.view",
+  "website.manage", "properties.manage",
 ];
+const MODULE_PERMISSIONS = {
+  products: ["products.write"], sales: ["sales.create", "sales.approve"],
+  stock: ["stock.adjust"], team: ["employees.manage"], finance: ["finance.manage"],
+  reports: ["reports.view"], website: ["website.manage"],
+  property_management: ["properties.manage"],
+};
+function permissionsForSectors(sectors) {
+  return new Set(modulesForSectors(sectors).flatMap((module) => MODULE_PERMISSIONS[module] || []));
+}
 /** Produz erros de domínio legíveis pelo SDK callable. */
 function fail(message, code = "invalid-argument") {
   throw new HttpsError(code, message);
@@ -726,12 +728,14 @@ async function handleCommand(req, meter) {
       const employeeRef = ref("employees", employeeUid);
       const previousEmployee = await meteredGet(tx, employeeRef);
       const permissions = p.permissions;
+      const allowedPermissions = permissionsForSectors(settings.sectors || []);
       if (
         !Array.isArray(permissions) ||
-        permissions.some((x) => !PERMISSIONS.includes(x))
+        permissions.some((permission) => !PERMISSIONS.includes(permission) || !allowedPermissions.has(permission))
       )
-        fail("Permissões inválidas.");
-      if (p.role === "broker" && !permissions.includes("properties.manage")) fail("O perfil de corretor precisa ter acesso ao módulo de imóveis.");
+        fail("A permissão selecionada não pertence aos módulos habilitados para esta empresa.");
+      if (p.role === "broker" && (!settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) || !settings.enabledModules?.includes("property_management") || !permissions.includes("properties.manage")))
+        fail("O perfil de corretor exige o segmento imobiliário e o módulo de imóveis habilitado.");
       const employee = {
         uid: employeeUid,
         email: text(p.email, 254),
