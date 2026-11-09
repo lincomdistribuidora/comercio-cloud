@@ -1,7 +1,7 @@
 # Segmentos de imobiliária e corretor
 
 ## Objetivo
-Habilitar os segmentos **Imobiliária** (`real_estate`) e **Corretor(a)** (`real_estate_agent`) para testes, compartilhando a carteira de imóveis e as rotinas iniciais de venda e locação.
+Habilitar os segmentos **Imobiliária** (`real_estate`), **Corretor(a)** (`real_estate_agent`) e **Construtora** (`construction_company`), compartilhando a carteira de imóveis e as rotinas iniciais de venda e locação.
 
 ## Configuração da empresa
 Ao selecionar **Imobiliária** ou **Corretor(a)**, o sistema recomenda clientes, equipe, financeiro, relatórios, site institucional e gestão de imóveis. Para **Corretor(a)**, o módulo **Estoque e compras** também fica disponível como opção, mas permanece desmarcado por padrão; só é habilitado se o proprietário optar por ele. Assim, uma corretora que também atua como construtora pode ativar o controle de estoque sem obrigar os demais corretores a utilizá-lo.
