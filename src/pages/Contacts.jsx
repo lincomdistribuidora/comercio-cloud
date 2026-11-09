@@ -46,7 +46,7 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantNa
   }, {});
   const rows = useMemo(() => (type === "customer" ? d.customers : d.suppliers)
     .filter((customer) => showArchived || !customer.archived)
-    .filter((customer) => !isBrokerWorkspace || stageFilter === "all" || (customer.stage || "new") === stageFilter)
+    .filter((customer) => !isBrokerWorkspace || stageFilter === "all" || stageFilter === "attention" || (customer.stage || "new") === stageFilter)
     .filter((customer) => [customer.name, customer.email, customer.phone].join(" ").toLocaleLowerCase().includes(search.toLocaleLowerCase())),
   [type, d.customers, d.suppliers, showArchived, isBrokerWorkspace, stageFilter, search]);
 
@@ -94,7 +94,7 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantNa
         <>
           <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
             {[
-              ["Clientes ativos", customers.length],
+              ["Clientes na carteira", customers.length],
               ["Novos contatos", stageCounts.new],
               ["Em atendimento", stageCounts.contacted + stageCounts.qualified + stageCounts.visit_scheduled + stageCounts.proposal],
               ["Convertidos", stageCounts.converted],
