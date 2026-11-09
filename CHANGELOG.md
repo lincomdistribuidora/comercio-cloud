@@ -17,12 +17,6 @@
 - Permite cadastrar fornecedores diretamente no Financeiro e vinculá-los aos lançamentos, mantendo o vínculo e o nome do fornecedor no histórico.
 - Amplia a identificação dos lançamentos com fornecedor e classificação na listagem financeira.
 
-## 0.10.0
-
-- Reorganiza o lançamento de despesas com atalhos para custos comuns, preenchendo descrição e classificação de custos fixos ou variáveis.
-- Permite cadastrar fornecedores diretamente no Financeiro e vinculá-los aos lançamentos, mantendo o vínculo e o nome do fornecedor no histórico.
-- Amplia a identificação dos lançamentos com fornecedor e classificação na listagem financeira.
-
 
 ## 0.9.3
 
