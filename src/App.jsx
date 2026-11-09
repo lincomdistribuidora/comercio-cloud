@@ -239,7 +239,8 @@ export default function App() {
     businesses: Businesses,
     platform: Platform,
   };
-  const effectivePage = pages.some(([key]) => key === page) ? page : "overview";
+  const visiblePages = pages;
+  const effectivePage = visiblePages.some(([key]) => key === page) ? page : "overview";
   const Page = components[effectivePage];
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
