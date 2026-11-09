@@ -47,6 +47,8 @@ export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member 
       if (result) {
         setNote("");
         setFiles([]);
+        setReminderDate("");
+        setReminderNote("");
         formElement.reset();
       } else {
         await Promise.all(uploaded.map((file) => customerAttachmentStore.remove(tenantId, file.id).catch(() => {})));
