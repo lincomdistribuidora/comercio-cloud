@@ -851,6 +851,43 @@
     "download": "Abrir anexo",
     "whatsappHint": "O WhatsApp será aberto com a mensagem pronta. Revise e toque em Enviar no aplicativo.",
     "clientOnly": "A carteira e o histórico são individuais para cada corretor.",
-    "openWhatsApp": "Abrir conversa no WhatsApp"
+    "openWhatsApp": "Abrir conversa no WhatsApp",
+    "convertedHint": "Este cliente já foi convertido. A primeira mensagem não será mais oferecida; mantenha apenas o acompanhamento pós-venda quando necessário.",
+    "inactiveHint": "Este contato está marcado como sem interesse no momento. Reative a etapa antes de iniciar uma nova abordagem.",
+    "notePlaceholder": "Ex.: Conversamos sobre apartamento de 2 quartos na região de...",
+    "saving": "Salvando...",
+    "documentCategory": "Tipo de documento",
+    "documentCategories": {
+      "contract": "Contrato",
+      "identity": "Documento pessoal",
+      "property": "Documento do imóvel",
+      "other": "Outro arquivo"
+    },
+    "reminderTitle": "Próximo contato e alertas",
+    "reminderDate": "Data para retornar",
+    "reminderNote": "O que precisa ser feito?",
+    "reminderPlaceholder": "Ex.: Confirmar visita ou enviar documentos",
+    "saveReminder": "Programar alerta",
+    "clearReminder": "Cancelar alerta",
+    "reminderOverdue": "Contato atrasado:",
+    "reminderScheduled": "Próximo contato:",
+    "reminderError": "Não foi possível salvar o alerta. Tente novamente.",
+    "alertsTitle": "Atenção: retornos programados",
+    "alertsHint": "Clientes com retorno vencido ou previsto para hoje. Abra o cadastro para registrar o contato ou reagendar.",
+    "openFollowUp": "Abrir cliente",
+    "filterStage": "Filtrar por etapa",
+    "allStages": "Todas as etapas",
+    "filterFollowUp": "Filtrar por retorno",
+    "allFollowUps": "Todos os retornos",
+    "dueFollowUps": "Atrasados ou para hoje",
+    "scheduledFollowUps": "Com retorno programado",
+    "noFollowUp": "Sem retorno programado",
+    "indicators": {
+      "total": "Clientes na carteira",
+      "new": "Novos contatos",
+      "active": "Em atendimento",
+      "converted": "Convertidos",
+      "followUps": "Retornos pendentes"
+    }
   }
 }
