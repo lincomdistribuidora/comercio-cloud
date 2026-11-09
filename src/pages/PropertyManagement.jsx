@@ -53,6 +53,10 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       setStep(1);
       return;
     }
+    if (values.published === "on" && !["authorized", "published"].includes(values.acquisitionStage)) {
+      setStep(1);
+      return;
+    }
     const payload = {
       ...values,
       id: editing?.id || "",
@@ -224,6 +228,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               </select>
             </Field>
             <label className="flex items-center gap-2 text-sm"><input className="w-auto" type="checkbox" name="published" defaultChecked={editing?.published === true} />Publicar no site da imobiliária quando estiver autorizado</label>
+            <p className="text-xs text-slate-500">A publicação exige a etapa “Autorizado para divulgação” ou “Captado e publicado”.</p>
             <div className="rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-900">
               <b>Conferência antes de salvar</b>
               <p className="mt-2">Confirme os dados do proprietário, a finalidade e os valores, a avaliação e a localização. Você poderá anexar fotos, matrícula, documentos e contratos depois de salvar o imóvel.</p>
