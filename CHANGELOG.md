@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.2
+
+- Segmentação de módulos por setor, com isolamento dos recursos comerciais para imobiliárias e corretores.
+- Gestão de imóveis, permissões específicas de corretores e vitrine pública de imóveis publicados.
+- Ajustes no fluxo de equipe, permissões e compatibilidade dos módulos de vales.
+- Exibição da versão da Órbita no rodapé do site e na navegação autenticada.
+- Saudação contextual pelo horário, identificando a empresa ativa no cabeçalho.
+- Navegação para o Programa de Parceiros inicia a página no topo, inclusive em dispositivos móveis.
+
 ## 0.4.1
 
 - Evita exibir o cadastro de estabelecimento enquanto as associações do usuário ainda estão sendo carregadas; contas com empresa existente seguem diretamente para o painel.
