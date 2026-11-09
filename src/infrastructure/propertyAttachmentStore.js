@@ -21,7 +21,7 @@ export const propertyAttachmentStore = {
       ? firebaseMediaStore.read(tenantId, id, "property-attachments", false)
       : localFileStore.download(tenantId, id);
   },
-  async remove(tenantId, id) {
+  async url(tenantId, id) {\n    await authorize(tenantId);\n    if (isFirebase) return firebaseMediaStore.url(tenantId, id, "property-attachments", false);\n    const blob = await localFileStore.download(tenantId, id);\n    return blob ? URL.createObjectURL(blob) : "";\n  },\n  async remove(tenantId, id) {
     await authorize(tenantId);
     return isFirebase
       ? firebaseMediaStore.remove(tenantId, id, "property-attachments", false)
