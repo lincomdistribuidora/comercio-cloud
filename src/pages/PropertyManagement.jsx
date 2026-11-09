@@ -68,6 +68,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     };
     if (await run("property", payload)) {
       setEditing(null);
+      setPurpose("sale");
       setStep(0);
     }
   }
@@ -184,9 +185,9 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
                 <option value="sale">Somente venda</option><option value="rent">Somente locação</option><option value="both">Venda e locação</option>
               </select>
             </Field>
-            {(purpose === "sale" || purpose === "both") && <Field label="Valor pretendido para venda (R$)"><input name="salePrice" type="number" min="0" step="0.01" defaultValue={editing?.salePrice ? editing.salePrice / 100 : ""} /></Field>}
-            {(purpose === "rent" || purpose === "both") && <Field label="Aluguel mensal pretendido (R$)"><input name="rentPrice" type="number" min="0" step="0.01" defaultValue={editing?.rentPrice ? editing.rentPrice / 100 : ""} /></Field>}
-            {(purpose === "rent" || purpose === "both") && <Field label="Condomínio mensal (R$)"><input name="condominium" type="number" min="0" step="0.01" defaultValue={editing?.condominium ? editing.condominium / 100 : ""} /></Field>}
+            <div className={(purpose === "sale" || purpose === "both") ? "" : "hidden"}><Field label="Valor pretendido para venda (R$)"><input name="salePrice" type="number" min="0" step="0.01" defaultValue={editing?.salePrice ? editing.salePrice / 100 : ""} /></Field></div>
+            <div className={(purpose === "rent" || purpose === "both") ? "" : "hidden"}><Field label="Aluguel mensal pretendido (R$)"><input name="rentPrice" type="number" min="0" step="0.01" defaultValue={editing?.rentPrice ? editing.rentPrice / 100 : ""} /></Field></div>
+            <div className={(purpose === "rent" || purpose === "both") ? "" : "hidden"}><Field label="Condomínio mensal (R$)"><input name="condominium" type="number" min="0" step="0.01" defaultValue={editing?.condominium ? editing.condominium / 100 : ""} /></Field></div>
             <Field label="IPTU (R$)"><input name="propertyTax" type="number" min="0" step="0.01" defaultValue={editing?.propertyTax ? editing.propertyTax / 100 : ""} /></Field>
             <Field label="Avaliação de mercado (R$)"><input name="marketValue" type="number" min="0" step="0.01" defaultValue={editing?.marketValue ? editing.marketValue / 100 : ""} /></Field>
             <Field label="Valor mínimo aceito pelo proprietário (R$)"><input name="ownerAskingPrice" type="number" min="0" step="0.01" defaultValue={editing?.ownerAskingPrice ? editing.ownerAskingPrice / 100 : ""} /></Field>
@@ -228,7 +229,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
             <div className="flex gap-2">
               {step > 0 && <Button type="button" secondary onClick={() => setStep((value) => Math.max(0, value - 1))}>Voltar etapa</Button>}
-              {editing && <Button type="button" secondary onClick={() => { setEditing(null); setStep(0); }}>Cancelar</Button>}
+              {editing && <Button type="button" secondary onClick={() => { setEditing(null); setPurpose("sale"); setStep(0); }}>Cancelar</Button>}
             </div>
             {step < STEPS.length - 1 ? <Button type="button" onClick={() => setStep((value) => Math.min(STEPS.length - 1, value + 1))}>Próxima etapa</Button> : <Button disabled={busy}>{busy ? "Salvando..." : editing ? "Salvar captação" : "Concluir cadastro da captação"}</Button>}
           </div>
