@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+
+- Reorganiza a gestão imobiliária em áreas separadas: Carteira, Arquivados e Conteúdo do site, mantendo indicadores e filtros contextuais.
+- Torna a recuperação de captações arquivadas mais evidente, com contador próprio, orientação e ação "Restaurar na carteira".
+- Preserva integralmente a jornada de captação em quatro etapas, o mapa interativo, a localização por CEP/GPS, os rascunhos e o gerenciamento de fotos, documentos e contratos.
+- Ajusta o endereço local do servidor Vite/HMR para IPv4, evitando divergência entre `localhost` e `127.0.0.1`.
+
 ## 0.8.0
 
 - Adiciona salvamento de captações como rascunho, permitindo continuar depois sem concluir os campos obrigatórios.
