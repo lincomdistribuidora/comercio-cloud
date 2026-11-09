@@ -25,3 +25,10 @@ Os anexos aceitos são PNG, JPEG, WebP, PDF e TXT, com limite de 5 MB por arquiv
 - Sem interesse no momento
 
 O primeiro registro de conversa pelo WhatsApp avança automaticamente um cliente que ainda esteja em **Novo contato** para **Primeiro contato realizado**.
+
+
+## Indicadores e alertas
+
+A carteira mostra totais por etapa, permite filtrar por status e identificar clientes sem interação recente. O prazo de alerta pode ser configurado em 3, 7, 14 ou 30 dias. Essa preferência fica salva no navegador utilizado; não envia push/e-mail e não é sincronizada entre dispositivos.
+
+Os registros de atendimento aceitam imagens, PDF, TXT, DOC e DOCX (até 5 MB por arquivo). O histórico continua sendo manual: não há leitura ou sincronização automática das conversas do WhatsApp.
