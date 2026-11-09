@@ -70,7 +70,7 @@ export function PropertyLocationPicker({ value = {}, onChange }) {
     let cancelled = false;
     loadLeaflet().then((L) => {
       if (cancelled || !mapElement.current || mapRef.current) return;
-      const hasPoint = Number.isFinite(Number(value.latitude)) && Number.isFinite(Number(value.longitude));
+      const hasPoint = value.latitude != null && value.latitude !== "" && value.longitude != null && value.longitude !== "" && Number.isFinite(Number(value.latitude)) && Number.isFinite(Number(value.longitude));
       const center = hasPoint ? [Number(value.latitude), Number(value.longitude)] : [-15.78, -47.93];
       const map = L.map(mapElement.current).setView(center, hasPoint ? 16 : 4);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -107,7 +107,7 @@ export function PropertyLocationPicker({ value = {}, onChange }) {
 
   useEffect(() => {
     const latitude = Number(value.latitude), longitude = Number(value.longitude);
-    if (!mapRef.current || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+    if (!mapRef.current || value.latitude == null || value.latitude === "" || value.longitude == null || value.longitude === "" || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
     const point = [latitude, longitude];
     mapRef.current.setView(point, 16);
     if (markerRef.current) markerRef.current.setLatLng(point);
@@ -141,7 +141,7 @@ export function PropertyLocationPicker({ value = {}, onChange }) {
   }
 
   async function lookupCep() {
-    const digits = cep.replace(/\\D/g, "");
+    const digits = cep.replace(/\D/g, "");
     if (digits.length !== 8) {
       setMessage("Informe um CEP válido com 8 números.");
       return;
