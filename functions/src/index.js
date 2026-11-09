@@ -889,7 +889,7 @@ async function handleCommand(req, meter) {
           id: identifier(file.id),
           name: text(file.name, 180),
           size: integer(file.size, 1, 5 * 1024 * 1024),
-          type: one(file.type, ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain"]),
+          type: one(file.type, ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]),
           date: now,
         };
         if (attachments.some((item) => item.id === attachment.id)) fail("Este arquivo já está vinculado ao imóvel.");
