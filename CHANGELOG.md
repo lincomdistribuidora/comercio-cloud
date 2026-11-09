@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- Transforma o cadastro de imóveis em uma jornada guiada de captação, com dados do proprietário, finalidade dinâmica (venda, locação ou ambas), avaliação, etapa da captação e conferência.
+- Permite anexar fotos, documentos e contratos privados aos imóveis, com limite de 30 arquivos de até 5 MB e permissões específicas.
+- Adiciona indicadores e filtros à carteira de clientes da corretora, com alertas configuráveis no navegador para contatos sem interação recente.
+- Corrige o texto inicial do WhatsApp para evitar o caractere de substituição e altera a ação após o início do relacionamento para “Abrir conversa no WhatsApp”.
+
 ## 0.6.0
 
 - Adiciona acompanhamento de clientes para os segmentos Imobiliária e Corretor(a), com etapas da carteira, histórico manual de conversas e anexos privados.
