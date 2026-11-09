@@ -104,16 +104,14 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantNa
               <Card key={label}><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-semibold tabular-nums">{value}</p></Card>
             ))}
           </div>
-          {(
-            <Card>
+          <Card>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div><p className="font-semibold text-amber-700 dark:text-amber-300">Alertas de acompanhamento</p><p className="mt-1 text-sm text-slate-500">{staleCustomers.length ? staleCustomers.length + " cliente(s) sem interação registrada nos últimos " + alertDays + " dias. Revise a carteira para evitar oportunidades esquecidas." : "Nenhum cliente ultrapassou o prazo configurado de " + alertDays + " dias sem interação."}</p></div>
                 <label className="text-sm">Alertar após <select className="ml-2 rounded-lg border p-2" value={alertDays} onChange={(event) => { const value = Number(event.target.value); setAlertDays(value); window.localStorage.setItem(alertPreferenceKey, String(value)); }}><option value={3}>3 dias</option><option value={7}>7 dias</option><option value={14}>14 dias</option><option value={30}>30 dias</option></select></label>
                 <Button secondary onClick={() => setStageFilter("attention")}>Ver oportunidades</Button>
               </div>
               {stageFilter === "attention" && <p className="mt-3 text-sm">A lista abaixo está filtrada para clientes que precisam de atenção.</p>}
-            </Card>
-          )}
+          </Card>
         </>
       )}
 
