@@ -41,3 +41,13 @@ test("rejeita rota ou seção inválida ao gerar link interno", () => {
   assert.throws(() => storefrontSectionUrl("/", "imoveis"), /inválida/);
   assert.throws(() => storefrontSectionUrl(base, "../admin"), /inválida/);
 });
+
+test("reconhece a vitrine quando a URL inclui uma seção na query do hash", () => {
+  assert.equal(
+    storefrontRoute({
+      pathname: "/",
+      hash: "#/conta-c12f5c54f3be/loja-fmxezqpesxqv7fin5nyi/home?section=imoveis",
+    }),
+    base,
+  );
+});
