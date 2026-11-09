@@ -8,7 +8,7 @@ import { localFileStore } from "../infrastructure/localFileStore";
 import { isFirebase } from "../infrastructure/firebase";
 import { firebaseMediaStore } from "../infrastructure/firebaseMediaStore";
 import { companyAppearance } from "../domain/companyAppearance.js";
-import { propertyInterestMessage, storefrontLinks } from "../domain/storefront.js";
+import { propertyInterestMessage, storefrontLinks, storefrontSectionUrl } from "../domain/storefront.js";
 function PublicLogo({ store }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
@@ -180,7 +180,8 @@ function PropertyCatalog({ properties, currency, whatsapp }) {
 }
 export function Storefront({ path }) {
   const [store, setStore] = useState(undefined),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [locationHash, setLocationHash] = useState(() => window.location.hash);
   useEffect(() => {
     let active = true;
     setStore(undefined);
@@ -208,6 +209,19 @@ export function Storefront({ path }) {
       window.removeEventListener("focus", refresh);
     };
   }, [path]);
+  useEffect(() => {
+    const updateHash = () => setLocationHash(window.location.hash);
+    window.addEventListener("hashchange", updateHash);
+    return () => window.removeEventListener("hashchange", updateHash);
+  }, []);
+  useEffect(() => {
+    const section = new URLSearchParams(locationHash.split("?")[1] || "").get("section");
+    if (!store || !section) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(section)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [store, locationHash]);
   useEffect(() => {
     const previous = document.title;
     if (store) document.title = store.name + " · Sua loja";
@@ -257,19 +271,19 @@ export function Storefront({ path }) {
             className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium"
             aria-label="Navegação da loja"
           >
-            {store.industry === "real_estate" && store.properties?.length > 0 && <a href={store.paths.home + "#imoveis"}>Imóveis</a>}
+            {store.industry === "real_estate" && store.properties?.length > 0 && <a href={storefrontSectionUrl(store.paths.home, "imoveis")}>Imóveis</a>}
             {menus.length > 0 && (
-              <a href={store.paths.home + "#cardapios"}>Cardápios</a>
+              <a href={storefrontSectionUrl(store.paths.home, "cardapios")}>Cardápios</a>
             )}
-            {site.news?.length > 0 && <a href={store.paths.home + "#noticias"}>Notícias</a>}
+            {site.news?.length > 0 && <a href={storefrontSectionUrl(store.paths.home, "noticias")}>Notícias</a>}
             {site.posts.length > 0 && (
-              <a href={store.paths.home + "#novidades"}>Novidades</a>
+              <a href={storefrontSectionUrl(store.paths.home, "novidades")}>Novidades</a>
             )}
             {(store.instagram?.posts?.length > 0 ||
               store.instagram?.stories?.length > 0) && (
-              <a href={store.paths.home + "#instagram"}>Instagram</a>
+              <a href={storefrontSectionUrl(store.paths.home, "instagram")}>Instagram</a>
             )}
-            <a href={store.paths.home + "#contato"}>Contato e localização</a>
+            <a href={storefrontSectionUrl(store.paths.home, "contato")}>Contato e localização</a>
           </nav>
         </div>
       </header>
@@ -291,7 +305,7 @@ export function Storefront({ path }) {
               {menus.length > 0 && (
                 <a
                   className="rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white"
-                  href={store.paths.home + "#cardapios"}
+                  href={storefrontSectionUrl(store.paths.home, "cardapios")}
                 >
                   Ver cardápios
                 </a>
