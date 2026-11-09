@@ -1347,7 +1347,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if ((!existing || !s.credentials[employeeId]) && !credential)
           throw new Error("Defina uma senha inicial para o funcionário.");
         if (
-          !["seller", "manager", ...(d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && d.settings.enabledModules?.includes("property_management") ? ["broker"] : [])].includes(payload.role) ||
+          !["seller", "manager", ...(d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) && d.settings.enabledModules?.includes("property_management") ? ["broker"] : [])].includes(payload.role) ||
           !Array.isArray(payload.permissions) ||
           payload.permissions.some((p) => !rolePermissions("owner").includes(p))
         )
@@ -1373,13 +1373,13 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
 
       if (action === "propertyNews") {
         need("properties.manage");
-        if (!d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) || !d.settings.enabledModules?.includes("property_management"))
+        if (!d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) || !d.settings.enabledModules?.includes("property_management"))
           throw new Error("O módulo imobiliário não está habilitado neste estabelecimento.");
         d.settings.publicSite = validateStorefront({ ...(d.settings.publicSite || {}), news: Array.isArray(payload.news) ? payload.news : [] });
       }
       if (action === "property") {
         need("properties.manage");
-        if (!d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) || !d.settings.enabledModules?.includes("property_management"))
+        if (!d.settings.sectors?.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) || !d.settings.enabledModules?.includes("property_management"))
           throw new Error("O módulo imobiliário não está habilitado neste estabelecimento.");
         const current = payload.id ? d.properties.find((item) => item.id === payload.id) : null;
         if (payload.id && !current) throw new Error("Imóvel não encontrado.");
