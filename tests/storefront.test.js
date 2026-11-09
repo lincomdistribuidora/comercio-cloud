@@ -97,6 +97,11 @@ test("site é publicado por unidade, sem dados privados; gerente precisa de capa
   await repo.command(tid, "websiteSettings", { enabled: false });
   assert.equal(await repo.publicStore(home), null);
 });
+test("notícias podem permanecer como rascunho, mas publicação exige título e conteúdo", () => {
+  assert.doesNotThrow(() => validateStorefront({ news: [{ title: "", body: "", date: "", enabled: false }] }));
+  assert.throws(() => validateStorefront({ news: [{ title: "", body: "", date: "2026-11-08", enabled: true }] }));
+});
+
 test("URLs perigosas, rede divergente e telefone inválido não viram links públicos", () => {
   for (const url of [
     "javascript:alert(1)",
