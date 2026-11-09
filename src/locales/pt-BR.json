@@ -850,6 +850,7 @@
     "noHistory": "Ainda não há conversas ou observações registradas.",
     "download": "Abrir anexo",
     "whatsappHint": "O WhatsApp será aberto com a mensagem pronta. Revise e toque em Enviar no aplicativo.",
-    "clientOnly": "A carteira e o histórico são individuais para cada corretor."
+    "clientOnly": "A carteira e o histórico são individuais para cada corretor.",
+    "openWhatsApp": "Abrir conversa no WhatsApp"
   }
 }
