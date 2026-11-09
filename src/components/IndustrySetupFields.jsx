@@ -1,4 +1,4 @@
-import { INDUSTRIES, MODULES, modulesForIndustries, websiteSuggestions } from "../domain/industryCatalog";
+import { INDUSTRIES, modulesAvailableForIndustries, modulesForIndustries, websiteSuggestions } from "../domain/industryCatalog";
 
 /** Seleção múltipla de segmentos e módulos; recursos futuros permanecem bloqueados. */
 export function IndustrySetupFields({ industries, onIndustriesChange, modules, onModulesChange, businessName = "", showSitePreview = true, showInstagramGuidance = true }) {
@@ -10,7 +10,7 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
   function toggleModule(id, checked) {
     onModulesChange(checked ? [...modules, id] : modules.filter((item) => item !== id));
   }
-  const suggestions = websiteSuggestions(businessName, industries);
+  const suggestions = websiteSuggestions(businessName, industries);\n  const availableModules = modulesAvailableForIndustries(industries);
   return (
     <div className="space-y-5">
       <section className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
@@ -27,7 +27,7 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
         <h3 className="font-semibold">Módulos sugeridos para começar</h3>
         <p className="mt-1 mb-3 text-sm text-slate-500 dark:text-slate-300">A seleção de segmentos recomenda módulos. Você pode ajustar os que já estão disponíveis.</p>
         <div className="grid gap-2 sm:grid-cols-2">
-          {MODULES.map((item) => <label key={item.id} className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${item.active ? "border-slate-200 dark:border-slate-700" : "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-900/50"}`}>
+          {availableModules.map((item) => <label key={item.id} className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${item.active ? "border-slate-200 dark:border-slate-700" : "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-900/50"}`}>
             <input className="mt-0.5 w-auto" type="checkbox" checked={item.active && modules.includes(item.id)} disabled={!item.active} onChange={(e) => toggleModule(item.id, e.target.checked)} />
             <span className="flex-1">{item.label}{!item.active && <span className="mt-1 block text-xs">Em desenvolvimento — ainda não disponível</span>}</span>
           </label>)}
