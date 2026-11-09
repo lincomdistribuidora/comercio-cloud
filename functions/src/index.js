@@ -952,7 +952,7 @@ async function handleCommand(req, meter) {
         actorName: text(member.name || req.auth.token.name || "Corretora", 120),
         date: now,
       };
-      set(customerRef, { interactions: [...interactions, interaction], ...(interaction.channel === "whatsapp" && customer.stage === "new" ? { stage: "contacted" } : {}), updatedAt: stamp() }, true);
+      set(customerRef, { interactions: [...interactions, interaction], followUp: null, ...(interaction.channel === "whatsapp" && customer.stage === "new" ? { stage: "contacted" } : {}), updatedAt: stamp() }, true);
     } else if (action === "customerReminder") {
       need("customers.manage");
       const customerRef = ref("customers", identifier(p.customerId));
