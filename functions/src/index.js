@@ -965,7 +965,7 @@ async function handleCommand(req, meter) {
         set(customerRef, { followUp: null, updatedAt: stamp() }, true);
       } else {
         const due = text(p.due, 10);
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(due) || Number.isNaN(Date.parse(due + "T12:00:00Z")))
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || Number.isNaN(Date.parse(due + "T12:00:00Z")))
           fail("Informe uma data válida para o próximo contato.");
         set(customerRef, {
           followUp: {
