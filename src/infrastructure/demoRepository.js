@@ -591,6 +591,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         ),
       };
       if (access.member.role !== "owner") data.properties = data.properties.filter((property) => property.brokerUid === access.member.uid);
+      if (access.member.role === "broker") data.customers = data.customers.filter((customer) => customer.brokerUid === access.member.uid);
       if (!can(access.member, "employees.manage")) data.employees = [];
       else
         data.employees = data.employees.map((e) => ({
@@ -1549,8 +1550,37 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         need("sales.create");
         d[action === "customer" ? "customers" : "suppliers"].push({
           ...payload,
+          ...(action === "customer" ? { brokerUid: member.uid, stage: "new", interactions: [] } : {}),
           id: id(),
         });
+      }
+      if (action === "customerStage" || action === "customerInteraction") {
+        need("customers.manage");
+        const customer = d.customers.find((item) => item.id === payload.customerId);
+        if (!customer) throw new Error("Cliente não encontrado.");
+        if (member.role === "broker" && customer.brokerUid !== member.uid)
+          throw new Error("Este cliente não pertence à sua carteira.");
+        if (action === "customerStage") {
+          if (!["new", "contacted", "qualified", "visit_scheduled", "proposal", "converted", "inactive"].includes(payload.stage))
+            throw new Error("Etapa inválida.");
+          customer.stage = payload.stage;
+        } else {
+          customer.interactions ||= [];
+          if (customer.interactions.length >= 100) throw new Error("Este histórico atingiu o limite de 100 registros.");
+          if (!Array.isArray(payload.attachments) || payload.attachments.length > 10)
+            throw new Error("Anexos inválidos.");
+          if (!String(payload.text || "").trim() && !payload.attachments.length)
+            throw new Error("Escreva uma observação ou anexe um arquivo.");
+          customer.interactions.push({
+            id: payload.interactionId || id(),
+            channel: payload.channel,
+            text: String(payload.text || "").trim().slice(0, 3000),
+            attachments: payload.attachments,
+            actorUid: member.uid,
+            actorName: member.name || "Corretora",
+            date: new Date().toISOString(),
+          });
+        }
       }
       d.usage.commands++;
       d.usage.writes++;
