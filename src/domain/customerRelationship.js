@@ -1,5 +1,5 @@
 export const FIRST_CONTACT_TEMPLATE = ({ name }) =>
-  "Olá, " + (String(name || "").trim() || "tudo bem") + "! Tudo bem? 😊\n\n" +
+  "Olá, " + (String(name || "").trim() || "tudo bem") + "! Tudo bem?\n\n" +
   "Meu nome é Vanessa Laudisse, sou corretora de imóveis. Estou entrando em contato para me apresentar e me colocar à disposição para ajudar você a encontrar um imóvel que combine com o que procura.\n\n" +
   "Você já tem alguma região ou tipo de imóvel em mente?";
 
