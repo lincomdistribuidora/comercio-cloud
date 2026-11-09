@@ -888,6 +888,7 @@
       "new": "Novos contatos",
       "active": "Em atendimento",
       "converted": "Convertidos",
+      "conversionRate": "Taxa de conversão",
       "followUps": "Retornos pendentes"
     }
   }
