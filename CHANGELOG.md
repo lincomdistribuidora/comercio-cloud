@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- Corrige a mensagem inicial do WhatsApp removendo o emoji que poderia aparecer como caractere inválido em alguns ambientes.
+- A ação de primeira mensagem fica disponível somente para clientes na etapa Novo contato; após avançar a etapa, o botão deixa de sugerir uma abordagem inicial. Conversas já registradas continuam acessíveis pelo WhatsApp.
+- Amplia o histórico da corretora com classificação de documentos (contrato, documento pessoal, documento do imóvel e outros) e anexos PDF, imagens, TXT, Word e Excel, mantendo arquivos privados e limite de 5 MB por arquivo.
+- Adiciona programação de retorno por cliente, alertas na carteira para retornos vencidos ou do dia e remoção automática do alerta após registrar novo atendimento.
+- Inclui indicadores da carteira e filtros por etapa e situação dos retornos, com datas calculadas no fuso de Brasília.
+
+
 ## 0.6.0
 
 - Adiciona acompanhamento de clientes para os segmentos Imobiliária e Corretor(a), com etapas da carteira, histórico manual de conversas e anexos privados.
