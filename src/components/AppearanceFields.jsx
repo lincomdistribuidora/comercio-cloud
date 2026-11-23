@@ -2,6 +2,32 @@ import { useState } from "react";
 import { STORE_FONTS, STORE_PALETTES } from "../domain/storefront.js";
 import { companyAppearance } from "../domain/companyAppearance.js";
 import { Field } from "./ui";
+const ACCESSIBILITY_PALETTES = {
+  standard: {
+    light: { background: "#f3f6f5", accent: "#065f46" },
+    dark: { background: "#17232b", accent: "#6ee7b7" },
+  },
+  protanopia: {
+    light: { background: "#f1f6fb", accent: "#005a9c" },
+    dark: { background: "#142638", accent: "#8fcaff" },
+  },
+  deuteranopia: {
+    light: { background: "#f1f6fb", accent: "#00528f" },
+    dark: { background: "#142638", accent: "#9bcfff" },
+  },
+  tritanopia: {
+    light: { background: "#f8f3fa", accent: "#713b86" },
+    dark: { background: "#2b1d35", accent: "#e2b4f2" },
+  },
+  achromatopsia: {
+    light: { background: "#f1f1f1", accent: "#222222" },
+    dark: { background: "#171717", accent: "#f2f2f2" },
+  },
+  "high-contrast": {
+    light: { background: "#ffffff", accent: "#003b73" },
+    dark: { background: "#101820", accent: "#9bd1ff" },
+  },
+};
 export function AppearanceFields({ settings }) {
   const [background, setBackground] = useState(
       settings.backgroundColor || "#f3f6f5",
@@ -9,6 +35,14 @@ export function AppearanceFields({ settings }) {
     [accent, setAccent] = useState(settings.accentColor || "#065f46"),
     [font, setFont] = useState(settings.fontFamily || "system"),
     [accessibilityProfile, setAccessibilityProfile] = useState(settings.accessibilityProfile || "standard");
+  function applyAccessibilityProfile(profile) {
+    const palette = ACCESSIBILITY_PALETTES[profile];
+    if (!palette) return;
+    const mode = document.documentElement.classList.contains("dark") ? "dark" : "light";
+    setAccessibilityProfile(profile);
+    setBackground(palette[mode].background);
+    setAccent(palette[mode].accent);
+  }
   return (
     <fieldset className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:col-span-2">
       <legend className="px-2 font-semibold">Identidade visual</legend>
@@ -48,7 +82,7 @@ export function AppearanceFields({ settings }) {
           onChange={(e) => setAccent(e.target.value)}
         />
         <Field label="Acessibilidade de cores">
-          <select name="accessibilityProfile" value={accessibilityProfile} onChange={(e) => setAccessibilityProfile(e.target.value)}>
+          <select name="accessibilityProfile" value={accessibilityProfile} onChange={(e) => applyAccessibilityProfile(e.target.value)}>
             <option value="standard">Padrão</option>
             <option value="protanopia">Protanopia (vermelho)</option>
             <option value="deuteranopia">Deuteranopia (verde)</option>
