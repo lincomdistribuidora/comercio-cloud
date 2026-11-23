@@ -11,6 +11,33 @@ const DEFAULT_CONFIG = Object.freeze({
   marketplaceStatus: "not_connected",
 });
 
+/**
+ * Registro interno para checkout/webhook. O navegador não recebe permissão de escrita
+ * na auditoria; somente rotinas de servidor devem chamar esta função.
+ */
+export async function recordPaymentRoutingEvent({
+  event, outcome, message, actorUid = "", actorEmail = "", stage = "",
+  errorCode = "", reference = "", amountCents = null, gatewayFeeCents = null,
+  currency = "BRL", fallbackApplied = false,
+}) {
+  const safeMoney = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+  await db.collection("paymentRoutingAudit").add({
+    event: String(event || "payment_routing").slice(0, 80),
+    outcome: String(outcome || "recorded").slice(0, 40),
+    message: String(message || "").slice(0, 1200),
+    actorUid: String(actorUid || "").slice(0, 128),
+    actorEmail: String(actorEmail || "").slice(0, 254),
+    stage: String(stage || "").slice(0, 80),
+    errorCode: String(errorCode || "").slice(0, 120),
+    reference: String(reference || "").slice(0, 160),
+    amountCents: safeMoney(amountCents),
+    gatewayFeeCents: safeMoney(gatewayFeeCents),
+    currency: currency === "BRL" ? "BRL" : "BRL",
+    fallbackApplied: fallbackApplied === true,
+    createdAt: FieldValue.serverTimestamp(),
+  });
+}
+
 /** Administração do roteamento financeiro. Nenhuma credencial do gateway é retornada ao cliente. */
 export const paymentAdministration = onCall(async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Entre na sua conta.");
@@ -39,6 +66,13 @@ export const paymentAdministration = onCall(async (req) => {
           createdAt: data.createdAt?.toDate?.().toISOString() || null,
           previousMode: data.previousMode || null,
           nextMode: data.nextMode || null,
+          stage: data.stage || "",
+          errorCode: data.errorCode || "",
+          reference: data.reference || "",
+          amountCents: Number.isSafeInteger(data.amountCents) ? data.amountCents : null,
+          gatewayFeeCents: Number.isSafeInteger(data.gatewayFeeCents) ? data.gatewayFeeCents : null,
+          currency: data.currency || "BRL",
+          fallbackApplied: data.fallbackApplied === true,
         };
       }),
     };
