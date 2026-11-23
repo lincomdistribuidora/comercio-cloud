@@ -34,6 +34,7 @@ export const industrySuggestions = onCall({ region: "southamerica-east1" }, asyn
     const segment = clean(payload.segment, 100, true);
     const otherSegment = clean(payload.otherSegment, 100);
     const desiredFeatures = clean(payload.desiredFeatures, 3000, true);
+    if (desiredFeatures.length < 10) fail("Descreva um pouco melhor o que você gostaria que a Órbita atendesse.");
     const businessName = clean(payload.businessName, 120);
     const contactName = clean(payload.contactName, 120);
     const email = clean(payload.email, 254);
