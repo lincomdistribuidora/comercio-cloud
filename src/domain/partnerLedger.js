@@ -25,7 +25,9 @@ export function rankPartnersByNetRevenue(partners) {
     return { id: partner.id, netRevenueCents: partner.netRevenueCents };
   });
   const sorted = [...normalized].sort((a, b) =>
-    b.netRevenueCents - a.netRevenueCents || a.id.localeCompare(b.id, "pt-BR"),
+    a.netRevenueCents === b.netRevenueCents
+      ? a.id.localeCompare(b.id, "pt-BR")
+      : a.netRevenueCents > b.netRevenueCents ? -1 : 1,
   );
   const firstHalfSize = Math.ceil(sorted.length / 2);
   return sorted.map((partner, index) => ({
