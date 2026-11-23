@@ -1244,3 +1244,4 @@ export const usagePricingConfig = onCall((req) => readUsagePricingConfig(db, req
 
 export { supportTickets } from "./support.js";
 export { industrySuggestions } from "./industrySuggestions.js";
+export { paymentAdministration } from "./paymentAdministration.js";
