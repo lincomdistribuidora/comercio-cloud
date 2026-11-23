@@ -6,14 +6,26 @@ const money = value => Number(value || 0).toLocaleString("pt-BR", {
 });
 
 export function PartnerLanding() {
-  const [gross, setGross] = useState(100);
-  const [fee, setFee] = useState(4);
+  const [monthlyPrice, setMonthlyPrice] = useState(100);
+  const [customers, setCustomers] = useState(5);
   const calculation = useMemo(() => {
-    const safeGross = Math.max(0, Number(gross) || 0);
-    const safeFee = Math.min(safeGross, Math.max(0, Number(fee) || 0));
-    const net = Math.max(0, safeGross - safeFee);
-    return { gross: safeGross, fee: safeFee, net, partner: net * .5, reserve: net * .2, operation: net * .3 };
-  }, [gross, fee]);
+    const safePrice = Math.min(1000000, Math.max(0, Number(monthlyPrice) || 0));
+    const safeCustomers = Math.min(10000, Math.max(0, Math.floor(Number(customers) || 0)));
+    const gross = safePrice * safeCustomers;
+    // Premissa exclusivamente ilustrativa; a tarifa real será obtida do provedor no pagamento.
+    const estimatedFee = gross * .04;
+    const net = Math.max(0, gross - estimatedFee);
+    return {
+      monthlyPrice: safePrice,
+      customers: safeCustomers,
+      gross,
+      estimatedFee,
+      net,
+      partner: net * .5,
+      reserve: net * .2,
+      operation: net * .3,
+    };
+  }, [monthlyPrice, customers]);
 
   return (
     <div className="min-h-screen bg-[#0c171d] text-slate-100">
@@ -69,20 +81,34 @@ export function PartnerLanding() {
             <article className="rounded-2xl border border-white/10 bg-[#14232a] p-6"><Gift className="text-emerald-400" size={26}/><p className="mt-4 text-4xl font-semibold">20%</p><h3 className="mt-2 font-semibold">Reserva de bonificação</h3><p className="mt-2 text-sm text-slate-400">Fundo interno para a bonificação anual, distribuída conforme o ranking e os pesos do programa.</p></article>
             <article className="rounded-2xl border border-white/10 bg-[#14232a] p-6"><ShieldCheck className="text-emerald-400" size={26}/><p className="mt-4 text-4xl font-semibold">30%</p><h3 className="mt-2 font-semibold">Operação Órbita</h3><p className="mt-2 text-sm text-slate-400">Parcela destinada à operação, evolução e atendimento da plataforma.</p></article>
           </div>
-          <div className="mt-10 rounded-3xl border border-white/10 bg-[#12232b] p-6 sm:p-8">
-            <h3 className="text-xl font-semibold">Simule a divisão de um pagamento</h3>
-            <p className="mt-2 text-sm text-slate-400">Exemplo ilustrativo. Informe o valor bruto e a tarifa do gateway.</p>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <label className="text-sm text-slate-300">Pagamento bruto (R$)<input className="mt-2 w-full rounded-xl border border-white/15 bg-[#0d1b21] px-3 py-3 text-white" type="number" min="0" step="0.01" value={gross} onChange={e=>setGross(e.target.value)}/></label>
-              <label className="text-sm text-slate-300">Tarifa do gateway (R$)<input className="mt-2 w-full rounded-xl border border-white/15 bg-[#0d1b21] px-3 py-3 text-white" type="number" min="0" step="0.01" value={fee} onChange={e=>setFee(e.target.value)}/></label>
+          <div className="mt-10 rounded-3xl border border-emerald-300/20 bg-[#12232b] p-6 sm:p-8">
+            <div className="max-w-2xl">
+              <p className="text-sm font-semibold uppercase tracking-[.16em] text-emerald-300">Calculadora de ganhos</p>
+              <h3 className="mt-2 text-2xl font-semibold sm:text-3xl">Quanto você pode receber indicando empresas?</h3>
+              <p className="mt-3 text-sm leading-relaxed text-slate-400">Faça uma simulação com a mensalidade média dos negócios que você indicar e a quantidade de clientes que imagina conquistar.</p>
             </div>
-            <div className="mt-6 grid gap-3 sm:grid-cols-4">
-              <div className="rounded-xl bg-[#0d1b21] p-4"><p className="text-xs text-slate-400">Valor líquido</p><p className="mt-2 text-xl font-semibold">{money(calculation.net)}</p></div>
-              <div className="rounded-xl bg-emerald-400/10 p-4"><p className="text-xs text-emerald-200">Parceiro · 50%</p><p className="mt-2 text-xl font-semibold text-emerald-300">{money(calculation.partner)}</p></div>
-              <div className="rounded-xl bg-[#0d1b21] p-4"><p className="text-xs text-slate-400">Bonificação · 20%</p><p className="mt-2 text-xl font-semibold">{money(calculation.reserve)}</p></div>
-              <div className="rounded-xl bg-[#0d1b21] p-4"><p className="text-xs text-slate-400">Operação · 30%</p><p className="mt-2 text-xl font-semibold">{money(calculation.operation)}</p></div>
+            <div className="mt-7 grid gap-5 sm:grid-cols-2">
+              <label className="text-sm font-medium text-slate-200">Mensalidade média por cliente
+                <div className="mt-2 flex items-center rounded-xl border border-white/15 bg-[#0d1b21] px-4 focus-within:border-emerald-400">
+                  <span className="text-slate-400">R$</span>
+                  <input aria-label="Mensalidade média por cliente" className="w-full min-w-0 bg-transparent px-3 py-3 text-lg font-semibold text-white outline-none" type="number" min="0" max="1000000" step="10" value={monthlyPrice} onChange={e=>setMonthlyPrice(e.target.value)}/>
+                </div>
+              </label>
+              <label className="text-sm font-medium text-slate-200">Clientes ativos que você indicar
+                <input aria-label="Quantidade de clientes indicados" className="mt-2 w-full rounded-xl border border-white/15 bg-[#0d1b21] px-4 py-3 text-lg font-semibold text-white outline-none focus:border-emerald-400" type="number" min="0" max="10000" step="1" value={customers} onChange={e=>setCustomers(e.target.value)}/>
+              </label>
             </div>
-            <p className="mt-4 text-xs text-slate-500">Exemplo: R$ 100,00 de pagamento menos R$ 4,00 de tarifa = R$ 96,00 líquidos. O parceiro recebe R$ 48,00; a reserva recebe R$ 19,20; e a operação recebe R$ 28,80.</p>
+            <div className="mt-7 rounded-2xl border border-emerald-300/20 bg-emerald-400/10 p-5 sm:p-6">
+              <p className="text-sm text-emerald-100">Sua estimativa de participação por mês</p>
+              <p className="mt-2 text-4xl font-bold tracking-tight text-emerald-300 sm:text-5xl">{money(calculation.partner)}</p>
+              <p className="mt-2 text-sm text-slate-300">Com {calculation.customers} {calculation.customers === 1 ? "cliente ativo indicado" : "clientes ativos indicados"}, pagando {money(calculation.monthlyPrice)} por mês.</p>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl bg-[#0d1b21] p-4"><p className="text-xs text-slate-400">Total das mensalidades</p><p className="mt-2 text-xl font-semibold">{money(calculation.gross)}</p></div>
+              <div className="rounded-xl bg-[#0d1b21] p-4"><p className="text-xs text-slate-400">Valor após custos estimados</p><p className="mt-2 text-xl font-semibold">{money(calculation.net)}</p></div>
+              <div className="rounded-xl bg-[#0d1b21] p-4"><p className="text-xs text-slate-400">Sua participação · 50%</p><p className="mt-2 text-xl font-semibold text-emerald-300">{money(calculation.partner)}</p></div>
+            </div>
+            <p className="mt-5 text-xs leading-relaxed text-slate-500">Simulação ilustrativa, não é promessa de ganhos. Para estimar o valor líquido, usamos apenas como referência um custo de pagamento de 4% sobre as mensalidades. O custo real varia conforme a forma de pagamento e as condições do provedor; ele será considerado automaticamente no cálculo real. A participação é calculada sobre pagamentos confirmados dos clientes indicados e depende das regras de elegibilidade do programa.</p>
           </div>
         </section>
 
