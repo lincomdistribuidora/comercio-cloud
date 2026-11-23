@@ -63,3 +63,23 @@ test("não exige observação quando o imóvel não possui condomínio", () => {
     condominiumStatus: "not_applicable",
   }), null);
 });
+
+test("exige valor quando o condomínio está marcado como informado", () => {
+  const issue = getPropertySubmissionIssue({
+    title: "Apartamento",
+    city: "Vila Velha",
+    condominiumStatus: "known",
+    condominium: "",
+  });
+  assert.equal(issue.step, 1);
+  assert.match(issue.message, /Informe o valor mensal/);
+});
+
+test("permite concluir quando o valor do condomínio foi informado", () => {
+  assert.equal(getPropertySubmissionIssue({
+    title: "Apartamento",
+    city: "Vila Velha",
+    condominiumStatus: "known",
+    condominium: "450",
+  }), null);
+});
