@@ -73,7 +73,7 @@ export function Finance({ data: d, member, run, busy }) {
 
   return (
     <div className="space-y-6">
-      <Card title={t("finance.new")}>
+      <Card title={t("finance.new")} collapsible description="Abra para registrar uma receita ou despesa.">
         <div className="mb-5 space-y-2">
           <h3 className="text-sm font-semibold">{t("finance.expensePresets")}</h3>
           <p className="text-xs text-slate-500 dark:text-slate-300">{t("finance.expensePresetHint")}</p>
