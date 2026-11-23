@@ -100,6 +100,7 @@ export function PartnerPortal() {
       <nav aria-label="Área do parceiro" className="grid gap-2">
         {[["overview","Visão geral"],["referrals","Clientes indicados"],["earnings","Ganhos e bonificação"],["contact","Meu link e contato"],["payout","Recebimento"],["settings","Configurações"]].map(([id,label]) => <button key={id} aria-current={page===id ? "page" : undefined} className={`rounded-xl p-3 text-left ${page===id ? "bg-emerald-900 text-white" : ""}`} onClick={() => {setPage(id);setNotice("");setError("");}}>{label}</button>)}
         <a className="p-3" href="/#/planos">Planos da Órbita</a>
+        <a className="p-3" href="/#/suporte">Central de suporte</a>
         <button className="p-3 text-left" onClick={() => repository.logout()}>Sair</button>
       </nav>
     </aside>
