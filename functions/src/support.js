@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
@@ -113,7 +114,7 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
     if (messages.length >= 200) fail("Este chamado atingiu o limite de mensagens.", "resource-exhausted");
     await ref.update({
       messages:FieldValue.arrayUnion({
-        id:ref.id + "-" + randomMessageId(),
+        id:randomUUID(),
         actorUid:uid,
         actorName:req.auth.token.name || req.auth.token.email || (admin ? "Suporte Órbita" : "Usuário"),
         body,
@@ -145,6 +146,3 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
   fail("Ação de suporte desconhecida.");
 });
 
-function randomMessageId() {
-  return Math.random().toString(36).slice(2, 12);
-}
