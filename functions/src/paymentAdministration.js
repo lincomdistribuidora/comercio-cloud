@@ -2,8 +2,6 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 
-const db = getFirestore();
-const configRef = db.doc("platformSettings/paymentRouting");
 const DEFAULT_CONFIG = Object.freeze({
   payoutMode: "central_wallet",
   fallbackMode: "central_wallet",
@@ -21,6 +19,7 @@ export async function recordPaymentRoutingEvent({
   currency = "BRL", fallbackApplied = false,
 }) {
   const safeMoney = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+  const db = getFirestore();
   await db.collection("paymentRoutingAudit").add({
     event: String(event || "payment_routing").slice(0, 80),
     outcome: String(outcome || "recorded").slice(0, 40),
@@ -40,6 +39,8 @@ export async function recordPaymentRoutingEvent({
 
 /** Administração do roteamento financeiro. Nenhuma credencial do gateway é retornada ao cliente. */
 export const paymentAdministration = onCall(async (req) => {
+  const db = getFirestore();
+  const configRef = db.doc("platformSettings/paymentRouting");
   if (!req.auth) throw new HttpsError("unauthenticated", "Entre na sua conta.");
   if (!isPlatformOperator(req.auth.token))
     throw new HttpsError("permission-denied", "Acesso exclusivo do administrador da plataforma.");
