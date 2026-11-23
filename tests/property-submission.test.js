@@ -35,3 +35,31 @@ test("permite publicação quando a captação está autorizada", () => {
     acquisitionStage: "authorized",
   }), null);
 });
+
+test("exige observação quando o condomínio está pendente de confirmação", () => {
+  const issue = getPropertySubmissionIssue({
+    title: "Apartamento",
+    city: "Vila Velha",
+    condominiumStatus: "pending",
+    condominiumNotes: "",
+  });
+  assert.equal(issue.step, 1);
+  assert.match(issue.message, /observação/);
+});
+
+test("permite concluir captação com condomínio pendente quando há observação", () => {
+  assert.equal(getPropertySubmissionIssue({
+    title: "Apartamento",
+    city: "Vila Velha",
+    condominiumStatus: "pending",
+    condominiumNotes: "Proprietário vai confirmar com a administradora.",
+  }), null);
+});
+
+test("não exige observação quando o imóvel não possui condomínio", () => {
+  assert.equal(getPropertySubmissionIssue({
+    title: "Casa",
+    city: "Vila Velha",
+    condominiumStatus: "not_applicable",
+  }), null);
+});
