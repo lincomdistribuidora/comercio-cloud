@@ -15,7 +15,7 @@ function clean(value, max, required = true) {
   return value.trim();
 }
 
-export const supportTickets = onCall(async req => {
+export const supportTickets = onCall({ region: "southamerica-east1" }, async req => {
   if (!req.auth) fail("Entre na sua conta.", "unauthenticated");
   const db = getFirestore();
   const uid = req.auth.uid;
