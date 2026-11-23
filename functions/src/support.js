@@ -67,11 +67,14 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
       }
       return row;
     }));
-    return rows.sort((a,b) => {
-      const left = a.createdAt?.toMillis?.() || 0;
-      const right = b.createdAt?.toMillis?.() || 0;
-      return right - left;
-    });
+    return {
+      isAdmin: admin,
+      tickets: rows.sort((a,b) => {
+        const left = a.createdAt?.toMillis?.() || 0;
+        const right = b.createdAt?.toMillis?.() || 0;
+        return right - left;
+      }),
+    };
   }
 
   if (action === "attach") {
@@ -123,6 +126,29 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
       updatedAt:FieldValue.serverTimestamp(),
     });
     return {saved:true};
+  }
+
+  if (action === "reopen") {
+    const ticketId = clean(req.data?.ticketId, 128);
+    const ref = db.collection("supportTickets").doc(ticketId);
+    const snapshot = await ref.get();
+    if (!snapshot.exists) fail("Chamado não encontrado.", "not-found");
+    if (!admin && snapshot.get("requesterUid") !== uid)
+      fail("Você não pode reabrir este chamado.", "permission-denied");
+    const currentStatus = snapshot.get("status");
+    if (!["resolved", "closed"].includes(currentStatus))
+      fail("Somente chamados resolvidos ou encerrados podem ser reabertos.", "failed-precondition");
+    await ref.update({
+      status: "open",
+      history: FieldValue.arrayUnion({
+        status: "open",
+        note: "Chamado reaberto",
+        actorUid: uid,
+        createdAt: new Date().toISOString(),
+      }),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return {saved:true, status:"open"};
   }
 
   if (action === "update") {
