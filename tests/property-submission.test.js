@@ -35,3 +35,51 @@ test("permite publicação quando a captação está autorizada", () => {
     acquisitionStage: "authorized",
   }), null);
 });
+
+test("exige observação quando o condomínio está pendente de confirmação", () => {
+  const issue = getPropertySubmissionIssue({
+    title: "Apartamento",
+    city: "Vila Velha",
+    condominiumStatus: "pending",
+    condominiumNotes: "",
+  });
+  assert.equal(issue.step, 1);
+  assert.match(issue.message, /observação/);
+});
+
+test("permite concluir captação com condomínio pendente quando há observação", () => {
+  assert.equal(getPropertySubmissionIssue({
+    title: "Apartamento",
+    city: "Vila Velha",
+    condominiumStatus: "pending",
+    condominiumNotes: "Proprietário vai confirmar com a administradora.",
+  }), null);
+});
+
+test("não exige observação quando o imóvel não possui condomínio", () => {
+  assert.equal(getPropertySubmissionIssue({
+    title: "Casa",
+    city: "Vila Velha",
+    condominiumStatus: "not_applicable",
+  }), null);
+});
+
+test("exige valor quando o condomínio está marcado como informado", () => {
+  const issue = getPropertySubmissionIssue({
+    title: "Apartamento",
+    city: "Vila Velha",
+    condominiumStatus: "known",
+    condominium: "",
+  });
+  assert.equal(issue.step, 1);
+  assert.match(issue.message, /Informe o valor mensal/);
+});
+
+test("permite concluir quando o valor do condomínio foi informado", () => {
+  assert.equal(getPropertySubmissionIssue({
+    title: "Apartamento",
+    city: "Vila Velha",
+    condominiumStatus: "known",
+    condominium: "450",
+  }), null);
+});

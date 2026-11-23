@@ -49,6 +49,8 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   const [showNews, setShowNews] = useState(false);
   const [step, setStep] = useState(0);
   const [purpose, setPurpose] = useState("sale");
+  const [condominiumStatus, setCondominiumStatus] = useState("not_applicable");
+  const [condominiumNotes, setCondominiumNotes] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [search, setSearch] = useState("");
   const [newsItems, setNewsItems] = useState(() => data.settings?.publicSite?.news || []);
@@ -122,7 +124,9 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       purpose,
       salePrice: purpose === "rent" ? 0 : Math.round(Number(values.salePrice || 0) * 100),
       rentPrice: purpose === "sale" ? 0 : Math.round(Number(values.rentPrice || 0) * 100),
-      condominium: purpose === "sale" ? 0 : Math.round(Number(values.condominium || 0) * 100),
+      condominium: condominiumStatus === "known" ? Math.round(Number(values.condominium || 0) * 100) : 0,
+      condominiumStatus,
+      condominiumNotes: condominiumStatus === "pending" ? condominiumNotes.trim() : "",
       propertyTax: Math.round(Number(values.propertyTax || 0) * 100),
       marketValue: Math.round(Number(values.marketValue || 0) * 100),
       ownerAskingPrice: Math.round(Number(values.ownerAskingPrice || 0) * 100),
@@ -156,6 +160,8 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     setCreating(true);
     setGeo({});
     setPurpose("sale");
+    setCondominiumStatus("not_applicable");
+    setCondominiumNotes("");
     setStep(0);
   }
 
@@ -163,6 +169,8 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     setCreating(false);
     setEditing(item);
     setPurpose(item.purpose || "sale");
+    setCondominiumStatus(item.condominiumStatus || (Number(item.condominium) > 0 ? "known" : "not_applicable"));
+    setCondominiumNotes(item.condominiumNotes || "");
     setGeo({ latitude: item.latitude ?? "", longitude: item.longitude ?? "", postalCode: item.postalCode || "", street: item.street || "", number: item.number || "", neighborhood: item.neighborhood || "", city: item.city || "", state: item.state || "" });
     setStep(0);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -278,8 +286,12 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               <Field label="Finalidade do imóvel"><select name="purpose" value={purpose} onChange={(event) => setPurpose(event.target.value)}><option value="sale">Somente venda</option><option value="rent">Somente locação</option><option value="both">Venda e locação</option></select></Field>
               <div className={(purpose === "sale" || purpose === "both") ? "" : "hidden"}><Field label="Valor pretendido para venda (R$)"><input name="salePrice" type="number" min="0" step="0.01" defaultValue={editing?.salePrice ? editing.salePrice / 100 : ""} /></Field></div>
               <div className={(purpose === "rent" || purpose === "both") ? "" : "hidden"}><Field label="Aluguel mensal pretendido (R$)"><input name="rentPrice" type="number" min="0" step="0.01" defaultValue={editing?.rentPrice ? editing.rentPrice / 100 : ""} /></Field></div>
-              <div className={(purpose === "rent" || purpose === "both") ? "" : "hidden"}><Field label="Condomínio mensal (R$)"><input name="condominium" type="number" min="0" step="0.01" defaultValue={editing?.condominium ? editing.condominium / 100 : ""} /></Field></div>
-              <Field label="IPTU (R$)"><input name="propertyTax" type="number" min="0" step="0.01" defaultValue={editing?.propertyTax ? editing.propertyTax / 100 : ""} /></Field>
+              <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
+                <Field label="Condomínio"><select name="condominiumStatus" value={condominiumStatus} onChange={(event) => setCondominiumStatus(event.target.value)}><option value="not_applicable">Não possui / não se aplica</option><option value="known">Possui — valor informado</option><option value="pending">Possui — preciso confirmar o valor</option></select></Field>
+                <div className={condominiumStatus === "known" ? "" : "hidden"}><Field label="Valor mensal do condomínio (R$)"><input name="condominium" type="number" min="0" step="0.01" defaultValue={editing?.condominium ? editing.condominium / 100 : ""} /></Field></div>
+                <Field label="IPTU (R$)"><input name="propertyTax" type="number" min="0" step="0.01" defaultValue={editing?.propertyTax ? editing.propertyTax / 100 : ""} /></Field>
+                {condominiumStatus === "pending" && <div className="sm:col-span-2"><Field label="O que precisa verificar sobre o condomínio?"><textarea name="condominiumNotes" rows="2" maxLength="1000" value={condominiumNotes} onChange={(event) => setCondominiumNotes(event.target.value)} placeholder="Ex.: proprietário ainda vai confirmar o valor com a administradora." /></Field></div>}
+              </div>
               <Field label="Avaliação de mercado (R$)"><input name="marketValue" type="number" min="0" step="0.01" defaultValue={editing?.marketValue ? editing.marketValue / 100 : ""} /></Field>
               <Field label="Valor mínimo aceito pelo proprietário (R$)"><input name="ownerAskingPrice" type="number" min="0" step="0.01" defaultValue={editing?.ownerAskingPrice ? editing.ownerAskingPrice / 100 : ""} /></Field>
               <Field label="Etapa da captação"><select name="acquisitionStage" defaultValue={editing?.acquisitionStage || "new"}>{ACQUISITION_STAGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
@@ -304,7 +316,11 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               <label className="flex items-center gap-2 text-sm"><input className="w-auto" type="checkbox" name="published" defaultChecked={editing?.published === true} />Publicar no site da imobiliária quando estiver autorizado</label>
               <p className="text-xs text-slate-500">A publicação exige a etapa “Autorizado para divulgação” ou “Captado e publicado”.</p>
               {!editing?.id && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-900">Para adicionar fotos e documentos, salve primeiro como rascunho. Depois, abra a captação e inclua os arquivos.</p>}
-              <div className="rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-900"><b>Conferência antes de salvar</b><p className="mt-2">Confira proprietário, finalidade, valores, avaliação e localização.</p></div>
+              <div className="rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-900"><b>Conferência antes de salvar</b><p className="mt-2">Confira proprietário, finalidade, valores, avaliação e localização.</p>
+                {condominiumStatus === "pending" && <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"><b>Condomínio pendente de confirmação</b><p className="mt-1">{condominiumNotes.trim() || "Nenhuma observação registrada ainda."}</p></div>}
+                {condominiumStatus === "known" && <p className="mt-2">Condomínio: valor informado no cadastro.</p>}
+                {condominiumStatus === "not_applicable" && <p className="mt-2">Condomínio: não possui ou não se aplica.</p>}
+              </div>
             </section>
             {submitError && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">{submitError}</p>}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">

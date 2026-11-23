@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { httpsCallable } from "firebase/functions";
+import { firebase } from "../infrastructure/firebase";
 import { repository } from "../application/repository";
+import { calculateUsageCharge, USAGE_RATE_LABELS } from "../domain/usagePricing";
 import { Card, Field, Button } from "./ui";
+
 const fields = [
   ["functionCalls", "Chamadas de Functions"],
   ["firestoreReads", "Leituras registradas"],
@@ -14,33 +18,27 @@ const initialRates = {
   firestoreReads: "",
   firestoreWrites: "",
   functionCalls: "",
+  metaCalls: "",
   responseBytes: "",
 };
-/** Estimativa parcial configurável. Tempo observado não é tempo de computação faturado. */
-export function partialCost(totals, rates) {
-  const valid = Object.values(rates).some((v) => v !== "");
-  if (!valid) return null;
-  return (
-    ["firestoreReads", "firestoreWrites", "functionCalls"].reduce(
-      (sum, k) =>
-        sum +
-        ((totals[k] || 0) * Math.max(0, Number(rates[k]) || 0)) / 1_000_000,
-      0,
-    ) +
-    ((totals.responseBytes || 0) / 1_000_000_000) *
-      Math.max(0, Number(rates.responseBytes) || 0)
-  );
-}
+const money = cents => (cents / 100).toLocaleString("pt-BR", {style:"currency", currency:"BRL", maximumFractionDigits:2});
+
+/** Mostra medição operacional e estimativa baseada na tabela definida pela administração. */
 export function FirebaseUsage({ tenantId, user, platform, loadPlatform }) {
   const request = useRef(0);
-  const [month, setMonth] = useState(() =>
-      new Date().toISOString().slice(0, 7),
-    ),
-    [selected, setSelected] = useState(tenantId),
-    [report, setReport] = useState(null),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false),
-    [rates, setRates] = useState(initialRates);
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [selected, setSelected] = useState(tenantId);
+  const [report, setReport] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pricing, setPricing] = useState(null);
+  const [pricingError, setPricingError] = useState("");
+  const [rates, setRates] = useState(initialRates);
+  const [invoiceFee, setInvoiceFee] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("card");
+  const [savingPricing, setSavingPricing] = useState(false);
+  const [pricingNotice, setPricingNotice] = useState("");
+
   useEffect(() => {
     setSelected(tenantId);
     setReport(null);
@@ -50,6 +48,21 @@ export function FirebaseUsage({ tenantId, user, platform, loadPlatform }) {
     setReport(null);
     setBusy(false);
   }, [month, selected]);
+  useEffect(() => {
+    let active = true;
+    setPricing(null);
+    setPricingError("");
+    httpsCallable(firebase.functions, "usagePricingConfig")({tenantId:selected})
+      .then(({data}) => {
+        if (!active) return;
+        setPricing(data);
+        setRates(Object.fromEntries(Object.keys(initialRates).map(key => [key, data.rates?.[key] == null ? "" : String(data.rates[key])])));
+        setInvoiceFee(data.invoiceFeeCents == null ? "" : String(data.invoiceFeeCents));
+      })
+      .catch(e => { if (active) setPricingError(e.message); });
+    return () => { active = false; };
+  }, [selected, user?.uid]);
+
   async function load() {
     const current = ++request.current;
     setBusy(true);
@@ -63,155 +76,91 @@ export function FirebaseUsage({ tenantId, user, platform, loadPlatform }) {
       if (current === request.current) setBusy(false);
     }
   }
-  const estimate = report ? partialCost(report.totals, rates) : null;
-  const money = (v) =>
-    new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-      maximumFractionDigits: 6,
-    }).format(v);
+  async function savePricing(event) {
+    event.preventDefault();
+    setSavingPricing(true);
+    setPricingNotice("");
+    setPricingError("");
+    try {
+      const payload = {
+        rates: Object.fromEntries(Object.keys(initialRates).map(key => [key, rates[key] === "" ? null : Number(rates[key])])),
+        invoiceFeeCents: invoiceFee === "" ? 0 : Number(invoiceFee),
+      };
+      const {data} = await httpsCallable(firebase.functions, "usagePricingConfig")({action:"save", pricing:payload});
+      setPricing(data);
+      setPricingNotice("Tabela de preços salva. Novos cálculos usarão esta versão.");
+    } catch (e) {
+      setPricingError(e.message);
+    } finally {
+      setSavingPricing(false);
+    }
+  }
+
+  const charge = report && pricing
+    ? calculateUsageCharge({totals:report.totals, rates:pricing.rates, invoiceFeeCents:pricing.invoiceFeeCents || 0, paymentMethod})
+    : null;
+  const formatNumber = value => Number(value || 0).toLocaleString("pt-BR");
+
   return (
     <div className="space-y-6">
-      <Card title="Consumo por empresa e usuário">
+      <Card title="Meu Consumo e Custos">
         <p className="text-sm">
-          Contadores operacionais dos caminhos Firebase instrumentados nesta
-          versão, separados por mês UTC. Não representam a fatura completa do
-          Google Cloud. Custos de computação, armazenamento, autenticação e
-          serviços compartilhados não estão incluídos.
+          Consulte o consumo operacional atribuído a este estabelecimento. A medição atual cobre apenas os caminhos instrumentados nesta versão e não representa, sozinha, a fatura completa do Google Cloud. Custos compartilhados e itens ainda não medidos permanecem fora do cálculo.
         </p>
-        <div className="my-5 flex flex-wrap gap-4 items-end">
-          <Field
-            label="Mês (UTC)"
-            type="month"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-          />
-          {user?.platformAdmin && (
-            <Field label="Empresa">
-              <select
-                value={selected}
-                onChange={(e) => setSelected(e.target.value)}
-              >
-                <option value={tenantId}>Empresa atual</option>
-                {platform
-                  ?.filter((p) => p.id !== tenantId)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-              </select>
-            </Field>
-          )}
-          <Button disabled={busy || !month} onClick={load}>
-            {busy ? "Consultando…" : "Consultar consumo"}
-          </Button>
-          {user?.platformAdmin && (
-            <Button secondary onClick={loadPlatform}>
-              Carregar empresas da plataforma
-            </Button>
-          )}
+        <div className="my-5 flex flex-wrap items-end gap-4">
+          <Field label="Mês (UTC)" type="month" value={month} onChange={e => setMonth(e.target.value)}/>
+          {user?.platformAdmin && <Field label="Empresa">
+            <select value={selected} onChange={e => setSelected(e.target.value)}>
+              <option value={tenantId}>Empresa atual</option>
+              {platform?.filter(p => p.id !== tenantId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </Field>}
+          <Button disabled={busy || !month} onClick={load}>{busy ? "Consultando…" : "Consultar consumo"}</Button>
+          {user?.platformAdmin && <Button secondary onClick={loadPlatform}>Carregar empresas</Button>}
         </div>
         {error && <p role="alert">{error}</p>}
-        {report && (
-          <>
-            <div className="grid gap-4 sm:grid-cols-3">
-              {fields.map(([k, label]) => (
-                <div key={k}>
-                  <p className="text-sm">{label}</p>
-                  <b className="text-2xl">
-                    {(report.totals[k] || 0).toLocaleString("pt-BR")}
-                  </b>
-                </div>
-              ))}
-            </div>
-            <h3 className="mt-6 mb-3 font-semibold">
-              Usuários e acessos públicos
-            </h3>
-            <p className="text-sm mb-3">
-              Até 100 atores com mais chamadas no mês. O UID identifica o
-              usuário no Firebase Authentication. Acessos públicos são
-              atribuídos à empresa, sem atribuir o visitante ao proprietário.
-            </p>
-            <div className="overflow-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr>
-                    {[
-                      "Usuário / origem",
-                      ...fields.map(([, label]) => label),
-                      "Estimativa parcial",
-                    ].map((label) => (
-                      <th className="p-2 text-left" key={label}>
-                        {label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.actors.map((a) => (
-                    <tr key={a.id}>
-                      <td className="p-2 break-all">
-                        {a.uid || "Acessos públicos"}
-                      </td>
-                      {fields.map(([k]) => (
-                        <td key={k} className="p-2">
-                          {a[k] || 0}
-                        </td>
-                      ))}
-                      <td className="p-2">
-                        {partialCost(a, rates) === null
-                          ? "—"
-                          : money(partialCost(a, rates))}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {!report.actors.length && (
-              <p className="mt-3">Nenhum consumo registrado neste mês.</p>
-            )}
-          </>
-        )}
+        {report && <>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {fields.map(([key,label]) => <div key={key}><p className="text-sm text-slate-500">{label}</p><b className="text-2xl">{formatNumber(report.totals[key])}</b></div>)}
+          </div>
+          <h3 className="mb-3 mt-6 font-semibold">Usuários e acessos públicos</h3>
+          <p className="mb-3 text-sm">Até 100 atores com mais chamadas no mês. Acessos públicos são atribuídos à empresa, sem identificar o visitante como proprietário.</p>
+          <div className="overflow-auto"><table className="w-full text-sm"><thead><tr>{["Usuário / origem", ...fields.map(([,label])=>label)].map(label=><th className="p-2 text-left" key={label}>{label}</th>)}</tr></thead>
+            <tbody>{report.actors.map(actor=><tr key={actor.id}><td className="break-all p-2">{actor.uid || "Acessos públicos"}</td>{fields.map(([key])=><td className="p-2" key={key}>{formatNumber(actor[key])}</td>)}</tr>)}</tbody>
+          </table></div>
+          {!report.actors.length && <p className="mt-3">Nenhum consumo registrado neste mês.</p>}
+        </>}
       </Card>
-      <Card title="Estimativa parcial de custo">
-        <p className="mb-4 text-sm">
-          Informe suas tarifas convertidas para reais, conforme região e
-          contrato. Não descontamos franquias nem créditos. Bytes de resposta
-          são uma aproximação da transferência; duração é diagnóstico, não
-          unidade de cobrança. Duas escritas de medição por chamada estão
-          incluídas nos contadores. Consultas a este relatório e operações não
-          instrumentadas também podem gerar cobrança.
-        </p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {[
-            ["firestoreReads", "R$ por milhão de leituras"],
-            ["firestoreWrites", "R$ por milhão de escritas"],
-            ["functionCalls", "R$ por milhão de chamadas"],
-            ["responseBytes", "R$ por GB de resposta"],
-          ].map(([k, label]) => (
-            <Field
-              key={k}
-              label={label}
-              type="number"
-              min="0"
-              step="any"
-              value={rates[k]}
-              onChange={(e) => setRates((r) => ({ ...r, [k]: e.target.value }))}
-            />
-          ))}
-        </div>
-        <p className="mt-4 font-semibold">
-          {estimate === null
-            ? "Preencha as tarifas e consulte um mês para calcular."
-            : `Estimativa parcial da empresa: ${money(estimate)}`}
-        </p>
-        <p className="mt-3 text-sm">
-          Para conferir o gasto efetivo, use o faturamento do projeto no Google
-          Cloud. Estes indicadores ajudam a distribuir consumo entre empresas e
-          usuários, mas não substituem a conciliação com a fatura.
-        </p>
+
+      <Card title="Cálculo de consumo adicional">
+        {pricingError && <p role="alert" className="mb-3">{pricingError}</p>}
+        {!pricing && !pricingError && <p>Carregando tabela de preços…</p>}
+        {pricing && <>
+          <p className="text-sm">Os valores abaixo são definidos pela administração. O cliente não pode alterar sua própria tarifa. Tarifas não configuradas são exibidas como pendentes e bloqueiam a emissão de cobrança por consumo.</p>
+          {user?.platformAdmin && <form onSubmit={savePricing} className="mt-5 space-y-4">
+            <h3 className="font-semibold">Tabela administrativa (centavos por unidade)</h3>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {Object.entries(USAGE_RATE_LABELS).map(([key,label])=><Field key={key} label={`Centavos ${label}`} type="number" min="0" step="1" value={rates[key] ?? ""} onChange={e=>setRates(current=>({...current,[key]:e.target.value}))}/>)}
+              <Field label="Tarifa de emissão do boleto (centavos)" type="number" min="0" step="1" value={invoiceFee} onChange={e=>setInvoiceFee(e.target.value)}/>
+            </div>
+            <Button disabled={savingPricing}>{savingPricing ? "Salvando…" : "Salvar tabela de preços"}</Button>
+            {pricingNotice && <p role="status">{pricingNotice}</p>}
+          </form>}
+          <div className="mt-5 rounded-xl border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">Estimativa do mês consultado</h3><label className="text-sm">Meio de cobrança<select className="ml-2 rounded border bg-transparent p-2" value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)}><option value="card">Cartão</option><option value="pix">Pix</option><option value="boleto">Boleto</option></select></label></div>
+            {!report && <p className="mt-3 text-sm text-slate-500">Consulte um mês para visualizar os valores calculados.</p>}
+            {charge && <>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div><p className="text-xs text-slate-500">Consumo estimado</p><p className="text-xl font-semibold">{money(charge.usageCents)}</p></div>
+                <div><p className="text-xs text-slate-500">Emissão do boleto</p><p className="text-xl font-semibold">{money(charge.invoiceFeeCents)}</p></div>
+                <div><p className="text-xs text-slate-500">Total estimado</p><p className="text-xl font-semibold">{charge.complete ? money(charge.totalCents) : "Pendente de tarifas"}</p></div>
+              </div>
+              {!charge.complete && <p className="mt-3 text-sm text-amber-700">Faltam preços para: {charge.unpricedFields.join(", ")}. Nenhuma cobrança pode ser fechada com a tabela incompleta.</p>}
+              {charge.complete && <ul className="mt-4 space-y-1 text-sm">{charge.lines.map(line=><li key={line.field}>{line.field}: {formatNumber(line.quantity)} unidades · {money(line.amountCents)}</li>)}</ul>}
+            </>}
+          </div>
+          <p className="mt-4 text-xs text-slate-500">Esta versão ainda não emite faturas automaticamente. A cobrança só deverá ser habilitada após conciliar medição com Google Cloud Billing, custos compartilhados, créditos, franquias e regras comerciais. Duração observada não é convertida em custo de CPU.</p>
+        </>}
       </Card>
     </div>
   );

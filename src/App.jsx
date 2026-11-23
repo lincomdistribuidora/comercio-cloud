@@ -72,6 +72,13 @@ import { Button, Field, Card } from "./components/ui";
 export default function App() {
   const w = useWorkspace();
   const { theme, toggleTheme } = useTheme();
+  useEffect(() => {
+    if (storefrontRoute(window.location)) return;
+    const profile = w.data?.settings?.accessibilityProfile || "standard";
+    if (profile === "standard") delete document.documentElement.dataset.colorVision;
+    else document.documentElement.dataset.colorVision = profile;
+    return () => { delete document.documentElement.dataset.colorVision; };
+  }, [w.data?.settings?.accessibilityProfile]);
   const { t } = useTranslation();
   const backRegistry = useBackRegistry();
   const [pageHistory, setPageHistory] = useState([]);
@@ -317,6 +324,7 @@ export default function App() {
                 {t("nav." + key)}
               </button>
             ))}
+            <a href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className="flex w-full items-center rounded-xl px-3 py-3 text-sm text-slate-500 hover:bg-mist dark:text-slate-300">Central de suporte</a>
           </nav>
           <div className="mt-auto pt-5">
             {!isFirebase &&

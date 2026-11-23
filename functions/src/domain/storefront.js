@@ -145,6 +145,7 @@ export function publicStoreProjection(
       backgroundColor: settings.backgroundColor || "",
       accentColor: settings.accentColor || "",
       fontFamily: settings.fontFamily || "system",
+      accessibilityProfile: ["standard", "protanopia", "deuteranopia", "tritanopia", "achromatopsia", "high-contrast"].includes(settings.accessibilityProfile) ? settings.accessibilityProfile : "standard",
     },
     logoId: settings.logoId || "",
     menus: isRealEstate ? [] : publicMenus(data),

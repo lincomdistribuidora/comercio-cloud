@@ -111,7 +111,7 @@ export function Products({ data: d, member, run, busy, tenantName, tenantId }) {
         </Button>
       )}
       {allowed && (edit || creating) && (
-        <Card title={t(edit ? "products.edit" : "products.new")}>
+        <Card title={t(edit ? "products.edit" : "products.new")} collapsible defaultOpen={!!edit} description="Abra para cadastrar ou editar um produto.">
           <form
             key={edit?.id || "new"}
             onSubmit={submit}

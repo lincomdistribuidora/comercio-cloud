@@ -1,4 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
+import { defineSecret } from "firebase-functions/params";
+import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayout.js";
 export { commercialPlans } from "./planCatalog.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { subscriptionBillingStatus } from "./domain/subscriptionBillingStatus.js";
@@ -7,7 +9,7 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
-import { observed, usageReport } from "./usage.js";
+import { observed, usageReport, usagePricingConfig as readUsagePricingConfig } from "./usage.js";
 import { importCompany } from "./legacyMigration.js";
 import { tenantData as manageTenantData } from "./tenantData.js";
 import {
@@ -43,6 +45,7 @@ setGlobalOptions({
   maxInstances: 10,
 });
 const db = getFirestore();
+const partnerDataEncryptionKey = defineSecret("PARTNER_DATA_ENCRYPTION_KEY");
 const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company"]);
 const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management"]);
 const INDUSTRY_MODULES = {
@@ -243,9 +246,34 @@ export const partnerReport = onCall(async req => {
     financialStatus:"not-integrated"};
 });
 
-export const partnerEnrollment = onCall(async (req) => {
+export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] }, async (req) => {
   const uid = uidOf(req);
   const ref = db.collection("partners").doc(uid);
+  if (req.data?.action === "payout") {
+    if (!(await ref.get()).exists) fail("Cadastre-se como parceiro antes de informar os dados de recebimento.", "failed-precondition");
+    const payout = req.data.payout || {};
+    const pixKeyType = one(payout.pixKeyType, ["cpf", "cnpj", "email", "phone", "random"]);
+    let pixKey;
+    try { pixKey = normalizePixKey(pixKeyType, payout.pixKey); }
+    catch (error) { fail(error.message); }
+    let encrypted;
+    try { encrypted = encryptPixKey(pixKey, partnerDataEncryptionKey.value()); }
+    catch (error) { fail("A proteção dos dados de recebimento ainda não foi configurada pela administração.", "failed-precondition"); }
+    const masked = maskPixKey(pixKeyType, pixKey);
+    await ref.set({
+      payout: {
+        pixKeyType,
+        pixKeyEncrypted: encrypted.ciphertext,
+        pixKeyIv: encrypted.iv,
+        pixKeyTag: encrypted.tag,
+        pixKeyFingerprint: encrypted.fingerprint,
+        pixKeyMasked: masked,
+        verificationStatus: "pending",
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+    }, { merge: true });
+    return { saved: true, payout: { pixKeyType, pixKeyMasked: masked, verificationStatus: "pending" } };
+  }
   if (req.data?.action === "appearance") {
     const appearance = req.data.appearance || {};
     if (![appearance.backgroundColor, appearance.accentColor].every(c => /^#[0-9a-f]{6}$/i.test(c || ""))) fail("Informe cores válidas.");
@@ -256,7 +284,7 @@ export const partnerEnrollment = onCall(async (req) => {
   if (req.data?.action === "lookup") {
     const existing = await ref.get();
     return existing.exists
-      ? { enrolled: true, appearance:existing.get("appearance") || null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""} }
+      ? { enrolled: true, appearance:existing.get("appearance") || null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""}, payout: existing.get("payout") ? {pixKeyType:existing.get("payout.pixKeyType"), pixKeyMasked:existing.get("payout.pixKeyMasked"), verificationStatus:existing.get("payout.verificationStatus") || "pending"} : null }
       : { enrolled: false };
   }
   return db.runTransaction(async tx => {
@@ -839,6 +867,8 @@ async function handleCommand(req, meter) {
           salePrice: integer(p.salePrice ?? 0, 0, 1e13),
           rentPrice: integer(p.rentPrice ?? 0, 0, 1e13),
           condominium: integer(p.condominium ?? 0, 0, 1e12),
+          condominiumStatus: one(p.condominiumStatus || previous.get("condominiumStatus") || (Number(previous.get("condominium") || 0) > 0 ? "known" : "not_applicable"), ["not_applicable", "known", "pending"]),
+          condominiumNotes: text(p.condominiumNotes ?? previous.get("condominiumNotes") ?? "", 1000, false),
           propertyTax: integer(p.propertyTax ?? 0, 0, 1e12),
           area: Number(p.area || 0),
           bedrooms: integer(p.bedrooms ?? 0, 0, 100),
@@ -873,6 +903,8 @@ async function handleCommand(req, meter) {
         if (property.longitude != null && (!Number.isFinite(property.longitude) || property.longitude < -180 || property.longitude > 180)) fail("Longitude inválida.");
         if (!Number.isFinite(property.area) || property.area < 0 || property.area > 1e7)
           fail("Informe uma área válida em metros quadrados.");
+        if (property.condominiumStatus !== "pending") property.condominiumNotes = "";
+        if (property.condominiumStatus !== "known") property.condominium = 0;
         if (property.published && !["authorized", "published"].includes(property.acquisitionStage)) fail("A captação precisa estar autorizada antes da publicação.");
         if (property.purpose === "sale" && property.status === "rented") fail("Um imóvel somente para venda não pode estar marcado como alugado.");
         if (property.purpose === "rent" && property.status === "sold") fail("Um imóvel somente para locação não pode estar marcado como vendido.");
@@ -1069,6 +1101,16 @@ async function handleCommand(req, meter) {
       const allowNegativeStock = enabledModules.includes("stock") && (p.allowNegativeStock === undefined
         ? settings.allowNegativeStock === true
         : p.allowNegativeStock);
+      const clearBackground = p.clearBackground === true || p.clearBackground === "on";
+      const backgroundColor = clearBackground ? "" : text(p.backgroundColor ?? settings.backgroundColor ?? "", 7, false);
+      const accentColor = clearBackground ? "" : text(p.accentColor ?? settings.accentColor ?? "", 7, false);
+      if ((backgroundColor && !/^#[0-9a-f]{6}$/i.test(backgroundColor)) ||
+          (accentColor && !/^#[0-9a-f]{6}$/i.test(accentColor)))
+        fail("Informe cores válidas no formato hexadecimal.");
+      const fontFamily = one(p.fontFamily || settings.fontFamily || "system", ["system", "classic", "friendly", "clean"]);
+      const accessibilityProfile = one(p.accessibilityProfile || settings.accessibilityProfile || "standard", ["standard", "protanopia", "deuteranopia", "tritanopia", "achromatopsia", "high-contrast"]);
+      // O formulário omite salePolicy quando o módulo de vendas está desativado.
+      const salePolicy = one(p.salePolicy || settings.salePolicy || "automatic", ["automatic", "approval"]);
       if (currency !== settings.currency) {
         const q = await meteredGet(tx, tenant.collection("entries").limit(1));
         const products = await meteredGet(
@@ -1108,9 +1150,13 @@ async function handleCommand(req, meter) {
           sectors,
           enabledModules,
           currency,
+          backgroundColor,
+          accentColor,
+          fontFamily,
+          accessibilityProfile,
           location: text(p.location || "", 300, false),
           website: text(p.website || "", 300, false),
-          salePolicy: one(p.salePolicy, ["automatic", "approval"]),
+          salePolicy,
           allowNegativeStock,
         },
         true,
@@ -1190,3 +1236,10 @@ export const platformUsage = onCall(async (req) => {
 export const tenantData = onCall((req) =>
   observed(db, (req, meter) => manageTenantData(db, req, meter), req),
 );
+
+
+/** Preços de consumo definidos pelo operador e consultados pelo proprietário do tenant. */
+export const usagePricingConfig = onCall((req) => readUsagePricingConfig(db, req));
+
+
+export { supportTickets } from "./support.js";
