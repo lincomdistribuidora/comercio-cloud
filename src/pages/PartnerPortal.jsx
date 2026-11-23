@@ -127,7 +127,7 @@ export function PartnerPortal() {
         {page === "overview" && <Card title="Sua evolução">
           <p className="text-3xl font-semibold">{activeStores} clientes ativos indicados</p>
           <p className="mt-3 text-lg font-semibold text-brand">Sua participação: 50% da receita líquida</p>
-          <p className="mt-2">Não existem faixas de 5%, 10%, 15% ou 20%. Sua comissão é calculada sobre os pagamentos confirmados dos clientes indicados, depois da dedução das tarifas do meio de pagamento.</p>
+          <p className="mt-2">Sua participação não depende de faixas progressivas. A comissão é calculada sobre os pagamentos confirmados dos clientes indicados, depois da dedução das tarifas do meio de pagamento.</p>
           <p className="mt-2 text-sm text-slate-500">A comissão permanece recorrente enquanto o cliente indicado estiver pagando e você permanecer elegível ao programa.</p>
         </Card>}
         {page === "referrals" && <Card title="Clientes indicados">
