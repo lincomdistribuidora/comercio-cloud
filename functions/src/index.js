@@ -7,7 +7,7 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
-import { observed, usageReport } from "./usage.js";
+import { observed, usageReport, usagePricingConfig as readUsagePricingConfig } from "./usage.js";
 import { importCompany } from "./legacyMigration.js";
 import { tenantData as manageTenantData } from "./tenantData.js";
 import {
@@ -1190,3 +1190,7 @@ export const platformUsage = onCall(async (req) => {
 export const tenantData = onCall((req) =>
   observed(db, (req, meter) => manageTenantData(db, req, meter), req),
 );
+
+
+/** Preços de consumo definidos pelo operador e consultados pelo proprietário do tenant. */
+export const usagePricingConfig = onCall((req) => readUsagePricingConfig(db, req));
