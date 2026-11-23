@@ -186,6 +186,9 @@ export const firebaseRepository = {
     }
     return result;
   },
+  async industrySuggestions(action = "list", payload = {}) {
+    return (await httpsCallable(firebase.functions, "industrySuggestions")({ action, ...payload })).data;
+  },
   /** Restrito à custom claim platformAdmin, atribuída fora do navegador. */
   async platform() {
     return (await httpsCallable(firebase.functions, "platformUsage")({})).data;
