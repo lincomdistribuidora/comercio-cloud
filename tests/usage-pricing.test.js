@@ -37,6 +37,12 @@ test("não fecha cobrança quando há métricas sem preço configurado", () => {
   assert.equal(result.billable, false);
 });
 
+test("não cobra emissão de boleto quando não existe consumo adicional", () => {
+  const result = calculateUsageCharge({ totals: {}, rates, invoiceFeeCents: 125, paymentMethod:"boleto" });
+  assert.equal(result.invoiceFeeCents, 0);
+  assert.equal(result.totalCents, 0);
+});
+
 test("rejeita tarifa de boleto ou meio de pagamento inválidos", () => {
   assert.throws(() => calculateUsageCharge({ invoiceFeeCents: -1 }));
   assert.throws(() => calculateUsageCharge({ paymentMethod: "cash" }));
