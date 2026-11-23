@@ -7,7 +7,7 @@ export function AppearanceFields({ settings }) {
       settings.backgroundColor || "#f3f6f5",
     ),
     [accent, setAccent] = useState(settings.accentColor || "#065f46"),
-    [font, setFont] = useState(settings.fontFamily || "system");
+    [font, setFont] = useState(settings.fontFamily || "system"),\n    [accessibilityProfile, setAccessibilityProfile] = useState(settings.accessibilityProfile || "standard");
   return (
     <fieldset className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:col-span-2">
       <legend className="px-2 font-semibold">Identidade visual</legend>
@@ -31,7 +31,7 @@ export function AppearanceFields({ settings }) {
           </button>
         ))}
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field
           label="Cor de fundo"
           name="backgroundColor"
@@ -46,7 +46,7 @@ export function AppearanceFields({ settings }) {
           value={accent}
           onChange={(e) => setAccent(e.target.value)}
         />
-        <Field label="Estilo da fonte">
+        <Field label="Acessibilidade de cores">\n          <select name="accessibilityProfile" value={accessibilityProfile} onChange={(e) => setAccessibilityProfile(e.target.value)}>\n            <option value="standard">Padrão</option>\n            <option value="protanopia">Protanopia (vermelho)</option>\n            <option value="deuteranopia">Deuteranopia (verde)</option>\n            <option value="tritanopia">Tritanopia (azul/amarelo)</option>\n            <option value="achromatopsia">Acromatopsia (tons de cinza)</option>\n            <option value="high-contrast">Alto contraste</option>\n          </select>\n        </Field>\n        <Field label="Estilo da fonte">
           <select
             name="fontFamily"
             value={font}
