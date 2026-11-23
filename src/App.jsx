@@ -317,7 +317,7 @@ export default function App() {
                 {t("nav." + key)}
               </button>
             ))}
-            <a href="/#/suporte" className="flex w-full items-center rounded-xl px-3 py-3 text-sm text-slate-500 hover:bg-mist dark:text-slate-300">Central de suporte</a>
+            <a href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className="flex w-full items-center rounded-xl px-3 py-3 text-sm text-slate-500 hover:bg-mist dark:text-slate-300">Central de suporte</a>
           </nav>
           <div className="mt-auto pt-5">
             {!isFirebase &&
