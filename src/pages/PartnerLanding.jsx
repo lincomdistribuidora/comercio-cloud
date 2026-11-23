@@ -42,7 +42,7 @@ export function PartnerLanding() {
             </div>
             <div className="rounded-3xl border border-emerald-300/20 bg-[#14262e] p-6 shadow-2xl shadow-black/20 sm:p-8">
               <div className="flex items-center justify-between gap-3">
-                <div><p className="text-sm text-slate-400">Sua participação</p><h2 className="mt-1 text-xl font-semibold">50% para nossos parceiros</h2></div>
+                <div><p className="text-sm text-slate-400">Sua participação</p><h2 className="mt-1 text-xl font-semibold">Cresça com 50% da receita líquida</h2></div>
                 <div className="rounded-2xl bg-emerald-400/10 p-3 text-emerald-300"><TrendingUp size={27}/></div>
               </div>
               <div className="mt-8 grid grid-cols-2 gap-3">
