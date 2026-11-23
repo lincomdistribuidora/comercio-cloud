@@ -1,50 +1,53 @@
-# Entrada e portal de parceiros
+# Programa de parceiros, comissões e conciliação
 
-## Entrega para teste
+## Regra comercial vigente
 
-O formulário comum de lojista e parceiro solicita primeiro o e-mail. accountEntry consulta o Firebase Auth e devolve apenas existência, depois solicita senha de entrada ou criação. O e-mail existente recebe mensagem explícita e não é cadastrado novamente. As contas e UIDs existentes são preservados. Não há migração de senhas.
+As faixas antigas de 5%, 10%, 15% e 20% foram descontinuadas. A participação ordinária do parceiro é de **50% da receita líquida efetivamente recebida** dos clientes que ele indicou, de forma recorrente enquanto permanecer elegível ao programa.
 
-Esta decisão de produto revela existência de conta. A consulta pública usa limite transacional de 20 tentativas por IP em dez minutos, com hash do IP e sem e-mails no documento de controle. Não desabilita a proteção de enumeração do Firebase; não usa fetchSignInMethodsForEmail. O limite não substitui proteção de borda contra ataques distribuídos. A coleção authEntryLimits permanece inacessível ao navegador pelas regras atuais.
+A tarifa do meio de pagamento é descontada primeiro. Sobre o líquido, cada pagamento confirmado é alocado assim:
 
-O portal usa navegação própria: visão geral, clientes indicados, ganhos e bonificação, link/contato, configurações. Cores persistem por parceiro. Não concede permissões de loja. Acesso a loja continua uma escolha separada e depende das permissões existentes.
+- 50%: comissão do parceiro indicado;
+- 20%: reserva interna para bonificação anual;
+- 30%: operação Órbita.
 
-partnerReport exige autenticação e cadastro de parceiro, filtra partnerReferrals pelo UID autenticado e só devolve ID da loja, status e data da indicação. Não recebe UID de terceiros. Limite de 500 registros; excesso gera erro explícito, não totais truncados. Datas de filtro usam o dia UTC do registro. Status ativo é atual, não histórico. Não há atualização automática de status pelo Mercado Pago nesta entrega.
+Exemplo: pagamento bruto de R$ 100,00, tarifa de R$ 4,00, líquido de R$ 96,00. Parceiro: R$ 48,00; reserva: R$ 19,20; operação: R$ 28,80.
 
-Faixas existentes preservadas: 1–9 = 5%, 10–14 = 10%, 15–20 = 15%, acima de 20 = 20%. Nenhuma alteração retroativa de comissões.
+A reserva de 20% não é um terceiro recebedor do split externo. É uma destinação contábil interna dentro da parcela da Órbita. A parcela de operação corresponde aos outros 30% do líquido.
 
-## Bonificação anual: decisões do proprietário, não ativada
+## Ranking e bonificação anual
 
-- Fundo de 10% do resultado líquido anual positivo da Órbita, dividido igualmente.
-- Elegibilidade: pelo menos uma loja indicada pagante no período; validade de cinco anos a partir da criação da conta.
-- Bonificação separada da comissão por indicação.
-- Sem pagamentos fictícios, saldo inventado, cobrança ou repasse automático.
+O ranking usa o resultado líquido gerado por clientes indicados e efetivamente pagantes, não a quantidade de parceiros recrutados. A primeira metade do ranking recebe peso 2; a segunda metade recebe peso 1. A reserva anual é distribuída proporcionalmente à soma dos pesos elegíveis, com arredondamento em centavos preservando o total.
 
-Antes de ativar: definir exercício e data de pagamento; quais custos, tributos, estornos e comissões deduzir; tratamento de prejuízos; marco exato de criação da conta (Auth ou adesão como parceiro); entrada/saída durante exercício; situação de suspensão/cancelamento; elegibilidade na data de fechamento; arredondamento e sobras de centavos. Não gerar obrigação contratual antes destas definições.
+A implementação de domínio calcula o ranking e distribui uma reserva já apurada. Isso não autoriza pagamento automático. Antes de fechar ou pagar o exercício, ainda são necessários: definição formal do período e data de pagamento; custos diretos e compartilhados conciliados; tributos, créditos e estornos; regras de elegibilidade, suspensão e cancelamento; regulamento versionado e aceite; revisão jurídica e contábil; aprovação de operador autorizado.
 
-## Aceite e contabilidade ainda pendentes
+## Entrada e portal de parceiros
 
-Preparar regulamento versionado separado dos planos, com fórmula auditável, vigência, pagamentos, contestação, cancelamento e tratamento de dados. Registrar versão/hash do texto aceito, UID, data e documento acessível ao parceiro. Mudanças materiais precisam de novo aceite e não devem modificar períodos já fechados. Ainda não há coleta deste aceite nesta entrega.
+O formulário comum de lojista e parceiro solicita primeiro o e-mail. accountEntry consulta o Firebase Auth e devolve apenas existência, depois solicita senha de entrada ou criação. O e-mail existente recebe mensagem explícita e não é cadastrado novamente. As contas e UIDs existentes são preservados.
 
-Revisão jurídica/contábil deverá definir natureza e tributação de comissões e bonificações, documentos fiscais e retenções. Split não equivale a isenção tributária. Não há promessa de rendimento garantido nem distribuição executada.
+A consulta pública usa limite transacional de 20 tentativas por IP em dez minutos, com hash do IP e sem e-mails no documento de controle. Não desabilita a proteção de enumeração do Firebase; não usa fetchSignInMethodsForEmail. O limite não substitui proteção de borda contra ataques distribuídos.
 
-## Dependências financeiras
+O portal usa navegação própria: visão geral, clientes indicados, ganhos e bonificação, link/contato e configurações. Não concede permissões de loja. Acesso a loja continua uma escolha separada e depende das permissões existentes.
 
-Faltam Mercado Pago sandbox/OAuth, recebimentos, webhooks autenticados e idempotentes, estornos, razão financeira por parceiro, custos e fechamento anual auditável. Por isso o painel mostra apuração não integrada em vez de R$ 0 como se fosse um saldo verificado. Ganhos por período e repasses só podem ser habilitados após esses registros reais.
+partnerReport exige autenticação e cadastro de parceiro, filtra partnerReferrals pelo UID autenticado e só devolve ID da loja, status e data da indicação. Não recebe UID de terceiros. Limite de 500 registros; excesso gera erro explícito, não totais truncados. O status ativo ainda não é sincronizado por confirmação de cobrança nesta entrega.
 
-## Implantação e roteiro
+## Mercado Pago e pagamentos
 
-Implantar accountEntry, partnerReport e partnerEnrollment em southamerica-east1 antes de iniciar o novo front-end. Não há mudança de regras do Firestore.
+A fundação de cálculo líquido e reversão está implementada e testada. A integração real ainda depende de credenciais de aplicação, OAuth/conta recebedora do parceiro, aprovação do produto marketplace/split pelo Mercado Pago e confirmação do fluxo suportado para cada método de pagamento.
 
-Testar e-mail existente, novo, senha incorreta, recuperação, alteração de e-mail e cadastro concorrente. Testar parceiro sem loja, lojista, filtros sem resultados/data invertida, cores após novo login e dois parceiros distintos (não podem ver indicações uns dos outros). Confirmar que o usuário comum não acessa configurações de plataforma.
+Não considerar uma chave Pix isolada como prova de que o parceiro pode receber split. A conexão autorizada da conta recebedora e a validação do provedor são condições separadas. Não armazenar dados completos de cartão; usar tokenização ou checkout hospedado pelo gateway.
 
-## Custos por empresa antes da bonificação
+Ainda precisam ser integrados e testados contra sandbox: checkout de cartão, Pix e boleto; recorrência; webhooks autenticados e idempotentes; confirmação, falha e cancelamento; estornos parciais e totais; repasse e conciliação com extrato do provedor. Nenhuma transferência real deve ser simulada ou marcada como concluída sem confirmação do gateway.
 
-Decisão adicional: descontar os custos gerados pelas empresas antes de formar o fundo. O código atual de usage.js registra consumo operacional PARCIAL por tenant e mês, não valores da fatura. Não converter durationMs em custo de CPU nem responseBytes em tráfego faturado sem medição adequada.
+## Consumo por estabelecimento
 
-Implementação pendente: exportação detalhada do Cloud Billing para BigQuery e conciliação mensal por serviço/SKU, créditos e ajustes. Em um Firestore compartilhado, o tenant da aplicação não é automaticamente uma dimensão de faturamento; custo por empresa exige instrumentação interna e uma política explícita de alocação. Exibir separadamente custo direto atribuível, custo compartilhado rateado, valor não atribuído e cobertura da medição.
+usage.js registra contadores operacionais parciais por tenant e mês. Os preços por métrica podem ser configurados por operador, e o painel calcula uma estimativa com base nessa tabela. A tarifa de emissão de boleto é discriminada e só é incluída quando o método selecionado é boleto.
 
-Antes do fechamento anual, reconciliar a soma dos custos atribuídos e compartilhados com a despesa consolidada. Não subtrair a mesma fatura uma vez por loja e novamente no total da plataforma. Custos de lojas Free, infraestrutura ociosa, parceiros, autenticação, observabilidade e demais despesas da plataforma também precisam entrar. Custos não conciliados bloqueiam a aprovação para pagamento; ausência de medição não significa custo zero.
+Essa medição não é a fatura completa do Google Cloud. Não converter durationMs em custo de CPU nem responseBytes em tráfego faturado sem conciliação. A emissão de cobrança por consumo deve permanecer bloqueada enquanto houver métricas sem preço, cobertura incompleta ou custos não conciliados.
 
-Base proposta: recebimentos confirmados menos estornos, taxas, tributos aplicáveis, comissões ordinárias e despesas operacionais conciliadas. Fundo = 10% do resultado positivo ANTES da própria bonificação; resultado não positivo não gera fundo. Política de custos, créditos promocionais e critérios de rateio exigem definição e versão antes da ativação. Somente operadores da plataforma podem aprovar o fechamento. Parceiros veem sua participação, não os custos detalhados de outras empresas.
+Falta exportação detalhada do Cloud Billing para BigQuery e conciliação mensal por serviço/SKU, créditos e ajustes. Em Firestore compartilhado, tenant não é automaticamente dimensão da fatura. Exibir separadamente custo direto atribuível, custo compartilhado rateado, valor não atribuído e cobertura da medição. A soma dos custos atribuídos e compartilhados deve reconciliar com a despesa consolidada, sem dupla contagem.
 
-Referência técnica: https://cloud.google.com/billing/docs/how-to/export-data-bigquery
+## Segurança e implantação
+
+Dados financeiros privados devem ser acessados somente pelas Cloud Functions, após validação da identidade e do escopo. Credenciais do gateway ficam no Secret Manager e nunca no frontend, no repositório ou em mensagens. Tokens OAuth individuais devem ser protegidos separadamente do segredo global da aplicação.
+
+A integração de pagamentos deve ser testada primeiro em sandbox e com contas de teste. A ativação de cobranças ou repasses reais depende de aprovação do provedor, credenciais configuradas, regras comerciais versionadas e validação jurídica/contábil.
