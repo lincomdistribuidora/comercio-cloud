@@ -1097,6 +1097,13 @@ async function handleCommand(req, meter) {
       const allowNegativeStock = enabledModules.includes("stock") && (p.allowNegativeStock === undefined
         ? settings.allowNegativeStock === true
         : p.allowNegativeStock);
+      const clearBackground = p.clearBackground === true || p.clearBackground === "on";
+      const backgroundColor = clearBackground ? "" : text(p.backgroundColor ?? settings.backgroundColor ?? "", 7, false);
+      const accentColor = clearBackground ? "" : text(p.accentColor ?? settings.accentColor ?? "", 7, false);
+      if ((backgroundColor && !/^#[0-9a-f]{6}$/i.test(backgroundColor)) ||
+          (accentColor && !/^#[0-9a-f]{6}$/i.test(accentColor)))
+        fail("Informe cores válidas no formato hexadecimal.");
+      const fontFamily = one(p.fontFamily || settings.fontFamily || "system", ["system", "classic", "friendly", "clean"]);
       if (currency !== settings.currency) {
         const q = await meteredGet(tx, tenant.collection("entries").limit(1));
         const products = await meteredGet(
@@ -1136,6 +1143,9 @@ async function handleCommand(req, meter) {
           sectors,
           enabledModules,
           currency,
+          backgroundColor,
+          accentColor,
+          fontFamily,
           location: text(p.location || "", 300, false),
           website: text(p.website || "", 300, false),
           salePolicy: one(p.salePolicy, ["automatic", "approval"]),
