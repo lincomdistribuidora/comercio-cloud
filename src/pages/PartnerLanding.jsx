@@ -8,24 +8,37 @@ const money = value => Number(value || 0).toLocaleString("pt-BR", {
 export function PartnerLanding() {
   const [monthlyPrice, setMonthlyPrice] = useState(100);
   const [customers, setCustomers] = useState(5);
+  const [partners, setPartners] = useState(10);
   const calculation = useMemo(() => {
     const safePrice = Math.min(1000000, Math.max(0, Number(monthlyPrice) || 0));
     const safeCustomers = Math.min(10000, Math.max(0, Math.floor(Number(customers) || 0)));
+    const safePartners = Math.min(1000, Math.max(1, Math.floor(Number(partners) || 1)));
     const gross = safePrice * safeCustomers;
     // Premissa exclusivamente ilustrativa; a tarifa real será obtida do provedor no pagamento.
     const estimatedFee = gross * .04;
     const net = Math.max(0, gross - estimatedFee);
+    // Simula que todos os parceiros considerados tenham o mesmo resultado financeiro.
+    const annualBonusPool = net * safePartners * 12 * .2;
+    const firstHalfSize = Math.ceil(safePartners / 2);
+    const secondHalfSize = Math.floor(safePartners / 2);
+    const totalRankingWeight = firstHalfSize * 2 + secondHalfSize;
+    const bestRankBonus = totalRankingWeight ? annualBonusPool * 2 / totalRankingWeight : 0;
+    const lastRankBonus = totalRankingWeight ? annualBonusPool / totalRankingWeight : 0;
     return {
       monthlyPrice: safePrice,
       customers: safeCustomers,
+      partners: safePartners,
       gross,
       estimatedFee,
       net,
       partner: net * .5,
       reserve: net * .2,
       operation: net * .3,
+      annualBonusPool,
+      bestRankBonus,
+      lastRankBonus,
     };
-  }, [monthlyPrice, customers]);
+  }, [monthlyPrice, customers, partners]);
 
   return (
     <div className="min-h-screen bg-[#0c171d] text-slate-100">
@@ -87,7 +100,7 @@ export function PartnerLanding() {
               <h3 className="mt-2 text-2xl font-semibold sm:text-3xl">Quanto você pode receber indicando empresas?</h3>
               <p className="mt-3 text-sm leading-relaxed text-slate-400">Faça uma simulação com a mensalidade média dos negócios que você indicar e a quantidade de clientes que imagina conquistar.</p>
             </div>
-            <div className="mt-7 grid gap-5 sm:grid-cols-2">
+            <div className="mt-7 grid gap-5 sm:grid-cols-3">
               <label className="text-sm font-medium text-slate-200">Mensalidade média por cliente
                 <div className="mt-2 flex items-center rounded-xl border border-white/15 bg-[#0d1b21] px-4 focus-within:border-emerald-400">
                   <span className="text-slate-400">R$</span>
@@ -97,18 +110,38 @@ export function PartnerLanding() {
               <label className="text-sm font-medium text-slate-200">Clientes ativos que você indicar
                 <input aria-label="Quantidade de clientes indicados" className="mt-2 w-full rounded-xl border border-white/15 bg-[#0d1b21] px-4 py-3 text-lg font-semibold text-white outline-none focus:border-emerald-400" type="number" min="0" max="10000" step="1" value={customers} onChange={e=>setCustomers(e.target.value)}/>
               </label>
+              <label className="text-sm font-medium text-slate-200">Parceiros no exemplo
+                <input aria-label="Quantidade de parceiros considerados na simulação" className="mt-2 w-full rounded-xl border border-white/15 bg-[#0d1b21] px-4 py-3 text-lg font-semibold text-white outline-none focus:border-emerald-400" type="number" min="1" max="1000" step="1" value={partners} onChange={e=>setPartners(e.target.value)}/>
+              </label>
             </div>
             <div className="mt-7 rounded-2xl border border-emerald-300/20 bg-emerald-400/10 p-5 sm:p-6">
               <p className="text-sm text-emerald-100">Sua estimativa de participação por mês</p>
               <p className="mt-2 text-4xl font-bold tracking-tight text-emerald-300 sm:text-5xl">{money(calculation.partner)}</p>
               <p className="mt-2 text-sm text-slate-300">Com {calculation.customers} {calculation.customers === 1 ? "cliente ativo indicado" : "clientes ativos indicados"}, pagando {money(calculation.monthlyPrice)} por mês.</p>
             </div>
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl bg-[#0d1b21] p-4"><p className="text-xs text-slate-400">Total das mensalidades</p><p className="mt-2 text-xl font-semibold">{money(calculation.gross)}</p></div>
-              <div className="rounded-xl bg-[#0d1b21] p-4"><p className="text-xs text-slate-400">Valor após custos estimados</p><p className="mt-2 text-xl font-semibold">{money(calculation.net)}</p></div>
-              <div className="rounded-xl bg-[#0d1b21] p-4"><p className="text-xs text-slate-400">Sua participação · 50%</p><p className="mt-2 text-xl font-semibold text-emerald-300">{money(calculation.partner)}</p></div>
+            <div className="mt-5 rounded-2xl border border-white/10 bg-[#0d1b21] p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-slate-200">Bonificação anual estimada</p>
+                  <p className="mt-1 text-sm text-slate-400">Quanto poderia receber em 1º de dezembro, após 12 meses</p>
+                </div>
+                <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-slate-400">{calculation.partners} parceiros no ranking</span>
+              </div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-4">
+                  <p className="text-sm text-emerald-200">Se ficar entre os melhores · peso 2</p>
+                  <p className="mt-2 text-2xl font-bold text-emerald-300">{money(calculation.bestRankBonus)}</p>
+                  <p className="mt-1 text-xs text-slate-400">Maior participação na reserva</p>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-[#14232a] p-4">
+                  <p className="text-sm text-slate-300">Se ficar entre os últimos · peso 1</p>
+                  <p className="mt-2 text-2xl font-bold text-white">{money(calculation.lastRankBonus)}</p>
+                  <p className="mt-1 text-xs text-slate-400">Menor participação na reserva</p>
+                </div>
+              </div>
+              <p className="mt-4 text-xs leading-relaxed text-slate-500">Estimativa ilustrativa considerando que todos os {calculation.partners} parceiros tenham a mesma quantidade de clientes e a mesma mensalidade. A reserva anual simulada é formada por 20% da receita líquida total desses parceiros e distribuída por pesos: 2 para a metade superior do ranking e 1 para a metade inferior. A bonificação não inclui sua participação mensal de 50%, que é calculada separadamente, e não representa valor garantido.</p>
             </div>
-            <p className="mt-5 text-xs leading-relaxed text-slate-500">Simulação ilustrativa, não é promessa de ganhos. Para estimar o valor líquido, usamos apenas como referência um custo de pagamento de 4% sobre as mensalidades. O custo real varia conforme a forma de pagamento e as condições do provedor; ele será considerado automaticamente no cálculo real. A participação é calculada sobre pagamentos confirmados dos clientes indicados e depende das regras de elegibilidade do programa.</p>
+            <p className="mt-4 text-xs leading-relaxed text-slate-500">A simulação considera, apenas como referência, um custo de pagamento de 4%. O custo real varia conforme a forma de pagamento e as condições do provedor. No programa, a apuração depende de pagamentos confirmados, estornos, elegibilidade e fechamento financeiro anual.</p>
           </div>
         </section>
 
