@@ -1,5 +1,6 @@
-import { createHash, randomBytes, createCipheriv } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { defineSecret } from "firebase-functions/params";
+import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayout.js";
 export { commercialPlans } from "./planCatalog.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { subscriptionBillingStatus } from "./domain/subscriptionBillingStatus.js";
@@ -251,28 +252,21 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
   if (req.data?.action === "payout") {
     const payout = req.data.payout || {};
     const pixKeyType = one(payout.pixKeyType, ["cpf", "cnpj", "email", "phone", "random"]);
-    const pixKey = typeof payout.pixKey === "string" ? payout.pixKey.trim() : "";
-    const digits = pixKey.replace(/\D/g, "");
-    const valid = pixKeyType === "cpf" ? /^\d{11}$/.test(digits) && pixKey === digits
-      : pixKeyType === "cnpj" ? /^\d{14}$/.test(digits) && pixKey === digits
-      : pixKeyType === "email" ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pixKey)
-      : pixKeyType === "phone" ? /^\+?[0-9]{10,15}$/.test(pixKey)
-      : /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pixKey);
-    if (!valid || pixKey.length > 100) fail("Informe uma chave Pix válida para o tipo selecionado.");
+    let pixKey;
+    try { pixKey = normalizePixKey(pixKeyType, payout.pixKey); }
+    catch (error) { fail(error.message); }
     const keyHex = partnerDataEncryptionKey.value();
-    if (!/^[0-9a-f]{64}$/i.test(keyHex || "")) fail("A proteção dos dados de recebimento ainda não foi configurada pela administração.", "failed-precondition");
-    const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", Buffer.from(keyHex, "hex"), iv);
-    const encrypted = Buffer.concat([cipher.update(pixKey, "utf8"), cipher.final()]);
-    const masked = pixKeyType === "email" ? pixKey.replace(/^(.).+(@.*)$/, "$1•••$2")
-      : pixKey.length > 6 ? pixKey.slice(0, 3) + "••••" + pixKey.slice(-3) : "••••";
+    let encrypted;
+    try { encrypted = encryptPixKey(pixKey, keyHex); }
+    catch (error) { fail("A proteção dos dados de recebimento ainda não foi configurada pela administração.", "failed-precondition"); }
+    const masked = maskPixKey(pixKeyType, pixKey);
     await ref.set({
       payout: {
         pixKeyType,
-        pixKeyEncrypted: encrypted.toString("base64"),
-        pixKeyIv: iv.toString("base64"),
-        pixKeyTag: cipher.getAuthTag().toString("base64"),
-        pixKeyFingerprint: createHash("sha256").update(pixKey.toLowerCase()).digest("hex"),
+        pixKeyEncrypted: encrypted.ciphertext,
+        pixKeyIv: encrypted.iv,
+        pixKeyTag: encrypted.tag,
+        pixKeyFingerprint: encrypted.fingerprint,
         pixKeyMasked: masked,
         verificationStatus: "pending",
         updatedAt: FieldValue.serverTimestamp(),
