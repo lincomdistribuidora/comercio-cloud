@@ -12,6 +12,7 @@ function fail(message, code = "invalid-argument") {
   throw new HttpsError(code, message);
 }
 function clean(value, max, required = false) {
+  if (value == null && !required) return "";
   if (typeof value !== "string" || value.length > max || (required && !value.trim())) {
     fail("Revise os campos do formulário e tente novamente.");
   }
