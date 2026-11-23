@@ -51,3 +51,15 @@ Falta exportação detalhada do Cloud Billing para BigQuery e conciliação mens
 Dados financeiros privados devem ser acessados somente pelas Cloud Functions, após validação da identidade e do escopo. Credenciais do gateway ficam no Secret Manager e nunca no frontend, no repositório ou em mensagens. Tokens OAuth individuais devem ser protegidos separadamente do segredo global da aplicação.
 
 A integração de pagamentos deve ser testada primeiro em sandbox e com contas de teste. A ativação de cobranças ou repasses reais depende de aprovação do provedor, credenciais configuradas, regras comerciais versionadas e validação jurídica/contábil.
+
+## Chave Pix e proteção de dados do parceiro
+
+O portal permite cadastrar a chave Pix de titularidade do parceiro. O backend valida o tipo, mascara o valor exibido e cifra a chave com AES-256-GCM antes de persistir os dados privados. O navegador nunca recebe o valor original após o salvamento.
+
+A Cloud Function partnerEnrollment depende do segredo `PARTNER_DATA_ENCRYPTION_KEY`, uma chave hexadecimal de 64 caracteres (32 bytes). Configure-a pelo Firebase Secret Manager antes de implantar a função. Para emuladores, use `functions/.secret.local`, arquivo ignorado pelo Git. Não reutilize essa chave em outro ambiente e mantenha backup seguro; perder a chave impede descriptografar os dados existentes.
+
+O cadastro da chave Pix não confirma titularidade nem substitui OAuth. A conta Mercado Pago do parceiro continua precisando ser conectada e aprovada antes de qualquer split ou repasse.
+
+## Chamados de suporte
+
+A central de suporte permite abrir chamados de problema/ajuste de funcionalidade existente ou solicitação de novo módulo, acompanhar respostas e anexar arquivos permitidos de até 20 MB. O usuário consulta somente seus chamados; operadores autorizados podem consultar a fila, responder e alterar status. Anexos ficam em caminhos privados por UID, e a administração recebe links assinados temporários pela Cloud Function.
