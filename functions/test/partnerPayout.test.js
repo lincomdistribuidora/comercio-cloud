@@ -4,7 +4,7 @@ import { createDecipheriv } from "node:crypto";
 import { normalizePixKey, maskPixKey, encryptPixKey } from "../src/domain/partnerPayout.js";
 
 test("valida chaves Pix por tipo e rejeita documentos inválidos", () => {
-  assert.equal(normalizePixKey("cpf", "52998224725"), "52998224725");
+  assert.equal(normalizePixKey("cpf", "529.982.247-25"), "52998224725");
   assert.equal(normalizePixKey("cnpj", "11222333000181"), "11222333000181");
   assert.equal(normalizePixKey("email", " financeiro@example.com "), "financeiro@example.com");
   assert.equal(normalizePixKey("phone", "+5527999999999"), "+5527999999999");
