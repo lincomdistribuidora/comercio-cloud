@@ -124,7 +124,9 @@ export function PublicSite() {
             </div>
           </section>
 
-          <PublicIndustryDiscovery />          <section className="border-y border-white/10 bg-gradient-to-r from-[#10263a] via-[#102033] to-[#17233a]">
+          <PublicIndustryDiscovery />
+
+          <section className="border-y border-white/10 bg-gradient-to-r from-[#10263a] via-[#102033] to-[#17233a]">
             <div className="mx-auto grid max-w-7xl gap-8 px-5 py-14 sm:px-8 md:grid-cols-[1fr_auto] md:items-center">
               <div><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Aplicação no dia a dia</p><h2 className="mt-3 text-2xl font-bold">Tecnologia construída a partir de necessidades reais de comércio.</h2><p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-300">A Lincom Distribuidora é uma das operações que utiliza a Órbita. Uma referência prática de como a plataforma pode apoiar a rotina de uma empresa comercial.</p></div>
               <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/10 p-4"><ShieldCheck className="text-cyan-200" size={28}/><span className="text-sm font-semibold">Experiência aplicada em negócio real</span></div>
