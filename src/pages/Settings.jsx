@@ -61,13 +61,13 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             name="accountSlug"
             label={t("upgrade.accountSlug")}
             defaultValue={d.subscription?.storeAccess?.accountSlug}
-            pattern="[a-z0-9-]+"
+            pattern="(?:[a-z0-9]|-)+"
           />
           <Field
             name="storeSlug"
             label={t("upgrade.storeSlug")}
             defaultValue={d.subscription?.storeAccess?.storeSlug}
-            pattern="[a-z0-9-]+"
+            pattern="(?:[a-z0-9]|-)+"
           />
           <p className="text-sm sm:col-span-2">
             {t("upgrade.employeeLink")}:{" "}
