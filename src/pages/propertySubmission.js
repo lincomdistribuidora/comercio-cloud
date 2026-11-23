@@ -6,6 +6,13 @@ export function getPropertySubmissionIssue(values = {}) {
     };
   }
 
+  if (values.condominiumStatus === "known" && !(Number(values.condominium) > 0)) {
+    return {
+      step: 1,
+      message: "Informe o valor mensal do condomínio ou marque que precisa confirmar esse valor.",
+    };
+  }
+
   if (values.condominiumStatus === "pending" && !String(values.condominiumNotes || "").trim()) {
     return {
       step: 1,
