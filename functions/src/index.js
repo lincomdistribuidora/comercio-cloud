@@ -1103,7 +1103,7 @@ async function handleCommand(req, meter) {
       if ((backgroundColor && !/^#[0-9a-f]{6}$/i.test(backgroundColor)) ||
           (accentColor && !/^#[0-9a-f]{6}$/i.test(accentColor)))
         fail("Informe cores válidas no formato hexadecimal.");
-      const fontFamily = one(p.fontFamily || settings.fontFamily || "system", ["system", "classic", "friendly", "clean"]);
+      const fontFamily = one(p.fontFamily || settings.fontFamily || "system", ["system", "classic", "friendly", "clean"]);\n      const accessibilityProfile = one(p.accessibilityProfile || settings.accessibilityProfile || "standard", ["standard", "protanopia", "deuteranopia", "tritanopia", "achromatopsia", "high-contrast"]);
       // O formulário omite salePolicy quando o módulo de vendas está desativado.
       const salePolicy = one(p.salePolicy || settings.salePolicy || "automatic", ["automatic", "approval"]);
       if (currency !== settings.currency) {
@@ -1147,7 +1147,7 @@ async function handleCommand(req, meter) {
           currency,
           backgroundColor,
           accentColor,
-          fontFamily,
+          fontFamily,\n          accessibilityProfile,
           location: text(p.location || "", 300, false),
           website: text(p.website || "", 300, false),
           salePolicy,
