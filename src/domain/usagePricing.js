@@ -37,7 +37,7 @@ export function calculateUsageCharge({ totals = {}, rates = {}, invoiceFeeCents 
     usageCents += amountCents;
     lines.push({ field, quantity, rateCentsPerUnit: rate, divisor: units, amountCents });
   }
-  const appliedInvoiceFeeCents = paymentMethod === "boleto" ? invoiceFeeCents : 0;
+  const appliedInvoiceFeeCents = paymentMethod === "boleto" && usageCents > 0 ? invoiceFeeCents : 0;
   return {
     currency: "BRL",
     usageCents,
