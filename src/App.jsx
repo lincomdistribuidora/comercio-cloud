@@ -71,7 +71,13 @@ import { Button, Field, Card } from "./components/ui";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
   const w = useWorkspace();
-  const { theme, toggleTheme } = useTheme();\n  useEffect(() => {\n    const profile = w.data?.settings?.accessibilityProfile || "standard";\n    if (profile === "standard") delete document.documentElement.dataset.colorVision;\n    else document.documentElement.dataset.colorVision = profile;\n    return () => { delete document.documentElement.dataset.colorVision; };\n  }, [w.data?.settings?.accessibilityProfile]);
+  const { theme, toggleTheme } = useTheme();
+  useEffect(() => {
+    const profile = w.data?.settings?.accessibilityProfile || "standard";
+    if (profile === "standard") delete document.documentElement.dataset.colorVision;
+    else document.documentElement.dataset.colorVision = profile;
+    return () => { delete document.documentElement.dataset.colorVision; };
+  }, [w.data?.settings?.accessibilityProfile]);
   const { t } = useTranslation();
   const backRegistry = useBackRegistry();
   const [pageHistory, setPageHistory] = useState([]);
