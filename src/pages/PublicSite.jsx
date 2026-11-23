@@ -46,7 +46,6 @@ export function PublicSite() {
     { icon: ClipboardList, title: "Cardápios e presença digital", description: "Organize cardápios e informações públicas para aproximar sua empresa dos clientes." },
     { icon: BarChart3, title: "Indicadores e relatórios", description: "Tenha uma visão mais clara da operação para acompanhar resultados e tomar decisões." },
   ];
-  const segments = ["Distribuidoras", "Tabacarias", "Restaurantes", "Padarias", "Lanchonetes", "Mercados", "Lojas e outros comércios"];
 
   return (
     <div className="min-h-screen overflow-hidden bg-[#081321] text-slate-100">
