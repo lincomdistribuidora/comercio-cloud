@@ -6,6 +6,13 @@ export function getPropertySubmissionIssue(values = {}) {
     };
   }
 
+  if (values.condominiumStatus === "pending" && !String(values.condominiumNotes || "").trim()) {
+    return {
+      step: 1,
+      message: "Registre uma observação explicando o que precisa ser confirmado sobre o condomínio, ou salve como rascunho para completar depois.",
+    };
+  }
+
   if (values.published === "on" && !["authorized", "published"].includes(values.acquisitionStage)) {
     return {
       step: 1,
