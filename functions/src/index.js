@@ -4,6 +4,7 @@ import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayo
 export { commercialPlans } from "./planCatalog.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { subscriptionBillingStatus } from "./domain/subscriptionBillingStatus.js";
+import { billingLifecycleStatus } from "./domain/billingLifecycle.js";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -47,7 +48,7 @@ setGlobalOptions({
 const db = getFirestore();
 const partnerDataEncryptionKey = defineSecret("PARTNER_DATA_ENCRYPTION_KEY");
 const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company"]);
-const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management"]);
+const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management", "quality"]);
 const INDUSTRY_MODULES = {
   distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
   restaurant: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
@@ -62,7 +63,7 @@ const OPTIONAL_INDUSTRY_MODULES = {
   real_estate_agent: ["stock"],
 };
 function modulesForSectors(sectors) {
-  return [...new Set(sectors.flatMap((sector) => INDUSTRY_MODULES[sector] || []))];
+  return [...new Set([...sectors.flatMap((sector) => INDUSTRY_MODULES[sector] || []), "quality"])];
 }
 function compatibleModulesForSectors(sectors) {
   return [...new Set([
@@ -582,6 +583,11 @@ async function handleCommand(req, meter) {
       member = ms.data();
     if (!settings || settings.archived || !member || member.active !== true)
       fail("Sem acesso ao estabelecimento.", "permission-denied");
+    const billingState = settings.billing || settings.subscription || {};
+    const lifecycleState = billingLifecycleStatus(billingState, Date.now());
+    const accessEnd = billingState.accessUntil?.toDate ? billingState.accessUntil.toDate() : billingState.accessUntil ? new Date(billingState.accessUntil) : null;
+    if (lifecycleState.status === "canceled" || (lifecycleState.status === "canceled_by_customer" && (!accessEnd || Date.now() > accessEnd.getTime())))
+      fail("A assinatura está sem acesso. Consulte a situação financeira ou fale com a administração.", "permission-denied");
     if (settings.legacyMigration?.status === "running")
       fail("Migração em andamento. Retome o mesmo JSON em Backup e restauração antes de alterar dados.", "failed-precondition");
     meter.authorized = true;
@@ -1245,3 +1251,5 @@ export const usagePricingConfig = onCall((req) => readUsagePricingConfig(db, req
 export { supportTickets } from "./support.js";
 export { industrySuggestions } from "./industrySuggestions.js";
 export { paymentAdministration } from "./paymentAdministration.js";
+export { billingAdministration, billingCycle } from "./billingAdministration.js";
+export { qualityManagement } from "./qualityManagement.js";
