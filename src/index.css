@@ -27,6 +27,20 @@
   button {
     @apply transition disabled:opacity-40 disabled:cursor-not-allowed;
   }
+  /* Menus nativos podem ignorar as cores do tema; declare explicitamente as opções. */
+  select {
+    color: rgb(var(--ink));
+    background-color: rgb(var(--surface));
+    color-scheme: inherit;
+  }
+  select option, select optgroup { color: #17212b; background-color: #ffffff; }
+  select option:checked { color: #ffffff; background-color: #1d4ed8; }
+  :root.dark select option, :root.dark select optgroup { color: #f8fafc; background-color: #17212b; }
+  :root.dark select option:checked { color: #ffffff; background-color: #1e40af; }
+  select:focus-visible, input:focus-visible, textarea:focus-visible, button:focus-visible {
+    outline: 3px solid #0ea5e9;
+    outline-offset: 2px;
+  }
 }
 
 /* Cor da empresa mantém textos secundários legíveis sobre a superfície derivada. */
@@ -46,3 +60,25 @@
 [data-company-dark] .text-emerald-700 {
   color: #6ee7b7;
 }
+
+
+/* Paletas semânticas com distinção maior entre estados para diferentes visões de cores. */
+:root[data-color-vision="protanopia"] { --brand: 0 90 156 !important; --a11y-success: #007a5e; --a11y-warning: #a65e00; --a11y-danger: #8f3b32; --a11y-info: #005a9c; }
+:root[data-color-vision="deuteranopia"] { --brand: 0 82 145 !important; --a11y-success: #006b8f; --a11y-warning: #a65e00; --a11y-danger: #a23b2a; --a11y-info: #005a9c; }
+:root[data-color-vision="tritanopia"] { --brand: 126 50 120 !important; --a11y-success: #00745b; --a11y-warning: #a84f00; --a11y-danger: #b02d55; --a11y-info: #6b3fa0; }
+:root[data-color-vision="achromatopsia"] { --brand: 40 40 40 !important; --a11y-success: #333333; --a11y-warning: #555555; --a11y-danger: #111111; --a11y-info: #444444; }
+:root[data-color-vision="high-contrast"] { --brand: 0 70 130 !important; --a11y-success: #005c46; --a11y-warning: #7a4100; --a11y-danger: #a00000; --a11y-info: #004a80; }
+:root.dark[data-color-vision="protanopia"] { --brand: 96 190 255 !important; }
+:root.dark[data-color-vision="deuteranopia"] { --brand: 105 190 245 !important; }
+:root.dark[data-color-vision="tritanopia"] { --brand: 225 150 225 !important; }
+:root.dark[data-color-vision="achromatopsia"] { --brand: 235 235 235 !important; }
+:root.dark[data-color-vision="high-contrast"] { --brand: 120 195 255 !important; }
+:root[data-color-vision] .text-emerald-700, :root[data-color-vision] .text-green-700 { color: var(--a11y-success) !important; }
+:root[data-color-vision] .text-amber-700, :root[data-color-vision] .text-yellow-700 { color: var(--a11y-warning) !important; }
+:root[data-color-vision] .text-red-700, :root[data-color-vision] .text-rose-700 { color: var(--a11y-danger) !important; }
+:root[data-color-vision] .text-blue-700, :root[data-color-vision] .text-sky-700 { color: var(--a11y-info) !important; }
+:root.dark[data-color-vision] .text-emerald-300, :root.dark[data-color-vision] .text-green-300 { color: #75dfbd !important; }
+:root.dark[data-color-vision] .text-amber-300, :root.dark[data-color-vision] .text-yellow-300 { color: #ffd27a !important; }
+:root.dark[data-color-vision] .text-red-300, :root.dark[data-color-vision] .text-rose-300 { color: #ffaaa5 !important; }
+:root.dark[data-color-vision] .text-blue-300, :root.dark[data-color-vision] .text-sky-300 { color: #9bcfff !important; }
+:root[data-color-vision="high-contrast"] button, :root[data-color-vision="high-contrast"] input, :root[data-color-vision="high-contrast"] select, :root[data-color-vision="high-contrast"] textarea { border-width: 2px; }
