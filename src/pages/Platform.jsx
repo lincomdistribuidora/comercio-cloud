@@ -30,6 +30,9 @@ export function Platform({ user, run, busy }) {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
+  const [suggestions, setSuggestions] = useState([]);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [suggestionsError, setSuggestionsError] = useState("");
 
   async function reload() {
     setLoading(true);
@@ -44,8 +47,18 @@ export function Platform({ user, run, busy }) {
     }
   }
 
+  async function reloadSuggestions() {
+    setSuggestionsLoading(true);
+    try {
+      const result = await repository.industrySuggestions("list");
+      setSuggestions(Array.isArray(result) ? result : []);
+      setSuggestionsError("");
+    } catch (e) { setSuggestionsError(e.message); }
+    finally { setSuggestionsLoading(false); }
+  }
+
   useEffect(() => {
-    if (user.platformAdmin) reload();
+    if (user.platformAdmin) { reload(); reloadSuggestions(); }
   }, [user.uid]);
 
   const counts = useMemo(() => rows.reduce((acc, row) => {
@@ -106,6 +119,29 @@ export function Platform({ user, run, busy }) {
           })}
         </Table>
         <p className="mt-4 text-xs leading-relaxed text-slate-500">Regra de referência: até 30 dias de atraso = ativo; de 31 a 60 = pendente; acima de 60 = cancelado. A situação só pode ser calculada quando houver uma data de vencimento registrada. A baixa automática e a confirmação de pagamentos dependem da integração com o meio de cobrança.</p>
+      </Card>
+
+      <Card title="Sugestões de segmentos e funcionalidades">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-slate-500 dark:text-slate-300">Respostas enviadas pelo formulário público da página inicial. Somente operadores da plataforma podem consultar estes dados.</p>
+          <Button secondary disabled={suggestionsLoading} onClick={reloadSuggestions}>{suggestionsLoading ? "Atualizando…" : "Atualizar sugestões"}</Button>
+        </div>
+        {suggestionsError && <p role="alert" className="mt-3 text-sm text-red-600">{suggestionsError}</p>}
+        {!suggestionsLoading && !suggestions.length && !suggestionsError && <p className="mt-4 rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-500 dark:border-slate-700">Ainda não há sugestões recebidas.</p>}
+        <div className="mt-4 space-y-4">
+          {suggestions.map(item => <article key={item.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><h3 className="font-semibold">{item.segment === "other" ? item.otherSegment : item.segment}</h3><p className="mt-1 text-xs text-slate-500">{item.category === "services" ? "Serviços" : item.category === "products" ? "Venda de produtos" : item.category === "both" ? "Serviços e produtos" : "Outro"} · {item.createdAt ? new Date(item.createdAt).toLocaleString("pt-BR") : "Data não disponível"}</p></div>
+              <select aria-label="Situação da sugestão" className="rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm dark:border-slate-700" value={item.status || "new"} onChange={async e => { try { await repository.industrySuggestions("update", { id: item.id, status: e.target.value }); await reloadSuggestions(); } catch (error) { setSuggestionsError(error.message); } }}>
+                <option value="new">Nova</option><option value="reviewing">Em análise</option><option value="planned">Planejada</option><option value="not_planned">Não planejada</option>
+              </select>
+            </div>
+            <p className="mt-3 whitespace-pre-wrap text-sm">{item.desiredFeatures}</p>
+            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
+              {item.businessName && <span>Empresa: {item.businessName}</span>}{item.contactName && <span>Contato: {item.contactName}</span>}{item.email && <span>E-mail: {item.email}</span>}{item.city && <span>Local: {item.city}</span>}
+            </div>
+          </article>)}
+        </div>
       </Card>
 
       <Card title={t("subscriptions.title")}>

@@ -19,10 +19,36 @@
   body {
     @apply bg-mist text-ink antialiased;
   }
-  input,
+  input:not([type="checkbox"]):not([type="radio"]),
   select,
   textarea {
     @apply w-full rounded-xl border border-slate-200 bg-surface px-3 py-2.5 text-sm text-ink outline-none focus:ring-2 focus:ring-emerald-400 dark:border-slate-700;
+  }
+  /* Controles binários não devem herdar largura, padding e borda dos campos de texto. */
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.125rem;
+    height: 1.125rem;
+    min-width: 1.125rem;
+    min-height: 1.125rem;
+    max-width: 1.125rem;
+    margin: 0;
+    padding: 0;
+    flex: 0 0 1.125rem;
+    accent-color: rgb(var(--brand));
+    cursor: pointer;
+    vertical-align: middle;
+  }
+  input[type="checkbox"] {
+    border-radius: 0.35rem;
+  }
+  input[type="radio"] {
+    border-radius: 9999px;
+  }
+  input[type="checkbox"]:disabled,
+  input[type="radio"]:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
   }
   button {
     @apply transition disabled:opacity-40 disabled:cursor-not-allowed;
@@ -60,7 +86,6 @@
 [data-company-dark] .text-emerald-700 {
   color: #6ee7b7;
 }
-
 
 /* Paletas semânticas com distinção maior entre estados para diferentes visões de cores. */
 :root[data-color-vision="protanopia"] { --brand: 0 90 156 !important; --a11y-success: #007a5e; --a11y-warning: #a65e00; --a11y-danger: #8f3b32; --a11y-info: #005a9c; }

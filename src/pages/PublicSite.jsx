@@ -10,6 +10,7 @@ import { Signup } from "./Signup";
 import { isFirebase } from "../infrastructure/firebase";
 import { InstallAppButton } from "../components/InstallAppButton";
 import { AppVersion } from "../components/AppVersion";
+import { PublicIndustryDiscovery } from "../components/PublicIndustryDiscovery";
 
 /** Rotas públicas em hash, compatíveis com hospedagem estática e recarga direta. */
 const currentRoute = () =>
@@ -45,7 +46,6 @@ export function PublicSite() {
     { icon: ClipboardList, title: "Cardápios e presença digital", description: "Organize cardápios e informações públicas para aproximar sua empresa dos clientes." },
     { icon: BarChart3, title: "Indicadores e relatórios", description: "Tenha uma visão mais clara da operação para acompanhar resultados e tomar decisões." },
   ];
-  const segments = ["Distribuidoras", "Tabacarias", "Restaurantes", "Padarias", "Lanchonetes", "Mercados", "Lojas e outros comércios"];
 
   return (
     <div className="min-h-screen overflow-hidden bg-[#081321] text-slate-100">
@@ -123,10 +123,7 @@ export function PublicSite() {
             </div>
           </section>
 
-          <section id="segmentos" className="scroll-mt-24 mx-auto grid max-w-7xl gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:items-center">
-            <div><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Feita para quem empreende</p><h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">Seu segmento é único. Sua gestão também pode ser.</h2><p className="mt-5 leading-relaxed text-slate-400">A Órbita foi pensada para atender diferentes modelos de comércio. Comece com o que sua empresa precisa e organize sua operação em um só lugar.</p><a href="#/register" className="mt-7 inline-flex items-center gap-2 font-semibold text-cyan-200 hover:text-cyan-100">Criar minha conta <ArrowRight size={17}/></a></div>
-            <div className="flex flex-wrap gap-3">{segments.map((name,i) => <span key={name} className="rounded-xl border border-white/10 bg-white/[.04] px-4 py-3 text-sm font-medium text-slate-200">{name}</span>)}</div>
-          </section>
+          <PublicIndustryDiscovery />
 
           <section className="border-y border-white/10 bg-gradient-to-r from-[#10263a] via-[#102033] to-[#17233a]">
             <div className="mx-auto grid max-w-7xl gap-8 px-5 py-14 sm:px-8 md:grid-cols-[1fr_auto] md:items-center">
