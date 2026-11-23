@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
 import { Card, Button, Field, Table, Cell } from "../components/ui";
 import { isFirebase } from "../infrastructure/firebase";
+import { PaymentAdministration } from "../components/PaymentAdministration";
 
 const statusLabels = {
   active: "Ativo · até 30 dias de atraso",
@@ -143,6 +144,8 @@ export function Platform({ user, run, busy }) {
           </article>)}
         </div>
       </Card>
+
+      <PaymentAdministration />
 
       <Card title={t("subscriptions.title")}>
         <p className="mb-5 text-sm">{t("subscriptions.localNotice")}</p>
