@@ -223,6 +223,12 @@ export function Storefront({ path }) {
     return () => window.cancelAnimationFrame(frame);
   }, [store, locationHash]);
   useEffect(() => {
+    const profile = store?.appearance?.accessibilityProfile || "standard";
+    if (profile === "standard") delete document.documentElement.dataset.colorVision;
+    else document.documentElement.dataset.colorVision = profile;
+    return () => { delete document.documentElement.dataset.colorVision; };
+  }, [store?.appearance?.accessibilityProfile]);
+  useEffect(() => {
     const previous = document.title;
     if (store) document.title = store.name + " · Sua loja";
     return () => {
