@@ -3,7 +3,6 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 
-const db = getFirestore();
 const WINDOW_MS = 30 * 60 * 1000;
 const MAX_SUBMISSIONS = 3;
 const STATUSES = ["new", "reviewing", "planned", "not_planned"];
@@ -25,7 +24,8 @@ function operator(req) {
 }
 
 /** Recebe sugestões públicas e mantém a leitura/triagem restrita ao operador da plataforma. */
-export const industrySuggestions = onCall(async (req) => {
+export const industrySuggestions = onCall({ region: "southamerica-east1" }, async (req) => {
+  const db = getFirestore();
   const action = req.data?.action || "submit";
   if (action === "submit") {
     const payload = req.data?.payload || {};
