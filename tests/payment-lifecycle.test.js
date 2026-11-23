@@ -46,9 +46,11 @@ test("estorno parcial aguarda confirmação do provedor e total não excede o or
   const full = applyBillingEvent(partial, {id:"evt-full", type:"payment.refunded", refundGrossCents:10000}).payment;
   assert.equal(full.status, "refunded");
   assert.equal(full.refund.partnerReversalCents, paid.allocation.partnerCents);
+  assert.throws(() => applyBillingEvent(partial, {id:"evt-duplicate-refund", type:"payment.partially_refunded", refundGrossCents:5000}), /aumentar/);
 });
 
 test("calcula próximo período mensal em UTC e rejeita data inválida", () => {
   assert.deepEqual(nextMonthlyPeriod("2026-11-23T12:00:00.000Z"), {start:"2026-11-23",end:"2026-12-23"});
+  assert.deepEqual(nextMonthlyPeriod("2026-01-31T12:00:00.000Z"), {start:"2026-01-31",end:"2026-02-28"});
   assert.throws(() => nextMonthlyPeriod("invalid"));
 });
