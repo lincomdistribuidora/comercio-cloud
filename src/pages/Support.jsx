@@ -97,6 +97,9 @@ export function Support() {
         action:"update",ticketId:ticket.id,status:statusDraft[ticket.id]||ticket.status,priority:priorityDraft[ticket.id]||ticket.priority,note:adminNote[ticket.id]||"",
       });
       setNotice("Chamado atualizado.");
+      setStatusDraft(v=>{const n={...v};delete n[ticket.id];return n;});
+      setPriorityDraft(v=>{const n={...v};delete n[ticket.id];return n;});
+      setAdminNote(v=>{const n={...v};delete n[ticket.id];return n;});
       await load();
     } catch(e) { setError(e.message); }
     finally { setBusy(false); }
@@ -106,6 +109,7 @@ export function Support() {
     try {
       await httpsCallable(firebase.functions,"supportTickets")({action:"reopen",ticketId});
       setNotice("Chamado reaberto. Você já pode continuar a conversa.");
+      setStatusDraft(v=>{const n={...v};delete n[ticketId];return n;});
       await load();
     } catch(e) { setError(e.message); }
     finally { setBusy(false); }
@@ -133,7 +137,7 @@ export function Support() {
     return filters.sort === "oldest" ? av-bv : bv-av;
   });
   return <main className="mx-auto max-w-5xl space-y-6 p-6 lg:p-10">
-    <header><p className="text-sm font-semibold uppercase tracking-widest text-brand">Atendimento Órbita</p><h1 className="mt-2 text-3xl font-semibold">Central de suporte</h1><p className="mt-2 text-sm text-slate-500">Abra solicitações, acompanhe o histórico e responda à equipe de atendimento.</p></header>
+    <header><p className="text-sm font-semibold uppercase tracking-widest text-brand">Atendimento Órbita</p><h1 className="mt-2 text-3xl font-semibold">Central de suporte</h1><p className="mt-2 text-sm text-slate-500">{isAdmin?"Acompanhe e gerencie os chamados de todos os clientes Órbita.":"Abra solicitações, acompanhe o histórico e responda à equipe de atendimento."}</p></header>
     {!isAdmin&&<Card title="Abrir novo chamado">
       <form onSubmit={create} className="grid gap-4 sm:grid-cols-2">
         <label>Tipo de solicitação<select name="type" className="block w-full rounded border p-2"><option value="existing_issue">Problema ou ajuste em funcionalidade existente</option><option value="new_module">Solicitação de novo módulo</option></select></label>
@@ -160,6 +164,7 @@ export function Support() {
       {!isAdmin&&<div className="mb-4 flex items-center justify-between"><p className="text-sm text-slate-500">{tickets.length} chamado(s)</p><Button secondary disabled={loading} onClick={load}>{loading?"Atualizando…":"Atualizar"}</Button></div>}
       {loading&&!tickets.length&&<p>Carregando chamados…</p>}
       {!tickets.length&&!loading&&<p className="rounded-xl border border-dashed p-6 text-sm text-slate-500">Nenhum chamado encontrado.</p>}
+      {!!tickets.length&&!visibleTickets.length&&<p className="rounded-xl border border-dashed p-6 text-sm text-slate-500">Nenhum chamado corresponde aos filtros selecionados.</p>}
       <div className="space-y-4">
         {visibleTickets.map(ticket=><article key={ticket.id} className="rounded-2xl border border-slate-200 p-5 dark:border-slate-700">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-slate-500">{ticket.number} · {ticket.requesterEmail||ticket.requesterUid}{ticket.tenantId?" · Estabelecimento: "+ticket.tenantId:""}</p><p className="mt-1 text-xs text-slate-500">Aberto em {ticketDate(ticket.createdAt)?.toLocaleString("pt-BR")||"Data indisponível"}</p><h3 className="mt-1 text-lg font-semibold">{ticket.title}</h3><p className="mt-1 text-sm text-slate-500">{ticket.category} · {ticket.type==="new_module"?"Novo módulo":"Funcionalidade existente"}</p></div><div className="text-right text-sm"><p className="font-semibold">{statusLabels[ticket.status]||ticket.status}</p><p className="text-slate-500">Prioridade {priorityLabels[ticket.priority]||ticket.priority}</p></div></div>
