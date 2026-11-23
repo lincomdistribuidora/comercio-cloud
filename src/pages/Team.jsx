@@ -59,7 +59,7 @@ export function Team({ data: d, member, run, busy }) {
   if (!can(member, "employees.manage")) return <Card>{t("denied")}</Card>;
   return (
     <div className="space-y-6">
-      <Card title={t(edit ? "team.edit" : "team.new")}>
+      <Card title={t(edit ? "team.edit" : "team.new")} collapsible defaultOpen={!!edit} description="Abra para cadastrar ou editar um integrante da equipe.">
         <form key={edit?.id || "new"} onSubmit={submit} className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-3">
             <Field
