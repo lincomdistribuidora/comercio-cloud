@@ -70,6 +70,7 @@ export function PaymentAdministration() {
           <p className="font-semibold">{item.event === "configuration_changed" ? "Configuração financeira alterada" : item.event}</p>
           <p className="mt-1">{item.message}</p>
           <p className="mt-2 text-xs text-slate-500">{moneyDate(item.createdAt)} · {item.actorEmail || item.actorUid || "Responsável não identificado"}</p>
+          {(item.stage || item.errorCode || item.reference || item.amountCents != null || item.gatewayFeeCents != null || item.fallbackApplied) && <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{[item.stage && "Etapa: " + item.stage, item.errorCode && "Código: " + item.errorCode, item.reference && "Referência: " + item.reference, item.amountCents != null && "Valor: " + (item.amountCents / 100).toLocaleString("pt-BR", {style:"currency",currency:"BRL"}), item.gatewayFeeCents != null && "Tarifa: " + (item.gatewayFeeCents / 100).toLocaleString("pt-BR", {style:"currency",currency:"BRL"}), item.fallbackApplied && "Contingência centralizada aplicada"].filter(Boolean).join(" · ")}</p>}
         </article>)}
       </div>}
       <p className="mt-3 text-xs text-slate-500">Exibindo até 50 registros mais recentes. Os registros são gravados pelo servidor e não podem ser alterados pelo formulário administrativo.</p>
