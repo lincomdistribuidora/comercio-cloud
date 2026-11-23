@@ -12,7 +12,7 @@ export function PartnerLanding() {
   const calculation = useMemo(() => {
     const safePrice = Math.min(1000000, Math.max(0, Number(monthlyPrice) || 0));
     const safeCustomers = Math.min(10000, Math.max(0, Math.floor(Number(customers) || 0)));
-    const safePartners = Math.min(1000, Math.max(1, Math.floor(Number(partners) || 1)));
+    const safePartners = Math.min(1000, Math.max(2, Math.floor(Number(partners) || 10)));
     const gross = safePrice * safeCustomers;
     // Premissa exclusivamente ilustrativa; a tarifa real será obtida do provedor no pagamento.
     const estimatedFee = gross * .04;
@@ -111,7 +111,7 @@ export function PartnerLanding() {
                 <input aria-label="Quantidade de clientes indicados" className="mt-2 w-full rounded-xl border border-white/15 bg-[#0d1b21] px-4 py-3 text-lg font-semibold text-white outline-none focus:border-emerald-400" type="number" min="0" max="10000" step="1" value={customers} onChange={e=>setCustomers(e.target.value)}/>
               </label>
               <label className="text-sm font-medium text-slate-200">Parceiros no exemplo
-                <input aria-label="Quantidade de parceiros considerados na simulação" className="mt-2 w-full rounded-xl border border-white/15 bg-[#0d1b21] px-4 py-3 text-lg font-semibold text-white outline-none focus:border-emerald-400" type="number" min="1" max="1000" step="1" value={partners} onChange={e=>setPartners(e.target.value)}/>
+                <input aria-label="Quantidade de parceiros considerados na simulação" className="mt-2 w-full rounded-xl border border-white/15 bg-[#0d1b21] px-4 py-3 text-lg font-semibold text-white outline-none focus:border-emerald-400" type="number" min="2" max="1000" step="1" value={partners} onChange={e=>setPartners(e.target.value)}/>
               </label>
             </div>
             <div className="mt-7 rounded-2xl border border-emerald-300/20 bg-emerald-400/10 p-5 sm:p-6">
