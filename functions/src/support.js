@@ -1,4 +1,5 @@
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 
@@ -51,11 +52,54 @@ export const supportTickets = onCall(async req => {
     const snapshot = await (admin
       ? db.collection("supportTickets").limit(300).get()
       : db.collection("supportTickets").where("requesterUid", "==", uid).limit(100).get());
-    return snapshot.docs.map(doc => ({id:doc.id, ...doc.data()})).sort((a,b) => {
+    const rows = await Promise.all(snapshot.docs.map(async doc => {
+      const row = {id:doc.id, ...doc.data()};
+      if (admin && Array.isArray(row.attachments)) {
+        row.attachments = await Promise.all(row.attachments.map(async file => {
+          try {
+            const [signedUrl] = await getStorage().bucket().file(file.storagePath).getSignedUrl({
+              action:"read", expires:Date.now() + 15 * 60 * 1000,
+            });
+            return {...file, signedUrl};
+          } catch { return {...file, signedUrl:null}; }
+        }));
+      }
+      return row;
+    }));
+    return rows.sort((a,b) => {
       const left = a.createdAt?.toMillis?.() || 0;
       const right = b.createdAt?.toMillis?.() || 0;
       return right - left;
     });
+  }
+
+  if (action === "attach") {
+    const ticketId = clean(req.data?.ticketId, 128);
+    const storagePath = clean(req.data?.storagePath, 500);
+    const name = clean(req.data?.name, 180);
+    const size = req.data?.size;
+    const type = req.data?.type;
+    if (!Number.isSafeInteger(size) || size < 1 || size > 20 * 1024 * 1024)
+      fail("O anexo deve ter até 20 MB.");
+    if (!["image/png","image/jpeg","image/webp","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(type))
+      fail("Tipo de arquivo não permitido.");
+    const ref = db.collection("supportTickets").doc(ticketId);
+    const snapshot = await ref.get();
+    if (!snapshot.exists) fail("Chamado não encontrado.", "not-found");
+    if (!admin && snapshot.get("requesterUid") !== uid) fail("Você não pode anexar arquivos a este chamado.", "permission-denied");
+    if (!storagePath.startsWith("support/" + snapshot.get("requesterUid") + "/" + ticketId + "/"))
+      fail("Caminho de anexo inválido.", "permission-denied");
+    const file = getStorage().bucket().file(storagePath);
+    const [metadata] = await file.getMetadata().catch(() => [null]);
+    if (!metadata || Number(metadata.size) !== size || metadata.contentType !== type)
+      fail("O arquivo enviado não corresponde aos metadados informados.", "failed-precondition");
+    const attachments = snapshot.get("attachments") || [];
+    if (attachments.length >= 10) fail("Este chamado atingiu o limite de 10 anexos.", "resource-exhausted");
+    await ref.update({
+      attachments:FieldValue.arrayUnion({name, size, type, storagePath}),
+      updatedAt:FieldValue.serverTimestamp(),
+    });
+    return {saved:true};
   }
 
   if (action === "reply") {
