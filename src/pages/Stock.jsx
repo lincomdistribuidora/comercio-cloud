@@ -51,7 +51,7 @@ export function Stock({ data: d, member, run, busy }) {
         attentionOnly={!!attention.length}
       />
       {can(member, "stock.adjust") && (
-        <Card title={t("stockPage.entry")}>
+        <Card title={t("stockPage.entry")} collapsible description="Abra para registrar uma entrada ou ajuste manual de estoque.">
           <form
             onSubmit={async (e) => {
               e.preventDefault();
