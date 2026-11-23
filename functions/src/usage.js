@@ -117,3 +117,51 @@ export async function usageReport(db, req) {
     partial: true,
   };
 }
+
+const PRICED_USAGE_FIELDS = ["functionCalls", "firestoreReads", "firestoreWrites", "metaCalls", "responseBytes"];
+
+/** Configuração de preços somente pela administração; consulta restrita ao dono do tenant. */
+export async function usagePricingConfig(db, req) {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Entre na sua conta.");
+  const admin = isPlatformOperator(req.auth.token);
+  const tenantId = typeof req.data?.tenantId === "string" ? req.data.tenantId : "";
+  if (!admin) {
+    if (!tenantId || tenantId.includes("/") || tenantId.length > 128)
+      throw new HttpsError("invalid-argument", "Estabelecimento inválido.");
+    const member = await db.doc(`tenants/${tenantId}/members/${req.auth.uid}`).get();
+    if (!(member.data()?.active === true && member.data()?.role === "owner"))
+      throw new HttpsError("permission-denied", "Consulta restrita ao proprietário do estabelecimento.");
+  }
+  const ref = db.doc("platformSettings/usagePricing");
+  if (req.data?.action === "save") {
+    if (!admin) throw new HttpsError("permission-denied", "Somente a administração pode configurar preços.");
+    const input = req.data.pricing || {};
+    const rates = {};
+    for (const field of PRICED_USAGE_FIELDS) {
+      const value = input.rates?.[field];
+      if (value !== null && (!Number.isSafeInteger(value) || value < 0 || value > 100000000))
+        throw new HttpsError("invalid-argument", `Preço inválido para ${field}.`);
+      rates[field] = value;
+    }
+    const invoiceFeeCents = input.invoiceFeeCents;
+    if (!Number.isSafeInteger(invoiceFeeCents) || invoiceFeeCents < 0 || invoiceFeeCents > 1000000)
+      throw new HttpsError("invalid-argument", "Tarifa de emissão do boleto inválida.");
+    await ref.set({
+      rates,
+      invoiceFeeCents,
+      version: FieldValue.increment(1),
+      updatedBy: req.auth.uid,
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+  }
+  const snapshot = await ref.get();
+  const data = snapshot.data() || {};
+  return {
+    configured: !!snapshot.exists,
+    rates: Object.fromEntries(PRICED_USAGE_FIELDS.map(field => [field, Number.isSafeInteger(data.rates?.[field]) ? data.rates[field] : null])),
+    invoiceFeeCents: Number.isSafeInteger(data.invoiceFeeCents) ? data.invoiceFeeCents : null,
+    version: Number.isSafeInteger(data.version) ? data.version : 0,
+    complete: PRICED_USAGE_FIELDS.every(field => Number.isSafeInteger(data.rates?.[field]) && data.rates[field] >= 0),
+    canConfigure: admin,
+  };
+}
