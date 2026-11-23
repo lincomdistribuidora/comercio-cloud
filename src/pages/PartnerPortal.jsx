@@ -21,6 +21,7 @@ export function PartnerPortal() {
   const [busy, setBusy] = useState(false);
   useEffect(() => repository.observe(setUser), []);
   const [contact, setContact] = useState({name:"", phone:""});
+  const [payout, setPayout] = useState({pixKeyType:"cpf", pixKey:"", pixKeyMasked:"", verificationStatus:"not-provided"});
   useEffect(() => {
     setCode("");
     setContact({name:"", phone:""});
@@ -36,6 +37,7 @@ export function PartnerPortal() {
           if (data.appearance) {setAppearance(data.appearance); setDraft(data.appearance);}
           setCode(data.code);
           setContact(data.contact);
+          setPayout({pixKeyType:data.payout?.pixKeyType || "cpf", pixKey:"", pixKeyMasked:data.payout?.pixKeyMasked || "", verificationStatus:data.payout?.verificationStatus || "not-provided"});
         }
       })
       .catch(e => { if (active) setError(e.message); })
@@ -57,6 +59,19 @@ export function PartnerPortal() {
       await httpsCallable(firebase.functions, "partnerEnrollment")({action:"appearance", appearance:draft});
       setAppearance(draft); setNotice("Aparência salva.");
     } catch(e) {setError(e.message);} finally {setBusy(false);}
+  }
+  async function savePayout(event) {
+    event.preventDefault();
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const {data} = await httpsCallable(firebase.functions, "partnerEnrollment")({
+        action:"payout",
+        payout:{pixKeyType:payout.pixKeyType, pixKey:payout.pixKey},
+      });
+      setPayout({...payout, pixKey:"", pixKeyMasked:data.payout.pixKeyMasked, verificationStatus:data.payout.verificationStatus});
+      setNotice("Chave Pix registrada com proteção criptográfica. A validação e a conexão Mercado Pago ainda são etapas separadas.");
+    } catch(e) { setError(e.message); }
+    finally { setBusy(false); }
   }
   async function enroll(update = false) {
     setBusy(true);
@@ -83,7 +98,7 @@ export function PartnerPortal() {
       <a href="/#/parceiros/portal" className="text-3xl font-bold text-brand">◉ Órbita</a>
       <p className="my-6 break-all">{user.email}<br/><span className="text-brand">Parceiro</span></p>
       <nav aria-label="Área do parceiro" className="grid gap-2">
-        {[["overview","Visão geral"],["referrals","Clientes indicados"],["earnings","Ganhos e bonificação"],["contact","Meu link e contato"],["settings","Configurações"]].map(([id,label]) => <button key={id} aria-current={page===id ? "page" : undefined} className={`rounded-xl p-3 text-left ${page===id ? "bg-emerald-900 text-white" : ""}`} onClick={() => {setPage(id);setNotice("");setError("");}}>{label}</button>)}
+        {[["overview","Visão geral"],["referrals","Clientes indicados"],["earnings","Ganhos e bonificação"],["contact","Meu link e contato"],["payout","Recebimento"],["settings","Configurações"]].map(([id,label]) => <button key={id} aria-current={page===id ? "page" : undefined} className={`rounded-xl p-3 text-left ${page===id ? "bg-emerald-900 text-white" : ""}`} onClick={() => {setPage(id);setNotice("");setError("");}}>{label}</button>)}
         <a className="p-3" href="/#/planos">Planos da Órbita</a>
         <button className="p-3 text-left" onClick={() => repository.logout()}>Sair</button>
       </nav>
@@ -133,6 +148,21 @@ export function PartnerPortal() {
         </>}
       </>}
     </>}
+    {code && page === "payout" && <Card title="Dados para recebimento">
+      <p className="text-sm">Informe uma chave Pix de sua titularidade. A chave é criptografada no servidor e a tela exibe somente uma versão mascarada.</p>
+      <form onSubmit={savePayout} className="mt-5 grid gap-4">
+        <label>Tipo de chave Pix<select className="block w-full rounded border p-2" value={payout.pixKeyType} onChange={e=>setPayout({...payout,pixKeyType:e.target.value})}>
+          <option value="cpf">CPF</option><option value="cnpj">CNPJ</option><option value="email">E-mail</option><option value="phone">Telefone</option><option value="random">Chave aleatória</option>
+        </select></label>
+        <label>Chave Pix<input className="block w-full rounded border p-2" required maxLength={100} value={payout.pixKey} onChange={e=>setPayout({...payout,pixKey:e.target.value.trim()})} placeholder="Informe sua chave Pix"/></label>
+        {payout.pixKeyMasked && <p className="text-sm">Chave cadastrada: <b>{payout.pixKeyMasked}</b> · Situação: {payout.verificationStatus === "verified" ? "Validada" : "Aguardando validação"}</p>}
+        <Button disabled={busy}>{busy ? "Salvando…" : payout.pixKeyMasked ? "Atualizar chave Pix" : "Salvar chave Pix"}</Button>
+      </form>
+      <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        A chave Pix cadastrada não substitui a conexão autorizada da sua conta Mercado Pago. O split e os repasses só poderão ser habilitados após a conta recebedora ser conectada por OAuth e aprovada pelo provedor. Não há transferências reais habilitadas nesta etapa.
+      </div>
+      {notice && <p role="status" className="mt-3">{notice}</p>}{error && <p role="alert" className="mt-3">{error}</p>}
+    </Card>}
     {code && page === "settings" && <Card title="Aparência da área do parceiro"><form onSubmit={saveAppearance} className="grid gap-4">
       <label>Cor do fundo<input type="color" value={draft.backgroundColor} onChange={e=>setDraft({...draft,backgroundColor:e.target.value})}/></label>
       <label>Cor de destaque<input type="color" value={draft.accentColor} onChange={e=>setDraft({...draft,accentColor:e.target.value})}/></label>
