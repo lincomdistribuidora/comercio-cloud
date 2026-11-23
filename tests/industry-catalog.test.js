@@ -32,7 +32,7 @@ test("textos sugeridos usam nome e segmento", () => {
 
 test("imobiliária e corretor recebem somente módulos da operação imobiliária", () => {
   const selected = modulesForIndustries(["real_estate", "real_estate_agent"]);
-  assert.deepEqual(selected, ["customers", "team", "finance", "reports", "website", "property_management"]);
+  assert.deepEqual(selected, ["customers", "team", "finance", "reports", "website", "property_management", "quality"]);
   for (const commerceModule of ["products", "sales", "stock", "suppliers", "menus", "employee_vouchers"])
     assert.equal(selected.includes(commerceModule), false);
 });
