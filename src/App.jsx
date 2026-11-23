@@ -73,6 +73,7 @@ export default function App() {
   const w = useWorkspace();
   const { theme, toggleTheme } = useTheme();
   useEffect(() => {
+    if (storefrontRoute(window.location)) return;
     const profile = w.data?.settings?.accessibilityProfile || "standard";
     if (profile === "standard") delete document.documentElement.dataset.colorVision;
     else document.documentElement.dataset.colorVision = profile;
