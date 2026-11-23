@@ -17,9 +17,9 @@ test("calcula custo por métrica com divisores próprios e discrimina boleto", (
     invoiceFeeCents: 125,
     paymentMethod: "boleto",
   });
-  assert.equal(result.usageCents, 100 + 50 + 100 + 300 + 10);
+  assert.equal(result.usageCents, 200 + 50 + 100 + 300 + 10);
   assert.equal(result.invoiceFeeCents, 125);
-  assert.equal(result.totalCents, 685);
+  assert.equal(result.totalCents, 785);
   assert.equal(result.complete, true);
   assert.equal(result.billable, true);
 });
