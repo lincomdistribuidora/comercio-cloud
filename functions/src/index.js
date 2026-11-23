@@ -867,6 +867,8 @@ async function handleCommand(req, meter) {
           salePrice: integer(p.salePrice ?? 0, 0, 1e13),
           rentPrice: integer(p.rentPrice ?? 0, 0, 1e13),
           condominium: integer(p.condominium ?? 0, 0, 1e12),
+          condominiumStatus: one(p.condominiumStatus || previous.get("condominiumStatus") || (Number(previous.get("condominium") || 0) > 0 ? "known" : "not_applicable"), ["not_applicable", "known", "pending"]),
+          condominiumNotes: text(p.condominiumNotes ?? previous.get("condominiumNotes") ?? "", 1000, false),
           propertyTax: integer(p.propertyTax ?? 0, 0, 1e12),
           area: Number(p.area || 0),
           bedrooms: integer(p.bedrooms ?? 0, 0, 100),
@@ -901,6 +903,8 @@ async function handleCommand(req, meter) {
         if (property.longitude != null && (!Number.isFinite(property.longitude) || property.longitude < -180 || property.longitude > 180)) fail("Longitude inválida.");
         if (!Number.isFinite(property.area) || property.area < 0 || property.area > 1e7)
           fail("Informe uma área válida em metros quadrados.");
+        if (property.condominiumStatus !== "pending") property.condominiumNotes = "";
+        if (property.condominiumStatus !== "known") property.condominium = 0;
         if (property.published && !["authorized", "published"].includes(property.acquisitionStage)) fail("A captação precisa estar autorizada antes da publicação.");
         if (property.purpose === "sale" && property.status === "rented") fail("Um imóvel somente para venda não pode estar marcado como alugado.");
         if (property.purpose === "rent" && property.status === "sold") fail("Um imóvel somente para locação não pode estar marcado como vendido.");
