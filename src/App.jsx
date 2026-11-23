@@ -21,6 +21,7 @@ import { PublicSite } from "./pages/PublicSite";
 import { Businesses } from "./pages/Businesses";
 import { PropertyManagement } from "./pages/PropertyManagement";
 import { Platform } from "./pages/Platform";
+import { QualityManagement } from "./pages/QualityManagement";
 import { Files } from "./pages/Files";
 import { useEffect } from "react";
 import { useTheme } from "./application/useTheme";
@@ -177,6 +178,7 @@ export default function App() {
   const pages = [
     ...(member.role === "owner" || w.user.platformAdmin ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
+    ...(hasModule("quality") && member.role === "owner" ? [["quality", ShieldCheck]] : []),
     ...(hasModule("property_management") && isRealEstate && (member.role === "owner" || can(member, "properties.manage")) ? [["properties", Home]] : []),
     ...(hasModule("products") ? [["products", Package]] : []),
     ...(hasModule("sales") ? [["sales", ShoppingBag]] : []),
@@ -245,6 +247,7 @@ export default function App() {
     files: Files,
     businesses: Businesses,
     platform: Platform,
+    quality: QualityManagement,
   };
   const visiblePages = pages;
   const effectivePage = visiblePages.some(([key]) => key === page) ? page : "overview";

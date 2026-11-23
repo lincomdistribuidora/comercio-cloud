@@ -32,6 +32,7 @@ export const MODULES = Object.freeze([
   { id: "menus", label: "Cardápios e vitrines", active: true },
   { id: "employee_vouchers", label: "Vales de funcionários", active: true },
   { id: "property_management", label: "Imóveis, vendas e locações", active: true },
+  { id: "quality", label: "Qualidade e processos (ISO 9001:2015)", active: true },
   { id: "cash_register", label: "Frente de caixa e leitor de código de barras", active: false },
   { id: "cash_sessions", label: "Abertura, suprimento e fechamento de caixa", active: false },
   { id: "appointments", label: "Agendamentos e fila de atendimento", active: false },
@@ -79,7 +80,7 @@ export function normalizeIndustries(values) {
 }
 
 export function modulesForIndustries(industries) {
-  return [...new Set(normalizeIndustries(industries).flatMap((id) => PRESETS[id] || []))];
+  return [...new Set([...normalizeIndustries(industries).flatMap((id) => PRESETS[id] || []), "quality"])];
 }
 
 export function modulesAvailableForIndustries(industries) {
@@ -87,6 +88,7 @@ export function modulesAvailableForIndustries(industries) {
   const allowed = new Set([
     ...modulesForIndustries(selectedIndustries),
     ...selectedIndustries.flatMap((id) => OPTIONAL_MODULES_BY_INDUSTRY[id] || []),
+    "quality",
   ]);
   return MODULES.filter((item) => item.active && allowed.has(item.id));
 }
@@ -101,6 +103,7 @@ export function normalizeModulesForIndustries(values, industries) {
   const compatible = new Set([
     ...modulesForIndustries(selectedIndustries),
     ...selectedIndustries.flatMap((id) => OPTIONAL_MODULES_BY_INDUSTRY[id] || []),
+    "quality",
   ]);
   const selected = Array.isArray(values) ? [...values] : modulesForIndustries(selectedIndustries);
   // Compatibilidade: empresas comerciais antigas já usavam vales sem módulo explícito.
