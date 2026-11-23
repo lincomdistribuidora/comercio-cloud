@@ -90,6 +90,21 @@ service firebase.storage {
         (category == "property-attachments" && permitted(tid, "properties.manage"));
     }
 
+    // Anexos de chamados: cada usuário acessa somente os próprios arquivos.
+    // A administração recebe URLs assinadas temporárias pela Cloud Function.
+    match /support/{uid}/{ticketId}/{fileName} {
+      allow read: if signed() && request.auth.uid == uid;
+      allow create, update: if signed() && request.auth.uid == uid &&
+        request.resource.size > 0 &&
+        request.resource.size <= 20 * 1024 * 1024 &&
+        request.resource.contentType in [
+          "image/png", "image/jpeg", "image/webp", "application/pdf",
+          "text/plain", "application/msword",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ];
+      allow delete: if signed() && request.auth.uid == uid;
+    }
+
     match /{path=**} {
       allow read, write: if false;
     }
