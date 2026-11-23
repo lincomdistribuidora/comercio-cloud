@@ -12,6 +12,7 @@ const allowedTypes = ["image/png","image/jpeg","image/webp","application/pdf","t
 
 export function Support() {
   const [user,setUser] = useState(undefined);
+  const tenantId = new URLSearchParams(window.location.hash.split("?")[1] || "").get("tenantId") || "";
   const [tickets,setTickets] = useState([]);
   const [loading,setLoading] = useState(false);
   const [busy,setBusy] = useState(false);
@@ -50,6 +51,7 @@ export function Support() {
         category:data.get("category"),
         priority:data.get("priority"),
         description:data.get("description"),
+        tenantId,
       });
       for(const file of selected) {
         const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,120);
