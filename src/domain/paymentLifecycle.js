@@ -4,8 +4,8 @@ export const PAYMENT_METHODS = Object.freeze(["card", "pix", "boleto"]);
 export const PAYMENT_STATUSES = Object.freeze(["pending", "authorized", "paid", "failed", "canceled", "partially_refunded", "refunded"]);
 
 const transitions = Object.freeze({
-  pending: new Set(["authorized", "paid", "failed", "canceled", "refunded"]),
-  authorized: new Set(["paid", "failed", "canceled", "partially_refunded", "refunded"]),
+  pending: new Set(["authorized", "paid", "failed", "canceled"]),
+  authorized: new Set(["paid", "failed", "canceled"]),
   paid: new Set(["partially_refunded", "refunded"]),
   partially_refunded: new Set(["partially_refunded", "refunded"]),
   failed: new Set(),
@@ -77,9 +77,14 @@ export function applyBillingEvent(payment, event) {
   if (target === "partially_refunded" || target === "refunded") {
     if (!allocation) throw new Error("Pagamento ainda não possui alocação confirmada.");
     const refundGrossCents = event.refundGrossCents ?? payment.grossCents;
-    refund = allocateMarketplaceRefund(allocation, refundGrossCents);
+    const previousRefundGrossCents = payment.refund?.refundGrossCents || 0;
+    if (refundGrossCents <= previousRefundGrossCents)
+      throw new Error("O estorno acumulado deve aumentar em relação ao valor já estornado.");
+    if (target === "partially_refunded" && refundGrossCents >= payment.grossCents)
+      throw new Error("Use o evento de estorno total para devolver o pagamento integral.");
     if (target === "refunded" && refundGrossCents !== payment.grossCents)
       throw new Error("Estorno total deve corresponder ao valor bruto integral.");
+    refund = allocateMarketplaceRefund(allocation, refundGrossCents);
   }
   return {
     payment: {
@@ -97,6 +102,7 @@ export function nextMonthlyPeriod(dateValue) {
   const date = new Date(dateValue);
   if (Number.isNaN(date.getTime())) throw new Error("Data de cobrança inválida.");
   const start = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, start.getUTCDate()));
+  const lastDay = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 2, 0)).getUTCDate();
+  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, Math.min(start.getUTCDate(), lastDay)));
   return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
 }
