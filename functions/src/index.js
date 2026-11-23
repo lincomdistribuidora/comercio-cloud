@@ -250,14 +250,14 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
   const uid = uidOf(req);
   const ref = db.collection("partners").doc(uid);
   if (req.data?.action === "payout") {
+    if (!(await ref.get()).exists) fail("Cadastre-se como parceiro antes de informar os dados de recebimento.", "failed-precondition");
     const payout = req.data.payout || {};
     const pixKeyType = one(payout.pixKeyType, ["cpf", "cnpj", "email", "phone", "random"]);
     let pixKey;
     try { pixKey = normalizePixKey(pixKeyType, payout.pixKey); }
     catch (error) { fail(error.message); }
-    const keyHex = partnerDataEncryptionKey.value();
     let encrypted;
-    try { encrypted = encryptPixKey(pixKey, keyHex); }
+    try { encrypted = encryptPixKey(pixKey, partnerDataEncryptionKey.value()); }
     catch (error) { fail("A proteção dos dados de recebimento ainda não foi configurada pela administração.", "failed-precondition"); }
     const masked = maskPixKey(pixKeyType, pixKey);
     await ref.set({
