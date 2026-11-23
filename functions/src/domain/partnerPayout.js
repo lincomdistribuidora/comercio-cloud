@@ -28,14 +28,14 @@ export function normalizePixKey(type, value) {
   if (typeof value !== "string") throw new Error("Informe uma chave Pix.");
   const key = value.trim();
   const digits = key.replace(/\D/g, "");
-  const valid = type === "cpf" ? key === digits && validCpf(key)
-    : type === "cnpj" ? key === digits && validCnpj(key)
+  const valid = type === "cpf" ? validCpf(digits)
+    : type === "cnpj" ? validCnpj(digits)
     : type === "email" ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(key)
     : type === "phone" ? /^\+?[0-9]{10,15}$/.test(key)
     : type === "random" ? /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)
     : false;
   if (!valid || key.length > 100) throw new Error("Informe uma chave Pix válida para o tipo selecionado.");
-  return key;
+  return type === "cpf" || type === "cnpj" ? digits : key;
 }
 
 export function maskPixKey(type, key) {
