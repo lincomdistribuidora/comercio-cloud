@@ -8,12 +8,24 @@ import Auth from "./Auth";
 
 const statusLabels = {open:"Aberto",in_progress:"Em atendimento",waiting_user:"Aguardando você",resolved:"Resolvido",closed:"Encerrado"};
 const priorityLabels = {low:"Baixa",normal:"Normal",high:"Alta",urgent:"Urgente"};
+function ticketDate(value) {
+  if (!value) return null;
+  if (typeof value.toDate === "function") return value.toDate();
+  if (typeof value === "number") return new Date(value);
+  if (typeof value === "string") return new Date(value);
+  if (typeof value.seconds === "number") return new Date(value.seconds * 1000);
+  if (typeof value._seconds === "number") return new Date(value._seconds * 1000);
+  return null;
+}
 const allowedTypes = ["image/png","image/jpeg","image/webp","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
 
 export function Support() {
   const [user,setUser] = useState(undefined);
   const tenantId = new URLSearchParams(window.location.hash.split("?")[1] || "").get("tenantId") || "";
   const [tickets,setTickets] = useState([]);
+  const [isAdmin,setIsAdmin] = useState(false);
+  const [filters,setFilters] = useState({from:"",to:"",type:"",priority:"",status:"",sort:"newest"});
+  const [priorityDraft,setPriorityDraft] = useState({});
   const [loading,setLoading] = useState(false);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
@@ -28,7 +40,8 @@ export function Support() {
     setLoading(true); setError("");
     try {
       const {data} = await httpsCallable(firebase.functions,"supportTickets")({action:"list"});
-      setTickets(data || []);
+      setIsAdmin(data?.isAdmin === true);
+      setTickets(Array.isArray(data?.tickets) ? data.tickets : (Array.isArray(data) ? data : []));
     } catch(e) { setError(e.message); }
     finally { setLoading(false); }
   }
@@ -81,9 +94,18 @@ export function Support() {
     setBusy(true); setError("");
     try {
       await httpsCallable(firebase.functions,"supportTickets")({
-        action:"update",ticketId:ticket.id,status:statusDraft[ticket.id]||ticket.status,note:adminNote[ticket.id]||"",
+        action:"update",ticketId:ticket.id,status:statusDraft[ticket.id]||ticket.status,priority:priorityDraft[ticket.id]||ticket.priority,note:adminNote[ticket.id]||"",
       });
       setNotice("Chamado atualizado.");
+      await load();
+    } catch(e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  async function reopenTicket(ticketId) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await httpsCallable(firebase.functions,"supportTickets")({action:"reopen",ticketId});
+      setNotice("Chamado reaberto. Você já pode continuar a conversa.");
       await load();
     } catch(e) { setError(e.message); }
     finally { setBusy(false); }
@@ -96,9 +118,23 @@ export function Support() {
   }
   if(user===undefined) return <main className="p-8">Carregando suporte…</main>;
   if(!user) return <Auth/>;
+  const visibleTickets = tickets.filter(ticket => {
+    if (!isAdmin) return true;
+    const opened = ticketDate(ticket.createdAt);
+    if (filters.from && (!opened || opened < new Date(filters.from + "T00:00:00"))) return false;
+    if (filters.to && (!opened || opened > new Date(filters.to + "T23:59:59.999"))) return false;
+    if (filters.type && ticket.type !== filters.type) return false;
+    if (filters.priority && ticket.priority !== filters.priority) return false;
+    if (filters.status && ticket.status !== filters.status) return false;
+    return true;
+  }).sort((a,b) => {
+    const av = ticketDate(a.createdAt)?.getTime() || 0;
+    const bv = ticketDate(b.createdAt)?.getTime() || 0;
+    return filters.sort === "oldest" ? av-bv : bv-av;
+  });
   return <main className="mx-auto max-w-5xl space-y-6 p-6 lg:p-10">
     <header><p className="text-sm font-semibold uppercase tracking-widest text-brand">Atendimento Órbita</p><h1 className="mt-2 text-3xl font-semibold">Central de suporte</h1><p className="mt-2 text-sm text-slate-500">Abra solicitações, acompanhe o histórico e responda à equipe de atendimento.</p></header>
-    <Card title="Abrir novo chamado">
+    {!isAdmin&&<Card title="Abrir novo chamado">
       <form onSubmit={create} className="grid gap-4 sm:grid-cols-2">
         <label>Tipo de solicitação<select name="type" className="block w-full rounded border p-2"><option value="existing_issue">Problema ou ajuste em funcionalidade existente</option><option value="new_module">Solicitação de novo módulo</option></select></label>
         <Field label="Categoria" name="category" required placeholder="Ex.: Financeiro, vendas, acesso…"/>
@@ -108,23 +144,33 @@ export function Support() {
         <label className="sm:col-span-2">Anexos (até 10 arquivos, 20 MB cada)<input className="mt-2 block w-full" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.doc,.docx" onChange={e=>setFiles([...e.target.files].slice(0,10))}/><span className="text-xs text-slate-500">{files.length} arquivo(s) selecionado(s)</span></label>
         <div className="sm:col-span-2"><Button disabled={busy}>{busy?"Enviando…":"Registrar chamado"}</Button></div>
       </form>
-    </Card>
+    </Card>}
     {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
-    <Card title={user.platformAdmin?"Fila de chamados da plataforma":"Meus chamados"}>
-      <div className="mb-4 flex items-center justify-between"><p className="text-sm text-slate-500">{tickets.length} chamado(s)</p><Button secondary disabled={loading} onClick={load}>{loading?"Atualizando…":"Atualizar"}</Button></div>
+    <Card title={isAdmin?"Gestão de chamados — todos os clientes":"Meus chamados"}>
+      {isAdmin&&<div className="mb-4 grid gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800 sm:grid-cols-3">
+        <label className="text-sm">Abertura a partir de<input type="date" value={filters.from} onChange={e=>setFilters(v=>({...v,from:e.target.value}))} className="mt-1 block w-full rounded border bg-white p-2 text-slate-900"/></label>
+        <label className="text-sm">Abertura até<input type="date" value={filters.to} onChange={e=>setFilters(v=>({...v,to:e.target.value}))} className="mt-1 block w-full rounded border bg-white p-2 text-slate-900"/></label>
+        <label className="text-sm">Ordenar por data<select value={filters.sort} onChange={e=>setFilters(v=>({...v,sort:e.target.value}))} className="mt-1 block w-full rounded border bg-white p-2 text-slate-900"><option value="newest">Mais recentes primeiro</option><option value="oldest">Mais antigos primeiro</option></select></label>
+        <label className="text-sm">Tipo<select value={filters.type} onChange={e=>setFilters(v=>({...v,type:e.target.value}))} className="mt-1 block w-full rounded border bg-white p-2 text-slate-900"><option value="">Todos</option><option value="existing_issue">Problema/ajuste</option><option value="new_module">Novo módulo</option></select></label>
+        <label className="text-sm">Prioridade<select value={filters.priority} onChange={e=>setFilters(v=>({...v,priority:e.target.value}))} className="mt-1 block w-full rounded border bg-white p-2 text-slate-900"><option value="">Todas</option>{Object.entries(priorityLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+        <label className="text-sm">Situação<select value={filters.status} onChange={e=>setFilters(v=>({...v,status:e.target.value}))} className="mt-1 block w-full rounded border bg-white p-2 text-slate-900"><option value="">Todas</option>{Object.entries(statusLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+        <div className="flex items-end gap-2 sm:col-span-3"><p className="flex-1 text-sm text-slate-500">{visibleTickets.length} de {tickets.length} chamado(s)</p><Button secondary onClick={()=>setFilters({from:"",to:"",type:"",priority:"",status:"",sort:"newest"})}>Limpar filtros</Button><Button secondary disabled={loading} onClick={load}>{loading?"Atualizando…":"Atualizar fila"}</Button></div>
+      </div>}
+      {!isAdmin&&<div className="mb-4 flex items-center justify-between"><p className="text-sm text-slate-500">{tickets.length} chamado(s)</p><Button secondary disabled={loading} onClick={load}>{loading?"Atualizando…":"Atualizar"}</Button></div>}
       {loading&&!tickets.length&&<p>Carregando chamados…</p>}
       {!tickets.length&&!loading&&<p className="rounded-xl border border-dashed p-6 text-sm text-slate-500">Nenhum chamado encontrado.</p>}
       <div className="space-y-4">
-        {tickets.map(ticket=><article key={ticket.id} className="rounded-2xl border border-slate-200 p-5 dark:border-slate-700">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-slate-500">{ticket.number} · {ticket.requesterEmail||ticket.requesterUid}</p><h3 className="mt-1 text-lg font-semibold">{ticket.title}</h3><p className="mt-1 text-sm text-slate-500">{ticket.category} · {ticket.type==="new_module"?"Novo módulo":"Funcionalidade existente"}</p></div><div className="text-right text-sm"><p className="font-semibold">{statusLabels[ticket.status]||ticket.status}</p><p className="text-slate-500">Prioridade {priorityLabels[ticket.priority]||ticket.priority}</p></div></div>
+        {visibleTickets.map(ticket=><article key={ticket.id} className="rounded-2xl border border-slate-200 p-5 dark:border-slate-700">
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-slate-500">{ticket.number} · {ticket.requesterEmail||ticket.requesterUid}{ticket.tenantId?" · Estabelecimento: "+ticket.tenantId:""}</p><p className="mt-1 text-xs text-slate-500">Aberto em {ticketDate(ticket.createdAt)?.toLocaleString("pt-BR")||"Data indisponível"}</p><h3 className="mt-1 text-lg font-semibold">{ticket.title}</h3><p className="mt-1 text-sm text-slate-500">{ticket.category} · {ticket.type==="new_module"?"Novo módulo":"Funcionalidade existente"}</p></div><div className="text-right text-sm"><p className="font-semibold">{statusLabels[ticket.status]||ticket.status}</p><p className="text-slate-500">Prioridade {priorityLabels[ticket.priority]||ticket.priority}</p></div></div>
           <p className="mt-4 whitespace-pre-wrap text-sm">{ticket.description}</p>
           {ticket.attachments?.length>0&&<div className="mt-3"><p className="text-xs font-semibold text-slate-500">Anexos</p>{ticket.attachments.map(file=><button key={file.storagePath} className="mr-3 mt-1 text-sm text-brand underline" onClick={()=>openAttachment(file)}>{file.name}</button>)}</div>}
           <div className="mt-4 space-y-3 border-t pt-3 dark:border-slate-700">
             {(ticket.messages||[]).map(message=><div key={message.id} className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800"><p className="font-semibold">{message.actorName||"Usuário"} <span className="font-normal text-slate-500">· {message.createdAt?new Date(message.createdAt).toLocaleString("pt-BR"):""}</span></p><p className="mt-1 whitespace-pre-wrap">{message.body}</p></div>)}
             {ticket.status!=="closed"&&<div className="flex flex-col gap-2 sm:flex-row"><input className="min-w-0 flex-1 rounded-xl border bg-transparent p-2" value={reply[ticket.id]||""} onChange={e=>setReply(current=>({...current,[ticket.id]:e.target.value}))} placeholder="Escreva uma resposta…"/><Button disabled={busy||!String(reply[ticket.id]||"").trim()} onClick={()=>sendReply(ticket.id)}>Responder</Button></div>}
           </div>
-          {user.platformAdmin&&<div className="mt-4 grid gap-2 border-t pt-3 dark:border-slate-700 sm:grid-cols-[1fr_2fr_auto]"><select className="rounded border bg-transparent p-2" value={statusDraft[ticket.id]||ticket.status} onChange={e=>setStatusDraft(current=>({...current,[ticket.id]:e.target.value}))}>{Object.entries(statusLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><input className="rounded border bg-transparent p-2" value={adminNote[ticket.id]||""} onChange={e=>setAdminNote(current=>({...current,[ticket.id]:e.target.value}))} placeholder="Nota interna do histórico (opcional)"/><Button disabled={busy} onClick={()=>updateTicket(ticket)}>Atualizar status</Button></div>}
+          {["resolved","closed"].includes(ticket.status)&&<Button secondary disabled={busy} onClick={()=>reopenTicket(ticket.id)}>Reabrir chamado</Button>}
+          {isAdmin&&<div className="mt-4 grid gap-2 border-t pt-3 dark:border-slate-700 sm:grid-cols-[1fr_1fr_2fr_auto]"><select className="rounded border bg-transparent p-2" value={statusDraft[ticket.id]||ticket.status} onChange={e=>setStatusDraft(current=>({...current,[ticket.id]:e.target.value}))}>{Object.entries(statusLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><select className="rounded border bg-transparent p-2" value={priorityDraft[ticket.id]||ticket.priority} onChange={e=>setPriorityDraft(current=>({...current,[ticket.id]:e.target.value}))}>{Object.entries(priorityLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><input className="rounded border bg-transparent p-2" value={adminNote[ticket.id]||""} onChange={e=>setAdminNote(current=>({...current,[ticket.id]:e.target.value}))} placeholder="Nota interna do histórico (opcional)"/><Button disabled={busy} onClick={()=>updateTicket(ticket)}>Atualizar status</Button></div>}
         </article>)}
       </div>
     </Card>
