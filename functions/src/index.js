@@ -1222,3 +1222,6 @@ export const tenantData = onCall((req) =>
 
 /** Preços de consumo definidos pelo operador e consultados pelo proprietário do tenant. */
 export const usagePricingConfig = onCall((req) => readUsagePricingConfig(db, req));
+
+
+export { supportTickets } from "./support.js";
