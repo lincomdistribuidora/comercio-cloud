@@ -1104,6 +1104,8 @@ async function handleCommand(req, meter) {
           (accentColor && !/^#[0-9a-f]{6}$/i.test(accentColor)))
         fail("Informe cores válidas no formato hexadecimal.");
       const fontFamily = one(p.fontFamily || settings.fontFamily || "system", ["system", "classic", "friendly", "clean"]);
+      // O formulário omite salePolicy quando o módulo de vendas está desativado.
+      const salePolicy = one(p.salePolicy || settings.salePolicy || "automatic", ["automatic", "approval"]);
       if (currency !== settings.currency) {
         const q = await meteredGet(tx, tenant.collection("entries").limit(1));
         const products = await meteredGet(
@@ -1148,7 +1150,7 @@ async function handleCommand(req, meter) {
           fontFamily,
           location: text(p.location || "", 300, false),
           website: text(p.website || "", 300, false),
-          salePolicy: one(p.salePolicy, ["automatic", "approval"]),
+          salePolicy,
           allowNegativeStock,
         },
         true,
