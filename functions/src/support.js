@@ -2,7 +2,6 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 
-const db = getFirestore();
 const statuses = ["open", "in_progress", "waiting_user", "resolved", "closed"];
 const types = ["existing_issue", "new_module"];
 
@@ -17,6 +16,7 @@ function clean(value, max, required = true) {
 
 export const supportTickets = onCall(async req => {
   if (!req.auth) fail("Entre na sua conta.", "unauthenticated");
+  const db = getFirestore();
   const uid = req.auth.uid;
   const admin = isPlatformOperator(req.auth.token);
   const action = req.data?.action || "list";
