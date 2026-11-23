@@ -1,4 +1,5 @@
 import { AppearanceFields } from "../components/AppearanceFields";
+import { CollapsibleSection } from "../components/CollapsibleSection";
 import { IndustrySetupFields } from "../components/IndustrySetupFields";
 import { normalizeModulesForIndustries } from "../domain/industryCatalog";
 import { CompanyLogoSettings } from "../components/CompanyLogo";
@@ -50,6 +51,13 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
           }}
           className="grid gap-4 sm:grid-cols-2"
         >
+          <CollapsibleSection
+            title="Identidade e aparência"
+            description="Nome da empresa, cores, acessibilidade, fonte e endereço personalizado."
+            defaultOpen
+            className="sm:col-span-2"
+          >
+          <div className="grid gap-4 sm:grid-cols-2">
           <Field
             name="name"
             label={t("settings.name")}
@@ -79,7 +87,21 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
               {d.subscription?.storeAccess?.path}
             </a>
           </p>
-          <div className="sm:col-span-2"><IndustrySetupFields industries={industries} onIndustriesChange={setIndustries} modules={modules} onModulesChange={setModules} businessName={s.name} /></div>
+          </div>
+          </CollapsibleSection>
+          <CollapsibleSection
+            title="Segmentos e módulos"
+            description="Escolha os segmentos atendidos e os recursos disponíveis para esta empresa."
+            className="sm:col-span-2"
+          >
+            <IndustrySetupFields industries={industries} onIndustriesChange={setIndustries} modules={modules} onModulesChange={setModules} businessName={s.name} />
+          </CollapsibleSection>
+          <CollapsibleSection
+            title="Operação e regras comerciais"
+            description="Localização, endereço do site, vendas, estoque e moeda."
+            className="sm:col-span-2"
+          >
+          <div className="grid gap-4 sm:grid-cols-2">
           <Field
             name="location"
             label={t("settings.location")}
@@ -136,8 +158,15 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
           <p className="text-xs text-amber-700 dark:text-amber-300 sm:col-span-2">
             {t("settings.currencyHint")}
           </p>
+          </div>
+          </CollapsibleSection>
           {!isFirebase && (
-            <fieldset className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-700 p-4 sm:col-span-2">
+            <CollapsibleSection
+              title="Acesso e autenticação"
+              description="Defina quais métodos de entrada são aceitos no ambiente local."
+              className="sm:col-span-2"
+            >
+            <fieldset className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
               <legend className="px-2 font-medium">
                 {t("localAuth.allowed")}
               </legend>
@@ -164,8 +193,12 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
                 ))}
               </div>
             </fieldset>
+            </CollapsibleSection>
           )}
-          <Button disabled={busy}>{t("save")}</Button>
+          <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-slate-500 dark:text-slate-400">As alterações são aplicadas após salvar as configurações.</p>
+            <Button disabled={busy}>{t("save")}</Button>
+          </div>
         </form>
       </Card>
       <div className="grid gap-4 sm:grid-cols-3">
