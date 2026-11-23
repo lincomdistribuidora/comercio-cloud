@@ -119,9 +119,11 @@ export function AppearanceFields({ settings }) {
         Usar fundo padrão do modo claro/escuro
       </label>
       <p className="text-xs">
-        O tema é aplicado ao painel, ao sidebar e ao site público. Cores de
-        texto com pouco contraste são ajustadas automaticamente. Salve as
-        configurações para aplicar.
+        Ao escolher um perfil de acessibilidade, a Órbita aplica uma paleta
+        inicial própria para o modo claro ou escuro ativo. Você ainda pode
+        personalizar o fundo e o destaque manualmente. O perfil e as cores
+        escolhidas são salvos junto com o tema e aplicados ao painel e ao site
+        público após salvar.
       </p>
     </fieldset>
   );
