@@ -1,5 +1,4 @@
 import { companyAppearance } from "../domain/companyAppearance";
-import { rateFor } from "../domain/partnerLedger";
 import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
@@ -110,11 +109,10 @@ export function PartnerPortal() {
       {!report && !reportError && <p role="status">Carregando relatório…</p>}
       {report && <>
         {page === "overview" && <Card title="Sua evolução">
-          <p className="text-3xl font-semibold">{activeStores} clientes ativos · {rateFor(activeStores)}% de comissão</p>
-          <progress className="mt-4 w-full" aria-label="Lojas ativas para atingir 20%" value={Math.min(activeStores,20)} max={20}/>
-          <p>{activeStores >= 20 ? "Faixa máxima atingida." : `Faltam ${20-activeStores} clientes ativos para atingir 20%.`}</p>
-          <p className="mt-3">1–9 clientes: 5% · 10–14: 10% · 15–19: 15% · 20 ou mais: 20%.</p>
-          <p>A comissão depende de pagamentos confirmados. A faixa atual não recalcula ganhos anteriores.</p>
+          <p className="text-3xl font-semibold">{activeStores} clientes ativos indicados</p>
+          <p className="mt-3 text-lg font-semibold text-brand">Sua participação: 50% da receita líquida</p>
+          <p className="mt-2">Não existem faixas de 5%, 10%, 15% ou 20%. Sua comissão é calculada sobre os pagamentos confirmados dos clientes indicados, depois da dedução das tarifas do meio de pagamento.</p>
+          <p className="mt-2 text-sm text-slate-500">A comissão permanece recorrente enquanto o cliente indicado estiver pagando e você permanecer elegível ao programa.</p>
         </Card>}
         {page === "referrals" && <Card title="Clientes indicados">
           <div className="mb-4 flex flex-wrap gap-4"><label>De<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>Até<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><Button secondary onClick={()=>{setFrom("");setTo("");}}>Limpar filtros</Button></div>
@@ -122,11 +120,15 @@ export function PartnerPortal() {
           {invalidRange ? <p role="alert">A data final deve ser igual ou posterior à inicial.</p> : referrals.length ? <ul className="divide-y">{referrals.map(r => <li className="py-3 break-all" key={r.id}>Loja {r.id} · {({active:"Ativa",pending:"Pendente",inactive:"Inativa"})[r.status] || "Em análise"} · {r.createdAt ? new Date(r.createdAt).toLocaleDateString("pt-BR") : "Data indisponível"}</li>)}</ul> : <p className="py-6">Nenhuma indicação neste período.</p>}
         </Card>}
         {page === "earnings" && <>
-          <Card title="Comissões recebidas"><p>Apuração financeira ainda não integrada. Não há saldo ou pagamentos confirmados disponíveis para consulta.</p><p>Os ganhos por período serão exibidos após a integração dos pagamentos, estornos e repasses.</p></Card>
-          <Card title="Bônus anual — 20% do lucro líquido elegível">
-            <p>Além da comissão por indicação, a regra comercial prevê um bônus de 20% sobre o lucro líquido efetivamente gerado pelos clientes indicados em cada ciclo de 12 meses, conforme prazo dos contratos, permanência dos clientes e pagamentos realizados.</p>
-            <p className="mt-3">Exemplo fictício: 20 clientes com R$ 80 de lucro líquido mensal cada, ativos por 12 meses, geram R$ 19.200 de lucro líquido acumulado. O bônus ilustrativo de 20% seria R$ 3.840.</p>
-            <p className="mt-3">A apuração financeira e os repasses ainda não estão integrados ao sistema. Este exemplo não representa saldo disponível ou promessa de pagamento; a apuração dependerá dos dados reais e do contrato de parceria.</p>
+          <Card title="Comissões — participação de 50%">
+            <p>Você recebe 50% da receita líquida dos pagamentos confirmados dos clientes que indicou. Primeiro são descontadas as tarifas do gateway; depois, o valor líquido é dividido em 50% para o parceiro, 20% para a reserva de bonificação e 30% para a operação Órbita.</p>
+            <p className="mt-3">Exemplo: em um pagamento bruto de R$ 100,00 com tarifa de R$ 4,00, o líquido é R$ 96,00. Sua participação é R$ 48,00.</p>
+            <p className="mt-3">O extrato, a conciliação e a solicitação de repasses serão habilitados quando os pagamentos e webhooks do provedor estiverem integrados. Nenhum saldo estimado é apresentado como dinheiro disponível.</p>
+          </Card>
+          <Card title="Bonificação anual — ranking por desempenho">
+            <p>20% da receita líquida de cada pagamento é destinada à reserva de bonificação anual. A distribuição considera o resultado dos clientes efetivamente pagantes indicados.</p>
+            <p className="mt-3">A primeira metade do ranking recebe peso 2 e a segunda metade recebe peso 1. A participação individual depende do fechamento anual, dos pagamentos e estornos conciliados, dos custos apurados e da elegibilidade prevista no regulamento.</p>
+            <p className="mt-3">O ranking e os valores individuais só serão exibidos como definitivos após a apuração auditável. Por enquanto, não há saldo de bonificação ou repasse confirmado disponível.</p>
           </Card>
         </>}
       </>}
