@@ -73,6 +73,17 @@
 :root.dark[data-color-vision="tritanopia"] { --brand: 225 150 225 !important; }
 :root.dark[data-color-vision="achromatopsia"] { --brand: 235 235 235 !important; }
 :root.dark[data-color-vision="high-contrast"] { --brand: 120 195 255 !important; }
+:root.dark[data-color-vision="achromatopsia"] { --brand: 235 235 235 !important; --a11y-success: #e5e5e5; --a11y-warning: #c8c8c8; --a11y-danger: #ffffff; --a11y-info: #d5d5d5; }
+:root[data-color-vision="protanopia"] [data-company-theme] { --brand: 0 90 156 !important; }
+:root[data-color-vision="deuteranopia"] [data-company-theme] { --brand: 0 82 145 !important; }
+:root[data-color-vision="tritanopia"] [data-company-theme] { --brand: 126 50 120 !important; }
+:root[data-color-vision="achromatopsia"] [data-company-theme] { --brand: 40 40 40 !important; }
+:root[data-color-vision="high-contrast"] [data-company-theme] { --brand: 0 70 130 !important; }
+:root.dark[data-color-vision="protanopia"] [data-company-theme] { --brand: 96 190 255 !important; }
+:root.dark[data-color-vision="deuteranopia"] [data-company-theme] { --brand: 105 190 245 !important; }
+:root.dark[data-color-vision="tritanopia"] [data-company-theme] { --brand: 225 150 225 !important; }
+:root.dark[data-color-vision="achromatopsia"] [data-company-theme] { --brand: 235 235 235 !important; }
+:root.dark[data-color-vision="high-contrast"] [data-company-theme] { --brand: 120 195 255 !important; }
 :root[data-color-vision] .text-emerald-700, :root[data-color-vision] .text-green-700 { color: var(--a11y-success) !important; }
 :root[data-color-vision] .text-amber-700, :root[data-color-vision] .text-yellow-700 { color: var(--a11y-warning) !important; }
 :root[data-color-vision] .text-red-700, :root[data-color-vision] .text-rose-700 { color: var(--a11y-danger) !important; }
