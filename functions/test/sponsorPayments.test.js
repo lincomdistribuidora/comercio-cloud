@@ -104,6 +104,34 @@ test("extracts Pix payment data from the Orders transactions structure", () => {
   assert.equal(normalizeOrderPaymentStatus({ status: "processed" }), "pending");
 });
 
+test("normalizes an accredited Mercado Pago Orders payment as approved", () => {
+  const order = {
+    status: "processed",
+    transactions: {
+      payments: [{
+        id: "PAY01M87C14F57K2WABTV1HMDEHJQ",
+        status: "processed",
+        status_detail: "accredited",
+        amount: "1.00",
+      }],
+    },
+  };
+  assert.equal(normalizeOrderPaymentStatus(order), "approved");
+});
+
+test("does not approve a processed order without the accredited payment detail", () => {
+  const order = {
+    status: "processed",
+    transactions: {
+      payments: [{
+        status: "processed",
+        status_detail: "pending_review_manual",
+      }],
+    },
+  };
+  assert.equal(normalizeOrderPaymentStatus(order), "processed");
+});
+
 test("uses the separately configured secret, not the token prefix, to select environment", () => {
   assert.equal(tokenMatchesEnvironment("TEST-123456", "test"), true);
   assert.equal(tokenMatchesEnvironment("APP_USR-123456", "test"), true);
