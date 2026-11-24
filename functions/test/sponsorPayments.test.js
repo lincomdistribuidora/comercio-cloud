@@ -7,6 +7,7 @@ import {
   tokenMatchesEnvironment,
   normalizeSponsorEnvironment,
   isMercadoPagoOrderId,
+  createSponsorExternalReference,
   extractOrderPayment,
   normalizeOrderPaymentStatus,
   verifySignature,
@@ -32,6 +33,14 @@ test("accepts alphanumeric Mercado Pago Orders identifiers", () => {
   for (const id of ["", "123456789", "ORD", "order with spaces", null, 123]) {
     assert.equal(isMercadoPagoOrderId(id), false);
   }
+});
+
+test("generates Mercado Pago external_reference using only accepted identifier characters", () => {
+  const reference = createSponsorExternalReference("CjoajTi02TaXb081uqfi");
+  assert.equal(reference, "orbita_sponsor_CjoajTi02TaXb081uqfi");
+  assert.match(reference, /^[A-Za-z0-9_-]+$/);
+  assert.equal(reference.includes(":"), false);
+  assert.throws(() => createSponsorExternalReference("invalid id"), /Identificador interno/);
 });
 
 test("extracts Pix payment data from the Orders transactions structure", () => {
