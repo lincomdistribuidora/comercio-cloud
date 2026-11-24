@@ -65,7 +65,7 @@ export const createSponsorPix = onCall({ region: REGION, secrets: [MP_ACCESS_TOK
   if (!isAllowedSponsorAmount(amountCents))
     fail("invalid-argument", "Valor de patrocínio inválido. Escolha uma das cotas disponíveis ou o teste de R$ 1,00.");
   let token;
-  try { token = MP_ACCESS_TOKEN.value(); }
+  try { token = MP_ACCESS_TOKEN.value().trim(); }
   catch { fail("failed-precondition", "A integração Mercado Pago ainda não foi configurada. Consulte o passo a passo nesta página."); }
   if (!isMercadoPagoAccessToken(token))
     fail("failed-precondition", "O Access Token do Mercado Pago não está válido. Cadastre um token TEST- (testes) ou APP_USR- (produção) no Firebase Secret Manager.");
@@ -161,7 +161,7 @@ export const sponsorPaymentWebhook = onRequest({
   const requestId = req.get("x-request-id") || "";
   const signature = req.get("x-signature") || "";
   let webhookSecret, token;
-  try { webhookSecret = MP_WEBHOOK_SECRET.value(); token = MP_ACCESS_TOKEN.value(); }
+  try { webhookSecret = MP_WEBHOOK_SECRET.value().trim(); token = MP_ACCESS_TOKEN.value().trim(); }
   catch { return res.status(503).send("Payment integration not configured"); }
   if (!/^\d+$/.test(dataId)) return res.status(400).send("Invalid payment id");
   if (!isMercadoPagoAccessToken(token)) return res.status(503).send("Payment access token not configured");
