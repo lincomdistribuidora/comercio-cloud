@@ -4,6 +4,8 @@ import { createHmac } from "node:crypto";
 import {
   isAllowedSponsorAmount,
   isMercadoPagoAccessToken,
+  tokenMatchesEnvironment,
+  normalizeSponsorEnvironment,
   verifySignature,
 } from "../src/sponsorPayments.js";
 
@@ -37,4 +39,18 @@ test("validates Mercado Pago webhook signature using request id and payment id",
   assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}zz`, requestId, dataId, secret }), false);
   assert.equal(verifySignature({ signature: `ts=bad,v1=${v1}`, requestId, dataId, secret }), false);
   assert.equal(verifySignature({ signature: "", requestId, dataId, secret }), false);
+});
+
+test("binds Access Token prefix to the selected Mercado Pago environment", () => {
+  assert.equal(tokenMatchesEnvironment("TEST-123456", "test"), true);
+  assert.equal(tokenMatchesEnvironment("APP_USR-123456", "production"), true);
+  assert.equal(tokenMatchesEnvironment("APP_USR-123456", "test"), false);
+  assert.equal(tokenMatchesEnvironment("TEST-123456", "production"), false);
+});
+
+test("defaults unknown sponsor payment environment to test", () => {
+  assert.equal(normalizeSponsorEnvironment("production"), "production");
+  for (const value of ["", null, "live", "PROD", undefined]) {
+    assert.equal(normalizeSponsorEnvironment(value), "test");
+  }
 });
