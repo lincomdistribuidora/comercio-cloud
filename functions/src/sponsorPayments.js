@@ -6,7 +6,7 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 const REGION = "southamerica-east1";
 const MP_ACCESS_TOKEN = defineSecret("MP_ACCESS_TOKEN");
 const MP_WEBHOOK_SECRET = defineSecret("MP_WEBHOOK_SECRET");
-const ALLOWED_AMOUNTS = new Set([100, 10000, 100000, 200000, 300000]);
+const ALLOWED_AMOUNTS = new Set([100, 10000, 100000, 200000, 300000]);\nexport const isAllowedSponsorAmount = value => Number.isSafeInteger(value) && ALLOWED_AMOUNTS.has(value);
 
 function fail(code, message) { throw new HttpsError(code, message); }
 function paymentApiUrl(id = "") {
@@ -17,7 +17,7 @@ function webhookUrl() {
   if (!project) throw new Error("Projeto Google Cloud não identificado.");
   return `https://${REGION}-${project}.cloudfunctions.net/sponsorPaymentWebhook`;
 }
-function verifySignature({ signature, requestId, dataId, secret }) {
+export function verifySignature({ signature, requestId, dataId, secret }) {
   if (!signature || !requestId || !dataId || !secret) return false;
   const parts = Object.fromEntries(signature.split(",").map(part => {
     const [key, ...value] = part.trim().split("=");
@@ -54,7 +54,7 @@ export const createSponsorPix = onCall({ region: REGION, secrets: [MP_ACCESS_TOK
   if (!email || req.auth.token.email_verified !== true)
     fail("failed-precondition", "Confirme seu e-mail na conta Órbita antes de gerar o Pix.");
   const amountCents = req.data?.amountCents;
-  if (!Number.isSafeInteger(amountCents) || !ALLOWED_AMOUNTS.has(amountCents))
+  if (!isAllowedSponsorAmount(amountCents))
     fail("invalid-argument", "Valor de patrocínio inválido. Escolha uma das cotas disponíveis ou o teste de R$ 1,00.");
   let token;
   try { token = MP_ACCESS_TOKEN.value(); }
