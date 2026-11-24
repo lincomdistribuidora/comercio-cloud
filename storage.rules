@@ -29,7 +29,7 @@ service firebase.storage {
         (m.role == "owner" || permission in m.permissions);
     }
 
-    function published(tid) {
+    function promoted(tid) {\n      let data = firestore.get(/databases/(default)/documents/tenants/$(tid)).data;\n      return data.sponsorPromotionEnabled == true &&\n        data.sponsorPromotionUntil > request.time;\n    }\n\n    function published(tid) {
       return firestore.get(
         /databases/(default)/documents/tenants/$(tid)
       ).data.publicSite.enabled == true;
@@ -45,7 +45,7 @@ service firebase.storage {
       // A logo só é pública quando o site do próprio tenant está publicado.
       // Membros ativos também podem visualizar a logo no painel administrativo.
       allow read: if (category in ["logo", "menus"] &&
-        (activeMember(tid) || published(tid)));
+        (activeMember(tid) || published(tid) || promoted(tid)));
 
       // Somente o proprietário ativo da empresa pode criar/substituir/remover
       // sua logo. Suporte da plataforma não recebe acesso cruzado por claim.
