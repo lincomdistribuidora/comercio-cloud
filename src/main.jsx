@@ -42,7 +42,7 @@ function Root() {
   if (import.meta.env.DEV && window.location.pathname === "/teste-cobrancas") return <BillingLab />;
   if (isFirebase && route === "suporte") return <Support />;
   if (isFirebase && route === "parceiros") return <PartnerLanding />;
-  if (isFirebase && route === "patrocinador") return <SponsorPage />;
+  if (isFirebase && (route === "patrocinador" || route.startsWith("patrocinador/"))) return <SponsorPage />;
   if (isFirebase && partnerPath) return <PartnerPortal />;
   if (isFirebase && route === "planos") return <CommercialPlans />;
   return <PartnerEntryGate><App /></PartnerEntryGate>;
