@@ -105,8 +105,8 @@ export function SponsorPage() {
 
   async function generatePix(event) {
     event.preventDefault();
-    const numericAmount = Number(amount.trim().replace(",", "."));
-    const amountCents = Math.round(numericAmount * 100);
+    const amountCents = Number(amount);
+    const numericAmount = amountCents / 100;
     if (!Number.isFinite(numericAmount) || !Number.isSafeInteger(amountCents) || amountCents < 100 || amountCents > 100000000) {
       setError("Informe um valor entre R$ 1,00 e R$ 1.000.000,00.");
       return;
