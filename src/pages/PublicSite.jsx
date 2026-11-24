@@ -116,7 +116,9 @@ export function PublicSite() {
             </div>
           </section>
 
-          {route === "home" && <PublicSponsorCarousel />}\n\n          <section id="recursos" className="scroll-mt-24 border-y border-white/10 bg-[#0d1b2a]">
+          {route === "home" && <PublicSponsorCarousel />}
+
+          <section id="recursos" className="scroll-mt-24 border-y border-white/10 bg-[#0d1b2a]">
             <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
               <div className="max-w-2xl"><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Uma plataforma, várias possibilidades</p><h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">O que você precisa para cuidar melhor do seu comércio.</h2><p className="mt-4 leading-relaxed text-slate-400">Ferramentas integradas para organizar o dia a dia, acompanhar a operação e crescer com mais controle.</p></div>
               <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
