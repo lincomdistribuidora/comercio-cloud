@@ -196,7 +196,7 @@ export function SponsorPage() {
     .filter(item => item.sponsorshipType === "monthly" && item.confirmedAt)
     .sort((a, b) => (b.confirmedAt || "").localeCompare(a.confirmedAt || ""))[0] || null;
   const monthlyGraceEnd = latestMonthlySponsorship?.gracePeriodEndsAt;
-  const monthlyExpiry = latestMonthlySponsorship?.expiresAt;
+  const monthlyExpiry = latestMonthlySponsorship?.validUntil || latestMonthlySponsorship?.expiresAt;
   const monthlyInGrace = latestMonthlySponsorship?.status === "approved" &&
     (latestMonthlySponsorship.billingStatus === "past_due" ||
       (monthlyExpiry && monthlyGraceEnd && Date.now() >= new Date(monthlyExpiry).getTime() &&
@@ -279,7 +279,7 @@ export function SponsorPage() {
               </div>
               {item.sponsorDescription && <p className="mt-3 whitespace-pre-wrap text-sm text-slate-300">{item.sponsorDescription}</p>}
               {item.confirmedAt && <p className="mt-2 text-xs text-slate-400">Confirmado em {dateTime(item.confirmedAt)}</p>}
-              {item.sponsorshipType === "monthly" && item.status === "approved" && item.expiresAt && <p className="mt-1 text-xs text-cyan-200">Validade regular de 30 dias até {dateTime(item.expiresAt)}. Se não renovar, há mais 3 dias de tolerância até {dateTime(item.gracePeriodEndsAt)}; depois disso o anúncio é removido. A renovação é feita com um novo Pix.</p>}
+              {item.sponsorshipType === "monthly" && item.status === "approved" &&  (item.validUntil || item.expiresAt) && <p className="mt-1 text-xs text-cyan-200">Validade regular de 30 dias até {dateTime(item.validUntil || item.expiresAt)}. Se não renovar, há mais 3 dias de tolerância até {dateTime(item.gracePeriodEndsAt)}; depois disso o anúncio é removido. A renovação é feita com um novo Pix.</p>}
               {item.billingStatus === "past_due" && <p className="mt-1 text-xs text-amber-100">Período regular encerrado. O anúncio permanece durante a tolerância até {dateTime(item.gracePeriodEndsAt)}.</p>}{item.status === "expired" && <p className="mt-1 text-xs text-amber-100">Os 30 dias de validade e os 3 dias de tolerância terminaram. O patrocínio foi encerrado.</p>}
             </article>)}</div> : <p className="mt-6 rounded-xl border border-dashed border-white/15 p-6 text-center text-sm text-slate-400">{history.length ? "Nenhum registro nesta categoria." : "Ainda não há patrocínios registrados nesta conta."}</p>}
           </section>
