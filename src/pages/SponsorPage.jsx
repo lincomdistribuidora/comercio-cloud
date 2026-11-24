@@ -16,6 +16,8 @@ const savePaymentEnvironment = httpsCallable(firebase.functions, "setSponsorPaym
 const statusLabel = status => ({
   approved: "Confirmado",
   pending: "Aguardando pagamento",
+  action_required: "Aguardando pagamento",
+  processed: "Em processamento",
   creating: "Preparando cobrança",
   expired: "Encerrado pelo prazo mensal",
   cancelled: "Cancelado",
@@ -161,7 +163,7 @@ export function SponsorPage() {
     errors: history.filter(item => ["creation_failed", "rejected", "error", "failed"].includes(item.status)),
     inactive: history.filter(item => item.status === "expired"),
     cancelled: history.filter(item => item.status === "cancelled"),
-    pending: history.filter(item => ["pending", "creating", "in_process"].includes(item.status)),
+    pending: history.filter(item => ["pending", "action_required", "creating", "in_process", "processed"].includes(item.status)),
   };
   const historyCards = [
     { id: "active", label: "Ativos", count: historyGroups.active.length },
