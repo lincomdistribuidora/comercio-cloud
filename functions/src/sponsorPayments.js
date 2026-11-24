@@ -17,7 +17,8 @@ const SECRET_PAIRS = {
 const CONFIG_REF = () => getFirestore().doc("platformSettings/sponsorPayments");
 const MIN_SPONSOR_AMOUNT_CENTS = 100;
 const MAX_SPONSOR_AMOUNT_CENTS = 100000000;
-const SPONSOR_PERIOD_DAYS = 33;
+const SPONSOR_PERIOD_DAYS = 30;
+const SPONSOR_GRACE_DAYS = 3;
 const MP_API_BASE = "https://api.mercadopago.com";
 const WEBHOOK_TOLERANCE_SECONDS = 300;
 
@@ -273,7 +274,8 @@ async function handleCreateSponsorPix(req, forcedEnvironment = null) {
           confirmedAt: FieldValue.serverTimestamp(),
           approvedAmountCents: amountCents,
           ...(sponsorshipType === "monthly"
-            ? { expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)) }
+            ? { expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)),
+              gracePeriodEndsAt: Timestamp.fromDate(new Date(Date.now() + (SPONSOR_PERIOD_DAYS + SPONSOR_GRACE_DAYS) * 24 * 60 * 60 * 1000)) }
             : {}),
         }
         : {};
@@ -402,7 +404,8 @@ export const getSponsorPaymentStatus = onCall({
             confirmedAt: FieldValue.serverTimestamp(),
             approvedAmountCents: current.get("amountCents"),
             ...(current.get("sponsorshipType") === "monthly"
-              ? { expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)) }
+              ? { expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)),
+              gracePeriodEndsAt: Timestamp.fromDate(new Date(Date.now() + (SPONSOR_PERIOD_DAYS + SPONSOR_GRACE_DAYS) * 24 * 60 * 60 * 1000)) }
               : {}),
           });
         }
@@ -435,7 +438,7 @@ export const getSponsorPaymentStatus = onCall({
 
 export const getSponsorPayments = onCall({ region: REGION }, async req => {
   if (!req.auth) fail("unauthenticated", "Entre na sua conta.");
-  const snapshot = await getFirestore().collection("sponsorPayments").where("ownerUid", "==", req.auth.uid).limit(100).get();
+  const snapshot = await getFirestore().collection("sponsorPayments").where("ownerUid", "==", req.auth.uid).get();
   const iso = value => value?.toDate?.().toISOString() || null;
   const payments = snapshot.docs.map(doc => {
     const data = doc.data();
@@ -443,6 +446,8 @@ export const getSponsorPayments = onCall({ region: REGION }, async req => {
       sponsorshipType: data.sponsorshipType || "one_time", sponsorDescription: data.sponsorDescription || "",
       status: data.status || "pending", providerStatusDetail: data.providerStatusDetail || null,
       createdAt: iso(data.createdAt), confirmedAt: iso(data.confirmedAt), expiresAt: iso(data.expiresAt),
+      gracePeriodEndsAt: iso(data.gracePeriodEndsAt), billingStatus: data.billingStatus || "current",
+      approvedAmountCents: data.approvedAmountCents ?? null,
       environment: data.environment || "production" };
   }).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
   return { payments };
@@ -516,7 +521,8 @@ export const sponsorPaymentWebhook = onRequest({
         Object.assign(update, {
           confirmedAt: FieldValue.serverTimestamp(),
           approvedAmountCents: expectedAmount,
-          ...(snap.get("sponsorshipType") === "monthly" ? { expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)) } : {}),
+          ...(snap.get("sponsorshipType") === "monthly" ? { expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)),
+              gracePeriodEndsAt: Timestamp.fromDate(new Date(Date.now() + (SPONSOR_PERIOD_DAYS + SPONSOR_GRACE_DAYS) * 24 * 60 * 60 * 1000)) } : {}),
         });
       }
       tx.set(ref, update, { merge: true });
@@ -532,20 +538,42 @@ export const sponsorPaymentWebhook = onRequest({
 });
 
 
-/** Encerra patrocínios mensais 33 dias após a confirmação do Pix. */
+/** Marca inadimplência após 30 dias e encerra o patrocínio ao fim dos 3 dias de tolerância. */
 export const expireMonthlySponsorships = onSchedule({ region: REGION, schedule: "0 3 * * *", timeZone: "America/Sao_Paulo" }, async () => {
   const db = getFirestore();
   const now = Timestamp.now();
+  let delinquentCount = 0;
   let expiredCount = 0;
   while (true) {
     const due = await db.collection("sponsorPayments").where("status", "==", "approved")
       .where("sponsorshipType", "==", "monthly").where("expiresAt", "<=", now).limit(400).get();
     if (due.empty) break;
     const batch = db.batch();
-    for (const doc of due.docs) batch.update(doc.ref, { status: "expired", cancellationReason: "monthly_period_elapsed", cancelledAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+    for (const doc of due.docs) {
+      const graceEnd = doc.get("gracePeriodEndsAt");
+      // Registros antigos já guardavam 33 dias em expiresAt; preserva a data anterior.
+      if (graceEnd && graceEnd.toMillis() > now.toMillis()) {
+        if (doc.get("billingStatus") !== "past_due") {
+          batch.update(doc.ref, {
+            billingStatus: "past_due",
+            delinquencyStartedAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+          delinquentCount++;
+        }
+      } else {
+        batch.update(doc.ref, {
+          status: "expired",
+          billingStatus: "expired",
+          cancellationReason: "monthly_period_elapsed",
+          cancelledAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        expiredCount++;
+      }
+    }
     await batch.commit();
-    expiredCount += due.size;
     if (due.size < 400) break;
   }
-  console.info("expireMonthlySponsorships completed", { expiredCount });
+  console.info("expireMonthlySponsorships completed", { delinquentCount, expiredCount });
 });
