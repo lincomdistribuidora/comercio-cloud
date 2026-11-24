@@ -15,7 +15,7 @@ test("validates Mercado Pago webhook signature using request id and payment id",
   const ts = "1700000000";
   const manifest = `id:${dataId};request-id:${requestId};ts:${ts};`;
   const v1 = createHmac("sha256", secret).update(manifest).digest("hex");
-  assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}`, requestId, dataId, secret }), true);
+  assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}`, requestId, dataId, secret }), true);\n  assert.equal(verifySignature({ signature: `ts=${ts};v1=${v1}`, requestId, dataId, secret }), true);
   assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}`, requestId: "other", dataId, secret }), false);
   assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}`, requestId, dataId: "987654321", secret }), false);
   assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}`, requestId, dataId, secret: "wrong" }), false);
