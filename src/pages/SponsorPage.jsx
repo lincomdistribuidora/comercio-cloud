@@ -24,7 +24,7 @@ export function SponsorPage() {
   const [notice, setNotice] = useState("");
   const [payment, setPayment] = useState(null);
   const [setupGuide, setSetupGuide] = useState(false);
-  const [paymentConfig, setPaymentConfig] = useState({ environment: "test", canManage: false, loading: true });
+  const [paymentConfig, setPaymentConfig] = useState({ environment: null, canManage: false, loading: true });
 
   useEffect(() => onAuthStateChanged(firebase.auth, value => {
     setUser(value);
@@ -32,12 +32,12 @@ export function SponsorPage() {
   }), []);
 
   useEffect(() => {
-    if (!user) { setPaymentConfig({ environment: "test", canManage: false, loading: false }); return; }
+    if (!user) { setPaymentConfig({ environment: null, canManage: false, loading: false }); return; }
     let active = true;
     readPaymentConfig().then(result => {
       if (active) setPaymentConfig({ ...result.data, loading: false });
     }).catch(() => {
-      if (active) setPaymentConfig({ environment: "test", canManage: false, loading: false });
+      if (active) setPaymentConfig({ environment: null, canManage: false, loading: false });
     });
     return () => { active = false; };
   }, [user]);
@@ -111,14 +111,14 @@ export function SponsorPage() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm font-semibold text-slate-100">Ambiente de pagamentos Mercado Pago</p>
-                <p className="mt-1 text-sm text-slate-300">{paymentConfig.environment === "production" ? "Produção: pagamentos podem movimentar dinheiro real." : "Testes: utiliza credenciais TEST- e contas de teste."}</p>
+                <p className="mt-1 text-sm text-slate-300">{paymentConfig.loading ? "Consultando configuração segura do servidor…" : !paymentConfig.environment ? "Não foi possível consultar o ambiente. A geração de Pix ficará bloqueada até a configuração responder." : paymentConfig.environment === "production" ? "Produção: pagamentos podem movimentar dinheiro real." : "Testes: utiliza credenciais TEST- e contas de teste."}</p>
                 <p className="mt-1 text-xs text-slate-400">{paymentConfig.canManage ? "Somente a administração da Órbita pode alterar esta configuração." : "O ambiente é definido pela administração da Órbita."}</p>
               </div>
               {paymentConfig.canManage ? <label className="flex min-w-48 flex-col gap-1 text-sm font-semibold text-slate-200">Ambiente ativo
                 <select aria-label="Ambiente do Mercado Pago" disabled={busy || paymentConfig.loading} value={paymentConfig.environment} onChange={event => changePaymentEnvironment(event.target.value)} className="min-h-11 rounded-lg border border-white/20 bg-[#081321] px-3 py-2 text-white">
                   <option value="test">Testes (TEST-)</option><option value="production">Produção (APP_USR-)</option>
                 </select>
-              </label> : <span className="rounded-lg border border-white/15 px-4 py-3 text-sm font-bold">{paymentConfig.environment === "production" ? "PRODUÇÃO" : "TESTES"}</span>}
+              </label> : <span className="rounded-lg border border-white/15 px-4 py-3 text-sm font-bold">{paymentConfig.environment === "production" ? "PRODUÇÃO" : paymentConfig.environment === "test" ? "TESTES" : "INDISPONÍVEL"}</span>}
             </div>
           </section>
 
@@ -129,7 +129,7 @@ export function SponsorPage() {
                 <div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold text-cyan-200">{item.label}</span>{index === 3 && <BadgeCheck size={19} className="text-cyan-200" aria-label="Maior cota"/>}</div>
                 <p className="mt-5 text-3xl font-bold tracking-tight">{money(item.amount)}</p>
                 <p className="mt-3 min-h-16 flex-1 text-sm leading-relaxed text-slate-400">{item.description}</p>
-                <button type="button" disabled={busy} onClick={() => generatePix(item.amountCents)} className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-50"><QrCode size={16}/> Gerar QR Code Pix</button>
+                <button type="button" disabled={busy || paymentConfig.loading || !paymentConfig.environment} onClick={() => generatePix(item.amountCents)} className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-50"><QrCode size={16}/> Gerar QR Code Pix</button>
               </article>)}
             </div>
           </section>
@@ -140,7 +140,7 @@ export function SponsorPage() {
                 <p className="mt-3 text-3xl font-bold">R$ 1,00</p>
                 <p className="mt-2 text-sm leading-relaxed text-slate-300">Transação de baixo valor para validar a integração de ponta a ponta. O valor será efetivamente cobrado e recebido pela conta Mercado Pago da Órbita. Não é uma cota pública de patrocínio.</p>
               </div>
-              <button type="button" disabled={busy} onClick={() => generatePix(100)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-200/40 bg-amber-200 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-amber-100 disabled:opacity-50"><QrCode size={16}/> Gerar Pix de R$ 1,00</button>
+              <button type="button" disabled={busy || paymentConfig.loading || !paymentConfig.environment} onClick={() => generatePix(100)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-200/40 bg-amber-200 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-amber-100 disabled:opacity-50"><QrCode size={16}/> Gerar Pix de R$ 1,00</button>
             </div>
           </section>
         </>}
@@ -159,7 +159,7 @@ export function SponsorPage() {
             <button type="button" disabled={busy} onClick={checkPayment} className="mt-5 rounded-xl border border-cyan-200/30 px-5 py-3 text-sm font-semibold text-cyan-100 disabled:opacity-50">Já paguei — consultar confirmação</button>
           </>}
           {payment.ticketUrl && <p className="mt-4"><a className="text-sm text-cyan-200 underline" href={payment.ticketUrl} target="_blank" rel="noreferrer">Abrir pagamento no Mercado Pago</a></p>}
-          <p className="mt-4 text-xs text-slate-500">Referência Órbita: {payment.paymentId} · Status: {payment.status}</p>
+          <p className="mt-4 text-xs text-slate-500">Ambiente: {payment.environment === "production" ? "Produção" : "Testes"} · Referência Órbita: {payment.paymentId} · Status: {payment.status}</p>
         </section>}
 
         <section className="rounded-2xl border border-white/10 bg-[#0d1b2a] p-6 sm:p-8">
