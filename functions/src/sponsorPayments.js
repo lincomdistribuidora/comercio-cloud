@@ -174,20 +174,19 @@ export const setSponsorPaymentEnvironment = onCall({ region: REGION }, async req
   return { environment };
 });
 
-export const createSponsorPix = onCall({
-  region: REGION,
-  secrets: [MP_ACCESS_TOKEN_TEST, MP_ACCESS_TOKEN_PROD],
-}, async req => {
+async function handleCreateSponsorPix(req, forcedEnvironment = null) {
   if (!req.auth) fail("unauthenticated", "Entre na sua conta Órbita antes de gerar o Pix.");
+  if (forcedEnvironment === "test" && !isPlatformOperator(req.auth.token))
+    fail("permission-denied", "A geração de Pix de teste é exclusiva do operador da plataforma.");
   const email = String(req.auth.token.email || "").trim().toLowerCase();
   if (!email || req.auth.token.email_verified !== true)
     fail("failed-precondition", "Confirme seu e-mail na conta Órbita antes de gerar o Pix.");
 
   const amountCents = req.data?.amountCents;
-  if (!isAllowedSponsorAmount(amountCents))
-    fail("invalid-argument", "Valor de patrocínio inválido. Escolha uma das cotas disponíveis ou o teste de R$ 1,00.");
+  if (!isAllowedSponsorAmount(amountCents) || (forcedEnvironment === "test" && amountCents !== 100))
+    fail("invalid-argument", "A função de teste aceita exclusivamente o valor de R$ 1,00.");
 
-  const environment = await currentEnvironment();
+  const environment = forcedEnvironment || await currentEnvironment();
   const tokenSecret = SECRET_PAIRS[environment].token;
   let token;
   try { token = tokenSecret.value().trim(); }
@@ -292,7 +291,17 @@ export const createSponsorPix = onCall({
     }));
     fail("unavailable", "Não foi possível gerar o Pix no Mercado Pago. Confira as credenciais e a configuração da conta.");
   }
-});
+}
+
+export const createSponsorPix = onCall({
+  region: REGION,
+  secrets: [MP_ACCESS_TOKEN_TEST, MP_ACCESS_TOKEN_PROD],
+}, req => handleCreateSponsorPix(req));
+
+export const createSponsorPixTest = onCall({
+  region: REGION,
+  secrets: [MP_ACCESS_TOKEN_TEST],
+}, req => handleCreateSponsorPix(req, "test"));
 
 export const getSponsorPaymentStatus = onCall({ region: REGION }, async req => {
   if (!req.auth) fail("unauthenticated", "Entre na sua conta.");
