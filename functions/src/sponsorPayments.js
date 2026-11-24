@@ -91,19 +91,29 @@ async function fetchMercadoPago(url, token, options = {}) {
   const responseText = await response.text();
   let payload = {};
   try { payload = responseText ? JSON.parse(responseText) : {}; }
-  catch { payload = { rawResponse: responseText.slice(0, 2000) }; }
+  catch { payload = {}; }
   if (!response.ok) {
-    const causes = Array.isArray(payload.cause) ? payload.cause : payload.cause ? [payload.cause] : [];
+    // A API Orders pode responder com objeto, lista de erros ou corpo não JSON.
+    const root = payload && typeof payload === "object" ? payload : {};
+    const causes = Array.isArray(root.cause) ? root.cause
+      : root.cause ? [root.cause]
+      : Array.isArray(root.errors) ? root.errors
+      : Array.isArray(payload) ? payload
+      : [];
+    const firstError = causes[0] || {};
     const safeDetails = {
-      message: typeof payload.message === "string" ? payload.message : null,
-      error: typeof payload.error === "string" ? payload.error : null,
+      message: typeof root.message === "string" ? root.message
+        : typeof firstError.message === "string" ? firstError.message : null,
+      error: typeof root.error === "string" ? root.error
+        : typeof root.error?.message === "string" ? root.error.message : null,
       cause: causes.slice(0, 5).map(item => ({
-        code: item?.code ?? null,
-        description: item?.description ?? item?.message ?? null,
+        code: item?.code ?? item?.type ?? null,
+        description: item?.description ?? item?.message ?? item?.detail ?? null,
         data: Array.isArray(item?.data) ? item.data.slice(0, 5) : null,
       })),
-      status: payload.status ?? null,
-      rawResponse: typeof payload.rawResponse === "string" ? payload.rawResponse.slice(0, 1000) : null,
+      status: root.status ?? response.status,
+      // Guarda o corpo recebido mesmo quando ele é JSON válido sem os campos esperados.
+      rawResponse: responseText ? responseText.slice(0, 1000) : null,
     };
     const error = new Error(
       safeDetails.message || safeDetails.error ||
