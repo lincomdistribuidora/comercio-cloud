@@ -78,7 +78,7 @@ export const firebaseRepository = {
     return (await httpsCallable(firebase.functions, "workspace")({ tenantId }))
       .data;
   },
-  async publicStore(path) {
+  async publicSponsorCarousel(cursor = 0) {\n    return (await httpsCallable(firebase.functions, "getPublicSponsorCarousel")({ cursor })).data;\n  },\n  async publicStore(path) {
     return (await httpsCallable(firebase.functions, "publicStore")({ path }))
       .data;
   },
