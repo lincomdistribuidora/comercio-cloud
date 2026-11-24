@@ -8,7 +8,7 @@ import { subscriptionBillingStatus } from "./domain/subscriptionBillingStatus.js
 import { billingLifecycleStatus } from "./domain/billingLifecycle.js";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { observed, usageReport, usagePricingConfig as readUsagePricingConfig } from "./usage.js";
