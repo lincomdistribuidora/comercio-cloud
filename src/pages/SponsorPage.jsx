@@ -44,13 +44,13 @@ export function SponsorPage() {
 
   async function changePaymentEnvironment(environment) {
     if (environment === "production" && !window.confirm("ATENÇÃO: o ambiente de PRODUÇÃO pode gerar cobranças reais no Mercado Pago. Confirma ativar a produção?")) return;
-    if (environment === "test" && !window.confirm("Alterar para TESTES? Novos pagamentos usarão somente credenciais TEST-. Pagamentos já criados continuam vinculados ao ambiente original.")) return;
+    if (environment === "test" && !window.confirm("Alterar para TESTES? Novos pagamentos usarão o Access Token cadastrado para Testes. Pagamentos já criados continuam vinculados ao ambiente original.")) return;
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await savePaymentEnvironment({ environment });
       setPaymentConfig(current => ({ ...current, environment: result.data.environment }));
       setPayment(null);
-      setNotice(environment === "production" ? "Produção ativada. Novos Pix poderão gerar cobranças reais." : "Ambiente de testes ativado. Novos Pix usarão credenciais TEST-.");
+      setNotice(environment === "production" ? "Produção ativada. Novos Pix poderão gerar cobranças reais." : "Ambiente de testes ativado. Novos Pix usarão as credenciais de teste cadastradas.");
     } catch (e) { setError(e.message || "Não foi possível alterar o ambiente."); }
     finally { setBusy(false); }
   }
@@ -111,12 +111,12 @@ export function SponsorPage() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm font-semibold text-slate-100">Ambiente de pagamentos Mercado Pago</p>
-                <p className="mt-1 text-sm text-slate-300">{paymentConfig.loading ? "Consultando configuração segura do servidor…" : !paymentConfig.environment ? "Não foi possível consultar o ambiente. A geração de Pix ficará bloqueada até a configuração responder." : paymentConfig.environment === "production" ? "Produção: pagamentos podem movimentar dinheiro real." : "Testes: utiliza credenciais TEST- e contas de teste."}</p>
+                <p className="mt-1 text-sm text-slate-300">{paymentConfig.loading ? "Consultando configuração segura do servidor…" : !paymentConfig.environment ? "Não foi possível consultar o ambiente. A geração de Pix ficará bloqueada até a configuração responder." : paymentConfig.environment === "production" ? "Produção: pagamentos podem movimentar dinheiro real." : "Testes: utiliza as credenciais de teste cadastradas no Firebase."}</p>
                 <p className="mt-1 text-xs text-slate-400">{paymentConfig.canManage ? "Somente a administração da Órbita pode alterar esta configuração." : "O ambiente é definido pela administração da Órbita."}</p>
               </div>
               {paymentConfig.canManage ? <label className="flex min-w-48 flex-col gap-1 text-sm font-semibold text-slate-200">Ambiente ativo
                 <select aria-label="Ambiente do Mercado Pago" disabled={busy || paymentConfig.loading} value={paymentConfig.environment} onChange={event => changePaymentEnvironment(event.target.value)} className="min-h-11 rounded-lg border border-white/20 bg-[#081321] px-3 py-2 text-white">
-                  <option value="test">Testes (TEST-)</option><option value="production">Produção (APP_USR-)</option>
+                  <option value="test">Testes</option><option value="production">Produção</option>
                 </select>
               </label> : <span className="rounded-lg border border-white/15 px-4 py-3 text-sm font-bold">{paymentConfig.environment === "production" ? "PRODUÇÃO" : paymentConfig.environment === "test" ? "TESTES" : "INDISPONÍVEL"}</span>}
             </div>
@@ -169,13 +169,13 @@ export function SponsorPage() {
           {setupGuide && <div className="mt-5 space-y-4 text-sm leading-relaxed text-slate-300">
             <ol className="list-decimal space-y-3 pl-5">
               <li>Crie ou acesse uma conta Mercado Pago em nome da operação Órbita. Para a empresa, utilize os dados do CNPJ/MEI e conclua as validações solicitadas pelo Mercado Pago.</li>
-              <li>Use o seletor de ambiente acima para alternar entre <b>Testes</b> (Access Token <code>TEST-</code>) e <b>Produção</b> (Access Token <code>APP_USR-</code>). A troca é global para novos pagamentos e exige confirmação. Pagamentos já criados permanecem vinculados ao ambiente original.</li>
+              <li>Use o seletor de ambiente acima para alternar entre <b>Testes</b> e <b>Produção</b>. Cada ambiente usa seu próprio Access Token e sua própria assinatura secreta. A troca é global para novos pagamentos e exige confirmação. Pagamentos já criados permanecem vinculados ao ambiente original.</li>
               <li>Não use a Public Key como token e não coloque o Access Token em arquivos .env do frontend, GitHub, Render ou nesta conversa. Em produção, o token normalmente começa com <code>APP_USR-</code>.</li>
               <li>Configure no Mercado Pago o webhook para a URL <code>sponsorPaymentWebhook</code> em cada ambiente disponível e mantenha os segredos separados. Atenção: esta implementação ainda chama a API legada <code>/v1/payments</code>; confirme que a aplicação permite esse produto/API antes de qualquer cobrança. Se a aplicação estiver restrita à API de Orders, a integração precisará ser migrada para Orders.</li>
               <li>No PowerShell, na pasta do projeto, cadastre os dois segredos diretamente no Firebase Secret Manager:</li>
             </ol>
             <pre className="overflow-x-auto rounded-xl bg-black/40 p-4 text-xs text-cyan-100">firebase functions:secrets:set MP_ACCESS_TOKEN_TEST --project comercio-cloud{"\n"}firebase functions:secrets:set MP_WEBHOOK_SECRET_TEST --project comercio-cloud{"\n"}firebase functions:secrets:set MP_ACCESS_TOKEN_PROD --project comercio-cloud{"\n"}firebase functions:secrets:set MP_WEBHOOK_SECRET_PROD --project comercio-cloud</pre>
-            <p>Cadastre cada par com as credenciais correspondentes ao ambiente: TEST- e assinatura do webhook de testes; APP_USR- e assinatura do webhook de produção. Nunca reutilize o segredo de assinatura entre ambientes sem confirmação expressa do painel.</p>
+            <p>Cadastre cada par com o Access Token e a assinatura secreta correspondentes ao mesmo ambiente, conforme exibidos no painel do Mercado Pago. O prefixo do token não determina o ambiente; a separação é feita pelos secrets cadastrados no Firebase.</p>
             <p>Depois, faça o deploy das funções de pagamento. A URL de webhook será <code>https://southamerica-east1-comercio-cloud.cloudfunctions.net/sponsorPaymentWebhook</code>. Cadastre essa URL no Mercado Pago e selecione eventos de pagamento.</p>
             <p className="rounded-xl border border-amber-300/20 bg-amber-300/10 p-3 text-amber-100">A geração do QR Code não confirma recebimento. A Órbita só marcará como pago quando consultar o pagamento no Mercado Pago e receber o status aprovado por webhook assinado.</p>
           </div>}
