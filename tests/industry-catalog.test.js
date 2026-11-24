@@ -16,6 +16,7 @@ test("módulos recomendados combinam segmentos sem duplicação", () => {
   const selected = modulesForIndustries(["distributor", "restaurant"]);
   assert.equal(new Set(selected).size, selected.length);
   assert.ok(selected.includes("sales") && selected.includes("menus"));
+  assert.equal(selected.includes("quality"), false, "qualidade não deve ser ativada automaticamente");
 });
 
 test("módulos especializados permanecem indisponíveis", () => {
@@ -32,7 +33,7 @@ test("textos sugeridos usam nome e segmento", () => {
 
 test("imobiliária e corretor recebem somente módulos da operação imobiliária", () => {
   const selected = modulesForIndustries(["real_estate", "real_estate_agent"]);
-  assert.deepEqual(selected, ["customers", "team", "finance", "reports", "website", "property_management", "quality"]);
+  assert.deepEqual(selected, ["customers", "team", "finance", "reports", "website", "property_management"]);
   for (const commerceModule of ["products", "sales", "stock", "suppliers", "menus", "employee_vouchers"])
     assert.equal(selected.includes(commerceModule), false);
 });
@@ -51,7 +52,7 @@ test("construtora recebe módulos comerciais, estoque e gestão de imóveis", ()
     assert.ok(selected.includes(id), `Esperava módulo ${id}`);
 });
 
-test("módulos antigos incompatíveis são removidos na leitura e configuração", () => {
+test("qualidade pode ser ativada ou desativada individualmente por empresa", () => {\n  assert.equal(normalizeModulesForIndustries(["products", "sales"], ["distributor"]).includes("quality"), false);\n  assert.equal(normalizeModulesForIndustries(["products", "sales", "quality"], ["distributor"]).includes("quality"), true);\n  assert.equal(normalizeModulesForIndustries(undefined, ["real_estate"]).includes("quality"), false);\n});\n\ntest("módulos antigos incompatíveis são removidos na leitura e configuração", () => {
   assert.deepEqual(
     normalizeModulesForIndustries(["products", "sales", "stock", "menus", "customers", "property_management"], ["real_estate"]),
     ["customers", "property_management"],
