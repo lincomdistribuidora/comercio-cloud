@@ -294,11 +294,26 @@ export function SponsorPage() {
             <p className="mt-4 text-lg leading-relaxed text-slate-300">Escolha quanto deseja contribuir e conte, se quiser, como podemos ajudar seu negócio com soluções de software ou consultoria.</p>
           </section>
 
+          <section aria-label="Como se tornar patrocinador" className="rounded-2xl border border-cyan-300/25 bg-[#102033] p-6 sm:p-8">
+            <div className="mx-auto max-w-3xl text-center">
+              <p className="text-xs font-bold uppercase tracking-[.18em] text-cyan-300">Como funciona</p>
+              <h2 className="mt-2 text-2xl font-bold">Veja como divulgar sua empresa na Órbita</h2>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">O patrocínio apoia a plataforma e, se você quiser, permite destacar a logo da sua empresa na vitrine da página inicial.</p>
+            </div>
+            <ol className="mt-6 grid gap-4 sm:grid-cols-2">
+              <li className="rounded-xl border border-white/10 bg-[#0b1928] p-4"><span className="text-xs font-bold text-cyan-300">PASSO 1</span><h3 className="mt-1 font-semibold">Entre ou crie sua conta</h3><p className="mt-1 text-sm text-slate-400">O patrocínio fica associado ao seu usuário Órbita para você acompanhar os pagamentos.</p></li>
+              <li className="rounded-xl border border-white/10 bg-[#0b1928] p-4"><span className="text-xs font-bold text-cyan-300">PASSO 2</span><h3 className="mt-1 font-semibold">Escolha como contribuir</h3><p className="mt-1 text-sm text-slate-400">Defina o valor e escolha pagamento único ou mensal. A modalidade mensal é renovada manualmente por Pix.</p></li>
+              <li className="rounded-xl border border-white/10 bg-[#0b1928] p-4"><span className="text-xs font-bold text-cyan-300">PASSO 3</span><h3 className="mt-1 font-semibold">Pague com Pix</h3><p className="mt-1 text-sm text-slate-400">Gere o QR Code, pague pelo aplicativo do banco e aguarde a confirmação automática do Mercado Pago.</p></li>
+              <li className="rounded-xl border border-white/10 bg-[#0b1928] p-4"><span className="text-xs font-bold text-cyan-300">PASSO 4</span><h3 className="mt-1 font-semibold">Ative a divulgação da sua empresa</h3><p className="mt-1 text-sm text-slate-400">Com o patrocínio ativo, acesse Empresas, edite o cadastro, adicione a logo e marque a opção de divulgar no carrossel da Órbita. A publicação é opcional e você pode desativá-la quando quiser.</p></li>
+            </ol>
+            <p className="mt-4 text-center text-xs leading-relaxed text-slate-400">Importante: contribuir não publica sua empresa automaticamente. Você decide se deseja participar da vitrine e qual empresa da sua conta será divulgada.</p>
+          </section>
+
           {!authReady ? <p role="status" className="text-center text-slate-300">Verificando sua conta…</p> : !user ? (
             <section className="mx-auto max-w-2xl rounded-2xl border border-amber-300/30 bg-amber-300/10 p-6 text-center">
               <h2 className="text-xl font-semibold">Entre na sua conta para patrocinar</h2>
-              <p className="mt-2 text-sm text-slate-300">O pagamento ficará associado à sua conta para você acompanhar seu histórico.</p>
-              <a href="/#/app" className="mt-5 inline-flex rounded-xl bg-cyan-300 px-5 py-3 font-bold text-slate-950">Entrar na Órbita</a>
+              <p className="mt-2 text-sm text-slate-300">Entre com sua conta existente ou crie uma nova. Depois do login, você poderá contribuir e acompanhar seu histórico de patrocínios.</p>
+              <a href="/#/login" className="mt-5 inline-flex rounded-xl bg-cyan-300 px-5 py-3 font-bold text-slate-950">Entrar na Órbita</a>
             </section>
           ) : <>
             <section aria-label="Ambiente do Mercado Pago" className={"rounded-2xl border p-5 " + (paymentConfig.environment === "production" ? "border-amber-300/40 bg-amber-300/[.08]" : "border-cyan-300/25 bg-cyan-300/[.06]")}>
