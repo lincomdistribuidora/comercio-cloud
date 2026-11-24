@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isSponsorPromotionActive, sponsorPromotionEnd } from "../src/domain/sponsorPromotion.js";
+import { isSponsorPromotionActive, matchesSponsorPaymentOwner, sponsorPromotionEnd } from "../src/domain/sponsorPromotion.js";
 
 const day = 24 * 60 * 60 * 1000;
 const confirmedAt = new Date("2026-01-01T12:00:00.000Z");
@@ -42,4 +42,12 @@ test("pending, expired and unconfirmed payments never unlock promotion", () => {
   assert.equal(isSponsorPromotionActive({ status: "expired", sponsorshipType: "monthly", confirmedAt }), false);
   assert.equal(isSponsorPromotionActive({ status: "approved", billingStatus: "expired", sponsorshipType: "monthly", confirmedAt }), false);
   assert.equal(isSponsorPromotionActive({ status: "approved", sponsorshipType: "monthly" }), false);
+});
+
+test("legacy payment can be matched by verified email only when it has no owner UID", () => {
+  assert.equal(matchesSponsorPaymentOwner({ payerEmail: "LINCOM@EXAMPLE.COM" }, "uid-1", "lincom@example.com"), true);
+  assert.equal(matchesSponsorPaymentOwner({ ownerUid: "uid-1", payerEmail: "other@example.com" }, "uid-1", "lincom@example.com"), true);
+  assert.equal(matchesSponsorPaymentOwner({ ownerUid: "uid-2", payerEmail: "lincom@example.com" }, "uid-1", "lincom@example.com"), false);
+  assert.equal(matchesSponsorPaymentOwner({ payerEmail: "other@example.com" }, "uid-1", "lincom@example.com"), false);
+  assert.equal(matchesSponsorPaymentOwner({ payerEmail: "lincom@example.com" }, "uid-1", ""), false);
 });
