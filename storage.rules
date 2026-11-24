@@ -29,7 +29,13 @@ service firebase.storage {
         (m.role == "owner" || permission in m.permissions);
     }
 
-    function promoted(tid) {\n      let data = firestore.get(/databases/(default)/documents/tenants/$(tid)).data;\n      return data.sponsorPromotionEnabled == true &&\n        data.sponsorPromotionUntil > request.time;\n    }\n\n    function published(tid) {
+    function promoted(tid) {
+      let data = firestore.get(/databases/(default)/documents/tenants/$(tid)).data;
+      return data.sponsorPromotionEnabled == true &&
+        data.sponsorPromotionUntil > request.time;
+    }
+
+    function published(tid) {
       return firestore.get(
         /databases/(default)/documents/tenants/$(tid)
       ).data.publicSite.enabled == true;
