@@ -106,6 +106,7 @@ Os demais segmentos discutidos (por exemplo mercado, padaria, açougue, barbeari
 - Arquivos em ambientes compatíveis.
 - Administração da plataforma.
 - Medição/relatório de consumo.
+- Página de suporte e callable de abertura/registro de chamados.
 
 ### Regras de compatibilidade por segmento
 - Corretor(a) e Imobiliária não devem receber módulos de distribuidora por padrão.
@@ -221,6 +222,7 @@ Os demais segmentos discutidos (por exemplo mercado, padaria, açougue, barbeari
 - Base administrativa para configuração e auditoria de roteamento financeiro.
 
 ### Pendente
+- Confirmar se o segredo `PARTNER_DATA_ENCRYPTION_KEY` já foi criado no Secret Manager do projeto correto e se a função que o utiliza foi implantada.
 - Testar indicação real de uma conta para outra, sem duplicidade e com atribuição correta.
 - Confirmar a regra de elegibilidade e a base líquida após tarifa, estorno e chargeback.
 - Implementar e validar repasse efetivo ao parceiro; o ledger não transfere dinheiro sozinho.
@@ -283,6 +285,7 @@ A página `SponsorPage` já existia em uma branch e era acessível pela rota `/#
 
 ### Recursos existentes no código
 - Domínio de ciclo de cobrança e estados de assinatura.
+- Plano interno de parceiro Teste previsto para R$ 1,00, com um dia de validade e três dias de tolerância após o início confirmado; a rotina de verificação é diária. A ativação real desse plano depende de vincular o evento aprovado do pagamento à ativação do parceiro.
 - Cancelamento solicitado pelo proprietário com registro do período de acesso restante.
 - Rotina `billingCycle` agendada para o dia 1 de cada mês às 02:00, fuso `America/Sao_Paulo`.
 - Rotina `partnerTestTrialCycle` agendada diariamente às 03:00, fuso `America/Sao_Paulo`.
@@ -292,6 +295,7 @@ A página `SponsorPage` já existia em uma branch e era acessível pela rota `/#
 - Simulação de ativação de parceiro de teste restrita ao Firebase Emulator; não equivale a pagamento real.
 
 ### Pendente
+- Ligar o pagamento real aprovado de R$ 1,00 ao início do plano interno Teste do parceiro. A página de patrocínio e o plano Teste são fluxos distintos nesta versão; pagar o patrocínio de R$ 1,00 não ativa automaticamente o cadastro de parceiro.
 - Implementar o checkout real de planos.
 - Implementar webhooks e conciliação real para Pix, Pix Automático, cartão e boleto.
 - Implementar renovação recorrente de cartão e autorização de Pix Automático.
