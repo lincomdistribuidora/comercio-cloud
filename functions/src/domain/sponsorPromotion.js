@@ -33,12 +33,29 @@ export function isSponsorPromotionActive(payment, now = Date.now()) {
   return end != null && end > now && payment.billingStatus !== "expired";
 }
 
-export async function findActiveSponsorPromotion(db, ownerUid, now = Date.now()) {
-  const snapshot = await db.collection("sponsorPayments")
+export async function findActiveSponsorPromotion(db, ownerUid, now = Date.now(), ownerEmail = "") {
+  const payments = new Map();
+  const ownedSnapshot = await db.collection("sponsorPayments")
     .where("ownerUid", "==", ownerUid)
     .get();
-  const active = snapshot.docs
-    .map((doc) => ({ payment: doc.data(), until: sponsorPromotionEnd(doc.data()) }))
+  for (const doc of ownedSnapshot.docs) payments.set(doc.id, doc.data());
+
+  // Compatibilidade com pagamentos antigos que foram gravados antes de ownerUid
+  // ser persistido. Só aceita o e-mail verificado da sessão e nunca atravessa
+  // um pagamento que já esteja vinculado a outro UID.
+  const normalizedEmail = String(ownerEmail || "").trim().toLowerCase();
+  if (normalizedEmail) {
+    const legacySnapshot = await db.collection("sponsorPayments")
+      .where("payerEmail", "==", normalizedEmail)
+      .get();
+    for (const doc of legacySnapshot.docs) {
+      const payment = doc.data();
+      if (!payment.ownerUid || payment.ownerUid === ownerUid) payments.set(doc.id, payment);
+    }
+  }
+
+  const active = [...payments.values()]
+    .map((payment) => ({ payment, until: sponsorPromotionEnd(payment) }))
     .filter((item) => item.until != null && item.until > now && item.payment.billingStatus !== "expired")
     .sort((a, b) => b.until - a.until)[0];
   return active ? { active: true, until: active.until } : { active: false, until: null };
