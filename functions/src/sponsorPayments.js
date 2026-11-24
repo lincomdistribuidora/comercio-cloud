@@ -433,6 +433,9 @@ export const getSponsorPaymentStatus = onCall({
     environment,
     confirmedAt: snap.get("confirmedAt")?.toDate?.().toISOString() || null,
     expiresAt: snap.get("expiresAt")?.toDate?.().toISOString() || null,
+    validUntil: snap.get("validUntil")?.toDate?.().toISOString() || null,
+    gracePeriodEndsAt: snap.get("gracePeriodEndsAt")?.toDate?.().toISOString() || null,
+    billingStatus: snap.get("billingStatus") || "current",
     sponsorshipType: snap.get("sponsorshipType") || "one_time",
     sponsorDescription: snap.get("sponsorDescription") || "",
   };
