@@ -22,10 +22,13 @@ export const normalizeSponsorEnvironment = value => value === "production" ? "pr
 export function isMercadoPagoAccessToken(value) {
   return typeof value === "string" && /^(?:TEST|APP_USR)-[A-Za-z0-9-]+$/.test(value.trim());
 }
+/**
+ * O prefixo do Access Token não identifica com segurança o ambiente.
+ * O ambiente é determinado pelo secret selecionado (TEST/PROD) no servidor.
+ * Alguns painéis Mercado Pago fornecem APP_USR- também para credenciais de teste.
+ */
 export function tokenMatchesEnvironment(token, environment) {
-  return environment === "production"
-    ? typeof token === "string" && token.trim().startsWith("APP_USR-")
-    : typeof token === "string" && token.trim().startsWith("TEST-");
+  return ["test", "production"].includes(environment) && isMercadoPagoAccessToken(token);
 }
 function fail(code, message) { throw new HttpsError(code, message); }
 function paymentApiUrl(id = "") {
@@ -105,7 +108,7 @@ export const createSponsorPix = onCall({
   try { token = tokenSecret.value().trim(); }
   catch { fail("failed-precondition", `Configure o Access Token do ambiente ${environment === "production" ? "de produção" : "de testes"} no Firebase Secret Manager.`); }
   if (!isMercadoPagoAccessToken(token) || !tokenMatchesEnvironment(token, environment))
-    fail("failed-precondition", `O Access Token cadastrado não corresponde ao ambiente ${environment === "production" ? "de produção (APP_USR-)" : "de testes (TEST-)"} selecionado.`);
+    fail("failed-precondition", `O Access Token configurado para o ambiente ${environment === "production" ? "de produção" : "de testes"} está ausente ou inválido. Confira o secret correspondente no Firebase Secret Manager.`);
 
   const db = getFirestore();
   const paymentRef = db.collection("sponsorPayments").doc();
