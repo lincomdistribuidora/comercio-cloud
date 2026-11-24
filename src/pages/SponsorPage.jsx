@@ -30,6 +30,7 @@ export function SponsorPage() {
   const [notice, setNotice] = useState("");
   const [payment, setPayment] = useState(null);
   const [history, setHistory] = useState([]);
+  const [historyFilter, setHistoryFilter] = useState("active");
   const [view, setView] = useState(() => window.location.hash.includes("/confirmado") ? "history" : "form");
   const [amount, setAmount] = useState("1000");
   const [sponsorshipType, setSponsorshipType] = useState("monthly");
@@ -152,6 +153,25 @@ export function SponsorPage() {
   }, [payment?.paymentId, payment?.status]);
 
   const isMonthly = sponsorshipType === "monthly";
+  const isActiveSponsorship = item => item.status === "approved" &&
+    (item.sponsorshipType !== "monthly" || !item.expiresAt || new Date(item.expiresAt).getTime() > Date.now());
+  const historyGroups = {
+    active: history.filter(isActiveSponsorship),
+    paid: history.filter(item => item.status === "approved"),
+    errors: history.filter(item => ["creation_failed", "rejected", "error", "failed"].includes(item.status)),
+    inactive: history.filter(item => item.status === "expired"),
+    cancelled: history.filter(item => item.status === "cancelled"),
+    pending: history.filter(item => ["pending", "creating", "in_process"].includes(item.status)),
+  };
+  const historyCards = [
+    { id: "active", label: "Ativos", count: historyGroups.active.length },
+    { id: "paid", label: "Pagos com sucesso", count: historyGroups.paid.length },
+    { id: "errors", label: "Erros", count: historyGroups.errors.length },
+    { id: "inactive", label: "Desativados", count: historyGroups.inactive.length },
+    { id: "cancelled", label: "Cancelados", count: historyGroups.cancelled.length },
+    { id: "pending", label: "Em processamento", count: historyGroups.pending.length },
+  ];
+  const visibleHistory = historyGroups[historyFilter] || [];
 
   return (
     <div className="min-h-screen bg-[#081321] text-slate-100">
@@ -178,12 +198,24 @@ export function SponsorPage() {
             <p className="mt-1 text-3xl font-bold">{money(payment.amountCents || 0)}</p>
             <p className="mt-1 text-sm text-slate-300">{payment.sponsorshipType === "monthly" ? "Mensal · validade de 33 dias a partir da confirmação" : "Pagamento único"}</p>
           </section>}
+          <section aria-label="Resumo dos patrocínios" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {historyCards.map(card => <button key={card.id} type="button" onClick={() => setHistoryFilter(card.id)} aria-pressed={historyFilter === card.id}
+              className={"rounded-2xl border p-4 text-left transition " + (historyFilter === card.id ? "border-cyan-300/60 bg-cyan-300/10 ring-1 ring-cyan-300/20" : "border-white/10 bg-[#102033] hover:border-white/25")}>
+              <span className="block text-sm text-slate-300">{card.label}</span>
+              <span className="mt-2 block text-3xl font-bold tabular-nums">{card.count}</span>
+              <span className="mt-1 block text-xs text-slate-500">{historyFilter === card.id ? "Filtro selecionado" : "Clique para filtrar"}</span>
+            </button>)}
+          </section>
           <section className="rounded-2xl border border-white/10 bg-[#102033] p-5 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h2 className="text-xl font-semibold">Meu histórico de patrocínios</h2><p className="mt-1 text-sm text-slate-400">Pagamentos e contribuições vinculados à sua conta Órbita.</p></div>
               <button type="button" disabled={busy} onClick={loadHistory} className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm"><RefreshCw size={15}/> Atualizar</button>
             </div>
-            {history.length ? <div className="mt-5 space-y-3">{history.map(item => <article key={item.paymentId} className="rounded-xl border border-white/10 bg-black/15 p-4">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold">{historyCards.find(card => card.id === historyFilter)?.label || "Patrocínios"}</h3>
+              <span className="text-xs text-slate-400">{visibleHistory.length} registro(s)</span>
+            </div>
+            {visibleHistory.length ? <div className="mt-4 space-y-3">{visibleHistory.map(item => <article key={item.paymentId} className="rounded-xl border border-white/10 bg-black/15 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div><p className="text-xl font-bold">{money(item.amountCents)}</p><p className="mt-1 text-xs text-slate-400">{item.sponsorshipType === "monthly" ? "Patrocínio mensal" : "Pagamento único"} · Criado em {dateTime(item.createdAt)}</p></div>
                 <span className={"rounded-full px-3 py-1 text-xs font-semibold " + (item.status === "approved" ? "bg-emerald-300/15 text-emerald-200" : item.status === "expired" ? "bg-amber-300/15 text-amber-100" : "bg-white/10 text-slate-200")}>{statusLabel(item.status)}</span>
@@ -192,7 +224,7 @@ export function SponsorPage() {
               {item.confirmedAt && <p className="mt-2 text-xs text-slate-400">Confirmado em {dateTime(item.confirmedAt)}</p>}
               {item.sponsorshipType === "monthly" && item.status === "approved" && item.expiresAt && <p className="mt-1 text-xs text-cyan-200">Válido até {dateTime(item.expiresAt)}. A renovação é feita com um novo Pix.</p>}
               {item.status === "expired" && <p className="mt-1 text-xs text-amber-100">O período de 33 dias terminou e o patrocínio foi encerrado automaticamente.</p>}
-            </article>)}</div> : <p className="mt-6 rounded-xl border border-dashed border-white/15 p-6 text-center text-sm text-slate-400">Ainda não há patrocínios registrados nesta conta.</p>}
+            </article>)}</div> : <p className="mt-6 rounded-xl border border-dashed border-white/15 p-6 text-center text-sm text-slate-400">{history.length ? "Nenhum registro nesta categoria." : "Ainda não há patrocínios registrados nesta conta."}</p>}
           </section>
           <div className="flex flex-wrap justify-center gap-3">
             <button type="button" onClick={openForm} className="rounded-xl bg-cyan-300 px-6 py-3 font-bold text-slate-950">Colaborar com mais</button>
