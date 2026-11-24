@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
 const Menus = lazy(() => import("./pages/Menus").then((m) => ({ default: m.Menus })));
-import { Storefront } from "./pages/Storefront";
+const Storefront = lazy(() => import("./pages/Storefront").then((m) => ({ default: m.Storefront })));
 const WebsiteSettings = lazy(() => import("./pages/WebsiteSettings").then((m) => ({ default: m.WebsiteSettings })));
 import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
@@ -18,7 +18,7 @@ const Reports = lazy(() => import("./pages/Reports").then((m) => ({ default: m.R
 import { PanelBackContext, useBackRegistry } from "./application/usePanelBack";
 import { SessionGreeting } from "./components/SessionGreeting";
 import { AppVersion } from "./components/AppVersion";
-import { PublicSite } from "./pages/PublicSite";
+const PublicSite = lazy(() => import("./pages/PublicSite").then((m) => ({ default: m.PublicSite })));
 const Businesses = lazy(() => import("./pages/Businesses").then((m) => ({ default: m.Businesses })));
 const PropertyManagement = lazy(() => import("./pages/PropertyManagement").then((m) => ({ default: m.PropertyManagement })));
 const Platform = lazy(() => import("./pages/Platform").then((m) => ({ default: m.Platform })));
@@ -121,14 +121,22 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }
   if (storefrontRoute(window.location))
-    return <Storefront path={storefrontRoute(window.location)} />;
+    return (
+      <Suspense fallback={<main className="grid min-h-screen place-items-center"><p role="status" aria-live="polite">{t("loading")}</p></main>}>
+        <Storefront path={storefrontRoute(window.location)} />
+      </Suspense>
+    );
   if (w.user === undefined || w.membershipsLoading)
     return (
       <main className="grid min-h-screen place-items-center">
         <p role="status" aria-live="polite">{t("loading")}</p>
       </main>
     );
-  if (!w.user) return <PublicSite theme={theme} toggleTheme={toggleTheme} />;
+  if (!w.user) return (
+    <Suspense fallback={<main className="grid min-h-screen place-items-center"><p role="status" aria-live="polite">{t("loading")}</p></main>}>
+      <PublicSite theme={theme} toggleTheme={toggleTheme} />
+    </Suspense>
+  );
   async function onboard(e) {
     e.preventDefault();
     if (!onboardIndustries.length) { w.setError("Selecione pelo menos um segmento disponível."); return; }
