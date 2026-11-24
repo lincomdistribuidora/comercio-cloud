@@ -127,13 +127,13 @@ export function SponsorPage() {
           {setupGuide && <div className="mt-5 space-y-4 text-sm leading-relaxed text-slate-300">
             <ol className="list-decimal space-y-3 pl-5">
               <li>Crie ou acesse uma conta Mercado Pago em nome da operação Órbita. Para a empresa, utilize os dados do CNPJ/MEI e conclua as validações solicitadas pelo Mercado Pago.</li>
-              <li>No painel de desenvolvedores do Mercado Pago, crie uma aplicação para a Órbita e habilite a integração de pagamentos. Selecione credenciais de <b>produção</b> somente quando a conta estiver validada e pronta para receber dinheiro real.</li>
-              <li>Copie o <b>Access Token de produção</b>. Não use a Public Key como token e não coloque o Access Token em arquivos .env do frontend, GitHub, Render ou nesta conversa.</li>
-              <li>No painel da aplicação, configure Webhooks para pagamentos, usando a URL informada após o deploy da função <code>sponsorPaymentWebhook</code>, e copie a chave/segredo de assinatura gerado pelo Mercado Pago.</li>
+              <li>Para validar a integração primeiro, use as <b>credenciais de teste</b> da aplicação Mercado Pago. O Access Token de teste começa com <code>TEST-</code>. Só migre para produção depois de concluir os testes.</li>
+              <li>Não use a Public Key como token e não coloque o Access Token em arquivos .env do frontend, GitHub, Render ou nesta conversa. Em produção, o token normalmente começa com <code>APP_USR-</code>.</li>
+              <li>No painel da aplicação, configure a URL de teste do Webhook para a função <code>sponsorPaymentWebhook</code> e selecione <b>Pagamentos (legacy)</b>, pois esta versão usa a API de pagamentos <code>/v1/payments</code>. Copie a chave/segredo de assinatura do mesmo ambiente.</li>
               <li>No PowerShell, na pasta do projeto, cadastre os dois segredos diretamente no Firebase Secret Manager:</li>
             </ol>
             <pre className="overflow-x-auto rounded-xl bg-black/40 p-4 text-xs text-cyan-100">firebase functions:secrets:set MP_ACCESS_TOKEN --project comercio-cloud{"\n"}firebase functions:secrets:set MP_WEBHOOK_SECRET --project comercio-cloud</pre>
-            <p>Quando o terminal solicitar, cole o Access Token de produção no primeiro comando e o segredo de assinatura do webhook no segundo. Os valores ficam no Secret Manager e não devem ser enviados a ninguém.</p>
+            <p>Quando o terminal solicitar, cole o Access Token de teste (TEST-) no primeiro comando e o segredo de assinatura do Webhook no segundo. Os valores ficam no Secret Manager e não devem ser enviados a ninguém. Para produção, substitua o token pelo APP_USR- e confirme o segredo/URL do ambiente de produção.</p>
             <p>Depois, faça o deploy das funções de pagamento. A URL de webhook será <code>https://southamerica-east1-comercio-cloud.cloudfunctions.net/sponsorPaymentWebhook</code>. Cadastre essa URL no Mercado Pago e selecione eventos de pagamento.</p>
             <p className="rounded-xl border border-amber-300/20 bg-amber-300/10 p-3 text-amber-100">A geração do QR Code não confirma recebimento. A Órbita só marcará como pago quando consultar o pagamento no Mercado Pago e receber o status aprovado por webhook assinado.</p>
           </div>}
