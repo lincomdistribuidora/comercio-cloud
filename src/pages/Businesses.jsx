@@ -21,7 +21,8 @@ export function Businesses({ run, busy, tenantId }) {
   const [editLocation, setEditLocation] = useState("");
   const [editSalePolicy, setEditSalePolicy] = useState("automatic");
   const [editAllowNegativeStock, setEditAllowNegativeStock] = useState(false);
-  const [editSponsorEligible, setEditSponsorEligible] = useState(false);\n  const [editPromoteOnOrbita, setEditPromoteOnOrbita] = useState(false);
+  const [editSponsorEligible, setEditSponsorEligible] = useState(false);
+  const [editPromoteOnOrbita, setEditPromoteOnOrbita] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   const [businessName, setBusinessName] = useState("");
   const [industries, setIndustries] = useState(["distributor"]);
@@ -92,7 +93,8 @@ export function Businesses({ run, busy, tenantId }) {
     setEditLocation(row.location || "");
     setEditSalePolicy(row.salePolicy || "automatic");
     setEditAllowNegativeStock(row.allowNegativeStock === true);
-    setEditSponsorEligible(row.sponsorEligible === true);\n    setEditPromoteOnOrbita(row.sponsorPromotionEnabled === true);
+    setEditSponsorEligible(row.sponsorEligible === true);
+    setEditPromoteOnOrbita(row.sponsorPromotionEnabled === true);
   }
 
   async function saveEditing(e) {
