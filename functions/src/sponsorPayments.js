@@ -20,7 +20,7 @@ function webhookUrl() {
 }
 export function verifySignature({ signature, requestId, dataId, secret }) {
   if (!signature || !requestId || !dataId || !secret) return false;
-  const parts = Object.fromEntries(signature.split(",").map(part => {
+  const parts = Object.fromEntries(signature.split(/[,;]/).map(part => {
     const [key, ...value] = part.trim().split("=");
     return [key, value.join("=")];
   }));
