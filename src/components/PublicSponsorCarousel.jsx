@@ -38,23 +38,28 @@ export function PublicSponsorCarousel() {
 
   useEffect(() => {
     if (items.length <= 1) return undefined;
-    const timer = window.setInterval(() => {
-      setIndex((current) => {
-        const maxIndex = Math.max(0, items.length - 4);
-        const next = current + 1;
-        if (next <= maxIndex) {
-          if (next >= maxIndex - 2 && cursor != null) loadPage(cursor, true);
-          return next;
-        }
-        if (cursor != null) {
-          loadPage(cursor, true);
-          return current;
-        }
-        return 0;
-      });
+    const timer = window.setTimeout(() => {
+      const maxIndex = Math.max(0, items.length - 4);
+      if (index < maxIndex) {
+        const nextIndex = index + 1;
+        setIndex(nextIndex);
+        if (nextIndex >= maxIndex - 2 && cursor != null) loadPage(cursor, true);
+      } else if (cursor != null) {
+        loadPage(cursor, true);
+      } else {
+        setIndex(0);
+      }
     }, 4200);
-    return () => window.clearInterval(timer);
-  }, [items.length, cursor]);
+    return () => window.clearTimeout(timer);
+  }, [index, items.length, cursor]);
+
+  useEffect(() => {
+    const refresh = window.setInterval(() => {
+      setIndex(0);
+      loadPage(0, false);
+    }, 45 * 60 * 1000);
+    return () => window.clearInterval(refresh);
+  }, []);
 
   const hasSponsors = items.length > 0;
 
@@ -70,7 +75,9 @@ export function PublicSponsorCarousel() {
           {hasSponsors && <a href="/#/patrocinador" className="text-sm font-semibold text-cyan-200 hover:text-white">Divulgue sua empresa <ArrowRight className="ml-1 inline" size={15}/></a>}
         </div>
 
-        {!hasSponsors ? (
+        {loading && !hasSponsors ? (
+          <p role="status" className="rounded-2xl border border-white/10 bg-white/[.04] p-10 text-center text-sm text-slate-400">Carregando empresas divulgadas…</p>
+        ) : !hasSponsors ? (
           <a href="/#/patrocinador" className="group flex min-h-52 flex-col items-center justify-center rounded-3xl border border-dashed border-cyan-300/40 bg-gradient-to-br from-cyan-300/10 to-blue-500/10 px-6 py-10 text-center transition hover:border-cyan-200 hover:bg-cyan-300/15">
             <span className="grid h-14 w-14 place-items-center rounded-2xl bg-cyan-300/15 text-cyan-200"><Building2 size={28}/></span>
             <h3 className="mt-4 text-2xl font-bold text-white">Publique sua empresa aqui</h3>
@@ -92,7 +99,6 @@ export function PublicSponsorCarousel() {
             </div>
           </div>
         )}
-        {loading && !hasSponsors && <p role="status" className="mt-3 text-center text-xs text-slate-500">Carregando empresas divulgadas…</p>}
         {error && !hasSponsors && <p className="mt-3 text-center text-xs text-slate-500">Não foi possível carregar a vitrine agora.</p>}
       </div>
     </section>
