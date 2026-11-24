@@ -3,6 +3,7 @@ import { defineSecret } from "firebase-functions/params";
 import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayout.js";
 export { commercialPlans } from "./planCatalog.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
+import { findActiveSponsorPromotion } from "./domain/sponsorPromotion.js";
 import { subscriptionBillingStatus } from "./domain/subscriptionBillingStatus.js";
 import { billingLifecycleStatus } from "./domain/billingLifecycle.js";
 import { initializeApp } from "firebase-admin/app";
@@ -209,7 +210,7 @@ export const ownedEstablishments = onCall(async (req) => {
       location: data.location || "",
       website: data.website || "",
       salePolicy: data.salePolicy || "automatic",
-      allowNegativeStock: data.allowNegativeStock === true,
+      allowNegativeStock: data.allowNegativeStock === true,\n      sponsorEligible: sponsorPromotion.active,\n      sponsorPromotionEnabled: data.sponsorPromotionEnabled === true,
     };
   }));
   return rows.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
@@ -1257,5 +1258,30 @@ export { industrySuggestions } from "./industrySuggestions.js";
 export { paymentAdministration } from "./paymentAdministration.js";
 export { billingAdministration, billingCycle, partnerTestTrialCycle } from "./billingAdministration.js";
 export { qualityManagement } from "./qualityManagement.js";
+
+/** Lista empresas que optaram pela divulgação e ainda têm patrocínio válido. */
+export const getPublicSponsorCarousel = onCall({ region: "southamerica-east1" }, async (req) => {
+  const requestedCursor = Number.isSafeInteger(req.data?.cursor) && req.data.cursor >= 0 ? req.data.cursor : 0;
+  const pageSize = 12;
+  const now = Date.now();
+  const snapshot = await db.collection("tenants").where("sponsorPromotionEnabled", "==", true).get();
+  const active = snapshot.docs
+    .filter((doc) => {
+      const data = doc.data();
+      const until = data.sponsorPromotionUntil?.toMillis?.() ?? 0;
+      return !data.archived && Boolean(data.logoId) && until > now;
+    })
+    .map((doc) => ({
+      id: doc.id,
+      name: doc.get("name") || "Empresa parceira",
+      logoId: doc.get("logoId"),
+      location: doc.get("location") || "",
+      website: doc.get("website") || "",
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR") || a.id.localeCompare(b.id));
+  const items = active.slice(requestedCursor, requestedCursor + pageSize);
+  const next = requestedCursor + items.length;
+  return { items, total: active.length, nextCursor: next < active.length ? next : null };
+});
 
 export { createSponsorPix, createSponsorPixTest, getSponsorPaymentStatus, getSponsorPayments, sponsorPaymentWebhook, getSponsorPaymentConfig, setSponsorPaymentEnvironment, expireMonthlySponsorships } from "./sponsorPayments.js";
