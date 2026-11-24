@@ -92,14 +92,18 @@ export const createSponsorPix = onCall({ region: REGION, secrets: [MP_ACCESS_TOK
     const transaction = payment.point_of_interaction?.transaction_data || {};
     if (!payment.id || !transaction.qr_code || !transaction.qr_code_base64)
       throw new Error("O Mercado Pago não retornou os dados do QR Code Pix.");
-    await paymentRef.set({
-      providerPaymentId: String(payment.id),
-      status: payment.status || "pending",
-      qrCode: transaction.qr_code,
-      ticketUrl: transaction.ticket_url || null,
-      expiresAt: payment.date_of_expiration || null,
-      updatedAt: FieldValue.serverTimestamp(),
-    }, { merge: true });
+    await db.runTransaction(async tx => {
+      const current = await tx.get(paymentRef);
+      const currentStatus = current.get("status");
+      tx.set(paymentRef, {
+        providerPaymentId: String(payment.id),
+        status: currentStatus === "approved" ? "approved" : (payment.status || "pending"),
+        qrCode: transaction.qr_code,
+        ticketUrl: transaction.ticket_url || null,
+        expiresAt: payment.date_of_expiration || null,
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+    });
     return {
       paymentId: paymentRef.id,
       providerPaymentId: String(payment.id),
