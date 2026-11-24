@@ -274,7 +274,8 @@ async function handleCreateSponsorPix(req, forcedEnvironment = null) {
           confirmedAt: FieldValue.serverTimestamp(),
           approvedAmountCents: amountCents,
           ...(sponsorshipType === "monthly"
-            ? { expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)),
+            ? { validUntil: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)),
+              expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)),
               gracePeriodEndsAt: Timestamp.fromDate(new Date(Date.now() + (SPONSOR_PERIOD_DAYS + SPONSOR_GRACE_DAYS) * 24 * 60 * 60 * 1000)) }
             : {}),
         }
@@ -404,7 +405,8 @@ export const getSponsorPaymentStatus = onCall({
             confirmedAt: FieldValue.serverTimestamp(),
             approvedAmountCents: current.get("amountCents"),
             ...(current.get("sponsorshipType") === "monthly"
-              ? { expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)),
+              ? { validUntil: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)),
+              expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)),
               gracePeriodEndsAt: Timestamp.fromDate(new Date(Date.now() + (SPONSOR_PERIOD_DAYS + SPONSOR_GRACE_DAYS) * 24 * 60 * 60 * 1000)) }
               : {}),
           });
@@ -446,7 +448,7 @@ export const getSponsorPayments = onCall({ region: REGION }, async req => {
       sponsorshipType: data.sponsorshipType || "one_time", sponsorDescription: data.sponsorDescription || "",
       status: data.status || "pending", providerStatusDetail: data.providerStatusDetail || null,
       createdAt: iso(data.createdAt), confirmedAt: iso(data.confirmedAt), expiresAt: iso(data.expiresAt),
-      gracePeriodEndsAt: iso(data.gracePeriodEndsAt), billingStatus: data.billingStatus || "current",
+      validUntil: iso(data.validUntil), gracePeriodEndsAt: iso(data.gracePeriodEndsAt), billingStatus: data.billingStatus || "current",
       approvedAmountCents: data.approvedAmountCents ?? null,
       environment: data.environment || "production" };
   }).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
@@ -521,7 +523,8 @@ export const sponsorPaymentWebhook = onRequest({
         Object.assign(update, {
           confirmedAt: FieldValue.serverTimestamp(),
           approvedAmountCents: expectedAmount,
-          ...(snap.get("sponsorshipType") === "monthly" ? { expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)),
+          ...(snap.get("sponsorshipType") === "monthly" ? { validUntil: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)),
+              expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)),
               gracePeriodEndsAt: Timestamp.fromDate(new Date(Date.now() + (SPONSOR_PERIOD_DAYS + SPONSOR_GRACE_DAYS) * 24 * 60 * 60 * 1000)) } : {}),
         });
       }
@@ -556,6 +559,9 @@ export const expireMonthlySponsorships = onSchedule({ region: REGION, schedule: 
         if (doc.get("billingStatus") !== "past_due") {
           batch.update(doc.ref, {
             billingStatus: "past_due",
+            // Avança o próximo vencimento para o fim da tolerância e evita
+            // reprocessar o mesmo lote durante os três dias adicionais.
+            expiresAt: graceEnd,
             delinquencyStartedAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp(),
           });
