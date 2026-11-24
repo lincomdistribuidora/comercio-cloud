@@ -265,7 +265,7 @@ export function SponsorPage() {
               <button type="button" onClick={() => { setHistoryStartDate(defaultHistoryStart()); setHistoryEndDate(defaultHistoryEnd()); }} className="min-h-11 rounded-lg border border-white/15 px-4 text-sm font-semibold text-slate-200">Últimos 7 dias</button>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
-              <div><p className="text-sm text-slate-400">Total patrocinado no período selecionado</p><p className="mt-1 text-3xl font-bold text-emerald-200">{money(periodSponsoredCents)}</p><p className="mt-1 text-xs text-slate-500">{periodPaidPayments.length} pagamento(s) confirmado(s) no período</p></div>
+              <div><p className="text-sm text-slate-400">Total que você patrocinou à Órbita no período selecionado</p><p className="mt-1 text-3xl font-bold text-emerald-200">{money(periodSponsoredCents)}</p><p className="mt-1 text-xs text-slate-500">{periodPaidPayments.length} pagamento(s) confirmado(s) no período</p></div>
               <p className="text-xs text-slate-400">O total considera somente pagamentos confirmados, pela data da confirmação.</p>
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
@@ -275,7 +275,7 @@ export function SponsorPage() {
             {visibleHistory.length ? <div className="mt-4 space-y-3">{visibleHistory.map(item => <article key={item.paymentId} className="rounded-xl border border-white/10 bg-black/15 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div><p className="text-xl font-bold">{money(item.amountCents)}</p><p className="mt-1 text-xs text-slate-400">{item.sponsorshipType === "monthly" ? "Patrocínio mensal" : "Pagamento único"} · Criado em {dateTime(item.createdAt)}</p></div>
-                <span className={"rounded-full px-3 py-1 text-xs font-semibold " + (item.status === "approved" ? "bg-emerald-300/15 text-emerald-200" : item.status === "expired" ? "bg-amber-300/15 text-amber-100" : "bg-white/10 text-slate-200")}>{statusLabel(item.status)}</span>
+                <span className={"rounded-full px-3 py-1 text-xs font-semibold " + (item.billingStatus === "past_due" || item.status === "expired" ? "bg-amber-300/15 text-amber-100" : item.status === "approved" ? "bg-emerald-300/15 text-emerald-200" : "bg-white/10 text-slate-200")}>{item.billingStatus === "past_due" ? "Inadimplente · em tolerância" : statusLabel(item.status)}</span>
               </div>
               {item.sponsorDescription && <p className="mt-3 whitespace-pre-wrap text-sm text-slate-300">{item.sponsorDescription}</p>}
               {item.confirmedAt && <p className="mt-2 text-xs text-slate-400">Confirmado em {dateTime(item.confirmedAt)}</p>}
