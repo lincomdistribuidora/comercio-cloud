@@ -17,8 +17,8 @@ const SECRET_PAIRS = {
 const CONFIG_REF = () => getFirestore().doc("platformSettings/sponsorPayments");
 const MIN_SPONSOR_AMOUNT_CENTS = 100;
 const MAX_SPONSOR_AMOUNT_CENTS = 100000000;
-const SPONSOR_PERIOD_DAYS = 30;
-const SPONSOR_GRACE_DAYS = 3;
+export const SPONSOR_PERIOD_DAYS = 30;
+export const SPONSOR_GRACE_DAYS = 3;
 const MP_API_BASE = "https://api.mercadopago.com";
 const WEBHOOK_TOLERANCE_SECONDS = 300;
 
