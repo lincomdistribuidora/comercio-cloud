@@ -1,0 +1,166 @@
+# Diretrizes de produto — configurações, módulos e operação offline
+
+> Documento de trabalho da branch `feat/saas-configurable-modules-pwa`. Distingue implementação desta branch, propostas de produto e itens ainda não homologados.
+
+## 1. Princípio de configuração por estabelecimento
+
+O proprietário deve escolher as políticas operacionais da própria loja. A configuração precisa ser persistida no tenant, apresentada aos operadores quando afetar uma ação e aplicada no backend — nunca somente por esconder ou habilitar botões no frontend.
+
+### 1.1 Venda com estoque insuficiente
+
+**Status:** implementado nesta branch no frontend, Cloud Functions e adaptador local; aguarda testes do responsável pelo produto e execução da suíte de testes.
+
+Configuração já adicionada em Configurações da loja:
+
+- **Bloquear venda sem estoque:** ao tentar adicionar/confirmar item sem saldo suficiente, informar que a loja configurou o bloqueio e indicar o saldo disponível.
+- **Permitir venda com alerta:** permitir que o operador prossiga após visualizar o saldo insuficiente e confirmar a decisão. A baixa gera movimentação vinculada à venda, registrando quantidade, saldo anterior, saldo resultante, data e usuário.
+- O padrão inicial é conservador (bloquear). O proprietário pode ativar a permissão para saldo negativo. A confirmação da venda apresenta alerta com saldo atual e saldo projetado.
+
+Regras obrigatórias independentemente da opção:
+- A venda confirmada deve gerar exatamente uma movimentação de estoque.
+- Saldo negativo deve ser explícito, auditável e aparecer nos relatórios.
+- Estoque mínimo deve continuar gerando a relação de reposição; produtos com saldo negativo devem receber destaque.
+- Reenvio da mesma operação após timeout/reconexão não pode duplicar venda, baixa ou lançamento financeiro (idempotência).
+- A política deve ser validada no backend no momento da confirmação, considerando vendas simultâneas.
+
+**Decisão ainda aberta:** a primeira implementação aplica uma política geral do estabelecimento. Permissão por usuário/perfil ou por produto pode ser avaliada em uma próxima etapa.
+
+### 1.2 Financeiro e meios de pagamento
+
+A loja deve configurar quais formas de pagamento aceita e quais geram:
+- recebimento imediato no caixa;
+- valor a receber / conta do cliente;
+- lançamento futuro ou condição parcelada;
+- taxas ou observações, quando aplicável.
+
+A escolha de forma de pagamento precisa determinar o lançamento correspondente. Não registrar automaticamente como dinheiro recebido uma venda a prazo. Não tratar essa configuração como integração bancária, adquirente ou conciliação.
+
+**Ponto de produto para confirmar:** quais opções devem ser configuráveis: Pix, dinheiro, débito, crédito, transferência, boleto, fiado/conta do cliente e outras? É necessário definir também se cartão será somente registro manual até existir integração com adquirente.
+
+## 2. PWA e instalação em dispositivos
+
+Esta branch adiciona:
+- manifesto PWA com nome, cores, ícone, escopo e modo standalone;
+- registro de service worker somente no build de produção;
+- botão de instalação na home pública;
+- prompt nativo quando o navegador oferece `beforeinstallprompt`;
+- instruções manuais de instalação no Safari do iPhone/iPad e em navegadores que não oferecem prompt;
+- evento de aplicativo instalado para ocultar o botão depois da instalação;
+- cache limitado ao shell estático da aplicação.
+
+Compatibilidade esperada:
+- **Android:** instalar pelo prompt de navegador compatível ou menu do navegador.
+- **iPhone/iPad:** Safari → Compartilhar → Adicionar à Tela de Início.
+- **Windows/Linux:** Chrome, Edge e outros navegadores desktop compatíveis podem oferecer “Instalar aplicativo”.
+- A disponibilidade real depende do navegador, versão, HTTPS, ícones e critérios de instalação.
+
+### Limite de segurança do cache atual
+
+O service worker guarda apenas recursos estáticos da aplicação e o shell HTML. Não guarda chamadas Firebase, autenticação, vendas, estoque, clientes ou dados financeiros. Portanto, **esta entrega não declara que o sistema comercial funciona offline**. O botão PWA e a abertura do shell instalado são uma etapa separada da sincronização segura dos dados.
+
+## 3. Estratégia de funcionamento offline e sincronização
+
+O requisito do produto é que, depois do primeiro carregamento, a aplicação reduza buscas repetidas e mantenha dados locais para tolerar quedas de internet. Em múltiplos dispositivos, as alterações precisam convergir sem perda nem duplicidade.
+
+### Etapas propostas
+
+1. **Cache de leitura:** persistir localmente dados permitidos e versionados por tenant/usuário, com data da última sincronização. Nunca misturar cache de empresas diferentes.
+2. **Fila de comandos offline:** gravar comandos pendentes com UUID idempotente, tenant, usuário, horário do dispositivo, versão base e payload mínimo.
+3. **Reconexão:** enviar a fila ao backend em ordem segura, obter confirmação individual e reconciliar o estado canônico retornado pelo servidor.
+4. **Conflitos:** definir regras por entidade. Estoque e dinheiro não podem usar “última gravação vence” sem controle transacional.
+5. **Visibilidade:** exibir status online/offline, quantidade de operações pendentes, última sincronização e falhas que exigem intervenção.
+6. **Expiração e logout:** limpar ou invalidar dados sensíveis conforme política; bloquear acesso ao cache depois de logout ou troca de conta.
+7. **Auditoria:** registrar autor, dispositivo, horário local e horário do servidor, identificador idempotente e resultado da sincronização.
+
+### Rede local sem internet
+
+Dois navegadores em aparelhos diferentes não compartilham automaticamente o IndexedDB ou o cache PWA, mesmo conectados ao mesmo Wi-Fi. Para vender em um dispositivo e atualizar outro sem internet, seria necessário um componente local de sincronização (por exemplo, serviço/servidor local na rede), com descoberta de dispositivos, autenticação, criptografia, firewall/portas, eleição de fonte de verdade e resolução de conflitos.
+
+Isso deve ser tratado como projeto separado e opcional. Primeiro é necessário validar o modo offline individual com fila idempotente e sincronização com a nuvem; depois avaliar o servidor local/LAN.
+
+## 4. Módulos por segmento — propostas para prototipação e feedback
+
+Os itens abaixo são ideias de escopo, não funcionalidades disponíveis. Devem ser liberados por módulo somente depois de implementar regras, permissões, relatórios e testes.
+
+### Distribuidora / atacado
+- catálogo com unidade, embalagem e fator de conversão;
+- preço por tabela/cliente e quantidade mínima;
+- estoque por depósito/local;
+- pedido, separação, conferência e expedição;
+- compras, entrada parcial, custo e reposição;
+- limite de crédito e conta do cliente;
+- venda com saldo insuficiente conforme política do proprietário.
+
+### Mercado / mercearia
+- PDV rápido e busca por código de barras;
+- itens pesáveis e unidades fracionadas quando aplicável;
+- operador, abertura/fechamento de caixa, sangria e suprimento;
+- cancelamento/devolução com autorização;
+- alerta de validade e lote como etapa própria;
+- reposição e inventário.
+
+### Padaria / açougue
+- produtos por peso/unidade;
+- produção e ficha técnica/insumos;
+- perdas, validade e lote;
+- encomendas e retirada;
+- PDV e fechamento de caixa.
+
+### Restaurante / lanchonete
+- mesas/comandas e pedidos por mesa;
+- salão, balcão, retirada e delivery;
+- impressão/monitor de preparo por setor;
+- adicionais, observações e combos;
+- fechamento parcial e divisão de conta;
+- ficha técnica e baixa de insumos;
+- taxa de serviço e entregas configuráveis.
+
+### Tabacaria / loja especializada
+- catálogo e variações;
+- controle de estoque e alertas;
+- preço promocional e combos;
+- venda rápida e cadastro opcional de cliente;
+- restrições legais e de idade devem ser avaliadas antes de qualquer implementação de fluxo de venda.
+
+### Barbearia / salão
+- cadastro de profissionais e serviços;
+- agenda, duração, intervalo e bloqueios;
+- confirmação, cancelamento e fila de espera;
+- comissão por serviço/profissional;
+- histórico do cliente e preferências;
+- pacotes e fidelidade como módulos posteriores.
+
+### Vendedor independente
+- catálogo pessoal;
+- lista de clientes e pedidos;
+- tabela de preço e margem;
+- registro de recebimentos e pendências;
+- compartilhamento de catálogo/link público;
+- acompanhamento de entrega/retirada.
+
+### Outros segmentos
+
+Imobiliária, clínica, farmácia, petshop, advocacia e engenharia exigem levantamento específico. Não habilitar esses segmentos apenas por adicionar uma opção ao cadastro: cada um tem entidades, permissões, documentos, agenda e regras próprias.
+
+## 5. Critérios de aceite para os próximos ciclos
+
+- [ ] Proprietário consegue configurar a política de venda sem estoque.
+- [ ] Operador recebe mensagem clara antes de prosseguir ou ao ser bloqueado.
+- [ ] Backend aplica a política e impede bypass por chamada direta.
+- [ ] Venda, baixa de estoque e financeiro são atômicos/idempotentes.
+- [ ] Estoque negativo e estoque mínimo aparecem corretamente nos relatórios.
+- [ ] Proprietário configura meios de pagamento e respectivos destinos financeiros.
+- [ ] PWA pode ser instalado nos navegadores/dispositivos suportados.
+- [ ] Instalação abre a aplicação em modo standalone e mantém rotas hash.
+- [ ] Shell estático abre após uma primeira visita sem rede, sem prometer operações comerciais offline.
+- [ ] Cache é invalidado no logout/troca de conta quando houver cache de dados em ciclos futuros.
+- [ ] Fluxo offline posterior tem fila, idempotência, conflitos e telemetria.
+- [ ] Cada módulo vertical tem casos de teste próprios antes de ser habilitado.
+
+## 6. O que precisa ser decidido pelo produto
+
+1. A permissão de vender sem estoque será geral, por perfil, por produto ou configurável nos três níveis?
+2. Quais meios de pagamento e quais destinos financeiros devem existir inicialmente?
+3. No modo offline, quais ações podem ser enfileiradas (venda, recebimento, ajuste, compra) e quais devem ser bloqueadas?
+4. A operação em rede local sem internet é requisito obrigatório ou uma evolução opcional após sincronização nuvem?
+5. Quais segmentos devem ser prototipados primeiro depois da base SaaS: distribuidora, mercado, restaurante, barbearia ou vendedor independente?

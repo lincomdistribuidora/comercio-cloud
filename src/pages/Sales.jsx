@@ -1,0 +1,328 @@
+import { Tables } from "./Tables";
+import { readSaleDraft } from "../domain/saleDraft";
+import { usePanelBack } from "../application/usePanelBack";
+import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { Button, Field, Card, Table, Cell } from "../components/ui";
+import { localDateKey, saleInDateRange } from "../domain/saleDateFilter";
+import { can } from "../domain/policy";
+import { money, Badge } from "./shared";
+import { formatDateTime } from "../domain/dateTime";
+import { SaleDetail } from "./SaleDetail";
+import { NewSale } from "./NewSale";
+/** Uma tela por tarefa: consulta, criação guiada ou detalhe de uma venda. */
+export function Sales(props) {
+  const { data: d, member, busy, saleContext } = props,
+    { t } = useTranslation(),
+    u = (k) => t("salesUX." + k);
+  const draftKey = `orbita-sale-draft:${props.tenantId}:${props.user?.uid || member.uid}`;
+  const [hasDraft, setHasDraft] = useState(
+    () => !!readSaleDraft(globalThis.sessionStorage, draftKey),
+  );
+  const [view, setView] = useState(
+      saleContext?.customerId && !hasDraft ? "new" : "list",
+    ),
+    [detailOrigin, setDetailOrigin] = useState("list"),
+    [selected, setSelected] = useState(""),
+    [search, setSearch] = useState(""),
+    [status, setStatus] = useState("all"),
+    [saved, setSaved] = useState(false);
+  const [today, setToday] = useState(() => localDateKey()),
+    [period, setPeriod] = useState("day"),
+    [day, setDay] = useState(null),
+    [from, setFrom] = useState(() => localDateKey()),
+    [to, setTo] = useState(() => localDateKey());
+  // O padrão acompanha a virada do dia e o retorno à aba, sem alterar uma escolha manual.
+  useEffect(() => {
+    const update = () => setToday(localDateKey());
+    const timer = window.setInterval(update, 30000);
+    window.addEventListener("focus", update);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", update);
+    };
+  }, []);
+  const dateStart = period === "day" ? (day ?? today) : from,
+    dateEnd = period === "day" ? (day ?? today) : to,
+    invalidPeriod = !dateStart || !dateEnd || dateStart > dateEnd,
+    p = (key) => t("salesPeriod." + key);
+  function start() {
+    setSaved(false);
+    setView("new");
+  }
+  function back() {
+    setHasDraft(!!readSaleDraft(globalThis.sessionStorage, draftKey));
+    setView("list");
+    window.scrollTo({ top: 0 });
+  }
+  usePanelBack(back, view !== "list", 10);
+  if (view === "new")
+    return (
+      <NewSale
+        {...props}
+        draftKey={draftKey}
+        onBack={back}
+        onSaved={() => {
+          setHasDraft(false);
+          setSaved(true);
+          setView("list");
+          window.scrollTo({ top: 0 });
+        }}
+      />
+    );
+  if (view === "tables")
+    return (
+      <Tables
+        {...props}
+        onClose={back}
+        onOpenSale={(id) => {
+          setDetailOrigin("tables");
+          setSelected(id);
+          setView("detail");
+        }}
+      />
+    );
+  if (view === "detail")
+    return (
+      <SaleDetail
+        {...props}
+        saleId={selected}
+        onClose={() => setView(detailOrigin)}
+      />
+    );
+  const draft = hasDraft
+    ? readSaleDraft(globalThis.sessionStorage, draftKey)
+    : null;
+  const rows = d.sales.filter(
+    (s) =>
+      saleInDateRange(s, dateStart, dateEnd) &&
+      (status === "all" ||
+        (s.historical
+          ? "historical"
+          : s.status === "pending"
+            ? "pending"
+            : s.outstanding > 0
+              ? "receivable"
+              : "settled") === status) &&
+      [
+        s.product,
+        ...(s.items || []).map((item) => item.product),
+        d.customers.find((c) => c.id === s.customerId)?.name ||
+          s.customerName ||
+          t("sales.walkIn"),
+        s.id,
+      ]
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(search.toLocaleLowerCase()),
+  );
+  return (
+    <div className="space-y-5">
+      {saved && (
+        <p
+          role="status"
+          className="rounded-xl bg-emerald-50 p-4 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+        >
+          {u("saved")}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-semibold">{u("listTitle")}</h2>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">
+            {u("listHint")}
+          </p>
+        </div>
+        {can(member, "sales.create") && !hasDraft && (
+          <Button disabled={busy} onClick={start}>
+            {u(hasDraft ? "resume" : "new")}
+          </Button>
+        )}
+      </div>
+      <Button secondary onClick={() => setView("tables")}>
+        {t("tables.title")} (
+        {(d.tables || []).filter((table) => table.status === "open").length})
+      </Button>
+      {draft && (
+        <Card title={t("tables.draftTitle")}>
+          <p className="mb-3 text-sm">{u("draftHint")}</p>
+          <p>
+            {d.customers.find((c) => c.id === draft.customerId)?.name ||
+              t("sales.walkIn")}{" "}
+            • {draft.items.length} {t("tables.draftItems")} •{" "}
+            {t("tables.estimated")}:{" "}
+            <b>
+              {money(
+                draft.items.reduce((n, item) => {
+                  const p = d.products.find((p) => p.id === item.productId);
+                  return (
+                    n +
+                    item.quantity *
+                      (item.pack === "package" ? p?.packSize || 0 : 1) *
+                      (p?.price || 0)
+                  );
+                }, 0),
+                d.settings.currency,
+              )}
+            </b>
+          </p>
+          <Button secondary onClick={start}>
+            {u("resume")}
+          </Button>
+        </Card>
+      )}
+      <Card>
+        <div className="mb-5 flex flex-wrap items-end gap-4">
+          <Field label={p("mode")}>
+            <select
+              value={period}
+              onChange={(e) => {
+                setPeriod(e.target.value);
+                if (e.target.value === "range") {
+                  setFrom(day ?? today);
+                  setTo(day ?? today);
+                }
+              }}
+            >
+              <option value="day">{p("day")}</option>
+              <option value="range">{p("custom")}</option>
+            </select>
+          </Field>
+          {period === "day" ? (
+            <Field
+              label={p("date")}
+              type="date"
+              value={day ?? today}
+              onChange={(e) => setDay(e.target.value)}
+            />
+          ) : (
+            <>
+              <Field
+                label={p("from")}
+                type="date"
+                value={from}
+                max={to || undefined}
+                onChange={(e) => setFrom(e.target.value)}
+              />
+              <Field
+                label={p("to")}
+                type="date"
+                value={to}
+                min={from || undefined}
+                onChange={(e) => setTo(e.target.value)}
+              />
+            </>
+          )}
+          <Button
+            secondary
+            onClick={() => {
+              setToday(localDateKey());
+              setDay(null);
+              setPeriod("day");
+            }}
+          >
+            {p("today")}
+          </Button>
+        </div>
+        {invalidPeriod && (
+          <p
+            role="alert"
+            className="mb-4 text-sm text-red-700 dark:text-red-400"
+          >
+            {p("invalid")}
+          </p>
+        )}
+        <div className="mb-5 grid gap-4 sm:grid-cols-2">
+          <Field
+            label={u("search")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            type="search"
+          />
+          <Field label={t("statusLabel")}>
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="all">{u("all")}</option>
+              <option value="historical">
+                {t("companyMigration.historical")}
+              </option>
+              <option value="receivable">{u("receivable")}</option>
+              <option value="settled">{u("settled")}</option>
+              <option value="pending">{t("status.pending")}</option>
+            </select>
+          </Field>
+        </div>
+        <p
+          role="status"
+          className="mb-3 text-sm text-slate-500 dark:text-slate-300"
+        >
+          {p("count")}: {rows.length}
+        </p>
+        <Table
+          headers={[
+            t("date"),
+            t("customer"),
+            t("total"),
+            t("saleFlow.due"),
+            t("statusLabel"),
+            t("actions"),
+          ]}
+          empty={!rows.length}
+        >
+          {rows.map((s) => (
+            <tr key={s.id}>
+              <Cell>
+                {formatDateTime(s.date)}
+              </Cell>
+              <Cell>
+                <p>
+                  {d.customers.find((c) => c.id === s.customerId)?.name ||
+                    s.customerName ||
+                    t("sales.walkIn")}
+                </p>
+                <div className="mt-1 max-w-80 space-y-1 whitespace-normal text-xs text-slate-500 dark:text-slate-300">
+                  {s.items?.length ? (
+                    s.items.map((item, index) => (
+                      <p key={item.id || index}>
+                        {item.product} ({money(item.unitPrice, d.settings.currency, d.settings.locale || "pt-BR")} × {item.quantity} = {money(item.total, d.settings.currency, d.settings.locale || "pt-BR")})
+                      </p>
+                    ))
+                  ) : (
+                    <p>{s.product}</p>
+                  )}
+                </div>
+              </Cell>
+              <Cell>{money(s.total, d.settings.currency)}</Cell>
+              <Cell>
+                {s.historical || s.status === "pending"
+                  ? "—"
+                  : money(s.outstanding || 0, d.settings.currency)}
+              </Cell>
+              <Cell>
+                <Badge pending={s.status === "pending" || s.outstanding > 0}>
+                  {s.historical
+                    ? t("companyMigration.historical")
+                    : s.status === "pending"
+                      ? t("status.pending")
+                      : u(s.outstanding > 0 ? "receivable" : "settled")}
+                </Badge>
+              </Cell>
+              <Cell>
+                <Button
+                  secondary
+                  onClick={() => {
+                    setDetailOrigin("list");
+                    setSelected(s.id);
+                    setView("detail");
+                    window.scrollTo({ top: 0 });
+                  }}
+                >
+                  {u("open")}
+                </Button>
+              </Cell>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+    </div>
+  );
+}

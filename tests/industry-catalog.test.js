@@ -1,0 +1,85 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { INDUSTRIES, MODULES, normalizeIndustries, normalizeModules, modulesForIndustries, modulesAvailableForIndustries, normalizeModulesForIndustries, filterPermissionsForIndustries, filterPermissionsForModules, websiteSuggestions } from "../src/domain/industryCatalog.js";
+
+test("catálogo lista os segmentos acordados", () => {
+  for (const id of ["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company"])
+    assert.equal(INDUSTRIES.find((item) => item.id === id)?.active, true);
+});
+
+test("segmentos em desenvolvimento não podem ser selecionados", () => {
+  assert.deepEqual(normalizeIndustries(["distributor", "barbershop", "clinic"]), ["distributor"]);
+  assert.equal(INDUSTRIES.find((item) => item.id === "clinic")?.active, false);
+});
+
+test("módulos recomendados combinam segmentos sem duplicação", () => {
+  const selected = modulesForIndustries(["distributor", "restaurant"]);
+  assert.equal(new Set(selected).size, selected.length);
+  assert.ok(selected.includes("sales") && selected.includes("menus"));
+  assert.equal(selected.includes("quality"), false, "qualidade não deve ser ativada automaticamente");
+});
+
+test("módulos especializados permanecem indisponíveis", () => {
+  assert.equal(MODULES.find((item) => item.id === "cash_sessions")?.active, false);
+  assert.deepEqual(normalizeModules(["sales", "cash_sessions"]), ["sales"]);
+});
+
+test("textos sugeridos usam nome e segmento", () => {
+  const copy = websiteSuggestions("Empada da Ana", ["independent_seller"]);
+  assert.match(copy.headline, /Empada da Ana/);
+  assert.match(copy.description, /Vendedor independente/i);
+  assert.match(copy.message, /Empada da Ana/);
+});
+
+test("imobiliária e corretor recebem somente módulos da operação imobiliária", () => {
+  const selected = modulesForIndustries(["real_estate", "real_estate_agent"]);
+  assert.deepEqual(selected, ["customers", "team", "finance", "reports", "website", "property_management"]);
+  for (const commerceModule of ["products", "sales", "stock", "suppliers", "menus", "employee_vouchers"])
+    assert.equal(selected.includes(commerceModule), false);
+});
+
+test("estoque é opcional para corretor e não vem ativado por padrão", () => {
+  assert.equal(modulesForIndustries(["real_estate_agent"]).includes("stock"), false);
+  assert.ok(modulesAvailableForIndustries(["real_estate_agent"]).some((item) => item.id === "stock"));
+  assert.equal(modulesAvailableForIndustries(["real_estate"]).some((item) => item.id === "stock"), false);
+  assert.ok(normalizeModulesForIndustries(["customers", "property_management", "stock"], ["real_estate_agent"]).includes("stock"));
+  assert.equal(normalizeModulesForIndustries(undefined, ["real_estate_agent"]).includes("stock"), false);
+});
+
+test("construtora recebe módulos comerciais, estoque e gestão de imóveis", () => {
+  const selected = modulesForIndustries(["construction_company"]);
+  for (const id of ["products", "sales", "stock", "suppliers", "property_management"])
+    assert.ok(selected.includes(id), `Esperava módulo ${id}`);
+});
+
+test("qualidade pode ser ativada ou desativada individualmente por empresa", () => {
+  assert.equal(normalizeModulesForIndustries(["products", "sales"], ["distributor"]).includes("quality"), false);
+  assert.equal(normalizeModulesForIndustries(["products", "sales", "quality"], ["distributor"]).includes("quality"), true);
+  assert.equal(normalizeModulesForIndustries(undefined, ["real_estate"]).includes("quality"), false);
+});
+
+test("módulos antigos incompatíveis são removidos na leitura e configuração", () => {
+  assert.deepEqual(
+    normalizeModulesForIndustries(["products", "sales", "stock", "menus", "customers", "property_management"], ["real_estate"]),
+    ["customers", "property_management"],
+  );
+});
+
+test("permissões de equipe respeitam os módulos do segmento", () => {
+  assert.deepEqual(
+    filterPermissionsForIndustries(["sales.create", "stock.adjust", "properties.manage", "finance.manage"], ["real_estate"]),
+    ["properties.manage", "finance.manage"],
+  );
+});
+
+test("vales continuam habilitados por compatibilidade nos segmentos comerciais antigos", () => {
+  assert.ok(normalizeModulesForIndustries(["products", "team"], ["distributor"]).includes("employee_vouchers"));
+  assert.equal(normalizeModulesForIndustries(["products", "team"], ["real_estate"]).includes("employee_vouchers"), false);
+});
+
+test("permissões de funcionários respeitam módulos efetivamente selecionados", () => {
+  assert.deepEqual(
+    filterPermissionsForModules(["properties.manage", "finance.manage", "employees.manage"], ["property_management"]),
+    ["properties.manage"],
+  );
+});

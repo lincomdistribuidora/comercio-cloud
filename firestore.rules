@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed() { return request.auth != null; }
+  function member(tid) { return get(/databases/$(database)/documents/tenants/$(tid)/members/$(request.auth.uid)).data; }
+  function active(tid) { return signed() && member(tid).active == true; }
+  function can(tid, permission) { return active(tid) && (member(tid).role == 'owner' || permission in member(tid).permissions); }
+  match /tenants/{tid} {
+   allow get: if active(tid);
+   allow list, write: if false;
+   // Integrações, estados e métricas detalhadas passam somente pelas Functions.
+   match /private/{document=**} { allow read, write: if false; }
+   match /usageMonths/{document=**} { allow read, write: if false; }
+   match /{collection}/{id} {
+    allow read: if active(tid) && (
+      collection in ['products','sales','movements','customers','suppliers'] ||
+      (collection == 'employees' && can(tid,'employees.manage')) ||
+      (collection == 'entries' && can(tid,'finance.manage')) ||
+      (collection == 'members' && request.auth.uid == id) ||
+      (collection in ['audit','metrics'] && member(tid).role == 'owner')
+    );
+    // Admin SDK das Functions valida a operação; navegador não escreve diretamente.
+    allow write: if false;
+   }
+  }
+  match /{document=**} { allow read, write: if false; }
+ }
+}

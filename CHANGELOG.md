@@ -1,0 +1,202 @@
+# Changelog
+
+## 0.10.4
+
+- Corrige os links da vitrine pública para manter a rota da corretora no hash da aplicação ao navegar entre Imóveis, Notícias, Contato e demais seções.
+- Rola até a seção selecionada sem transformar a URL em uma rota de servidor independente.
+- Adiciona testes para a geração dos links internos e validação de rota/seção.
+
+## 0.10.3
+
+- Corrige a navegação da vitrine pública para manter a página da corretora ativa ao acessar as seções Imóveis, Notícias e Contato e localização pelos links internos.
+- Mantém a compatibilidade com endereços antigos que utilizam a rota da vitrine no hash e adiciona testes automatizados para os cenários de navegação.
+
+## 0.10.2
+
+- Consolida o módulo financeiro (despesas, atalhos de custos, fornecedores, classificação e histórico) com a gestão imobiliária e a vitrine pública.
+- Inclui a criação de fornecedores em modal com retorno do identificador pela Cloud Function, além das correções de mapa, wizard e mensagem de interesse no WhatsApp.
+- Adiciona a cobertura automatizada combinada e alinha a versão do aplicativo para 0.10.2.
+
+## 0.10.1
+
+- Organiza o cadastro de fornecedores em modal, com chamada de primeiro cadastro quando ainda não existem fornecedores.
+- Retorna o identificador do fornecedor criado pela Cloud Function para permitir vinculá-lo imediatamente ao lançamento.
+
+## 0.10.0
+
+- Reorganiza o lançamento de despesas com atalhos para custos comuns, preenchendo descrição e classificação de custos fixos ou variáveis.
+- Permite cadastrar fornecedores diretamente no Financeiro e vinculá-los aos lançamentos, mantendo o vínculo e o nome do fornecedor no histórico.
+- Amplia a identificação dos lançamentos com fornecedor e classificação na listagem financeira.
+
+
+## 0.9.3
+
+- Personaliza a mensagem do botão “Tenho interesse” no catálogo público de imóveis com identificação, situação comercial, finalidade, localização, valores e características disponíveis no anúncio.
+- Mantém o contato geral pelo WhatsApp com a mensagem institucional e adiciona testes para conferir os dados incluídos e a ausência de informações não cadastradas.
+
+## 0.9.2
+
+- Corrige a finalização do wizard de captação: preço de venda/aluguel deixa de ser obrigatório para registrar o imóvel, permitindo salvar antes da avaliação comercial.
+- Mantém a validação de identificação do imóvel e a autorização obrigatória quando a publicação no site é solicitada, exibindo mensagem clara e direcionando para a etapa correspondente.
+- Define explicitamente o botão final como envio do formulário e adiciona testes automatizados para as regras de validação.
+
+## 0.9.1
+
+- Corrige a identificação do município no mapa, priorizando município/cidade sobre localidades e bairros (ex.: Jucu dentro de Vila Velha).
+- Identifica a UF pelo código ISO ou pelo nome do estado, incluindo Espírito Santo → ES.
+- Preserva campos não retornados pelo geocodificador e só preenche o número quando o provedor informa o número do imóvel.
+- Adiciona testes automatizados para normalização de cidade, bairro, UF e número.
+
+## 0.9.0
+
+- Reorganiza a gestão imobiliária em áreas separadas: Carteira, Arquivados e Conteúdo do site, mantendo indicadores e filtros contextuais.
+- Torna a recuperação de captações arquivadas mais evidente, com contador próprio, orientação e ação "Restaurar na carteira".
+- Preserva integralmente a jornada de captação em quatro etapas, o mapa interativo, a localização por CEP/GPS, os rascunhos e o gerenciamento de fotos, documentos e contratos.
+- Ajusta o endereço local do servidor Vite/HMR para IPv4, evitando divergência entre `localhost` e `127.0.0.1`.
+
+## 0.8.0
+
+- Adiciona salvamento de captações como rascunho, permitindo continuar depois sem concluir os campos obrigatórios.
+- Inclui localização por CEP, localização atual com permissão do navegador e mapa interativo para marcar o ponto exato do imóvel.
+- Destaca o envio e a visualização de fotos do imóvel, armazenadas no Firebase Storage junto aos documentos e contratos.
+- Amplia o limite individual de mídias para 20 MB no aplicativo, nas validações do backend e nas regras do Firebase Storage.
+
+## 0.7.0
+
+- Redesenha a carteira de imóveis em cards responsivos, com indicadores, filtros por finalidade/etapa e formulário de captação aberto sob demanda.
+
+- Transforma o cadastro de imóveis em uma jornada guiada de captação, com dados do proprietário, finalidade dinâmica (venda, locação ou ambas), avaliação, etapa da captação e conferência.
+- Permite anexar fotos, documentos e contratos privados aos imóveis, com limite de 30 arquivos de até 20 MB e permissões específicas.
+- Adiciona indicadores e filtros à carteira de clientes da corretora, com alertas configuráveis no navegador para contatos sem interação recente.
+- Corrige o texto inicial do WhatsApp para evitar o caractere de substituição e altera a ação após o início do relacionamento para “Abrir conversa no WhatsApp”.
+
+## 0.6.0
+
+- Adiciona acompanhamento de clientes para os segmentos Imobiliária e Corretor(a), com etapas da carteira, histórico manual de conversas e anexos privados.
+- Inclui mensagem inicial de apresentação para Vanessa Laudisse, aberta no WhatsApp por link público com o número e o texto preenchidos; o envio permanece sob confirmação da corretora.
+- Restringe a carteira dos usuários com perfil Corretor aos clientes atribuídos a eles e adiciona permissões específicas para acompanhamento e anexos.
+
+## 0.5.3
+
+- Reorganiza Empresas e filiais: a lista de empresas gerenciadas aparece primeiro e o cadastro é aberto sob demanda por um botão.
+- Centraliza a confirmação visual “Dados registrados com sucesso” após operações concluídas de gravação.
+- Corrige o fluxo de edição de empresas para usar a orquestração comum de gravação e atualizar a lista após salvar.
+- Oculta a política de estoque negativo quando o módulo de estoque não está habilitado.
+
+## 0.5.2
+
+- Segmentação de módulos por setor, com isolamento dos recursos comerciais para imobiliárias e corretores; estoque opcional para corretor e segmento Construtora com controle de estoque.
+- Gestão de imóveis, permissões específicas de corretores e vitrine pública de imóveis publicados.
+- Ajustes no fluxo de equipe, permissões e compatibilidade dos módulos de vales.
+- Exibição da versão da Órbita no rodapé do site e na navegação autenticada.
+- Saudação contextual pelo horário, identificando a pessoa conectada no cabeçalho.
+- Navegação para o Programa de Parceiros inicia a página no topo, inclusive em dispositivos móveis.
+
+## 0.4.1
+
+- Evita exibir o cadastro de estabelecimento enquanto as associações do usuário ainda estão sendo carregadas; contas com empresa existente seguem diretamente para o painel.
+- Melhora a acessibilidade e a apresentação do cadastro de condições por fornecedor na tela de Compras, com cabeçalho visual, descrição e indicador animado de expansão.
+
+## 0.3.0 — proposta neste PR
+
+- Restaurar backup reconhece o JSON do sistema antigo e abre a prévia de migração da empresa selecionada, sem erro genérico de formato e sem substituir configurações.
+
+
+- Tela temporária local para exportar produtos/clientes/vendas do Firebase antigo com configuração web separada e sessão em memória.
+- Leitura paginada, progresso e JSON do importador completo; sem gravação de documentos/regras na produção antiga.
+- Mapeamento de e-mail/telefone direto e aliases de IDs antigos para preservar vínculos.
+
+
+- Módulo Backup e restauração exclusivo do dono: JSON, CSV tabular e ZIP seletivo com mídias binárias, sem base64.
+- Restauração validada e conferida por nome da unidade; credenciais/plano/proprietário não são restaurados, funcionários exigem nova senha.
+- Exclusão ou arquivamento de produtos/clientes/fornecedores, com consulta e reativação de arquivados e histórico preservado.
+
+
+- Importação por empresa centralizada em Empresas e filiais, reunindo produtos, clientes e vendas com validação integral e remapeamento de IDs.
+- Exportador inclui vendas; histórico consultável sem reaplicar estoque, caixa ou dívida. Recebimentos posteriores ocorrem na conta do cliente.
+- Fornecedores, equipe e credenciais de usuários não fazem parte dessa migração.
+
+
+- Estoque mínimo por produto e alertas operacionais, com relatórios de inventário/reposição e vendas por mercadoria exportáveis em CSV.
+- Importador local por empresa com prévia, permissões, validação integral, ID de origem e saldos iniciais de clientes sem caixa.
+- Exportador somente leitura do Firestore antigo e roteiro Windows; dados reais ainda não exportados/importados.
+
+
+- Catálogo Free + Básico R$ 49,90 + Profissional R$ 99,90 + Premium IA R$ 149,90 por mês, sem cobrança real.
+- Planos de teste por proprietário, com capacidade de unidades/funcionários ativos validada no adaptador local e downgrades sem perda de dados.
+- Financeiro gratuito com resumo visual; pagos com evolução diária/anual, filtros e tabela de dados.
+- Assistente IA e reconhecimento de voz do Premium explicitamente planejados; sem coleta de voz ou execução de IA.
+
+
+- Cabeçalho fixo com Voltar contextual em etapas, detalhes, contas, cadastros e módulos.
+- Saudação por horário local e nome do usuário conectado, com identificador ao lado de atualizar.
+
+
+- Vendas reorganizadas por tarefa: lista, nova venda guiada e detalhe sem formulários simultâneos.
+- Etapas Cliente e produtos → Pagamento → Conferência, com rascunho temporário por usuário/loja e descarte confirmado.
+- Recebimentos, complementos e aprovação exigem abrir a ação e conferir antes de gravar.
+- Clientes com lista/cadastro/conta separados, abas de compras e movimentações, ajustes em opções secundárias.
+- Situação financeira explícita: A receber ou Quitada, separada de aprovação pendente.
+
+
+- Detalhe de compra acessível no extrato e em vendas; títulos distinguem movimentações e compras.
+- Nova venda com cliente preenchido a partir da lista, extrato e detalhe.
+- Complementos de produtos sem alterar itens anteriores; recebimentos vinculados à compra com permissões e idempotência.
+
+
+- Carrinho com vários produtos, unidades/fardos e pagamentos mistos Pix, dinheiro e cartões.
+- Conta do cliente com compras, pagamentos parciais, fiado, crédito, extrato e ajustes justificados.
+- Recebimentos e recebíveis reconciliados sem duplicar caixa; aprovação preserva estoque e saldo.
+- Preserva vendas locais antigas; importação de produção fica para etapa posterior.
+
+
+- Home pública com vantagens, módulos, planos, criação de conta e entrada.
+- Cadastro local de proprietário com primeira empresa Free, sem administração geral.
+- Empresas e filiais com vínculo à matriz, checagem de propriedade e dados separados por unidade.
+- Correção do funcionário legado sem senha: campo inicial obrigatório, estado de acesso e confirmação de salvamento.
+- Configuração da senha administrativa separada do fluxo de entrada do cliente; sem senha padrão.
+
+- Acesso local por e-mail, telefone ou username + senha; opções definidas pelo proprietário.
+- Credenciais PBKDF2 com sal aleatório, senha inicial e redefinição administrativa.
+- Bootstrap local do operador `lincomdistribuidora@gmail.com`, sem promoção por e-mail no frontend Firebase.
+- Painel global separado da administração do estabelecimento.
+- Arquivos locais no IndexedDB com escopo, tipos, limites e permissão própria.
+- Migração dos cadastros da v0.2.0 sem apagar dados; antiga sessão sem senha é encerrada.
+- Seletor de personas somente mediante opção explícita de depuração.
+- Firebase Auth/Storage para os novos identificadores e anexos ficam para integração futura.
+
+## 0.2.0
+
+- Primeira versão: cadastros, estoque por embalagens, vendas com aprovação, equipe e permissões.
+- Financeiro inicial, métricas parciais, modo escuro e internacionalização pt-BR.
+
+
+Lançamentos antigos somente com pagamentos são aceitos como histórico sem mercadorias, com aviso. O formulário legado permite esse caso. As listas de produtos e pagamentos são preservadas; nenhum produto é inventado e saldo/caixa/estoque não são reaplicados. Registros sem itens e sem pagamento positivo continuam bloqueados. O backup nativo também preserva esses registros históricos.
+
+
+Conta do cliente: compras agrupadas por ano e mês expansíveis, totais por período, pagamentos e diferença assinada (verde/vermelho), com explicação para não confundir com saldo atual. Período recente aberto, expandir/recolher todos e acesso ao detalhe preservados; apresentação móvel com valores visíveis sem rolagem horizontal. Movimentações também mostram valores e saldo com cores e sinais.
+
+
+Vendas: filtro padrão no dia local vigente, escolha de um dia ou período inclusivo com data inicial/final e atalho Hoje. Busca e situação combinam com o período. Faixas incompletas/invertidas não exibem registros e mostram orientação; padrão acompanha a virada do dia.
+
+## Evolução de catálogo, acesso e abastecimento (0.3.0 em revisão)
+
+- Login do dono sem seletor de empresa; rota local dinâmica por loja para funcionários, slugs editáveis e únicos. Homônimas de donos diferentes preservadas, duplicatas novas na mesma conta recusadas. Arquivamento reversível de unidade com confirmação, escopo do dono e reativação sujeita ao plano.
+- Busca na nova venda e sugestões sem duplicados (cinco favoritos do cliente + cinco recentes da loja).
+- Catálogo paginado, busca/categoria/reposição, formulário por tarefa, descrição, nome da nota/comercial, código de barras, upload de foto por empresa e câmera quando o navegador suporta.
+- Entrada manual por nota com fornecedor, fator da embalagem, conferência, estoque/custo/despesa e prevenção de duplicação. Condições por fornecedor e estimativa de reposição/custo unitário comparável.
+- Relatório comercial mensal por unidade incluindo histórico, separado do caixa; custos fixos/variáveis já disponíveis.
+- Fundo personalizável, mais largura no desktop e ajuste A−/A+.
+- IA de imagens permanece explicitamente indisponível até integrar servidor/provedor/cotas. Não há geração/cobrança nem importação fiscal automática. Guia: docs/OPERACAO_COMERCIAL_LOCAL.md.
+
+- Autocomplete compartilhado por teclado/texto nos cadastros extensos, com envio de ID e validação da seleção; sugestões de produtos mantidas na venda.
+- Estoque atual com alerta acionável, busca, filtros, paginação e colunas ordenáveis. Zerados sem mínimo aparecem também no planejamento; arquivados ficam fora.
+- Histórico de estoque recolhido por ano/mês/dia, com variação assinada e ordenação por colunas. Ordenação também no catálogo de produtos.
+
+- Rascunhos vazios deixam de gerar aviso; rascunho com conteúdo ganha resumo e ação direta de retomar.
+- Mesas/comandas habilitáveis pelo dono/gerente autorizado, com apelido, itens servidos, pagamentos identificados e conferência por operação. Fechamento exige rateio integral do restante a clientes devedores, respeitando aprovação.
+- Uma venda global por mesa; estoque/caixa sem reaplicação no fechamento, parcelas na conta de cada cliente e recebimentos posteriores conciliados separadamente. Mesas acompanham backup e comandos locais usam revisão/idempotência e Web Locks quando disponível. Firebase permanece bloqueado.
+
+
+- Importação do legado centralizada em Backup e restauração; atalhos removidos de Produtos, Clientes e Empresas e filiais. Exportador preservado e oculto no sidebar por padrão.
+- Acesso por loja inexistente no armazenamento local explica separação de janela privada/perfis/origens, permite verificar novamente e evita pedir senha ou configuração inicial de administrador nesse destino. Login do funcionário existente no perfil original continua funcionando.

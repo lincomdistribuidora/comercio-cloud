@@ -1,0 +1,63 @@
+import { PartnerEntryGate } from "./components/PartnerEntryGate";
+import { CommercialPlans } from "./pages/CommercialPlans";
+import { PartnerPortal } from "./pages/PartnerPortal";
+import { PartnerLanding } from "./pages/PartnerLanding";
+import { SponsorPage } from "./pages/SponsorPage";
+import { isFirebase } from "./infrastructure/firebase";
+import { PartnerLab } from "./pages/PartnerLab";
+import { BillingLab } from "./pages/BillingLab";
+import { Support } from "./pages/Support";
+import React, { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import "./index.css";
+import "./i18n";
+import App from "./App";
+
+function currentRoute() {
+  const hash = window.location.hash.replace(/^#\/?/, "").split("?")[0];
+  return hash || window.location.pathname.replace(/^\/+|\/+$/g, "") || "home";
+}
+
+/** Mantém as rotas da aplicação sincronizadas com navegação por hash e histórico. */
+function Root() {
+  const [route, setRoute] = useState(currentRoute);
+  useEffect(() => {
+    const update = () => {
+      const nextRoute = currentRoute();
+      setRoute(nextRoute);
+      if (nextRoute === "parceiros" || nextRoute.startsWith("parceiros/")) {
+        window.scrollTo({ top: 0, left: 0 });
+      }
+    };
+    window.addEventListener("hashchange", update);
+    window.addEventListener("popstate", update);
+    return () => {
+      window.removeEventListener("hashchange", update);
+      window.removeEventListener("popstate", update);
+    };
+  }, []);
+
+  const partnerPath = route === "parceiros" || route.startsWith("parceiros/");
+  if (import.meta.env.DEV && window.location.pathname === "/teste-comissoes") return <PartnerLab />;
+  if (import.meta.env.DEV && window.location.pathname === "/teste-cobrancas") return <BillingLab />;
+  if (isFirebase && route === "suporte") return <Support />;
+  if (isFirebase && route === "parceiros") return <PartnerLanding />;
+  if (isFirebase && route === "patrocinador") return <SponsorPage />;
+  if (isFirebase && partnerPath) return <PartnerPortal />;
+  if (isFirebase && route === "planos") return <CommercialPlans />;
+  return <PartnerEntryGate><App /></PartnerEntryGate>;
+}
+
+createRoot(document.getElementById("root")).render(
+  <React.StrictMode><Root /></React.StrictMode>,
+);
+
+// O service worker disponibiliza o shell estático da aplicação após a primeira visita.
+// Dados comerciais, autenticação e chamadas Firebase permanecem fora do cache.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // A aplicação continua utilizável mesmo se o navegador bloquear o service worker.
+    });
+  });
+}

@@ -1,0 +1,510 @@
+import { readSaleDraft } from "../domain/saleDraft";
+import { Autocomplete } from "../components/Autocomplete";
+import { ProductPicker } from "../components/ProductPicker";
+import { usePanelBack } from "../application/usePanelBack";
+import { useState, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { Button, Field, Card, Table, Cell } from "../components/ui";
+import { cents, can } from "../domain/policy";
+import { PAYMENT_METHODS, customerSummary } from "../domain/customerAccount";
+import { money, Packaging } from "./shared";
+/** Rascunho por usuário/loja. Nenhuma etapa grava estoque ou caixa antes da confirmação. */
+export function NewSale({
+  data: d,
+  member,
+  run,
+  busy,
+  saleContext,
+  draftKey,
+  tenantId,
+  onBack,
+  onSaved,
+}) {
+  const { t } = useTranslation(),
+    u = (k) => t("salesUX." + k),
+    f = (k) => t("saleFlow." + k),
+    m = (n) => money(n, d.settings.currency);
+  const [draft, setDraft] = useState(() => {
+    try {
+      return (
+        readSaleDraft(globalThis.sessionStorage, draftKey) || {
+          items: [],
+          payments: [],
+          customerId: saleContext?.customerId || "",
+          requestId: crypto.randomUUID(),
+        }
+      );
+    } catch {
+      return {
+        items: [],
+        payments: [],
+        customerId: saleContext?.customerId || "",
+        requestId: crypto.randomUUID(),
+      };
+    }
+  });
+  const [customerPending, setCustomerPending] = useState(false);
+  const [step, setStep] = useState(0),
+    [productId, setProduct] = useState(""),
+    [quantity, setQuantity] = useState(1),
+    [pack, setPack] = useState("unit"),
+    [method, setMethod] = useState("pix"),
+    [amount, setAmount] = useState(""),
+    [error, setError] = useState(""),
+    [accepted, setAccepted] = useState(false),
+    [discard, setDiscard] = useState(false);
+  const completed = useRef(false),
+    submitting = useRef(false);
+  useEffect(() => {
+    if (!completed.current) {
+      if (draft.items.length || draft.payments.length || draft.customerId)
+        globalThis.sessionStorage?.setItem(
+          draftKey,
+          JSON.stringify({ ...draft, updatedAt: new Date().toISOString() }),
+        );
+      else globalThis.sessionStorage?.removeItem(draftKey);
+    }
+  }, [draft, draftKey]);
+  const items = draft.items.map((i) => {
+    const p = d.products.find((p) => p.id === i.productId);
+    const units = i.quantity * (i.pack === "package" ? p?.packSize || 0 : 1);
+    return {
+      ...i,
+      product: p?.name || u("missingProduct"),
+      units,
+      total: units * (p?.price || 0),
+    };
+  });
+  const total = items.reduce((n, i) => n + i.total, 0),
+    paid = draft.payments.reduce((n, p) => n + p.amount, 0),
+    account = customerSummary(d, draft.customerId),
+    projected = account.balance + paid - total;
+  const p = d.products.find((p) => p.id === productId),
+    customer = d.customers.find((c) => c.id === draft.customerId),
+    allowNegativeStock = d.settings.allowNegativeStock === true,
+    stockImpact = [...new Set(items.map((item) => item.productId))]
+      .map((id) => {
+        const product = d.products.find((item) => item.id === id);
+        const sold = items
+          .filter((item) => item.productId === id)
+          .reduce((sum, item) => sum + item.units, 0);
+        return product ? { ...product, remaining: product.stock - sold } : null;
+      })
+      .filter((product) => product && product.remaining < 0);
+  function go(n) {
+    setError("");
+    setAccepted(false);
+    setStep(n);
+    window.scrollTo({ top: 0 });
+  }
+  function add(e) {
+    e.preventDefault();
+    const q = Number(quantity),
+      units = q * (pack === "package" ? p?.packSize || 0 : 1),
+      already = items
+        .filter((i) => i.productId === productId)
+        .reduce((n, i) => n + i.units, 0);
+    if (
+      !p ||
+      !Number.isSafeInteger(q) ||
+      q <= 0 ||
+      units <= 0 ||
+      (!allowNegativeStock && units + already > p.stock)
+    ) {
+      setError(u("stockError"));
+      return;
+    }
+    setDraft({
+      ...draft,
+      items: [
+        ...draft.items,
+        { key: crypto.randomUUID(), productId, quantity: q, pack },
+      ],
+    });
+    setError("");
+    setProduct("");
+    setQuantity(1);
+    setPack("unit");
+  }
+  function addPayment(e) {
+    e.preventDefault();
+    const n = cents(amount);
+    if (n <= 0) return;
+    setDraft({
+      ...draft,
+      payments: [
+        ...draft.payments,
+        { key: crypto.randomUUID(), method, amount: n },
+      ],
+    });
+    setAmount("");
+    setError("");
+  }
+  function review() {
+    if (amount) {
+      setError(u("unaddedPayment"));
+      return;
+    }
+    if (!draft.customerId && paid !== total) {
+      setError(u("walkInExact"));
+      return;
+    }
+    if (draft.customerId && !customer) {
+      setError(u("missingCustomer"));
+      return;
+    }
+    go(2);
+  }
+  async function confirm(e) {
+    e.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
+    try {
+      if (
+        await run("sale", {
+          ...draft,
+          items: draft.items.map(({ productId, quantity, pack }) => ({
+            productId,
+            quantity,
+            pack,
+          })),
+        })
+      ) {
+        completed.current = true;
+        globalThis.sessionStorage?.removeItem(draftKey);
+        onSaved();
+      }
+    } finally {
+      submitting.current = false;
+    }
+  }
+  usePanelBack(
+    () => {
+      if (discard) setDiscard(false);
+      else if (step > 0) go(step - 1);
+      else onBack();
+    },
+    true,
+    20,
+  );
+  if (!can(member, "sales.create")) return <Card>{t("denied")}</Card>;
+  if (discard)
+    return (
+      <Card title={u("discardTitle")}>
+        <p className="mb-5 text-sm">{u("discardHint")}</p>
+        <div className="flex flex-wrap gap-3">
+          <Button secondary onClick={() => setDiscard(false)}>
+            {u("keepEditing")}
+          </Button>
+          <Button
+            onClick={() => {
+              completed.current = true;
+              globalThis.sessionStorage?.removeItem(draftKey);
+              onBack();
+            }}
+          >
+            {u("discard")}
+          </Button>
+        </div>
+      </Card>
+    );
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold">{u("new")}</h2>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">
+            {u("draftSafe")}
+          </p>
+        </div>
+        <Button secondary disabled={busy} onClick={onBack}>
+          {u("saveExit")}
+        </Button>
+      </div>
+      <ol aria-label={u("steps")} className="flex flex-wrap gap-3 text-sm">
+        {["products", "payment", "review"].map((k, i) => (
+          <li
+            key={k}
+            aria-current={step === i ? "step" : undefined}
+            className={`rounded-full px-4 py-2 ${step === i ? "bg-[#147d64] text-white" : "bg-surface text-slate-500 dark:text-slate-300"}`}
+          >
+            {i + 1}. {u(k)}
+          </li>
+        ))}
+      </ol>
+      {error && (
+        <p
+          role="alert"
+          className="rounded-xl bg-red-50 p-4 text-red-700 dark:bg-red-950 dark:text-red-300"
+        >
+          {error}
+        </p>
+      )}
+      <Card title={u(["products", "payment", "review"][step])}>
+        {step === 0 && (
+          <>
+            <Field label={t("customer")}>
+              <Autocomplete
+                value={draft.customerId}
+                onPendingChange={setCustomerPending}
+                onChange={(id) => setDraft({ ...draft, customerId: id })}
+                options={[
+                  { value: "", label: t("sales.walkIn") },
+                  ...d.customers
+                    .filter((c) => !c.archived)
+                    .map((c) => ({
+                      value: c.id,
+                      label: c.name,
+                      searchText: [c.email, c.phone].join(" "),
+                    })),
+                ]}
+              />
+            </Field>
+            <form onSubmit={add} className="my-6 grid gap-4 sm:grid-cols-3">
+              <ProductPicker
+                data={d}
+                tenantId={tenantId}
+                customerId={draft.customerId}
+                value={productId}
+                onChange={(id) => {
+                  setProduct(id);
+                  setPack("unit");
+                }}
+              />
+              <Packaging t={t} pack={pack} setPack={setPack} p={p} />
+              <Field
+                label={t("quantity")}
+                type="number"
+                min="1"
+                step="1"
+                required
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+              />
+              <Button disabled={!p}>{f("addItem")}</Button>
+            </form>
+            <Table
+              headers={[t("product"), f("units"), t("total"), t("actions")]}
+              empty={!items.length}
+            >
+              {items.map((i) => (
+                <tr key={i.key}>
+                  <Cell>
+                    {i.product}
+                    <p className="text-xs text-slate-500 dark:text-slate-300">
+                      {i.quantity}{" "}
+                      {i.pack === "package" ? f("packages") : f("units")}
+                    </p>
+                  </Cell>
+                  <Cell>{i.units}</Cell>
+                  <Cell>{m(i.total)}</Cell>
+                  <Cell>
+                    <Button
+                      secondary
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          items: draft.items.filter((x) => x.key !== i.key),
+                        })
+                      }
+                    >
+                      {f("remove")}
+                    </Button>
+                  </Cell>
+                </tr>
+              ))}
+            </Table>
+          </>
+        )}
+        {step === 1 && (
+          <>
+            <p className="mb-5 text-sm">
+              {customer?.name || t("sales.walkIn")} • {u("saleTotal")}:{" "}
+              <b>{m(total)}</b>
+            </p>
+            <form onSubmit={addPayment} className="grid gap-4 sm:grid-cols-3">
+              <Field label={t("sales.payment")}>
+                <select
+                  value={method}
+                  onChange={(e) => setMethod(e.target.value)}
+                >
+                  {PAYMENT_METHODS.map((m) => (
+                    <option key={m} value={m}>
+                      {f(m)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field
+                label={f("paymentAmount")}
+                type="number"
+                min="0.01"
+                step="0.01"
+                required
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+              <Button>{f("addPayment")}</Button>
+            </form>
+            {paid < total && (
+              <button
+                type="button"
+                className="my-3 text-sm font-medium text-brand underline"
+                onClick={() => setAmount(((total - paid) / 100).toFixed(2))}
+              >
+                {u("fillRemaining")} {m(total - paid)}
+              </button>
+            )}
+            <ul className="my-5 divide-y divide-slate-200 dark:divide-slate-700">
+              {draft.payments.map((p) => (
+                <li
+                  key={p.key}
+                  className="flex items-center justify-between gap-3 py-3"
+                >
+                  <span>
+                    {f(p.method)} • <b>{m(p.amount)}</b>
+                  </span>
+                  <Button
+                    secondary
+                    onClick={() =>
+                      setDraft({
+                        ...draft,
+                        payments: draft.payments.filter((x) => x.key !== p.key),
+                      })
+                    }
+                  >
+                    {f("remove")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-800">
+              <p>
+                {u("received")}: <b>{m(paid)}</b>
+              </p>
+              <p>
+                {u("remaining")}: <b>{m(Math.max(0, total - paid))}</b>
+              </p>
+              {customer ? (
+                <p>{u("payLaterHint")}</p>
+              ) : (
+                <p>{u("walkInExact")}</p>
+              )}
+            </div>
+          </>
+        )}
+        {step === 2 && (
+          <>
+            <p className="mb-5 text-lg font-semibold">
+              {customer?.name || t("sales.walkIn")}
+            </p>
+            <Table
+              headers={[t("product"), f("units"), t("total")]}
+              empty={!items.length}
+            >
+              {items.map((i) => (
+                <tr key={i.key}>
+                  <Cell>{i.product}</Cell>
+                  <Cell>{i.units}</Cell>
+                  <Cell>{m(i.total)}</Cell>
+                </tr>
+              ))}
+            </Table>
+            <div className="my-5 space-y-2">
+              <p className="text-xl">
+                {u("saleTotal")}: <b>{m(total)}</b>
+              </p>
+              <p>
+                {u("received")}: <b>{m(paid)}</b>
+              </p>
+              {draft.payments.map((p) => (
+                <p key={p.key} className="text-sm">
+                  {f(p.method)} • {m(p.amount)}
+                </p>
+              ))}
+            </div>
+            {customer && (
+              <div className="my-5 rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+                <p>
+                  {f("currentBalance")}: <b>{m(account.balance)}</b>
+                </p>
+                <p className="mt-2">
+                  {projected < 0 ? u("customerWillOwe") : u("customerCredit")}:{" "}
+                  <b>{m(Math.abs(projected))}</b>
+                </p>
+              </div>
+            )}
+            {allowNegativeStock && stockImpact.length > 0 && (
+              <div role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+                <p className="font-semibold">Atenção: esta venda deixará o estoque negativo.</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {stockImpact.map((product) => (
+                    <li key={product.id}>
+                      {product.name}: saldo atual {product.stock}; após a venda {product.remaining}.
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2">Confirme se a divergência de estoque é conhecida e se a operação deve continuar. A movimentação será registrada para conferência.</p>
+              </div>
+            )}
+            <p className="mb-4 text-sm">
+              {t("sales.policy." + d.settings.salePolicy)}
+            </p>
+            <form id="confirm-sale" onSubmit={confirm}>
+              <label className="flex items-start gap-3 text-sm">
+                <input
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded p-0"
+                  type="checkbox"
+                  required
+                  checked={accepted}
+                  onChange={(e) => setAccepted(e.target.checked)}
+                />
+                {u("confirmReview")}
+              </label>
+            </form>
+          </>
+        )}
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 dark:border-slate-700">
+          <p className="font-semibold">
+            {u("saleTotal")}: {m(total)}
+          </p>
+          <div className="flex gap-3">
+            {step > 0 && (
+              <Button secondary disabled={busy} onClick={() => go(step - 1)}>
+                {u("previous")}
+              </Button>
+            )}
+            {step === 0 && (
+              <Button
+                disabled={!items.length || customerPending}
+                onClick={() => {
+                  if (productId) {
+                    setError(u("unaddedProduct"));
+                    return;
+                  }
+                  go(1);
+                }}
+              >
+                {u("nextPayment")}
+              </Button>
+            )}
+            {step === 1 && <Button onClick={review}>{u("nextReview")}</Button>}
+            {step === 2 && (
+              <Button form="confirm-sale" disabled={busy || !accepted}>
+                {u("finish")}
+              </Button>
+            )}
+          </div>
+        </div>
+      </Card>
+      <button
+        type="button"
+        disabled={busy}
+        className="text-sm text-slate-500 underline dark:text-slate-300"
+        onClick={() => setDiscard(true)}
+      >
+        {u("discard")}
+      </button>
+    </div>
+  );
+}
