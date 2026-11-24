@@ -7,7 +7,7 @@ import { firebase } from "../infrastructure/firebase";
 const money = cents => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = value => value ? new Date(value).toLocaleString("pt-BR") : "—";
 const formatAmountField = digits => (Number(digits || 0) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const amountDigits = value => String(value || "").replace(/\\D/g, "").slice(0, 11);
+const amountDigits = value => String(value || "").replace(/[^0-9]/g, "").slice(0, 11);
 const createPix = httpsCallable(firebase.functions, "createSponsorPix");
 const readStatus = httpsCallable(firebase.functions, "getSponsorPaymentStatus");
 const readHistory = httpsCallable(firebase.functions, "getSponsorPayments");
