@@ -479,3 +479,16 @@ O teste não será considerado concluído até que todos os itens abaixo sejam v
 - Nenhum deploy, merge ou PR foi executado nesta entrega.
 - A implementação ainda precisa passar pelos testes locais e pela revisão do usuário antes de publicação.
 
+
+
+## Atualização — ambientes separados de patrocínio Mercado Pago (v0.15.2)
+
+A implementação passa a manter credenciais independentes para cada ambiente:
+- `MP_ACCESS_TOKEN_TEST` e `MP_WEBHOOK_SECRET_TEST`.
+- `MP_ACCESS_TOKEN_PROD` e `MP_WEBHOOK_SECRET_PROD`.
+
+A seleção é persistida no documento `platformSettings/sponsorPayments` e alterada pela tela de patrocínio somente por usuário operador da plataforma. O padrão inicial é **testes**, por segurança. A mudança para produção exige confirmação explícita e afeta apenas novos pagamentos; cada registro guarda o ambiente de origem. O webhook tenta validar a assinatura com os pares de credenciais dos dois ambientes e consulta o pagamento com o Access Token correspondente.
+
+Para configurar, cadastrar cada secret no Firebase Secret Manager e implantar as funções `createSponsorPix`, `getSponsorPaymentStatus`, `sponsorPaymentWebhook`, `getSponsorPaymentConfig` e `setSponsorPaymentEnvironment`.
+
+**Bloqueio de integração ainda pendente:** o código atual continua usando a API legada `/v1/payments`. A aplicação criada pelo usuário foi configurada como API de Orders. Antes de liberar cobrança, confirmar a compatibilidade da aplicação ou migrar criação, consulta e webhook para Orders. Não realizar cobrança real enquanto esse ponto não estiver resolvido.
