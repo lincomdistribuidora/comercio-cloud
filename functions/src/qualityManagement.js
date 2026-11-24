@@ -13,10 +13,12 @@ export const qualityManagement = onCall({ region: REGION }, async req => {
   const admin = isPlatformOperator(req.auth.token);
   if (!admin && !(member.data()?.active === true && member.data()?.role === "owner")) throw new HttpsError("permission-denied", "Acesso restrito ao proprietário do estabelecimento.");
   if (!settings.exists || settings.get("archived")) throw new HttpsError("not-found", "Estabelecimento não encontrado.");
+  const enabled = (settings.get("enabledModules") || []).includes("quality");
+  if (!admin && !enabled) throw new HttpsError("failed-precondition", "Ative o módulo Qualidade nas configurações da empresa para utilizá-lo.");
   const ref = tenant.collection("quality").doc("managementSystem");
   if (req.data?.action === "get") {
     const snap = await ref.get();
-    return { standard: ISO_9001_EDITION, sections: QUALITY_SECTIONS, profile: snap.data() || null, enabled: settings.get("enabledModules")?.includes("quality") || false };
+    return { standard: ISO_9001_EDITION, sections: QUALITY_SECTIONS, profile: snap.data() || null, enabled };
   }
   if (req.data?.action !== "save") throw new HttpsError("invalid-argument", "Ação inválida.");
   const profile = validateQualityProfile(req.data.profile || {});
