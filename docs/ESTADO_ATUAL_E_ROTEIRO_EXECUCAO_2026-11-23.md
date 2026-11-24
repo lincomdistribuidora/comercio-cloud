@@ -405,7 +405,7 @@ firebase functions:secrets:set MP_ACCESS_TOKEN --project comercio-cloud
 firebase functions:secrets:set MP_WEBHOOK_SECRET --project comercio-cloud
 ```
 
-Nunca compartilhar esses valores no chat ou em arquivos versionados. A função aceita `TEST-` para homologação e `APP_USR-` para produção; Public Key não serve como Access Token.
+Nunca compartilhar esses valores no chat ou em arquivos versionados. O servidor seleciona o Access Token pelo secret do ambiente escolhido; o prefixo `APP_USR-` pode aparecer tanto em credenciais de teste quanto de produção. Public Key não serve como Access Token.
 
 ### 16.3 Implantar apenas as funções de patrocínio
 Após os testes e a confirmação do projeto selecionado:
@@ -422,9 +422,9 @@ Cadastrar a URL no painel de Webhooks do Mercado Pago e selecionar eventos de pa
 
 ### 16.4 Verificações antes de pagar
 - Confirmar que as três funções aparecem como implantadas e sem erro.
-- Na primeira rodada, confirmar que o Access Token é de teste (`TEST-`) e pertence à aplicação Mercado Pago correta.
+- Na primeira rodada, confirmar que o secret `MP_ACCESS_TOKEN_TEST` contém o Access Token de testes da aplicação correta; não inferir o ambiente pelo prefixo.
 - Confirmar que a URL de teste do webhook e o evento `Pagamentos (legacy)` estão ativos.
-- Antes de cobrar dinheiro real, trocar para `APP_USR-` e configurar/validar separadamente a URL e o segredo de webhook de produção.
+- Antes de cobrar dinheiro real, selecionar produção e confirmar que os secrets `MP_ACCESS_TOKEN_PROD` e `MP_WEBHOOK_SECRET_PROD` pertencem à aplicação/ambiente de produção.
 - Confirmar que a conta pagadora é diferente ou está apta a realizar o pagamento.
 - Gerar o QR Code de R$ 1,00 pela página.
 - Pagar pelo aplicativo do banco escolhido.
@@ -473,7 +473,7 @@ O teste não será considerado concluído até que todos os itens abaixo sejam v
 
 - Branch criada a partir de `feat/sponsor-page-v0.14.1`, que já continha a rota pública `/#/patrocinador`.
 - `src/pages/SponsorPage.jsx`: substituídos links WhatsApp por geração de Pix Mercado Pago, exibição de QR Code, copia-e-cola e consulta de status; guia orienta primeiro o ambiente de teste e o evento `Pagamentos (legacy)`.
-- `functions/src/sponsorPayments.js`: backend Pix, tokens `TEST-`/`APP_USR-`, chave de idempotência UUID e validação estrita da assinatura do webhook.
+- `functions/src/sponsorPayments.js`: backend Pix, tokens selecionados por secrets separados (sem inferência de ambiente pelo prefixo), chave de idempotência UUID e validação estrita da assinatura do webhook.
 - `functions/src/index.js`: exportadas as novas funções.
 - Nenhuma transação real foi criada por esta alteração.
 - Nenhum deploy, merge ou PR foi executado nesta entrega.
@@ -483,11 +483,11 @@ O teste não será considerado concluído até que todos os itens abaixo sejam v
 
 ## Atualização — ambientes separados de patrocínio Mercado Pago (v0.15.2)
 
-A implementação passa a manter credenciais independentes para cada ambiente:
+A implementação mantém credenciais independentes para cada ambiente:
 - `MP_ACCESS_TOKEN_TEST` e `MP_WEBHOOK_SECRET_TEST`.
 - `MP_ACCESS_TOKEN_PROD` e `MP_WEBHOOK_SECRET_PROD`.
 
-A seleção é persistida no documento `platformSettings/sponsorPayments` e alterada pela tela de patrocínio somente por usuário operador da plataforma. O padrão inicial é **testes**, por segurança. A mudança para produção exige confirmação explícita e afeta apenas novos pagamentos; cada registro guarda o ambiente de origem. O webhook tenta validar a assinatura com os pares de credenciais dos dois ambientes e consulta o pagamento com o Access Token correspondente.
+A seleção é persistida no documento `platformSettings/sponsorPayments` e alterada pela tela de patrocínio somente por usuário operador da plataforma. O padrão inicial é **testes**, por segurança. A mudança para produção exige confirmação explícita e afeta apenas novos pagamentos; cada registro guarda o ambiente de origem. O webhook tenta validar a assinatura com os pares de credenciais dos dois ambientes e consulta o pagamento com o Access Token correspondente. O prefixo do Access Token não identifica o ambiente: o backend usa o secret separado de cada ambiente e aceita `APP_USR-` nos dois quando o formato é válido.
 
 Para configurar, cadastrar cada secret no Firebase Secret Manager e implantar as funções `createSponsorPix`, `getSponsorPaymentStatus`, `sponsorPaymentWebhook`, `getSponsorPaymentConfig` e `setSponsorPaymentEnvironment`.
 
