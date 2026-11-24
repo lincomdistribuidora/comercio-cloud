@@ -6,6 +6,9 @@ import {
   isMercadoPagoAccessToken,
   tokenMatchesEnvironment,
   normalizeSponsorEnvironment,
+  isMercadoPagoOrderId,
+  extractOrderPayment,
+  normalizeOrderPaymentStatus,
   verifySignature,
 } from "../src/sponsorPayments.js";
 
@@ -23,22 +26,36 @@ test("accepts Mercado Pago test and production access tokens, never Public Keys"
   }
 });
 
-test("validates Mercado Pago webhook signature using request id and payment id", () => {
-  const secret = "webhook-test-secret";
-  const requestId = "request-123";
-  const dataId = "123456789";
-  const ts = "1700000000";
-  const manifest = `id:${dataId};request-id:${requestId};ts:${ts};`;
-  const v1 = createHmac("sha256", secret).update(manifest).digest("hex");
-  assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}`, requestId, dataId, secret }), true);
-  assert.equal(verifySignature({ signature: `ts=${ts};v1=${v1}`, requestId, dataId, secret }), true);
-  assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}`, requestId, dataId: dataId.toUpperCase(), secret }), true);
-  assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}`, requestId: "other", dataId, secret }), false);
-  assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}`, requestId, dataId: "987654321", secret }), false);
-  assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}`, requestId, dataId, secret: "wrong" }), false);
-  assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}zz`, requestId, dataId, secret }), false);
-  assert.equal(verifySignature({ signature: `ts=bad,v1=${v1}`, requestId, dataId, secret }), false);
-  assert.equal(verifySignature({ signature: "", requestId, dataId, secret }), false);
+test("accepts alphanumeric Mercado Pago Orders identifiers", () => {
+  assert.equal(isMercadoPagoOrderId("ORD01JQ4S4KY8HWQ6NA5PXB65B3D3"), true);
+  assert.equal(isMercadoPagoOrderId("ORDTST01KS5AJ6HTK2HRQ3XJ3C2JCKP9"), true);
+  for (const id of ["", "123456789", "ORD", "order with spaces", null, 123]) {
+    assert.equal(isMercadoPagoOrderId(id), false);
+  }
+});
+
+test("extracts Pix payment data from the Orders transactions structure", () => {
+  const order = {
+    id: "ORD01JQ4S4KY8HWQ6NA5PXB65B3D3",
+    status: "action_required",
+    transactions: {
+      payments: [{
+        id: "1234567890",
+        status: "pending",
+        amount: "1.00",
+        payment_method: {
+          id: "pix",
+          type: "bank_transfer",
+          qr_code: "000201...",
+          qr_code_base64: "aGVsbG8=",
+        },
+      }],
+    },
+  };
+  assert.equal(extractOrderPayment(order).id, "1234567890");
+  assert.equal(extractOrderPayment(order).payment_method.qr_code, "000201...");
+  assert.equal(normalizeOrderPaymentStatus(order), "pending");
+  assert.equal(normalizeOrderPaymentStatus({ status: "processed" }), "pending");
 });
 
 test("uses the separately configured secret, not the token prefix, to select environment", () => {
@@ -56,4 +73,41 @@ test("defaults unknown sponsor payment environment to production", () => {
   for (const value of ["", null, "live", "PROD", undefined]) {
     assert.equal(normalizeSponsorEnvironment(value), "production");
   }
+});
+
+test("validates Orders webhook signature using the exact order id and request id", () => {
+  const secret = "webhook-test-secret";
+  const requestId = "request-123";
+  const dataId = "ORD01JQ4S4KY8HWQ6NA5PXB65B3D3";
+  const ts = String(Math.floor(Date.now() / 1000));
+  const manifest = `id:${dataId};request-id:${requestId};ts:${ts};`;
+  const v1 = createHmac("sha256", secret).update(manifest).digest("hex");
+  assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}`, requestId, dataId, secret }), true);
+  assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}`, requestId, dataId: dataId.toLowerCase(), secret }), false);
+  assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}`, requestId: "other", dataId, secret }), false);
+  assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}`, requestId, dataId, secret: "wrong" }), false);
+  assert.equal(verifySignature({ signature: `ts=${ts},v1=${v1}zz`, requestId, dataId, secret }), false);
+  assert.equal(verifySignature({ signature: `ts=bad,v1=${v1}`, requestId, dataId, secret }), false);
+  assert.equal(verifySignature({ signature: "", requestId, dataId, secret }), false);
+});
+
+test("rejects expired or replayed Orders webhook signatures", () => {
+  const secret = "webhook-test-secret";
+  const requestId = "request-123";
+  const dataId = "ORD01JQ4S4KY8HWQ6NA5PXB65B3D3";
+  const ts = "1700000000";
+  const manifest = `id:${dataId};request-id:${requestId};ts:${ts};`;
+  const v1 = createHmac("sha256", secret).update(manifest).digest("hex");
+  assert.equal(verifySignature({
+    signature: `ts=${ts},v1=${v1}`, requestId, dataId, secret,
+  }), false);
+});
+
+test("rejects malformed webhook signature identifiers", () => {
+  assert.equal(verifySignature({
+    signature: "ts=1700000000,v1=abc",
+    requestId: "request-123",
+    dataId: "ORD01JQ4S4KY8HWQ6NA5PXB65B3D3",
+    secret: "webhook-test-secret",
+  }), false);
 });
