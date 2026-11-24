@@ -150,7 +150,7 @@ export function SponsorPage() {
       if (checking) return;
       checking = true;
       try { await checkPayment(true); } finally { checking = false; }
-    }, 4000);
+    }, 15000);
     return () => window.clearInterval(timer);
   }, [payment?.paymentId, payment?.status]);
 
