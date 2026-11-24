@@ -1,0 +1,102 @@
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Building2 } from "lucide-react";
+import { repository } from "../application/repository";
+import { firebaseMediaStore } from "../infrastructure/firebaseMediaStore";
+import { isFirebase } from "../infrastructure/firebase";
+
+const PAGE_SIZE = 12;
+
+export function PublicSponsorCarousel() {
+  const [items, setItems] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [cursor, setCursor] = useState(0);
+  const [index, setIndex] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const requested = useRef(false);
+
+  async function loadPage(nextCursor = 0, append = false) {
+    if (!isFirebase || !repository.publicSponsorCarousel || requested.current) return;
+    requested.current = true;
+    try {
+      const page = await repository.publicSponsorCarousel(nextCursor);
+      const withLogos = await Promise.all((page.items || []).map(async (item) => ({
+        ...item,
+        logoUrl: await firebaseMediaStore.url(item.id, item.logoId, "logo", true).catch(() => ""),
+      })));
+      const visible = withLogos.filter((item) => item.logoUrl);
+      setItems((current) => append ? [...current, ...visible] : visible);
+      setTotal(page.total || 0);
+      setCursor(page.nextCursor);
+      setError(false);
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+      requested.current = false;
+    }
+  }
+
+  useEffect(() => { loadPage(0, false); }, []);
+
+  useEffect(() => {
+    if (items.length <= 1) return undefined;
+    const timer = window.setInterval(() => {
+      setIndex((current) => {
+        const next = current + 1;
+        if (next < items.length) {
+          if (next >= items.length - 3 && cursor != null) loadPage(cursor, true);
+          return next;
+        }
+        if (cursor != null) {
+          loadPage(cursor, true);
+          return current;
+        }
+        return 0;
+      });
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, [items.length, cursor]);
+
+  const hasSponsors = items.length > 0 || total > 0;
+
+  return (
+    <section aria-label="Empresas que divulgam na Órbita" className="border-y border-white/10 bg-[#0b1928]">
+      <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Vitrine de empresas</p>
+            <h2 className="mt-2 text-2xl font-bold text-white">Empresas que divulgam na Órbita</h2>
+            {hasSponsors && <p className="mt-1 text-sm text-slate-400">{total} {total === 1 ? "empresa divulgando" : "empresas divulgando"} no site da Órbita</p>}
+          </div>
+          {hasSponsors && <a href="/#/patrocinador" className="text-sm font-semibold text-cyan-200 hover:text-white">Divulgue sua empresa <ArrowRight className="ml-1 inline" size={15}/></a>}
+        </div>
+
+        {!hasSponsors ? (
+          <a href="/#/patrocinador" className="group flex min-h-52 flex-col items-center justify-center rounded-3xl border border-dashed border-cyan-300/40 bg-gradient-to-br from-cyan-300/10 to-blue-500/10 px-6 py-10 text-center transition hover:border-cyan-200 hover:bg-cyan-300/15">
+            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-cyan-300/15 text-cyan-200"><Building2 size={28}/></span>
+            <h3 className="mt-4 text-2xl font-bold text-white">Publique sua empresa aqui</h3>
+            <p className="mt-2 max-w-xl text-sm text-slate-300">Destaque sua marca no carrossel da página inicial da Órbita e apresente sua empresa a quem visita nossa plataforma.</p>
+            <span className="mt-5 inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-bold text-slate-950">Quero divulgar <ArrowRight size={16}/></span>
+          </a>
+        ) : (
+          <div className="overflow-hidden">
+            <div className="flex transition-transform duration-700 ease-in-out" style={{ transform: `translateX(-${index * 33.333}%)` }}>
+              {items.map((item) => (
+                <article key={item.id} className="w-1/2 shrink-0 px-2 sm:w-1/3 lg:w-1/4">
+                  <div className="flex h-44 flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[.04] p-5">
+                    <img src={item.logoUrl} alt={`Logo de ${item.name}`} className="h-20 max-w-full object-contain" loading="lazy"/>
+                    <p className="mt-4 line-clamp-1 text-center text-sm font-semibold text-white">{item.name}</p>
+                    {item.location && <p className="mt-1 line-clamp-1 text-xs text-slate-400">{item.location}</p>}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
+        {loading && !hasSponsors && <p role="status" className="mt-3 text-center text-xs text-slate-500">Carregando empresas divulgadas…</p>}
+        {error && !hasSponsors && <p className="mt-3 text-center text-xs text-slate-500">Não foi possível carregar a vitrine agora.</p>}
+      </div>
+    </section>
+  );
+}
