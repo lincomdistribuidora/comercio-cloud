@@ -1,21 +1,58 @@
-import { ArrowLeft, ArrowUpRight, BadgeCheck, Handshake, HeartHandshake, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { onAuthStateChanged } from "firebase/auth";
+import { httpsCallable } from "firebase/functions";
+import { ArrowLeft, BadgeCheck, Copy, HeartHandshake, QrCode, ShieldCheck } from "lucide-react";
+import { firebase } from "../infrastructure/firebase";
 
 const sponsorships = [
-  { amount: 100, label: "Patrocínio Órbita", description: "Uma contribuição para apoiar a evolução e a presença da Órbita." },
-  { amount: 1000, label: "Cota de patrocínio", description: "Uma cota de apoio para empresas que desejam fortalecer o projeto." },
-  { amount: 2000, label: "Cota de patrocínio", description: "Uma contribuição ampliada para apoiar o desenvolvimento da plataforma." },
-  { amount: 3000, label: "Cota de patrocínio", description: "A cota de maior valor para apoiar a expansão da Órbita." },
+  { amountCents: 10000, amount: 100, label: "Patrocínio Órbita", description: "Uma contribuição para apoiar a evolução e a presença da Órbita." },
+  { amountCents: 100000, amount: 1000, label: "Cota de patrocínio", description: "Uma cota de apoio para empresas que desejam fortalecer o projeto." },
+  { amountCents: 200000, amount: 2000, label: "Cota de patrocínio", description: "Uma contribuição ampliada para apoiar o desenvolvimento da plataforma." },
+  { amountCents: 300000, amount: 3000, label: "Cota de patrocínio", description: "A cota de maior valor para apoiar a expansão da Órbita." },
 ];
-
-const money = value => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
-const whatsappUrl = (amount, isTest = false) => {
-  const description = isTest
-    ? "Quero realizar o patrocínio de teste interno de R$ 1,00. Por favor, envie as instruções para pagamento via Pix."
-    : `Tenho interesse na cota de patrocínio de ${money(amount)}. Por favor, envie as informações e as instruções para pagamento via Pix.`;
-  return `https://wa.me/5527988792730?text=${encodeURIComponent(description)}`;
-};
+const money = value => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2 });
+const createPix = httpsCallable(firebase.functions, "createSponsorPix");
+const readStatus = httpsCallable(firebase.functions, "getSponsorPaymentStatus");
 
 export function SponsorPage() {
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [payment, setPayment] = useState(null);
+  const [setupGuide, setSetupGuide] = useState(false);
+
+  useEffect(() => onAuthStateChanged(firebase.auth, value => {
+    setUser(value);
+    setAuthReady(true);
+  }), []);
+
+  async function generatePix(amountCents) {
+    setBusy(true); setError(""); setNotice(""); setPayment(null);
+    try {
+      const result = await createPix({ amountCents });
+      setPayment(result.data);
+      setNotice("QR Code gerado pelo Mercado Pago. Faça o pagamento no aplicativo do banco e aguarde a confirmação automática.");
+    } catch (e) {
+      setError(e.message || "Não foi possível gerar o Pix.");
+      if (e.code === "functions/failed-precondition" || /configurad|Secret Manager|Access Token/i.test(e.message || "")) setSetupGuide(true);
+    } finally { setBusy(false); }
+  }
+
+  async function checkPayment() {
+    if (!payment?.paymentId) return;
+    setBusy(true); setError("");
+    try {
+      const result = await readStatus({ paymentId: payment.paymentId });
+      setPayment(current => ({ ...current, ...result.data }));
+      setNotice(result.data.status === "approved"
+        ? "Pagamento confirmado pelo Mercado Pago. A Órbita recebeu a confirmação da transação."
+        : "Ainda aguardando a confirmação do Mercado Pago. Não faça outro pagamento; tente consultar novamente em instantes.");
+    } catch (e) { setError(e.message || "Não foi possível consultar o pagamento."); }
+    finally { setBusy(false); }
+  }
+
   return (
     <div className="min-h-screen bg-[#081321] text-slate-100">
       <header className="border-b border-white/10 bg-[#0b1928]">
@@ -29,70 +66,85 @@ export function SponsorPage() {
         </nav>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-12 px-5 py-12 sm:px-8 sm:py-16">
+      <main className="mx-auto max-w-6xl space-y-10 px-5 py-12 sm:px-8 sm:py-16">
         <section className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-4 py-2 text-xs font-semibold uppercase tracking-[.16em] text-cyan-200">
-            <HeartHandshake size={16}/> Patrocínio Órbita
-          </span>
+          <span className="inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/10 px-4 py-2 text-xs font-semibold uppercase tracking-[.16em] text-cyan-200"><HeartHandshake size={16}/> Patrocínio Órbita</span>
           <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-5xl">Apoie o crescimento da Órbita.</h1>
-          <p className="mt-5 text-lg leading-relaxed text-slate-300">
-            Sua contribuição ajuda a fortalecer o desenvolvimento e a expansão de uma plataforma criada para apoiar negócios de diferentes segmentos.
-          </p>
-          <p className="mt-3 text-sm text-slate-400">Escolha uma das cotas de patrocínio e solicite as instruções para pagamento via Pix.</p>
+          <p className="mt-5 text-lg leading-relaxed text-slate-300">Escolha uma cota e gere seu QR Code Pix diretamente pelo Mercado Pago. O pagamento só será reconhecido após confirmação do provedor.</p>
         </section>
 
-        <section aria-labelledby="sponsorship-options">
-          <div className="mb-6 text-center">
-            <h2 id="sponsorship-options" className="text-2xl font-semibold">Cotas de patrocínio</h2>
-            <p className="mt-2 text-sm text-slate-400">Contribuições nos valores definidos para o programa.</p>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {sponsorships.map((item, index) => (
-              <article key={item.amount} className={`flex flex-col rounded-2xl border p-6 ${index === 3 ? "border-cyan-300/50 bg-cyan-300/[.08]" : "border-white/10 bg-[#102033]"}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-cyan-200">{item.label}</span>
-                  {index === 3 && <BadgeCheck size={19} className="text-cyan-200" aria-label="Maior cota"/>}
-                </div>
+        {!authReady ? <p role="status" className="text-center text-slate-300">Verificando sua conta…</p> : !user ? (
+          <section className="mx-auto max-w-2xl rounded-2xl border border-amber-300/30 bg-amber-300/10 p-6 text-center">
+            <h2 className="text-xl font-semibold">Entre na sua conta para patrocinar</h2>
+            <p className="mt-2 text-sm text-slate-300">O pagamento será associado à sua conta Órbita para registro e conciliação.</p>
+            <a href="/#/app" className="mt-5 inline-flex rounded-xl bg-cyan-300 px-5 py-3 font-bold text-slate-950">Entrar na Órbita</a>
+          </section>
+        ) : <>
+          <section aria-labelledby="sponsorship-options">
+            <div className="mb-6 text-center"><h2 id="sponsorship-options" className="text-2xl font-semibold">Cotas de patrocínio</h2><p className="mt-2 text-sm text-slate-400">Pagamento único via Pix, processado pelo Mercado Pago.</p></div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {sponsorships.map((item, index) => <article key={item.amountCents} className={`flex flex-col rounded-2xl border p-6 ${index === 3 ? "border-cyan-300/50 bg-cyan-300/[.08]" : "border-white/10 bg-[#102033]"}`}>
+                <div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold text-cyan-200">{item.label}</span>{index === 3 && <BadgeCheck size={19} className="text-cyan-200" aria-label="Maior cota"/>}</div>
                 <p className="mt-5 text-3xl font-bold tracking-tight">{money(item.amount)}</p>
                 <p className="mt-3 min-h-16 flex-1 text-sm leading-relaxed text-slate-400">{item.description}</p>
-                <a href={whatsappUrl(item.amount)} target="_blank" rel="noreferrer" className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#102033]">
-                  Pedir instruções Pix <ArrowUpRight size={16}/>
-                </a>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        {import.meta.env.DEV && (
-        <section className="rounded-2xl border border-amber-300/25 bg-amber-300/[.06] p-6 sm:p-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="max-w-2xl">
-              <div className="flex items-center gap-2 text-amber-200"><ShieldCheck size={19}/><h2 className="font-semibold">Teste interno de pagamento</h2></div>
-              <p className="mt-3 text-3xl font-bold">R$ 1,00</p>
-              <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                Valor reservado para validar o processo de patrocínio. Não é uma cota pública nem concede benefícios adicionais. Utilize somente quando estiver participando de um teste autorizado.
-              </p>
+                <button type="button" disabled={busy} onClick={() => generatePix(item.amountCents)} className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-50"><QrCode size={16}/> Gerar QR Code Pix</button>
+              </article>)}
             </div>
-            <a href={whatsappUrl(1, true)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-200/40 bg-amber-200 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#081321]">
-              Pedir Pix de teste <ArrowUpRight size={16}/>
-            </a>
-          </div>
-        </section>
-        )}
+          </section>
 
-        <section className="grid gap-4 rounded-2xl border border-white/10 bg-[#0d1b2a] p-6 sm:grid-cols-[1fr_auto] sm:items-center sm:p-8">
-          <div>
-            <h2 className="text-xl font-semibold">Como funciona o pagamento neste momento?</h2>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-400">
-              A solicitação abre uma conversa com a equipe Órbita para receber as instruções de Pix. O checkout automático, a geração de QR Code e a confirmação automática pelo Mercado Pago ainda estão em implantação. Portanto, o pagamento não é iniciado nem confirmado dentro desta página.
-            </p>
-          </div>
-          <div className="flex items-center gap-2 text-sm text-cyan-200"><Handshake size={20}/> Atendimento Órbita</div>
+          <section className="rounded-2xl border border-amber-300/25 bg-amber-300/[.06] p-6 sm:p-8">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="max-w-2xl"><div className="flex items-center gap-2 text-amber-200"><ShieldCheck size={19}/><h2 className="font-semibold">Teste de pagamento real</h2></div>
+                <p className="mt-3 text-3xl font-bold">R$ 1,00</p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-300">Transação de baixo valor para validar a integração de ponta a ponta. O valor será efetivamente cobrado e recebido pela conta Mercado Pago da Órbita. Não é uma cota pública de patrocínio.</p>
+              </div>
+              <button type="button" disabled={busy} onClick={() => generatePix(100)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-200/40 bg-amber-200 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-amber-100 disabled:opacity-50"><QrCode size={16}/> Gerar Pix de R$ 1,00</button>
+            </div>
+          </section>
+        </>}
+
+        {busy && <p role="status" className="rounded-xl border border-white/10 p-4 text-sm text-slate-300">Processando solicitação…</p>}
+        {error && <p role="alert" className="rounded-xl border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-100">{error}</p>}
+        {notice && <p role="status" className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-sm text-emerald-100">{notice}</p>}
+
+        {payment && <section className="mx-auto max-w-2xl rounded-2xl border border-cyan-300/30 bg-[#102033] p-6 text-center sm:p-8">
+          <h2 className="text-2xl font-semibold">Pague com Pix</h2>
+          <p className="mt-2 text-slate-300">Valor: <b>{money((payment.amountCents || 0) / 100)}</b></p>
+          {payment.status === "approved" ? <p className="mt-5 rounded-xl bg-emerald-400/10 p-4 font-semibold text-emerald-200">Pagamento confirmado pelo Mercado Pago.</p> : <>
+            {payment.qrCodeBase64 && <img className="mx-auto mt-5 h-64 w-64 rounded-xl bg-white p-3" src={`data:image/png;base64,${payment.qrCodeBase64}`} alt="QR Code Pix gerado pelo Mercado Pago"/>}
+            <p className="mt-4 text-sm text-slate-300">Abra o aplicativo do banco de sua preferência, escolha pagar com Pix e leia o QR Code.</p>
+            {payment.qrCode && <div className="mt-5 break-all rounded-xl bg-black/25 p-4 text-left text-xs text-slate-200"><p className="mb-2 font-semibold">Pix copia e cola</p>{payment.qrCode}<button type="button" onClick={() => navigator.clipboard?.writeText(payment.qrCode)} className="mt-3 inline-flex items-center gap-2 font-semibold text-cyan-200"><Copy size={15}/> Copiar código Pix</button></div>}
+            <button type="button" disabled={busy} onClick={checkPayment} className="mt-5 rounded-xl border border-cyan-200/30 px-5 py-3 text-sm font-semibold text-cyan-100 disabled:opacity-50">Já paguei — consultar confirmação</button>
+          </>}
+          {payment.ticketUrl && <p className="mt-4"><a className="text-sm text-cyan-200 underline" href={payment.ticketUrl} target="_blank" rel="noreferrer">Abrir pagamento no Mercado Pago</a></p>}
+          <p className="mt-4 text-xs text-slate-500">Referência Órbita: {payment.paymentId} · Status: {payment.status}</p>
+        </section>}
+
+        <section className="rounded-2xl border border-white/10 bg-[#0d1b2a] p-6 sm:p-8">
+          <button type="button" className="flex w-full items-center justify-between gap-3 text-left font-semibold" onClick={() => setSetupGuide(value => !value)} aria-expanded={setupGuide}>
+            <span>Como configurar a conta Mercado Pago para receber os pagamentos</span><span>{setupGuide ? "−" : "+"}</span>
+          </button>
+          {setupGuide && <div className="mt-5 space-y-4 text-sm leading-relaxed text-slate-300">
+            <ol className="list-decimal space-y-3 pl-5">
+              <li>Crie ou acesse uma conta Mercado Pago em nome da operação Órbita. Para a empresa, utilize os dados do CNPJ/MEI e conclua as validações solicitadas pelo Mercado Pago.</li>
+              <li>No painel de desenvolvedores do Mercado Pago, crie uma aplicação para a Órbita e habilite a integração de pagamentos. Selecione credenciais de <b>produção</b> somente quando a conta estiver validada e pronta para receber dinheiro real.</li>
+              <li>Copie o <b>Access Token de produção</b>. Não use a Public Key como token e não coloque o Access Token em arquivos .env do frontend, GitHub, Render ou nesta conversa.</li>
+              <li>No painel da aplicação, configure Webhooks para pagamentos, usando a URL informada após o deploy da função <code>sponsorPaymentWebhook</code>, e copie a chave/segredo de assinatura gerado pelo Mercado Pago.</li>
+              <li>No PowerShell, na pasta do projeto, cadastre os dois segredos diretamente no Firebase Secret Manager:</li>
+            </ol>
+            <pre className="overflow-x-auto rounded-xl bg-black/40 p-4 text-xs text-cyan-100">firebase functions:secrets:set MP_ACCESS_TOKEN --project comercio-cloud{"\n"}firebase functions:secrets:set MP_WEBHOOK_SECRET --project comercio-cloud</pre>
+            <p>Quando o terminal solicitar, cole o Access Token de produção no primeiro comando e o segredo de assinatura do webhook no segundo. Os valores ficam no Secret Manager e não devem ser enviados a ninguém.</p>
+            <p>Depois, faça o deploy das funções de pagamento. A URL de webhook será <code>https://southamerica-east1-comercio-cloud.cloudfunctions.net/sponsorPaymentWebhook</code>. Cadastre essa URL no Mercado Pago e selecione eventos de pagamento.</p>
+            <p className="rounded-xl border border-amber-300/20 bg-amber-300/10 p-3 text-amber-100">A geração do QR Code não confirma recebimento. A Órbita só marcará como pago quando consultar o pagamento no Mercado Pago e receber o status aprovado por webhook assinado.</p>
+          </div>}
         </section>
 
-        <div className="text-center">
-          <a href="/#/home" className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"><ArrowLeft size={16}/> Voltar ao site da Órbita</a>
-        </div>
+        <section className="rounded-2xl border border-white/10 bg-[#0d1b2a] p-6 text-sm leading-relaxed text-slate-400">
+          <h2 className="font-semibold text-slate-200">Formas de pagamento</h2>
+          <p className="mt-2">Esta etapa do patrocínio usa Pix do Mercado Pago. Cartão recorrente, Pix Automático, boleto e gestão de assinaturas dos planos Órbita são fluxos separados e ainda precisam de integração, autorização e testes próprios. O cancelamento pelo cliente deve permanecer disponível a qualquer momento, sem multa; cobranças futuras devem parar conforme o ciclo já pago.</p>
+        </section>
+
+        <div className="text-center"><a href="/#/home" className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"><ArrowLeft size={16}/> Voltar ao site da Órbita</a></div>
       </main>
       <footer className="border-t border-white/10 px-5 py-7 text-center text-xs text-slate-500">Órbita · Programa de Patrocínio</footer>
     </div>
