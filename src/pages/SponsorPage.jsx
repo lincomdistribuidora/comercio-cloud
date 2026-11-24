@@ -227,7 +227,7 @@ export function SponsorPage() {
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-400/10 text-sm font-bold text-emerald-300">R$</span>
                   <div className="min-w-0 flex-1">
                     <span className="block text-[11px] font-medium uppercase tracking-wider text-slate-400">Valor em reais</span>
-                    <input id="sponsor-amount" aria-label="Valor do patrocínio em reais" type="text" inputMode="numeric" autoComplete="off" required value={formatAmountField(amount)} onChange={event => setAmount(amountDigits(event.target.value))} className="mt-0.5 min-h-9 w-full border-0 bg-transparent p-0 text-2xl font-bold tracking-tight text-white outline-none ring-0 placeholder:text-slate-500 focus:border-0 focus:outline-none focus:ring-0" />
+                    <input id="sponsor-amount" aria-label="Valor do patrocínio em reais" type="text" inputMode="numeric" autoComplete="off" required value={formatAmountField(amount)} onChange={event => setAmount(amountDigits(event.target.value))} className="!mt-0.5 !min-h-9 !w-full !border-0 !bg-transparent !p-0 text-2xl font-bold tracking-tight !text-white outline-none ring-0 placeholder:!text-slate-500 focus:!border-0 focus:!bg-transparent focus:outline-none focus:ring-0" style={{ backgroundColor: "transparent", color: "#ffffff", borderColor: "transparent", boxShadow: "none" }} />
                   </div>
                   <span className="hidden text-xs font-medium text-slate-500 sm:block">BRL</span>
                 </div>
