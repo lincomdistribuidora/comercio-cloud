@@ -1,7 +1,8 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { defineSecret } from "firebase-functions/params";
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, getFirestore } from "firebase-admin/firestore";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 
 const REGION = "southamerica-east1";
@@ -14,11 +15,14 @@ const SECRET_PAIRS = {
   production: { token: MP_ACCESS_TOKEN_PROD, webhook: MP_WEBHOOK_SECRET_PROD },
 };
 const CONFIG_REF = () => getFirestore().doc("platformSettings/sponsorPayments");
-const ALLOWED_AMOUNTS = new Set([100, 10000, 100000, 200000, 300000]);
+const MIN_SPONSOR_AMOUNT_CENTS = 100;
+const MAX_SPONSOR_AMOUNT_CENTS = 100000000;
+const SPONSOR_PERIOD_DAYS = 33;
 const MP_API_BASE = "https://api.mercadopago.com";
 const WEBHOOK_TOLERANCE_SECONDS = 300;
 
-export const isAllowedSponsorAmount = value => Number.isSafeInteger(value) && ALLOWED_AMOUNTS.has(value);
+export const isAllowedSponsorAmount = value => Number.isSafeInteger(value) && value >= MIN_SPONSOR_AMOUNT_CENTS && value <= MAX_SPONSOR_AMOUNT_CENTS;
+export const isValidSponsorshipType = value => value === "monthly" || value === "one_time";
 export const normalizeSponsorEnvironment = value => value === "test" ? "test" : "production";
 
 /** Aceita somente Access Tokens, nunca Public Keys. */
@@ -183,8 +187,12 @@ async function handleCreateSponsorPix(req, forcedEnvironment = null) {
     fail("failed-precondition", "Confirme seu e-mail na conta Órbita antes de gerar o Pix.");
 
   const amountCents = req.data?.amountCents;
-  if (!isAllowedSponsorAmount(amountCents) || (forcedEnvironment === "test" && amountCents !== 100))
-    fail("invalid-argument", "A função de teste aceita exclusivamente o valor de R$ 1,00.");
+  const sponsorshipType = req.data?.sponsorshipType || "monthly";
+  const sponsorDescription = typeof req.data?.sponsorDescription === "string" ? req.data.sponsorDescription.trim() : "";
+  if (!isAllowedSponsorAmount(amountCents)) fail("invalid-argument", "Informe um valor entre R$ 1,00 e R$ 1.000.000,00.");
+  if (forcedEnvironment === "test" && amountCents !== 100) fail("invalid-argument", "A função administrativa de teste aceita exclusivamente R$ 1,00.");
+  if (!isValidSponsorshipType(sponsorshipType)) fail("invalid-argument", "Escolha patrocínio mensal ou pagamento único.");
+  if (sponsorDescription.length > 500) fail("invalid-argument", "A descrição deve ter no máximo 500 caracteres.");
 
   const environment = forcedEnvironment || await currentEnvironment();
   const tokenSecret = SECRET_PAIRS[environment].token;
@@ -204,6 +212,8 @@ async function handleCreateSponsorPix(req, forcedEnvironment = null) {
     ownerUid: req.auth.uid,
     payerEmail: email,
     amountCents,
+    sponsorshipType,
+    sponsorDescription,
     currency: "BRL",
     provider: "mercado_pago",
     providerApi: "orders",
@@ -224,7 +234,7 @@ async function handleCreateSponsorPix(req, forcedEnvironment = null) {
         processing_mode: "automatic",
         total_amount: amount,
         currency: "BRL",
-        description: amountCents === 100 ? "Teste real de pagamento Pix Órbita" : "Patrocínio Órbita",
+        description: "Patrocinio Orbita",
         external_reference: externalReference,
         payer: { email },
         transactions: {
@@ -265,6 +275,8 @@ async function handleCreateSponsorPix(req, forcedEnvironment = null) {
       providerOrderId: String(order.id),
       providerPaymentId: String(orderPayment.id),
       amountCents,
+      sponsorshipType,
+      sponsorDescription,
       environment,
       status,
       qrCode: paymentMethod.qr_code,
@@ -317,7 +329,25 @@ export const getSponsorPaymentStatus = onCall({ region: REGION }, async req => {
     amountCents: snap.get("amountCents") || 0,
     environment: snap.get("environment") || "production",
     confirmedAt: snap.get("confirmedAt")?.toDate?.().toISOString() || null,
+    expiresAt: snap.get("expiresAt")?.toDate?.().toISOString() || null,
+    sponsorshipType: snap.get("sponsorshipType") || "one_time",
+    sponsorDescription: snap.get("sponsorDescription") || "",
   };
+});
+
+export const getSponsorPayments = onCall({ region: REGION }, async req => {
+  if (!req.auth) fail("unauthenticated", "Entre na sua conta.");
+  const snapshot = await getFirestore().collection("sponsorPayments").where("ownerUid", "==", req.auth.uid).limit(100).get();
+  const iso = value => value?.toDate?.().toISOString() || null;
+  const payments = snapshot.docs.map(doc => {
+    const data = doc.data();
+    return { paymentId: doc.id, amountCents: data.amountCents || 0,
+      sponsorshipType: data.sponsorshipType || "one_time", sponsorDescription: data.sponsorDescription || "",
+      status: data.status || "pending", providerStatusDetail: data.providerStatusDetail || null,
+      createdAt: iso(data.createdAt), confirmedAt: iso(data.confirmedAt), expiresAt: iso(data.expiresAt),
+      environment: data.environment || "production" };
+  }).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+  return { payments };
 });
 
 export const sponsorPaymentWebhook = onRequest({
@@ -386,6 +416,7 @@ export const sponsorPaymentWebhook = onRequest({
         Object.assign(update, {
           confirmedAt: FieldValue.serverTimestamp(),
           approvedAmountCents: expectedAmount,
+          ...(snap.get("sponsorshipType") === "monthly" ? { expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)) } : {}),
         });
       }
       tx.set(ref, update, { merge: true });
@@ -398,4 +429,23 @@ export const sponsorPaymentWebhook = onRequest({
     });
     return res.status(500).send("Webhook processing failed");
   }
+});
+
+
+/** Encerra patrocínios mensais 33 dias após a confirmação do Pix. */
+export const expireMonthlySponsorships = onSchedule({ region: REGION, schedule: "0 3 * * *", timeZone: "America/Sao_Paulo" }, async () => {
+  const db = getFirestore();
+  const now = Timestamp.now();
+  let expiredCount = 0;
+  while (true) {
+    const due = await db.collection("sponsorPayments").where("status", "==", "approved")
+      .where("sponsorshipType", "==", "monthly").where("expiresAt", "<=", now).limit(400).get();
+    if (due.empty) break;
+    const batch = db.batch();
+    for (const doc of due.docs) batch.update(doc.ref, { status: "expired", cancellationReason: "monthly_period_elapsed", cancelledAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+    await batch.commit();
+    expiredCount += due.size;
+    if (due.size < 400) break;
+  }
+  console.info("expireMonthlySponsorships completed", { expiredCount });
 });

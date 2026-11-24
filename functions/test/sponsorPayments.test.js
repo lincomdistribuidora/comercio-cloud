@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import {
   isAllowedSponsorAmount,
+  isValidSponsorshipType,
   isMercadoPagoAccessToken,
   tokenMatchesEnvironment,
   normalizeSponsorEnvironment,
@@ -14,9 +15,15 @@ import {
   verifySignature,
 } from "../src/sponsorPayments.js";
 
-test("accepts only the sponsorship price list and the internal one-real test", () => {
-  for (const amount of [100, 10000, 100000, 200000, 300000]) assert.equal(isAllowedSponsorAmount(amount), true);
-  for (const amount of [0, 1, 99, 101, 9999, 10001, 50000, -100, 1.5, "100"]) assert.equal(isAllowedSponsorAmount(amount), false);
+test("accepts custom sponsorship amounts from R$ 1 to R$ 1 million", () => {
+  for (const amount of [100, 101, 1234, 10000, 100000, 100000000]) assert.equal(isAllowedSponsorAmount(amount), true);
+  for (const amount of [0, 1, 99, 100000001, -100, 1.5, "100", Number.MAX_SAFE_INTEGER]) assert.equal(isAllowedSponsorAmount(amount), false);
+});
+
+test("accepts monthly and one-time sponsorship modes only", () => {
+  assert.equal(isValidSponsorshipType("monthly"), true);
+  assert.equal(isValidSponsorshipType("one_time"), true);
+  for (const value of ["", "daily", "recurring", null, undefined]) assert.equal(isValidSponsorshipType(value), false);
 });
 
 test("accepts Mercado Pago test and production access tokens, never Public Keys", () => {
