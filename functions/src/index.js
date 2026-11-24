@@ -484,8 +484,8 @@ async function handleCommand(req, meter) {
         allowNegativeStock: false,
         location: "",
         website: "",
-        sponsorPromotionEnabled: p.parentTenantId ? false : p.promoteOnOrbita === true,
-        ...(p.promoteOnOrbita === true && !p.parentTenantId ? { sponsorPromotionUntil: Timestamp.fromMillis(sponsorPromotion.until) } : {}),
+        sponsorPromotionEnabled: p.promoteOnOrbita === true,
+        ...(p.promoteOnOrbita === true ? { sponsorPromotionUntil: Timestamp.fromMillis(sponsorPromotion.until) } : {}),
         createdAt: FieldValue.serverTimestamp(),
       });
       tx.create(tenantRef.collection("members").doc(uid), {
