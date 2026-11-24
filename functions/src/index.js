@@ -165,6 +165,7 @@ function quantity(payload, product) {
 /** Lista empresas somente pelo índice do usuário; cadastro de funcionário atualiza esse índice. */
 export const memberships = onCall(async (req) => {
   const uid = uidOf(req);
+  const sponsorPromotion = await findActiveSponsorPromotion(db, uid);
   const refs = await db.collection(`users/${uid}/tenants`).limit(10000).get();
   const rows = await Promise.all(
     refs.docs.map(async (ref) => {
@@ -210,7 +211,9 @@ export const ownedEstablishments = onCall(async (req) => {
       location: data.location || "",
       website: data.website || "",
       salePolicy: data.salePolicy || "automatic",
-      allowNegativeStock: data.allowNegativeStock === true,\n      sponsorEligible: sponsorPromotion.active,\n      sponsorPromotionEnabled: data.sponsorPromotionEnabled === true,
+      allowNegativeStock: data.allowNegativeStock === true,
+      sponsorEligible: sponsorPromotion.active,
+      sponsorPromotionEnabled: data.sponsorPromotionEnabled === true,
     };
   }));
   return rows.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
@@ -337,6 +340,11 @@ async function handleCommand(req, meter) {
   };
   const uid = uidOf(req),
     { action, payload: p = {} } = req.data || {};
+  const sponsorPromotion = p.promoteOnOrbita === true
+    ? await findActiveSponsorPromotion(db, uid)
+    : null;
+  if (p.promoteOnOrbita === true && !sponsorPromotion?.active)
+    fail("Para divulgar uma empresa na Órbita, mantenha um patrocínio ativo.", "failed-precondition");
   if (action === "onboard") {
     const name = text(p.name);
     const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, ["distributor"]);
@@ -389,6 +397,8 @@ async function handleCommand(req, meter) {
         allowNegativeStock: false,
         location: "",
         website: "",
+        sponsorPromotionEnabled: p.parentTenantId ? false : p.promoteOnOrbita === true,
+        ...(p.promoteOnOrbita === true && !p.parentTenantId ? { sponsorPromotionUntil: Timestamp.fromMillis(sponsorPromotion.until) } : {}),
         createdAt: FieldValue.serverTimestamp(),
       });
       tx.create(tenant.collection("members").doc(uid), {
@@ -1169,6 +1179,10 @@ async function handleCommand(req, meter) {
           website: text(p.website || "", 300, false),
           salePolicy,
           allowNegativeStock,
+          ...(typeof p.promoteOnOrbita === "boolean" ? {
+            sponsorPromotionEnabled: p.promoteOnOrbita,
+            sponsorPromotionUntil: p.promoteOnOrbita ? Timestamp.fromMillis(sponsorPromotion.until) : FieldValue.delete(),
+          } : {}),
         },
         true,
       );
