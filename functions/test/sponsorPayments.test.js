@@ -8,6 +8,7 @@ import {
   normalizeSponsorEnvironment,
   isMercadoPagoOrderId,
   createSponsorExternalReference,
+  normalizeMercadoPagoErrorDetails,
   extractOrderPayment,
   normalizeOrderPaymentStatus,
   verifySignature,
@@ -41,6 +42,35 @@ test("generates Mercado Pago external_reference using only accepted identifier c
   assert.match(reference, /^[A-Za-z0-9_-]+$/);
   assert.equal(reference.includes(":"), false);
   assert.throws(() => createSponsorExternalReference("invalid id"), /Identificador interno/);
+});
+
+
+test("preserves detailed Mercado Pago Orders transaction failures", () => {
+  const details = normalizeMercadoPagoErrorDetails({
+    errors: [{
+      code: "failed",
+      message: "The following transactions failed",
+      details: ["PAY123: processing_error"],
+    }],
+    data: {
+      id: "ORD123456789",
+      status: "failed",
+      total_paid_amount: "0.00",
+      transactions: {
+        payments: [{
+          id: "PAY123",
+          status: "failed",
+          status_detail: "processing_error",
+          payment_method: { id: "pix" },
+        }],
+      },
+    },
+  }, 402, '{"errors":[]}');
+  assert.equal(details.cause[0].code, "failed");
+  assert.deepEqual(details.cause[0].details, ["PAY123: processing_error"]);
+  assert.equal(details.transaction.statusDetail, "processing_error");
+  assert.equal(details.order.totalPaidAmount, "0.00");
+  assert.equal(details.status, 402);
 });
 
 test("extracts Pix payment data from the Orders transactions structure", () => {
