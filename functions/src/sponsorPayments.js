@@ -338,19 +338,94 @@ export const createSponsorPixTest = onCall({
   secrets: [MP_ACCESS_TOKEN_TEST],
 }, req => handleCreateSponsorPix(req, "test"));
 
-export const getSponsorPaymentStatus = onCall({ region: REGION }, async req => {
+export const getSponsorPaymentStatus = onCall({
+  region: REGION,
+  secrets: [MP_ACCESS_TOKEN_TEST, MP_ACCESS_TOKEN_PROD],
+}, async req => {
   if (!req.auth) fail("unauthenticated", "Entre na sua conta.");
   const id = req.data?.paymentId;
   if (typeof id !== "string" || !/^[A-Za-z0-9]{10,40}$/.test(id)) fail("invalid-argument", "Pagamento inválido.");
-  const snap = await getFirestore().collection("sponsorPayments").doc(id).get();
+
+  const db = getFirestore();
+  const ref = db.collection("sponsorPayments").doc(id);
+  let snap = await ref.get();
   if (!snap.exists) fail("not-found", "Pagamento não encontrado.");
   if (snap.get("ownerUid") !== req.auth.uid) fail("permission-denied", "Este pagamento pertence a outra conta.");
+
+  // O webhook é o caminho principal. A consulta autenticada ao pedido é a
+  // reconciliação de segurança quando a notificação do provedor atrasa/falha.
+  const orderId = snap.get("providerOrderId");
+  const environment = normalizeSponsorEnvironment(snap.get("environment"));
+  if (snap.get("provider") === "mercado_pago" && snap.get("providerApi") === "orders" &&
+      isMercadoPagoOrderId(orderId) && !["approved", "expired", "cancelled"].includes(snap.get("status"))) {
+    try {
+      const token = SECRET_PAIRS[environment].token.value().trim();
+      if (!isMercadoPagoAccessToken(token) || !tokenMatchesEnvironment(token, environment))
+        throw new Error("Access Token do ambiente do pagamento ausente ou inválido.");
+
+      const order = await fetchMercadoPago(orderApiUrl(orderId), token);
+      const orderPayment = extractOrderPayment(order);
+      const expectedReference = snap.get("externalReference");
+      const receivedAmount = Math.round(Number(orderPayment?.amount ?? order.total_amount) * 100);
+      const currency = order.currency || "BRL";
+
+      // Nunca vincula uma resposta de outro pedido, usuário, valor ou moeda.
+      if (String(order.id) !== String(orderId) ||
+          String(order.external_reference || "") !== String(expectedReference || "") ||
+          !expectedReference.startsWith("orbita_sponsor_") ||
+          receivedAmount !== snap.get("amountCents") || currency !== "BRL" ||
+          !orderPayment?.id) {
+        throw new Error("A resposta do Mercado Pago não corresponde ao pagamento registrado.");
+      }
+
+      await db.runTransaction(async tx => {
+        const current = await tx.get(ref);
+        if (!current.exists || current.get("ownerUid") !== req.auth.uid ||
+            current.get("providerOrderId") !== String(order.id) ||
+            current.get("environment") !== environment) return;
+
+        const currentStatus = current.get("status");
+        const normalizedStatus = normalizeOrderPaymentStatus(order);
+        const nextStatus = ["approved", "expired", "cancelled"].includes(currentStatus)
+          ? currentStatus
+          : normalizedStatus;
+        const update = {
+          providerPaymentId: String(orderPayment.id),
+          providerOrderStatus: order.status || null,
+          providerStatusDetail: orderPayment.status_detail || order.status_detail || null,
+          status: nextStatus,
+          providerStatusCheckedAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        };
+        if (nextStatus === "approved" && !current.get("confirmedAt")) {
+          Object.assign(update, {
+            confirmedAt: FieldValue.serverTimestamp(),
+            approvedAmountCents: current.get("amountCents"),
+            ...(current.get("sponsorshipType") === "monthly"
+              ? { expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)) }
+              : {}),
+          });
+        }
+        tx.set(ref, update, { merge: true });
+      });
+      snap = await ref.get();
+    } catch (error) {
+      // Mantém o último estado confiável; uma falha transitória de consulta
+      // não deve transformar um pagamento pendente em erro nem expor credenciais.
+      console.warn("getSponsorPaymentStatus reconciliation failed", {
+        paymentId: id,
+        environment,
+        message: String(error.message || error).slice(0, 300),
+      });
+    }
+  }
+
   return {
     paymentId: snap.id,
     providerOrderId: snap.get("providerOrderId") || null,
     status: snap.get("status") || "pending",
     amountCents: snap.get("amountCents") || 0,
-    environment: snap.get("environment") || "production",
+    environment,
     confirmedAt: snap.get("confirmedAt")?.toDate?.().toISOString() || null,
     expiresAt: snap.get("expiresAt")?.toDate?.().toISOString() || null,
     sponsorshipType: snap.get("sponsorshipType") || "one_time",
