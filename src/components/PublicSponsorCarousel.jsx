@@ -39,7 +39,8 @@ export function PublicSponsorCarousel() {
   useEffect(() => {
     if (items.length <= 1) return undefined;
     const timer = window.setTimeout(() => {
-      const maxIndex = Math.max(0, items.length - 4);
+      const visibleCards = window.innerWidth >= 1024 ? 4 : window.innerWidth >= 640 ? 2 : 1;
+      const maxIndex = Math.max(0, items.length - visibleCards);
       if (index < maxIndex) {
         const nextIndex = index + 1;
         setIndex(nextIndex);
@@ -88,7 +89,7 @@ export function PublicSponsorCarousel() {
           <div className="overflow-hidden">
             <div className="flex transition-transform duration-700 ease-in-out" style={{ transform: `translateX(-${items.length ? index * (100 / items.length) : 0}%)` }}>
               {items.map((item) => (
-                <article key={item.id} className="w-1/2 shrink-0 px-2 sm:w-1/3 lg:w-1/4">
+                <article key={item.id} className="w-full shrink-0 px-2 sm:w-1/2 lg:w-1/4">
                   <div className="flex h-44 flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[.04] p-5">
                     <img src={item.logoUrl} alt={`Logo de ${item.name}`} className="h-20 max-w-full object-contain" loading="lazy"/>
                     <p className="mt-4 line-clamp-1 text-center text-sm font-semibold text-white">{item.name}</p>
