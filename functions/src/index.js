@@ -69,6 +69,7 @@ function compatibleModulesForSectors(sectors) {
   return [...new Set([
     ...modulesForSectors(sectors),
     ...sectors.flatMap((sector) => OPTIONAL_INDUSTRY_MODULES[sector] || []),
+    "quality",
   ])];
 }
 function compatibleModules(value, sectors, fallback) {
