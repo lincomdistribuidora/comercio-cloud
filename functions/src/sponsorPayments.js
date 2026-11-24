@@ -306,7 +306,10 @@ export const sponsorPaymentWebhook = onRequest({
       if (receivedAmount !== expectedAmount || currency !== "BRL")
         throw new Error("Order amount/currency mismatch.");
 
-      const nextStatus = normalizeOrderPaymentStatus(order);
+      // Notificações podem chegar repetidas ou fora de ordem: aprovação não pode regredir.
+      const nextStatus = snap.get("status") === "approved"
+        ? "approved"
+        : normalizeOrderPaymentStatus(order);
       const update = {
         providerOrderId: String(order.id),
         providerPaymentId: String(orderPayment.id || ""),
