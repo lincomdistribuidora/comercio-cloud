@@ -167,9 +167,9 @@ export function SponsorPage() {
       <main className="mx-auto max-w-5xl space-y-8 px-5 py-10 sm:px-8 sm:py-14">
         {view === "history" ? <>
           <section className="mx-auto max-w-3xl text-center">
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-4 py-2 text-xs font-semibold uppercase tracking-[.16em] text-emerald-200"><BadgeCheck size={16}/> Pagamento reconhecido</span>
-            <h1 className="mt-5 text-3xl font-bold sm:text-4xl">Obrigado por apoiar a Órbita!</h1>
-            <p className="mt-3 text-slate-300">Seu pagamento foi confirmado pelo Mercado Pago. Aqui você pode acompanhar tudo o que já patrocinou.</p>
+            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-4 py-2 text-xs font-semibold uppercase tracking-[.16em] text-emerald-200">{payment?.status === "approved" ? <><BadgeCheck size={16}/> Pagamento reconhecido</> : "Área do patrocinador"}</span>
+            <h1 className="mt-5 text-3xl font-bold sm:text-4xl">{payment?.status === "approved" ? "Obrigado por apoiar a Órbita!" : "Meus patrocínios"}</h1>
+            <p className="mt-3 text-slate-300">{payment?.status === "approved" ? "Seu pagamento foi confirmado pelo Mercado Pago. Aqui você pode acompanhar tudo o que já patrocinou." : "Acompanhe os pagamentos e contribuições vinculados à sua conta Órbita."}</p>
           </section>
           {payment?.status === "approved" && <section className="mx-auto max-w-3xl rounded-2xl border border-emerald-300/30 bg-emerald-300/[.08] p-5 text-center">
             <p className="text-sm text-emerald-100">Patrocínio confirmado nesta sessão</p>
