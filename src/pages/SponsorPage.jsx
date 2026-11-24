@@ -56,7 +56,7 @@ export function SponsorPage() {
                 <p className="mt-5 text-3xl font-bold tracking-tight">{money(item.amount)}</p>
                 <p className="mt-3 min-h-16 flex-1 text-sm leading-relaxed text-slate-400">{item.description}</p>
                 <a href={whatsappUrl(item.amount)} target="_blank" rel="noreferrer" className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#102033]">
-                  Solicitar Pix <ArrowUpRight size={16}/>
+                  Pedir instruções Pix <ArrowUpRight size={16}/>
                 </a>
               </article>
             ))}
@@ -74,7 +74,7 @@ export function SponsorPage() {
               </p>
             </div>
             <a href={whatsappUrl(1, true)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-200/40 bg-amber-200 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#081321]">
-              Solicitar Pix de teste <ArrowUpRight size={16}/>
+              Pedir Pix de teste <ArrowUpRight size={16}/>
             </a>
           </div>
         </section>
