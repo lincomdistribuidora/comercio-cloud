@@ -92,8 +92,15 @@ export function Businesses({ run, busy, tenantId }) {
     }
   }
 
-  function startEditing(row) {
+  async function startEditing(row) {
     setError("");
+    try {
+      const latestRows = await refreshRows();
+      row = latestRows.find((item) => item.id === row.id) || row;
+    } catch (e) {
+      setError(e.message || "Não foi possível atualizar a elegibilidade do patrocínio.");
+      return;
+    }
     setEditTarget(row);
     setEditName(row.name || "");
     const safeIndustries = normalizeIndustries(row.sectors?.length ? row.sectors : ["distributor"]);
