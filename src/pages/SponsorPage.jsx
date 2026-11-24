@@ -6,6 +6,9 @@ import { firebase } from "../infrastructure/firebase";
 
 const money = cents => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = value => value ? new Date(value).toLocaleString("pt-BR") : "—";
+const dateInputValue = value => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+const defaultHistoryStart = () => { const date = new Date(); date.setDate(date.getDate() - 6); return dateInputValue(date); };
+const defaultHistoryEnd = () => dateInputValue(new Date());
 const formatAmountField = digits => (Number(digits || 0) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const amountDigits = value => String(value || "").replace(/[^0-9]/g, "").slice(0, 11);
 const createPix = httpsCallable(firebase.functions, "createSponsorPix");
@@ -33,6 +36,8 @@ export function SponsorPage() {
   const [payment, setPayment] = useState(null);
   const [history, setHistory] = useState([]);
   const [historyFilter, setHistoryFilter] = useState("active");
+  const [historyStartDate, setHistoryStartDate] = useState(defaultHistoryStart);
+  const [historyEndDate, setHistoryEndDate] = useState(defaultHistoryEnd);
   const [view, setView] = useState(() => window.location.hash.includes("/confirmado") ? "history" : "form");
   const [amount, setAmount] = useState("1000");
   const [sponsorshipType, setSponsorshipType] = useState("monthly");
@@ -156,10 +161,10 @@ export function SponsorPage() {
 
   const isMonthly = sponsorshipType === "monthly";
   const isActiveSponsorship = item => item.status === "approved" &&
-    (item.sponsorshipType !== "monthly" || !item.expiresAt || new Date(item.expiresAt).getTime() > Date.now());
+    (item.sponsorshipType !== "monthly" || !(item.gracePeriodEndsAt || item.expiresAt) || new Date(item.gracePeriodEndsAt || item.expiresAt).getTime() > Date.now());
   const historyGroups = {
     active: history.filter(isActiveSponsorship),
-    paid: history.filter(item => item.status === "approved"),
+    paid: history.filter(item => Boolean(item.confirmedAt)),
     errors: history.filter(item => ["creation_failed", "rejected", "error", "failed"].includes(item.status)),
     inactive: history.filter(item => item.status === "expired"),
     cancelled: history.filter(item => item.status === "cancelled"),
@@ -173,7 +178,29 @@ export function SponsorPage() {
     { id: "cancelled", label: "Cancelados", count: historyGroups.cancelled.length },
     { id: "pending", label: "Em processamento", count: historyGroups.pending.length },
   ];
-  const visibleHistory = historyGroups[historyFilter] || [];
+  const isWithinHistoryPeriod = item => {
+    const reference = item.confirmedAt || item.createdAt;
+    if (!reference || !historyStartDate || !historyEndDate) return false;
+    const timestamp = new Date(reference).getTime();
+    const start = new Date(`${historyStartDate}T00:00:00`).getTime();
+    const end = new Date(`${historyEndDate}T00:00:00`).getTime() + 24 * 60 * 60 * 1000;
+    return Number.isFinite(timestamp) && Number.isFinite(start) && Number.isFinite(end) &&
+      start < end && timestamp >= start && timestamp < end;
+  };
+  const visibleHistory = (historyGroups[historyFilter] || []).filter(isWithinHistoryPeriod);
+  const periodPaidPayments = history.filter(item => item.confirmedAt && isWithinHistoryPeriod(item));
+  const periodSponsoredCents = periodPaidPayments.reduce(
+    (total, item) => total + Number(item.approvedAmountCents ?? item.amountCents ?? 0), 0,
+  );
+  const latestMonthlySponsorship = history
+    .filter(item => item.sponsorshipType === "monthly" && item.confirmedAt)
+    .sort((a, b) => (b.confirmedAt || "").localeCompare(a.confirmedAt || ""))[0] || null;
+  const monthlyGraceEnd = latestMonthlySponsorship?.gracePeriodEndsAt;
+  const monthlyExpiry = latestMonthlySponsorship?.expiresAt;
+  const monthlyInGrace = latestMonthlySponsorship?.status === "approved" &&
+    (latestMonthlySponsorship.billingStatus === "past_due" ||
+      (monthlyExpiry && monthlyGraceEnd && Date.now() >= new Date(monthlyExpiry).getTime() &&
+        Date.now() < new Date(monthlyGraceEnd).getTime()));
 
   return (
     <div className="min-h-screen bg-[#081321] text-slate-100">
@@ -198,8 +225,27 @@ export function SponsorPage() {
           {payment?.status === "approved" && <section className="mx-auto max-w-3xl rounded-2xl border border-emerald-300/30 bg-emerald-300/[.08] p-5 text-center">
             <p className="text-sm text-emerald-100">Patrocínio confirmado nesta sessão</p>
             <p className="mt-1 text-3xl font-bold">{money(payment.amountCents || 0)}</p>
-            <p className="mt-1 text-sm text-slate-300">{payment.sponsorshipType === "monthly" ? "Mensal · validade de 33 dias a partir da confirmação" : "Pagamento único"}</p>
+            <p className="mt-1 text-sm text-slate-300">{payment.sponsorshipType === "monthly" ? "Mensal · 30 dias de validade + 3 dias de tolerância" : "Pagamento único"}</p>
           </section>}
+          <section aria-label="Situação do patrocínio mensal" className="rounded-2xl border border-cyan-300/25 bg-cyan-300/[.06] p-5 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold">Meu patrocínio mensal</h2>
+                <p className="mt-1 text-sm text-slate-300">Acompanhe os 30 dias de validade e os 3 dias de tolerância para renovação.</p>
+              </div>
+              <span className={"rounded-full px-3 py-1 text-xs font-semibold " + (monthlyInGrace ? "bg-amber-300/15 text-amber-100" : latestMonthlySponsorship?.status === "approved" ? "bg-emerald-300/15 text-emerald-200" : "bg-white/10 text-slate-300")}>
+                {monthlyInGrace ? "Em período de inadimplência" : latestMonthlySponsorship?.status === "approved" ? "Patrocínio ativo" : latestMonthlySponsorship ? "Encerrado" : "Sem mensalidade"}
+              </span>
+            </div>
+            {latestMonthlySponsorship ? <>
+              <p className="mt-4 text-2xl font-bold">{money(latestMonthlySponsorship.amountCents || 0)}</p>
+              <p className="mt-1 text-sm text-slate-300">Última confirmação: {dateTime(latestMonthlySponsorship.confirmedAt)}</p>
+              {monthlyExpiry && <p className="mt-2 text-sm text-slate-200">Validade regular até: <b>{dateTime(monthlyExpiry)}</b></p>}
+              {monthlyGraceEnd && latestMonthlySponsorship.status === "approved" && <p className="mt-1 text-sm text-amber-100">Prazo final para renovar: <b>{dateTime(monthlyGraceEnd)}</b>. Após esse prazo, o anúncio será removido.</p>}
+              {monthlyInGrace && <p className="mt-2 text-sm font-semibold text-amber-100">Seu período regular terminou. Renove agora para manter o anúncio ativo durante a tolerância.</p>}
+              {latestMonthlySponsorship.status === "expired" && <p className="mt-2 text-sm text-slate-300">O prazo de renovação terminou e o patrocínio foi encerrado.</p>}
+            </> : <p className="mt-4 text-sm text-slate-400">Quando você confirmar um patrocínio mensal, os prazos e a situação aparecerão aqui.</p>}
+          </section>
           <section aria-label="Resumo dos patrocínios" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {historyCards.map(card => <button key={card.id} type="button" onClick={() => setHistoryFilter(card.id)} aria-pressed={historyFilter === card.id}
               className={"rounded-2xl border p-4 text-left transition " + (historyFilter === card.id ? "border-cyan-300/60 bg-cyan-300/10 ring-1 ring-cyan-300/20" : "border-white/10 bg-[#102033] hover:border-white/25")}>
@@ -213,6 +259,15 @@ export function SponsorPage() {
               <div><h2 className="text-xl font-semibold">Meu histórico de patrocínios</h2><p className="mt-1 text-sm text-slate-400">Pagamentos e contribuições vinculados à sua conta Órbita.</p></div>
               <button type="button" disabled={busy} onClick={loadHistory} className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm"><RefreshCw size={15}/> Atualizar</button>
             </div>
+            <div className="mt-5 grid gap-3 rounded-xl border border-white/10 bg-black/15 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+              <label className="text-sm font-medium text-slate-300">Data inicial<input type="date" value={historyStartDate} max={historyEndDate || undefined} onChange={event => setHistoryStartDate(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-[#081321] px-3 text-white"/></label>
+              <label className="text-sm font-medium text-slate-300">Data final<input type="date" value={historyEndDate} min={historyStartDate || undefined} onChange={event => setHistoryEndDate(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-[#081321] px-3 text-white"/></label>
+              <button type="button" onClick={() => { setHistoryStartDate(defaultHistoryStart()); setHistoryEndDate(defaultHistoryEnd()); }} className="min-h-11 rounded-lg border border-white/15 px-4 text-sm font-semibold text-slate-200">Últimos 7 dias</button>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
+              <div><p className="text-sm text-slate-400">Total patrocinado no período selecionado</p><p className="mt-1 text-3xl font-bold text-emerald-200">{money(periodSponsoredCents)}</p><p className="mt-1 text-xs text-slate-500">{periodPaidPayments.length} pagamento(s) confirmado(s) no período</p></div>
+              <p className="text-xs text-slate-400">O total considera somente pagamentos confirmados, pela data da confirmação.</p>
+            </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-semibold">{historyCards.find(card => card.id === historyFilter)?.label || "Patrocínios"}</h3>
               <span className="text-xs text-slate-400">{visibleHistory.length} registro(s)</span>
@@ -224,8 +279,8 @@ export function SponsorPage() {
               </div>
               {item.sponsorDescription && <p className="mt-3 whitespace-pre-wrap text-sm text-slate-300">{item.sponsorDescription}</p>}
               {item.confirmedAt && <p className="mt-2 text-xs text-slate-400">Confirmado em {dateTime(item.confirmedAt)}</p>}
-              {item.sponsorshipType === "monthly" && item.status === "approved" && item.expiresAt && <p className="mt-1 text-xs text-cyan-200">Válido até {dateTime(item.expiresAt)}. A renovação é feita com um novo Pix.</p>}
-              {item.status === "expired" && <p className="mt-1 text-xs text-amber-100">O período de 33 dias terminou e o patrocínio foi encerrado automaticamente.</p>}
+              {item.sponsorshipType === "monthly" && item.status === "approved" && item.expiresAt && <p className="mt-1 text-xs text-cyan-200">Validade regular de 30 dias até {dateTime(item.expiresAt)}. Se não renovar, há mais 3 dias de tolerância até {dateTime(item.gracePeriodEndsAt)}; depois disso o anúncio é removido. A renovação é feita com um novo Pix.</p>}
+              {item.billingStatus === "past_due" && <p className="mt-1 text-xs text-amber-100">Período regular encerrado. O anúncio permanece durante a tolerância até {dateTime(item.gracePeriodEndsAt)}.</p>}{item.status === "expired" && <p className="mt-1 text-xs text-amber-100">Os 30 dias de validade e os 3 dias de tolerância terminaram. O patrocínio foi encerrado.</p>}
             </article>)}</div> : <p className="mt-6 rounded-xl border border-dashed border-white/15 p-6 text-center text-sm text-slate-400">{history.length ? "Nenhum registro nesta categoria." : "Ainda não há patrocínios registrados nesta conta."}</p>}
           </section>
           <div className="flex flex-wrap justify-center gap-3">
@@ -272,11 +327,11 @@ export function SponsorPage() {
                 <p className="text-xs text-slate-400">Mínimo R$ 1,00 · máximo R$ 1.000.000,00</p>
               </div>
               <fieldset><legend className="text-sm font-semibold">Como deseja contribuir?</legend><div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <label className={"cursor-pointer rounded-xl border p-4 " + (isMonthly ? "border-cyan-300/60 bg-cyan-300/10" : "border-white/15")}><input type="radio" name="sponsorshipType" value="monthly" checked={isMonthly} onChange={() => setSponsorshipType("monthly")} className="mr-2 accent-cyan-300"/> <b>Mensal</b><p className="mt-1 pl-6 text-xs text-slate-400">Patrocínio válido por 33 dias após a confirmação. A renovação é feita manualmente com um novo Pix.</p></label>
+                <label className={"cursor-pointer rounded-xl border p-4 " + (isMonthly ? "border-cyan-300/60 bg-cyan-300/10" : "border-white/15")}><input type="radio" name="sponsorshipType" value="monthly" checked={isMonthly} onChange={() => setSponsorshipType("monthly")} className="mr-2 accent-cyan-300"/> <b>Mensal</b><p className="mt-1 pl-6 text-xs text-slate-400">30 dias de validade após a confirmação + 3 dias de tolerância para renovar. A renovação é feita manualmente com um novo Pix.</p></label>
                 <label className={"cursor-pointer rounded-xl border p-4 " + (!isMonthly ? "border-cyan-300/60 bg-cyan-300/10" : "border-white/15")}><input type="radio" name="sponsorshipType" value="one_time" checked={!isMonthly} onChange={() => setSponsorshipType("one_time")} className="mr-2 accent-cyan-300"/> <b>Pagamento único</b><p className="mt-1 pl-6 text-xs text-slate-400">Contribuição pontual, sem encerramento automático por prazo.</p></label>
               </div></fieldset>
               <label className="block text-sm font-semibold">Como a Órbita pode ajudar você? <span className="font-normal text-slate-400">(opcional)</span><textarea value={sponsorDescription} onChange={event => setSponsorDescription(event.target.value)} maxLength={500} rows={4} placeholder="Conte sobre sua empresa, desafios, ideias de software ou consultoria que gostaria de receber..." className="mt-2 w-full rounded-xl border border-white/15 bg-[#081321] p-4 text-sm text-white placeholder:text-slate-500"/></label>
-              <p className="text-xs leading-relaxed text-slate-400">O patrocínio mensal é pago por Pix, que não realiza débito recorrente automaticamente. A Órbita manterá o registro por 33 dias após a confirmação e encerrará automaticamente o período caso não haja uma nova contribuição.</p>
+              <p className="text-xs leading-relaxed text-slate-400">O patrocínio mensal é pago por Pix e não realiza débito recorrente automaticamente. Após a confirmação, são 30 dias de validade e mais 3 dias de tolerância para renovar. Se não houver novo pagamento até o fim da tolerância, o patrocínio será encerrado e o anúncio removido.</p>
               <button type="submit" disabled={busy || paymentConfig.loading || !paymentConfig.environment || !user} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 font-bold text-slate-950 hover:bg-cyan-200 disabled:opacity-50"><QrCode size={18}/> Gerar cobrança Pix</button>
             </form>
 
@@ -293,7 +348,7 @@ export function SponsorPage() {
         {payment && view === "form" && <section className="mx-auto max-w-2xl rounded-2xl border border-cyan-300/30 bg-[#102033] p-6 text-center sm:p-8">
           <h2 className="text-2xl font-semibold">Pague com Pix</h2>
           <p className="mt-2 text-slate-300">Valor: <b>{money(payment.amountCents || 0)}</b></p>
-          <p className="mt-1 text-xs text-slate-400">{payment.sponsorshipType === "monthly" ? "Patrocínio mensal · 33 dias após a confirmação" : "Pagamento único"}</p>
+          <p className="mt-1 text-xs text-slate-400">{payment.sponsorshipType === "monthly" ? "Patrocínio mensal · 30 dias + 3 dias de tolerância" : "Pagamento único"}</p>
           {payment.qrCodeBase64 && <img className="mx-auto mt-5 h-64 w-64 rounded-xl bg-white p-3" src={"data:image/png;base64," + payment.qrCodeBase64} alt="QR Code Pix gerado pelo Mercado Pago"/>}
           <p className="mt-4 text-sm text-slate-300">Abra o aplicativo do banco, escolha pagar com Pix e leia o QR Code. Esta tela verificará a confirmação automaticamente.</p>
           {payment.qrCode && <div className="mt-5 break-all rounded-xl bg-black/25 p-4 text-left text-xs text-slate-200"><p className="mb-2 font-semibold">Pix copia e cola</p>{payment.qrCode}<button type="button" onClick={() => navigator.clipboard?.writeText(payment.qrCode)} className="mt-3 inline-flex items-center gap-2 font-semibold text-cyan-200"><Copy size={15}/> Copiar código Pix</button></div>}
@@ -304,7 +359,7 @@ export function SponsorPage() {
 
         <section className="rounded-2xl border border-white/10 bg-[#0d1b2a] p-6 text-sm leading-relaxed text-slate-400">
           <button type="button" className="flex w-full items-center justify-between gap-3 text-left font-semibold text-slate-200" onClick={() => setSetupGuide(value => !value)} aria-expanded={setupGuide}><span>Configuração da integração Mercado Pago</span><span>{setupGuide ? "−" : "+"}</span></button>
-          {setupGuide && <div className="mt-5 space-y-3"><p>Os pagamentos são processados pela API Orders do Mercado Pago. O Access Token e o segredo de assinatura permanecem no Firebase Secret Manager; nunca os coloque no frontend.</p><p>Webhook de Orders: <code>https://southamerica-east1-comercio-cloud.cloudfunctions.net/sponsorPaymentWebhook</code>. A confirmação depende de uma notificação assinada e da consulta da ordem no Mercado Pago.</p><p>Mensalidade nesta modalidade significa período de patrocínio de 33 dias, renovado por novo Pix. Não há débito automático ou cobrança recorrente de cartão.</p></div>}
+          {setupGuide && <div className="mt-5 space-y-3"><p>Os pagamentos são processados pela API Orders do Mercado Pago. O Access Token e o segredo de assinatura permanecem no Firebase Secret Manager; nunca os coloque no frontend.</p><p>Webhook de Orders: <code>https://southamerica-east1-comercio-cloud.cloudfunctions.net/sponsorPaymentWebhook</code>. A confirmação depende de uma notificação assinada e da consulta da ordem no Mercado Pago.</p><p>O patrocínio mensal tem 30 dias de validade e 3 dias de tolerância para renovação manual por novo Pix. Não há débito automático nesta modalidade.</p></div>}
         </section>
         <div className="text-center"><a href="/#/home" className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"><ArrowLeft size={16}/> Voltar ao site da Órbita</a></div>
       </main>
