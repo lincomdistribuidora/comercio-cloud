@@ -215,7 +215,7 @@ export const ownedEstablishments = onCall(async (req) => {
       salePolicy: data.salePolicy || "automatic",
       allowNegativeStock: data.allowNegativeStock === true,
       sponsorEligible: sponsorPromotion.active,
-      sponsorPromotionEnabled: data.sponsorPromotionEnabled === true,
+      sponsorPromotionEnabled: data.sponsorPromotionEnabled === true,\n      logoId: data.logoId || "",
     };
   }));
   return rows.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
