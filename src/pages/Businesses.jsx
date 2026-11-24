@@ -21,8 +21,7 @@ export function Businesses({ run, busy, tenantId }) {
   const [editLocation, setEditLocation] = useState("");
   const [editSalePolicy, setEditSalePolicy] = useState("automatic");
   const [editAllowNegativeStock, setEditAllowNegativeStock] = useState(false);
-  const [editSponsorEligible, setEditSponsorEligible] = useState(false);\n  const [editHasLogo, setEditHasLogo] = useState(false);
-  const [editPromoteOnOrbita, setEditPromoteOnOrbita] = useState(false);
+  const [editSponsorEligible, setEditSponsorEligible] = useState(false);\n  const [editPromoteOnOrbita, setEditPromoteOnOrbita] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   const [businessName, setBusinessName] = useState("");
   const [industries, setIndustries] = useState(["distributor"]);
@@ -93,8 +92,7 @@ export function Businesses({ run, busy, tenantId }) {
     setEditLocation(row.location || "");
     setEditSalePolicy(row.salePolicy || "automatic");
     setEditAllowNegativeStock(row.allowNegativeStock === true);
-    setEditSponsorEligible(row.sponsorEligible === true);\n    setEditHasLogo(Boolean(row.logoId));
-    setEditPromoteOnOrbita(row.sponsorPromotionEnabled === true);
+    setEditSponsorEligible(row.sponsorEligible === true);\n    setEditPromoteOnOrbita(row.sponsorPromotionEnabled === true);
   }
 
   async function saveEditing(e) {
@@ -228,7 +226,7 @@ export function Businesses({ run, busy, tenantId }) {
                 <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Quando ativada, o estoque poderá ficar negativo. Essa opção não emite nota fiscal.</p>
               </fieldset>
             )}
-            {!editTarget.parentTenantId && <fieldset className="sm:col-span-2 rounded-xl border border-cyan-200/40 bg-cyan-50/60 p-4 dark:border-cyan-800 dark:bg-cyan-950/20"><label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-0.5 w-auto" type="checkbox" checked={editPromoteOnOrbita} disabled={(!editSponsorEligible || !editHasLogo) && !editPromoteOnOrbita} onChange={(e) => { if (e.target.checked && !editSponsorEligible) return; setEditPromoteOnOrbita(e.target.checked); }} />Divulgar esta empresa no carrossel da Órbita</label><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{!editSponsorEligible ? "Disponível somente para patrocinadores ativos. A opção permanece desmarcada por padrão." : !editHasLogo ? "Cadastre a logo desta empresa nas configurações antes de ativar a divulgação." : "Patrocínio ativo: você pode ativar ou desativar a divulgação quando quiser. A exibição respeita o prazo do patrocínio."}</p></fieldset>}
+            {!editTarget.parentTenantId && <fieldset className="sm:col-span-2 rounded-xl border border-cyan-200/40 bg-cyan-50/60 p-4 dark:border-cyan-800 dark:bg-cyan-950/20"><label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-0.5 w-auto" type="checkbox" checked={editPromoteOnOrbita} disabled={!editSponsorEligible && !editPromoteOnOrbita} onChange={(e) => { if (e.target.checked && !editSponsorEligible) return; setEditPromoteOnOrbita(e.target.checked); }} />Divulgar esta empresa no carrossel da Órbita</label><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{editSponsorEligible ? "Patrocínio ativo: você pode ativar ou desativar a divulgação quando quiser. Cadastre uma logo para a empresa aparecer no carrossel." : "Disponível somente para patrocinadores ativos. A opção permanece desmarcada por padrão."}</p></fieldset>}
             <div className="sm:col-span-2 flex flex-wrap gap-2">
               <Button disabled={savingEdit || busy || !editIndustries.length || !editModules.length}>
                 {savingEdit || busy ? "Salvando..." : t("save")}
