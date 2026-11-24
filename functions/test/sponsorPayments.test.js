@@ -50,9 +50,10 @@ test("uses the separately configured secret, not the token prefix, to select env
   assert.equal(tokenMatchesEnvironment("APP_USR-123456", "unknown"), false);
 });
 
-test("defaults unknown sponsor payment environment to test", () => {
+test("defaults unknown sponsor payment environment to production", () => {
   assert.equal(normalizeSponsorEnvironment("production"), "production");
+  assert.equal(normalizeSponsorEnvironment("test"), "test");
   for (const value of ["", null, "live", "PROD", undefined]) {
-    assert.equal(normalizeSponsorEnvironment(value), "test");
+    assert.equal(normalizeSponsorEnvironment(value), "production");
   }
 });
