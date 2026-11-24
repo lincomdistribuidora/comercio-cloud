@@ -63,6 +63,7 @@ export function SponsorPage() {
           </div>
         </section>
 
+        {import.meta.env.DEV && (
         <section className="rounded-2xl border border-amber-300/25 bg-amber-300/[.06] p-6 sm:p-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-2xl">
@@ -77,6 +78,7 @@ export function SponsorPage() {
             </a>
           </div>
         </section>
+        )}
 
         <section className="grid gap-4 rounded-2xl border border-white/10 bg-[#0d1b2a] p-6 sm:grid-cols-[1fr_auto] sm:items-center sm:p-8">
           <div>
