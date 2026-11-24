@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { defineSecret } from "firebase-functions/params";
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
@@ -8,6 +8,11 @@ const MP_ACCESS_TOKEN = defineSecret("MP_ACCESS_TOKEN");
 const MP_WEBHOOK_SECRET = defineSecret("MP_WEBHOOK_SECRET");
 const ALLOWED_AMOUNTS = new Set([100, 10000, 100000, 200000, 300000]);
 export const isAllowedSponsorAmount = value => Number.isSafeInteger(value) && ALLOWED_AMOUNTS.has(value);
+
+/** Credenciais de teste TEST- e de produção APP_USR- são aceitas; Public Key nunca é válida aqui. */
+export function isMercadoPagoAccessToken(value) {
+  return typeof value === "string" && /^(?:TEST|APP_USR)-[A-Za-z0-9-]+$/.test(value.trim());
+}
 
 function fail(code, message) { throw new HttpsError(code, message); }
 function paymentApiUrl(id = "") {
@@ -19,12 +24,14 @@ function webhookUrl() {
   return `https://${REGION}-${project}.cloudfunctions.net/sponsorPaymentWebhook`;
 }
 export function verifySignature({ signature, requestId, dataId, secret }) {
-  if (!signature || !requestId || !dataId || !secret) return false;
+  if (typeof signature !== "string" || typeof requestId !== "string" ||
+      typeof dataId !== "string" || !signature || !requestId || !dataId ||
+      typeof secret !== "string" || !secret) return false;
   const parts = Object.fromEntries(signature.split(/[,;]/).map(part => {
     const [key, ...value] = part.trim().split("=");
     return [key, value.join("=")];
   }));
-  if (!parts.ts || !parts.v1) return false;
+  if (!/^\d+$/.test(parts.ts || "") || !/^[a-f0-9]{64}$/i.test(parts.v1 || "")) return false;
   const manifest = `id:${String(dataId).toLowerCase()};request-id:${requestId};ts:${parts.ts};`;
   const expected = createHmac("sha256", secret).update(manifest).digest("hex");
   const supplied = Buffer.from(parts.v1, "hex");
@@ -60,12 +67,14 @@ export const createSponsorPix = onCall({ region: REGION, secrets: [MP_ACCESS_TOK
   let token;
   try { token = MP_ACCESS_TOKEN.value(); }
   catch { fail("failed-precondition", "A integração Mercado Pago ainda não foi configurada. Consulte o passo a passo nesta página."); }
-  if (!token || !token.startsWith("APP_USR-"))
-    fail("failed-precondition", "O Access Token de produção do Mercado Pago ainda não está configurado no Firebase Secret Manager.");
+  if (!isMercadoPagoAccessToken(token))
+    fail("failed-precondition", "O Access Token do Mercado Pago não está válido. Cadastre um token TEST- (testes) ou APP_USR- (produção) no Firebase Secret Manager.");
 
   const db = getFirestore();
   const paymentRef = db.collection("sponsorPayments").doc();
   const externalReference = `orbita_sponsor:${paymentRef.id}`;
+  // Mercado Pago exige chave de idempotência única no formato UUID.
+  const idempotencyKey = randomUUID();
   await paymentRef.create({
     ownerUid: req.auth.uid,
     payerEmail: email,
@@ -74,13 +83,14 @@ export const createSponsorPix = onCall({ region: REGION, secrets: [MP_ACCESS_TOK
     provider: "mercado_pago",
     status: "creating",
     externalReference,
+    idempotencyKey,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   });
   try {
     const payment = await fetchMercadoPago(paymentApiUrl(), token, {
       method: "POST",
-      headers: { "X-Idempotency-Key": paymentRef.id },
+      headers: { "X-Idempotency-Key": idempotencyKey },
       body: JSON.stringify({
         transaction_amount: amountCents / 100,
         description: amountCents === 100 ? "Teste real de pagamento Pix Órbita" : "Patrocínio Órbita",
@@ -146,13 +156,15 @@ export const sponsorPaymentWebhook = onRequest({
   secrets: [MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET],
 }, async (req, res) => {
   if (req.method !== "POST") return res.status(405).send("Method not allowed");
-  const dataId = req.query["data.id"] || req.body?.data?.id;
+  const rawDataId = req.query["data.id"] ?? req.body?.data?.id;
+  const dataId = typeof rawDataId === "string" || typeof rawDataId === "number" ? String(rawDataId) : "";
   const requestId = req.get("x-request-id") || "";
   const signature = req.get("x-signature") || "";
   let webhookSecret, token;
   try { webhookSecret = MP_WEBHOOK_SECRET.value(); token = MP_ACCESS_TOKEN.value(); }
   catch { return res.status(503).send("Payment integration not configured"); }
-  if (typeof dataId !== "string" || !/^\d+$/.test(dataId)) return res.status(400).send("Invalid payment id");
+  if (!/^\d+$/.test(dataId)) return res.status(400).send("Invalid payment id");
+  if (!isMercadoPagoAccessToken(token)) return res.status(503).send("Payment access token not configured");
   if (!verifySignature({ signature, requestId, dataId, secret: webhookSecret }))
     return res.status(401).send("Invalid signature");
   try {
