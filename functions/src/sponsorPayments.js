@@ -54,7 +54,13 @@ export function extractOrderPayment(order) {
 
 export function normalizeOrderPaymentStatus(order) {
   const payment = extractOrderPayment(order);
-  return payment?.status || "pending";
+  const status = String(payment?.status || "").toLowerCase();
+  const statusDetail = String(payment?.status_detail || "").toLowerCase();
+
+  // Na API Orders, Pix creditado é representado como processed/accredited.
+  // A Órbita usa "approved" internamente para confirmar o patrocínio.
+  if (status === "processed" && statusDetail === "accredited") return "approved";
+  return status || "pending";
 }
 
 function fail(code, message) { throw new HttpsError(code, message); }
@@ -261,17 +267,28 @@ async function handleCreateSponsorPix(req, forcedEnvironment = null) {
       const current = await tx.get(paymentRef);
       const currentStatus = current.get("status");
       const alreadyApproved = currentStatus === "approved" || currentStatus === "expired";
+      const finalStatus = alreadyApproved ? currentStatus : status;
+      const confirmationUpdate = finalStatus === "approved" && !current.get("confirmedAt")
+        ? {
+          confirmedAt: FieldValue.serverTimestamp(),
+          approvedAmountCents: amountCents,
+          ...(sponsorshipType === "monthly"
+            ? { expiresAt: Timestamp.fromDate(new Date(Date.now() + SPONSOR_PERIOD_DAYS * 24 * 60 * 60 * 1000)) }
+            : {}),
+        }
+        : {};
       tx.set(paymentRef, {
         providerOrderId: String(order.id),
         providerPaymentId: String(orderPayment.id),
         providerOrderStatus: order.status || null,
         // Um webhook pode confirmar antes desta resposta terminar; nunca regrida aprovação.
-        status: alreadyApproved ? currentStatus : status,
+        status: finalStatus,
         providerStatusDetail: orderPayment.status_detail || order.status_detail || null,
         qrCode: paymentMethod.qr_code,
         qrCodeBase64: paymentMethod.qr_code_base64,
         ticketUrl: paymentMethod.ticket_url || null,
         ...(!alreadyApproved && expiresAt ? { expiresAt } : {}),
+        ...confirmationUpdate,
         updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
     });
@@ -406,10 +423,12 @@ export const sponsorPaymentWebhook = onRequest({
       if (receivedAmount !== expectedAmount || currency !== "BRL")
         throw new Error("Order amount/currency mismatch.");
 
-      // Notificações podem chegar repetidas ou fora de ordem: aprovação não pode regredir.
-      const nextStatus = snap.get("status") === "approved"
-        ? "approved"
-        : normalizeOrderPaymentStatus(order);
+      // Notificações podem chegar repetidas ou fora de ordem: aprovação/expiração não regride.
+      const currentStatus = snap.get("status");
+      const normalizedStatus = normalizeOrderPaymentStatus(order);
+      const nextStatus = ["approved", "expired"].includes(currentStatus)
+        ? currentStatus
+        : normalizedStatus;
       const update = {
         providerOrderId: String(order.id),
         providerPaymentId: String(orderPayment.id || ""),
@@ -418,7 +437,7 @@ export const sponsorPaymentWebhook = onRequest({
         providerStatusDetail: orderPayment.status_detail || order.status_detail || null,
         updatedAt: FieldValue.serverTimestamp(),
       };
-      if (nextStatus === "approved" && snap.get("status") !== "approved") {
+      if (nextStatus === "approved" && !snap.get("confirmedAt")) {
         Object.assign(update, {
           confirmedAt: FieldValue.serverTimestamp(),
           approvedAmountCents: expectedAmount,
