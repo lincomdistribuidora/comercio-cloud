@@ -1,7 +1,8 @@
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
-import { Menus } from "./pages/Menus";
+const Menus = lazy(() => import("./pages/Menus").then((m) => ({ default: m.Menus })));
 import { Storefront } from "./pages/Storefront";
-import { WebsiteSettings } from "./pages/WebsiteSettings";
+const WebsiteSettings = lazy(() => import("./pages/WebsiteSettings").then((m) => ({ default: m.WebsiteSettings })));
 import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
 import { HelpTour } from "./components/HelpTour";
@@ -9,25 +10,25 @@ import { IndustrySetupFields } from "./components/IndustrySetupFields";
 import { OrbitWelcome } from "./components/OrbitWelcome";
 import { websiteSuggestions, normalizeModulesForIndustries } from "./domain/industryCatalog";
 import { companyAppearance } from "./domain/companyAppearance";
-import { Procurement } from "./components/Procurement";
-import { LegacyExport } from "./pages/LegacyExport";
+const Procurement = lazy(() => import("./components/Procurement").then((m) => ({ default: m.Procurement })));
+const LegacyExport = lazy(() => import("./pages/LegacyExport").then((m) => ({ default: m.LegacyExport })));
 import { legacyExportMenuVisible } from "./domain/legacyExport";
-import { BackupRestore } from "./pages/BackupRestore";
-import { Reports } from "./pages/Reports";
+const BackupRestore = lazy(() => import("./pages/BackupRestore").then((m) => ({ default: m.BackupRestore })));
+const Reports = lazy(() => import("./pages/Reports").then((m) => ({ default: m.Reports })));
 import { PanelBackContext, useBackRegistry } from "./application/usePanelBack";
 import { SessionGreeting } from "./components/SessionGreeting";
 import { AppVersion } from "./components/AppVersion";
 import { PublicSite } from "./pages/PublicSite";
-import { Businesses } from "./pages/Businesses";
-import { PropertyManagement } from "./pages/PropertyManagement";
-import { Platform } from "./pages/Platform";
-import { QualityManagement } from "./pages/QualityManagement";
-import { Files } from "./pages/Files";
-import { useEffect } from "react";
+const Businesses = lazy(() => import("./pages/Businesses").then((m) => ({ default: m.Businesses })));
+const PropertyManagement = lazy(() => import("./pages/PropertyManagement").then((m) => ({ default: m.PropertyManagement })));
+const Platform = lazy(() => import("./pages/Platform").then((m) => ({ default: m.Platform })));
+const QualityManagement = lazy(() => import("./pages/QualityManagement").then((m) => ({ default: m.QualityManagement })));
+const Files = lazy(() => import("./pages/Files").then((m) => ({ default: m.Files })));
+
 import { useTheme } from "./application/useTheme";
 import { Preferences } from "./components/Preferences";
 import { DemoSessionSwitch } from "./components/DemoSessionSwitch";
-import { useState } from "react";
+
 import { useTranslation } from "react-i18next";
 import {
   LayoutDashboard,
@@ -55,19 +56,18 @@ import { repository } from "./application/repository";
 import { sharedLocal } from "./infrastructure/localServerRepository";
 import { isFirebase } from "./infrastructure/firebase";
 import { can } from "./domain/policy";
-import Auth from "./pages/Auth";
-import { EmployeeVouchers } from "./pages/EmployeeVouchers";
-import {
-  Overview,
-  Products,
-  Stock,
-  Sales,
-  Team,
-  Finance,
-  Settings,
-  Usage,
-  Contacts,
-} from "./pages/WorkspacePages";
+
+const EmployeeVouchers = lazy(() => import("./pages/EmployeeVouchers").then((m) => ({ default: m.EmployeeVouchers })));
+const workspacePage = (name) => lazy(() => import("./pages/WorkspacePages").then((module) => ({ default: module[name] })));
+const Overview = workspacePage("Overview");
+const Products = workspacePage("Products");
+const Stock = workspacePage("Stock");
+const Sales = workspacePage("Sales");
+const Team = workspacePage("Team");
+const Finance = workspacePage("Finance");
+const Settings = workspacePage("Settings");
+const Usage = workspacePage("Usage");
+const Contacts = workspacePage("Contacts");
 import { Button, Field, Card } from "./components/ui";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
@@ -494,29 +494,33 @@ export default function App() {
             <div data-help-content>
               {!w.data ? (
                 <Card>{t("loading")}</Card>
-              ) : Page ? (
-                <Page
-                  key={
-                    w.tenantId +
-                    ":" +
-                    (effectivePage === "sales"
-                      ? saleContext?.token || "default"
-                      : effectivePage)
-                  }
-                  {...props}
-                />
-              ) : effectivePage === "usage" ? (
-                <Usage
-                  {...props}
-                  platform={platform}
-                  loadPlatform={loadPlatform}
-                />
               ) : (
-                <Contacts
-                  key={w.tenantId + ":" + page}
-                  {...props}
-                  type={page === "customers" ? "customer" : "supplier"}
-                />
+                <Suspense fallback={<Card>{t("loading")}</Card>}>
+                  {Page ? (
+                    <Page
+                      key={
+                        w.tenantId +
+                        ":" +
+                        (effectivePage === "sales"
+                          ? saleContext?.token || "default"
+                          : effectivePage)
+                      }
+                      {...props}
+                    />
+                  ) : effectivePage === "usage" ? (
+                    <Usage
+                      {...props}
+                      platform={platform}
+                      loadPlatform={loadPlatform}
+                    />
+                  ) : (
+                    <Contacts
+                      key={w.tenantId + ":" + page}
+                      {...props}
+                      type={page === "customers" ? "customer" : "supplier"}
+                    />
+                  )}
+                </Suspense>
               )}
             </div>
           </div>
