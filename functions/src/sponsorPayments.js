@@ -37,6 +37,12 @@ export function isMercadoPagoOrderId(value) {
   return typeof value === "string" && /^[A-Za-z0-9_-]{10,80}$/.test(value);
 }
 
+export function createSponsorExternalReference(paymentId) {
+  const id = String(paymentId || "").trim();
+  if (!/^[A-Za-z0-9]{10,40}$/.test(id)) throw new TypeError("Identificador interno de pagamento inválido.");
+  return `orbita_sponsor_${id}`;
+}
+
 export function extractOrderPayment(order) {
   const payments = Array.isArray(order?.transactions?.payments) ? order.transactions.payments : [];
   return payments[0] || null;
@@ -174,7 +180,7 @@ export const createSponsorPix = onCall({
 
   const db = getFirestore();
   const paymentRef = db.collection("sponsorPayments").doc();
-  const externalReference = `orbita_sponsor:${paymentRef.id}`;
+  const externalReference = createSponsorExternalReference(paymentRef.id);
   const idempotencyKey = randomUUID();
   const amount = (amountCents / 100).toFixed(2);
 
@@ -321,9 +327,9 @@ export const sponsorPaymentWebhook = onRequest({
   try {
     const order = await fetchMercadoPago(orderApiUrl(dataId), matched.token);
     const externalReference = String(order.external_reference || "");
-    if (!externalReference.startsWith("orbita_sponsor:")) return res.status(200).send("Ignored");
+    if (!externalReference.startsWith("orbita_sponsor_")) return res.status(200).send("Ignored");
 
-    const paymentId = externalReference.slice("orbita_sponsor:".length);
+    const paymentId = externalReference.slice("orbita_sponsor_".length);
     const ref = getFirestore().collection("sponsorPayments").doc(paymentId);
     await getFirestore().runTransaction(async tx => {
       const snap = await tx.get(ref);
