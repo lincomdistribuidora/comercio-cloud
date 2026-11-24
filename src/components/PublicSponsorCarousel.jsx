@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Building2 } from "lucide-react";
 import { repository } from "../application/repository";
-import { firebaseMediaStore } from "../infrastructure/firebaseMediaStore";
 import { isFirebase } from "../infrastructure/firebase";
 
 export function PublicSponsorCarousel() {
@@ -20,7 +19,7 @@ export function PublicSponsorCarousel() {
       const page = await repository.publicSponsorCarousel(nextCursor);
       const withLogos = await Promise.all((page.items || []).map(async (item) => ({
         ...item,
-        logoUrl: await firebaseMediaStore.url(item.id, item.logoId, "logo", true).catch(() => ""),
+        logoUrl: item.logoUrl || "",
       })));
       const visible = withLogos.filter((item) => item.logoUrl);
       setItems((current) => append ? [...current, ...visible] : visible);
