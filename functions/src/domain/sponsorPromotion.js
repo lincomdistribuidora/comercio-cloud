@@ -16,15 +16,16 @@ export function sponsorPromotionEnd(payment) {
   if (!payment || payment.status !== "approved") return null;
   // Pagamentos aprovados por versões anteriores podem não ter confirmedAt.
   // createdAt é um fallback conservador: nunca estende a validade além de 30/33 dias da criação.
-  const confirmedAt = timestampMillis(payment.confirmedAt) ?? timestampMillis(payment.createdAt);
-  if (confirmedAt == null) return null;
+  const verifiedAt = timestampMillis(payment.confirmedAt);
+  const startedAt = verifiedAt ?? timestampMillis(payment.createdAt);
+  if (startedAt == null) return null;
   if (payment.sponsorshipType === "monthly") {
     return timestampMillis(payment.gracePeriodEndsAt) ??
-      timestampMillis(payment.expiresAt) ??
+      (verifiedAt != null ? timestampMillis(payment.expiresAt) : null) ??
       timestampMillis(payment.validUntil) ??
-      confirmedAt + PERIOD_MS;
+      startedAt + 33 * 24 * 60 * 60 * 1000;
   }
-  return confirmedAt + PERIOD_MS;
+  return startedAt + PERIOD_MS;
 }
 
 export function isSponsorPromotionActive(payment, now = Date.now()) {
