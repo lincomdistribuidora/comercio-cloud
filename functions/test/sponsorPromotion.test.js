@@ -21,6 +21,14 @@ test("one-time sponsor promotion lasts 30 days", () => {
   assert.equal(isSponsorPromotionActive(payment, confirmedAt.getTime() + 31 * day), false);
 });
 
+
+test("legacy approved sponsor payment falls back to creation date when confirmation timestamp is missing", () => {
+  const payment = { status: "approved", sponsorshipType: "one_time", createdAt: confirmedAt };
+  assert.equal(sponsorPromotionEnd(payment), confirmedAt.getTime() + 30 * day);
+  assert.equal(isSponsorPromotionActive(payment, confirmedAt.getTime() + 29 * day), true);
+  assert.equal(isSponsorPromotionActive(payment, confirmedAt.getTime() + 31 * day), false);
+});
+
 test("pending, expired and unconfirmed payments never unlock promotion", () => {
   assert.equal(isSponsorPromotionActive({ status: "pending", sponsorshipType: "monthly", confirmedAt }), false);
   assert.equal(isSponsorPromotionActive({ status: "expired", sponsorshipType: "monthly", confirmedAt }), false);
