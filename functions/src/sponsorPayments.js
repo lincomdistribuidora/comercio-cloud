@@ -16,7 +16,7 @@ const SECRET_PAIRS = {
 const CONFIG_REF = () => getFirestore().doc("platformSettings/sponsorPayments");
 const ALLOWED_AMOUNTS = new Set([100, 10000, 100000, 200000, 300000]);
 export const isAllowedSponsorAmount = value => Number.isSafeInteger(value) && ALLOWED_AMOUNTS.has(value);
-export const normalizeSponsorEnvironment = value => value === "production" ? "production" : "test";
+export const normalizeSponsorEnvironment = value => value === "test" ? "test" : "production";
 
 /** Aceita somente Access Tokens, nunca Public Keys. */
 export function isMercadoPagoAccessToken(value) {
