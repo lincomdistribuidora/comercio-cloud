@@ -85,6 +85,44 @@ export function verifySignature({ signature, requestId, dataId, secret, now = Da
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
 
+export function normalizeMercadoPagoErrorDetails(payload, status, responseText = "") {
+  const root = payload && typeof payload === "object" ? payload : {};
+  const causes = Array.isArray(root.cause) ? root.cause
+    : root.cause ? [root.cause]
+    : Array.isArray(root.errors) ? root.errors
+    : Array.isArray(payload) ? payload
+    : [];
+  const firstError = causes[0] || {};
+  const payment = root.data?.transactions?.payments?.[0] || null;
+  return {
+    message: typeof root.message === "string" ? root.message
+      : typeof firstError.message === "string" ? firstError.message : null,
+    error: typeof root.error === "string" ? root.error
+      : typeof root.error?.message === "string" ? root.error.message : null,
+    cause: causes.slice(0, 5).map(item => ({
+      code: item?.code ?? item?.type ?? null,
+      description: item?.description ?? item?.message ?? item?.detail ?? null,
+      details: Array.isArray(item?.details) ? item.details.slice(0, 10)
+        : item?.details != null ? [String(item.details).slice(0, 500)] : null,
+      data: Array.isArray(item?.data) ? item.data.slice(0, 5) : null,
+    })),
+    transaction: payment ? {
+      id: payment.id || null,
+      status: payment.status || null,
+      statusDetail: payment.status_detail || null,
+      paymentMethod: payment.payment_method?.id || null,
+    } : null,
+    order: root.data ? {
+      id: root.data.id || null,
+      status: root.data.status || null,
+      statusDetail: root.data.status_detail || null,
+      totalPaidAmount: root.data.total_paid_amount || null,
+    } : null,
+    status: root.status ?? status,
+    rawResponse: responseText ? responseText.slice(0, 2000) : null,
+  };
+}
+
 async function fetchMercadoPago(url, token, options = {}) {
   const response = await fetch(url, {
     ...options,
@@ -99,28 +137,7 @@ async function fetchMercadoPago(url, token, options = {}) {
   try { payload = responseText ? JSON.parse(responseText) : {}; }
   catch { payload = {}; }
   if (!response.ok) {
-    // A API Orders pode responder com objeto, lista de erros ou corpo não JSON.
-    const root = payload && typeof payload === "object" ? payload : {};
-    const causes = Array.isArray(root.cause) ? root.cause
-      : root.cause ? [root.cause]
-      : Array.isArray(root.errors) ? root.errors
-      : Array.isArray(payload) ? payload
-      : [];
-    const firstError = causes[0] || {};
-    const safeDetails = {
-      message: typeof root.message === "string" ? root.message
-        : typeof firstError.message === "string" ? firstError.message : null,
-      error: typeof root.error === "string" ? root.error
-        : typeof root.error?.message === "string" ? root.error.message : null,
-      cause: causes.slice(0, 5).map(item => ({
-        code: item?.code ?? item?.type ?? null,
-        description: item?.description ?? item?.message ?? item?.detail ?? null,
-        data: Array.isArray(item?.data) ? item.data.slice(0, 5) : null,
-      })),
-      status: root.status ?? response.status,
-      // Guarda o corpo recebido mesmo quando ele é JSON válido sem os campos esperados.
-      rawResponse: responseText ? responseText.slice(0, 1000) : null,
-    };
+    const safeDetails = normalizeMercadoPagoErrorDetails(payload, response.status, responseText);
     const error = new Error(
       safeDetails.message || safeDetails.error ||
       safeDetails.cause.find(item => item.description)?.description ||
@@ -265,14 +282,14 @@ export const createSponsorPix = onCall({
       failureDetails: error.providerDetails || null,
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
-    console.error("createSponsorPix failed", {
+    console.error("createSponsorPix failed", JSON.stringify({
       paymentId: paymentRef.id,
       environment,
       api: "orders",
       status: error.status || null,
       causeCode: error.causeCode || null,
       providerDetails: error.providerDetails || null,
-    });
+    }));
     fail("unavailable", "Não foi possível gerar o Pix no Mercado Pago. Confira as credenciais e a configuração da conta.");
   }
 });
