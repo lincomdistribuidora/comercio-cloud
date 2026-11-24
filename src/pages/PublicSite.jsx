@@ -61,6 +61,7 @@ export function PublicSite() {
             <a className="hidden text-slate-300 transition hover:text-white md:inline" href="#planos">Planos</a>
             {isFirebase && <a className="hidden text-slate-300 transition hover:text-white md:inline" href="/#/suporte">Suporte</a>}
             {isFirebase && <a className="hidden rounded-xl border border-white/15 px-3 py-2 font-semibold text-cyan-200 hover:bg-white/5 sm:inline-flex" href="/#/parceiros">Seja parceiro</a>}
+            {isFirebase && <a className="hidden rounded-xl border border-cyan-300/25 px-3 py-2 font-semibold text-cyan-100 hover:bg-cyan-200/10 sm:inline-flex" href="/#/patrocinador">Patrocine a Órbita</a>}
             <a className="rounded-xl bg-cyan-300 px-4 py-2.5 font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200" href="#/register">Criar minha conta ou Entrar</a>
           </div>
         </nav>

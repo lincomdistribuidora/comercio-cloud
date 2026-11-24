@@ -64,7 +64,8 @@
     "legacyExport": "Exportar sistema antigo",
     "website": "Site da loja",
     "menus": "Cardápios",
-    "properties": "Imóveis"
+    "properties": "Imóveis",
+    "quality": "Qualidade e processos"
   },
   "subtitle": {
     "overview": "Um olhar sobre a sua operação.",
@@ -86,7 +87,8 @@
     "legacyExport": "Ferramenta temporária de leitura para teste da migração.",
     "website": "Sua loja, também na internet.",
     "menus": "Selecione o que sua loja quer apresentar ao público.",
-    "properties": "Cadastre imóveis, organize a carteira e acompanhe vendas e locações."
+    "properties": "Cadastre imóveis, organize a carteira e acompanhe vendas e locações.",
+    "quality": "Sistema de Gestão da Qualidade baseado na ISO 9001:2015"
   },
   "overview": {
     "revenue": "Vendas concluídas",

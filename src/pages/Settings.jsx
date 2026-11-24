@@ -6,6 +6,8 @@ import { CompanyLogoSettings } from "../components/CompanyLogo";
 import { isFirebase } from "../infrastructure/firebase";
 import { LOGIN_METHODS } from "../domain/access.js";
 import { useState } from "react";
+import { httpsCallable } from "firebase/functions";
+import { firebase } from "../infrastructure/firebase";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
 import {
@@ -24,6 +26,9 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
   );
   const [industries, setIndustries] = useState(d.settings.sectors?.length ? d.settings.sectors : d.settings.sector === "distributor" ? ["distributor"] : d.settings.sector === "snack" ? ["snack_bar"] : ["independent_seller"]);
   const [modules, setModules] = useState(() => normalizeModulesForIndustries(d.settings.enabledModules, industries));
+  const [cancelMessage, setCancelMessage] = useState("");
+  const [cancelError, setCancelError] = useState("");
+  const [cancelBusy, setCancelBusy] = useState(false);
   const [allowNegativeStock, setAllowNegativeStock] = useState(
     d.settings.allowNegativeStock === true,
   );
@@ -211,6 +216,18 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
           </Card>
         ))}
       </div>
+      {isFirebase && <Card title="Cancelamento do serviço Órbita">
+        <p className="text-sm text-slate-600 dark:text-slate-300">Você pode cancelar a qualquer momento, sem multa ou cobrança de mensalidades futuras. O acesso permanece até o fim do período já pago, quando essa data estiver registrada. O uso e os custos operacionais já realizados continuam registrados para análise administrativa.</p>
+        <Button type="button" secondary disabled={cancelBusy} onClick={async()=>{
+          if(!globalThis.confirm("Deseja realmente cancelar o serviço Órbita deste estabelecimento? Não haverá novas renovações."))return;
+          setCancelBusy(true);setCancelError("");setCancelMessage("");
+          try{const {data}=await httpsCallable(firebase.functions,"billingAdministration")({action:"cancel",tenantId});setCancelMessage("Solicitação registrada. Situação: cancelado pelo cliente. Acesso até: "+(data.accessUntil?new Date(data.accessUntil).toLocaleDateString("pt-BR"):"data não registrada")+".");}
+          catch(error){setCancelError(error.message||"Não foi possível cancelar agora.");}
+          finally{setCancelBusy(false);}
+        }}>{cancelBusy?"Registrando cancelamento…":"Cancelar serviço Órbita"}</Button>
+        {cancelMessage&&<p role="status" className="mt-3 text-sm text-emerald-700">{cancelMessage}</p>}
+        {cancelError&&<p role="alert" className="mt-3 text-sm text-red-600">{cancelError}</p>}
+      </Card>}
     </div>
   );
 }

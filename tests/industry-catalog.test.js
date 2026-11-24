@@ -16,6 +16,7 @@ test("módulos recomendados combinam segmentos sem duplicação", () => {
   const selected = modulesForIndustries(["distributor", "restaurant"]);
   assert.equal(new Set(selected).size, selected.length);
   assert.ok(selected.includes("sales") && selected.includes("menus"));
+  assert.equal(selected.includes("quality"), false, "qualidade não deve ser ativada automaticamente");
 });
 
 test("módulos especializados permanecem indisponíveis", () => {
@@ -49,6 +50,12 @@ test("construtora recebe módulos comerciais, estoque e gestão de imóveis", ()
   const selected = modulesForIndustries(["construction_company"]);
   for (const id of ["products", "sales", "stock", "suppliers", "property_management"])
     assert.ok(selected.includes(id), `Esperava módulo ${id}`);
+});
+
+test("qualidade pode ser ativada ou desativada individualmente por empresa", () => {
+  assert.equal(normalizeModulesForIndustries(["products", "sales"], ["distributor"]).includes("quality"), false);
+  assert.equal(normalizeModulesForIndustries(["products", "sales", "quality"], ["distributor"]).includes("quality"), true);
+  assert.equal(normalizeModulesForIndustries(undefined, ["real_estate"]).includes("quality"), false);
 });
 
 test("módulos antigos incompatíveis são removidos na leitura e configuração", () => {

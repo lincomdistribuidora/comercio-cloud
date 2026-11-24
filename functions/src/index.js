@@ -4,6 +4,7 @@ import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayo
 export { commercialPlans } from "./planCatalog.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { subscriptionBillingStatus } from "./domain/subscriptionBillingStatus.js";
+import { billingLifecycleStatus } from "./domain/billingLifecycle.js";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -47,7 +48,7 @@ setGlobalOptions({
 const db = getFirestore();
 const partnerDataEncryptionKey = defineSecret("PARTNER_DATA_ENCRYPTION_KEY");
 const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company"]);
-const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management"]);
+const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management", "quality"]);
 const INDUSTRY_MODULES = {
   distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
   restaurant: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
@@ -68,6 +69,7 @@ function compatibleModulesForSectors(sectors) {
   return [...new Set([
     ...modulesForSectors(sectors),
     ...sectors.flatMap((sector) => OPTIONAL_INDUSTRY_MODULES[sector] || []),
+    "quality",
   ])];
 }
 function compatibleModules(value, sectors, fallback) {
@@ -162,7 +164,7 @@ function quantity(payload, product) {
 /** Lista empresas somente pelo índice do usuário; cadastro de funcionário atualiza esse índice. */
 export const memberships = onCall(async (req) => {
   const uid = uidOf(req);
-  const refs = await db.collection(`users/${uid}/tenants`).limit(100).get();
+  const refs = await db.collection(`users/${uid}/tenants`).limit(10000).get();
   const rows = await Promise.all(
     refs.docs.map(async (ref) => {
       const [tenant, member] = await Promise.all([
@@ -187,7 +189,7 @@ export const memberships = onCall(async (req) => {
 /** Lista somente empresas cujo ownerUid é o usuário autenticado, inclusive arquivadas. */
 export const ownedEstablishments = onCall(async (req) => {
   const uid = uidOf(req);
-  const refs = await db.collection(`users/${uid}/tenants`).limit(100).get();
+  const refs = await db.collection(`users/${uid}/tenants`).limit(10000).get();
   const rows = await Promise.all(refs.docs.map(async (ref) => {
     const snapshot = await db.doc(`tenants/${ref.id}`).get();
     if (!snapshot.exists || snapshot.get("ownerUid") !== uid) return null;
@@ -238,6 +240,7 @@ export const partnerReport = onCall(async req => {
   const uid = uidOf(req);
   const partner = await db.collection("partners").doc(uid).get();
   if (!partner.exists) fail("Cadastre-se como parceiro primeiro.", "failed-precondition");
+  if (["inactive_unpaid", "canceled_by_customer"].includes(partner.get("status"))) fail(partner.get("status") === "canceled_by_customer" ? "Este cadastro de parceiro foi cancelado pelo titular." : "Este cadastro de parceiro foi desativado por falta de pagamento.", "permission-denied");
   const rows = await db.collection("partnerReferrals").where("partnerUid", "==", uid).limit(501).get();
   if (rows.size > 500) fail("Relatório excedeu o limite. Solicite um relatório completo ao suporte.", "resource-exhausted");
   return {createdAt:partner.get("createdAt")?.toDate().toISOString() || null,
@@ -319,6 +322,7 @@ export const referralPreview = onCall(async req => {
   if (typeof code !== "string" || !/^[a-zA-Z0-9]{20}$/.test(code)) fail("Código de indicação incompleto.");
   const invite = await db.collection("partnerInvites").doc(code).get();
   if (!invite.exists) fail("Convite não encontrado. Peça o link completo ao parceiro.", "not-found");
+  if (["inactive_unpaid", "canceled_by_customer"].includes(invite.get("status"))) fail("Este link de parceiro está desativado e não pode gerar novas indicações.", "failed-precondition");
   return {name: invite.get("contact")?.name || "",
     own: !!req.auth && invite.get("uid") === req.auth.uid};
 });
@@ -351,11 +355,12 @@ async function handleCommand(req, meter) {
       const profile = db.doc(`users/${uid}`),
         snapshot = await meteredGet(tx, profile);
       const count = snapshot.data()?.ownedCount || 0;
-      if (count >= 5)
-        fail(
-          "Limite inicial de cinco estabelecimentos por conta.",
-          "resource-exhausted",
-        );
+      const limitsSnapshot = await meteredGet(tx, db.doc("platformSettings/accountLimits"));
+      const maxEstablishments = Number.isSafeInteger(limitsSnapshot.get("maxEstablishments"))
+        ? Math.min(10000, Math.max(1, limitsSnapshot.get("maxEstablishments")))
+        : 1000;
+      if (count >= maxEstablishments)
+        fail("O limite de estabelecimentos configurado para esta conta foi atingido. Fale com a administração para ampliar sua capacidade.", "resource-exhausted");
       if (p.referral && count === 0) {
         if (!/^[a-zA-Z0-9]{20}$/.test(p.referral)) fail("Indicação inválida.");
         const invite = await meteredGet(tx, db.collection("partnerInvites").doc(p.referral));
@@ -423,7 +428,7 @@ async function handleCommand(req, meter) {
     await db.runTransaction(async (tx) => {
       const [profileSnap, refs] = await Promise.all([
         tx.get(profile),
-        tx.get(db.collection(`users/${uid}/tenants`).limit(100)),
+        tx.get(db.collection(`users/${uid}/tenants`).limit(10000)),
       ]);
       const ownedSnaps = await Promise.all(
         refs.docs.map((ref) => tx.get(db.doc(`tenants/${ref.id}`))),
@@ -488,7 +493,7 @@ async function handleCommand(req, meter) {
     await db.runTransaction(async (tx) => {
       const [targetSnap, refs] = await Promise.all([
         tx.get(targetRef),
-        tx.get(db.collection(`users/${uid}/tenants`).limit(100)),
+        tx.get(db.collection(`users/${uid}/tenants`).limit(10000)),
       ]);
       const ownedSnaps = await Promise.all(
         refs.docs.map((ref) => tx.get(db.doc(`tenants/${ref.id}`))),
@@ -582,6 +587,11 @@ async function handleCommand(req, meter) {
       member = ms.data();
     if (!settings || settings.archived || !member || member.active !== true)
       fail("Sem acesso ao estabelecimento.", "permission-denied");
+    const billingState = settings.billing || settings.subscription || {};
+    const lifecycleState = billingLifecycleStatus(billingState, Date.now());
+    const accessEnd = billingState.accessUntil?.toDate ? billingState.accessUntil.toDate() : billingState.accessUntil ? new Date(billingState.accessUntil) : null;
+    if (lifecycleState.status === "canceled" || (lifecycleState.status === "canceled_by_customer" && (!accessEnd || Date.now() > accessEnd.getTime())))
+      fail("A assinatura está sem acesso. Consulte a situação financeira ou fale com a administração.", "permission-denied");
     if (settings.legacyMigration?.status === "running")
       fail("Migração em andamento. Retome o mesmo JSON em Backup e restauração antes de alterar dados.", "failed-precondition");
     meter.authorized = true;
@@ -1206,7 +1216,7 @@ export const platformUsage = onCall(async (req) => {
     const data = t.data();
     const billing = data.billing || data.subscription || {};
     const dueAtValue = billing.dueAt || data.billingDueAt || data.subscriptionDueAt || null;
-    const status = subscriptionBillingStatus({ plan: data.plan || "free", billingStatus: billing.status, dueAt: dueAtValue });
+    const status = subscriptionBillingStatus({ plan: data.plan || "free", billingStatus: billing.status, dueAt: dueAtValue, billing });
     const owner = data.ownerUid
       ? await getAuth().getUser(data.ownerUid).catch(() => null)
       : null;
@@ -1244,3 +1254,8 @@ export const usagePricingConfig = onCall((req) => readUsagePricingConfig(db, req
 
 export { supportTickets } from "./support.js";
 export { industrySuggestions } from "./industrySuggestions.js";
+export { paymentAdministration } from "./paymentAdministration.js";
+export { billingAdministration, billingCycle, partnerTestTrialCycle } from "./billingAdministration.js";
+export { qualityManagement } from "./qualityManagement.js";
+
+export { createSponsorPix, createSponsorPixTest, getSponsorPaymentStatus, getSponsorPayments, sponsorPaymentWebhook, getSponsorPaymentConfig, setSponsorPaymentEnvironment, expireMonthlySponsorships } from "./sponsorPayments.js";

@@ -1,6 +1,6 @@
 import { Autocomplete } from "../components/Autocomplete";
 import { IndustrySetupFields } from "../components/IndustrySetupFields";
-import { websiteSuggestions } from "../domain/industryCatalog";
+import { websiteSuggestions, normalizeIndustries, normalizeModulesForIndustries, modulesForIndustries } from "../domain/industryCatalog";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
@@ -79,8 +79,11 @@ export function Businesses({ run, busy, tenantId }) {
     setError("");
     setEditTarget(row);
     setEditName(row.name || "");
-    setEditIndustries(row.sectors?.length ? row.sectors : ["distributor"]);
-    setEditModules(row.enabledModules?.length ? row.enabledModules : ["products", "sales", "stock", "customers", "finance", "website"]);
+    const safeIndustries = normalizeIndustries(row.sectors?.length ? row.sectors : ["distributor"]);
+    const selectedIndustries = safeIndustries.length ? safeIndustries : ["distributor"];
+    const safeModules = normalizeModulesForIndustries(row.enabledModules, selectedIndustries);
+    setEditIndustries(selectedIndustries);
+    setEditModules(safeModules.length ? safeModules : modulesForIndustries(selectedIndustries));
     setEditCurrency(row.currency || "BRL");
     setEditLocation(row.location || "");
     setEditSalePolicy(row.salePolicy || "automatic");

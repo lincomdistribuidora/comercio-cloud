@@ -3,6 +3,7 @@ import { HttpsError } from "firebase-functions/v2/https";
 import { AggregateField } from "firebase-admin/firestore";
 import { id } from "./instagram/service.js";
 import { publicStoreProjection } from "./domain/storefront.js";
+import { billingLifecycleStatus } from "./domain/billingLifecycle.js";
 
 export const routeKey = (path) =>
   createHash("sha256").update(path).digest("hex");
@@ -41,6 +42,11 @@ export async function workspaceSnapshot(db, req, meter) {
     member = ms.data();
   if (!settings || settings.archived || member?.active !== true)
     throw new HttpsError("permission-denied", "Sem acesso à empresa.");
+  const billing = settings.billing || settings.subscription || {};
+  const lifecycle = billingLifecycleStatus(billing, Date.now());
+  const accessUntil = billing.accessUntil?.toDate ? billing.accessUntil.toDate() : billing.accessUntil ? new Date(billing.accessUntil) : null;
+  if (lifecycle.status === "canceled" || (lifecycle.status === "canceled_by_customer" && (!accessUntil || Date.now() > accessUntil.getTime())))
+    throw new HttpsError("permission-denied", lifecycle.status === "canceled_by_customer" ? "Esta assinatura foi cancelada pelo cliente. O acesso ao período contratado foi encerrado." : "A assinatura está cancelada por falta de pagamento. Regularize a situação com a administração.");
   meter.authorized = true;
   meter.tenantId = tid;
   meter.uid = uid;
@@ -59,8 +65,8 @@ export async function workspaceSnapshot(db, req, meter) {
     ? settings.sectors
     : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : settings.sector ? "independent_seller" : "distributor"];
   const defaults = [...new Set(sectors.flatMap((sector) => industryModules[sector] || []))];
-  const compatible = new Set([...defaults, ...sectors.flatMap((sector) => optionalIndustryModules[sector] || [])]);
-  const modules = (Array.isArray(settings.enabledModules) ? settings.enabledModules : defaults)
+  const compatible = new Set([...defaults, ...sectors.flatMap((sector) => optionalIndustryModules[sector] || []), "quality"]);
+  const modules = [...new Set([...(Array.isArray(settings.enabledModules) ? settings.enabledModules : defaults), "quality"])]
     .filter((module) => compatible.has(module));
   // Empresas comerciais antigas já possuíam vales vinculados à equipe.
   if (compatible.has("employee_vouchers") && modules.includes("team") && !modules.includes("employee_vouchers"))
@@ -214,6 +220,10 @@ export async function readPublicStore(db, path, instagram, meter) {
     publicPath(tid, settings) !== path
   )
     return null;
+  const billing = settings.billing || settings.subscription || {};
+  const lifecycle = billingLifecycleStatus(billing, Date.now());
+  const accessUntil = billing.accessUntil?.toDate ? billing.accessUntil.toDate() : billing.accessUntil ? new Date(billing.accessUntil) : null;
+  if (lifecycle.status === "canceled" || (lifecycle.status === "canceled_by_customer" && (!accessUntil || Date.now() > accessUntil.getTime()))) return null;
   meter.tenantId = tid;
   meter.uid = null;
   meter.authorized = true;

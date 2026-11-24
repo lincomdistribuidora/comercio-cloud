@@ -30,7 +30,7 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
         <div className="grid gap-2 sm:grid-cols-2">
           {availableModules.map((item) => <label key={item.id} className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${item.active ? "border-slate-200 dark:border-slate-700" : "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-900/50"}`}>
             <input className="mt-0.5 w-auto" type="checkbox" checked={item.active && modules.includes(item.id)} disabled={!item.active} onChange={(e) => toggleModule(item.id, e.target.checked)} />
-            <span className="flex-1">{item.label}{!item.active && <span className="mt-1 block text-xs">Em desenvolvimento — ainda não disponível</span>}</span>
+            <span className="flex-1">{item.label}{item.id === "quality" && <span className="mt-1 block text-xs">Opcional · ative somente se sua empresa precisar</span>}{!item.active && <span className="mt-1 block text-xs">Em desenvolvimento — ainda não disponível</span>}</span>
           </label>)}
         </div>
       </section>

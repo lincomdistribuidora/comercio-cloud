@@ -6,11 +6,15 @@ import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
 import { Card, Button, Field, Table, Cell } from "../components/ui";
 import { isFirebase } from "../infrastructure/firebase";
+import { PaymentAdministration } from "../components/PaymentAdministration";
+import { PlatformBillingAdministration } from "../components/PlatformBillingAdministration";
+import { UsageAssessmentAdministration } from "../components/UsageAssessmentAdministration";
 
 const statusLabels = {
-  active: "Ativo · até 30 dias de atraso",
-  pending: "Pendente · de 31 a 60 dias",
-  canceled: "Cancelado · acima de 60 dias",
+  active: "Ativo · mensalidade em dia",
+  pending: "Inadimplente · em período de regularização",
+  canceled: "Desativado · falta de pagamento",
+  canceled_by_customer: "Cancelado pelo cliente",
   free: "Plano gratuito",
   unconfigured: "Cobrança não configurada",
 };
@@ -18,6 +22,7 @@ const statusStyles = {
   active: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
   pending: "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
   canceled: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
+  canceled_by_customer: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
   free: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
   unconfigured: "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
 };
@@ -66,7 +71,7 @@ export function Platform({ user, run, busy }) {
     acc.total++;
     acc[status] = (acc[status] || 0) + 1;
     return acc;
-  }, { total: 0, active: 0, pending: 0, canceled: 0, free: 0, unconfigured: 0 }), [rows]);
+  }, { total: 0, active: 0, pending: 0, canceled: 0, canceled_by_customer: 0, free: 0, unconfigured: 0 }), [rows]);
 
   const filtered = useMemo(() => rows.filter(row => {
     const status = row.billingStatus || (row.plan === "free" ? "free" : "unconfigured");
@@ -100,7 +105,7 @@ export function Platform({ user, run, busy }) {
         <div className="mb-5 flex flex-wrap gap-3">
           <input aria-label="Buscar estabelecimento ou responsável" className="min-w-[220px] flex-1 rounded-xl border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700" placeholder="Buscar por empresa, e-mail ou ID…" value={query} onChange={e => setQuery(e.target.value)} />
           <select aria-label="Filtrar situação" className="rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm dark:border-slate-700" value={filter} onChange={e => setFilter(e.target.value)}>
-            <option value="all">Todas as situações</option><option value="active">Ativos</option><option value="pending">Pendentes</option><option value="canceled">Cancelados</option><option value="free">Gratuitos</option><option value="unconfigured">Sem cobrança configurada</option>
+            <option value="all">Todas as situações</option><option value="active">Ativos</option><option value="pending">Pendentes</option><option value="canceled">Desativados por inadimplência</option><option value="canceled_by_customer">Cancelados pelo cliente</option><option value="free">Gratuitos</option><option value="unconfigured">Sem cobrança configurada</option>
           </select>
         </div>
         {loading && <p role="status" className="mb-3 text-sm text-slate-500">Carregando estabelecimentos…</p>}
@@ -143,6 +148,10 @@ export function Platform({ user, run, busy }) {
           </article>)}
         </div>
       </Card>
+
+      <PlatformBillingAdministration />
+      <UsageAssessmentAdministration />
+      <PaymentAdministration />
 
       <Card title={t("subscriptions.title")}>
         <p className="mb-5 text-sm">{t("subscriptions.localNotice")}</p>
