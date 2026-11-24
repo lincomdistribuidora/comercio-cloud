@@ -257,18 +257,24 @@ async function handleCreateSponsorPix(req, forcedEnvironment = null) {
     const status = normalizeOrderPaymentStatus(order);
     const expiresAt = orderPayment.date_of_expiration || orderPayment.expiration_time || order.expiration_time || null;
 
-    await paymentRef.set({
-      providerOrderId: String(order.id),
-      providerPaymentId: String(orderPayment.id),
-      providerOrderStatus: order.status || null,
-      status,
-      providerStatusDetail: orderPayment.status_detail || order.status_detail || null,
-      qrCode: paymentMethod.qr_code,
-      qrCodeBase64: paymentMethod.qr_code_base64,
-      ticketUrl: paymentMethod.ticket_url || null,
-      expiresAt,
-      updatedAt: FieldValue.serverTimestamp(),
-    }, { merge: true });
+    await db.runTransaction(async tx => {
+      const current = await tx.get(paymentRef);
+      const currentStatus = current.get("status");
+      const alreadyApproved = currentStatus === "approved" || currentStatus === "expired";
+      tx.set(paymentRef, {
+        providerOrderId: String(order.id),
+        providerPaymentId: String(orderPayment.id),
+        providerOrderStatus: order.status || null,
+        // Um webhook pode confirmar antes desta resposta terminar; nunca regrida aprovação.
+        status: alreadyApproved ? currentStatus : status,
+        providerStatusDetail: orderPayment.status_detail || order.status_detail || null,
+        qrCode: paymentMethod.qr_code,
+        qrCodeBase64: paymentMethod.qr_code_base64,
+        ticketUrl: paymentMethod.ticket_url || null,
+        ...(!alreadyApproved && expiresAt ? { expiresAt } : {}),
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+    });
 
     return {
       paymentId: paymentRef.id,
