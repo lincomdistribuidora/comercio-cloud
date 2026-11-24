@@ -421,6 +421,7 @@ async function handleCommand(req, meter) {
     return tenant.id;
   }
   if (action === "createEstablishment") {
+    if (p.parentTenantId && p.promoteOnOrbita === true) fail("A divulgação no carrossel deve ser ativada na empresa matriz.");
     const name = text(p.name);
     const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, ["distributor"]);
     if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
@@ -481,6 +482,8 @@ async function handleCommand(req, meter) {
         allowNegativeStock: false,
         location: "",
         website: "",
+        sponsorPromotionEnabled: p.parentTenantId ? false : p.promoteOnOrbita === true,
+        ...(p.promoteOnOrbita === true && !p.parentTenantId ? { sponsorPromotionUntil: Timestamp.fromMillis(sponsorPromotion.until) } : {}),
         createdAt: FieldValue.serverTimestamp(),
       });
       tx.create(tenantRef.collection("members").doc(uid), {
