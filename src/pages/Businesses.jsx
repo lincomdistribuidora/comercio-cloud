@@ -39,7 +39,7 @@ export function Businesses({ run, busy, tenantId }) {
 
   useEffect(() => {
     let active = true;
-    repository
+    const load = () => repository
       .ownedEstablishments()
       .then((owned) => {
         if (active) setRows(owned);
@@ -47,8 +47,20 @@ export function Businesses({ run, busy, tenantId }) {
       .catch((e) => {
         if (active) setError(e.message);
       });
+    load();
+    // A elegibilidade é calculada no servidor a partir dos pagamentos confirmados.
+    // Atualiza ao voltar da tela de patrocínio/outra aba, sem exigir novo login.
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    window.addEventListener("focus", refreshWhenVisible);
+    window.addEventListener("pageshow", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
       active = false;
+      window.removeEventListener("focus", refreshWhenVisible);
+      window.removeEventListener("pageshow", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [tenantId]);
 
@@ -276,7 +288,13 @@ export function Businesses({ run, busy, tenantId }) {
       )}
 
       <div className="flex justify-end">
-        <Button type="button" onClick={() => setShowCreate((open) => !open)}>
+        <Button type="button" onClick={async () => {
+          if (!showCreate) {
+            try { await refreshRows(); }
+            catch (e) { setError(e.message || "Não foi possível atualizar a elegibilidade do patrocínio."); return; }
+          }
+          setShowCreate((open) => !open);
+        }}>
           {showCreate ? "Fechar cadastro" : "Cadastrar empresa ou filial"}
         </Button>
       </div>
