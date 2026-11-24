@@ -158,7 +158,7 @@ export const sponsorPaymentWebhook = onRequest({
     const ref = getFirestore().collection("sponsorPayments").doc(paymentId);
     await getFirestore().runTransaction(async tx => {
       const snap = await tx.get(ref);
-      if (!snap.exists || String(snap.get("providerPaymentId")) !== String(payment.id)) return;
+      const storedProviderId = snap.get("providerPaymentId");\n      if (!snap.exists || (storedProviderId && String(storedProviderId) !== String(payment.id))) return;
       if (Math.round(Number(payment.transaction_amount) * 100) !== snap.get("amountCents") || payment.currency_id !== "BRL")
         throw new Error("Payment amount/currency mismatch");
       const nextStatus = payment.status || "pending";
