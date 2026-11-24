@@ -545,7 +545,7 @@ export const sponsorPaymentWebhook = onRequest({
 
 
 /** Marca inadimplência após 30 dias e encerra o patrocínio ao fim dos 3 dias de tolerância. */
-export const expireMonthlySponsorships = onSchedule({ region: REGION, schedule: "0 3 * * *", timeZone: "America/Sao_Paulo" }, async () => {
+export const expireMonthlySponsorships = onSchedule({ region: REGION, schedule: "0 * * * *", timeZone: "America/Sao_Paulo" }, async () => {
   const db = getFirestore();
   const now = Timestamp.now();
   let delinquentCount = 0;
@@ -559,17 +559,17 @@ export const expireMonthlySponsorships = onSchedule({ region: REGION, schedule: 
       const graceEnd = doc.get("gracePeriodEndsAt");
       // Registros antigos já guardavam 33 dias em expiresAt; preserva a data anterior.
       if (graceEnd && graceEnd.toMillis() > now.toMillis()) {
-        if (doc.get("billingStatus") !== "past_due") {
-          batch.update(doc.ref, {
-            billingStatus: "past_due",
-            // Avança o próximo vencimento para o fim da tolerância e evita
-            // reprocessar o mesmo lote durante os três dias adicionais.
-            expiresAt: graceEnd,
-            delinquencyStartedAt: FieldValue.serverTimestamp(),
-            updatedAt: FieldValue.serverTimestamp(),
-          });
-          delinquentCount++;
-        }
+        batch.update(doc.ref, {
+          billingStatus: "past_due",
+          // Avança o próximo vencimento para o fim da tolerância e evita
+          // reprocessar o mesmo lote durante os três dias adicionais.
+          expiresAt: graceEnd,
+          ...(doc.get("billingStatus") !== "past_due"
+            ? { delinquencyStartedAt: FieldValue.serverTimestamp() }
+            : {}),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        if (doc.get("billingStatus") !== "past_due") delinquentCount++;
       } else {
         batch.update(doc.ref, {
           status: "expired",
