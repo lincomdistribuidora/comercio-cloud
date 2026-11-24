@@ -100,10 +100,10 @@ async function fetchMercadoPago(url, token, options = {}) {
       cause: causes.slice(0, 5).map(item => ({
         code: item?.code ?? null,
         description: item?.description ?? item?.message ?? null,
-        data: Array.isArray(item?.data) ? item.data.slice(0, 5) : undefined,
+        data: Array.isArray(item?.data) ? item.data.slice(0, 5) : null,
       })),
       status: payload.status ?? null,
-      rawResponse: typeof payload.rawResponse === "string" ? payload.rawResponse.slice(0, 1000) : undefined,
+      rawResponse: typeof payload.rawResponse === "string" ? payload.rawResponse.slice(0, 1000) : null,
     };
     const error = new Error(
       safeDetails.message || safeDetails.error ||
