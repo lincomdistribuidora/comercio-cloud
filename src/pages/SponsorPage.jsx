@@ -6,6 +6,8 @@ import { firebase } from "../infrastructure/firebase";
 
 const money = cents => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dateTime = value => value ? new Date(value).toLocaleString("pt-BR") : "—";
+const formatAmountField = digits => (Number(digits || 0) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const amountDigits = value => String(value || "").replace(/\\D/g, "").slice(0, 11);
 const createPix = httpsCallable(firebase.functions, "createSponsorPix");
 const readStatus = httpsCallable(firebase.functions, "getSponsorPaymentStatus");
 const readHistory = httpsCallable(firebase.functions, "getSponsorPayments");
@@ -29,7 +31,7 @@ export function SponsorPage() {
   const [payment, setPayment] = useState(null);
   const [history, setHistory] = useState([]);
   const [view, setView] = useState(() => window.location.hash.includes("/confirmado") ? "history" : "form");
-  const [amount, setAmount] = useState("10.00");
+  const [amount, setAmount] = useState("1000");
   const [sponsorshipType, setSponsorshipType] = useState("monthly");
   const [sponsorDescription, setSponsorDescription] = useState("");
   const [setupGuide, setSetupGuide] = useState(false);
@@ -219,10 +221,22 @@ export function SponsorPage() {
 
             <form onSubmit={generatePix} className="mx-auto max-w-3xl space-y-6 rounded-2xl border border-cyan-300/25 bg-[#102033] p-6 sm:p-8">
               <div><h2 className="text-2xl font-semibold">Sua contribuição</h2><p className="mt-1 text-sm text-slate-400">Informe o valor que deseja patrocinar. O pagamento é feito via Pix.</p></div>
-              <label className="block text-sm font-semibold">Valor em reais
-                <div className="mt-2 flex items-center rounded-xl border border-white/15 bg-[#081321] px-4"><span className="text-slate-400">R$</span><input aria-label="Valor do patrocínio em reais" type="number" inputMode="decimal" min="1" max="1000000" step="0.01" required value={amount} onChange={event => setAmount(event.target.value)} className="min-h-14 w-full bg-transparent px-3 text-2xl font-bold text-white outline-none"/></div>
-                <span className="mt-1 block text-xs font-normal text-slate-400">Mínimo R$ 1,00 · máximo R$ 1.000.000,00</span>
-              </label>
+              <div className="space-y-3">
+                <label htmlFor="sponsor-amount" className="block text-sm font-semibold text-slate-200">Valor da contribuição</label>
+                <div className="group flex min-h-[76px] items-center gap-3 rounded-2xl border border-white/15 bg-[#0b1928] px-4 transition focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-400/20 sm:px-5">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-400/10 text-sm font-bold text-emerald-300">R$</span>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-[11px] font-medium uppercase tracking-wider text-slate-400">Valor em reais</span>
+                    <input id="sponsor-amount" aria-label="Valor do patrocínio em reais" type="text" inputMode="numeric" autoComplete="off" required value={formatAmountField(amount)} onChange={event => setAmount(amountDigits(event.target.value))} className="mt-0.5 min-h-9 w-full border-0 bg-transparent p-0 text-2xl font-bold tracking-tight text-white outline-none ring-0 placeholder:text-slate-500 focus:border-0 focus:outline-none focus:ring-0" />
+                  </div>
+                  <span className="hidden text-xs font-medium text-slate-500 sm:block">BRL</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="mr-1 text-xs text-slate-400">Sugestões:</span>
+                  {[1000, 2500, 5000, 10000].map(value => <button key={value} type="button" onClick={() => setAmount(String(value))} aria-pressed={Number(amount) === value} className={"rounded-full border px-3 py-1.5 text-xs font-semibold transition " + (Number(amount) === value ? "border-emerald-300/60 bg-emerald-300/15 text-emerald-200" : "border-white/15 bg-white/[.03] text-slate-300 hover:border-emerald-300/40 hover:text-emerald-200")}>{money(value)}</button>)}
+                </div>
+                <p className="text-xs text-slate-400">Mínimo R$ 1,00 · máximo R$ 1.000.000,00</p>
+              </div>
               <fieldset><legend className="text-sm font-semibold">Como deseja contribuir?</legend><div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <label className={"cursor-pointer rounded-xl border p-4 " + (isMonthly ? "border-cyan-300/60 bg-cyan-300/10" : "border-white/15")}><input type="radio" name="sponsorshipType" value="monthly" checked={isMonthly} onChange={() => setSponsorshipType("monthly")} className="mr-2 accent-cyan-300"/> <b>Mensal</b><p className="mt-1 pl-6 text-xs text-slate-400">Patrocínio válido por 33 dias após a confirmação. A renovação é feita manualmente com um novo Pix.</p></label>
                 <label className={"cursor-pointer rounded-xl border p-4 " + (!isMonthly ? "border-cyan-300/60 bg-cyan-300/10" : "border-white/15")}><input type="radio" name="sponsorshipType" value="one_time" checked={!isMonthly} onChange={() => setSponsorshipType("one_time")} className="mr-2 accent-cyan-300"/> <b>Pagamento único</b><p className="mt-1 pl-6 text-xs text-slate-400">Contribuição pontual, sem encerramento automático por prazo.</p></label>
