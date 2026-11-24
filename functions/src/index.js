@@ -1257,3 +1257,5 @@ export { industrySuggestions } from "./industrySuggestions.js";
 export { paymentAdministration } from "./paymentAdministration.js";
 export { billingAdministration, billingCycle, partnerTestTrialCycle } from "./billingAdministration.js";
 export { qualityManagement } from "./qualityManagement.js";
+
+export { createSponsorPix, getSponsorPaymentStatus, sponsorPaymentWebhook } from "./sponsorPayments.js";
