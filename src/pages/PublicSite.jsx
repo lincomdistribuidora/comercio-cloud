@@ -169,7 +169,7 @@ export function PublicSite() {
             </div>
           </section>
 
-          {route === "home" && <PublicSponsorCarousel />}
+          <PublicSponsorCarousel />
 
           <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8"><div className="rounded-3xl border border-white/10 bg-gradient-to-br from-[#12283b] to-[#101a2a] p-8 text-center sm:p-12"><Smartphone className="mx-auto text-cyan-200" size={30}/><h2 className="mt-4 text-3xl font-bold">Dê o próximo passo na gestão do seu comércio.</h2><p className="mx-auto mt-3 max-w-xl text-slate-400">Crie sua conta e conheça a Órbita na prática.</p><a href="#/register" className="mt-7 inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-6 py-3.5 font-bold text-slate-950 hover:bg-cyan-200">Começar agora <ArrowRight size={18}/></a></div></section>
         </main>
