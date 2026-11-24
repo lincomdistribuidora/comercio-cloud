@@ -393,8 +393,8 @@ Executar na branch `feat/mercadopago-sponsor-pix-v0.15.0`, mantendo o adaptador 
 1. Criar/acessar a conta Mercado Pago da operação Órbita usando os dados empresariais do CNPJ/MEI.
 2. Concluir validação de identidade/empresa, dados bancários e habilitação para receber pagamentos.
 3. Acessar o painel de desenvolvedores do Mercado Pago e criar uma aplicação para Órbita.
-4. Habilitar a API de pagamentos e obter o **Access Token de produção**.
-5. Configurar Webhooks para eventos de pagamentos e obter a chave/segredo de assinatura.
+4. Para a primeira validação, usar as **credenciais de teste** (Access Token com prefixo `TEST-`). A implementação atual usa a API legada de pagamentos `/v1/payments`.
+5. Configurar a URL de teste do Webhook e selecionar **Pagamentos (legacy)**; obter a chave/segredo de assinatura correspondente ao ambiente de teste. Não selecionar `Order (Mercado Pago)` nesta versão.
 6. Não usar credenciais de teste se a intenção for que o R$ 1,00 seja realmente recebido.
 
 ### 16.2 Guardar credenciais no Firebase Secret Manager
@@ -405,7 +405,7 @@ firebase functions:secrets:set MP_ACCESS_TOKEN --project comercio-cloud
 firebase functions:secrets:set MP_WEBHOOK_SECRET --project comercio-cloud
 ```
 
-Nunca compartilhar esses valores no chat ou em arquivos versionados.
+Nunca compartilhar esses valores no chat ou em arquivos versionados. A função aceita `TEST-` para homologação e `APP_USR-` para produção; Public Key não serve como Access Token.
 
 ### 16.3 Implantar apenas as funções de patrocínio
 Após os testes e a confirmação do projeto selecionado:
@@ -422,8 +422,9 @@ Cadastrar a URL no painel de Webhooks do Mercado Pago e selecionar eventos de pa
 
 ### 16.4 Verificações antes de pagar
 - Confirmar que as três funções aparecem como implantadas e sem erro.
-- Confirmar que o Access Token é de produção e pertence à conta Órbita correta.
-- Confirmar que a notificação de webhook está ativa.
+- Na primeira rodada, confirmar que o Access Token é de teste (`TEST-`) e pertence à aplicação Mercado Pago correta.
+- Confirmar que a URL de teste do webhook e o evento `Pagamentos (legacy)` estão ativos.
+- Antes de cobrar dinheiro real, trocar para `APP_USR-` e configurar/validar separadamente a URL e o segredo de webhook de produção.
 - Confirmar que a conta pagadora é diferente ou está apta a realizar o pagamento.
 - Gerar o QR Code de R$ 1,00 pela página.
 - Pagar pelo aplicativo do banco escolhido.
@@ -471,8 +472,8 @@ O teste não será considerado concluído até que todos os itens abaixo sejam v
 ## 19. Histórico de alterações desta entrega
 
 - Branch criada a partir de `feat/sponsor-page-v0.14.1`, que já continha a rota pública `/#/patrocinador`.
-- `src/pages/SponsorPage.jsx`: substituídos links WhatsApp por geração de Pix Mercado Pago, exibição de QR Code, copia-e-cola e consulta de status; incluído guia de configuração.
-- `functions/src/sponsorPayments.js`: criado backend de cobrança Pix, consulta de status e webhook assinado.
+- `src/pages/SponsorPage.jsx`: substituídos links WhatsApp por geração de Pix Mercado Pago, exibição de QR Code, copia-e-cola e consulta de status; guia orienta primeiro o ambiente de teste e o evento `Pagamentos (legacy)`.
+- `functions/src/sponsorPayments.js`: backend Pix, tokens `TEST-`/`APP_USR-`, chave de idempotência UUID e validação estrita da assinatura do webhook.
 - `functions/src/index.js`: exportadas as novas funções.
 - Nenhuma transação real foi criada por esta alteração.
 - Nenhum deploy, merge ou PR foi executado nesta entrega.
