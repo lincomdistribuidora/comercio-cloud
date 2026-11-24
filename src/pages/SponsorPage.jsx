@@ -313,7 +313,7 @@ export function SponsorPage() {
             <section className="mx-auto max-w-2xl rounded-2xl border border-amber-300/30 bg-amber-300/10 p-6 text-center">
               <h2 className="text-xl font-semibold">Entre na sua conta para patrocinar</h2>
               <p className="mt-2 text-sm text-slate-300">Entre com sua conta existente ou crie uma nova. Depois do login, você poderá contribuir e acompanhar seu histórico de patrocínios.</p>
-              <a href="/#/login" className="mt-5 inline-flex rounded-xl bg-cyan-300 px-5 py-3 font-bold text-slate-950">Entrar na Órbita</a>
+              <a href="/?orbitaAfterLogin=businesses#/login" target="_blank" rel="noreferrer" className="mt-5 inline-flex rounded-xl bg-cyan-300 px-5 py-3 font-bold text-slate-950">Entrar na Órbita em outra janela</a><p className="mt-3 text-xs text-slate-400">Esta página com as instruções continuará aberta. Após entrar, a nova janela abrirá diretamente o gerenciamento de empresas.</p>
             </section>
           ) : <>
             <section aria-label="Ambiente do Mercado Pago" className={"rounded-2xl border p-5 " + (paymentConfig.environment === "production" ? "border-amber-300/40 bg-amber-300/[.08]" : "border-cyan-300/25 bg-cyan-300/[.06]")}>
