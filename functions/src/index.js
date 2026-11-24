@@ -192,6 +192,7 @@ export const memberships = onCall(async (req) => {
 /** Lista somente empresas cujo ownerUid é o usuário autenticado, inclusive arquivadas. */
 export const ownedEstablishments = onCall(async (req) => {
   const uid = uidOf(req);
+  const sponsorPromotion = await findActiveSponsorPromotion(db, uid);
   const refs = await db.collection(`users/${uid}/tenants`).limit(10000).get();
   const rows = await Promise.all(refs.docs.map(async (ref) => {
     const snapshot = await db.doc(`tenants/${ref.id}`).get();
@@ -1303,11 +1304,16 @@ export const getPublicSponsorCarousel = onCall({ region: "southamerica-east1" },
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR") || a.id.localeCompare(b.id));
   const selected = active.slice(requestedCursor, requestedCursor + pageSize);
   const items = await Promise.all(selected.map(async (item) => {
-    const file = getStorage().bucket().file(`tenants/${item.id}/public/logo/${item.logoId}`);
-    const [exists] = await file.exists();
-    if (!exists) return null;
-    const [logoUrl] = await file.getSignedUrl({ action: "read", expires: Date.now() + 60 * 60 * 1000 });
-    return { ...item, logoUrl };
+    try {
+      const file = getStorage().bucket().file(`tenants/${item.id}/public/logo/${item.logoId}`);
+      const [exists] = await file.exists();
+      if (!exists) return null;
+      const [logoUrl] = await file.getSignedUrl({ action: "read", expires: Date.now() + 60 * 60 * 1000 });
+      return { ...item, logoUrl };
+    } catch (error) {
+      console.warn("Could not sign sponsored company logo", { tenantId: item.id, message: error?.message });
+      return null;
+    }
   }));
   const visible = items.filter(Boolean);
   const next = requestedCursor + selected.length;
