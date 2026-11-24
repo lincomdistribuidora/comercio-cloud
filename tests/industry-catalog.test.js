@@ -52,7 +52,13 @@ test("construtora recebe módulos comerciais, estoque e gestão de imóveis", ()
     assert.ok(selected.includes(id), `Esperava módulo ${id}`);
 });
 
-test("qualidade pode ser ativada ou desativada individualmente por empresa", () => {\n  assert.equal(normalizeModulesForIndustries(["products", "sales"], ["distributor"]).includes("quality"), false);\n  assert.equal(normalizeModulesForIndustries(["products", "sales", "quality"], ["distributor"]).includes("quality"), true);\n  assert.equal(normalizeModulesForIndustries(undefined, ["real_estate"]).includes("quality"), false);\n});\n\ntest("módulos antigos incompatíveis são removidos na leitura e configuração", () => {
+test("qualidade pode ser ativada ou desativada individualmente por empresa", () => {
+  assert.equal(normalizeModulesForIndustries(["products", "sales"], ["distributor"]).includes("quality"), false);
+  assert.equal(normalizeModulesForIndustries(["products", "sales", "quality"], ["distributor"]).includes("quality"), true);
+  assert.equal(normalizeModulesForIndustries(undefined, ["real_estate"]).includes("quality"), false);
+});
+
+test("módulos antigos incompatíveis são removidos na leitura e configuração", () => {
   assert.deepEqual(
     normalizeModulesForIndustries(["products", "sales", "stock", "menus", "customers", "property_management"], ["real_estate"]),
     ["customers", "property_management"],
