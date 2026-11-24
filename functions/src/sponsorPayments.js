@@ -1,0 +1,174 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { defineSecret } from "firebase-functions/params";
+import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
+
+const REGION = "southamerica-east1";
+const MP_ACCESS_TOKEN = defineSecret("MP_ACCESS_TOKEN");
+const MP_WEBHOOK_SECRET = defineSecret("MP_WEBHOOK_SECRET");
+const ALLOWED_AMOUNTS = new Set([100, 10000, 100000, 200000, 300000]);
+
+function fail(code, message) { throw new HttpsError(code, message); }
+function paymentApiUrl(id = "") {
+  return `https://api.mercadopago.com/v1/payments${id ? `/${encodeURIComponent(id)}` : ""}`;
+}
+function webhookUrl() {
+  const project = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT;
+  if (!project) throw new Error("Projeto Google Cloud não identificado.");
+  return `https://${REGION}-${project}.cloudfunctions.net/sponsorPaymentWebhook`;
+}
+function verifySignature({ signature, requestId, dataId, secret }) {
+  if (!signature || !requestId || !dataId || !secret) return false;
+  const parts = Object.fromEntries(signature.split(",").map(part => {
+    const [key, ...value] = part.trim().split("=");
+    return [key, value.join("=")];
+  }));
+  if (!parts.ts || !parts.v1) return false;
+  const manifest = `id:${String(dataId).toLowerCase()};request-id:${requestId};ts:${parts.ts};`;
+  const expected = createHmac("sha256", secret).update(manifest).digest("hex");
+  const supplied = Buffer.from(parts.v1, "hex");
+  const calculated = Buffer.from(expected, "hex");
+  return supplied.length === calculated.length && timingSafeEqual(supplied, calculated);
+}
+async function fetchMercadoPago(path, token, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(payload.message || payload.error || `Mercado Pago respondeu HTTP ${response.status}.`);
+    error.status = response.status;
+    throw error;
+  }
+  return payload;
+}
+
+export const createSponsorPix = onCall({ region: REGION, secrets: [MP_ACCESS_TOKEN] }, async req => {
+  if (!req.auth) fail("unauthenticated", "Entre na sua conta Órbita antes de gerar o Pix.");
+  const email = String(req.auth.token.email || "").trim().toLowerCase();
+  if (!email || req.auth.token.email_verified !== true)
+    fail("failed-precondition", "Confirme seu e-mail na conta Órbita antes de gerar o Pix.");
+  const amountCents = req.data?.amountCents;
+  if (!Number.isSafeInteger(amountCents) || !ALLOWED_AMOUNTS.has(amountCents))
+    fail("invalid-argument", "Valor de patrocínio inválido. Escolha uma das cotas disponíveis ou o teste de R$ 1,00.");
+  let token;
+  try { token = MP_ACCESS_TOKEN.value(); }
+  catch { fail("failed-precondition", "A integração Mercado Pago ainda não foi configurada. Consulte o passo a passo nesta página."); }
+  if (!token || !token.startsWith("APP_USR-"))
+    fail("failed-precondition", "O Access Token de produção do Mercado Pago ainda não está configurado no Firebase Secret Manager.");
+
+  const db = getFirestore();
+  const paymentRef = db.collection("sponsorPayments").doc();
+  const externalReference = `orbita_sponsor:${paymentRef.id}`;
+  await paymentRef.create({
+    ownerUid: req.auth.uid,
+    payerEmail: email,
+    amountCents,
+    currency: "BRL",
+    provider: "mercado_pago",
+    status: "creating",
+    externalReference,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  try {
+    const payment = await fetchMercadoPago(paymentApiUrl(), token, {
+      method: "POST",
+      headers: { "X-Idempotency-Key": paymentRef.id },
+      body: JSON.stringify({
+        transaction_amount: amountCents / 100,
+        description: amountCents === 100 ? "Teste real de pagamento Pix Órbita" : "Patrocínio Órbita",
+        payment_method_id: "pix",
+        external_reference: externalReference,
+        notification_url: webhookUrl(),
+        payer: { email },
+      }),
+    });
+    const transaction = payment.point_of_interaction?.transaction_data || {};
+    if (!payment.id || !transaction.qr_code || !transaction.qr_code_base64)
+      throw new Error("O Mercado Pago não retornou os dados do QR Code Pix.");
+    await paymentRef.set({
+      providerPaymentId: String(payment.id),
+      status: payment.status || "pending",
+      qrCode: transaction.qr_code,
+      ticketUrl: transaction.ticket_url || null,
+      expiresAt: payment.date_of_expiration || null,
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    return {
+      paymentId: paymentRef.id,
+      providerPaymentId: String(payment.id),
+      amountCents,
+      status: payment.status || "pending",
+      qrCode: transaction.qr_code,
+      qrCodeBase64: transaction.qr_code_base64,
+      ticketUrl: transaction.ticket_url || null,
+      expiresAt: payment.date_of_expiration || null,
+    };
+  } catch (error) {
+    await paymentRef.set({
+      status: "creation_failed",
+      failureMessage: String(error.message || "Falha ao criar pagamento").slice(0, 500),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    console.error("createSponsorPix failed", { paymentId: paymentRef.id, status: error.status || null });
+    fail("unavailable", "Não foi possível gerar o Pix no Mercado Pago. Confira a configuração da conta e tente novamente.");
+  }
+});
+
+export const getSponsorPaymentStatus = onCall({ region: REGION }, async req => {
+  if (!req.auth) fail("unauthenticated", "Entre na sua conta.");
+  const id = req.data?.paymentId;
+  if (typeof id !== "string" || !/^[A-Za-z0-9]{10,40}$/.test(id)) fail("invalid-argument", "Pagamento inválido.");
+  const snap = await getFirestore().collection("sponsorPayments").doc(id).get();
+  if (!snap.exists) fail("not-found", "Pagamento não encontrado.");
+  if (snap.get("ownerUid") !== req.auth.uid) fail("permission-denied", "Este pagamento pertence a outra conta.");
+  return {
+    paymentId: snap.id,
+    status: snap.get("status") || "pending",
+    amountCents: snap.get("amountCents") || 0,
+    confirmedAt: snap.get("confirmedAt")?.toDate?.().toISOString() || null,
+  };
+});
+
+export const sponsorPaymentWebhook = onRequest({
+  region: REGION,
+  secrets: [MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET],
+}, async (req, res) => {
+  if (req.method !== "POST") return res.status(405).send("Method not allowed");
+  const dataId = req.query["data.id"] || req.body?.data?.id;
+  const requestId = req.get("x-request-id") || "";
+  const signature = req.get("x-signature") || "";
+  let webhookSecret, token;
+  try { webhookSecret = MP_WEBHOOK_SECRET.value(); token = MP_ACCESS_TOKEN.value(); }
+  catch { return res.status(503).send("Payment integration not configured"); }
+  if (!verifySignature({ signature, requestId, dataId, secret: webhookSecret }))
+    return res.status(401).send("Invalid signature");
+  try {
+    const payment = await fetchMercadoPago(paymentApiUrl(dataId), token);
+    const externalReference = String(payment.external_reference || "");
+    if (!externalReference.startsWith("orbita_sponsor:")) return res.status(200).send("Ignored");
+    const paymentId = externalReference.slice("orbita_sponsor:".length);
+    const ref = getFirestore().collection("sponsorPayments").doc(paymentId);
+    await getFirestore().runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists || String(snap.get("providerPaymentId")) !== String(payment.id)) return;
+      if (Math.round(Number(payment.transaction_amount) * 100) !== snap.get("amountCents") || payment.currency_id !== "BRL")
+        throw new Error("Payment amount/currency mismatch");
+      const nextStatus = payment.status || "pending";
+      const update = { status: nextStatus, providerStatusDetail: payment.status_detail || null, updatedAt: FieldValue.serverTimestamp() };
+      if (nextStatus === "approved" && snap.get("status") !== "approved")
+        Object.assign(update, { confirmedAt: FieldValue.serverTimestamp(), approvedAmountCents: snap.get("amountCents") });
+      tx.set(ref, update, { merge: true });
+    });
+    return res.status(200).send("OK");
+  } catch (error) {
+    console.error("sponsorPaymentWebhook failed", String(error.message || error));
+    return res.status(500).send("Webhook processing failed");
+  }
+});
