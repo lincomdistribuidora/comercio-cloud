@@ -192,7 +192,8 @@ export const memberships = onCall(async (req) => {
 /** Lista somente empresas cujo ownerUid é o usuário autenticado, inclusive arquivadas. */
 export const ownedEstablishments = onCall(async (req) => {
   const uid = uidOf(req);
-  const sponsorPromotion = await findActiveSponsorPromotion(db, uid);
+  const verifiedEmail = req.auth?.token?.email_verified === true ? req.auth.token.email : "";
+  const sponsorPromotion = await findActiveSponsorPromotion(db, uid, Date.now(), verifiedEmail);
   const refs = await db.collection(`users/${uid}/tenants`).limit(10000).get();
   const rows = await Promise.all(refs.docs.map(async (ref) => {
     const snapshot = await db.doc(`tenants/${ref.id}`).get();
