@@ -22,10 +22,17 @@ export const normalizeSponsorEnvironment = value => value === "production" ? "pr
 export function isMercadoPagoAccessToken(value) {
   return typeof value === "string" && /^(?:TEST|APP_USR)-[A-Za-z0-9-]+$/.test(value.trim());
 }
+/**
+ * O Mercado Pago pode emitir Access Tokens APP_USR- tanto para credenciais
+ * de teste quanto de produção. O ambiente é definido pelo par de secrets
+ * configurado e pelo ambiente persistido no Órbita, não pelo prefixo.
+ * Mantemos TEST- aceito para compatibilidade com credenciais antigas.
+ */
 export function tokenMatchesEnvironment(token, environment) {
-  return environment === "production"
-    ? typeof token === "string" && token.trim().startsWith("APP_USR-")
-    : typeof token === "string" && token.trim().startsWith("TEST-");
+  const normalized = typeof token === "string" ? token.trim() : "";
+  if (!isMercadoPagoAccessToken(normalized)) return false;
+  if (environment === "production") return normalized.startsWith("APP_USR-");
+  return normalized.startsWith("APP_USR-") || normalized.startsWith("TEST-");
 }
 function fail(code, message) { throw new HttpsError(code, message); }
 function paymentApiUrl(id = "") {
@@ -105,7 +112,7 @@ export const createSponsorPix = onCall({
   try { token = tokenSecret.value().trim(); }
   catch { fail("failed-precondition", `Configure o Access Token do ambiente ${environment === "production" ? "de produção" : "de testes"} no Firebase Secret Manager.`); }
   if (!isMercadoPagoAccessToken(token) || !tokenMatchesEnvironment(token, environment))
-    fail("failed-precondition", `O Access Token cadastrado não corresponde ao ambiente ${environment === "production" ? "de produção (APP_USR-)" : "de testes (TEST-)"} selecionado.`);
+    fail("failed-precondition", `O Access Token cadastrado não é válido para o ambiente ${environment === "production" ? "de produção" : "de testes"} selecionado. Confira se foi cadastrado o Access Token, e não a Public Key.`);
 
   const db = getFirestore();
   const paymentRef = db.collection("sponsorPayments").doc();
