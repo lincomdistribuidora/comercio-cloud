@@ -67,7 +67,7 @@ export function Businesses({ run, busy, tenantId }) {
       sectors: industries,
       modules,
       siteSuggestions: websiteSuggestions(businessName, industries),
-      promoteOnOrbita: kind === "company" && promoteOnOrbita,
+      promoteOnOrbita,
     });
     if (result === false) return;
     try {
@@ -228,7 +228,7 @@ export function Businesses({ run, busy, tenantId }) {
                 <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Quando ativada, o estoque poderá ficar negativo. Essa opção não emite nota fiscal.</p>
               </fieldset>
             )}
-            {!editTarget.parentTenantId && <fieldset className="sm:col-span-2 rounded-xl border border-cyan-200/40 bg-cyan-50/60 p-4 dark:border-cyan-800 dark:bg-cyan-950/20"><label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-0.5 w-auto" type="checkbox" checked={editPromoteOnOrbita} disabled={!editSponsorEligible && !editPromoteOnOrbita} onChange={(e) => { if (e.target.checked && !editSponsorEligible) return; setEditPromoteOnOrbita(e.target.checked); }} />Divulgar esta empresa no carrossel da Órbita</label><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{editSponsorEligible ? "Patrocínio ativo: você pode ativar ou desativar a divulgação quando quiser. Cadastre uma logo para a empresa aparecer no carrossel." : "Disponível somente para patrocinadores ativos. A opção permanece desmarcada por padrão."}</p></fieldset>}
+            {<fieldset className="sm:col-span-2 rounded-xl border border-cyan-200/40 bg-cyan-50/60 p-4 dark:border-cyan-800 dark:bg-cyan-950/20"><label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-0.5 w-auto" type="checkbox" checked={editPromoteOnOrbita} disabled={!editSponsorEligible && !editPromoteOnOrbita} onChange={(e) => { if (e.target.checked && !editSponsorEligible) return; setEditPromoteOnOrbita(e.target.checked); }} />Divulgar esta empresa no carrossel da Órbita</label><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{editSponsorEligible ? "Patrocínio ativo: você pode ativar ou desativar a divulgação quando quiser. Cadastre uma logo para a empresa aparecer no carrossel." : "Disponível somente para patrocinadores ativos. A opção permanece desmarcada por padrão."}</p></fieldset>}
             <div className="sm:col-span-2 flex flex-wrap gap-2">
               <Button disabled={savingEdit || busy || !editIndustries.length || !editModules.length}>
                 {savingEdit || busy ? "Salvando..." : t("save")}
@@ -316,7 +316,7 @@ export function Businesses({ run, busy, tenantId }) {
             <div className="sm:col-span-3">
               <IndustrySetupFields industries={industries} onIndustriesChange={setIndustries} modules={modules} onModulesChange={setModules} businessName={businessName} />
             </div>
-            {kind === "company" && <fieldset className="sm:col-span-3 rounded-xl border border-cyan-200/40 bg-cyan-50/60 p-4 dark:border-cyan-800 dark:bg-cyan-950/20"><label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-0.5 w-auto" type="checkbox" checked={promoteOnOrbita} disabled={!sponsorEligible} onChange={(e) => setPromoteOnOrbita(e.target.checked)} />Divulgar esta empresa no carrossel da Órbita</label><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{sponsorEligible ? "Patrocínio ativo: a divulgação poderá ser ativada depois que a logo for cadastrada nas configurações da empresa. A opção começa desmarcada." : "Disponível somente para patrocinadores ativos. A opção começa desmarcada."}</p></fieldset>}
+            {<fieldset className="sm:col-span-3 rounded-xl border border-cyan-200/40 bg-cyan-50/60 p-4 dark:border-cyan-800 dark:bg-cyan-950/20"><label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-0.5 w-auto" type="checkbox" checked={promoteOnOrbita} disabled={!sponsorEligible} onChange={(e) => setPromoteOnOrbita(e.target.checked)} />Divulgar esta empresa no carrossel da Órbita</label><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{sponsorEligible ? "Patrocínio ativo: a divulgação poderá ser ativada depois que a logo for cadastrada nas configurações da empresa. A opção começa desmarcada." : "Disponível somente para patrocinadores ativos. A opção começa desmarcada."}</p></fieldset>}
             <div className="flex items-end">
               <Button disabled={busy || !industries.length}>
                 {busy ? "Cadastrando..." : t("save")}
