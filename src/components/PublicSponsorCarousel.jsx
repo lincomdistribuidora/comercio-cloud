@@ -13,7 +13,7 @@ export function PublicSponsorCarousel() {
   const requested = useRef(false);
 
   async function loadPage(nextCursor = 0, append = false) {
-    if (!isFirebase || !repository.publicSponsorCarousel || requested.current) return;
+    if (!isFirebase || !repository.publicSponsorCarousel) { setLoading(false); return; }\n    if (requested.current) return;
     requested.current = true;
     try {
       const page = await repository.publicSponsorCarousel(nextCursor);
