@@ -33,7 +33,6 @@ export function isSponsorPromotionActive(payment, now = Date.now()) {
 export async function findActiveSponsorPromotion(db, ownerUid, now = Date.now()) {
   const snapshot = await db.collection("sponsorPayments")
     .where("ownerUid", "==", ownerUid)
-    .where("status", "==", "approved")
     .get();
   const active = snapshot.docs
     .map((doc) => ({ payment: doc.data(), until: sponsorPromotionEnd(doc.data()) }))
