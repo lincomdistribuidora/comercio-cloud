@@ -80,7 +80,7 @@ export function normalizeIndustries(values) {
 }
 
 export function modulesForIndustries(industries) {
-  return [...new Set([...normalizeIndustries(industries).flatMap((id) => PRESETS[id] || []), "quality"])];
+  return [...new Set(normalizeIndustries(industries).flatMap((id) => PRESETS[id] || []))];
 }
 
 export function modulesAvailableForIndustries(industries) {
