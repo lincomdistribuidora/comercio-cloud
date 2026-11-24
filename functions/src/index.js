@@ -1283,18 +1283,22 @@ export const getPublicSponsorCarousel = onCall({ region: "southamerica-east1" },
   const pageSize = 12;
   const now = Date.now();
   const snapshot = await db.collection("tenants").where("sponsorPromotionEnabled", "==", true).get();
-  const active = snapshot.docs
-    .filter((doc) => {
-      const data = doc.data();
-      const until = data.sponsorPromotionUntil?.toMillis?.() ?? 0;
-      return !data.archived && Boolean(data.logoId) && until > now;
-    })
+  const candidates = snapshot.docs.filter((doc) => {
+    const data = doc.data();
+    return !data.archived && Boolean(data.logoId) && Boolean(data.ownerUid);
+  });
+  const owners = [...new Set(candidates.map((doc) => doc.get("ownerUid")))];
+  const entitlements = new Map(await Promise.all(owners.map(async (ownerUid) => [
+    ownerUid,
+    await findActiveSponsorPromotion(db, ownerUid, now),
+  ])));
+  const active = candidates
+    .filter((doc) => entitlements.get(doc.get("ownerUid"))?.active)
     .map((doc) => ({
       id: doc.id,
       name: doc.get("name") || "Empresa parceira",
       logoId: doc.get("logoId"),
       location: doc.get("location") || "",
-      website: doc.get("website") || "",
     }))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR") || a.id.localeCompare(b.id));
   const selected = active.slice(requestedCursor, requestedCursor + pageSize);
