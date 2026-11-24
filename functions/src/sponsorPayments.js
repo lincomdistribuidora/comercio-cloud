@@ -6,7 +6,8 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 const REGION = "southamerica-east1";
 const MP_ACCESS_TOKEN = defineSecret("MP_ACCESS_TOKEN");
 const MP_WEBHOOK_SECRET = defineSecret("MP_WEBHOOK_SECRET");
-const ALLOWED_AMOUNTS = new Set([100, 10000, 100000, 200000, 300000]);\nexport const isAllowedSponsorAmount = value => Number.isSafeInteger(value) && ALLOWED_AMOUNTS.has(value);
+const ALLOWED_AMOUNTS = new Set([100, 10000, 100000, 200000, 300000]);
+export const isAllowedSponsorAmount = value => Number.isSafeInteger(value) && ALLOWED_AMOUNTS.has(value);
 
 function fail(code, message) { throw new HttpsError(code, message); }
 function paymentApiUrl(id = "") {
@@ -162,7 +163,9 @@ export const sponsorPaymentWebhook = onRequest({
     const ref = getFirestore().collection("sponsorPayments").doc(paymentId);
     await getFirestore().runTransaction(async tx => {
       const snap = await tx.get(ref);
-      if (!snap.exists) return;\n      const storedProviderId = snap.get("providerPaymentId");\n      if (storedProviderId && String(storedProviderId) !== String(payment.id)) return;
+      if (!snap.exists) return;
+      const storedProviderId = snap.get("providerPaymentId");
+      if (storedProviderId && String(storedProviderId) !== String(payment.id)) return;
       if (Math.round(Number(payment.transaction_amount) * 100) !== snap.get("amountCents") || payment.currency_id !== "BRL")
         throw new Error("Payment amount/currency mismatch");
       const nextStatus = payment.status || "pending";
