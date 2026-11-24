@@ -4,8 +4,6 @@ import { repository } from "../application/repository";
 import { firebaseMediaStore } from "../infrastructure/firebaseMediaStore";
 import { isFirebase } from "../infrastructure/firebase";
 
-const PAGE_SIZE = 12;
-
 export function PublicSponsorCarousel() {
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
@@ -43,9 +41,10 @@ export function PublicSponsorCarousel() {
     if (items.length <= 1) return undefined;
     const timer = window.setInterval(() => {
       setIndex((current) => {
+        const maxIndex = Math.max(0, items.length - 4);
         const next = current + 1;
-        if (next < items.length) {
-          if (next >= items.length - 3 && cursor != null) loadPage(cursor, true);
+        if (next <= maxIndex) {
+          if (next >= maxIndex - 2 && cursor != null) loadPage(cursor, true);
           return next;
         }
         if (cursor != null) {
@@ -58,7 +57,7 @@ export function PublicSponsorCarousel() {
     return () => window.clearInterval(timer);
   }, [items.length, cursor]);
 
-  const hasSponsors = items.length > 0 || total > 0;
+  const hasSponsors = items.length > 0;
 
   return (
     <section aria-label="Empresas que divulgam na Órbita" className="border-y border-white/10 bg-[#0b1928]">
@@ -81,7 +80,7 @@ export function PublicSponsorCarousel() {
           </a>
         ) : (
           <div className="overflow-hidden">
-            <div className="flex transition-transform duration-700 ease-in-out" style={{ transform: `translateX(-${index * 33.333}%)` }}>
+            <div className="flex transition-transform duration-700 ease-in-out" style={{ transform: `translateX(-${items.length ? index * (100 / items.length) : 0}%)` }}>
               {items.map((item) => (
                 <article key={item.id} className="w-1/2 shrink-0 px-2 sm:w-1/3 lg:w-1/4">
                   <div className="flex h-44 flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[.04] p-5">
