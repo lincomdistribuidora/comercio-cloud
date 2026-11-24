@@ -11,6 +11,13 @@ function timestampMillis(value) {
   return null;
 }
 
+export function matchesSponsorPaymentOwner(payment, ownerUid, ownerEmail = "") {
+  if (payment?.ownerUid === ownerUid) return true;
+  if (payment?.ownerUid) return false;
+  const email = String(ownerEmail || "").trim().toLowerCase();
+  return Boolean(email) && String(payment?.payerEmail || "").trim().toLowerCase() === email;
+}
+
 /** A divulgação tem 30 dias; mensalidades preservam os 3 dias de tolerância já contratados. */
 export function sponsorPromotionEnd(payment) {
   if (!payment || payment.status !== "approved") return null;
@@ -50,7 +57,7 @@ export async function findActiveSponsorPromotion(db, ownerUid, now = Date.now(),
       .get();
     for (const doc of legacySnapshot.docs) {
       const payment = doc.data();
-      if (!payment.ownerUid || payment.ownerUid === ownerUid) payments.set(doc.id, payment);
+      if (matchesSponsorPaymentOwner(payment, ownerUid, normalizedEmail)) payments.set(doc.id, payment);
     }
   }
 
