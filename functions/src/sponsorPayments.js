@@ -162,7 +162,7 @@ export const sponsorPaymentWebhook = onRequest({
       if (Math.round(Number(payment.transaction_amount) * 100) !== snap.get("amountCents") || payment.currency_id !== "BRL")
         throw new Error("Payment amount/currency mismatch");
       const nextStatus = payment.status || "pending";
-      const update = { status: nextStatus, providerStatusDetail: payment.status_detail || null, updatedAt: FieldValue.serverTimestamp() };
+      const update = { providerPaymentId: String(payment.id), status: nextStatus, providerStatusDetail: payment.status_detail || null, updatedAt: FieldValue.serverTimestamp() };
       if (nextStatus === "approved" && snap.get("status") !== "approved")
         Object.assign(update, { confirmedAt: FieldValue.serverTimestamp(), approvedAmountCents: snap.get("amountCents") });
       tx.set(ref, update, { merge: true });
