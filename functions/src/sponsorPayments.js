@@ -88,11 +88,31 @@ async function fetchMercadoPago(url, token, options = {}) {
       ...(options.headers || {}),
     },
   });
-  const payload = await response.json().catch(() => ({}));
+  const responseText = await response.text();
+  let payload = {};
+  try { payload = responseText ? JSON.parse(responseText) : {}; }
+  catch { payload = { rawResponse: responseText.slice(0, 2000) }; }
   if (!response.ok) {
-    const error = new Error(payload.message || payload.error || `Mercado Pago respondeu HTTP ${response.status}.`);
+    const causes = Array.isArray(payload.cause) ? payload.cause : payload.cause ? [payload.cause] : [];
+    const safeDetails = {
+      message: typeof payload.message === "string" ? payload.message : null,
+      error: typeof payload.error === "string" ? payload.error : null,
+      cause: causes.slice(0, 5).map(item => ({
+        code: item?.code ?? null,
+        description: item?.description ?? item?.message ?? null,
+        data: Array.isArray(item?.data) ? item.data.slice(0, 5) : undefined,
+      })),
+      status: payload.status ?? null,
+      rawResponse: typeof payload.rawResponse === "string" ? payload.rawResponse.slice(0, 1000) : undefined,
+    };
+    const error = new Error(
+      safeDetails.message || safeDetails.error ||
+      safeDetails.cause.find(item => item.description)?.description ||
+      `Mercado Pago respondeu HTTP ${response.status}.`
+    );
     error.status = response.status;
-    error.causeCode = payload.cause?.[0]?.code || payload.cause?.code || null;
+    error.causeCode = safeDetails.cause[0]?.code || null;
+    error.providerDetails = safeDetails;
     throw error;
   }
   return payload;
@@ -226,6 +246,7 @@ export const createSponsorPix = onCall({
       failureMessage: String(error.message || "Falha ao criar pagamento").slice(0, 500),
       failureStatus: error.status || null,
       failureCode: error.causeCode || null,
+      failureDetails: error.providerDetails || null,
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
     console.error("createSponsorPix failed", {
@@ -234,6 +255,7 @@ export const createSponsorPix = onCall({
       api: "orders",
       status: error.status || null,
       causeCode: error.causeCode || null,
+      providerDetails: error.providerDetails || null,
     });
     fail("unavailable", "Não foi possível gerar o Pix no Mercado Pago. Confira as credenciais e a configuração da conta.");
   }
