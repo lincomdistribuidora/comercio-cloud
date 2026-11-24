@@ -36,7 +36,7 @@ export function SponsorPage() {
       setNotice("QR Code gerado pelo Mercado Pago. Faça o pagamento no aplicativo do banco e aguarde a confirmação automática.");
     } catch (e) {
       setError(e.message || "Não foi possível gerar o Pix.");
-      if (e.code === "functions/failed-precondition" || /configurad|Secret Manager|Access Token/i.test(e.message || "")) setSetupGuide(true);
+      setSetupGuide(true);
     } finally { setBusy(false); }
   }
 
