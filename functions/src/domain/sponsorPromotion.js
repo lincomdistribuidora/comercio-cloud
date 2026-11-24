@@ -14,7 +14,9 @@ function timestampMillis(value) {
 /** A divulgação tem 30 dias; mensalidades preservam os 3 dias de tolerância já contratados. */
 export function sponsorPromotionEnd(payment) {
   if (!payment || payment.status !== "approved") return null;
-  const confirmedAt = timestampMillis(payment.confirmedAt);
+  // Pagamentos aprovados por versões anteriores podem não ter confirmedAt.
+  // createdAt é um fallback conservador: nunca estende a validade além de 30/33 dias da criação.
+  const confirmedAt = timestampMillis(payment.confirmedAt) ?? timestampMillis(payment.createdAt);
   if (confirmedAt == null) return null;
   if (payment.sponsorshipType === "monthly") {
     return timestampMillis(payment.gracePeriodEndsAt) ??
