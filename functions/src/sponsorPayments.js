@@ -147,6 +147,7 @@ export const sponsorPaymentWebhook = onRequest({
   let webhookSecret, token;
   try { webhookSecret = MP_WEBHOOK_SECRET.value(); token = MP_ACCESS_TOKEN.value(); }
   catch { return res.status(503).send("Payment integration not configured"); }
+  if (typeof dataId !== "string" || !/^\\d+$/.test(dataId)) return res.status(400).send("Invalid payment id");
   if (!verifySignature({ signature, requestId, dataId, secret: webhookSecret }))
     return res.status(401).send("Invalid signature");
   try {
