@@ -11,6 +11,7 @@ import { isFirebase } from "../infrastructure/firebase";
 import { InstallAppButton } from "../components/InstallAppButton";
 import { AppVersion } from "../components/AppVersion";
 import { PublicIndustryDiscovery } from "../components/PublicIndustryDiscovery";
+import { PublicSponsorCarousel } from "../components/PublicSponsorCarousel";
 
 /** Rotas públicas em hash, compatíveis com hospedagem estática e recarga direta. */
 const currentRoute = () =>
@@ -115,7 +116,7 @@ export function PublicSite() {
             </div>
           </section>
 
-          <section id="recursos" className="scroll-mt-24 border-y border-white/10 bg-[#0d1b2a]">
+          {route === "home" && <PublicSponsorCarousel />}\n\n          <section id="recursos" className="scroll-mt-24 border-y border-white/10 bg-[#0d1b2a]">
             <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
               <div className="max-w-2xl"><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Uma plataforma, várias possibilidades</p><h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">O que você precisa para cuidar melhor do seu comércio.</h2><p className="mt-4 leading-relaxed text-slate-400">Ferramentas integradas para organizar o dia a dia, acompanhar a operação e crescer com mais controle.</p></div>
               <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
