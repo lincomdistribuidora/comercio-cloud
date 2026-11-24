@@ -20,12 +20,12 @@ export function Businesses({ run, busy, tenantId }) {
   const [editCurrency, setEditCurrency] = useState("BRL");
   const [editLocation, setEditLocation] = useState("");
   const [editSalePolicy, setEditSalePolicy] = useState("automatic");
-  const [editAllowNegativeStock, setEditAllowNegativeStock] = useState(false);
+  const [editAllowNegativeStock, setEditAllowNegativeStock] = useState(false);\n  const [editSponsorEligible, setEditSponsorEligible] = useState(false);\n  const [editPromoteOnOrbita, setEditPromoteOnOrbita] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   const [businessName, setBusinessName] = useState("");
   const [industries, setIndustries] = useState(["distributor"]);
   const [modules, setModules] = useState(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"]);
-  const [showCreate, setShowCreate] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);\n  const [promoteOnOrbita, setPromoteOnOrbita] = useState(false);\n  const sponsorEligible = rows.some((row) => row.sponsorEligible === true);
 
   async function refreshRows() {
     const owned = await repository.ownedEstablishments();
@@ -62,7 +62,7 @@ export function Businesses({ run, busy, tenantId }) {
         : null,
       sectors: industries,
       modules,
-      siteSuggestions: websiteSuggestions(businessName, industries),
+      siteSuggestions: websiteSuggestions(businessName, industries),\n      promoteOnOrbita: kind === "company" && promoteOnOrbita,
     });
     if (result === false) return;
     try {
@@ -87,7 +87,7 @@ export function Businesses({ run, busy, tenantId }) {
     setEditCurrency(row.currency || "BRL");
     setEditLocation(row.location || "");
     setEditSalePolicy(row.salePolicy || "automatic");
-    setEditAllowNegativeStock(row.allowNegativeStock === true);
+    setEditAllowNegativeStock(row.allowNegativeStock === true);\n    setEditSponsorEligible(row.sponsorEligible === true);\n    setEditPromoteOnOrbita(row.sponsorPromotionEnabled === true);
   }
 
   async function saveEditing(e) {
@@ -107,7 +107,7 @@ export function Businesses({ run, busy, tenantId }) {
         location: editLocation,
         website: editTarget.website || "",
         salePolicy: editSalePolicy,
-        allowNegativeStock: editModules.includes("stock") && editAllowNegativeStock,
+        allowNegativeStock: editModules.includes("stock") && editAllowNegativeStock,\n        promoteOnOrbita: editPromoteOnOrbita,
       }, editTarget.id);
       if (result === false) return;
       const updatedRows = await refreshRows();
@@ -220,7 +220,7 @@ export function Businesses({ run, busy, tenantId }) {
                 <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Quando ativada, o estoque poderá ficar negativo. Essa opção não emite nota fiscal.</p>
               </fieldset>
             )}
-            <div className="sm:col-span-2 flex flex-wrap gap-2">
+            {!editTarget.parentTenantId && <fieldset className="sm:col-span-2 rounded-xl border border-cyan-200/40 bg-cyan-50/60 p-4 dark:border-cyan-800 dark:bg-cyan-950/20"><label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-0.5 w-auto" type="checkbox" checked={editPromoteOnOrbita} disabled={!editSponsorEligible && !editPromoteOnOrbita} onChange={(e) => { if (e.target.checked && !editSponsorEligible) return; setEditPromoteOnOrbita(e.target.checked); }} />Divulgar esta empresa no carrossel da Órbita</label><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{editSponsorEligible ? "Patrocínio ativo: você pode ativar ou desativar a divulgação quando quiser. A exibição respeita o prazo do patrocínio." : "Disponível somente para patrocinadores ativos. A opção permanece desmarcada por padrão."}</p></fieldset>}\n            <div className="sm:col-span-2 flex flex-wrap gap-2">
               <Button disabled={savingEdit || busy || !editIndustries.length || !editModules.length}>
                 {savingEdit || busy ? "Salvando..." : t("save")}
               </Button>
@@ -307,7 +307,7 @@ export function Businesses({ run, busy, tenantId }) {
             <div className="sm:col-span-3">
               <IndustrySetupFields industries={industries} onIndustriesChange={setIndustries} modules={modules} onModulesChange={setModules} businessName={businessName} />
             </div>
-            <div className="flex items-end">
+            {kind === "company" && <fieldset className="sm:col-span-3 rounded-xl border border-cyan-200/40 bg-cyan-50/60 p-4 dark:border-cyan-800 dark:bg-cyan-950/20"><label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-0.5 w-auto" type="checkbox" checked={promoteOnOrbita} disabled={!sponsorEligible} onChange={(e) => setPromoteOnOrbita(e.target.checked)} />Divulgar esta empresa no carrossel da Órbita</label><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{sponsorEligible ? "Patrocínio ativo: você pode ativar ou desativar a divulgação quando quiser. A opção começa desmarcada." : "Disponível somente para patrocinadores ativos. A opção começa desmarcada."}</p></fieldset>}\n            <div className="flex items-end">
               <Button disabled={busy || !industries.length}>
                 {busy ? "Cadastrando..." : t("save")}
               </Button>
