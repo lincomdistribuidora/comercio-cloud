@@ -9,6 +9,7 @@ import { billingLifecycleStatus } from "./domain/billingLifecycle.js";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { observed, usageReport, usagePricingConfig as readUsagePricingConfig } from "./usage.js";
@@ -1296,9 +1297,17 @@ export const getPublicSponsorCarousel = onCall({ region: "southamerica-east1" },
       website: doc.get("website") || "",
     }))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR") || a.id.localeCompare(b.id));
-  const items = active.slice(requestedCursor, requestedCursor + pageSize);
-  const next = requestedCursor + items.length;
-  return { items, total: active.length, nextCursor: next < active.length ? next : null };
+  const selected = active.slice(requestedCursor, requestedCursor + pageSize);
+  const items = await Promise.all(selected.map(async (item) => {
+    const file = getStorage().bucket().file(`tenants/${item.id}/public/logo/${item.logoId}`);
+    const [exists] = await file.exists();
+    if (!exists) return null;
+    const [logoUrl] = await file.getSignedUrl({ action: "read", expires: Date.now() + 60 * 60 * 1000 });
+    return { ...item, logoUrl };
+  }));
+  const visible = items.filter(Boolean);
+  const next = requestedCursor + selected.length;
+  return { items: visible, total: active.length, nextCursor: next < active.length ? next : null };
 });
 
 export { createSponsorPix, createSponsorPixTest, getSponsorPaymentStatus, getSponsorPayments, sponsorPaymentWebhook, getSponsorPaymentConfig, setSponsorPaymentEnvironment, expireMonthlySponsorships } from "./sponsorPayments.js";
