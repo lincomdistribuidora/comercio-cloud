@@ -1,10 +1,10 @@
 import { ArrowLeft, ArrowUpRight, BadgeCheck, Handshake, HeartHandshake, ShieldCheck } from "lucide-react";
 
 const sponsorships = [
-  { amount: 100, label: "Apoio inicial", description: "Uma contribuição para apoiar a evolução e a presença da Órbita." },
-  { amount: 1000, label: "Patrocínio bronze", description: "Uma cota de apoio para empresas que desejam fortalecer o projeto." },
-  { amount: 2000, label: "Patrocínio prata", description: "Uma contribuição ampliada para apoiar o desenvolvimento da plataforma." },
-  { amount: 3000, label: "Patrocínio ouro", description: "A cota de maior valor para apoiar a expansão da Órbita." },
+  { amount: 100, label: "Cota de patrocínio", description: "Uma contribuição para apoiar a evolução e a presença da Órbita." },
+  { amount: 1000, label: "Cota de patrocínio", description: "Uma cota de apoio para empresas que desejam fortalecer o projeto." },
+  { amount: 2000, label: "Cota de patrocínio", description: "Uma contribuição ampliada para apoiar o desenvolvimento da plataforma." },
+  { amount: 3000, label: "Cota de patrocínio", description: "A cota de maior valor para apoiar a expansão da Órbita." },
 ];
 
 const money = value => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
