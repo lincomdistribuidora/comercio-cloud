@@ -13,7 +13,15 @@ import {
   extractOrderPayment,
   normalizeOrderPaymentStatus,
   verifySignature,
+  SPONSOR_PERIOD_DAYS,
+  SPONSOR_GRACE_DAYS,
 } from "../src/sponsorPayments.js";
+
+test("uses 30 days of regular sponsorship and 3 additional days of delinquency tolerance", () => {
+  assert.equal(SPONSOR_PERIOD_DAYS, 30);
+  assert.equal(SPONSOR_GRACE_DAYS, 3);
+  assert.equal(SPONSOR_PERIOD_DAYS + SPONSOR_GRACE_DAYS, 33);
+});
 
 test("accepts custom sponsorship amounts from R$ 1 to R$ 1 million", () => {
   for (const amount of [100, 101, 1234, 10000, 100000, 100000000]) assert.equal(isAllowedSponsorAmount(amount), true);
