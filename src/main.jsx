@@ -2,6 +2,7 @@ import { PartnerEntryGate } from "./components/PartnerEntryGate";
 import { CommercialPlans } from "./pages/CommercialPlans";
 import { PartnerPortal } from "./pages/PartnerPortal";
 import { PartnerLanding } from "./pages/PartnerLanding";
+import { SponsorPage } from "./pages/SponsorPage";
 import { isFirebase } from "./infrastructure/firebase";
 import { PartnerLab } from "./pages/PartnerLab";
 import { BillingLab } from "./pages/BillingLab";
@@ -41,6 +42,7 @@ function Root() {
   if (import.meta.env.DEV && window.location.pathname === "/teste-cobrancas") return <BillingLab />;
   if (isFirebase && route === "suporte") return <Support />;
   if (isFirebase && route === "parceiros") return <PartnerLanding />;
+  if (isFirebase && route === "patrocinador") return <SponsorPage />;
   if (isFirebase && partnerPath) return <PartnerPortal />;
   if (isFirebase && route === "planos") return <CommercialPlans />;
   return <PartnerEntryGate><App /></PartnerEntryGate>;
