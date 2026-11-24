@@ -63,7 +63,7 @@ const OPTIONAL_INDUSTRY_MODULES = {
   real_estate_agent: ["stock"],
 };
 function modulesForSectors(sectors) {
-  return [...new Set([...sectors.flatMap((sector) => INDUSTRY_MODULES[sector] || []), "quality"])];
+  return [...new Set(sectors.flatMap((sector) => INDUSTRY_MODULES[sector] || []))];
 }
 function compatibleModulesForSectors(sectors) {
   return [...new Set([
@@ -73,7 +73,6 @@ function compatibleModulesForSectors(sectors) {
 }
 function compatibleModules(value, sectors, fallback) {
   const selected = selectedCatalogValues(value, ACTIVE_MODULES, fallback);
-  if (!selected.includes("quality")) selected.push("quality");
   const compatible = new Set(compatibleModulesForSectors(sectors));
   if (selected.some((module) => !compatible.has(module))) fail("Um módulo selecionado não é compatível com os segmentos desta empresa.");
   return selected;
