@@ -41,11 +41,13 @@ test("validates Mercado Pago webhook signature using request id and payment id",
   assert.equal(verifySignature({ signature: "", requestId, dataId, secret }), false);
 });
 
-test("binds Access Token prefix to the selected Mercado Pago environment", () => {
+test("uses the separately configured secret, not the token prefix, to select environment", () => {
   assert.equal(tokenMatchesEnvironment("TEST-123456", "test"), true);
+  assert.equal(tokenMatchesEnvironment("APP_USR-123456", "test"), true);
   assert.equal(tokenMatchesEnvironment("APP_USR-123456", "production"), true);
-  assert.equal(tokenMatchesEnvironment("APP_USR-123456", "test"), false);
-  assert.equal(tokenMatchesEnvironment("TEST-123456", "production"), false);
+  assert.equal(tokenMatchesEnvironment("TEST-123456", "production"), true);
+  assert.equal(tokenMatchesEnvironment("PUBLIC_KEY-123456", "test"), false);
+  assert.equal(tokenMatchesEnvironment("APP_USR-123456", "unknown"), false);
 });
 
 test("defaults unknown sponsor payment environment to test", () => {
