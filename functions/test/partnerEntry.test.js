@@ -65,7 +65,10 @@ test("catálogo público retorna somente conteúdo publicado do parceiro", async
     const result = await partnerPublicCatalog.run({data:{code}});
     assert.equal(result.name,"Parceiro Teste");
     assert.equal(result.headline,"Conheça a Órbita");
-    assert.deepEqual(result.items,["sales"]);\n    assert.equal(result.phone,"");\n    showPhone = true;\n    const withPhone = await partnerPublicCatalog.run({data:{code}});\n    assert.equal(withPhone.phone,"+5527999999999");
+    assert.deepEqual(result.items,["sales"]);
+    assert.equal(result.phone,"");
+    showPhone = true;
+    const withPhone = await partnerPublicCatalog.run({data:{code}});\n    assert.equal(withPhone.phone,"+5527999999999");
     published = false;
     await assert.rejects(partnerPublicCatalog.run({data:{code}}),{code:"not-found"});
   } finally { db.collection = original; }
