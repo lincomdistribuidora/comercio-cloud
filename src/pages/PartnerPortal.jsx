@@ -8,9 +8,9 @@ import { OrbiAvatar } from "../components/OrbiAvatar";
 import Auth from "./Auth";
 import { Button } from "../components/ui";
 import {
-  LayoutDashboard, Users, Wallet, Link2, Settings2, Palette, Package,
-  Moon, Sun, Copy, ExternalLink, Sparkles, LayoutDashboard,
-  Globe, ShoppingBag, Warehouse, UserRound, Home, LifeBuoy, CheckCircle2,
+  LayoutDashboard, Users, Wallet, Link2, Palette, Package,
+  Moon, Sun, Copy, ExternalLink, Sparkles, Globe, ShoppingBag,
+  Warehouse, Home, LifeBuoy, CheckCircle2,
 } from "lucide-react";
 
 const CATALOG = [
