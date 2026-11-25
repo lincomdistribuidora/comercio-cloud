@@ -122,6 +122,10 @@ export function Businesses({ run, busy, tenantId }) {
       setError("Selecione pelo menos um segmento e um módulo disponível.");
       return;
     }
+    if (editPromoteOnOrbita && !editTarget.logoId) {
+      setError("Antes de divulgar sua empresa, cadastre e salve a logo dela nas configurações da empresa. Depois volte aqui para ativar a divulgação.");
+      return;
+    }
     setSavingEdit(true);
     setError("");
     try {
@@ -139,10 +143,12 @@ export function Businesses({ run, busy, tenantId }) {
       if (result === false) return;
       const updatedRows = await refreshRows();
       const updated = updatedRows.find((row) => row.id === editTarget.id);
-      if (updated) {
-        setEditTarget(null);
-      } else {
+      if (!updated) {
         setError("As alterações foram enviadas, mas a empresa não apareceu na lista atualizada. Atualize os dados e confira o cadastro.");
+      } else if (updated.sponsorPromotionEnabled !== editPromoteOnOrbita) {
+        setError("A empresa foi atualizada, mas a divulgação não foi confirmada pelo servidor. Confira se o patrocínio continua ativo e se a logo está cadastrada; a opção foi mantida aberta para você corrigir.");
+      } else {
+        setEditTarget(null);
       }
     } catch (e) {
       setError(e.message || "Não foi possível atualizar a empresa.");
