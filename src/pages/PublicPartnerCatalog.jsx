@@ -26,7 +26,9 @@ export function PublicPartnerCatalog() {
         const local = localStorage.getItem("orbita-partner-catalog:" + code);
         if (local) {
           const data = JSON.parse(local);
-          if (data.published) { setCatalog(data); return () => { active = false; }; }
+          if (data.published) setCatalog(data);
+          else setError("Este parceiro ainda não publicou seu catálogo.");
+          return () => { active = false; };
         }
       } catch {}
     }
