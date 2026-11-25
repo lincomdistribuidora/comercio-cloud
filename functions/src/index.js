@@ -313,14 +313,14 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
     const selected = Array.isArray(submitted.items) ? submitted.items.slice(0, 8) : [];
     const allowed = new Set(["overview", "sales", "inventory", "finance", "customers", "website", "real-estate", "support"]);
     if (!headline || !description || selected.some(item => !allowed.has(item))) fail("Revise o título, a apresentação e os recursos do catálogo.");
-    const catalog = { headline, description, items: [...new Set(selected)], published: submitted.published === true, updatedAt: FieldValue.serverTimestamp() };
+    const catalog = { headline, description, items: [...new Set(selected)], published: submitted.published === true, showPhone: submitted.showPhone === true, updatedAt: FieldValue.serverTimestamp() };
     await ref.update({ catalog });
     return { saved: true, catalog: { headline, description, items: catalog.items, published: catalog.published } };
   }
   if (req.data?.action === "lookup") {
     const existing = await ref.get();
     return existing.exists
-      ? { enrolled: true, appearance:existing.get("appearance") || null, catalog:existing.get("catalog") ? {headline:existing.get("catalog.headline"), description:existing.get("catalog.description"), items:existing.get("catalog.items") || [], published:existing.get("catalog.published") === true} : null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""}, payout: existing.get("payout") ? {pixKeyType:existing.get("payout.pixKeyType"), pixKeyMasked:existing.get("payout.pixKeyMasked"), verificationStatus:existing.get("payout.verificationStatus") || "pending"} : null }
+      ? { enrolled: true, appearance:existing.get("appearance") || null, catalog:existing.get("catalog") ? {headline:existing.get("catalog.headline"), description:existing.get("catalog.description"), items:existing.get("catalog.items") || [], published:existing.get("catalog.published") === true, showPhone:existing.get("catalog.showPhone") === true} : null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""}, payout: existing.get("payout") ? {pixKeyType:existing.get("payout.pixKeyType"), pixKeyMasked:existing.get("payout.pixKeyMasked"), verificationStatus:existing.get("payout.verificationStatus") || "pending"} : null }
       : { enrolled: false };
   }
   return db.runTransaction(async tx => {
@@ -1364,5 +1364,5 @@ export const partnerPublicCatalog = onCall(async req => {
   const catalog = partner.get("catalog");
   if (!partner.exists || !catalog || catalog.published !== true) fail("Este parceiro ainda não publicou seu catálogo.", "not-found");
   const contact = partner.get("contact") || {};
-  return { name: text(contact.name || "Parceiro Órbita", 80), phone: contact.phone || "", headline: catalog.headline || "Conheça a Órbita", description: catalog.description || "", items: Array.isArray(catalog.items) ? catalog.items.slice(0, 8) : [] };
+  return { name: text(contact.name || "Parceiro Órbita", 80), phone: catalog.showPhone === true ? (contact.phone || "") : "", headline: catalog.headline || "Conheça a Órbita", description: catalog.description || "", items: Array.isArray(catalog.items) ? catalog.items.slice(0, 8) : [] };
 });
