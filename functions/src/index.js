@@ -305,10 +305,22 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
     await ref.update({appearance:{backgroundColor:appearance.backgroundColor, accentColor:appearance.accentColor}});
     return {saved:true};
   }
+  if (req.data?.action === "catalog") {
+    if (!(await ref.get()).exists) fail("Cadastre-se como parceiro primeiro.", "failed-precondition");
+    const submitted = req.data.catalog || {};
+    const headline = text(submitted.headline, 100);
+    const description = text(submitted.description, 1200);
+    const selected = Array.isArray(submitted.items) ? submitted.items.slice(0, 8) : [];
+    const allowed = new Set(["overview", "sales", "inventory", "finance", "customers", "website", "real-estate", "support"]);
+    if (!headline || !description || selected.some(item => !allowed.has(item))) fail("Revise o título, a apresentação e os recursos do catálogo.");
+    const catalog = { headline, description, items: [...new Set(selected)], published: submitted.published === true, updatedAt: FieldValue.serverTimestamp() };
+    await ref.update({ catalog });
+    return { saved: true, catalog: { headline, description, items: catalog.items, published: catalog.published } };
+  }
   if (req.data?.action === "lookup") {
     const existing = await ref.get();
     return existing.exists
-      ? { enrolled: true, appearance:existing.get("appearance") || null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""}, payout: existing.get("payout") ? {pixKeyType:existing.get("payout.pixKeyType"), pixKeyMasked:existing.get("payout.pixKeyMasked"), verificationStatus:existing.get("payout.verificationStatus") || "pending"} : null }
+      ? { enrolled: true, appearance:existing.get("appearance") || null, catalog:existing.get("catalog") ? {headline:existing.get("catalog.headline"), description:existing.get("catalog.description"), items:existing.get("catalog.items") || [], published:existing.get("catalog.published") === true} : null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""}, payout: existing.get("payout") ? {pixKeyType:existing.get("payout.pixKeyType"), pixKeyMasked:existing.get("payout.pixKeyMasked"), verificationStatus:existing.get("payout.verificationStatus") || "pending"} : null }
       : { enrolled: false };
   }
   return db.runTransaction(async tx => {
@@ -1339,3 +1351,18 @@ export const getPublicSponsorCarousel = onCall({ region: "southamerica-east1" },
 });
 
 export { createSponsorPix, createSponsorPixTest, getSponsorPaymentStatus, getSponsorPayments, sponsorPaymentWebhook, getSponsorPaymentConfig, setSponsorPaymentEnvironment, expireMonthlySponsorships } from "./sponsorPayments.js";
+
+
+/** Catálogo público do parceiro: somente conteúdo editorial explicitamente publicado. */
+export const partnerPublicCatalog = onCall(async req => {
+  const code = req.data?.code;
+  if (typeof code !== "string" || !/^[a-zA-Z0-9]{20}$/.test(code)) fail("Link de catálogo inválido.", "invalid-argument");
+  const invite = await db.collection("partnerInvites").doc(code).get();
+  if (!invite.exists || ["inactive_unpaid", "canceled_by_customer"].includes(invite.get("status"))) fail("Este catálogo não está disponível.", "not-found");
+  const uid = invite.get("uid");
+  const partner = await db.collection("partners").doc(uid).get();
+  const catalog = partner.get("catalog");
+  if (!partner.exists || !catalog || catalog.published !== true) fail("Este parceiro ainda não publicou seu catálogo.", "not-found");
+  const contact = partner.get("contact") || {};
+  return { name: text(contact.name || "Parceiro Órbita", 80), phone: contact.phone || "", headline: catalog.headline || "Conheça a Órbita", description: catalog.description || "", items: Array.isArray(catalog.items) ? catalog.items.slice(0, 8) : [] };
+});
