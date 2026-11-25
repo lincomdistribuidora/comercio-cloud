@@ -60,7 +60,7 @@ export function PartnerPortal() {
   const [notice,setNotice] = useState("");
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
-  const [theme,setTheme] = useState(() => localStorage.getItem("orbita-partner-theme") || localStorage.getItem("orbita-theme") || "light");
+  const [theme,setTheme] = useState(() => localStorage.getItem("orbita-partner-theme-v2") || "dark");
   const [fontScale,setFontScale] = useState(() => Math.max(100,Math.min(150,Number(localStorage.getItem("orbita-partner-font-scale")) || 100)));
   const [contrast,setContrast] = useState(() => localStorage.getItem("orbita-partner-contrast") || "standard");
   const [orbitOpen,setOrbitOpen] = useState(() => localStorage.getItem("orbita-partner-orbit-dismissed") !== "true");
@@ -70,8 +70,7 @@ export function PartnerPortal() {
   useEffect(() => {
     document.documentElement.classList.toggle("dark",theme === "dark");
     document.documentElement.style.colorScheme = theme;
-    localStorage.setItem("orbita-partner-theme",theme);
-    localStorage.setItem("orbita-theme",theme);
+    localStorage.setItem("orbita-partner-theme-v2",theme);
   },[theme]);
   useEffect(() => {
     document.documentElement.style.fontSize = (16 * fontScale / 100) + "px";
@@ -183,23 +182,23 @@ export function PartnerPortal() {
   const nav = (compact=false) => <nav aria-label="Navegação do parceiro" className={compact ? "flex min-w-max gap-2 overflow-x-auto px-4 pb-3" : "grid gap-1"}>
     {pages.map(([id,label,Icon]) => <button key={id} type="button" aria-current={page===id ? "page" : undefined} onClick={() => {setPage(id);setNotice("");setError("");}} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${page===id ? "bg-emerald-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"} ${compact ? "whitespace-nowrap" : ""}`}><Icon size={18}/>{label}</button>)}
   </nav>;
-  const title = pages.find(([id]) => id===page)?.[1] || "Visão geral";
+  const title = code ? (pages.find(([id]) => id===page)?.[1] || "Visão geral") : "Concluir cadastro";
   const appearanceStyle = companyAppearance(appearance.backgroundColor,appearance.accentColor);
-  const inputClass = "mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
-  const panel = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6";
+  const inputClass = "mt-1 block w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-400 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/40";
+  const panel = "rounded-2xl border border-slate-800 bg-slate-900 p-5 text-slate-100 shadow-sm sm:p-6";
 
-  return <div className="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100" data-company-theme="true" style={appearanceStyle}>
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
+  return <div className="min-h-screen bg-slate-950 text-slate-100" data-company-theme="true" style={appearanceStyle}>
+    <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 text-slate-100 backdrop-blur">
       <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <a href="/#/parceiros/portal" className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-800 text-xl font-bold text-white">◉</span><span className="min-w-0"><b className="block text-lg leading-tight tracking-tight">Órbita</b><span className="block text-xs text-slate-500 dark:text-slate-400">Central de parceiros</span></span></a>
         <div className="flex items-center gap-2"><span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200"><Building2 size={14}/> PERFIL DE PARCERIA</span><button type="button" onClick={() => setTheme(value => value==="dark" ? "light" : "dark")} aria-label={theme==="dark" ? "Ativar tema claro" : "Ativar tema escuro"} className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">{theme==="dark" ? <Sun size={18}/> : <Moon size={18}/>}</button><button type="button" onClick={() => repository.logout()} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Sair</button></div>
       </div>
-      <div className="border-t border-slate-100 dark:border-slate-800 lg:hidden">{nav(true)}</div>
+      <div className="border-t border-slate-800 lg:hidden">{code && nav(true)}</div>
     </header>
     <div className="mx-auto grid max-w-[1600px] lg:grid-cols-[270px_minmax(0,1fr)]">
-      <aside className="hidden min-h-[calc(100vh-65px)] border-r border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 lg:flex lg:flex-col">
+      <aside className="hidden min-h-[calc(100vh-65px)] border-r border-slate-800 bg-slate-900 p-5 text-slate-100 lg:flex lg:flex-col">
         <div className="mb-5 rounded-2xl bg-gradient-to-br from-violet-950 to-emerald-900 p-4 text-white"><p className="text-xs font-semibold uppercase tracking-wider text-violet-200">Programa Órbita</p><p className="mt-2 text-lg font-semibold">Área exclusiva do parceiro</p><p className="mt-1 text-xs leading-5 text-slate-300">Apresente soluções, acompanhe indicações e personalize sua experiência.</p></div>
-        {nav()}
+        {code && nav()}
         <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-700"><p className="truncate px-2 text-xs text-slate-500 dark:text-slate-400">{user.email}</p><button type="button" onClick={() => repository.logout()} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950">Encerrar sessão</button></div>
       </aside>
       <main className="min-w-0 p-4 sm:p-6 lg:p-8">
