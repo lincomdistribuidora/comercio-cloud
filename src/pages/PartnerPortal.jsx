@@ -6,7 +6,7 @@ import { companyAppearance } from "../domain/companyAppearance";
 import { HelpTour } from "../components/HelpTour";
 import { OrbiAvatar } from "../components/OrbiAvatar";
 import Auth from "./Auth";
-import { Button, Card, Field } from "../components/ui";
+import { Button } from "../components/ui";
 import {
   LayoutDashboard, Users, Wallet, Link2, Settings2, Palette, Package,
   Moon, Sun, Copy, ExternalLink, Sparkles, LayoutDashboard,
