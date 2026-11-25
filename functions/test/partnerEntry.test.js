@@ -46,7 +46,8 @@ test("relatório usa UID autenticado e rejeita visitante ou excesso de registros
 test("catálogo público retorna somente conteúdo publicado do parceiro", async () => {
   const db = getFirestore(), original = db.collection;
   const code = "ABCDEFGHIJKLMNOPQRST";
-  let published = true;\n  let showPhone = false;
+  let published = true;
+  let showPhone = false;
   db.collection = name => {
     if (name === "partnerInvites") return {doc:key => {
       assert.equal(key, code);
