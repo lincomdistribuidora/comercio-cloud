@@ -130,9 +130,16 @@ export function PartnerPortal() {
   async function saveCatalog(event) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
-      const {data} = await httpsCallable(firebase.functions,"partnerEnrollment")({action:"catalog",catalog:draftCatalog});
-      setCatalog(data.catalog); setDraftCatalog(data.catalog);
-      setNotice(data.catalog.published ? "Catálogo publicado. Seu link já pode ser compartilhado." : "Catálogo salvo como rascunho.");
+      if (import.meta.env.DEV) {
+        const localCatalog = {...draftCatalog, items:[...draftCatalog.items]};
+        localStorage.setItem("orbita-partner-catalog:" + code, JSON.stringify({...localCatalog, name:contact.name, phone:localCatalog.showPhone ? contact.phone : ""}));
+        setCatalog(localCatalog); setDraftCatalog(localCatalog);
+        setNotice("Catálogo salvo somente neste navegador para teste local. A publicação definitiva será persistida no servidor após a implantação das Functions.");
+      } else {
+        const {data} = await httpsCallable(firebase.functions,"partnerEnrollment")({action:"catalog",catalog:draftCatalog});
+        setCatalog(data.catalog); setDraftCatalog(data.catalog);
+        setNotice(data.catalog.published ? "Catálogo publicado. Seu link já pode ser compartilhado." : "Catálogo salvo como rascunho.");
+      }
     } catch(e) { setError(e.message); } finally { setBusy(false); }
   }
   async function savePayout(event) {
