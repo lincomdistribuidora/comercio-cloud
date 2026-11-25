@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
 import { Card } from "../components/ui";
-import { ArrowUpRight, Building2, ChartNoAxesCombined, Users, Package, Wallet, Globe, Home, LifeBuoy } from "lucide-react";
+import { ArrowUpRight, Building2, LayoutDashboard, Users, Package, Wallet, Globe, Home, LifeBuoy } from "lucide-react";
 
 const catalogItems = {
-  overview: ["Visão geral", "Indicadores para acompanhar a operação.", ChartNoAxesCombined],
+  overview: ["Visão geral", "Indicadores para acompanhar a operação.", LayoutDashboard],
   sales: ["Vendas e atendimento", "Organização de vendas, pedidos e atendimento.", Package],
   inventory: ["Estoque e produtos", "Cadastro de produtos, movimentações e reposição.", Package],
   finance: ["Gestão financeira", "Contas, despesas e visão financeira.", Wallet],
