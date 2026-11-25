@@ -1,10 +1,46 @@
-import { companyAppearance } from "../domain/companyAppearance";
 import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
 import { repository } from "../application/repository";
+import { companyAppearance } from "../domain/companyAppearance";
+import { HelpTour } from "../components/HelpTour";
+import { OrbiAvatar } from "../components/OrbiAvatar";
 import Auth from "./Auth";
-import { Button, Card } from "../components/ui";
+import { Button } from "../components/ui";
+import {
+  LayoutDashboard, Users, Wallet, Link2, Palette, Package, Building2,
+  Moon, Sun, Copy, ExternalLink, Sparkles, Globe, ShoppingBag,
+  Warehouse, Home, LifeBuoy, CheckCircle2,
+} from "lucide-react";
+
+const CATALOG = [
+  ["overview", "Visão geral", "Indicadores e acompanhamento da operação.", LayoutDashboard],
+  ["sales", "Vendas e atendimento", "Pedidos, vendas e rotina comercial.", ShoppingBag],
+  ["inventory", "Produtos e estoque", "Produtos, saldo, entradas e reposição.", Warehouse],
+  ["finance", "Gestão financeira", "Contas, despesas e visão financeira.", Wallet],
+  ["customers", "Clientes e equipe", "Relacionamento, cadastros e equipe.", Users],
+  ["website", "Site e presença digital", "Site próprio, conteúdo e divulgação.", Globe],
+  ["real-estate", "Gestão imobiliária", "Imóveis, captação e interessados.", Home],
+  ["support", "Acompanhamento Órbita", "Orientação e suporte na implantação.", LifeBuoy],
+];
+const PACKAGE_OPTIONS = [
+  { id:"core", name:"Essencial", description:"Visão geral, clientes e organização inicial." },
+  { id:"sales", name:"Comercial", description:"Vendas, pedidos, produtos e atendimento." },
+  { id:"stock", name:"Estoque", description:"Produtos, movimentações e reposição." },
+  { id:"finance", name:"Financeiro", description:"Contas, despesas e acompanhamento financeiro." },
+  { id:"team", name:"Equipe", description:"Usuários, permissões e rotina da equipe." },
+  { id:"site", name:"Presença digital", description:"Site, conteúdo e canais de contato." },
+  { id:"real-estate", name:"Imobiliário", description:"Imóveis, captação e relacionamento." },
+  { id:"reports", name:"Indicadores", description:"Relatórios e acompanhamento de resultados." },
+];
+const DEFAULT_CATALOG = {
+  headline:"Apresente uma nova forma de organizar sua empresa",
+  description:"Conheça a Órbita: uma plataforma de gestão que reúne recursos de acordo com a realidade de cada negócio. Como parceiro, posso ajudar você a encontrar um pacote adequado e acompanhar os primeiros passos.",
+  items:["overview","sales","inventory","finance","customers","website","support"],
+  published:false,
+  showPhone:false,
+};
+const money = cents => (cents / 100).toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
 
 export function PartnerPortal() {
   const [page, setPage] = useState("overview");
@@ -12,169 +48,191 @@ export function PartnerPortal() {
   const [reportError, setReportError] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [appearance, setAppearance] = useState({backgroundColor:"#f3f6f5",accentColor:"#065f46"});
-  const [draft, setDraft] = useState(appearance);
+  const [appearance, setAppearance] = useState({backgroundColor:"#0f172a",accentColor:"#60a5fa"});
+  const [draftAppearance, setDraftAppearance] = useState(appearance);
+  const [catalog, setCatalog] = useState(DEFAULT_CATALOG);
+  const [draftCatalog, setDraftCatalog] = useState(DEFAULT_CATALOG);
+  const [selectedPackage, setSelectedPackage] = useState(["core","sales","site"]);
   const [user, setUser] = useState(undefined);
   const [code, setCode] = useState("");
+  const [contact, setContact] = useState({name:"",phone:""});
+  const [payout, setPayout] = useState({pixKeyType:"cpf",pixKey:"",pixKeyMasked:"",verificationStatus:"not-provided"});
   const [notice,setNotice] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [error,setError] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [theme,setTheme] = useState(() => localStorage.getItem("orbita-partner-theme-v2") || "dark");
+  const [fontScale,setFontScale] = useState(() => Math.max(100,Math.min(150,Number(localStorage.getItem("orbita-partner-font-scale")) || 100)));
+  const [contrast,setContrast] = useState(() => localStorage.getItem("orbita-partner-contrast") || "standard");
+  const [orbitOpen,setOrbitOpen] = useState(() => localStorage.getItem("orbita-partner-orbit-dismissed") !== "true");
+  const [copied,setCopied] = useState(false);
+
   useEffect(() => repository.observe(setUser), []);
-  const [contact, setContact] = useState({name:"", phone:""});
-  const [payout, setPayout] = useState({pixKeyType:"cpf", pixKey:"", pixKeyMasked:"", verificationStatus:"not-provided"});
   useEffect(() => {
-    setCode("");
-    setContact({name:"", phone:""});
-    setNotice("");
-    setError("");
+    document.documentElement.classList.toggle("dark",theme === "dark");
+    document.documentElement.style.colorScheme = theme;
+    localStorage.setItem("orbita-partner-theme-v2",theme);
+  },[theme]);
+  useEffect(() => {
+    document.documentElement.style.fontSize = (16 * fontScale / 100) + "px";
+    localStorage.setItem("orbita-partner-font-scale",String(fontScale));
+  },[fontScale]);
+  useEffect(() => {
+    if (contrast === "standard") delete document.documentElement.dataset.colorVision;
+    else document.documentElement.dataset.colorVision = contrast;
+    localStorage.setItem("orbita-partner-contrast",contrast);
+    return () => { delete document.documentElement.dataset.colorVision; };
+  },[contrast]);
+  useEffect(() => {
+    setCode(""); setContact({name:"",phone:""}); setNotice(""); setError("");
     if (!user) return;
     let active = true;
     setBusy(true);
-    httpsCallable(firebase.functions, "partnerEnrollment")({action:"lookup"})
+    httpsCallable(firebase.functions,"partnerEnrollment")({action:"lookup"})
       .then(({data}) => {
-        if (!active) return;
-        if (data.enrolled) {
-          if (data.appearance) {setAppearance(data.appearance); setDraft(data.appearance);}
-          setCode(data.code);
-          setContact(data.contact);
-          setPayout({pixKeyType:data.payout?.pixKeyType || "cpf", pixKey:"", pixKeyMasked:data.payout?.pixKeyMasked || "", verificationStatus:data.payout?.verificationStatus || "not-provided"});
-        }
+        if (!active || !data.enrolled) return;
+        const savedAppearance = data.appearance || {};
+        const nextAppearance = {
+          ...savedAppearance,
+          backgroundColor: savedAppearance.backgroundColor === "#f3f6f5" || !savedAppearance.backgroundColor ? "#0f172a" : savedAppearance.backgroundColor,
+          accentColor: savedAppearance.accentColor === "#087f68" || !savedAppearance.accentColor ? "#60a5fa" : savedAppearance.accentColor,
+        };
+        let localCatalog = null;
+        try { localCatalog = localStorage.getItem("orbita-partner-catalog:" + data.code); } catch {}
+        const nextCatalog = data.catalog || (localCatalog ? JSON.parse(localCatalog) : DEFAULT_CATALOG);
+        setAppearance(nextAppearance); setDraftAppearance(nextAppearance);
+        setCatalog(nextCatalog); setDraftCatalog(nextCatalog);
+        setCode(data.code); setContact(data.contact || {name:"",phone:""});
+        setPayout({pixKeyType:data.payout?.pixKeyType || "cpf",pixKey:"",pixKeyMasked:data.payout?.pixKeyMasked || "",verificationStatus:data.payout?.verificationStatus || "not-provided"});
       })
-      .catch(e => { if (active) setError(e.message); })
-      .finally(() => { if (active) setBusy(false); });
+      .catch(e => { if(active) setError(e.message); })
+      .finally(() => { if(active) setBusy(false); });
     return () => { active = false; };
-  }, [user?.uid]);
+  },[user?.uid]);
   useEffect(() => {
     setReport(null); setReportError("");
     if (!user || !code) return;
     let active = true;
-    httpsCallable(firebase.functions, "partnerReport")({}).then(({data}) => {
-      if (active) setReport(data);
-    }).catch(e => {if (active) setReportError(e.message);});
-    return () => {active = false;};
-  }, [user?.uid, code]);
-  async function saveAppearance(e) {
-    e.preventDefault(); setBusy(true); setError(""); setNotice("");
-    try {
-      await httpsCallable(firebase.functions, "partnerEnrollment")({action:"appearance", appearance:draft});
-      setAppearance(draft); setNotice("Aparência salva.");
-    } catch(e) {setError(e.message);} finally {setBusy(false);}
-  }
-  async function savePayout(event) {
-    event.preventDefault();
+    httpsCallable(firebase.functions,"partnerReport")({})
+      .then(({data}) => { if(active) setReport(data); })
+      .catch(e => { if(active) setReportError(e.message); });
+    return () => { active = false; };
+  },[user?.uid,code]);
+
+  async function enroll(update=false) {
     setBusy(true); setError(""); setNotice("");
     try {
-      const {data} = await httpsCallable(firebase.functions, "partnerEnrollment")({
-        action:"payout",
-        payout:{pixKeyType:payout.pixKeyType, pixKey:payout.pixKey},
-      });
-      setPayout({...payout, pixKey:"", pixKeyMasked:data.payout.pixKeyMasked, verificationStatus:data.payout.verificationStatus});
-      setNotice("Chave Pix registrada com proteção criptográfica. A validação e a conexão Mercado Pago ainda são etapas separadas.");
-    } catch(e) { setError(e.message); }
-    finally { setBusy(false); }
+      const response = await httpsCallable(firebase.functions,"partnerEnrollment")({contact});
+      setContact(response.data.contact || {name:"",phone:""}); setCode(response.data.code);
+      setNotice(update ? "Dados de contato atualizados." : "Cadastro de parceiro concluído.");
+    } catch(e) { setError(e.message); } finally { setBusy(false); }
   }
-  async function enroll(update = false) {
-    setBusy(true);
-    setError("");
-    setNotice("");
+  async function saveAppearance(event) {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
-      const response = await httpsCallable(firebase.functions, "partnerEnrollment")({contact});
-      setContact(response.data.contact || {name:"",phone:""});
-      setCode(response.data.code);
-      if (update) setNotice("Dados de contato atualizados.");
-    } catch (e) { setError(e.message); }
-    finally { setBusy(false); }
+      await httpsCallable(firebase.functions,"partnerEnrollment")({action:"appearance",appearance:draftAppearance});
+      setAppearance(draftAppearance); setNotice("Aparência do painel salva.");
+    } catch(e) { setError(e.message); } finally { setBusy(false); }
   }
-  if (user === undefined) return <p>Carregando…</p>;
-  if (!user) return <Auth partner initialRegister onPartnerEnrolled={({code, contact: savedContact}) => { setCode(code); setContact(savedContact || {name:"",phone:""}); }} />;
-  const link = new URL("/", window.location.origin);
-  link.searchParams.set("indicacao", code);
-  link.hash = "/register";
+  async function saveCatalog(event) {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    try {
+      if (import.meta.env.DEV) {
+        const localCatalog = {...draftCatalog, items:[...draftCatalog.items]};
+        localStorage.setItem("orbita-partner-catalog:" + code, JSON.stringify({...localCatalog, name:contact.name, phone:localCatalog.showPhone ? contact.phone : ""}));
+        setCatalog(localCatalog); setDraftCatalog(localCatalog);
+        setNotice("Catálogo salvo somente neste navegador para teste local. A publicação definitiva será persistida no servidor após a implantação das Functions.");
+      } else {
+        const {data} = await httpsCallable(firebase.functions,"partnerEnrollment")({action:"catalog",catalog:draftCatalog});
+        setCatalog(data.catalog); setDraftCatalog(data.catalog);
+        setNotice(data.catalog.published ? "Catálogo publicado. Seu link já pode ser compartilhado." : "Catálogo salvo como rascunho.");
+      }
+    } catch(e) { setError(e.message); } finally { setBusy(false); }
+  }
+  async function savePayout(event) {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    try {
+      const {data} = await httpsCallable(firebase.functions,"partnerEnrollment")({action:"payout",payout:{pixKeyType:payout.pixKeyType,pixKey:payout.pixKey}});
+      setPayout({...payout,pixKey:"",pixKeyMasked:data.payout.pixKeyMasked,verificationStatus:data.payout.verificationStatus});
+      setNotice("Chave Pix registrada com proteção criptográfica. A validação e a conexão Mercado Pago são etapas separadas.");
+    } catch(e) { setError(e.message); } finally { setBusy(false); }
+  }
+
+  if (user === undefined) return <main className="grid min-h-screen place-items-center bg-slate-100 dark:bg-slate-950"><p role="status">Carregando área do parceiro…</p></main>;
+  if (!user) return <Auth partner initialRegister onPartnerEnrolled={({code,contact:savedContact}) => {setCode(code);setContact(savedContact || {name:"",phone:""});}} />;
   const activeStores = report?.referrals.filter(r => r.status === "active").length || 0;
-  const invalidRange = from && to && from > to;
   const referrals = report?.referrals.filter(r => (!from || r.createdAt?.slice(0,10) >= from) && (!to || r.createdAt?.slice(0,10) <= to)) || [];
-  return <div className="min-h-screen lg:grid lg:grid-cols-[260px_1fr]" data-company-theme="true" style={companyAppearance(appearance.backgroundColor,appearance.accentColor)}>
-    <aside className="bg-surface p-6 lg:min-h-screen border-r">
-      <a href="/#/parceiros/portal" className="text-3xl font-bold text-brand">◉ Órbita</a>
-      <p className="my-6 break-all">{user.email}<br/><span className="text-brand">Parceiro</span></p>
-      <nav aria-label="Área do parceiro" className="grid gap-2">
-        {[["overview","Visão geral"],["referrals","Clientes indicados"],["earnings","Ganhos e bonificação"],["contact","Meu link e contato"],["payout","Recebimento"],["settings","Configurações"]].map(([id,label]) => <button key={id} aria-current={page===id ? "page" : undefined} className={`rounded-xl p-3 text-left ${page===id ? "bg-emerald-900 text-white" : ""}`} onClick={() => {setPage(id);setNotice("");setError("");}}>{label}</button>)}
-        <a className="p-3" href="/#/planos">Planos da Órbita</a>
-        <a className="p-3" href="/#/suporte">Central de suporte</a>
-        <button className="p-3 text-left" onClick={() => repository.logout()}>Sair</button>
-      </nav>
-    </aside>
-    <main className="mx-auto w-full max-w-6xl space-y-5 p-6 lg:p-10">
-    <header className="flex flex-wrap items-center justify-between gap-4"><p>Programa de parceiros</p></header>
-    <h1 className="text-3xl font-semibold">Área do parceiro</h1>
-    {(page === "contact" || !code) && <Card title="Meu link e contato">
-      {code ? <label className="block">Seu link de indicação
-        <input className="mt-2 w-full rounded border p-2" readOnly value={link.href} onFocus={e => e.target.select()}/>
-      </label> : null}
-      <form className="mt-5 grid gap-3" onSubmit={e => {e.preventDefault(); enroll(!!code);}}>
-        <label>Nome público do parceiro<input className="block w-full" required maxLength={80} value={contact.name} onChange={e => setContact({...contact,name:e.target.value})}/></label>
-        <label>Telefone para contato com DDD<input className="block w-full" type="tel" placeholder="27999999999" required value={contact.phone} onChange={e => setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label>
-        <p>Seu telefone será utilizado para contato e não será publicado no link de indicação.</p>
-        <Button disabled={busy}>{code ? "Salvar meus dados" : "Concluir cadastro de parceiro"}</Button>
-      </form>
-      {notice && <p role="status">{notice}</p>}
-      {error && <p role="alert">{error}</p>}
-    </Card>}
-    {code && (page === "overview" || page === "referrals" || page === "earnings") && <>
-      {reportError && <p role="alert">Não foi possível carregar o relatório: {reportError}</p>}
-      {!report && !reportError && <p role="status">Carregando relatório…</p>}
-      {report && <>
-        {page === "overview" && <Card title="Sua evolução">
-          <p className="text-3xl font-semibold">{activeStores} clientes ativos indicados</p>
-          <p className="mt-3 text-lg font-semibold text-brand">Sua participação: 50% da receita líquida</p>
-          <p className="mt-2">Sua participação não depende de faixas progressivas. A comissão é calculada sobre os pagamentos confirmados dos clientes indicados, depois da dedução das tarifas do meio de pagamento.</p>
-          <p className="mt-2 text-sm text-slate-500">A comissão permanece recorrente enquanto o cliente indicado estiver pagando e você permanecer elegível ao programa.</p>
-        </Card>}
-        {page === "referrals" && <Card title="Clientes indicados">
-          <div className="mb-4 flex flex-wrap gap-4"><label>De<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>Até<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><Button secondary onClick={()=>{setFrom("");setTo("");}}>Limpar filtros</Button></div>
-          <p>Filtro pela data da indicação. O status é o atual.</p>
-          {invalidRange ? <p role="alert">A data final deve ser igual ou posterior à inicial.</p> : referrals.length ? <ul className="divide-y">{referrals.map(r => <li className="py-3 break-all" key={r.id}>Loja {r.id} · {({active:"Ativa",pending:"Pendente",inactive:"Inativa",inactive_unpaid:"Desativada por falta de pagamento",canceled_by_customer:"Cancelada pelo cliente"})[r.status] || "Em análise"} · {r.createdAt ? new Date(r.createdAt).toLocaleDateString("pt-BR") : "Data indisponível"}</li>)}</ul> : <p className="py-6">Nenhuma indicação neste período.</p>}
-        </Card>}
-        {page === "earnings" && <>
-          <Card title="Comissões — participação de 50%">
-            <p>Você recebe 50% da receita líquida dos pagamentos confirmados dos clientes que indicou. Primeiro são descontadas as tarifas do gateway; depois, o valor líquido é dividido em 50% para o parceiro, 20% para a reserva de bonificação e 30% para a operação Órbita.</p>
-            <p className="mt-3">Exemplo: em um pagamento bruto de R$ 100,00 com tarifa de R$ 4,00, o líquido é R$ 96,00. Sua participação é R$ 48,00.</p>
-            <p className="mt-3">O extrato, a conciliação e a solicitação de repasses serão habilitados quando os pagamentos e webhooks do provedor estiverem integrados. Nenhum saldo estimado é apresentado como dinheiro disponível.</p>
-          </Card>
-          <Card title="Bonificação anual — ranking por desempenho">
-            <p>20% da receita líquida de cada pagamento é destinada à reserva de bonificação anual. A distribuição considera o resultado dos clientes efetivamente pagantes indicados.</p>
-            <p className="mt-3">A primeira metade do ranking recebe peso 2 e a segunda metade recebe peso 1. A participação individual depende do fechamento anual, dos pagamentos e estornos conciliados, dos custos apurados e da elegibilidade prevista no regulamento.</p>
-            <p className="mt-3">O ranking e os valores individuais só serão exibidos como definitivos após a apuração auditável. Por enquanto, não há saldo de bonificação ou repasse confirmado disponível.</p>
-          </Card>
-        </>}
-      </>}
-    </>}
-    {code && page === "payout" && <Card title="Dados para recebimento">
-      <p className="text-sm">Informe uma chave Pix de sua titularidade. A chave é criptografada no servidor e a tela exibe somente uma versão mascarada.</p>
-      <form onSubmit={savePayout} className="mt-5 grid gap-4">
-        <label>Tipo de chave Pix<select className="block w-full rounded border p-2" value={payout.pixKeyType} onChange={e=>setPayout({...payout,pixKeyType:e.target.value})}>
-          <option value="cpf">CPF</option><option value="cnpj">CNPJ</option><option value="email">E-mail</option><option value="phone">Telefone</option><option value="random">Chave aleatória</option>
-        </select></label>
-        <label>Chave Pix<input className="block w-full rounded border p-2" required maxLength={100} value={payout.pixKey} onChange={e=>setPayout({...payout,pixKey:e.target.value.trim()})} placeholder="Informe sua chave Pix"/></label>
-        {payout.pixKeyMasked && <p className="text-sm">Chave cadastrada: <b>{payout.pixKeyMasked}</b> · Situação: {payout.verificationStatus === "verified" ? "Validada" : "Aguardando validação"}</p>}
-        <Button disabled={busy}>{busy ? "Salvando…" : payout.pixKeyMasked ? "Atualizar chave Pix" : "Salvar chave Pix"}</Button>
-      </form>
-      <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-        A chave Pix cadastrada não substitui a conexão autorizada da sua conta Mercado Pago. O split e os repasses só poderão ser habilitados após a conta recebedora ser conectada por OAuth e aprovada pelo provedor. Não há transferências reais habilitadas nesta etapa.
+  const invalidRange = from && to && from > to;
+  const catalogUrl = code ? new URL("/#/parceiros/catalogo/" + code,window.location.origin).href : "";
+  const selectedOptions = PACKAGE_OPTIONS.filter(item => selectedPackage.includes(item.id));
+  const proposal = [
+    "PROPOSTA PERSONALIZADA ÓRBITA",
+    "Parceiro: " + (contact.name || "Parceiro Órbita"),
+    "Pacote sugerido: " + selectedOptions.map(item => item.name).join(", "),
+    "",
+    ...selectedOptions.map(item => "• " + item.name + ": " + item.description),
+    "",
+    "A composição e o investimento serão definidos após entender a operação da empresa. Esta é uma simulação comercial, não cria conta, empresa ou cobrança.",
+  ].join("\n");
+  const whatsapp = contact.phone ? "https://wa.me/" + contact.phone.replace(/\D/g,"") + "?text=" + encodeURIComponent("Olá! Gostaria de conversar sobre uma solução Órbita.") : "";
+  const pages = [
+    ["overview","Visão geral",LayoutDashboard],
+    ["referrals","Clientes indicados",Users],
+    ["catalog","Meu catálogo",Globe],
+    ["package","Pacote de demonstração",Package],
+    ["earnings","Ganhos e bonificação",Wallet],
+    ["contact","Link e contato",Link2],
+    ["payout","Recebimento",Wallet],
+    ["appearance","Aparência e acessibilidade",Palette],
+  ];
+  const nav = (compact=false) => <nav aria-label="Navegação do parceiro" className={compact ? "flex min-w-max gap-2 overflow-x-auto px-4 pb-3" : "grid gap-1"}>
+    {pages.map(([id,label,Icon]) => <button key={id} type="button" aria-current={page===id ? "page" : undefined} onClick={() => {setPage(id);setNotice("");setError("");}} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${page===id ? "bg-emerald-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"} ${compact ? "whitespace-nowrap" : ""}`}><Icon size={18}/>{label}</button>)}
+  </nav>;
+  const title = code ? (pages.find(([id]) => id===page)?.[1] || "Visão geral") : "Concluir cadastro";
+  const appearanceStyle = companyAppearance(appearance.backgroundColor,appearance.accentColor);
+  const inputClass = "mt-1 block w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-400 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/40";
+  const panel = "rounded-2xl border border-slate-800 bg-slate-900 p-5 text-slate-100 shadow-sm sm:p-6";
+
+  return <div className="min-h-screen bg-slate-950 text-slate-100" data-company-theme="true" style={appearanceStyle}>
+    <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 text-slate-100 backdrop-blur">
+      <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <a href="/#/parceiros/portal" className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-800 text-xl font-bold text-white">◉</span><span className="min-w-0"><b className="block text-lg leading-tight tracking-tight">Órbita</b><span className="block text-xs text-slate-500 dark:text-slate-400">Central de parceiros</span></span></a>
+        <div className="flex items-center gap-2"><span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200"><Building2 size={14}/> PERFIL DE PARCERIA</span><button type="button" onClick={() => setTheme(value => value==="dark" ? "light" : "dark")} aria-label={theme==="dark" ? "Ativar tema claro" : "Ativar tema escuro"} className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">{theme==="dark" ? <Sun size={18}/> : <Moon size={18}/>}</button><button type="button" onClick={() => repository.logout()} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Sair</button></div>
       </div>
-      {notice && <p role="status" className="mt-3">{notice}</p>}{error && <p role="alert" className="mt-3">{error}</p>}
-    </Card>}
-    {code && page === "settings" && <Card title="Aparência da área do parceiro"><form onSubmit={saveAppearance} className="grid gap-4">
-      <label>Cor do fundo<input type="color" value={draft.backgroundColor} onChange={e=>setDraft({...draft,backgroundColor:e.target.value})}/></label>
-      <label>Cor de destaque<input type="color" value={draft.accentColor} onChange={e=>setDraft({...draft,accentColor:e.target.value})}/></label>
-      <Button disabled={busy}>Salvar aparência</Button>
-      {notice && <p role="status">{notice}</p>}{error && <p role="alert">{error}</p>}
-    </form></Card>}
-    <p>Você pode indicar a Órbita sem ter uma loja.</p>
-    <details><summary>Também sou lojista ou funcionário</summary>
-      <a href="/?area=loja#/app">Acessar ou cadastrar minha loja</a>
-    </details>
-    <a className="block" href="/#/planos">Consultar planos</a>
-    <button className="ml-5" onClick={async () => {setCode("");setError("");await repository.logout();}}>Sair</button>
-  </main></div>;
+      <div className="border-t border-slate-800 lg:hidden">{code && nav(true)}</div>
+    </header>
+    <div className={`mx-auto max-w-[1600px] ${code ? "grid lg:grid-cols-[270px_minmax(0,1fr)]" : ""}`}>
+      {code && <aside className="hidden min-h-[calc(100vh-65px)] border-r border-slate-800 bg-slate-900 p-5 text-slate-100 lg:flex lg:flex-col">
+        <div className="mb-5 rounded-2xl bg-gradient-to-br from-violet-950 to-emerald-900 p-4 text-white"><p className="text-xs font-semibold uppercase tracking-wider text-violet-200">Programa Órbita</p><p className="mt-2 text-lg font-semibold">Área exclusiva do parceiro</p><p className="mt-1 text-xs leading-5 text-slate-300">Apresente soluções, acompanhe indicações e personalize sua experiência.</p></div>
+        {code && nav()}
+        <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-700"><p className="truncate px-2 text-xs text-slate-500 dark:text-slate-400">{user.email}</p><button type="button" onClick={() => repository.logout()} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950">Encerrar sessão</button></div>
+      </aside>}
+      <main className="min-w-0 p-4 sm:p-6 lg:p-8">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3" data-help-title>
+          <div><p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-700 dark:text-emerald-300">Programa de parceiros Órbita</p><h1 className="mt-2 text-3xl font-bold tracking-tight">{title}</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{contact.name ? "Olá, " + contact.name + ". " : ""}Seu ambiente de relacionamento, demonstração e divulgação.</p></div>
+          <span className="rounded-full border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200">Parceiro · acesso comercial</span>
+        </div>
+        {(notice || error) && <div className={`mb-5 rounded-xl border p-4 text-sm ${error ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200" : "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"}`} role={error ? "alert" : "status"}>{error || notice}</div>}
+        {!code && <section className={panel}><h2 className="text-xl font-semibold">Conclua seu cadastro de parceiro</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Informe como os clientes poderão identificar você e como a equipe Órbita poderá entrar em contato.</p><form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={event => {event.preventDefault();enroll(false);}}><label className="text-sm font-medium">Nome público<input className={inputClass} required maxLength={80} value={contact.name} onChange={e=>setContact({...contact,name:e.target.value})}/></label><label className="text-sm font-medium">Telefone com DDD<input className={inputClass} type="tel" required placeholder="27999999999" value={contact.phone} onChange={e=>setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label><div className="sm:col-span-2"><Button disabled={busy}>{busy ? "Salvando…" : "Concluir cadastro"}</Button></div></form></section>}
+        {code && <div data-help-workspace className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-950 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-100"><span className="font-semibold">Você está no ambiente de parceiro — sem empresa operacional vinculada.</span><span className="text-xs">Demonstrações e propostas não criam contas nem cobranças.</span></div>}
+        {code && orbitOpen && <section className="mb-6 rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-white p-5 dark:border-cyan-900 dark:from-cyan-950/60 dark:to-slate-900"><div className="flex items-start gap-4"><div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-cyan-800 p-1"><OrbiAvatar/></div><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-widest text-cyan-800 dark:text-cyan-300">Orbit · seu guia</p><h2 className="mt-1 text-xl font-semibold">Olá! Vamos preparar suas apresentações?</h2><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">Explore o catálogo, monte pacotes de acordo com o perfil de cada negócio e use o guia passo a passo para conhecer este painel. Os recursos comerciais ficam em modo de demonstração.</p></div><button type="button" onClick={()=>{setOrbitOpen(false);localStorage.setItem("orbita-partner-orbit-dismissed","true");}} aria-label="Fechar apresentação do Orbit" className="rounded-lg p-2 text-slate-500 hover:bg-black/5 dark:hover:bg-white/10">×</button></div><div className="mt-4 flex flex-wrap gap-2"><Button type="button" onClick={()=>setPage("catalog")}>Montar meu catálogo</Button><Button type="button" secondary onClick={()=>document.querySelector("[data-help-tour-trigger]")?.click()}>Iniciar tour guiado</Button></div></section>}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900"><div className="text-sm"><b>Ajuda passo a passo</b><p className="text-xs text-slate-500 dark:text-slate-400">O Orbit explica os elementos desta tela sem alterar dados.</p></div><div className="w-52"><HelpTour page={page} tenantId="partner-portal" disabled={busy} /></div></div>
+        <div data-help-header className="sr-only">Área do parceiro</div>
+        <div data-help-content>
+          {code && page==="overview" && <div className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><div className={panel}><p className="text-sm text-slate-500 dark:text-slate-400">Clientes ativos indicados</p><p className="mt-3 text-3xl font-bold tabular-nums">{activeStores}</p></div><div className={panel}><p className="text-sm text-slate-500 dark:text-slate-400">Total de indicações</p><p className="mt-3 text-3xl font-bold tabular-nums">{report?.referrals.length ?? "—"}</p></div><div className={panel}><p className="text-sm text-slate-500 dark:text-slate-400">Participação prevista</p><p className="mt-3 text-3xl font-bold">50%</p><p className="mt-1 text-xs text-slate-500">Da receita líquida elegível</p></div><div className={panel}><p className="text-sm text-slate-500 dark:text-slate-400">Catálogo público</p><p className="mt-3 text-lg font-bold">{catalog.published ? "Publicado" : "Rascunho"}</p><p className="mt-1 text-xs text-slate-500">Configure em Meu catálogo</p></div></div>
+            {reportError && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800">{reportError}</p>}{!report && !reportError && <p role="status" className="text-sm text-slate-500">Carregando indicadores…</p>}
+            <div className={panel}><div className="flex items-center gap-2"><Sparkles className="text-emerald-700"/><h2 className="text-lg font-semibold">Seu papel como parceiro</h2></div><p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">Apresente a plataforma, entenda a operação do cliente e monte uma sugestão de pacote. A contratação, a criação da empresa e a ativação dos módulos acontecem somente no fluxo oficial do cliente com a Órbita.</p><div className="mt-5 grid gap-3 sm:grid-cols-3"><button onClick={()=>setPage("catalog")} className="rounded-xl border border-slate-200 p-4 text-left hover:border-emerald-500 dark:border-slate-700"><Globe className="mb-3 text-emerald-700"/><b className="block">Divulgar soluções</b><span className="mt-1 block text-xs text-slate-500">Publique seu catálogo comercial.</span></button><button onClick={()=>setPage("package")} className="rounded-xl border border-slate-200 p-4 text-left hover:border-emerald-500 dark:border-slate-700"><Package className="mb-3 text-emerald-700"/><b className="block">Montar pacote</b><span className="mt-1 block text-xs text-slate-500">Simule uma proposta personalizada.</span></button><button onClick={()=>setPage("referrals")} className="rounded-xl border border-slate-200 p-4 text-left hover:border-emerald-500 dark:border-slate-700"><Users className="mb-3 text-emerald-700"/><b className="block">Acompanhar indicações</b><span className="mt-1 block text-xs text-slate-500">Consulte seus clientes indicados.</span></button></div></div>
+          </div>}
+          {code && page==="referrals" && <section className={panel}><h2 className="text-lg font-semibold">Clientes indicados</h2><p className="mt-1 text-sm text-slate-500">Filtre pela data em que a indicação foi registrada. O status exibido é o atual.</p><div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]"><label className="text-sm">De<input className={inputClass} type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label className="text-sm">Até<input className={inputClass} type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><Button type="button" secondary onClick={()=>{setFrom("");setTo("");}}>Limpar</Button></div>{invalidRange ? <p role="alert" className="mt-4 text-sm text-rose-700">A data final deve ser igual ou posterior à inicial.</p> : <div className="mt-5 divide-y divide-slate-200 dark:divide-slate-700">{referrals.length ? referrals.map(r=><div className="flex flex-wrap items-center justify-between gap-3 py-4" key={r.id}><div><p className="font-semibold">Indicação {r.id.slice(0,8)}</p><p className="text-xs text-slate-500">{r.createdAt ? new Date(r.createdAt).toLocaleDateString("pt-BR") : "Data indisponível"}</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold dark:bg-slate-800">{({active:"Ativa",pending:"Pendente",inactive:"Inativa",inactive_unpaid:"Desativada por falta de pagamento",canceled_by_customer:"Cancelada pelo cliente"})[r.status] || "Em análise"}</span></div>) : <p className="py-8 text-center text-sm text-slate-500">Nenhuma indicação neste período.</p>}</div>}</section>}
+          {code && page==="catalog" && <section className={panel}><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-semibold">Seu site-catálogo Órbita</h2><p className="mt-1 text-sm text-slate-500">Crie uma apresentação com sua identidade e compartilhe antes da reunião com o cliente.</p></div><span className={`rounded-full px-3 py-1.5 text-xs font-bold ${catalog.published ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200"}`}>{catalog.published ? "Publicado" : "Rascunho"}</span></div><form className="mt-5 grid gap-4" onSubmit={saveCatalog}><label className="text-sm font-medium">Título principal<input className={inputClass} maxLength={100} required value={draftCatalog.headline} onChange={e=>setDraftCatalog({...draftCatalog,headline:e.target.value})}/></label><label className="text-sm font-medium">Apresentação<textarea className={inputClass+" min-h-32"} maxLength={1200} required value={draftCatalog.description} onChange={e=>setDraftCatalog({...draftCatalog,description:e.target.value})}/><span className="mt-1 block text-xs text-slate-500">{draftCatalog.description.length}/1200 caracteres</span></label><label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700"><input type="checkbox" checked={draftCatalog.showPhone===true} onChange={e=>setDraftCatalog({...draftCatalog,showPhone:e.target.checked})}/><span><b>Exibir meu telefone no catálogo público</b><span className="mt-1 block text-xs text-slate-500">Seu telefone só será mostrado no site se você autorizar esta opção.</span></span></label><fieldset><legend className="text-sm font-semibold">Recursos que deseja apresentar</legend><div className="mt-3 grid gap-3 sm:grid-cols-2">{CATALOG.map(([id,label,description,Icon])=><label key={id} className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 hover:border-emerald-500 dark:border-slate-700"><input type="checkbox" checked={draftCatalog.items.includes(id)} onChange={e=>setDraftCatalog({...draftCatalog,items:e.target.checked ? [...draftCatalog.items,id] : draftCatalog.items.filter(item=>item!==id)})}/><span><b className="flex items-center gap-2 text-sm"><Icon size={16}/>{label}</b><span className="mt-1 block text-xs text-slate-500">{description}</span></span></label>)}</div></fieldset><label className="flex items-start gap-3 rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-800"><input type="checkbox" checked={draftCatalog.published} onChange={e=>setDraftCatalog({...draftCatalog,published:e.target.checked})}/><span><b>Publicar meu catálogo</b><span className="mt-1 block text-xs text-slate-500">Ao salvar, qualquer pessoa com o link poderá ver esta apresentação. Você pode despublicar quando quiser.</span></span></label><div className="flex flex-wrap gap-2"><Button disabled={busy || !draftCatalog.items.length}>{busy ? "Salvando…" : "Salvar catálogo"}</Button>{catalogUrl && catalog.published && <Button type="button" secondary onClick={()=>window.open(catalogUrl,"_blank","noopener,noreferrer")}>Abrir catálogo <ExternalLink size={16}/></Button>}</div></form>{catalogUrl && catalog.published && <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950"><p className="text-sm font-semibold">Link público do catálogo</p><p className="mt-2 break-all text-xs">{catalogUrl}</p><Button type="button" secondary onClick={()=>{navigator.clipboard?.writeText(catalogUrl);setNotice("Link do catálogo copiado.");}}><Copy size={15}/> Copiar link</Button></div>}</section>}
+          {code && page==="package" && <section className={panel}><h2 className="text-xl font-semibold">Monte um pacote personalizado</h2><p className="mt-1 text-sm text-slate-500">Selecione os recursos que fazem sentido para o cenário do cliente. A seleção serve para demonstração e proposta comercial, não habilita módulos nem cria uma empresa.</p><div className="mt-5 grid gap-3 sm:grid-cols-2">{PACKAGE_OPTIONS.map(option=><label key={option.id} className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 hover:border-emerald-500 dark:border-slate-700"><input type="checkbox" checked={selectedPackage.includes(option.id)} onChange={e=>setSelectedPackage(current=>e.target.checked ? [...current,option.id] : current.filter(id=>id!==option.id))}/><span><b className="text-sm">{option.name}</b><span className="mt-1 block text-xs leading-5 text-slate-500">{option.description}</span></span></label>)}</div><div className="mt-5 rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Prévia da proposta</h3><span className="text-xs text-slate-500">{selectedOptions.length} itens</span></div>{selectedOptions.length ? <ul className="mt-3 space-y-2 text-sm">{selectedOptions.map(item=><li key={item.id} className="flex items-center gap-2"><CheckCircle2 size={16} className="text-emerald-700"/>{item.name} — {item.description}</li>)}</ul> : <p className="mt-3 text-sm text-slate-500">Selecione ao menos um recurso para montar a proposta.</p>}<p className="mt-4 text-xs leading-5 text-slate-500">O preço é definido após análise do uso, integrações e necessidades do cliente. Nenhum valor ou compromisso é gerado nesta simulação.</p><Button type="button" disabled={!selectedOptions.length} onClick={()=>{navigator.clipboard?.writeText(proposal);setNotice("Resumo da proposta copiado para compartilhar com o cliente.");}}><Copy size={16}/> Copiar proposta</Button>{whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer" className="ml-3 inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 underline dark:text-emerald-300">Conversar sobre o pacote</a>}</div></section>}
+          {code && page==="earnings" && <div className="space-y-4"><section className={panel}><h2 className="text-lg font-semibold">Comissões — participação de 50%</h2><p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">A participação prevista é de 50% da receita líquida dos pagamentos confirmados dos clientes indicados, após as tarifas do meio de pagamento. A divisão restante considera 20% para a reserva de bonificação e 30% para a operação Órbita.</p><p className="mt-3 text-sm">Exemplo ilustrativo: em um pagamento bruto de R$ 100,00 com tarifa de R$ 4,00, o líquido é R$ 96,00 e a participação do parceiro seria {money(4800)}.</p><p className="mt-3 text-xs text-slate-500">Extrato, conciliação e solicitação de repasses serão habilitados após integração dos pagamentos e webhooks. Nenhum saldo estimado é apresentado como dinheiro disponível.</p></section><section className={panel}><h2 className="text-lg font-semibold">Bonificação anual</h2><p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">20% da receita líquida é destinada à reserva de bonificação. A distribuição depende do fechamento anual, dos pagamentos e estornos conciliados, dos custos apurados e da elegibilidade prevista no regulamento. Os valores só serão exibidos como definitivos após apuração auditável.</p></section></div>}
+          {code && page==="contact" && <section className={panel}><h2 className="text-lg font-semibold">Seu link de indicação e contato</h2><form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();enroll(true);}}><label className="text-sm font-medium">Nome público<input className={inputClass} required maxLength={80} value={contact.name} onChange={e=>setContact({...contact,name:e.target.value})}/></label><label className="text-sm font-medium">Telefone com DDD<input className={inputClass} type="tel" required value={contact.phone} onChange={e=>setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label><div className="sm:col-span-2"><Button disabled={busy}>Salvar dados de contato</Button></div></form><div className="mt-5 border-t border-slate-200 pt-5 dark:border-slate-700"><label className="text-sm font-semibold">Link de indicação<input className={inputClass} readOnly value={new URL("/?indicacao="+code,window.location.origin).href} onFocus={e=>e.target.select()}/></label><Button type="button" secondary onClick={()=>{navigator.clipboard?.writeText(new URL("/?indicacao="+code,window.location.origin).href);setNotice("Link de indicação copiado.");}}><Copy size={16}/> Copiar link</Button>{catalogUrl && <p className="mt-4 break-all text-xs text-slate-500">Catálogo: {catalogUrl}</p>}</div></section>}
+          {code && page==="payout" && <section className={panel}><h2 className="text-lg font-semibold">Dados para recebimento</h2><p className="mt-2 text-sm text-slate-500">A chave é criptografada no servidor e a tela exibe somente uma versão mascarada.</p><form onSubmit={savePayout} className="mt-5 grid gap-4 sm:max-w-xl"><label className="text-sm font-medium">Tipo de chave Pix<select className={inputClass} value={payout.pixKeyType} onChange={e=>setPayout({...payout,pixKeyType:e.target.value})}><option value="cpf">CPF</option><option value="cnpj">CNPJ</option><option value="email">E-mail</option><option value="phone">Telefone</option><option value="random">Chave aleatória</option></select></label><label className="text-sm font-medium">Chave Pix<input className={inputClass} required maxLength={100} value={payout.pixKey} onChange={e=>setPayout({...payout,pixKey:e.target.value.trim()})} placeholder="Informe sua chave Pix"/></label>{payout.pixKeyMasked && <p className="text-sm">Chave cadastrada: <b>{payout.pixKeyMasked}</b> · {payout.verificationStatus==="verified" ? "Validada" : "Aguardando validação"}</p>}<Button disabled={busy}>{busy ? "Salvando…" : payout.pixKeyMasked ? "Atualizar chave Pix" : "Salvar chave Pix"}</Button></form><div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">A chave Pix não substitui a conexão autorizada da conta Mercado Pago. Split e repasses dependem de OAuth e aprovação do provedor. Não há transferências reais habilitadas nesta etapa.</div></section>}
+          {code && page==="appearance" && <div className="space-y-4"><section className={panel}><h2 className="text-lg font-semibold">Identidade visual do painel</h2><p className="mt-1 text-sm text-slate-500">Personalize as cores que identificam sua área de parceiro.</p><form onSubmit={saveAppearance} className="mt-5 grid gap-4 sm:max-w-xl"><label className="flex items-center justify-between gap-4 text-sm font-medium">Cor de fundo<input type="color" value={draftAppearance.backgroundColor} onChange={e=>setDraftAppearance({...draftAppearance,backgroundColor:e.target.value})} className="h-11 w-16 cursor-pointer rounded-lg border p-1"/></label><label className="flex items-center justify-between gap-4 text-sm font-medium">Cor de destaque<input type="color" value={draftAppearance.accentColor} onChange={e=>setDraftAppearance({...draftAppearance,accentColor:e.target.value})} className="h-11 w-16 cursor-pointer rounded-lg border p-1"/></label><Button disabled={busy}>Salvar identidade visual</Button></form></section><section className={panel}><h2 className="text-lg font-semibold">Acessibilidade e leitura</h2><div className="mt-4 grid gap-5 sm:grid-cols-2"><div><label className="text-sm font-medium">Tamanho do texto</label><div className="mt-2 flex items-center gap-2"><button type="button" disabled={fontScale<=100} onClick={()=>setFontScale(v=>Math.max(100,v-10))} className="rounded-lg border px-3 py-2">A−</button><span className="min-w-14 text-center text-sm tabular-nums">{fontScale}%</span><button type="button" disabled={fontScale>=150} onClick={()=>setFontScale(v=>Math.min(150,v+10))} className="rounded-lg border px-3 py-2">A+</button><button type="button" onClick={()=>setFontScale(100)} className="text-xs underline">Redefinir</button></div></div><label className="text-sm font-medium">Contraste e percepção de cores<select className={inputClass} value={contrast} onChange={e=>setContrast(e.target.value)}><option value="standard">Padrão</option><option value="high-contrast">Alto contraste</option><option value="protanopia">Ajuste para protanopia</option><option value="deuteranopia">Ajuste para deuteranopia</option><option value="tritanopia">Ajuste para tritanopia</option><option value="achromatopsia">Escala monocromática</option></select></label></div><p className="mt-4 text-xs text-slate-500">Tema claro/escuro fica disponível no topo do painel. Preferências de leitura são aplicadas neste navegador.</p></section></div>}
+        </div>
+        <footer className="mt-8 border-t border-slate-200 py-5 text-xs leading-6 text-slate-500 dark:border-slate-800 dark:text-slate-400"><p className="font-semibold">Órbita · Programa de parceiros</p><p>O perfil de parceria é separado do ambiente operacional do cliente. A demonstração não cria empresas, não ativa módulos e não gera cobranças.</p><p className="mt-2"><a className="underline" href="/#/planos">Conhecer planos</a> · <a className="underline" href="/#/suporte">Central de suporte</a> · <a className="underline" href="/#/parceiros">Programa de parceiros</a></p></footer>
+      </main>
+    </div>
+  </div>;
 }

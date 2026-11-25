@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
-import { accountEntry, partnerReport } from "../src/index.js";
+import { accountEntry, partnerReport, partnerPublicCatalog } from "../src/index.js";
 
 test("entrada identifica cadastro sem criar usuário e limita tentativas", async () => {
   const db = getFirestore(), auth = getAuth();
@@ -40,4 +40,37 @@ test("relatório usa UID autenticado e rejeita visitante ou excesso de registros
     size=501;
     await assert.rejects(partnerReport.run({auth:{uid:"partner-a"}}),{code:"resource-exhausted"});
   } finally {db.collection=original;}
+});
+
+
+test("catálogo público retorna somente conteúdo publicado do parceiro", async () => {
+  const db = getFirestore(), original = db.collection;
+  const code = "ABCDEFGHIJKLMNOPQRST";
+  let published = true;
+  let showPhone = false;
+  db.collection = name => {
+    if (name === "partnerInvites") return {doc:key => {
+      assert.equal(key, code);
+      return {get:async()=>({exists:true,get:field=>field==="uid" ? "partner-a" : null})};
+    }};
+    if (name === "partners") return {doc:uid => {
+      assert.equal(uid,"partner-a");
+      return {get:async()=>({exists:true,get:field => field==="catalog"
+        ? {published,headline:"Conheça a Órbita",description:"Soluções para sua empresa",items:["sales"],showPhone}
+        : field==="contact" ? {name:"Parceiro Teste",phone:"+5527999999999"} : null})};
+    }};
+    throw new Error("Coleção inesperada: " + name);
+  };
+  try {
+    const result = await partnerPublicCatalog.run({data:{code}});
+    assert.equal(result.name,"Parceiro Teste");
+    assert.equal(result.headline,"Conheça a Órbita");
+    assert.deepEqual(result.items,["sales"]);
+    assert.equal(result.phone,"");
+    showPhone = true;
+    const withPhone = await partnerPublicCatalog.run({data:{code}});
+    assert.equal(withPhone.phone,"+5527999999999");
+    published = false;
+    await assert.rejects(partnerPublicCatalog.run({data:{code}}),{code:"not-found"});
+  } finally { db.collection = original; }
 });

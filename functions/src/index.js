@@ -3,11 +3,13 @@ import { defineSecret } from "firebase-functions/params";
 import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayout.js";
 export { commercialPlans } from "./planCatalog.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
+import { findActiveSponsorPromotion } from "./domain/sponsorPromotion.js";
 import { subscriptionBillingStatus } from "./domain/subscriptionBillingStatus.js";
 import { billingLifecycleStatus } from "./domain/billingLifecycle.js";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { observed, usageReport, usagePricingConfig as readUsagePricingConfig } from "./usage.js";
@@ -46,6 +48,19 @@ setGlobalOptions({
   maxInstances: 10,
 });
 const db = getFirestore();
+
+async function sponsorPromotionForUid(uid, verifiedEmail = "", now = Date.now()) {
+  let email = verifiedEmail;
+  if (!email) {
+    try {
+      const account = await getAuth().getUser(uid);
+      if (account.emailVerified) email = account.email || "";
+    } catch (error) {
+      console.warn("Could not resolve sponsor account email", { uid, message: error?.message });
+    }
+  }
+  return findActiveSponsorPromotion(db, uid, now, email);
+}
 const partnerDataEncryptionKey = defineSecret("PARTNER_DATA_ENCRYPTION_KEY");
 const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company"]);
 const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management", "quality"]);
@@ -164,6 +179,7 @@ function quantity(payload, product) {
 /** Lista empresas somente pelo índice do usuário; cadastro de funcionário atualiza esse índice. */
 export const memberships = onCall(async (req) => {
   const uid = uidOf(req);
+  const sponsorPromotion = await findActiveSponsorPromotion(db, uid);
   const refs = await db.collection(`users/${uid}/tenants`).limit(10000).get();
   const rows = await Promise.all(
     refs.docs.map(async (ref) => {
@@ -189,6 +205,8 @@ export const memberships = onCall(async (req) => {
 /** Lista somente empresas cujo ownerUid é o usuário autenticado, inclusive arquivadas. */
 export const ownedEstablishments = onCall(async (req) => {
   const uid = uidOf(req);
+  const verifiedEmail = req.auth?.token?.email_verified === true ? req.auth.token.email : "";
+  const sponsorPromotion = await sponsorPromotionForUid(uid, verifiedEmail);
   const refs = await db.collection(`users/${uid}/tenants`).limit(10000).get();
   const rows = await Promise.all(refs.docs.map(async (ref) => {
     const snapshot = await db.doc(`tenants/${ref.id}`).get();
@@ -210,6 +228,9 @@ export const ownedEstablishments = onCall(async (req) => {
       website: data.website || "",
       salePolicy: data.salePolicy || "automatic",
       allowNegativeStock: data.allowNegativeStock === true,
+      sponsorEligible: sponsorPromotion.active,
+      sponsorPromotionEnabled: data.sponsorPromotionEnabled === true,
+      logoId: data.logoId || "",
     };
   }));
   return rows.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
@@ -284,10 +305,22 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
     await ref.update({appearance:{backgroundColor:appearance.backgroundColor, accentColor:appearance.accentColor}});
     return {saved:true};
   }
+  if (req.data?.action === "catalog") {
+    if (!(await ref.get()).exists) fail("Cadastre-se como parceiro primeiro.", "failed-precondition");
+    const submitted = req.data.catalog || {};
+    const headline = text(submitted.headline, 100);
+    const description = text(submitted.description, 1200);
+    const selected = Array.isArray(submitted.items) ? submitted.items.slice(0, 8) : [];
+    const allowed = new Set(["overview", "sales", "inventory", "finance", "customers", "website", "real-estate", "support"]);
+    if (!headline || !description || selected.some(item => !allowed.has(item))) fail("Revise o título, a apresentação e os recursos do catálogo.");
+    const catalog = { headline, description, items: [...new Set(selected)], published: submitted.published === true, showPhone: submitted.showPhone === true, updatedAt: FieldValue.serverTimestamp() };
+    await ref.update({ catalog });
+    return { saved: true, catalog: { headline, description, items: catalog.items, published: catalog.published } };
+  }
   if (req.data?.action === "lookup") {
     const existing = await ref.get();
     return existing.exists
-      ? { enrolled: true, appearance:existing.get("appearance") || null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""}, payout: existing.get("payout") ? {pixKeyType:existing.get("payout.pixKeyType"), pixKeyMasked:existing.get("payout.pixKeyMasked"), verificationStatus:existing.get("payout.verificationStatus") || "pending"} : null }
+      ? { enrolled: true, appearance:existing.get("appearance") || null, catalog:existing.get("catalog") ? {headline:existing.get("catalog.headline"), description:existing.get("catalog.description"), items:existing.get("catalog.items") || [], published:existing.get("catalog.published") === true, showPhone:existing.get("catalog.showPhone") === true} : null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""}, payout: existing.get("payout") ? {pixKeyType:existing.get("payout.pixKeyType"), pixKeyMasked:existing.get("payout.pixKeyMasked"), verificationStatus:existing.get("payout.verificationStatus") || "pending"} : null }
       : { enrolled: false };
   }
   return db.runTransaction(async tx => {
@@ -336,6 +369,11 @@ async function handleCommand(req, meter) {
   };
   const uid = uidOf(req),
     { action, payload: p = {} } = req.data || {};
+  const sponsorPromotion = p.promoteOnOrbita === true
+    ? await sponsorPromotionForUid(uid, req.auth?.token?.email_verified === true ? req.auth.token.email : "")
+    : null;
+  if (p.promoteOnOrbita === true && !sponsorPromotion?.active)
+    fail("Para divulgar uma empresa na Órbita, mantenha um patrocínio ativo.", "failed-precondition");
   if (action === "onboard") {
     const name = text(p.name);
     const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, ["distributor"]);
@@ -388,6 +426,8 @@ async function handleCommand(req, meter) {
         allowNegativeStock: false,
         location: "",
         website: "",
+        sponsorPromotionEnabled: p.promoteOnOrbita === true,
+        ...(p.promoteOnOrbita === true ? { sponsorPromotionUntil: Timestamp.fromMillis(sponsorPromotion.until) } : {}),
         createdAt: FieldValue.serverTimestamp(),
       });
       tx.create(tenant.collection("members").doc(uid), {
@@ -470,6 +510,8 @@ async function handleCommand(req, meter) {
         allowNegativeStock: false,
         location: "",
         website: "",
+        sponsorPromotionEnabled: p.promoteOnOrbita === true,
+        ...(p.promoteOnOrbita === true ? { sponsorPromotionUntil: Timestamp.fromMillis(sponsorPromotion.until) } : {}),
         createdAt: FieldValue.serverTimestamp(),
       });
       tx.create(tenantRef.collection("members").doc(uid), {
@@ -1168,6 +1210,10 @@ async function handleCommand(req, meter) {
           website: text(p.website || "", 300, false),
           salePolicy,
           allowNegativeStock,
+          ...(typeof p.promoteOnOrbita === "boolean" ? {
+            sponsorPromotionEnabled: p.promoteOnOrbita,
+            sponsorPromotionUntil: p.promoteOnOrbita ? Timestamp.fromMillis(sponsorPromotion.until) : FieldValue.delete(),
+          } : {}),
         },
         true,
       );
@@ -1258,4 +1304,65 @@ export { paymentAdministration } from "./paymentAdministration.js";
 export { billingAdministration, billingCycle, partnerTestTrialCycle } from "./billingAdministration.js";
 export { qualityManagement } from "./qualityManagement.js";
 
+/** Lista empresas que optaram pela divulgação e ainda têm patrocínio válido. */
+export const getPublicSponsorCarousel = onCall({ region: "southamerica-east1" }, async (req) => {
+  const requestedCursor = Number.isSafeInteger(req.data?.cursor) && req.data.cursor >= 0 ? req.data.cursor : 0;
+  const pageSize = 12;
+  const now = Date.now();
+  const snapshot = await db.collection("tenants").where("sponsorPromotionEnabled", "==", true).get();
+  const candidates = snapshot.docs.filter((doc) => {
+    const data = doc.data();
+    const until = data.sponsorPromotionUntil;
+    const untilMillis = typeof until?.toMillis === "function"
+      ? until.toMillis()
+      : typeof until?.seconds === "number"
+        ? until.seconds * 1000
+        : Number(until || 0);
+    // A validade é gravada pelo servidor somente após validar um patrocínio.
+    // Reconsultar sponsorPayments aqui causava divergência entre a opção salva
+    // e a vitrine pública para pagamentos legados já reconhecidos na ativação.
+    return !data.archived && Boolean(data.logoId) && Boolean(data.ownerUid) &&
+      data.sponsorPromotionEnabled === true && untilMillis > now;
+  });
+  const active = candidates
+    .map((doc) => ({
+      id: doc.id,
+      name: doc.get("name") || "Empresa parceira",
+      logoId: doc.get("logoId"),
+      location: doc.get("location") || "",
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR") || a.id.localeCompare(b.id));
+  const selected = active.slice(requestedCursor, requestedCursor + pageSize);
+  const items = await Promise.all(selected.map(async (item) => {
+    try {
+      const file = getStorage().bucket().file(`tenants/${item.id}/public/logo/${item.logoId}`);
+      const [exists] = await file.exists();
+      if (!exists) return null;
+      const [logoUrl] = await file.getSignedUrl({ action: "read", expires: Date.now() + 60 * 60 * 1000 });
+      return { ...item, logoUrl };
+    } catch (error) {
+      console.warn("Could not sign sponsored company logo", { tenantId: item.id, message: error?.message });
+      return null;
+    }
+  }));
+  const visible = items.filter(Boolean);
+  const next = requestedCursor + selected.length;
+  return { items: visible, total: active.length, nextCursor: next < active.length ? next : null };
+});
+
 export { createSponsorPix, createSponsorPixTest, getSponsorPaymentStatus, getSponsorPayments, sponsorPaymentWebhook, getSponsorPaymentConfig, setSponsorPaymentEnvironment, expireMonthlySponsorships } from "./sponsorPayments.js";
+
+
+/** Catálogo público do parceiro: somente conteúdo editorial explicitamente publicado. */
+export const partnerPublicCatalog = onCall(async req => {
+  const code = req.data?.code;
+  if (typeof code !== "string" || !/^[a-zA-Z0-9]{20}$/.test(code)) fail("Link de catálogo inválido.", "invalid-argument");
+  const invite = await db.collection("partnerInvites").doc(code).get();
+  if (!invite.exists || ["inactive_unpaid", "canceled_by_customer"].includes(invite.get("status"))) fail("Este catálogo não está disponível.", "not-found");
+  const uid = invite.get("uid");
+  const partner = await db.collection("partners").doc(uid).get();
+  const catalog = partner.get("catalog");
+  if (!partner.exists || !catalog || catalog.published !== true) fail("Este parceiro ainda não publicou seu catálogo.", "not-found");
+  const contact = partner.get("contact") || {};
+  return { name: text(contact.name || "Parceiro Órbita", 80), phone: catalog.showPhone === true ? (contact.phone || "") : "", headline: catalog.headline || "Conheça a Órbita", description: catalog.description || "", items: Array.isArray(catalog.items) ? catalog.items.slice(0, 8) : [] };
+});

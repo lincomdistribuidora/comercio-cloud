@@ -1,4 +1,3 @@
-import { PlanCatalog } from "../components/PlanCatalog";
 import { useEffect, useState } from "react";
 import {
   Package, Users, Wallet, Building2, ArrowRight, Check,
@@ -11,6 +10,7 @@ import { isFirebase } from "../infrastructure/firebase";
 import { InstallAppButton } from "../components/InstallAppButton";
 import { AppVersion } from "../components/AppVersion";
 import { PublicIndustryDiscovery } from "../components/PublicIndustryDiscovery";
+import { PublicSponsorCarousel } from "../components/PublicSponsorCarousel";
 
 /** Rotas públicas em hash, compatíveis com hospedagem estática e recarga direta. */
 const currentRoute = () =>
@@ -61,7 +61,7 @@ export function PublicSite() {
             <a className="hidden text-slate-300 transition hover:text-white md:inline" href="#planos">Planos</a>
             {isFirebase && <a className="hidden text-slate-300 transition hover:text-white md:inline" href="/#/suporte">Suporte</a>}
             {isFirebase && <a className="hidden rounded-xl border border-white/15 px-3 py-2 font-semibold text-cyan-200 hover:bg-white/5 sm:inline-flex" href="/#/parceiros">Seja parceiro</a>}
-            {isFirebase && <a className="hidden rounded-xl border border-cyan-300/25 px-3 py-2 font-semibold text-cyan-100 hover:bg-cyan-200/10 sm:inline-flex" href="/#/patrocinador">Patrocine a Órbita</a>}
+            {isFirebase && <a className="inline-flex rounded-xl border border-cyan-300/25 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-200/10 sm:text-sm" href="/#/patrocinador">Patrocine a Órbita</a>}
             <a className="rounded-xl bg-cyan-300 px-4 py-2.5 font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200" href="#/register">Criar minha conta ou Entrar</a>
           </div>
         </nav>
@@ -136,8 +136,40 @@ export function PublicSite() {
           {isFirebase && <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8"><div className="rounded-3xl border border-cyan-300/20 bg-cyan-300/[.07] p-8 sm:p-10"><div className="grid gap-8 md:grid-cols-[1fr_auto] md:items-center"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Programa de parceiros</p><h2 className="mt-3 text-3xl font-bold">Indique a Órbita e receba 50% da receita líquida.</h2><p className="mt-3 max-w-2xl text-slate-300">Conhece comerciantes que precisam organizar melhor seus negócios? Participe do programa de parceiros e acompanhe suas indicações.</p></div><a href="/#/parceiros" className="inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-200/30 px-5 py-3 font-semibold text-cyan-100 hover:bg-cyan-200/10">Quero ser parceiro <ArrowRight size={17}/></a></div></div></section>}
 
           <section id="planos" className="scroll-mt-24 bg-[#0d1b2a]">
-            <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8"><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Planos</p><h2 className="mt-4 text-3xl font-bold">Encontre o plano para o momento do seu negócio.</h2><p className="mt-3 max-w-2xl text-slate-400">Conheça as opções disponíveis e escolha como começar sua jornada com a Órbita.</p><div className="mt-9 rounded-3xl border border-slate-700 bg-[#132333] p-4 shadow-xl shadow-black/10 sm:p-7"><PlanCatalog /></div></div>
+            <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
+              <p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Soluções e investimento</p>
+              <h2 className="mt-4 text-3xl font-bold">Uma plataforma que se adapta ao tamanho e à realidade do seu negócio.</h2>
+              <p className="mt-3 max-w-3xl leading-relaxed text-slate-400">A Órbita foi pensada para pequenas e médias empresas e também pode atender operações maiores. Em vez de obrigar você a contratar um pacote fechado, montamos uma proposta conforme sua operação, os módulos escolhidos, a quantidade de empresas e usuários e os recursos que realmente serão utilizados.</p>
+              <div className="mt-9 grid gap-5 lg:grid-cols-2">
+                <article className="rounded-3xl border border-cyan-300/20 bg-[#132333] p-6 sm:p-8">
+                  <h3 className="text-xl font-semibold text-white">Mensalidade do serviço Órbita</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-slate-300">O valor mensal será personalizado após entendermos as necessidades do seu negócio. Você escolhe os módulos e funcionalidades que fazem sentido para sua operação e não precisa pagar por recursos que não utiliza.</p>
+                  <ul className="mt-5 space-y-3 text-sm text-slate-300">
+                    <li className="flex gap-2"><Check className="shrink-0 text-cyan-300" size={17}/> Contratação conforme os módulos e recursos selecionados.</li>
+                    <li className="flex gap-2"><Check className="shrink-0 text-cyan-300" size={17}/> Configuração de acordo com o porte e a necessidade da empresa.</li>
+                    <li className="flex gap-2"><Check className="shrink-0 text-cyan-300" size={17}/> Possibilidade de ampliar ou ajustar a estrutura conforme o negócio evolui.</li>
+                  </ul>
+                </article>
+                <article className="rounded-3xl border border-white/10 bg-[#132333] p-6 sm:p-8">
+                  <h3 className="text-xl font-semibold text-white">Consumo de tecnologias e serviços externos</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-slate-300">Os custos variáveis das tecnologias utilizadas na operação — como Firebase, APIs, Mercado Pago e demais provedores integrados — serão apurados conforme o uso real da sua conta e apresentados de forma discriminada.</p>
+                  <ul className="mt-5 space-y-3 text-sm text-slate-300">
+                    <li className="flex gap-2"><Check className="shrink-0 text-cyan-300" size={17}/> Demonstrativo dos serviços utilizados e respectivos custos.</li>
+                    <li className="flex gap-2"><Check className="shrink-0 text-cyan-300" size={17}/> Consumo vinculado à sua própria conta e à utilização da sua empresa.</li>
+                    <li className="flex gap-2"><Check className="shrink-0 text-cyan-300" size={17}/> Valor de consumo apresentado junto à cobrança mensal do serviço.</li>
+                    <li className="flex gap-2"><Check className="shrink-0 text-cyan-300" size={17}/> Saldo mínimo configurável, com avisos e bloqueio automático ao atingir o limite definido, conforme as condições contratadas.</li>
+                  </ul>
+                </article>
+              </div>
+              <p className="mt-6 max-w-4xl text-sm leading-relaxed text-slate-400">Nosso compromisso é manter a cobrança justa e transparente: a mensalidade remunera o serviço e a estrutura contratada da Órbita; o consumo de terceiros acompanha o uso efetivo das ferramentas habilitadas. Antes da contratação, você recebe a composição da proposta, os critérios de medição, o limite mínimo de saldo e as regras de aviso, cobrança e bloqueio.</p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <a href="https://wa.me/5527988792730?text=Ol%C3%A1%21%20Vim%20pelo%20site%20da%20%C3%93rbita%20e%20gostaria%20de%20falar%20com%20um%20especialista%20sobre%20uma%20proposta%20personalizada." target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-300 px-6 py-3.5 font-bold text-slate-950 transition hover:bg-cyan-200">Falar com um especialista <ArrowRight size={18}/></a>
+                <a href="#/register" className="inline-flex items-center justify-center rounded-xl border border-white/15 px-6 py-3.5 font-semibold text-white hover:bg-white/5">Criar minha conta</a>
+              </div>
+            </div>
           </section>
+
+          <PublicSponsorCarousel />
 
           <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8"><div className="rounded-3xl border border-white/10 bg-gradient-to-br from-[#12283b] to-[#101a2a] p-8 text-center sm:p-12"><Smartphone className="mx-auto text-cyan-200" size={30}/><h2 className="mt-4 text-3xl font-bold">Dê o próximo passo na gestão do seu comércio.</h2><p className="mx-auto mt-3 max-w-xl text-slate-400">Crie sua conta e conheça a Órbita na prática.</p><a href="#/register" className="mt-7 inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-6 py-3.5 font-bold text-slate-950 hover:bg-cyan-200">Começar agora <ArrowRight size={18}/></a></div></section>
         </main>

@@ -21,11 +21,15 @@ export function Businesses({ run, busy, tenantId }) {
   const [editLocation, setEditLocation] = useState("");
   const [editSalePolicy, setEditSalePolicy] = useState("automatic");
   const [editAllowNegativeStock, setEditAllowNegativeStock] = useState(false);
+  const [editSponsorEligible, setEditSponsorEligible] = useState(false);
+  const [editPromoteOnOrbita, setEditPromoteOnOrbita] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   const [businessName, setBusinessName] = useState("");
   const [industries, setIndustries] = useState(["distributor"]);
   const [modules, setModules] = useState(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"]);
   const [showCreate, setShowCreate] = useState(false);
+  const [promoteOnOrbita, setPromoteOnOrbita] = useState(false);
+  const sponsorEligible = rows.some((row) => row.sponsorEligible === true);
 
   async function refreshRows() {
     const owned = await repository.ownedEstablishments();
@@ -35,7 +39,7 @@ export function Businesses({ run, busy, tenantId }) {
 
   useEffect(() => {
     let active = true;
-    repository
+    const load = () => repository
       .ownedEstablishments()
       .then((owned) => {
         if (active) setRows(owned);
@@ -43,8 +47,20 @@ export function Businesses({ run, busy, tenantId }) {
       .catch((e) => {
         if (active) setError(e.message);
       });
+    load();
+    // A elegibilidade é calculada no servidor a partir dos pagamentos confirmados.
+    // Atualiza ao voltar da tela de patrocínio/outra aba, sem exigir novo login.
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    window.addEventListener("focus", refreshWhenVisible);
+    window.addEventListener("pageshow", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
       active = false;
+      window.removeEventListener("focus", refreshWhenVisible);
+      window.removeEventListener("pageshow", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [tenantId]);
 
@@ -63,6 +79,7 @@ export function Businesses({ run, busy, tenantId }) {
       sectors: industries,
       modules,
       siteSuggestions: websiteSuggestions(businessName, industries),
+      promoteOnOrbita,
     });
     if (result === false) return;
     try {
@@ -75,8 +92,15 @@ export function Businesses({ run, busy, tenantId }) {
     }
   }
 
-  function startEditing(row) {
+  async function startEditing(row) {
     setError("");
+    try {
+      const latestRows = await refreshRows();
+      row = latestRows.find((item) => item.id === row.id) || row;
+    } catch (e) {
+      setError(e.message || "Não foi possível atualizar a elegibilidade do patrocínio.");
+      return;
+    }
     setEditTarget(row);
     setEditName(row.name || "");
     const safeIndustries = normalizeIndustries(row.sectors?.length ? row.sectors : ["distributor"]);
@@ -88,12 +112,18 @@ export function Businesses({ run, busy, tenantId }) {
     setEditLocation(row.location || "");
     setEditSalePolicy(row.salePolicy || "automatic");
     setEditAllowNegativeStock(row.allowNegativeStock === true);
+    setEditSponsorEligible(row.sponsorEligible === true);
+    setEditPromoteOnOrbita(row.sponsorPromotionEnabled === true);
   }
 
   async function saveEditing(e) {
     e.preventDefault();
     if (!editTarget || !editIndustries.length || !editModules.length) {
       setError("Selecione pelo menos um segmento e um módulo disponível.");
+      return;
+    }
+    if (editPromoteOnOrbita && !editTarget.logoId) {
+      setError("Antes de divulgar sua empresa, cadastre e salve a logo dela nas configurações da empresa. Depois volte aqui para ativar a divulgação.");
       return;
     }
     setSavingEdit(true);
@@ -108,14 +138,17 @@ export function Businesses({ run, busy, tenantId }) {
         website: editTarget.website || "",
         salePolicy: editSalePolicy,
         allowNegativeStock: editModules.includes("stock") && editAllowNegativeStock,
+        promoteOnOrbita: editPromoteOnOrbita,
       }, editTarget.id);
       if (result === false) return;
       const updatedRows = await refreshRows();
       const updated = updatedRows.find((row) => row.id === editTarget.id);
-      if (updated) {
-        setEditTarget(null);
-      } else {
+      if (!updated) {
         setError("As alterações foram enviadas, mas a empresa não apareceu na lista atualizada. Atualize os dados e confira o cadastro.");
+      } else if (updated.sponsorPromotionEnabled !== editPromoteOnOrbita) {
+        setError("A empresa foi atualizada, mas a divulgação não foi confirmada pelo servidor. Confira se o patrocínio continua ativo e se a logo está cadastrada; a opção foi mantida aberta para você corrigir.");
+      } else {
+        setEditTarget(null);
       }
     } catch (e) {
       setError(e.message || "Não foi possível atualizar a empresa.");
@@ -220,6 +253,7 @@ export function Businesses({ run, busy, tenantId }) {
                 <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Quando ativada, o estoque poderá ficar negativo. Essa opção não emite nota fiscal.</p>
               </fieldset>
             )}
+            <fieldset className="sm:col-span-2 rounded-xl border border-cyan-200/40 bg-cyan-50/60 p-4 dark:border-cyan-800 dark:bg-cyan-950/20"><label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-0.5 w-auto" type="checkbox" checked={editPromoteOnOrbita} disabled={!editSponsorEligible && !editPromoteOnOrbita} onChange={(e) => { if (e.target.checked && !editSponsorEligible) return; setEditPromoteOnOrbita(e.target.checked); }} />Divulgar esta empresa no carrossel da Órbita</label><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{editSponsorEligible ? "Patrocínio ativo: você pode ativar ou desativar a divulgação quando quiser. Cadastre uma logo para a empresa aparecer no carrossel." : "Disponível somente para patrocinadores ativos. A opção permanece desmarcada por padrão."}</p></fieldset>
             <div className="sm:col-span-2 flex flex-wrap gap-2">
               <Button disabled={savingEdit || busy || !editIndustries.length || !editModules.length}>
                 {savingEdit || busy ? "Salvando..." : t("save")}
@@ -267,7 +301,13 @@ export function Businesses({ run, busy, tenantId }) {
       )}
 
       <div className="flex justify-end">
-        <Button type="button" onClick={() => setShowCreate((open) => !open)}>
+        <Button type="button" onClick={async () => {
+          if (!showCreate) {
+            try { await refreshRows(); }
+            catch (e) { setError(e.message || "Não foi possível atualizar a elegibilidade do patrocínio."); return; }
+          }
+          setShowCreate((open) => !open);
+        }}>
           {showCreate ? "Fechar cadastro" : "Cadastrar empresa ou filial"}
         </Button>
       </div>
@@ -307,6 +347,7 @@ export function Businesses({ run, busy, tenantId }) {
             <div className="sm:col-span-3">
               <IndustrySetupFields industries={industries} onIndustriesChange={setIndustries} modules={modules} onModulesChange={setModules} businessName={businessName} />
             </div>
+            <fieldset className="sm:col-span-3 rounded-xl border border-cyan-200/40 bg-cyan-50/60 p-4 dark:border-cyan-800 dark:bg-cyan-950/20"><label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-0.5 w-auto" type="checkbox" checked={promoteOnOrbita} disabled={!sponsorEligible} onChange={(e) => setPromoteOnOrbita(e.target.checked)} />Divulgar esta empresa no carrossel da Órbita</label><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{sponsorEligible ? "Patrocínio ativo: a divulgação poderá ser ativada depois que a logo for cadastrada nas configurações da empresa. A opção começa desmarcada." : "Disponível somente para patrocinadores ativos. A opção começa desmarcada."}</p></fieldset>
             <div className="flex items-end">
               <Button disabled={busy || !industries.length}>
                 {busy ? "Cadastrando..." : t("save")}

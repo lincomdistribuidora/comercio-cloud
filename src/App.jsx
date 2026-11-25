@@ -100,10 +100,21 @@ export default function App() {
     [platform, setPlatform] = useState(null),
     [showBusinesses, setShowBusinesses] = useState(false);
   useEffect(() => {
-    setPage("overview");
     setPlatform(null);
-    if (w.user && !storefrontRoute(window.location))
-      window.location.hash = "/app";
+    if (w.user && !storefrontRoute(window.location)) {
+      const params = new URLSearchParams(window.location.search);
+      const openBusinesses = params.get("orbitaAfterLogin") === "businesses";
+      params.delete("orbitaAfterLogin");
+      const query = params.toString();
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${query ? `?${query}` : ""}#/app`,
+      );
+      setPage(openBusinesses ? "businesses" : "overview");
+    } else {
+      setPage("overview");
+    }
   }, [w.user?.uid]);
   function navigate(next) {
     if (next !== page) setPageHistory((history) => [...history, page]);

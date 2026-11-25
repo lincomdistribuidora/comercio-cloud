@@ -19,6 +19,11 @@ export function OrbitWelcome({ onDismiss, onOpenWebsite, onRestartTour }) {
         <div className="rounded-xl border border-slate-200/80 bg-white/70 p-3 text-sm dark:border-slate-700 dark:bg-slate-900/50"><Instagram size={18} className="mb-2 text-cyan-700 dark:text-cyan-300" /><b>Instagram</b><p className="mt-1 text-xs text-slate-500 dark:text-slate-300">É necessária conta Business ou Creator vinculada a uma Página do Facebook. Conta pessoal não funciona.</p></div>
         <div className="rounded-xl border border-slate-200/80 bg-white/70 p-3 text-sm dark:border-slate-700 dark:bg-slate-900/50"><CircleHelp size={18} className="mb-2 text-cyan-700 dark:text-cyan-300" /><b>Ajuda passo a passo</b><p className="mt-1 text-xs text-slate-500 dark:text-slate-300">Reabra esta apresentação quando quiser rever os próximos passos.</p></div>
       </div>
+      <div className="mt-4 rounded-xl border border-cyan-300/30 bg-cyan-300/10 p-4">
+        <p className="text-sm font-semibold text-slate-800 dark:text-cyan-100">Quer divulgar sua empresa na Órbita?</p>
+        <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">Se desejar, você pode apoiar a plataforma e habilitar a divulgação da logo da sua empresa na vitrine da página inicial. A participação é opcional.</p>
+        <a href="/#/patrocinador" className="mt-3 inline-flex rounded-lg bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-800 dark:bg-cyan-300 dark:text-slate-950 dark:hover:bg-cyan-200">Quero ser patrocinador</a>
+      </div>
       <div className="mt-4 flex flex-wrap gap-3">
         <Button type="button" onClick={onOpenWebsite}>Configurar meu site</Button>
         <Button type="button" secondary onClick={onRestartTour}>Rever orientação</Button>
