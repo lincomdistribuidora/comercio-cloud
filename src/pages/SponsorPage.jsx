@@ -210,7 +210,7 @@ export function SponsorPage() {
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <a href="/#/home" className="rounded-lg px-3 py-2 text-slate-300 hover:bg-white/5">Conhecer a plataforma</a>
             <a href="/#/parceiros" className="rounded-lg px-3 py-2 text-slate-300 hover:bg-white/5">Programa de parceiros</a>
-            <a href="/#/app" className="rounded-lg border border-white/15 px-3 py-2 text-slate-200 hover:bg-white/5">Voltar à minha conta</a>
+            {user ? <a href="/#/app" className="rounded-lg border border-white/15 px-3 py-2 text-slate-200 hover:bg-white/5">Voltar à minha conta</a> : <a href="/?orbitaAfterLogin=businesses#/login" target="_blank" rel="noreferrer" className="rounded-lg border border-cyan-300/40 px-3 py-2 text-cyan-100 hover:bg-cyan-300/10">Quero ser patrocinador</a>}
           </div>
         </nav>
       </header>
