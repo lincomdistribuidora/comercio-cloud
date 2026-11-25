@@ -9,7 +9,7 @@ import Auth from "./Auth";
 import { Button, Card, Field } from "../components/ui";
 import {
   LayoutDashboard, Users, Wallet, Link2, Settings2, Palette, Package,
-  Moon, Sun, Copy, ExternalLink, Sparkles, Building2, LayoutDashboard,
+  Moon, Sun, Copy, ExternalLink, Sparkles, LayoutDashboard,
   Globe, ShoppingBag, Warehouse, UserRound, Home, LifeBuoy, CheckCircle2,
 } from "lucide-react";
 
