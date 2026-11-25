@@ -195,12 +195,12 @@ export function PartnerPortal() {
       </div>
       <div className="border-t border-slate-800 lg:hidden">{code && nav(true)}</div>
     </header>
-    <div className="mx-auto grid max-w-[1600px] lg:grid-cols-[270px_minmax(0,1fr)]">
-      <aside className="hidden min-h-[calc(100vh-65px)] border-r border-slate-800 bg-slate-900 p-5 text-slate-100 lg:flex lg:flex-col">
+    <div className={`mx-auto max-w-[1600px] ${code ? "grid lg:grid-cols-[270px_minmax(0,1fr)]" : ""}`}>
+      {code && <aside className="hidden min-h-[calc(100vh-65px)] border-r border-slate-800 bg-slate-900 p-5 text-slate-100 lg:flex lg:flex-col">
         <div className="mb-5 rounded-2xl bg-gradient-to-br from-violet-950 to-emerald-900 p-4 text-white"><p className="text-xs font-semibold uppercase tracking-wider text-violet-200">Programa Órbita</p><p className="mt-2 text-lg font-semibold">Área exclusiva do parceiro</p><p className="mt-1 text-xs leading-5 text-slate-300">Apresente soluções, acompanhe indicações e personalize sua experiência.</p></div>
         {code && nav()}
         <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-700"><p className="truncate px-2 text-xs text-slate-500 dark:text-slate-400">{user.email}</p><button type="button" onClick={() => repository.logout()} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950">Encerrar sessão</button></div>
-      </aside>
+      </aside>}
       <main className="min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3" data-help-title>
           <div><p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-700 dark:text-emerald-300">Programa de parceiros Órbita</p><h1 className="mt-2 text-3xl font-bold tracking-tight">{title}</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{contact.name ? "Olá, " + contact.name + ". " : ""}Seu ambiente de relacionamento, demonstração e divulgação.</p></div>
