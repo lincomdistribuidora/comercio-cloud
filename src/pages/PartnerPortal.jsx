@@ -18,7 +18,7 @@ const CATALOG = [
   ["sales", "Vendas e atendimento", "Pedidos, vendas e rotina comercial.", ShoppingBag],
   ["inventory", "Produtos e estoque", "Produtos, saldo, entradas e reposição.", Warehouse],
   ["finance", "Gestão financeira", "Contas, despesas e visão financeira.", Wallet],
-  ["customers", "Clientes e equipe", "Relacionamento, cadastros e equipe.", UserRound],
+  ["customers", "Clientes e equipe", "Relacionamento, cadastros e equipe.", Users],
   ["website", "Site e presença digital", "Site próprio, conteúdo e divulgação.", Globe],
   ["real-estate", "Gestão imobiliária", "Imóveis, captação e interessados.", Home],
   ["support", "Acompanhamento Órbita", "Orientação e suporte na implantação.", LifeBuoy],
