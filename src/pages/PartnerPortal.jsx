@@ -48,7 +48,7 @@ export function PartnerPortal() {
   const [reportError, setReportError] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [appearance, setAppearance] = useState({backgroundColor:"#f3f6f5",accentColor:"#087f68"});
+  const [appearance, setAppearance] = useState({backgroundColor:"#0f172a",accentColor:"#60a5fa"});
   const [draftAppearance, setDraftAppearance] = useState(appearance);
   const [catalog, setCatalog] = useState(DEFAULT_CATALOG);
   const [draftCatalog, setDraftCatalog] = useState(DEFAULT_CATALOG);
@@ -90,7 +90,12 @@ export function PartnerPortal() {
     httpsCallable(firebase.functions,"partnerEnrollment")({action:"lookup"})
       .then(({data}) => {
         if (!active || !data.enrolled) return;
-        const nextAppearance = data.appearance || {backgroundColor:"#f3f6f5",accentColor:"#087f68"};
+        const savedAppearance = data.appearance || {};
+        const nextAppearance = {
+          ...savedAppearance,
+          backgroundColor: savedAppearance.backgroundColor === "#f3f6f5" || !savedAppearance.backgroundColor ? "#0f172a" : savedAppearance.backgroundColor,
+          accentColor: savedAppearance.accentColor === "#087f68" || !savedAppearance.accentColor ? "#60a5fa" : savedAppearance.accentColor,
+        };
         let localCatalog = null;
         try { localCatalog = localStorage.getItem("orbita-partner-catalog:" + data.code); } catch {}
         const nextCatalog = data.catalog || (localCatalog ? JSON.parse(localCatalog) : DEFAULT_CATALOG);
