@@ -92,7 +92,9 @@ export function PartnerPortal() {
       .then(({data}) => {
         if (!active || !data.enrolled) return;
         const nextAppearance = data.appearance || {backgroundColor:"#f3f6f5",accentColor:"#087f68"};
-        let localCatalog = null;\n        try { localCatalog = localStorage.getItem("orbita-partner-catalog:" + data.code); } catch {}\n        const nextCatalog = data.catalog || (localCatalog ? JSON.parse(localCatalog) : DEFAULT_CATALOG);
+        let localCatalog = null;
+        try { localCatalog = localStorage.getItem("orbita-partner-catalog:" + data.code); } catch {}
+        const nextCatalog = data.catalog || (localCatalog ? JSON.parse(localCatalog) : DEFAULT_CATALOG);
         setAppearance(nextAppearance); setDraftAppearance(nextAppearance);
         setCatalog(nextCatalog); setDraftCatalog(nextCatalog);
         setCode(data.code); setContact(data.contact || {name:"",phone:""});
