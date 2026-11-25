@@ -38,6 +38,7 @@ const DEFAULT_CATALOG = {
   description:"Conheça a Órbita: uma plataforma de gestão que reúne recursos de acordo com a realidade de cada negócio. Como parceiro, posso ajudar você a encontrar um pacote adequado e acompanhar os primeiros passos.",
   items:["overview","sales","inventory","finance","customers","website","support"],
   published:false,
+  showPhone:false,
 };
 const money = cents => (cents / 100).toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
 
