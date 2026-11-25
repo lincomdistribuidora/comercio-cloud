@@ -48,6 +48,19 @@ setGlobalOptions({
   maxInstances: 10,
 });
 const db = getFirestore();
+
+async function sponsorPromotionForUid(uid, verifiedEmail = "", now = Date.now()) {
+  let email = verifiedEmail;
+  if (!email) {
+    try {
+      const account = await getAuth().getUser(uid);
+      if (account.emailVerified) email = account.email || "";
+    } catch (error) {
+      console.warn("Could not resolve sponsor account email", { uid, message: error?.message });
+    }
+  }
+  return findActiveSponsorPromotion(db, uid, now, email);
+}
 const partnerDataEncryptionKey = defineSecret("PARTNER_DATA_ENCRYPTION_KEY");
 const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company"]);
 const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management", "quality"]);
@@ -193,7 +206,7 @@ export const memberships = onCall(async (req) => {
 export const ownedEstablishments = onCall(async (req) => {
   const uid = uidOf(req);
   const verifiedEmail = req.auth?.token?.email_verified === true ? req.auth.token.email : "";
-  const sponsorPromotion = await findActiveSponsorPromotion(db, uid, Date.now(), verifiedEmail);
+  const sponsorPromotion = await sponsorPromotionForUid(uid, verifiedEmail);
   const refs = await db.collection(`users/${uid}/tenants`).limit(10000).get();
   const rows = await Promise.all(refs.docs.map(async (ref) => {
     const snapshot = await db.doc(`tenants/${ref.id}`).get();
@@ -345,7 +358,7 @@ async function handleCommand(req, meter) {
   const uid = uidOf(req),
     { action, payload: p = {} } = req.data || {};
   const sponsorPromotion = p.promoteOnOrbita === true
-    ? await findActiveSponsorPromotion(db, uid)
+    ? await sponsorPromotionForUid(uid, req.auth?.token?.email_verified === true ? req.auth.token.email : "")
     : null;
   if (p.promoteOnOrbita === true && !sponsorPromotion?.active)
     fail("Para divulgar uma empresa na Órbita, mantenha um patrocínio ativo.", "failed-precondition");
@@ -1292,7 +1305,7 @@ export const getPublicSponsorCarousel = onCall({ region: "southamerica-east1" },
   const owners = [...new Set(candidates.map((doc) => doc.get("ownerUid")))];
   const entitlements = new Map(await Promise.all(owners.map(async (ownerUid) => [
     ownerUid,
-    await findActiveSponsorPromotion(db, ownerUid, now),
+    await sponsorPromotionForUid(ownerUid, "", now),
   ])));
   const active = candidates
     .filter((doc) => entitlements.get(doc.get("ownerUid"))?.active)
