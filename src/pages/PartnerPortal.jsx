@@ -9,14 +9,14 @@ import Auth from "./Auth";
 import { Button, Card, Field } from "../components/ui";
 import {
   LayoutDashboard, Users, Wallet, Link2, Settings2, Palette, Package,
-  Moon, Sun, Copy, ExternalLink, Sparkles, Building2, ChartNoAxesCombined,
-  Globe, ShoppingCart, Boxes, UserRound, Home, LifeBuoy, CheckCircle2,
+  Moon, Sun, Copy, ExternalLink, Sparkles, Building2, LayoutDashboard,
+  Globe, ShoppingBag, Warehouse, UserRound, Home, LifeBuoy, CheckCircle2,
 } from "lucide-react";
 
 const CATALOG = [
-  ["overview", "Visão geral", "Indicadores e acompanhamento da operação.", ChartNoAxesCombined],
-  ["sales", "Vendas e atendimento", "Pedidos, vendas e rotina comercial.", ShoppingCart],
-  ["inventory", "Produtos e estoque", "Produtos, saldo, entradas e reposição.", Boxes],
+  ["overview", "Visão geral", "Indicadores e acompanhamento da operação.", LayoutDashboard],
+  ["sales", "Vendas e atendimento", "Pedidos, vendas e rotina comercial.", ShoppingBag],
+  ["inventory", "Produtos e estoque", "Produtos, saldo, entradas e reposição.", Warehouse],
   ["finance", "Gestão financeira", "Contas, despesas e visão financeira.", Wallet],
   ["customers", "Clientes e equipe", "Relacionamento, cadastros e equipe.", UserRound],
   ["website", "Site e presença digital", "Site próprio, conteúdo e divulgação.", Globe],
