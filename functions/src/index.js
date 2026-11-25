@@ -1300,15 +1300,19 @@ export const getPublicSponsorCarousel = onCall({ region: "southamerica-east1" },
   const snapshot = await db.collection("tenants").where("sponsorPromotionEnabled", "==", true).get();
   const candidates = snapshot.docs.filter((doc) => {
     const data = doc.data();
-    return !data.archived && Boolean(data.logoId) && Boolean(data.ownerUid);
+    const until = data.sponsorPromotionUntil;
+    const untilMillis = typeof until?.toMillis === "function"
+      ? until.toMillis()
+      : typeof until?.seconds === "number"
+        ? until.seconds * 1000
+        : Number(until || 0);
+    // A validade é gravada pelo servidor somente após validar um patrocínio.
+    // Reconsultar sponsorPayments aqui causava divergência entre a opção salva
+    // e a vitrine pública para pagamentos legados já reconhecidos na ativação.
+    return !data.archived && Boolean(data.logoId) && Boolean(data.ownerUid) &&
+      data.sponsorPromotionEnabled === true && untilMillis > now;
   });
-  const owners = [...new Set(candidates.map((doc) => doc.get("ownerUid")))];
-  const entitlements = new Map(await Promise.all(owners.map(async (ownerUid) => [
-    ownerUid,
-    await sponsorPromotionForUid(ownerUid, "", now),
-  ])));
   const active = candidates
-    .filter((doc) => entitlements.get(doc.get("ownerUid"))?.active)
     .map((doc) => ({
       id: doc.id,
       name: doc.get("name") || "Empresa parceira",
