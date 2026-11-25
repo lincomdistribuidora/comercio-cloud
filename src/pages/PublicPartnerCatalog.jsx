@@ -21,6 +21,15 @@ export function PublicPartnerCatalog() {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
+    if (import.meta.env.DEV) {
+      try {
+        const local = localStorage.getItem("orbita-partner-catalog:" + code);
+        if (local) {
+          const data = JSON.parse(local);
+          if (data.published) { setCatalog(data); return () => { active = false; }; }
+        }
+      } catch {}
+    }
     httpsCallable(firebase.functions, "partnerPublicCatalog")({ code })
       .then(({ data }) => { if (active) setCatalog(data); })
       .catch((reason) => { if (active) setError(reason.message || "Não foi possível abrir este catálogo."); });
