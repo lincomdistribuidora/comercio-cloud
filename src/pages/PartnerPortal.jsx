@@ -144,7 +144,7 @@ export function PartnerPortal() {
   }
 
   if (user === undefined) return <main className="grid min-h-screen place-items-center bg-slate-100 dark:bg-slate-950"><p role="status">Carregando área do parceiro…</p></main>;
-  if (!user) return <Auth partner initialRegister onPartnerEnrolled={({code,savedContact}) => {setCode(code);setContact(savedContact || {name:"",phone:""});}} />;
+  if (!user) return <Auth partner initialRegister onPartnerEnrolled={({code,contact:savedContact}) => {setCode(code);setContact(savedContact || {name:"",phone:""});}} />;
   const activeStores = report?.referrals.filter(r => r.status === "active").length || 0;
   const referrals = report?.referrals.filter(r => (!from || r.createdAt?.slice(0,10) >= from) && (!to || r.createdAt?.slice(0,10) <= to)) || [];
   const invalidRange = from && to && from > to;
