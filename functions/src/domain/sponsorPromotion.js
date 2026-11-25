@@ -52,12 +52,15 @@ export async function findActiveSponsorPromotion(db, ownerUid, now = Date.now(),
   // um pagamento que já esteja vinculado a outro UID.
   const normalizedEmail = String(ownerEmail || "").trim().toLowerCase();
   if (normalizedEmail) {
-    const legacySnapshot = await db.collection("sponsorPayments")
-      .where("payerEmail", "==", normalizedEmail)
-      .get();
-    for (const doc of legacySnapshot.docs) {
-      const payment = doc.data();
-      if (matchesSponsorPaymentOwner(payment, ownerUid, normalizedEmail)) payments.set(doc.id, payment);
+    const emailCandidates = [...new Set([String(ownerEmail).trim(), normalizedEmail])];
+    for (const email of emailCandidates) {
+      const legacySnapshot = await db.collection("sponsorPayments")
+        .where("payerEmail", "==", email)
+        .get();
+      for (const doc of legacySnapshot.docs) {
+        const payment = doc.data();
+        if (matchesSponsorPaymentOwner(payment, ownerUid, normalizedEmail)) payments.set(doc.id, payment);
+      }
     }
   }
 
