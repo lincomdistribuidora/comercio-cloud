@@ -8,7 +8,7 @@ import { OrbiAvatar } from "../components/OrbiAvatar";
 import Auth from "./Auth";
 import { Button } from "../components/ui";
 import {
-  LayoutDashboard, Users, Wallet, Link2, Palette, Package,
+  LayoutDashboard, Users, Wallet, Link2, Palette, Package, Building2,
   Moon, Sun, Copy, ExternalLink, Sparkles, Globe, ShoppingBag,
   Warehouse, Home, LifeBuoy, CheckCircle2,
 } from "lucide-react";
