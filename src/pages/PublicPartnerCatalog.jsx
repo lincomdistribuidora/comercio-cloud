@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
 import { Card } from "../components/ui";
-import { ArrowUpRight, Building2, LayoutDashboard, Users, Package, Wallet, Globe, Home, LifeBuoy } from "lucide-react";
+import { ArrowUpRight, LayoutDashboard, Users, Package, Wallet, Globe, Home, LifeBuoy } from "lucide-react";
 
 const catalogItems = {
   overview: ["Visão geral", "Indicadores para acompanhar a operação.", LayoutDashboard],
