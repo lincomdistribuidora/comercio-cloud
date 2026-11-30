@@ -110,15 +110,24 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
   const actionLabel = step === "email"
     ? "Verificar e-mail"
     : partner
-      ? (register ? "Cadastrar parceiro" : "Entrar")
+      ? (register ? "Criar cadastro de sócio" : "Entrar")
       : t(register ? "auth.createAccount" : "auth.login");
 
   return (
     <main className="grid min-h-screen lg:grid-cols-2">
       <section className="flex flex-col justify-between bg-[#142b2a] p-10 text-white lg:p-16">
-        <a href="/#/parceiros" className="text-3xl font-bold tracking-tight">◉ {t("brand")}</a>
+        <div className="space-y-5">
+          <a href="/#/home" className="inline-block text-3xl font-bold tracking-tight">◉ {t("brand")}</a>
+          <nav aria-label="Navegação de acesso" className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold">
+            <a href="/#/home" className="text-cyan-100 hover:text-white">Página inicial</a>
+            <a href="/#/parceiros" className="text-cyan-100 hover:text-white">Benefícios para sócios</a>
+            {partner
+              ? <a href="/#/login" className="text-cyan-100 hover:text-white">Entrar como cliente Órbita</a>
+              : <a href="/#/parceiros/cadastro" className="text-cyan-100 hover:text-white">Entrar como sócio</a>}
+          </nav>
+        </div>
         <div>
-          <span className="text-sm text-emerald-300">{partner ? "PROGRAMA DE PARCEIROS ÓRBITA" : t("auth.eyebrow")}</span>
+          <span className="text-sm text-emerald-300">{partner ? "PROGRAMA DE SÓCIOS ÓRBITA" : t("auth.eyebrow")}</span>
           <h1 className="mt-5 max-w-lg text-5xl font-semibold leading-tight">
             {partner ? "Seu relacionamento com a Órbita começa aqui." : t("auth.headline")}
           </h1>
@@ -133,9 +142,9 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
           <p className="text-sm text-brand">{t("auth.welcome")}</p>
           <h2 className="text-3xl font-semibold">
             {step === "email"
-              ? (partner ? "Acesse o programa de parceiros" : "Entre ou crie sua conta")
+              ? (partner ? "Entre na área de sócios" : "Entre ou crie sua conta")
               : partner
-                ? (register ? "Criar cadastro de parceiro" : "Entrar na área do parceiro")
+                ? (register ? "Criar cadastro de sócio" : "Entrar na área do sócio")
                 : t(register ? "auth.register" : "auth.login")}
           </h2>
           <ReferralNotice />
@@ -186,7 +195,7 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
           >
             {t("auth.forgot")}
           </button>
-          {!partner && <a href="/#/parceiros" className="block font-semibold text-brand">Quero ser um parceiro</a>}
+          {!partner && <a href="/#/parceiros" className="block font-semibold text-brand">Conheça o programa de sócios</a>}
         </form>
       </section>
     </main>
