@@ -34,7 +34,7 @@ export function CommercialPlans() {
   return <main className="mx-auto max-w-3xl space-y-5 p-8">
     <h1 className="text-3xl font-semibold">Planos do Órbita</h1>
     <p role="status">{message}</p>
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6"><QuoteSimulator selectedIndustry={selectedIndustry} setSelectedIndustry={setSelectedIndustry} selection={selection} setSelection={setSelection}/></section>
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6"><QuoteSimulator selectedIndustry={selectedIndustry} setSelectedIndustry={setSelectedIndustry} selection={selection} setSelection={setSelection} onCopied={()=>setMessage("Orçamento copiado para a área de transferência.")}/></section>
     {user?.platformAdmin && <Card title="Criar ou atualizar plano"><form onSubmit={save} className="grid gap-3">
       <Field label="Código do plano (reutilize para atualizar)" name="id" required pattern="[a-z0-9-]{1,40}"/>
       <Field label="Nome" name="name" required maxLength={80}/>
