@@ -36,7 +36,8 @@ export function NotificationAdministration() {
 
   async function send(event) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setBusy(true); setError(""); setNotice("");
     try {
       const { data } = await httpsCallable(firebase.functions, "notificationCenter")({
@@ -49,7 +50,7 @@ export function NotificationAdministration() {
       });
       setNotice("Envio concluído: " + data.sent + " dispositivo(s) receberam o alerta; " +
         data.failed + " falharam. Público elegível: " + data.users + " usuário(s).");
-      event.currentTarget.reset();
+      formElement.reset();
       await load();
     } catch (e) { setError(e.message || "Não foi possível enviar o alerta."); }
     finally { setBusy(false); }
