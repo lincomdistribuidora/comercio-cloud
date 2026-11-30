@@ -179,4 +179,5 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
         </section>
       </main>
     </div>
-  );}
+  );
+}
