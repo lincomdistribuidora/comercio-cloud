@@ -87,7 +87,7 @@ export function PartnerLanding() {
           <div className="max-w-3xl">
             <p className="text-sm font-semibold uppercase tracking-[.18em] text-emerald-400">Divisão transparente</p>
             <h2 className="mt-3 text-3xl font-semibold sm:text-4xl">A tarifa é descontada. O líquido é dividido.</h2>
-            <p className="mt-4 leading-relaxed text-slate-400">Primeiro são descontadas as tarifas do meio de pagamento. Sobre o valor líquido restante, a divisão é sempre 50% para o parceiro, 20% para a reserva de bonificação e 30% para a operação Órbita.</p>
+            <p className="mt-4 leading-relaxed text-slate-400">Primeiro são descontadas as tarifas do meio de pagamento. Sobre o valor líquido restante, a divisão é sempre 50% para o sócio, 20% para a reserva de bonificação e 30% para a operação Órbita.</p>
           </div>
           <div className="mt-9 grid gap-4 md:grid-cols-3">
             <article className="rounded-2xl border border-emerald-400/40 bg-emerald-400/10 p-6"><Wallet className="text-emerald-400" size={26}/><p className="mt-4 text-4xl font-semibold text-emerald-300">50%</p><h3 className="mt-2 font-semibold">Sócio</h3><p className="mt-2 text-sm text-slate-300">Sua comissão sobre a receita líquida dos clientes indicados.</p></article>
@@ -111,7 +111,7 @@ export function PartnerLanding() {
                 <input aria-label="Quantidade de clientes indicados" className="mt-2 w-full rounded-xl border border-white/15 bg-[#0d1b21] px-4 py-3 text-lg font-semibold text-white outline-none focus:border-emerald-400" type="number" min="0" max="10000" step="1" value={customers} onChange={e=>setCustomers(e.target.value)}/>
               </label>
               <label className="text-sm font-medium text-slate-200">Sócios no exemplo
-                <input aria-label="Quantidade de parceiros considerados na simulação" className="mt-2 w-full rounded-xl border border-white/15 bg-[#0d1b21] px-4 py-3 text-lg font-semibold text-white outline-none focus:border-emerald-400" type="number" min="2" max="1000" step="1" value={partners} onChange={e=>setPartners(e.target.value)}/>
+                <input aria-label="Quantidade de sócios considerados na simulação" className="mt-2 w-full rounded-xl border border-white/15 bg-[#0d1b21] px-4 py-3 text-lg font-semibold text-white outline-none focus:border-emerald-400" type="number" min="2" max="1000" step="1" value={partners} onChange={e=>setPartners(e.target.value)}/>
               </label>
             </div>
             <div className="mt-7 rounded-2xl border border-emerald-300/20 bg-emerald-400/10 p-5 sm:p-6">
@@ -150,7 +150,7 @@ export function PartnerLanding() {
             <div>
               <p className="text-sm font-semibold uppercase tracking-[.18em] text-emerald-400">Reconhecimento anual</p>
               <h2 className="mt-3 text-3xl font-semibold sm:text-4xl">Quem gera mais resultado tem mais peso.</h2>
-              <p className="mt-5 leading-relaxed text-slate-300">A reserva de 20% é destinada à bonificação anual dos parceiros. O ranking considera o resultado dos clientes efetivamente pagantes indicados. A primeira metade do ranking recebe peso 2; a segunda metade recebe peso 1. A distribuição é proporcional aos pesos elegíveis e depende do fechamento anual, da conciliação financeira e do regulamento vigente.</p>
+              <p className="mt-5 leading-relaxed text-slate-300">A reserva de 20% é destinada à bonificação anual dos sócios. O ranking considera o resultado dos clientes efetivamente pagantes indicados. A primeira metade do ranking recebe peso 2; a segunda metade recebe peso 1. A distribuição é proporcional aos pesos elegíveis e depende do fechamento anual, da conciliação financeira e do regulamento vigente.</p>
               <div className="mt-6 flex gap-3 rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-5"><ShieldCheck className="shrink-0 text-emerald-400"/><p className="text-sm text-slate-300">A bonificação não é uma comissão mensal adicional nem um valor garantido. Ela depende de pagamentos confirmados, estornos, custos conciliados, elegibilidade e aprovação do fechamento anual.</p></div>
             </div>
             <div className="rounded-3xl border border-white/10 bg-[#0c1a20] p-6 sm:p-8">
