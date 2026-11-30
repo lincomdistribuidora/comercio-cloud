@@ -3,6 +3,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { isPlatformOperator } from "./domain/platformOperator.js";
+import { classifyAccountRoles } from "./domain/accountRoles.js";
 
 const statuses = ["open", "in_progress", "waiting_user", "resolved", "closed"];
 const types = ["existing_issue", "new_module"];
@@ -37,10 +38,11 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
       const member = await db.doc(`tenants/${tenantId}/members/${uid}`).get();
       if (!(member.data()?.active === true)) fail("Você não tem acesso ao estabelecimento informado.", "permission-denied");
     }
+    const requesterRoles = await classifyAccountRoles(db, uid, req.auth.token);
     const ref = db.collection("supportTickets").doc();
     const number = "SUP-" + ref.id.slice(-8).toUpperCase();
     await ref.create({
-      number, requesterUid:uid, requesterEmail:req.auth.token.email || "",
+      number, requesterUid:uid, requesterEmail:req.auth.token.email || "", requesterRoles,
       tenantId:tenantId || null, type, title, description, category, priority,
       status:"open", messages:[{id:ref.id + "-initial", actorUid:uid, actorName:req.auth.token.name || req.auth.token.email || "Usuário", body:description, createdAt:new Date().toISOString()}],
       history:[{status:"open", actorUid:uid, createdAt:new Date().toISOString()}],
