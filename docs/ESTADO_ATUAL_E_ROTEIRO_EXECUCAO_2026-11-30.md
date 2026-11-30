@@ -34,7 +34,11 @@ Desde o inventário de 23/11, os commits de 24 e 25/11 ampliaram principalmente 
 
 ### PWA e instalação
 
-A aplicação usa manifesto e service worker para o shell estático. O cache não inclui dados de negócio ou chamadas autenticadas, portanto não caracteriza operação offline. A branch `homologacao` contém instruções manuais de instalação por plataforma/navegador quando o prompt nativo não aparece; preserve esse ajuste durante o teste.
+A aplicação usa manifesto e service worker para o shell estático. O cache não inclui dados de negócio ou chamadas autenticadas, portanto não caracteriza operação offline. A branch `homologacao` oferece o prompt nativo quando disponível, instruções manuais quando necessário e estado instalado quando aberta em modo standalone. O cabeçalho público fica fixo durante a rolagem; os acessos são separados em cliente Órbita e sócio. A troca do termo na interface mantém rotas e identificadores internos.
+
+### Notificações push
+
+Web Push é possível em plataformas compatíveis, inclusive no iPhone/iPad para o app adicionado à Tela de Início e com permissão concedida. Esta entrega ainda não envia notificações: faltam configuração VAPID/FCM no servidor e definição dos eventos que devem gerar avisos. O cache permanece restrito ao shell estático e não habilita vendas, estoque ou outros dados offline.
 
 ## Firebase, modo local e migração
 
