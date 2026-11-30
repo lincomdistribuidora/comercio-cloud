@@ -47,7 +47,7 @@ export function PartnerLanding() {
           <a href="/#/home" className="text-2xl font-bold tracking-tight text-emerald-400">◉ Órbita</a>
           <div className="flex items-center gap-5 text-sm">
             <a href="/#/home" className="text-slate-300 hover:text-white">Conhecer a Órbita</a>
-            <a href="/#/parceiros/cadastro" className="rounded-xl bg-emerald-500 px-5 py-3 font-semibold text-slate-950 hover:bg-emerald-400">Entrar / Cadastrar</a>
+            <a href="/#/parceiros/cadastro" className="rounded-xl bg-emerald-500 px-5 py-3 font-semibold text-slate-950 hover:bg-emerald-400">Entrar como sócio</a>
           </div>
         </nav>
       </header>
@@ -56,11 +56,11 @@ export function PartnerLanding() {
           <div className="pointer-events-none absolute -right-40 -top-40 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl" />
           <div className="mx-auto grid max-w-7xl items-center gap-12 px-6 py-20 lg:grid-cols-[1.05fr_.95fr] lg:py-28">
             <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-xs font-semibold uppercase tracking-[.18em] text-emerald-300"><Handshake size={15}/> Programa de parceiros Órbita</span>
+              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-xs font-semibold uppercase tracking-[.18em] text-emerald-300"><Handshake size={15}/> Programa de sócios Órbita</span>
               <h1 className="mt-7 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-6xl">Indique empresas. <span className="text-emerald-400">Receba 50% da receita líquida.</span></h1>
               <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">Você apresenta a Órbita a novos negócios e participa de metade da receita líquida efetivamente recebida dos clientes que indicar, enquanto permanecer elegível ao programa.</p>
               <div className="mt-9 flex flex-wrap gap-3">
-                <a href="/#/parceiros/cadastro" className="inline-flex items-center gap-3 rounded-xl bg-emerald-500 px-6 py-4 font-semibold text-slate-950 hover:bg-emerald-400">Quero ser parceiro <ArrowRight size={18}/></a>
+                <a href="/#/parceiros/cadastro" className="inline-flex items-center gap-3 rounded-xl bg-emerald-500 px-6 py-4 font-semibold text-slate-950 hover:bg-emerald-400">Quero ser sócio <ArrowRight size={18}/></a>
                 <button type="button" onClick={() => document.getElementById("como-funciona")?.scrollIntoView({ behavior: "smooth" })} className="rounded-xl border border-white/20 px-6 py-4 font-semibold text-white hover:bg-white/5">Ver como funciona</button>
               </div>
               <p className="mt-4 text-xs text-slate-400">Cadastro individual: não é necessário criar empresa ou loja na Órbita.</p>
@@ -71,7 +71,7 @@ export function PartnerLanding() {
                 <div className="rounded-2xl bg-emerald-400/10 p-3 text-emerald-300"><TrendingUp size={27}/></div>
               </div>
               <div className="mt-8 grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-[#0d1b21] p-5"><Users className="text-emerald-400"/><p className="mt-4 text-4xl font-semibold">50%</p><p className="mt-1 text-sm text-slate-400">Da receita líquida para o parceiro</p></div>
+                <div className="rounded-2xl bg-[#0d1b21] p-5"><Users className="text-emerald-400"/><p className="mt-4 text-4xl font-semibold">50%</p><p className="mt-1 text-sm text-slate-400">Da receita líquida para o sócio</p></div>
                 <div className="rounded-2xl bg-[#0d1b21] p-5"><Gift className="text-emerald-400"/><p className="mt-4 text-4xl font-semibold">20%</p><p className="mt-1 text-sm text-slate-400">Reserva de bonificação anual</p></div>
               </div>
               <ul className="mt-6 space-y-3 text-sm text-slate-300">
@@ -90,7 +90,7 @@ export function PartnerLanding() {
             <p className="mt-4 leading-relaxed text-slate-400">Primeiro são descontadas as tarifas do meio de pagamento. Sobre o valor líquido restante, a divisão é sempre 50% para o parceiro, 20% para a reserva de bonificação e 30% para a operação Órbita.</p>
           </div>
           <div className="mt-9 grid gap-4 md:grid-cols-3">
-            <article className="rounded-2xl border border-emerald-400/40 bg-emerald-400/10 p-6"><Wallet className="text-emerald-400" size={26}/><p className="mt-4 text-4xl font-semibold text-emerald-300">50%</p><h3 className="mt-2 font-semibold">Parceiro</h3><p className="mt-2 text-sm text-slate-300">Sua comissão sobre a receita líquida dos clientes indicados.</p></article>
+            <article className="rounded-2xl border border-emerald-400/40 bg-emerald-400/10 p-6"><Wallet className="text-emerald-400" size={26}/><p className="mt-4 text-4xl font-semibold text-emerald-300">50%</p><h3 className="mt-2 font-semibold">Sócio</h3><p className="mt-2 text-sm text-slate-300">Sua comissão sobre a receita líquida dos clientes indicados.</p></article>
             <article className="rounded-2xl border border-white/10 bg-[#14232a] p-6"><Gift className="text-emerald-400" size={26}/><p className="mt-4 text-4xl font-semibold">20%</p><h3 className="mt-2 font-semibold">Reserva de bonificação</h3><p className="mt-2 text-sm text-slate-400">Fundo interno para a bonificação anual, distribuída conforme o ranking e os pesos do programa.</p></article>
             <article className="rounded-2xl border border-white/10 bg-[#14232a] p-6"><ShieldCheck className="text-emerald-400" size={26}/><p className="mt-4 text-4xl font-semibold">30%</p><h3 className="mt-2 font-semibold">Operação Órbita</h3><p className="mt-2 text-sm text-slate-400">Parcela destinada à operação, evolução e atendimento da plataforma.</p></article>
           </div>
@@ -110,7 +110,7 @@ export function PartnerLanding() {
               <label className="text-sm font-medium text-slate-200">Clientes ativos que você indicar
                 <input aria-label="Quantidade de clientes indicados" className="mt-2 w-full rounded-xl border border-white/15 bg-[#0d1b21] px-4 py-3 text-lg font-semibold text-white outline-none focus:border-emerald-400" type="number" min="0" max="10000" step="1" value={customers} onChange={e=>setCustomers(e.target.value)}/>
               </label>
-              <label className="text-sm font-medium text-slate-200">Parceiros no exemplo
+              <label className="text-sm font-medium text-slate-200">Sócios no exemplo
                 <input aria-label="Quantidade de parceiros considerados na simulação" className="mt-2 w-full rounded-xl border border-white/15 bg-[#0d1b21] px-4 py-3 text-lg font-semibold text-white outline-none focus:border-emerald-400" type="number" min="2" max="1000" step="1" value={partners} onChange={e=>setPartners(e.target.value)}/>
               </label>
             </div>
@@ -125,7 +125,7 @@ export function PartnerLanding() {
                   <p className="text-sm font-semibold text-slate-200">Bonificação anual estimada</p>
                   <p className="mt-1 text-sm text-slate-400">Quanto poderia receber em 1º de dezembro, após 12 meses</p>
                 </div>
-                <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-slate-400">{calculation.partners} parceiros no ranking</span>
+                <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-slate-400">{calculation.partners} sócios no ranking</span>
               </div>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-4">
@@ -139,7 +139,7 @@ export function PartnerLanding() {
                   <p className="mt-1 text-xs text-slate-400">Menor participação na reserva</p>
                 </div>
               </div>
-              <p className="mt-4 text-xs leading-relaxed text-slate-500">Estimativa ilustrativa considerando que todos os {calculation.partners} parceiros tenham a mesma quantidade de clientes e a mesma mensalidade. A reserva anual simulada é formada por 20% da receita líquida total desses parceiros e distribuída por pesos: 2 para a metade superior do ranking e 1 para a metade inferior. A bonificação não inclui sua participação mensal de 50%, que é calculada separadamente, e não representa valor garantido.</p>
+              <p className="mt-4 text-xs leading-relaxed text-slate-500">Estimativa ilustrativa considerando que todos os {calculation.partners} sócios tenham a mesma quantidade de clientes e a mesma mensalidade. A reserva anual simulada é formada por 20% da receita líquida total desses sócios e distribuída por pesos: 2 para a metade superior do ranking e 1 para a metade inferior. A bonificação não inclui sua participação mensal de 50%, que é calculada separadamente, e não representa valor garantido.</p>
             </div>
             <p className="mt-4 text-xs leading-relaxed text-slate-500">A simulação considera, apenas como referência, um custo de pagamento de 4%. O custo real varia conforme a forma de pagamento e as condições do provedor. No programa, a apuração depende de pagamentos confirmados, estornos, elegibilidade e fechamento financeiro anual.</p>
           </div>
@@ -167,11 +167,11 @@ export function PartnerLanding() {
         <section className="mx-auto max-w-7xl px-6 py-20">
           <div className="rounded-3xl bg-gradient-to-r from-emerald-500 to-teal-400 p-8 text-slate-950 sm:flex sm:items-center sm:justify-between sm:p-12">
             <div><h2 className="text-3xl font-semibold">Cresça junto com a Órbita.</h2><p className="mt-2 max-w-xl text-sm text-slate-800">Indique empresas e receba 50% da receita líquida dos clientes que você trouxer para a plataforma.</p></div>
-            <a href="/#/parceiros/cadastro" className="mt-6 inline-flex items-center gap-3 rounded-xl bg-slate-950 px-6 py-4 font-semibold text-white sm:mt-0">Quero ser parceiro <ArrowRight size={18}/></a>
+            <a href="/#/parceiros/cadastro" className="mt-6 inline-flex items-center gap-3 rounded-xl bg-slate-950 px-6 py-4 font-semibold text-white sm:mt-0">Quero ser sócio <ArrowRight size={18}/></a>
           </div>
         </section>
       </main>
-      <footer className="border-t border-white/10 px-6 py-8 text-center text-xs text-slate-500">Órbita · Programa de Parceiros · Condições sujeitas ao regulamento de parceria vigente.</footer>
+      <footer className="border-t border-white/10 px-6 py-8 text-center text-xs text-slate-500">Órbita · Programa de Sócios · Condições sujeitas ao regulamento vigente para sócios.</footer>
     </div>
   );
 }
