@@ -51,7 +51,13 @@ Compatibilidade esperada:
 
 O service worker guarda apenas recursos estáticos da aplicação e o shell HTML. Não guarda chamadas Firebase, autenticação, vendas, estoque, clientes ou dados financeiros. Portanto, **esta entrega não declara que o sistema comercial funciona offline**. O botão PWA e a abertura do shell instalado são uma etapa separada da sincronização segura dos dados.
 
-## 3. Estratégia de funcionamento offline e sincronização
+## 3. Portal de sócios, catálogo e alertas
+
+O portal de sócios permite conhecer os módulos disponíveis, compor o catálogo público e montar uma proposta de referência com módulos e plano comercial ativo. Valores exibidos são os valores publicados no catálogo de planos e precisam ser confirmados com a Órbita; a simulação não contrata nem gera cobrança. A solicitação de novo módulo usa a mesma Central de suporte dos clientes e fica identificada como perfil de sócio no chamado.
+
+Cada usuário configura as categorias de alertas e a permissão separadamente em cada dispositivo. A administração da plataforma pode consultar somente usuários que permitiram notificações e enviar alertas para todos, clientes ou sócios, respeitando as preferências salvas. Para o envio real, configure `VITE_FIREBASE_VAPID_KEY`, ative Web Push no Firebase, implante `notificationCenter` e valide em HTTPS. No iPhone/iPad, instale pela Tela de Início e abra pelo ícone antes de solicitar a permissão. Compatibilidade e fluxo podem variar conforme sistema e navegador; valide em dispositivos reais.
+
+## 4. Estratégia de funcionamento offline e sincronização
 
 O requisito do produto é que, depois do primeiro carregamento, a aplicação reduza buscas repetidas e mantenha dados locais para tolerar quedas de internet. Em múltiplos dispositivos, as alterações precisam convergir sem perda nem duplicidade.
 
