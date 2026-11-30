@@ -22,13 +22,14 @@ export function InstallAppButton() {
     else if (/Safari/i.test(ua) && !/Chrome|CriOS/i.test(ua)) setBrowser("safari");
     else if (/Firefox|FxiOS/i.test(ua)) setBrowser("firefox");
 
-    const onPrompt = (event) => { event.preventDefault(); setInstallPrompt(event); };
+    setInstallPrompt(window.__orbitaInstallPrompt || null);
+    const onPromptReady = () => setInstallPrompt(window.__orbitaInstallPrompt || null);
     const onInstalled = () => { setInstalled(true); setInstallPrompt(null); setShowGuide(false); };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    window.addEventListener("appinstalled", onInstalled);
+    window.addEventListener("orbita-install-prompt-ready", onPromptReady);
+    window.addEventListener("orbita-app-installed", onInstalled);
     return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
+      window.removeEventListener("orbita-install-prompt-ready", onPromptReady);
+      window.removeEventListener("orbita-app-installed", onInstalled);
     };
   }, []);
 
