@@ -34,7 +34,7 @@ Desde o inventário de 23/11, os commits de 24 e 25/11 ampliaram principalmente 
 
 ### PWA e instalação
 
-A aplicação usa manifesto e service worker para o shell estático. O cache não inclui dados de negócio ou chamadas autenticadas, portanto não caracteriza operação offline. A branch `homologacao` oferece o prompt nativo quando disponível, instruções manuais quando necessário e estado instalado quando aberta em modo standalone. O cabeçalho público fica fixo durante a rolagem; os acessos são separados em cliente Órbita e sócio. A troca do termo na interface mantém rotas e identificadores internos.
+A aplicação usa manifesto e service worker para o shell estático; o manifesto inclui ícones PNG nos tamanhos 192×192 e 512×512 exigidos pelos critérios de instalação do Chrome. O cache não inclui dados de negócio ou chamadas autenticadas, portanto não caracteriza operação offline. A branch `homologacao` captura o evento de instalação antes da montagem da interface, oferece instruções manuais quando o navegador não apresenta prompt e mostra o estado instalado quando aberta em modo standalone. Os formulários de entrada agora têm navegação visível para a página inicial e para os benefícios do programa de sócios. O cabeçalho público também fica fixo; as rotas técnicas existentes foram preservadas.
 
 ### Notificações push
 
