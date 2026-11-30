@@ -21,7 +21,10 @@ const allowedTypes = ["image/png","image/jpeg","image/webp","application/pdf","t
 
 export function Support() {
   const [user,setUser] = useState(undefined);
-  const tenantId = new URLSearchParams(window.location.hash.split("?")[1] || "").get("tenantId") || "";
+  const supportParams = new URLSearchParams(window.location.hash.split("?")[1] || "");
+  const tenantId = supportParams.get("tenantId") || "";
+  const partnerSource = supportParams.get("source") === "socio";
+  const requestedType = supportParams.get("type") === "new_module" ? "new_module" : "existing_issue";
   const [tickets,setTickets] = useState([]);
   const [isAdmin,setIsAdmin] = useState(false);
   const [filters,setFilters] = useState({from:"",to:"",type:"",priority:"",status:"",sort:"newest"});
@@ -121,7 +124,7 @@ export function Support() {
     } catch(e) { setError("Não foi possível abrir o anexo: "+e.message); }
   }
   if(user===undefined) return <main className="p-8">Carregando suporte…</main>;
-  if(!user) return <Auth/>;
+  if(!user) return <Auth partner={partnerSource} initialRegister={partnerSource}/>;
   const visibleTickets = tickets.filter(ticket => {
     if (!isAdmin) return true;
     const opened = ticketDate(ticket.createdAt);
@@ -137,10 +140,11 @@ export function Support() {
     return filters.sort === "oldest" ? av-bv : bv-av;
   });
   return <main className="mx-auto max-w-5xl space-y-6 p-6 lg:p-10">
+    <nav aria-label="Navegação do suporte" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><a className="font-semibold text-brand" href="/#/home">Órbita · Página inicial</a><div className="flex flex-wrap gap-2 text-sm"><a className="rounded-lg px-3 py-2 underline" href="/#/parceiros">Benefícios para sócios</a>{partnerSource&&<a className="rounded-lg px-3 py-2 underline" href="/#/parceiros/portal">Voltar à área do sócio</a>}<a className="rounded-lg px-3 py-2 underline" href="/#/login">Entrar como cliente Órbita</a></div></nav>
     <header><p className="text-sm font-semibold uppercase tracking-widest text-brand">Atendimento Órbita</p><h1 className="mt-2 text-3xl font-semibold">Central de suporte</h1><p className="mt-2 text-sm text-slate-500">{isAdmin?"Acompanhe e gerencie os chamados de todos os clientes Órbita.":"Abra solicitações, acompanhe o histórico e responda à equipe de atendimento."}</p></header>
     {!isAdmin&&<Card title="Abrir novo chamado">
       <form onSubmit={create} className="grid gap-4 sm:grid-cols-2">
-        <label>Tipo de solicitação<select name="type" className="block w-full rounded border p-2"><option value="existing_issue">Problema ou ajuste em funcionalidade existente</option><option value="new_module">Solicitação de novo módulo</option></select></label>
+        <label>Tipo de solicitação<select name="type" defaultValue={requestedType} className="block w-full rounded border p-2"><option value="existing_issue">Problema ou ajuste em funcionalidade existente</option><option value="new_module">Solicitação de novo módulo</option></select></label>
         <Field label="Categoria" name="category" required placeholder="Ex.: Financeiro, vendas, acesso…"/>
         <Field label="Assunto" name="title" required maxLength={120}/>
         <label>Prioridade<select name="priority" className="block w-full rounded border p-2"><option value="normal">Normal</option><option value="low">Baixa</option><option value="high">Alta</option><option value="urgent">Urgente</option></select></label>
@@ -167,7 +171,7 @@ export function Support() {
       {!!tickets.length&&!visibleTickets.length&&<p className="rounded-xl border border-dashed p-6 text-sm text-slate-500">Nenhum chamado corresponde aos filtros selecionados.</p>}
       <div className="space-y-4">
         {visibleTickets.map(ticket=><article key={ticket.id} className="rounded-2xl border border-slate-200 p-5 dark:border-slate-700">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-slate-500">{ticket.number} · {ticket.requesterEmail||ticket.requesterUid}{ticket.tenantId?" · Estabelecimento: "+ticket.tenantId:""}</p><p className="mt-1 text-xs text-slate-500">Aberto em {ticketDate(ticket.createdAt)?.toLocaleString("pt-BR")||"Data indisponível"}</p><h3 className="mt-1 text-lg font-semibold">{ticket.title}</h3><p className="mt-1 text-sm text-slate-500">{ticket.category} · {ticket.type==="new_module"?"Novo módulo":"Funcionalidade existente"}</p></div><div className="text-right text-sm"><p className="font-semibold">{statusLabels[ticket.status]||ticket.status}</p><p className="text-slate-500">Prioridade {priorityLabels[ticket.priority]||ticket.priority}</p></div></div>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-slate-500">{ticket.number} · {ticket.requesterEmail||ticket.requesterUid}{ticket.tenantId?" · Estabelecimento: "+ticket.tenantId:""}{isAdmin&&" · Perfil: "+(ticket.requesterRoles||["cliente"]).map(role=>({admin:"Admin",socio:"Sócio",cliente:"Cliente"}[role]||role)).join(" / ")}</p><p className="mt-1 text-xs text-slate-500">Aberto em {ticketDate(ticket.createdAt)?.toLocaleString("pt-BR")||"Data indisponível"}</p><h3 className="mt-1 text-lg font-semibold">{ticket.title}</h3><p className="mt-1 text-sm text-slate-500">{ticket.category} · {ticket.type==="new_module"?"Novo módulo":"Funcionalidade existente"}</p></div><div className="text-right text-sm"><p className="font-semibold">{statusLabels[ticket.status]||ticket.status}</p><p className="text-slate-500">Prioridade {priorityLabels[ticket.priority]||ticket.priority}</p></div></div>
           <p className="mt-4 whitespace-pre-wrap text-sm">{ticket.description}</p>
           {ticket.attachments?.length>0&&<div className="mt-3"><p className="text-xs font-semibold text-slate-500">Anexos</p>{ticket.attachments.map(file=><button key={file.storagePath} className="mr-3 mt-1 text-sm text-brand underline" onClick={()=>openAttachment(file)}>{file.name}</button>)}</div>}
           <div className="mt-4 space-y-3 border-t pt-3 dark:border-slate-700">
