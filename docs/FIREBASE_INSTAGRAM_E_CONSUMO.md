@@ -1,8 +1,8 @@
 # Validar Instagram com Firebase Functions e consumo por empresa
 
-Branch: `feat/instagram-firebase-functions`, baseada em `feat/acesso-local-admin-storage`.
+**Revisado em 30/11/2026.** O fluxo documentado deve ser testado a partir da branch `homologacao`, baseada no estado atual de `main` e contendo a orientação manual de instalação do PWA. As credenciais e recursos descritos abaixo dependem do projeto Firebase que você selecionar.
 
-## Escopo desta branch
+## Escopo atual no adaptador Firebase
 
 - React/Vite estático no Render; Firebase Auth por e-mail/senha; dados empresariais em `tenants/{tenantId}`.
 - Instagram via Functions de segunda geração, Node 22, região `southamerica-east1`, configuração de **Unified Login** da Meta. Não usa VPS, senha do Instagram nem a troca antiga de token de Página.
@@ -13,7 +13,7 @@ Branch: `feat/instagram-firebase-functions`, baseada em `feat/acesso-local-admin
 - Site público usa uma projeção por lista permitida, sem documentos operacionais. Endereços personalizados são únicos e registrados transacionalmente. Publicar/despublicar controla a disponibilidade.
 - Consumo instrumentado mensal por empresa e UID, com acessos públicos separados, no menu **Consumo**. Operador da plataforma pode escolher outra empresa.
 
-**Não é uma migração completa dos módulos locais.** A importação específica do JSON do legado para um estabelecimento vazio está disponível (seção abaixo). Vendas novas/aprovação, mesas, backups, arquivos/logos e outros comandos que já estavam bloqueados no adaptador Firebase continuam com seus avisos de indisponibilidade. Esta entrega cobre o Instagram, configurações/site público, o snapshot dos cadastros Firebase existentes e medição. Cardápios locais, imagens locais e dados da demonstração não são copiados automaticamente. No Firebase o site público desta etapa não publica cardápios ou logos locais. Use empresas de teste e preserve a base local até a migração dos demais módulos.
+Este adaptador não equivale à migração automática de todos os dados locais. O código atual já usa Cloud Functions para comandos de negócio e Firebase Storage para logos, cardápios, arquivos e anexos que os respectivos módulos suportam. Site público, cardápios e conexão Instagram têm projeções e regras próprias; a importação legada Firebase descrita adiante também está disponível para tenant vazio. Backup/restauração completa, servidor local compartilhado, dados de demonstração e alguns fluxos locais continuam com comportamento/limites próprios. Confira os módulos e restrições de `ESTADO_ATUAL_E_ROTEIRO_EXECUCAO_2026-11-30.md` e teste em projeto/tenant isolado antes de tratar a nuvem como ambiente validado. Dados locais não são copiados automaticamente.
 
 A autenticação Firebase continua sendo do Órbita; a autorização Meta só conecta uma conta social à loja. Não usar projetos ou credenciais corporativos da Macro Ambiental.
 
@@ -23,7 +23,7 @@ Com a árvore de trabalho limpa (confira `git status`; preserve alterações loc
 
 ```bash
 git fetch origin
-git switch --track origin/feat/instagram-firebase-functions
+git switch --track origin/homologacao
 npm ci
 npm --prefix functions ci
 npm test
@@ -34,13 +34,13 @@ npm --prefix functions run check
 Se a branch já existir localmente:
 
 ```bash
-git switch feat/instagram-firebase-functions
-git pull --ff-only origin feat/instagram-firebase-functions
+git switch homologacao
+git pull --ff-only origin homologacao
 ```
 
 ## 2. Preparar o projeto no Console Firebase
 
-1. Criar/selecionar o projeto pessoal do Órbita, habilitar Blaze e Firestore em modo de produção. Escolher conscientemente a região do banco; não é alterada por esta branch.
+1. Criar/selecionar o projeto Firebase de teste do Órbita e habilitar Blaze e Firestore. Escolher conscientemente a região do banco, pois não pode ser alterada depois da criação.
 2. Authentication → Sign-in method → habilitar **E-mail/senha**. Criar a conta de teste pela interface do Órbita.
 3. Registrar um app Web e copiar a configuração pública para `.env.local` e, depois, para as variáveis de build do Render.
 4. Authentication → Settings → Authorized domains: cadastrar o hostname do Render. Para teste local, adicionar `localhost` se estiver ausente.
@@ -102,7 +102,7 @@ firebase functions:secrets:set INSTAGRAM_ENCRYPTION_KEY --project ID_PROJETO
 
 Cole a chave gerada apenas no prompt do comando de segredo e guarde-a com segurança. Não a envie no chat. Não gere uma chave nova em cada deploy: ela precisa permanecer igual para decifrar os tokens já salvos. Uma rotação futura exige recifrar os tokens ou desconectar/reconectar as lojas; não há rotação automática nesta entrega.
 
-Após revisar a branch e preparar o projeto de teste:
+Após revisar a branch `homologacao` e preparar o projeto de teste:
 
 ```bash
 firebase deploy --only functions:orbita,firestore --project ID_PROJETO
@@ -116,7 +116,7 @@ TTL: conferir em Firestore → Time-to-live a política `instagramOAuthStates.ex
 
 ## 4. Publicar frontend de teste no Render
 
-Criar um **Static Site** do repositório na branch desta entrega:
+Criar/atualizar o **Static Site** do repositório na branch `homologacao` para o teste; não alterar o deploy de produção:
 
 - Build: `npm ci && npm run build`.
 - Publish directory: `dist`.
@@ -138,7 +138,7 @@ Para testar o frontend local com o backend publicado: `npm run dev`, mantendo `V
 6. Criar segunda empresa/usuário e conferir que não recebe contas ou conteúdos da primeira. Vendedor sem `website.manage` não pode gerenciar a conexão.
 7. Desconectar de uma loja e confirmar que o conteúdo some sem revogar as demais lojas. A revogação global do app continua disponível nas configurações da Meta.
 
-A integração de leitura não publica posts na conta, não envia mensagens e não pede permissões de anúncios. App Review, acesso avançado, verificação empresarial quando exigida, política de privacidade, desautorização e exclusão de dados continuam sendo requisitos de produção para atender terceiros. Não há webhooks ou endpoints de exclusão/desautorização nesta branch. Antes de abrir para clientes externos, implementar esses requisitos de acordo com a aprovação Meta. Os testes automatizados usam respostas Meta simuladas: autorização real depende do projeto/segredos que você configurar.
+A integração de leitura não publica posts na conta, não envia mensagens e não pede permissões de anúncios. App Review, acesso avançado, verificação empresarial quando exigida, política de privacidade, desautorização e exclusão de dados continuam sendo requisitos de produção para atender terceiros. Não há webhooks ou endpoints de exclusão/desautorização no fluxo local descrito nesta seção. Antes de abrir para clientes externos, implementar esses requisitos de acordo com a aprovação Meta. Os testes automatizados usam respostas Meta simuladas: autorização real depende do projeto/segredos que você configurar.
 
 ## 6. Atualização e controle de consumo
 
@@ -220,7 +220,7 @@ VITE_SHOW_LEGACY_EXPORT_MENU=true
 
 Reinicie o Vite. No estabelecimento novo, entre como proprietário → **Exportar sistema antigo** → autentique com a conta antiga → leia as três coleções → baixe o JSON. O arquivo contém dados pessoais/comerciais: preserve uma cópia fora do Git (`exports/` já é ignorado). Leituras do projeto antigo são cobradas nele e não entram na medição do projeto novo. Para um retrato consistente, não registre operações no sistema antigo durante a exportação; depois de migrar para valer, não mantenha vendas simultâneas nos dois sistemas.
 
-Em **Backup e restauração → Restaurar**, selecione o JSON `orbita-legacy-v1`. Confira a prévia, a loja de destino, os avisos e confirme. O destino deve usar BRL e estar sem produtos/clientes/vendas/movimentos/lançamentos; configurações e conexão Instagram podem existir. Só o proprietário ativo pode importar. Não use as importações individuais de produto/cliente nesta etapa Firebase.
+No fluxo Firebase de importação do legado, selecione o JSON `orbita-legacy-v1`, confira prévia, empresa de destino, avisos e confirme apenas se o tenant estiver vazio e em BRL. O backend exige autorização de proprietário ativo ou operador de plataforma conforme a tela/ação utilizada. Para o fluxo completo, siga PRODUCAO_HOMOLOGACAO_MIGRACAO.md; não use operações individuais como substituto.
 
 O servidor valida novamente o arquivo completo. Importa produtos e estoque atual, clientes e saldo atual em centavos, vendas como histórico sem repetir efeitos em caixa, estoque ou dívida. Preserva IDs de origem/aliases e liga itens/clientes quando o vínculo é único. Não transfere usuários, senhas, fotos, cardápios, anexos ou coleções além de produtos/clientes/vendas. Esses recursos não existem no arquivo exportado.
 
@@ -228,6 +228,6 @@ Até 20.000 registros por coleção, 8 MB de JSON compacto, 200 KB por documento
 
 Se cair a conexão, **retome com o mesmo arquivo**, em Backup e restauração. Lotes já confirmados ficam persistidos; comandos comerciais ficam bloqueados enquanto a migração não terminar. Não há rollback/cancelamento automático nem migração incremental nesta versão. A loja deve permanecer em teste até conferir o resultado completo. O resumo no documento do estabelecimento e na tela mostra contagens por coleção e documentos processados; documentos incluem `migrationHash` para rastreabilidade.
 
-A leitura do painel continua limitada a 100 registros recentes por coleção, embora todos os registros aceitos sejam importados. Saldos iniciais dos clientes retornados são incluídos mesmo fora dessa janela. Não use os relatórios limitados do painel como reconciliação contábil de toda a base. As operações comerciais ainda bloqueadas no adaptador Firebase permanecem bloqueadas: esta etapa permite conferir dados e testar Instagram, não substitui integralmente o sistema em produção.
+A leitura do painel continua limitada a 100 registros recentes por coleção, embora todos os registros aceitos sejam importados. Saldos iniciais dos clientes retornados são incluídos mesmo fora dessa janela. Não use os relatórios limitados do painel como reconciliação contábil de toda a base. Operações e backups têm escopos diferentes conforme o módulo; antes de migrar fluxo local, consulte o estado atual e confirme suporte específico no adaptador Firebase.
 
 Após concluir, desabilite as duas flags do exportador. Nunca publique o JSON exportado nem credenciais administrativas em variáveis VITE.

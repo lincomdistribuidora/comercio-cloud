@@ -12,7 +12,7 @@ O WhatsApp exige que a corretora revise e envie a mensagem. A integração públ
 
 Depois de conversar com o cliente, a corretora registra manualmente o canal, um resumo do que foi tratado e os arquivos relevantes. O histórico fica associado ao cadastro do cliente e pode conter até 100 registros, com até 10 anexos por registro.
 
-Os anexos aceitos são PNG, JPEG, WebP, PDF e TXT, com limite de 5 MB por arquivo. No Firebase, são armazenados em caminho privado próprio e protegidos pela permissão `customers.manage`.
+Os anexos aceitos são PNG, JPEG, WebP, PDF, TXT, DOC e DOCX, com limite de 20 MB por arquivo. No Firebase, ficam no Storage em caminho privado da empresa e são protegidos pela permissão `customers.manage`.
 
 ## Etapas da carteira
 
@@ -31,4 +31,4 @@ O primeiro registro de conversa pelo WhatsApp avança automaticamente um cliente
 
 A carteira mostra totais por etapa, permite filtrar por status e identificar clientes sem interação recente. O prazo de alerta pode ser configurado em 3, 7, 14 ou 30 dias. Essa preferência fica salva no navegador utilizado; não envia push/e-mail e não é sincronizada entre dispositivos.
 
-Os registros de atendimento aceitam imagens, PDF, TXT, DOC e DOCX (até 5 MB por arquivo). O histórico continua sendo manual: não há leitura ou sincronização automática das conversas do WhatsApp.
+Os registros de atendimento aceitam imagens PNG/JPEG/WebP, PDF, TXT, DOC e DOCX (até 20 MB por arquivo). O histórico continua sendo manual: não há leitura ou sincronização automática das conversas do WhatsApp.

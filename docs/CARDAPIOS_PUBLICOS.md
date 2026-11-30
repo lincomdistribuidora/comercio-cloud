@@ -16,7 +16,7 @@ Estoque no site: oculto (nenhuma quantidade/estado é retornado), disponibilidad
 
 ## Imagens, privacidade e backup
 
-PNG/JPEG/WebP até 5 MB com validação de decodificação. Blobs locais por empresa e IDs no cardápio, sem base64. Salvar sincroniza imagens para o servidor local compartilhado. Endpoint recebe apenas imagens vinculadas da unidade e valida sessão/capacidade/assinatura/tamanho. Visitante recebe apenas imagens de cardápios e itens ativos no período com site publicado; administrador autorizado pode visualizar imagens de rascunhos. Exclusão/desativação remove acesso público à referência; bytes antigos permanecem no acervo para backups.
+PNG/JPEG/WebP até 5 MB, validados no formulário e decodificados no navegador. No modo local, as imagens ficam no IndexedDB e são sincronizadas para `.orbita-local/media/` quando vinculadas a site publicado; no Firebase, ficam no Storage em `tenants/{tenantId}/public/menus/`. O backend e as regras limitam gravação a membros autorizados com `website.manage`. Visitantes recebem apenas imagens de cardápios/itens ativos no período e com site publicado; membros podem consultar imagens de rascunho. Despublicar ou desativar remove a referência pública; a exclusão do arquivo segue o fluxo de mídia do ambiente.
 
 Projeção pública omite IDs de produto, fornecedor, custo, histórico e configurações internas. Menus privados não são enviados aos funcionários sem a capacidade. Escritas validam versão para rejeitar edição concorrente desatualizada. JSON/ZIP inclui cardápios; ZIP com mídias leva as imagens originais. Restauração não reaplica estoque/caixa. Backups antigos sem menus continuam aceitos. Em outra base, abrir/salvar cardápio após restaurar as mídias sincroniza a cópia pública.
 
@@ -24,4 +24,4 @@ Projeção pública omite IDs de produto, fornecedor, custo, histórico e config
 
 Conteúdo ocupa largura útil, com apresentação em duas colunas, imagem de um cardápio ativo quando houver, seção de cardápios filtrável por nome/categoria e paginação, notícias e contato separados. Sem cardápio elegível, não exibe uma seção vazia. Fontes/cores/contraste da empresa preservados. Celular usa uma coluna. Feed social automático continua fora desta etapa.
 
-Implementação local: não faz deploy nem integra Firebase/Storage. Novos comandos bloqueados no adaptador Firebase até regras/backend equivalentes. Sem limites de plano para quantidade de cardápios; isso não significa armazenamento físico infinito.
+Cardápios, projeção pública e imagens têm suporte no adaptador Firebase por Cloud Functions e Firebase Storage, além do modo local descrito acima. A publicação do site exige configuração e deploy do ambiente Firebase/Render correspondente. O backup e restauração deste módulo continuam limitados ao fluxo local documentado em BACKUP_RESTAURACAO.md. Não há limite comercial por quantidade de cardápios; isso não significa armazenamento físico infinito.

@@ -1,9 +1,10 @@
-# Órbita — inventário de capacidades, decisões e pendências
+# Órbita — inventário histórico de 23/11/2026
 
-**Data de referência:** 23/11/2026, consolidando as conversas de 00:01 a aproximadamente 21:35 (horário de Brasília), com as alterações preparatórias feitas na branch desta entrega.  
+> **Documento arquivado:** este retrato descreve o repositório e as decisões em 23/11/2026 e não deve ser usado como estado atual. Consulte [o inventário revisado em 30/11/2026](ESTADO_ATUAL_E_ROTEIRO_EXECUCAO_2026-11-30.md) antes de testar ou implantar.
+
+**Data de referência histórica:** 23/11/2026 (horário de Brasília).  
 **Repositório:** `lincomdistribuidora/comercio-cloud`  
-**Branch desta entrega:** `feat/mercadopago-sponsor-pix-v0.15.0`  
-**Base:** `feat/sponsor-page-v0.14.1`, descendente de `feat/payment-routing-audit-v0.14.0`  
+**Branch original:** `feat/mercadopago-sponsor-pix-v0.15.0` (já substituída por `main`/`homologacao`).  
 **Objetivo:** separar claramente o que existe no código, o que foi solicitado/decidido, o que ainda depende de configuração externa e o que precisa passar por teste.
 
 > **Critério de leitura:** “Implementado no código” não significa “validado em produção”. Recursos que dependem de credenciais, deploy, webhook, dados reais ou validação do usuário aparecem como pendentes de validação.

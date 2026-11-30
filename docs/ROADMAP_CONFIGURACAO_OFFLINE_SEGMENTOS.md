@@ -1,6 +1,6 @@
 # Diretrizes de produto — configurações, módulos e operação offline
 
-> Documento de trabalho da branch `feat/saas-configurable-modules-pwa`. Distingue implementação desta branch, propostas de produto e itens ainda não homologados.
+> Documento de diretrizes de produto e operação offline. Distingue recursos implementados, comportamento específico da branch `homologacao` e propostas ainda não homologadas (revisão de 30/11/2026).
 
 ## 1. Princípio de configuração por estabelecimento
 
@@ -8,7 +8,7 @@ O proprietário deve escolher as políticas operacionais da própria loja. A con
 
 ### 1.1 Venda com estoque insuficiente
 
-**Status:** implementado nesta branch no frontend, Cloud Functions e adaptador local; aguarda testes do responsável pelo produto e execução da suíte de testes.
+**Status:** política de estoque sem saldo insuficiente está implementada no frontend, Cloud Functions e adaptador local. A validação de homologação e de experiência continua sob responsabilidade do produto.
 
 Configuração já adicionada em Configurações da loja:
 
@@ -39,14 +39,7 @@ A escolha de forma de pagamento precisa determinar o lançamento correspondente.
 
 ## 2. PWA e instalação em dispositivos
 
-Esta branch adiciona:
-- manifesto PWA com nome, cores, ícone, escopo e modo standalone;
-- registro de service worker somente no build de produção;
-- botão de instalação na home pública;
-- prompt nativo quando o navegador oferece `beforeinstallprompt`;
-- instruções manuais de instalação no Safari do iPhone/iPad e em navegadores que não oferecem prompt;
-- evento de aplicativo instalado para ocultar o botão depois da instalação;
-- cache limitado ao shell estático da aplicação.
+Na versão atual do repositório, há manifesto PWA, service worker no build de produção, botão de instalação na home pública e prompt nativo quando o navegador o oferece. O service worker guarda apenas o shell estático. A branch `homologacao` também contém instruções de instalação manual por sistema/navegador quando não há prompt nativo; esse ajuste está preservado nesta branch de teste.
 
 Compatibilidade esperada:
 - **Android:** instalar pelo prompt de navegador compatível ou menu do navegador.

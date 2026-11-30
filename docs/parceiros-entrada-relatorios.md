@@ -26,9 +26,15 @@ O formulário comum de lojista e parceiro solicita primeiro o e-mail. accountEnt
 
 A consulta pública usa limite transacional de 20 tentativas por IP em dez minutos, com hash do IP e sem e-mails no documento de controle. Não desabilita a proteção de enumeração do Firebase; não usa fetchSignInMethodsForEmail. O limite não substitui proteção de borda contra ataques distribuídos.
 
-O portal usa navegação própria: visão geral, clientes indicados, ganhos e bonificação, link/contato e configurações. Não concede permissões de loja. Acesso a loja continua uma escolha separada e depende das permissões existentes.
+O portal tem navegação própria para visão geral, clientes indicados, ganhos e bonificação, link/contato, catálogo público e configurações/dados de recebimento. O layout recente também reorganiza ferramentas de venda e apresentação do parceiro; não concede permissões de loja. Acesso a loja continua uma escolha separada e depende das permissões existentes.
 
 partnerReport exige autenticação e cadastro de parceiro, filtra partnerReferrals pelo UID autenticado e só devolve ID da loja, status e data da indicação. Não recebe UID de terceiros. Limite de 500 registros; excesso gera erro explícito, não totais truncados. O status ativo ainda não é sincronizado por confirmação de cobrança nesta entrega.
+
+## Catálogo público do parceiro
+
+O portal permite montar uma apresentação com título, descrição e até oito recursos selecionados. A publicação é opcional, usa rota pública por código do parceiro e pode ser desativada pelo próprio parceiro. O telefone só aparece após autorização explícita no campo de consentimento; o padrão é oculto. O endpoint público não exige login, mas retorna somente o catálogo publicado, os campos de contato autorizados e os recursos permitidos. A URL do catálogo não substitui o link de indicação.
+
+O portal também oferece prévia local de desenvolvimento, armazenada no navegador. Essa prévia não publica dados no Firebase nem deve ser tratada como validação do endpoint público em produção.
 
 ## Mercado Pago e pagamentos
 
@@ -45,6 +51,12 @@ usage.js registra contadores operacionais parciais por tenant e mês. Os preços
 Essa medição não é a fatura completa do Google Cloud. Não converter durationMs em custo de CPU nem responseBytes em tráfego faturado sem conciliação. A emissão de cobrança por consumo deve permanecer bloqueada enquanto houver métricas sem preço, cobertura incompleta ou custos não conciliados.
 
 Falta exportação detalhada do Cloud Billing para BigQuery e conciliação mensal por serviço/SKU, créditos e ajustes. Em Firestore compartilhado, tenant não é automaticamente dimensão da fatura. Exibir separadamente custo direto atribuível, custo compartilhado rateado, valor não atribuído e cobertura da medição. A soma dos custos atribuídos e compartilhados deve reconciliar com a despesa consolidada, sem dupla contagem.
+
+### Patrocínio e divulgação da empresa
+
+A página de patrocínio usa Pix criado pela API Orders do Mercado Pago. O backend valida a sessão/e-mail verificado, valor e modalidade, registra o pagamento por ambiente e valida a assinatura do webhook e os dados consultados ao provedor. O QR Code e o copia-e-cola são apresentados enquanto o pagamento aguarda confirmação. A confirmação do provedor é necessária para registrar o pagamento como aprovado.
+
+Há pagamento único e modalidade mensal com renovação manual por novo Pix. A modalidade mensal dá 30 dias de validade e mais 3 dias de tolerância; ao fim da tolerância, o patrocínio expira. Não é uma cobrança recorrente automática. Pagamento aprovado pode habilitar elegibilidade de divulgação por 30 dias, mas não publica empresa automaticamente: o proprietário também precisa optar pelo carrossel em Empresas e manter uma logo. Credenciais de teste/produção são separadas no Secret Manager. A implementação no código não confirma que credenciais, webhook ou funções já estejam implantados/validados no ambiente real.
 
 ## Segurança e implantação
 
