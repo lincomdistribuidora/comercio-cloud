@@ -320,7 +320,16 @@ export function calculateQuote(selection) {
       });
       if (pages.length) modules.push({ ...module, selectedPages: pages });
     }
-    if (modules.length) departments.push({ ...department, selectedModules: modules });
+    if (modules.length) {
+      const selectedPages = modules.flatMap(module => module.selectedPages);
+      departments.push({
+        ...department,
+        selectedModules: modules,
+        monthlyCents: selectedPages.reduce((sum, page) => sum + page.amountCents, 0),
+        pageCount: selectedPages.length,
+        itemCount: selectedPages.reduce((sum, page) => sum + page.itemCount, 0),
+      });
+    }
   }
   return { departments, pageCount, itemCount, monthlyCents };
 }
