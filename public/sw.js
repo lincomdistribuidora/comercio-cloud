@@ -1,4 +1,4 @@
-const CACHE_NAME = "orbita-app-shell-v2";
+const CACHE_NAME = "orbita-app-shell-v3";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/orbita-icon.svg", "/orbita-icon-192.png", "/orbita-icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -18,6 +18,43 @@ self.addEventListener("activate", (event) => {
       ))
       .then(() => self.clients.claim()),
   );
+});
+
+self.addEventListener("push", (event) => {
+  let message = {};
+  try { message = event.data?.json() || {}; } catch {}
+  const notification = message.notification || message.data || {};
+  const data = message.data || {};
+  const title = notification.title || message.title || "Órbita";
+  const body = notification.body || message.body || "Você tem um novo aviso.";
+  const target = typeof data.link === "string" && data.link.startsWith("/") && !data.link.startsWith("//")
+    ? data.link
+    : "/#/home";
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    icon: "/orbita-icon-192.png",
+    badge: "/orbita-icon-192.png",
+    tag: "orbita-" + String(data.category || "alert"),
+    data: { link: target },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = event.notification.data?.link;
+  const safeTarget = typeof target === "string" && target.startsWith("/") && !target.startsWith("//")
+    ? target
+    : "/#/home";
+  const destination = new URL(safeTarget, self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
+    for (const client of clients) {
+      if (new URL(client.url).origin === self.location.origin) {
+        await client.navigate(destination);
+        return client.focus();
+      }
+    }
+    return self.clients.openWindow(destination);
+  }));
 });
 
 self.addEventListener("fetch", (event) => {
