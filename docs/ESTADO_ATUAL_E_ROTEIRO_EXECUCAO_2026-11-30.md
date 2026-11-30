@@ -28,7 +28,8 @@ Desde o inventário de 23/11, os commits de 24 e 25/11 ampliaram principalmente 
 - O portal reúne indicações, ganhos/bonificação, contato, dados Pix, catálogo, módulos disponíveis, propostas e preferências de notificações.
 - O sócio pode publicar um catálogo por link público, escolhendo título, descrição e módulos. O telefone fica oculto até autorização explícita.
 - A tela de módulos usa os recursos cadastrados no catálogo Órbita; módulos podem ser incluídos no rascunho público ou em uma proposta.
-- A proposta pode combinar os módulos selecionados com um plano comercial ativo e seu valor mensal publicado. É uma referência para conversa comercial, não gera conta, contratação ou cobrança.
+- O orçamento de referência oferece composições predefinidas pelos segmentos ativos de comércio e serviço. A pessoa pode ajustar departamentos, módulos, páginas e componentes.
+- A fórmula é R$ 1,00 por página selecionada ao mês mais R$ 0,01 por componente selecionado dentro da página. A lista padrão discrimina rótulos, campos, listas, filtros, botões e demais itens; itens obrigatórios permanecem marcados e não podem ser removidos. A simulação não cria conta, contratação ou cobrança.
 - A partir da área de sócio é possível abrir a Central de suporte já selecionando “novo módulo”. O chamado usa o mesmo fluxo e backend dos clientes.
 - O portal público de cadastro e login tem cabeçalho com retorno à página inicial, benefícios para sócios e alternância entre acesso de cliente e de sócio. O botão Google identifica o perfil em que a pessoa está entrando.
 - Chave Pix é cifrada no backend; cadastro de chave não comprova titularidade, nem habilita split/repasse. Comissões e ledgers não executam transferências financeiras por si só.
