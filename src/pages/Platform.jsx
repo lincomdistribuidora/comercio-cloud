@@ -9,6 +9,7 @@ import { isFirebase } from "../infrastructure/firebase";
 import { PaymentAdministration } from "../components/PaymentAdministration";
 import { PlatformBillingAdministration } from "../components/PlatformBillingAdministration";
 import { UsageAssessmentAdministration } from "../components/UsageAssessmentAdministration";
+import { NotificationAdministration } from "../components/NotificationAdministration";
 
 const statusLabels = {
   active: "Ativo · mensalidade em dia",
@@ -167,6 +168,7 @@ export function Platform({ user, run, busy }) {
         </form>}
         <p className="mt-4 text-sm">{t("subscriptions.scope")}</p><p className="mt-3 text-sm">{t("subscriptions.aiNotice")}</p>
       </Card>
+      <NotificationAdministration />
     </div>
   );
 }
