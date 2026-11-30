@@ -108,24 +108,27 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
   }
 
   const actionLabel = step === "email"
-    ? "Verificar e-mail"
+    ? "Continuar com e-mail"
     : partner
       ? (register ? "Criar cadastro de sócio" : "Entrar")
       : t(register ? "auth.createAccount" : "auth.login");
 
   return (
-    <main className="grid min-h-screen lg:grid-cols-2">
-      <section className="flex flex-col justify-between bg-[#142b2a] p-10 text-white lg:p-16">
-        <div className="space-y-5">
-          <a href="/#/home" className="inline-block text-3xl font-bold tracking-tight">◉ {t("brand")}</a>
-          <nav aria-label="Navegação de acesso" className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold">
-            <a href="/#/home" className="text-cyan-100 hover:text-white">Página inicial</a>
-            <a href="/#/parceiros" className="text-cyan-100 hover:text-white">Benefícios para sócios</a>
+    <div className="min-h-screen bg-[#081321] text-slate-100">
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#081321]/95 shadow-lg shadow-black/10 backdrop-blur-xl">
+        <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
+          <a href="/#/home" className="flex items-center gap-3 text-xl font-bold tracking-tight"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-cyan-300 to-blue-600 text-[#071321]">◉</span><span>Órbita <span className="font-medium text-cyan-300">Comércio Cloud</span></span></a>
+          <div className="flex flex-wrap items-center justify-end gap-2 text-sm font-semibold">
+            <a className="rounded-xl border border-white/15 px-3 py-2 text-slate-100 hover:bg-white/5" href="/#/home">Página inicial</a>
+            <a className="rounded-xl border border-cyan-300/25 px-3 py-2 text-cyan-100 hover:bg-cyan-200/10" href="/#/parceiros">Benefícios para sócios</a>
             {partner
-              ? <a href="/#/login" className="text-cyan-100 hover:text-white">Entrar como cliente Órbita</a>
-              : <a href="/#/parceiros/cadastro" className="text-cyan-100 hover:text-white">Entrar como sócio</a>}
-          </nav>
-        </div>
+              ? <a className="rounded-xl bg-cyan-300 px-3 py-2 text-slate-950 hover:bg-cyan-200" href="/#/login">Entrar como cliente Órbita</a>
+              : <a className="rounded-xl bg-cyan-300 px-3 py-2 text-slate-950 hover:bg-cyan-200" href="/#/parceiros/cadastro">Entrar como sócio</a>}
+          </div>
+        </nav>
+      </header>
+      <main className="grid min-h-[calc(100vh-76px)] lg:grid-cols-2">
+      <section className="flex flex-col justify-between bg-[#142b2a] p-10 text-white lg:p-16">
         <div>
           <span className="text-sm text-emerald-300">{partner ? "PROGRAMA DE SÓCIOS ÓRBITA" : t("auth.eyebrow")}</span>
           <h1 className="mt-5 max-w-lg text-5xl font-semibold leading-tight">
@@ -142,14 +145,15 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
           <p className="text-sm text-brand">{t("auth.welcome")}</p>
           <h2 className="text-3xl font-semibold">
             {step === "email"
-              ? (partner ? "Entre na área de sócios" : "Entre ou crie sua conta")
+              ? (partner ? "Acesse sua área de sócio" : "Entre ou crie uma conta de cliente")
               : partner
                 ? (register ? "Criar cadastro de sócio" : "Entrar na área do sócio")
                 : t(register ? "auth.register" : "auth.login")}
           </h2>
+          {step === "email" && <p className="text-sm leading-5 text-slate-500 dark:text-slate-400">Informe seu e-mail. Vamos identificar se você já tem cadastro e mostrar o próximo passo.</p>}
           <ReferralNotice />
           <button type="button" onClick={continueWithGoogle} disabled={busy} className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-3 font-semibold disabled:opacity-50">
-            <Chrome size={19} /> Continuar com Google
+            <Chrome size={19} /> {partner ? "Continuar como sócio com Google" : "Entrar ou cadastrar com Google"}
           </button>
           <div className="flex items-center gap-3 text-xs text-slate-400"><span className="h-px flex-1 bg-slate-200 dark:bg-slate-700"/><span>ou use seu e-mail</span><span className="h-px flex-1 bg-slate-200 dark:bg-slate-700"/></div>
           <Field
@@ -199,5 +203,6 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
         </form>
       </section>
     </main>
+    </div>
   );
 }
