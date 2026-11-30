@@ -51,7 +51,9 @@ export function QuoteSimulator({ selectedIndustry, setSelectedIndustry, selectio
     }}}));
   }
   function copyQuote() {
-    navigator.clipboard?.writeText(proposal).then(() => onCopied?.()).catch(() => {});
+    const clipboard = navigator.clipboard;
+    if (!clipboard?.writeText) return;
+    clipboard.writeText(proposal).then(() => onCopied?.()).catch(() => {});
   }
 
   return <section className="space-y-5">
@@ -63,8 +65,8 @@ export function QuoteSimulator({ selectedIndustry, setSelectedIndustry, selectio
       <div className="rounded-xl border border-cyan-300 bg-cyan-50 p-4 text-cyan-950 dark:border-cyan-900 dark:bg-cyan-950 dark:text-cyan-100"><p className="text-xs">Estimativa mensal</p><p className="mt-1 text-2xl font-bold">{money(quote.monthlyCents)}</p><p className="text-xs">Atualizada com as seleções</p></div>
     </div>
     <div className="space-y-3">
-      {QUOTE_DEPARTMENTS.map(department=><details key={department.id} open className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-        <summary className="cursor-pointer font-semibold">{department.name}</summary>
+      {QUOTE_DEPARTMENTS.map((department,index)=><details key={department.id} open={index===0} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+        <summary className="cursor-pointer font-semibold">{department.name}<span className="ml-3 text-xs font-normal text-slate-500">{money(department.monthlyCents)}/mês · {department.pageCount} página(s)</span></summary>
         <div className="mt-4 space-y-3">
           {department.modules.map(module=>{const moduleSelection=selection[module.id];return <article key={module.id} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
             <label className="flex items-center gap-3 font-semibold"><input type="checkbox" checked={moduleSelection.included} onChange={event=>toggleModule(module.id,event.target.checked)}/>{module.label}<span className="ml-auto text-xs font-normal text-slate-500">{module.pages.filter(page=>moduleSelection.pages[page.id].included).length} página(s)</span></label>
