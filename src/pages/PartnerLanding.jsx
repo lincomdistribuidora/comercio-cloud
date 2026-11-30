@@ -42,19 +42,21 @@ export function PartnerLanding() {
 
   return (
     <div className="min-h-screen bg-[#0c171d] text-slate-100">
-      <header className="border-b border-white/10 bg-[#12232b]">
-        <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#12232b]/95 shadow-lg shadow-black/10 backdrop-blur-xl">
+        <nav className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 px-6 py-5">
           <a href="/#/home" className="text-2xl font-bold tracking-tight text-emerald-400">◉ Órbita</a>
-          <div className="flex items-center gap-5 text-sm">
-            <a href="/#/home" className="text-slate-300 hover:text-white">Conhecer a Órbita</a>
-            <a href="/#/parceiros/cadastro" className="rounded-xl bg-emerald-500 px-5 py-3 font-semibold text-slate-950 hover:bg-emerald-400">Entrar como sócio</a>
+          <div className="flex flex-wrap items-center justify-end gap-2 text-sm font-semibold">
+            <a href="/#/home" className="rounded-xl border border-white/15 px-3 py-2 text-slate-100 hover:bg-white/5">Página inicial</a>
+            <a href="/#/planos" className="rounded-xl border border-cyan-300/25 px-3 py-2 text-cyan-100 hover:bg-cyan-200/10">Planos</a>
+            <a href="/#/login" className="rounded-xl bg-cyan-300 px-4 py-2.5 font-bold text-slate-950 hover:bg-cyan-200">Entrar como cliente Órbita</a>
+            <a href="/#/parceiros/cadastro" className="rounded-xl bg-emerald-400 px-4 py-2.5 font-bold text-slate-950 hover:bg-emerald-300">Entrar como sócio</a>
           </div>
         </nav>
       </header>
       <main>
         <section className="relative overflow-hidden border-b border-white/10">
           <div className="pointer-events-none absolute -right-40 -top-40 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl" />
-          <div className="mx-auto grid max-w-7xl items-center gap-12 px-6 py-20 lg:grid-cols-[1.05fr_.95fr] lg:py-28">
+          <div className="mx-auto grid max-w-[1600px] items-center gap-12 px-6 py-20 lg:grid-cols-[1.05fr_.95fr] lg:py-28">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-xs font-semibold uppercase tracking-[.18em] text-emerald-300"><Handshake size={15}/> Programa de sócios Órbita</span>
               <h1 className="mt-7 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-6xl">Indique empresas. <span className="text-emerald-400">Receba 50% da receita líquida.</span></h1>
@@ -83,7 +85,7 @@ export function PartnerLanding() {
           </div>
         </section>
 
-        <section id="como-funciona" className="mx-auto max-w-7xl px-6 py-20">
+        <section id="como-funciona" className="mx-auto max-w-[1600px] px-6 py-20">
           <div className="max-w-3xl">
             <p className="text-sm font-semibold uppercase tracking-[.18em] text-emerald-400">Divisão transparente</p>
             <h2 className="mt-3 text-3xl font-semibold sm:text-4xl">A tarifa é descontada. O líquido é dividido.</h2>
@@ -146,7 +148,7 @@ export function PartnerLanding() {
         </section>
 
         <section className="border-y border-white/10 bg-[#12232b]">
-          <div className="mx-auto grid max-w-7xl gap-12 px-6 py-20 lg:grid-cols-2">
+          <div className="mx-auto grid max-w-[1600px] gap-12 px-6 py-20 lg:grid-cols-2">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[.18em] text-emerald-400">Reconhecimento anual</p>
               <h2 className="mt-3 text-3xl font-semibold sm:text-4xl">Quem gera mais resultado tem mais peso.</h2>
@@ -164,7 +166,7 @@ export function PartnerLanding() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-7xl px-6 py-20">
+        <section className="mx-auto max-w-[1600px] px-6 py-20">
           <div className="rounded-3xl bg-gradient-to-r from-emerald-500 to-teal-400 p-8 text-slate-950 sm:flex sm:items-center sm:justify-between sm:p-12">
             <div><h2 className="text-3xl font-semibold">Cresça junto com a Órbita.</h2><p className="mt-2 max-w-xl text-sm text-slate-800">Indique empresas e receba 50% da receita líquida dos clientes que você trouxer para a plataforma.</p></div>
             <a href="/#/parceiros/cadastro" className="mt-6 inline-flex items-center gap-3 rounded-xl bg-slate-950 px-6 py-4 font-semibold text-white sm:mt-0">Quero ser sócio <ArrowRight size={18}/></a>
