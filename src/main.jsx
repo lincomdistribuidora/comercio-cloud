@@ -50,6 +50,18 @@ function Root() {
   return <PartnerEntryGate><App /></PartnerEntryGate>;
 }
 
+
+window.__orbitaInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  window.__orbitaInstallPrompt = event;
+  window.dispatchEvent(new Event("orbita-install-prompt-ready"));
+});
+window.addEventListener("appinstalled", () => {
+  window.__orbitaInstallPrompt = null;
+  window.dispatchEvent(new Event("orbita-app-installed"));
+});
+
 createRoot(document.getElementById("root")).render(
   <React.StrictMode><Root /></React.StrictMode>,
 );
