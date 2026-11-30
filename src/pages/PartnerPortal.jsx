@@ -6,6 +6,7 @@ import { companyAppearance } from "../domain/companyAppearance";
 import { HelpTour } from "../components/HelpTour";
 import { OrbiAvatar } from "../components/OrbiAvatar";
 import { NotificationPreferences } from "../components/NotificationPreferences";
+import { ACTIVE_SEGMENTS, QUOTE_DEPARTMENTS, calculateQuote, createQuoteSelection } from "../domain/quoteCatalog";
 import Auth from "./Auth";
 import { Button } from "../components/ui";
 import {
@@ -14,21 +15,33 @@ import {
   Warehouse, Home, LifeBuoy, CheckCircle2, Bell,
 } from "lucide-react";
 
+const ICON_BY_MODULE = { products: Package, sales: ShoppingBag, stock: Warehouse, customers: Users, suppliers: Building2, team: Users, finance: Wallet, reports: LayoutDashboard, website: Globe, menus: Globe, employee_vouchers: Wallet, property_management: Home, quality: CheckCircle2 };
+const DESCRIPTION_BY_MODULE = {
+  products: "Cadastro, organização e apresentação do catálogo de produtos.",
+  sales: "Registro e acompanhamento de vendas e pedidos.",
+  stock: "Saldos, movimentações, compras e reposição.",
+  customers: "Cadastro e relacionamento com clientes e contatos.",
+  suppliers: "Cadastro e consulta de fornecedores.",
+  team: "Equipe, convites e perfis de acesso.",
+  finance: "Contas a pagar, receber e acompanhamento financeiro.",
+  reports: "Indicadores, consultas e exportação de relatórios.",
+  website: "Site institucional e presença digital.",
+  menus: "Cardápios, vitrines e itens publicados.",
+  employee_vouchers: "Cadastro e acompanhamento de vales de funcionários.",
+  property_management: "Captação, carteira, venda e locação de imóveis.",
+  quality: "Gestão da qualidade e processos baseada em ISO 9001:2015.",
+};
 const CATALOG = [
   ["overview", "Visão geral", "Indicadores e acompanhamento da operação.", LayoutDashboard],
-  ["sales", "Vendas e atendimento", "Pedidos, vendas e rotina comercial.", ShoppingBag],
-  ["inventory", "Produtos e estoque", "Produtos, saldo, entradas e reposição.", Warehouse],
-  ["finance", "Gestão financeira", "Contas, despesas e visão financeira.", Wallet],
-  ["customers", "Clientes e equipe", "Relacionamento, cadastros e equipe.", Users],
-  ["website", "Site e presença digital", "Site próprio, conteúdo e divulgação.", Globe],
-  ["real-estate", "Gestão imobiliária", "Imóveis, captação e interessados.", Home],
+  ...QUOTE_DEPARTMENTS.flatMap(department => department.modules.map(module =>
+    [module.id, module.label, DESCRIPTION_BY_MODULE[module.id], ICON_BY_MODULE[module.id] || Package],
+  )),
   ["support", "Acompanhamento Órbita", "Orientação e suporte na implantação.", LifeBuoy],
 ];
-const PACKAGE_OPTIONS = CATALOG.filter(([id]) => !["overview", "support"].includes(id)).map(([id, name, description]) => ({ id, name, description }));
 const DEFAULT_CATALOG = {
   headline:"Apresente uma nova forma de organizar sua empresa",
   description:"Conheça a Órbita: uma plataforma de gestão que reúne recursos de acordo com a realidade de cada negócio. Como sócio, posso ajudar você a encontrar um pacote adequado e acompanhar os primeiros passos.",
-  items:["overview","sales","inventory","finance","customers","website","support"],
+  items:["overview","products","sales","stock","customers","finance","website","support"],
   published:false,
   showPhone:false,
 };
@@ -44,9 +57,8 @@ export function PartnerPortal() {
   const [draftAppearance, setDraftAppearance] = useState(appearance);
   const [catalog, setCatalog] = useState(DEFAULT_CATALOG);
   const [draftCatalog, setDraftCatalog] = useState(DEFAULT_CATALOG);
-  const [selectedPackage, setSelectedPackage] = useState(["sales","inventory","website"]);
-  const [commercialPlans, setCommercialPlans] = useState([]);
-  const [selectedPlanId, setSelectedPlanId] = useState("");
+  const [selectedIndustry, setSelectedIndustry] = useState("distributor");
+  const [quoteSelection, setQuoteSelection] = useState(() => createQuoteSelection("distributor"));
   const [user, setUser] = useState(undefined);
   const [code, setCode] = useState("");
   const [contact, setContact] = useState({name:"",phone:""});
@@ -61,13 +73,6 @@ export function PartnerPortal() {
   const [copied,setCopied] = useState(false);
 
   useEffect(() => repository.observe(setUser), []);
-  useEffect(() => {
-    let active = true;
-    httpsCallable(firebase.functions, "commercialPlans")({})
-      .then(({data}) => { if (active && Array.isArray(data)) setCommercialPlans(data.filter(plan => plan.active)); })
-      .catch(() => { if (active) setCommercialPlans([]); });
-    return () => { active = false; };
-  }, []);
   useEffect(() => {
     document.documentElement.classList.toggle("dark",theme === "dark");
     document.documentElement.style.colorScheme = theme;
@@ -149,6 +154,31 @@ export function PartnerPortal() {
       }
     } catch(e) { setError(e.message); } finally { setBusy(false); }
   }
+  function toggleQuoteModule(moduleId, included) {
+    const module = QUOTE_DEPARTMENTS.flatMap(department => department.modules).find(item => item.id === moduleId);
+    if (!module) return;
+    setQuoteSelection(current => ({ ...current, [moduleId]: {
+      ...current[moduleId], included,
+      pages: Object.fromEntries(module.pages.map(page => [page.id, {
+        ...current[moduleId]?.pages?.[page.id],
+        included: included ? true : current[moduleId]?.pages?.[page.id]?.included === true,
+        items: current[moduleId]?.pages?.[page.id]?.items || Object.fromEntries(page.items.map(item => [item.id, item.required || item.selected])),
+      }])),
+    }}));
+  }
+  function toggleQuotePage(moduleId, pageId, included) {
+    setQuoteSelection(current => ({ ...current, [moduleId]: { ...current[moduleId], pages: {
+      ...current[moduleId].pages, [pageId]: { ...current[moduleId].pages[pageId], included },
+    }}}));
+  }
+  function toggleQuoteItem(moduleId, pageId, itemId, included) {
+    setQuoteSelection(current => ({ ...current, [moduleId]: { ...current[moduleId], pages: {
+      ...current[moduleId].pages, [pageId]: { ...current[moduleId].pages[pageId], items: {
+        ...current[moduleId].pages[pageId].items, [itemId]: included,
+      }},
+    }}}));
+  }
+
   async function savePayout(event) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
