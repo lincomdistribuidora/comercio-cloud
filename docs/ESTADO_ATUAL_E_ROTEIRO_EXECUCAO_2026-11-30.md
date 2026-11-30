@@ -23,14 +23,15 @@ Desde o inventário de 23/11, os commits de 24 e 25/11 ampliaram principalmente 
 - Há segredos separados para teste e produção no Firebase Secret Manager. O código não confirma que eles existam, que o webhook esteja registrado ou que as Functions estejam implantadas.
 - Um pagamento aprovado não publica automaticamente uma empresa no carrossel. O proprietário precisa habilitar a divulgação na empresa e manter uma logo; a elegibilidade também tem prazo.
 
-### Parceiros
+### Parceiros e sócios
 
-- O portal tem áreas de indicação, ganhos/bonificação, contato, dados Pix e catálogo.
-- O parceiro pode publicar um catálogo por link público, escolhendo título, descrição e recursos.
-- O telefone fica oculto por padrão e só é enviado à página pública após consentimento explícito.
-- Despublicar o catálogo remove a apresentação do endpoint público. A prévia de desenvolvimento no navegador é local e não representa publicação no Firebase.
-- Chave Pix é cifrada no backend; cadastro de chave não comprova titularidade, nem habilita split/repasse.
-- Comissões e ledgers não executam transferências financeiras por si só.
+- O portal reúne indicações, ganhos/bonificação, contato, dados Pix, catálogo, módulos disponíveis, propostas e preferências de notificações.
+- O sócio pode publicar um catálogo por link público, escolhendo título, descrição e módulos. O telefone fica oculto até autorização explícita.
+- A tela de módulos usa os recursos cadastrados no catálogo Órbita; módulos podem ser incluídos no rascunho público ou em uma proposta.
+- A proposta pode combinar os módulos selecionados com um plano comercial ativo e seu valor mensal publicado. É uma referência para conversa comercial, não gera conta, contratação ou cobrança.
+- A partir da área de sócio é possível abrir a Central de suporte já selecionando “novo módulo”. O chamado usa o mesmo fluxo e backend dos clientes.
+- O portal público de cadastro e login tem cabeçalho com retorno à página inicial, benefícios para sócios e alternância entre acesso de cliente e de sócio. O botão Google identifica o perfil em que a pessoa está entrando.
+- Chave Pix é cifrada no backend; cadastro de chave não comprova titularidade, nem habilita split/repasse. Comissões e ledgers não executam transferências financeiras por si só.
 
 ### PWA e instalação
 
@@ -38,7 +39,11 @@ A aplicação usa manifesto e service worker para o shell estático; o manifesto
 
 ### Notificações push
 
-Web Push é possível em plataformas compatíveis, inclusive no iPhone/iPad para o app adicionado à Tela de Início e com permissão concedida. Esta entrega ainda não envia notificações: faltam configuração VAPID/FCM no servidor e definição dos eventos que devem gerar avisos. O cache permanece restrito ao shell estático e não habilita vendas, estoque ou outros dados offline.
+A homologação implementa preferências de notificação por conta e ativação por dispositivo. A pessoa escolhe as categorias que deseja receber e pode editar ou desativar a permissão depois. O painel de plataforma lista usuários e dispositivos que aceitaram notificações, mostra os perfis (administração, sócio, cliente) e permite enviar alertas segmentados; o servidor filtra dispositivos sem permissão, público e categoria desativada. O histórico do envio é registrado no Firestore.
+
+Para habilitar o recebimento, configure a chave pública Web Push do Firebase como `VITE_FIREBASE_VAPID_KEY`, mantenha os dados públicos do app Firebase no `.env.local` e implante a Cloud Function `notificationCenter`. A chave VAPID é pública; não coloque credenciais de service account em `VITE_*`. O navegador exige HTTPS (localhost é aceito para desenvolvimento) e permissão explícita. No iPhone/iPad, o usuário precisa adicionar o site à Tela de Início, abrir o app instalado e permitir notificações; a disponibilidade varia por versão do iOS/Safari. A implementação não afirma que os avisos estejam operacionais até concluir configuração e validar em cada plataforma.
+
+O cache permanece restrito ao shell estático e não habilita vendas, estoque ou outros dados offline.
 
 ## Firebase, modo local e migração
 
