@@ -40,7 +40,7 @@ export function CommercialPlans() {
           <a href="/#/planos" aria-current="page" className="rounded-xl border border-cyan-300/40 bg-cyan-300/10 px-3 py-2 text-cyan-100">Planos e orçamento</a>
           <a href="/#/parceiros" className="rounded-xl border border-emerald-300/25 px-3 py-2 text-emerald-200 hover:bg-emerald-300/10">Benefícios para sócios</a>
           <a href="/#/login" className="rounded-xl bg-cyan-300 px-4 py-2.5 text-center font-bold text-slate-950 hover:bg-cyan-200">Entrar como cliente Órbita</a>
-          <a href="/#/parceiros/cadastro" className="rounded-xl bg-emerald-400 px-4 py-2.5 text-center font-bold text-slate-950 hover:bg-emerald-300">Entrar como sócio</a>
+          <a href="/#/parceiros/cadastro" className="rounded-lg px-2 py-2 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100">Seja sócio</a>
         </div>
       </nav>
     </header>
