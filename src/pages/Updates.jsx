@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import packageInfo from "../../package.json";
+import { httpsCallable } from "firebase/functions";
+import { firebase } from "../infrastructure/firebase";
 import { ArrowLeft, ArrowUpRight, Clock3, Github, LoaderCircle, RefreshCw } from "lucide-react";
 
 const REPOSITORY = "lincomdistribuidora/comercio-cloud";
-const API_URL = `https://api.github.com/repos/${REPOSITORY}/commits`;
 const RELEASES_URL = `https://github.com/${REPOSITORY}/releases`;
 const PAGE_SIZE = 100;
 const TIME_ZONE = "America/Sao_Paulo";
@@ -99,15 +100,9 @@ export function Updates() {
           return;
         }
       }
-      const response = await fetch(`${API_URL}?sha=main&per_page=${PAGE_SIZE}&page=${page}`, {
-        headers: { Accept: "application/vnd.github+json" },
-      });
-      if (!response.ok) {
-        if (response.status === 403 || response.status === 429) throw new Error("O GitHub limitou temporariamente as consultas públicas. Tente novamente em alguns minutos.");
-        throw new Error("Não foi possível carregar o histórico do GitHub agora.");
-      }
-      const data = await response.json();
-      if (!Array.isArray(data)) throw new Error("O GitHub retornou um formato inesperado para o histórico.");
+      const response = await httpsCallable(firebase.functions, "updatesHistory")({ page });
+      const data = response.data?.commits;
+      if (!Array.isArray(data)) throw new Error("O servidor retornou um formato inesperado para o histórico.");
       if (page === 1) {
         setCommits(data);
         storeCachedFirstPage(data);
@@ -118,7 +113,7 @@ export function Updates() {
         });
       }
       setNextPage(page + 1);
-      setHasMore(data.length === PAGE_SIZE);
+      setHasMore(response.data.hasMore === true);
     } catch (cause) {
       setError(cause.message || "Falha ao consultar o GitHub.");
     } finally {
