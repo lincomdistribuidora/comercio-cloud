@@ -84,14 +84,14 @@ export function Updates() {
     setLoading(current => ({ ...current, [kind]: true }));
     setErrors(current => ({ ...current, [kind]: "" }));
     try {
-      const response = await httpsCallable(firebase.functions, "updatesHistory")({ page });
+      const response = await httpsCallable(firebase.functions, "updatesHistory")({ page, kind });
       const data = response.data;
       const records = kind === "pullRequests" ? data?.pullRequests : data?.commits;
       if (!Array.isArray(records)) throw new Error("O servidor retornou um formato inesperado para o histórico.");
       const setter = kind === "pullRequests" ? setPullRequests : setCommits;
       setter(current => page === 1 ? records : [...current, ...records.filter(item => !current.some(existing => recordId(existing, kind) === recordId(item, kind)))]);
       setNextPage(current => ({ ...current, [kind]: page + 1 }));
-      setHasMore(current => ({ ...current, [kind]: data.hasMore?.[kind] === true }));
+      setHasMore(current => ({ ...current, [kind]: data.hasMore === true }));
     } catch (cause) {
       setErrors(current => ({ ...current, [kind]: cause.message || "Falha ao consultar o GitHub." }));
     } finally {
