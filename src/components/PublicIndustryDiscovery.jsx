@@ -37,7 +37,7 @@ export function PublicIndustryDiscovery() {
           <ul className="mt-5 space-y-3 text-sm text-slate-200">{["Distribuidoras: catálogo, estoque, vendas, clientes, fornecedores e financeiro","Mercados, padarias e açougues: produtos, movimentações e vendas","Lojas: cadastro de produtos, equipe, recebimentos e despesas","Vendedores independentes: catálogo, pedidos e controle financeiro"].map(item=><li key={item} className="flex gap-2"><Check size={17} className="mt-0.5 shrink-0 text-blue-300"/><span>{item}</span></li>)}</ul>
         </article>
       </div>
-      <div className="mt-8 rounded-3xl border border-white/10 bg-white/[.035] p-7 sm:p-9">
+      <div id="sugestoes" className="mt-8 scroll-mt-28 rounded-3xl border border-white/10 bg-white/[.035] p-7 sm:p-9">
         <div className="max-w-3xl"><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Ajude a construir os próximos módulos</p><h3 className="mt-3 text-2xl font-bold">O que a Órbita deveria fazer pelo seu negócio?</h3><p className="mt-3 text-sm leading-relaxed text-slate-400">Conte seu segmento e os recursos que gostaria de encontrar. As sugestões serão analisadas para orientar a evolução da plataforma; o envio não significa que o recurso já esteja disponível ou tenha prazo de desenvolvimento.</p></div>
         <form onSubmit={submit} className="mt-7 grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium text-slate-200">Tipo de operação<select required value={form.category} onChange={e=>change("category",e.target.value)} className={input}><option value="services">Prestação de serviços</option><option value="products">Venda de produtos</option><option value="both">Serviços e produtos</option><option value="other">Outro</option></select></label>

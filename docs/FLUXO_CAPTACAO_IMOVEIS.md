@@ -7,7 +7,7 @@ A gestão imobiliária usa uma jornada em quatro etapas:
 3. **Características e localização:** metragem, quartos, banheiros, vagas, endereço e descrição.
 4. **Conferência:** situação comercial e autorização para publicação no site.
 
-Após salvar, abra a captação para anexar fotos, matrícula, documentos do proprietário, autorização de venda/locação, propostas e contratos. Os anexos são privados, aceitam PNG/JPEG/WebP/PDF/TXT/DOC/DOCX, têm limite de 5 MB por arquivo e 30 arquivos por imóvel.
+Após salvar, abra a captação para anexar fotos, matrícula, documentos do proprietário, autorização de venda/locação, propostas e contratos. Os anexos são privados, aceitam PNG/JPEG/WebP/PDF/TXT/DOC/DOCX, têm limite de 20 MB por arquivo e até 30 arquivos por imóvel. No Firebase, ficam no Storage privado da empresa e as operações validam a permissão imobiliária.
 
 ## Indicadores e alertas da carteira de clientes
 

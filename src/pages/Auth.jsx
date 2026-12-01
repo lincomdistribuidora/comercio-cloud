@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
 import { isFirebase } from "../infrastructure/firebase";
-import { Button, Field } from "../components/ui";
+import { Field } from "../components/ui";
 import { Chrome } from "lucide-react";
 
 /** Entrada por e-mail com decisão explícita entre entrar e cadastrar. */
@@ -108,87 +108,81 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
   }
 
   const actionLabel = step === "email"
-    ? "Verificar e-mail"
+    ? "Continuar com e-mail"
     : partner
-      ? (register ? "Cadastrar parceiro" : "Entrar")
+      ? (register ? "Criar cadastro de sócio" : "Entrar")
       : t(register ? "auth.createAccount" : "auth.login");
 
+  const accentText = partner ? "text-emerald-300" : "text-cyan-300";
+  const primaryAction = partner
+    ? "w-full rounded-xl bg-emerald-400 px-5 py-3.5 font-bold text-slate-950 hover:bg-emerald-300 disabled:opacity-50"
+    : "w-full rounded-xl bg-cyan-300 px-5 py-3.5 font-bold text-slate-950 hover:bg-cyan-200 disabled:opacity-50";
   return (
-    <main className="grid min-h-screen lg:grid-cols-2">
-      <section className="flex flex-col justify-between bg-[#142b2a] p-10 text-white lg:p-16">
-        <a href="/#/parceiros" className="text-3xl font-bold tracking-tight">◉ {t("brand")}</a>
-        <div>
-          <span className="text-sm text-emerald-300">{partner ? "PROGRAMA DE PARCEIROS ÓRBITA" : t("auth.eyebrow")}</span>
-          <h1 className="mt-5 max-w-lg text-5xl font-semibold leading-tight">
-            {partner ? "Seu relacionamento com a Órbita começa aqui." : t("auth.headline")}
-          </h1>
-          <p className="mt-6 max-w-md text-slate-300">
-            {partner ? "Indique empresas, acompanhe seus resultados e tenha uma área exclusiva para gerenciar suas indicações." : t("auth.description")}
-          </p>
-        </div>
-        <p className="mt-10 text-sm text-slate-400">{t("auth.footer")}</p>
-      </section>
-      <section className="flex items-center justify-center p-8">
-        <form onSubmit={submit} className="w-full max-w-sm space-y-5">
-          <p className="text-sm text-brand">{t("auth.welcome")}</p>
-          <h2 className="text-3xl font-semibold">
-            {step === "email"
-              ? (partner ? "Acesse o programa de parceiros" : "Entre ou crie sua conta")
-              : partner
-                ? (register ? "Criar cadastro de parceiro" : "Entrar na área do parceiro")
-                : t(register ? "auth.register" : "auth.login")}
-          </h2>
-          <ReferralNotice />
-          <button type="button" onClick={continueWithGoogle} disabled={busy} className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-3 font-semibold disabled:opacity-50">
-            <Chrome size={19} /> Continuar com Google
-          </button>
-          <div className="flex items-center gap-3 text-xs text-slate-400"><span className="h-px flex-1 bg-slate-200 dark:bg-slate-700"/><span>ou use seu e-mail</span><span className="h-px flex-1 bg-slate-200 dark:bg-slate-700"/></div>
-          <Field
-            label={t("email")}
-            name="email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            readOnly={step !== "email"}
-            autoFocus={step === "email"}
-            onChange={e => setEmail(e.target.value)}
-            required
-          />
-          {step === "password" && partner && register && <>
-            <Field label="Nome completo" name="partnerName" autoComplete="name" value={partnerName} onChange={e=>setPartnerName(e.target.value)} required minLength={2}/>
-            <Field label="Telefone com DDD" name="partnerPhone" type="tel" autoComplete="tel" placeholder="(27) 99999-9999" value={partnerPhone} onChange={e=>setPartnerPhone(e.target.value)} required/>
-          </>}
-          {step === "password" && <Field
-            label={t("password")}
-            name="password"
-            type="password"
-            minLength={register ? 8 : undefined}
-            autoComplete={register ? "new-password" : "current-password"}
-            autoFocus
-            required
-          />}
-          {notice && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{notice}</p>}
-          {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-          <Button disabled={busy || (step === "password" && partner && register && (!partnerName.trim() || partnerPhone.replace(/\D/g, "").length < 10))}>
-            {busy ? "Aguarde…" : actionLabel}
-          </Button>
-          {step === "password" && <button type="button" className="block text-sm text-brand" onClick={backToEmail}>Voltar e informar outro e-mail</button>}
-          <button
-            type="button"
-            className="block text-sm text-slate-500 dark:text-slate-300"
-            onClick={async () => {
+    <div className="min-h-screen bg-[#081321] text-slate-100">
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#081321]/95 shadow-lg shadow-black/10 backdrop-blur-xl">
+        <nav className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-10">
+          <a href="/#/home" className="flex items-center gap-3 text-xl font-bold"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-cyan-300 to-blue-600 text-[#071321]">◉</span><span>Órbita <span className="font-medium text-cyan-300">Comércio Cloud</span></span></a>
+          <div className="flex flex-wrap items-center justify-end gap-2 text-sm font-semibold">
+            <a className="rounded-xl border border-white/15 px-3 py-2 text-slate-100 hover:bg-white/5" href="/#/home">Página inicial</a>
+            <a className="rounded-xl border border-cyan-300/25 px-3 py-2 text-cyan-100 hover:bg-cyan-200/10" href="/#/planos">Planos</a>
+            <a className="rounded-xl border border-emerald-300/25 px-3 py-2 text-emerald-100 hover:bg-emerald-200/10" href="/#/parceiros">Benefícios para sócios</a>
+            <a className="rounded-xl bg-cyan-300 px-4 py-2.5 text-center font-bold text-slate-950 hover:bg-cyan-200" href="/#/login">Entrar como cliente Órbita</a>
+            <a className="rounded-lg px-2 py-2 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100" href="/#/parceiros/cadastro">Seja sócio</a>
+          </div>
+        </nav>
+      </header>
+      <main className="grid min-h-[calc(100vh-76px)] w-full lg:grid-cols-2">
+        <section className={`flex flex-col justify-center border-b border-white/10 p-6 sm:p-10 lg:border-b-0 lg:p-14 xl:p-20 ${partner ? "bg-[#102522]" : "bg-[#0c1d33]"}`}>
+          <div className="mx-auto w-full max-w-3xl">
+            <span className={`text-sm font-bold uppercase tracking-[.18em] ${accentText}`}>{partner ? "Programa de sócios Órbita" : "Órbita Comércio Cloud para seu negócio"}</span>
+            <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl xl:text-6xl">{partner ? "Transforme boas conexões em novas oportunidades." : "Organize seu negócio com uma plataforma feita para acompanhar sua rotina."}</h1>
+            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">{partner ? "Apresente soluções para outros negócios, participe do programa de sócios e acompanhe suas indicações em uma área exclusiva." : "Tenha produtos, estoque, vendas, financeiro e equipe conectados em um só lugar, com acesso online e informações para decidir melhor."}</p>
+            <div className="mt-8 grid max-w-2xl gap-3 sm:grid-cols-2">
+              {(partner ? ["Apresente o catálogo de módulos por segmento", "Monte propostas para cada negócio", "Acompanhe clientes indicados e resultados", "Consulte comissões e regras do programa"] : ["Organize produtos e movimentações de estoque", "Acompanhe vendas, entradas e saídas", "Gerencie equipe e acessos", "Escolha módulos e consulte uma estimativa de planos"]).map(item => <div key={item} className={`rounded-2xl border bg-slate-950/20 p-4 text-sm text-slate-200 ${partner ? "border-emerald-300/20" : "border-cyan-300/20"}`}><span className={`mr-2 font-bold ${accentText}`}>✓</span>{item}</div>)}
+            </div>
+            {partner && <div className="mt-6 rounded-2xl border border-emerald-300/20 bg-[#0b1e1b]/60 p-5">
+              <p className="text-xs font-bold uppercase tracking-[.16em] text-emerald-300">Sua jornada como sócio</p>
+              <p className="mt-2 text-sm leading-6 text-slate-200">Conheça as soluções, compartilhe seu link e acompanhe o desenvolvimento das suas indicações.</p>
+              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-emerald-100"><span>01 · Catálogo</span><span>02 · Propostas</span><span>03 · Resultados</span></div>
+            </div>}
+            <div className="mt-8 flex flex-wrap gap-3">
+              {partner ? <>
+                <a href="/#/parceiros" className="rounded-xl bg-emerald-400 px-5 py-3 font-bold text-slate-950 hover:bg-emerald-300">Conhecer o programa</a>
+                <a href="/#/home" className="rounded-xl border border-white/20 px-5 py-3 font-semibold text-white hover:bg-white/5">Ir para a página inicial</a>
+              </> : <>
+                <a href="/#/planos" className="rounded-xl bg-cyan-300 px-5 py-3 font-bold text-slate-950 hover:bg-cyan-200">Conhecer planos e simular orçamento</a>
+                <a href="/#/home" className="rounded-xl border border-white/20 px-5 py-3 font-semibold text-white hover:bg-white/5">Voltar à página inicial</a>
+              </>}
+            </div>
+            <p className="mt-10 text-sm text-slate-500">{partner ? "Acesse sua área para acompanhar a parceria com a Órbita." : "Comece consultando os recursos e os planos disponíveis para o seu segmento."}</p>
+          </div>
+        </section>
+        <section className="flex items-center justify-center px-5 py-10 sm:px-10 lg:px-14 xl:px-20">
+          <form onSubmit={submit} className="w-full max-w-xl space-y-5">
+            <p className={`text-sm font-semibold ${accentText}`}>{partner ? "Área de sócios" : "Área do cliente Órbita"}</p>
+            <h2 className="text-3xl font-semibold">{step === "email" ? (partner ? "Entre na área de sócios" : "Entre ou crie sua conta Órbita") : partner ? (register ? "Criar cadastro de sócio" : "Entrar na área do sócio") : t(register ? "auth.register" : "auth.login")}</h2>
+            {step === "email" && <p className="text-sm leading-5 text-slate-400">Informe seu e-mail. Vamos identificar se você já tem cadastro e mostrar o próximo passo.</p>}
+            <ReferralNotice />
+            <button type="button" onClick={continueWithGoogle} disabled={busy} className={`flex w-full items-center justify-center gap-3 rounded-xl border bg-white/[.03] px-4 py-3 font-semibold transition hover:bg-white/[.07] disabled:opacity-50 ${partner ? "border-emerald-300/40 text-emerald-100" : "border-cyan-300/40 text-cyan-100"}`}><Chrome size={19} /> {partner ? "Continuar como sócio com Google" : "Entrar ou cadastrar como cliente com Google"}</button>
+            <div className="flex items-center gap-3 text-xs text-slate-500"><span className="h-px flex-1 bg-white/10"/><span>ou use seu e-mail</span><span className="h-px flex-1 bg-white/10"/></div>
+            <Field label={t("email")} name="email" type="email" autoComplete="email" value={email} readOnly={step !== "email"} autoFocus={step === "email"} onChange={e => setEmail(e.target.value)} required/>
+            {step === "password" && partner && register && <>
+              <Field label="Nome completo" name="partnerName" autoComplete="name" value={partnerName} onChange={e=>setPartnerName(e.target.value)} required minLength={2}/>
+              <Field label="Telefone com DDD" name="partnerPhone" type="tel" autoComplete="tel" placeholder="(27) 99999-9999" value={partnerPhone} onChange={e=>setPartnerPhone(e.target.value)} required/>
+            </>}
+            {step === "password" && <Field label={t("password")} name="password" type="password" minLength={register ? 8 : undefined} autoComplete={register ? "new-password" : "current-password"} autoFocus required/>}
+            {notice && <p role="status" className="text-sm text-slate-300">{notice}</p>}
+            {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+            <button type="submit" disabled={busy || (step === "password" && partner && register && (!partnerName.trim() || partnerPhone.replace(/\D/g, "").length < 10))} className={primaryAction}>{busy ? "Aguarde…" : actionLabel}</button>
+            {step === "password" && <button type="button" className={`block text-sm ${accentText}`} onClick={backToEmail}>Voltar e informar outro e-mail</button>}
+            <button type="button" className="block text-sm text-slate-400 hover:text-white" onClick={async () => {
               if (!email) { setError(t("auth.emailFirst")); return; }
-              try {
-                await repository.resetPassword(email.trim());
-                setError(t("auth.resetSent"));
-              } catch (e) { setError(e.message); }
-            }}
-          >
-            {t("auth.forgot")}
-          </button>
-          {!partner && <a href="/#/parceiros" className="block font-semibold text-brand">Quero ser um parceiro</a>}
-        </form>
-      </section>
-    </main>
+              try { await repository.resetPassword(email.trim()); setError(t("auth.resetSent")); }
+              catch (e) { setError(e.message); }
+            }}>{t("auth.forgot")}</button>
+          </form>
+        </section>
+      </main>
+    </div>
   );
 }

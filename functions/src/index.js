@@ -310,8 +310,8 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
     const submitted = req.data.catalog || {};
     const headline = text(submitted.headline, 100);
     const description = text(submitted.description, 1200);
-    const selected = Array.isArray(submitted.items) ? submitted.items.slice(0, 8) : [];
-    const allowed = new Set(["overview", "sales", "inventory", "finance", "customers", "website", "real-estate", "support"]);
+    const selected = Array.isArray(submitted.items) ? submitted.items.slice(0, 20) : [];
+    const allowed = new Set(["overview", "sales", "inventory", "finance", "customers", "website", "real-estate", "support", "products", "stock", "suppliers", "team", "reports", "menus", "employee_vouchers", "property_management", "quality"]);
     if (!headline || !description || selected.some(item => !allowed.has(item))) fail("Revise o título, a apresentação e os recursos do catálogo.");
     const catalog = { headline, description, items: [...new Set(selected)], published: submitted.published === true, showPhone: submitted.showPhone === true, updatedAt: FieldValue.serverTimestamp() };
     await ref.update({ catalog });
@@ -1299,6 +1299,7 @@ export const usagePricingConfig = onCall((req) => readUsagePricingConfig(db, req
 
 
 export { supportTickets } from "./support.js";
+export { notificationCenter } from "./notifications.js";
 export { industrySuggestions } from "./industrySuggestions.js";
 export { paymentAdministration } from "./paymentAdministration.js";
 export { billingAdministration, billingCycle, partnerTestTrialCycle } from "./billingAdministration.js";

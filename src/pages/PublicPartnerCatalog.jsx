@@ -13,6 +13,15 @@ const catalogItems = {
   website: ["Site e presença digital", "Site próprio, conteúdo e divulgação.", Globe],
   "real-estate": ["Gestão imobiliária", "Imóveis, captação e relacionamento com interessados.", Home],
   support: ["Acompanhamento Órbita", "Implantação e suporte para a jornada.", LifeBuoy],
+  products: ["Produtos e catálogo", "Cadastro, organização e apresentação de produtos.", Package],
+  stock: ["Estoque e compras", "Saldos, movimentações, compras e reposição.", Package],
+  suppliers: ["Fornecedores", "Cadastro e consulta de fornecedores.", Users],
+  team: ["Equipe e funcionários", "Convites, equipe e perfis de acesso.", Users],
+  reports: ["Relatórios", "Indicadores e exportação de consultas.", LayoutDashboard],
+  menus: ["Cardápios e vitrines", "Cardápios, vitrines e itens publicados.", Package],
+  employee_vouchers: ["Vales de funcionários", "Cadastro e acompanhamento de vales.", Wallet],
+  property_management: ["Gestão imobiliária", "Captação, carteira, venda e locação de imóveis.", Home],
+  quality: ["Qualidade e processos", "Gestão da qualidade e processos ISO 9001:2015.", LayoutDashboard],
 };
 
 export function PublicPartnerCatalog() {

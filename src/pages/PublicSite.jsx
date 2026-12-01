@@ -48,27 +48,27 @@ export function PublicSite() {
   ];
 
   return (
-    <div className="min-h-screen overflow-hidden bg-[#081321] text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#081321]/90 backdrop-blur-xl">
+    <div className="min-h-screen overflow-x-clip bg-[#081321] text-slate-100">
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-[#081321]/90 backdrop-blur-xl">
         <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <a href="#/home" className="flex items-center gap-3 text-xl font-bold tracking-tight">
             <span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-cyan-300 to-blue-600 text-[#071321] shadow-lg shadow-cyan-500/20">◉</span>
             <span>Órbita <span className="font-medium text-cyan-300">Comércio Cloud</span></span>
           </a>
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <a className="hidden text-slate-300 transition hover:text-white md:inline" href="#recursos">Recursos</a>
-            <a className="hidden text-slate-300 transition hover:text-white md:inline" href="#segmentos">Para seu segmento</a>
-            <a className="hidden text-slate-300 transition hover:text-white md:inline" href="#planos">Planos</a>
-            {isFirebase && <a className="hidden text-slate-300 transition hover:text-white md:inline" href="/#/suporte">Suporte</a>}
-            {isFirebase && <a className="hidden rounded-xl border border-white/15 px-3 py-2 font-semibold text-cyan-200 hover:bg-white/5 sm:inline-flex" href="/#/parceiros">Seja parceiro</a>}
-            {isFirebase && <a className="inline-flex rounded-xl border border-cyan-300/25 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-200/10 sm:text-sm" href="/#/patrocinador">Patrocine a Órbita</a>}
-            <a className="rounded-xl bg-cyan-300 px-4 py-2.5 font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200" href="#/register">Criar minha conta ou Entrar</a>
+          <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
+            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#recursos">Recursos</a>
+            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#segmentos">Para seu segmento</a>
+            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#planos">Planos</a>
+            {isFirebase && <a className="rounded-lg px-2 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100 sm:text-sm" href="#/parceiros/cadastro">Seja sócio</a>}
+            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#sugestoes">Sugestões</a>
+            {isFirebase && <a className="hidden rounded-xl border border-cyan-300/25 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-200/10 xl:inline-flex" href="/#/patrocinador">Patrocine a Órbita</a>}
+            <a className="rounded-xl bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200 sm:px-4 sm:py-2.5 sm:text-sm" href="#/login">Entrar como cliente Órbita</a>
           </div>
         </nav>
       </header>
 
       {form || (
-        <main>
+        <main className="pt-[136px] sm:pt-24">
           <section className="relative isolate">
             <div className="pointer-events-none absolute -right-40 -top-24 -z-10 h-[34rem] w-[34rem] rounded-full bg-blue-600/20 blur-3xl" />
             <div className="pointer-events-none absolute -left-40 top-40 -z-10 h-96 w-96 rounded-full bg-cyan-400/10 blur-3xl" />
@@ -133,7 +133,7 @@ export function PublicSite() {
             </div>
           </section>
 
-          {isFirebase && <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8"><div className="rounded-3xl border border-cyan-300/20 bg-cyan-300/[.07] p-8 sm:p-10"><div className="grid gap-8 md:grid-cols-[1fr_auto] md:items-center"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Programa de parceiros</p><h2 className="mt-3 text-3xl font-bold">Indique a Órbita e receba 50% da receita líquida.</h2><p className="mt-3 max-w-2xl text-slate-300">Conhece comerciantes que precisam organizar melhor seus negócios? Participe do programa de parceiros e acompanhe suas indicações.</p></div><a href="/#/parceiros" className="inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-200/30 px-5 py-3 font-semibold text-cyan-100 hover:bg-cyan-200/10">Quero ser parceiro <ArrowRight size={17}/></a></div></div></section>}
+          {isFirebase && <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8"><div className="rounded-3xl border border-cyan-300/20 bg-cyan-300/[.07] p-8 sm:p-10"><div className="grid gap-8 md:grid-cols-[1fr_auto] md:items-center"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Programa de sócios</p><h2 className="mt-3 text-3xl font-bold">Indique a Órbita e receba 50% da receita líquida.</h2><p className="mt-3 max-w-2xl text-slate-300">Conhece comerciantes que precisam organizar melhor seus negócios? Participe do programa de sócios e acompanhe suas indicações.</p></div><a href="/#/parceiros" className="inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-200/30 px-5 py-3 font-semibold text-cyan-100 hover:bg-cyan-200/10">Quero ser sócio <ArrowRight size={17}/></a></div></div></section>}
 
           <section id="planos" className="scroll-mt-24 bg-[#0d1b2a]">
             <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8">

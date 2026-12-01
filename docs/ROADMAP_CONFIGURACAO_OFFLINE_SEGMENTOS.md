@@ -1,6 +1,6 @@
 # Diretrizes de produto — configurações, módulos e operação offline
 
-> Documento de trabalho da branch `feat/saas-configurable-modules-pwa`. Distingue implementação desta branch, propostas de produto e itens ainda não homologados.
+> Documento de diretrizes de produto e operação offline. Distingue recursos implementados, comportamento específico da branch `homologacao` e propostas ainda não homologadas (revisão de 30/11/2026).
 
 ## 1. Princípio de configuração por estabelecimento
 
@@ -8,7 +8,7 @@ O proprietário deve escolher as políticas operacionais da própria loja. A con
 
 ### 1.1 Venda com estoque insuficiente
 
-**Status:** implementado nesta branch no frontend, Cloud Functions e adaptador local; aguarda testes do responsável pelo produto e execução da suíte de testes.
+**Status:** política de estoque sem saldo insuficiente está implementada no frontend, Cloud Functions e adaptador local. A validação de homologação e de experiência continua sob responsabilidade do produto.
 
 Configuração já adicionada em Configurações da loja:
 
@@ -39,14 +39,7 @@ A escolha de forma de pagamento precisa determinar o lançamento correspondente.
 
 ## 2. PWA e instalação em dispositivos
 
-Esta branch adiciona:
-- manifesto PWA com nome, cores, ícone, escopo e modo standalone;
-- registro de service worker somente no build de produção;
-- botão de instalação na home pública;
-- prompt nativo quando o navegador oferece `beforeinstallprompt`;
-- instruções manuais de instalação no Safari do iPhone/iPad e em navegadores que não oferecem prompt;
-- evento de aplicativo instalado para ocultar o botão depois da instalação;
-- cache limitado ao shell estático da aplicação.
+Na versão atual do repositório, há manifesto PWA, service worker no build de produção e botão de instalação na home pública. O manifesto declara ícones PNG de 192×192 e 512×512 para cumprir os critérios de instalação do Chrome. Na branch `homologacao`, o evento de instalação é capturado desde a entrada da aplicação; o botão usa o prompt nativo quando disponível, oferece instruções nos demais navegadores e, quando aberto em modo instalado, informa isso e leva à tela inicial. A detecção em uma aba comum depende do suporte do navegador; o service worker guarda somente o shell e recursos estáticos.
 
 Compatibilidade esperada:
 - **Android:** instalar pelo prompt de navegador compatível ou menu do navegador.
@@ -58,7 +51,13 @@ Compatibilidade esperada:
 
 O service worker guarda apenas recursos estáticos da aplicação e o shell HTML. Não guarda chamadas Firebase, autenticação, vendas, estoque, clientes ou dados financeiros. Portanto, **esta entrega não declara que o sistema comercial funciona offline**. O botão PWA e a abertura do shell instalado são uma etapa separada da sincronização segura dos dados.
 
-## 3. Estratégia de funcionamento offline e sincronização
+## 3. Portal de sócios, catálogo e alertas
+
+O portal de sócios permite conhecer os módulos ativos organizados por departamentos, compor o catálogo público e montar um orçamento inicial predefinido por segmento. A composição pode ser simulada com seleção de módulos, páginas e componentes. O cálculo é R$ 1,00 mensais por página selecionada mais R$ 0,01 por cada componente selecionado naquela página (rótulo, campo, lista, botão e demais itens). Itens marcados como obrigatórios ficam travados na composição. O catálogo mostra a contagem usada em cada página e o total muda imediatamente com as seleções; a simulação não contrata nem gera cobrança. A solicitação de novo módulo usa a mesma Central de suporte dos clientes e fica identificada como perfil de sócio no chamado.
+
+Cada usuário configura as categorias de alertas e a permissão separadamente em cada dispositivo. A administração da plataforma pode consultar somente usuários que permitiram notificações e enviar alertas para todos, clientes ou sócios, respeitando as preferências salvas. Para o envio real, configure `VITE_FIREBASE_VAPID_KEY`, ative Web Push no Firebase, implante `notificationCenter` e valide em HTTPS. No iPhone/iPad, instale pela Tela de Início e abra pelo ícone antes de solicitar a permissão. Compatibilidade e fluxo podem variar conforme sistema e navegador; valide em dispositivos reais.
+
+## 4. Estratégia de funcionamento offline e sincronização
 
 O requisito do produto é que, depois do primeiro carregamento, a aplicação reduza buscas repetidas e mantenha dados locais para tolerar quedas de internet. Em múltiplos dispositivos, as alterações precisam convergir sem perda nem duplicidade.
 

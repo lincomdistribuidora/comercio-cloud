@@ -38,7 +38,8 @@ export async function recordPaymentRoutingEvent({
 }
 
 /** Administração do roteamento financeiro. Nenhuma credencial do gateway é retornada ao cliente. */
-export const paymentAdministration = onCall(async (req) => {
+const REGION = "southamerica-east1";
+export const paymentAdministration = onCall({ region: REGION }, async (req) => {
   const db = getFirestore();
   const configRef = db.doc("platformSettings/paymentRouting");
   if (!req.auth) throw new HttpsError("unauthenticated", "Entre na sua conta.");
