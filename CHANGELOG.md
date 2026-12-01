@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.0
+
+- Adiciona uma página pública de atualizações baseada no histórico de commits da branch `main`, agrupada por mês e dia, com horário de Brasília, descrições e identificação automática dos segmentos alterados.
+- Destaca a versão atual com o rótulo `latest`, permite carregar períodos anteriores e inclui acesso às Releases e aos commits no GitHub.
+- Torna a versão exibida no site e nos perfis autenticados um link para o histórico público.
+
+
 ## 0.16.0
 
 - Unifica a página administrativa de planos com o simulador público por segmento, departamento, módulo, página e componente.
