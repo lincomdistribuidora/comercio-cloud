@@ -6,7 +6,7 @@ const cache = new Map();
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const PAGE_SIZE = 100;
 const MAX_PAGE = 1000;
-const API_URL = "https://api.github.com/repos/lincomdistribuidora/comercio-cloud/commits";
+const API_ROOT = "https://api.github.com/repos/lincomdistribuidora/comercio-cloud";
 
 function trimCommit(commit) {
   return {
@@ -20,6 +20,46 @@ function trimCommit(commit) {
   };
 }
 
+function publicContributor(pr) {
+  if (String(pr.user?.login || "").toLowerCase() === "lincomdistribuidora") return "Yuri Takeo Miyazaki - Órbita";
+  const body = String(pr.body || "");
+  const section = body.match(/##\s*Cr[eé]dito p[uú]blico da contribui[cç][aã]o[\s\S]*?(?=\n##\s|$)/i)?.[0] || "";
+  const allowed = /\[\s*x\s*\]\s*Autorizo exibir meu nome\/apelido na p[aá]gina p[uú]blica de atualiza[cç][oõ]es/i.test(section);
+  if (!allowed) return "Contribuidor Órbita";
+  const name = section.match(/Nome\/apelido p[uú]blico\s*:\s*([^\n]+)/i)?.[1]?.replace(/[*_`]/g, "").trim();
+  return name && name.length <= 60 && !/^_{2,}$/.test(name) ? name : "Contribuidor Órbita";
+}
+
+function trimPullRequest(pr) {
+  const description = String(pr.body || "").replace(/##\s*Cr[eé]dito p[uú]blico da contribui[cç][aã]o[\s\S]*$/i, "").trim();
+  return {
+    number: pr.number,
+    title: pr.title || "",
+    description,
+    mergedAt: pr.merged_at,
+    html_url: pr.html_url,
+    contributorDisplay: publicContributor(pr),
+  };
+}
+
+async function githubFetch(url, token) {
+  const response = await fetch(url, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: "Bearer " + token,
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+  });
+  if (response.status === 404) {
+    throw new HttpsError("failed-precondition", "O token não tem acesso à consulta solicitada. Confira Contents: read e Pull requests: read.");
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new HttpsError("permission-denied", "O GitHub recusou o token. Confira se está ativo e se possui Contents: read e Pull requests: read.");
+  }
+  if (!response.ok) throw new HttpsError("unavailable", "O GitHub não conseguiu fornecer o histórico agora. Tente novamente em alguns minutos.");
+  return response.json();
+}
+
 export const updatesHistory = onCall({
   region: "southamerica-east1",
   timeoutSeconds: 30,
@@ -31,33 +71,23 @@ export const updatesHistory = onCall({
   if (!Number.isSafeInteger(page) || page < 1 || page > MAX_PAGE) {
     throw new HttpsError("invalid-argument", "Número de página inválido.");
   }
-
-  const cached = cache.get(page);
+  const cacheKey = String(page);
+  const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.savedAt < CACHE_TTL_MS) return cached.result;
 
-  const response = await fetch(`${API_URL}?sha=main&per_page=${PAGE_SIZE}&page=${page}`, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${githubReadToken.value()}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-  });
+  const token = githubReadToken.value();
+  const pullsUrl = API_ROOT + "/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=" + PAGE_SIZE + "&page=" + page;
+  const commitsUrl = API_ROOT + "/commits?sha=main&per_page=" + PAGE_SIZE + "&page=" + page;
+  const [pullItems, commits] = await Promise.all([githubFetch(pullsUrl, token), githubFetch(commitsUrl, token)]);
+  if (!Array.isArray(pullItems) || !Array.isArray(commits)) throw new HttpsError("data-loss", "O GitHub retornou um histórico em formato inesperado.");
 
-  if (response.status === 404) {
-    throw new HttpsError("failed-precondition", "O token configurado não tem acesso de leitura ao repositório privado da Órbita.");
-  }
-  if (response.status === 401 || response.status === 403) {
-    throw new HttpsError("permission-denied", "O GitHub recusou o token. Confira se ele está ativo e tem permissão Contents: read.");
-  }
-  if (!response.ok) {
-    throw new HttpsError("unavailable", "O GitHub não conseguiu fornecer o histórico agora. Tente novamente em alguns minutos.");
-  }
-
-  const commits = await response.json();
-  if (!Array.isArray(commits)) throw new HttpsError("data-loss", "O GitHub retornou um histórico em formato inesperado.");
-
-  const result = { page, commits: commits.map(trimCommit), hasMore: commits.length === PAGE_SIZE };
-  cache.set(page, { savedAt: Date.now(), result });
+  const result = {
+    page,
+    pullRequests: pullItems.filter(pr => pr.merged_at).map(trimPullRequest),
+    commits: commits.map(trimCommit),
+    hasMore: { pullRequests: pullItems.length === PAGE_SIZE, commits: commits.length === PAGE_SIZE },
+  };
+  cache.set(cacheKey, { savedAt: Date.now(), result });
   if (cache.size > 40) cache.delete(cache.keys().next().value);
   return result;
 });
