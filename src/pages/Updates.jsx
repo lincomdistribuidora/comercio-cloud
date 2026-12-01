@@ -87,6 +87,14 @@ export function Updates() {
       const response = await httpsCallable(firebase.functions, "updatesHistory")({ page, kind });
       const data = response.data;
       const records = kind === "pullRequests" ? data?.pullRequests : data?.commits;
+      if (kind === "pullRequests" && !Array.isArray(records) && Array.isArray(data?.commits)) {
+        setCommits(data.commits);
+        setHasMore(current => ({ ...current, commits: data.hasMore === true }));
+        setNextPage(current => ({ ...current, commits: page + 1 }));
+        setErrors(current => ({ ...current, pullRequests: "A função do Firebase ainda não foi atualizada para listar PRs. Os commits foram abertos; publique updatesHistory para habilitar as entregas." }));
+        setView("commits");
+        return;
+      }
       if (!Array.isArray(records)) throw new Error("O servidor retornou um formato inesperado para o histórico.");
       const setter = kind === "pullRequests" ? setPullRequests : setCommits;
       setter(current => page === 1 ? records : [...current, ...records.filter(item => !current.some(existing => recordId(existing, kind) === recordId(item, kind)))]);
