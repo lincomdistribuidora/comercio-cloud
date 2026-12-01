@@ -63,7 +63,6 @@ export function PublicSite() {
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#sugestoes">Sugestões</a>
             {isFirebase && <a className="hidden rounded-xl border border-cyan-300/25 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-200/10 xl:inline-flex" href="/#/patrocinador">Patrocine a Órbita</a>}
             <a className="rounded-xl bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200 sm:px-4 sm:py-2.5 sm:text-sm" href="#/login">Entrar como cliente Órbita</a>
-            {isFirebase && <a className="sr-only" href="/#/parceiros/cadastro">Entrar como sócio</a>}
           </div>
         </nav>
       </header>
