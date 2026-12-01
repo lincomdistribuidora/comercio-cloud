@@ -50,6 +50,8 @@ import {
   Building2,
   Home,
   ArrowLeft,
+  Moon,
+  Sun,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
@@ -427,6 +429,15 @@ export default function App() {
               <div className="min-w-0 max-w-[42vw] sm:max-w-none">
                 <SessionGreeting user={w.user} member={member} />
               </div>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
+                title={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 sm:h-auto sm:w-auto sm:p-2"
+              >
+                {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+              </button>
               <button
                 type="button"
                 disabled={w.busy}
