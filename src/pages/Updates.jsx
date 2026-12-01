@@ -8,8 +8,6 @@ const REPOSITORY = "lincomdistribuidora/comercio-cloud";
 const RELEASES_URL = `https://github.com/${REPOSITORY}/releases`;
 const PAGE_SIZE = 100;
 const TIME_ZONE = "America/Sao_Paulo";
-const CACHE_KEY = "orbita:github-commits:main:first-page";
-const CACHE_TTL = 10 * 60 * 1000;
 
 const CATEGORY_RULES = [
   ["Site público", /home|public|site|landing|homepage/],
@@ -33,30 +31,38 @@ function partsInBrazil(dateValue) {
   return Object.fromEntries(parts.filter(part => part.type !== "literal").map(part => [part.type, part.value]));
 }
 
-function commitDate(commit) {
-  return commit.commit?.committer?.date || commit.commit?.author?.date || new Date().toISOString();
-}
-
 function dateLabel(value, options) {
   return new Intl.DateTimeFormat("pt-BR", { timeZone: TIME_ZONE, ...options }).format(new Date(value));
 }
 
-function displayMessage(commit) {
-  const lines = String(commit.commit?.message || "Atualização sem descrição").split("\n");
+function categoriesFor(record, kind) {
+  const text = (kind === "pullRequests"
+    ? (record.title || "") + " " + (record.description || "")
+    : record.commit?.message || "").toLowerCase();
+  return CATEGORY_RULES.filter(([, pattern]) => pattern.test(text)).map(([label]) => label).slice(0, 3);
+}
+
+function recordDate(record, kind) {
+  return kind === "pullRequests" ? record.mergedAt : record.commit?.committer?.date || record.commit?.author?.date;
+}
+function recordTitle(record, kind) {
+  if (kind === "pullRequests") return record.title || "Entrega sem título";
+  const lines = String(record.commit?.message || "Atualização sem descrição").split("\\n");
   let title = lines.shift()?.trim() || "Atualização sem título";
-  if (/^Merge pull request #\d+/i.test(title)) {
+  if (/^Merge pull request #\\d+/i.test(title)) {
     const index = lines.findIndex(line => line.trim());
     if (index >= 0) title = lines.splice(index, 1)[0].trim();
   }
+  return title;
+}
+function recordDescription(record, kind) {
+  if (kind === "pullRequests") return record.description || "";
+  const lines = String(record.commit?.message || "").split("\\n");
+  lines.shift();
   while (lines.length && !lines[0].trim()) lines.shift();
-  return { title, description: lines.join("\n").trim() };
+  return lines.join("\\n").trim();
 }
-
-function categoriesFor(commit) {
-  const text = `${commit.commit?.message || ""} ${commit.commit?.author?.name || ""}`.toLowerCase();
-  const matches = CATEGORY_RULES.filter(([, pattern]) => pattern.test(text)).map(([label]) => label);
-  return [...new Set(matches)].slice(0, 3);
-}
+function recordId(record, kind) { return kind === "pullRequests" ? record.number : record.sha; }
 
 function statusFor(commit) {
   const message = String(commit.commit?.message || "").toLowerCase();
@@ -66,81 +72,59 @@ function statusFor(commit) {
   return "Atualização";
 }
 
-function readCachedFirstPage() {
-  try {
-    const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
-    if (cached && Date.now() - cached.savedAt < CACHE_TTL && Array.isArray(cached.commits)) return cached.commits;
-  } catch { /* cache indisponível */ }
-  return null;
-}
-
-function storeCachedFirstPage(commits) {
-  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), commits })); }
-  catch { /* a página continua usando os dados recebidos */ }
-}
-
 export function Updates() {
+  const [view, setView] = useState("pullRequests");
   const [commits, setCommits] = useState([]);
-  const [nextPage, setNextPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [pullRequests, setPullRequests] = useState([]);
+  const [nextPage, setNextPage] = useState({ commits: 1, pullRequests: 1 });
+  const [hasMore, setHasMore] = useState({ commits: true, pullRequests: true });
+  const [loading, setLoading] = useState({ commits: true, pullRequests: true });
+  const [errors, setErrors] = useState({ commits: "", pullRequests: "" });
 
-  async function loadPage(page) {
-    setLoading(true);
-    setError("");
+  async function loadPage(page, kind = view) {
+    setLoading(current => ({ ...current, [kind]: true }));
+    setErrors(current => ({ ...current, [kind]: "" }));
     try {
-      if (page === 1) {
-        const cached = readCachedFirstPage();
-        if (cached) {
-          setCommits(cached);
-          setNextPage(2);
-          setHasMore(cached.length === PAGE_SIZE);
-          setLoading(false);
-          return;
-        }
-      }
       const response = await httpsCallable(firebase.functions, "updatesHistory")({ page });
-      const data = response.data?.commits;
-      if (!Array.isArray(data)) throw new Error("O servidor retornou um formato inesperado para o histórico.");
-      if (page === 1) {
-        setCommits(data);
-        storeCachedFirstPage(data);
-      } else {
-        setCommits(current => {
-          const known = new Set(current.map(item => item.sha));
-          return [...current, ...data.filter(item => !known.has(item.sha))];
-        });
-      }
-      setNextPage(page + 1);
-      setHasMore(response.data.hasMore === true);
+      const data = response.data;
+      const records = kind === "pullRequests" ? data?.pullRequests : data?.commits;
+      if (!Array.isArray(records)) throw new Error("O servidor retornou um formato inesperado para o histórico.");
+      const setter = kind === "pullRequests" ? setPullRequests : setCommits;
+      setter(current => page === 1 ? records : [...current, ...records.filter(item => !current.some(existing => recordId(existing, kind) === recordId(item, kind)))]);
+      setNextPage(current => ({ ...current, [kind]: page + 1 }));
+      setHasMore(current => ({ ...current, [kind]: data.hasMore?.[kind] === true }));
     } catch (cause) {
-      setError(cause.message || "Falha ao consultar o GitHub.");
+      setErrors(current => ({ ...current, [kind]: cause.message || "Falha ao consultar o GitHub." }));
     } finally {
-      setLoading(false);
+      setLoading(current => ({ ...current, [kind]: false }));
     }
   }
+  useEffect(() => {
+    void loadPage(1, "pullRequests");
+    void loadPage(1, "commits");
+  }, []);
 
-  useEffect(() => { void loadPage(1); }, []);
-
+  const records = view === "pullRequests" ? pullRequests : commits;
+  const busy = loading[view];
+  const error = errors[view];
   const months = useMemo(() => {
     const groups = new Map();
-    const ordered = [...commits].sort((a, b) => new Date(commitDate(b)) - new Date(commitDate(a)));
-    for (const commit of ordered) {
-      const date = commitDate(commit);
+    const ordered = [...records].sort((a, b) => new Date(recordDate(b, view)) - new Date(recordDate(a, view)));
+    for (const record of ordered) {
+      const date = recordDate(record, view);
+      if (!date) continue;
       const parts = partsInBrazil(date);
-      const key = `${parts.year}-${parts.month}`;
+      const key = parts.year + "-" + parts.month;
       if (!groups.has(key)) groups.set(key, { key, label: dateLabel(date, { month: "long", year: "numeric" }), days: new Map() });
       const month = groups.get(key);
-      const dayKey = `${parts.year}-${parts.month}-${parts.day}`;
-      if (!month.days.has(dayKey)) month.days.set(dayKey, { key: dayKey, label: dateLabel(date, { weekday: "long", day: "numeric" }), commits: [] });
-      month.days.get(dayKey).commits.push(commit);
+      const dayKey = parts.year + "-" + parts.month + "-" + parts.day;
+      if (!month.days.has(dayKey)) month.days.set(dayKey, { key: dayKey, label: dateLabel(date, { weekday: "long", day: "numeric" }), records: [] });
+      month.days.get(dayKey).records.push(record);
     }
     return [...groups.values()].map(month => ({ ...month, days: [...month.days.values()] }));
-  }, [commits]);
-
-  const latestCommit = commits[0];
-
+  }, [records, view]);
+  const latestRecord = [...records].sort((a, b) => new Date(recordDate(b, view)) - new Date(recordDate(a, view)))[0];
+  const creditedContributors = new Set(pullRequests.map(pr => pr.contributorDisplay).filter(name => name && name !== "Contribuidor Órbita")).size;
   return <div className="min-h-screen bg-[#081321] text-slate-100">
     <header className="sticky top-0 z-30 border-b border-white/10 bg-[#081321]/95 shadow-lg shadow-black/10 backdrop-blur-xl">
       <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -166,50 +150,53 @@ export function Updates() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div><span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-200"><span className="h-2 w-2 rounded-full bg-emerald-300"/> latest · atual</span>
             <h2 className="mt-4 text-2xl font-bold">Versão {packageInfo.version}</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Esta é a versão identificada pelo site. Os detalhes abaixo vêm dos títulos e descrições dos commits publicados em <code className="rounded bg-black/20 px-1.5 py-0.5">main</code>.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">As entregas listadas primeiro foram integradas à branch principal. Consulte a aba de commits para acompanhar o histórico técnico.</p>
           </div>
-          {latestCommit && <a href={latestCommit.html_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-cyan-200 hover:text-white">Commit mais recente <ArrowUpRight size={15}/></a>}
+          {latestRecord && <a href={latestRecord.html_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-cyan-200 hover:text-white">Abrir item mais recente <ArrowUpRight size={15}/></a>}
         </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-white/10 bg-black/10 p-3"><p className="text-xs text-slate-400">PRs integradas à main</p><p className="mt-1 text-lg font-semibold">{pullRequests.length}</p></div>
           <div className="rounded-xl border border-white/10 bg-black/10 p-3"><p className="text-xs text-slate-400">Commits carregados</p><p className="mt-1 text-lg font-semibold">{commits.length}</p></div>
-          <div className="rounded-xl border border-white/10 bg-black/10 p-3"><p className="text-xs text-slate-400">Última alteração</p><p className="mt-1 text-sm font-semibold">{latestCommit ? dateLabel(commitDate(latestCommit), { dateStyle: "medium", timeStyle: "medium" }) : "—"}</p></div>
-          <div className="rounded-xl border border-white/10 bg-black/10 p-3"><p className="text-xs text-slate-400">Origem</p><a className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-cyan-200 hover:underline" href={`https://github.com/${REPOSITORY}/commits/main/`} target="_blank" rel="noreferrer">{REPOSITORY} <ArrowUpRight size={13}/></a></div>
+          <div className="rounded-xl border border-white/10 bg-black/10 p-3"><p className="flex items-center gap-1 text-xs text-slate-400"><Users size={13}/> Contribuidores com crédito público</p><p className="mt-1 text-lg font-semibold">{creditedContributors}</p></div>
         </div>
       </section>
 
       <section>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div><h2 className="text-xl font-bold">Entregas por data</h2><p className="mt-1 text-sm text-slate-400">O mês mais recente começa aberto. Os dias ficam recolhidos; abra um dia para ler os títulos, descrições e segmentos identificados.</p></div>
-          <button type="button" onClick={() => void loadPage(1)} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm hover:bg-white/5 disabled:opacity-50"><RefreshCw size={15}/> Atualizar</button>
+          <div><h2 className="text-xl font-bold">Histórico do Órbita</h2><p className="mt-1 text-sm text-slate-400">As entregas para clientes e o histórico técnico ficam em visões separadas.</p></div>
+          <button type="button" onClick={() => void loadPage(1, view)} disabled={busy} className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm hover:bg-white/5 disabled:opacity-50"><RefreshCw size={15}/> Atualizar</button>
         </div>
-
-        {error && <div role="alert" className="mb-4 rounded-xl border border-red-300/20 bg-red-950/30 p-4 text-sm text-red-200"><p>{error}</p><button type="button" className="mt-2 underline" onClick={() => void loadPage(1)}>Tentar novamente</button></div>}
-        {loading && !commits.length && <p role="status" className="flex items-center gap-2 rounded-xl border border-white/10 p-5 text-sm text-slate-300"><LoaderCircle className="animate-spin" size={17}/> Consultando o histórico público do GitHub…</p>}
-        {!loading && !error && !commits.length && <p className="rounded-xl border border-dashed border-white/15 p-6 text-sm text-slate-400">Nenhum commit encontrado na branch principal.</p>}
-
+        <div role="tablist" aria-label="Tipo de atualização" className="mb-5 flex flex-wrap gap-2">
+          <button type="button" role="tab" aria-selected={view === "pullRequests"} onClick={() => setView("pullRequests")} className={view === "pullRequests" ? "rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950" : "rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 hover:bg-white/5"}>Entregas publicadas · PRs na main</button>
+          <button type="button" role="tab" aria-selected={view === "commits"} onClick={() => setView("commits")} className={view === "commits" ? "rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950" : "rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 hover:bg-white/5"}>Histórico técnico · commits</button>
+        </div>
+        {error && <div role="alert" className="mb-4 rounded-xl border border-red-300/20 bg-red-950/30 p-4 text-sm text-red-200"><p>{error}</p><button type="button" className="mt-2 underline" onClick={() => void loadPage(1, view)}>Tentar novamente</button></div>}
+        {busy && !records.length && <p role="status" className="flex items-center gap-2 rounded-xl border border-white/10 p-5 text-sm text-slate-300"><LoaderCircle className="animate-spin" size={17}/> Consultando {view === "pullRequests" ? "entregas integradas" : "histórico técnico"}…</p>}
+        {!busy && !error && !records.length && <p className="rounded-xl border border-dashed border-white/15 p-6 text-sm text-slate-400">{view === "pullRequests" ? "Ainda não há PRs integradas à main." : "Nenhum commit encontrado na branch principal."}</p>}
         <div className="space-y-3">
           {months.map((month, monthIndex) => <details key={month.key} open={monthIndex === 0} className="overflow-hidden rounded-2xl border border-white/10 bg-[#101e2e]">
-            <summary className="cursor-pointer list-none px-5 py-4 font-semibold capitalize marker:hidden"><span className="mr-3 text-cyan-300">▸</span>{month.label}<span className="ml-3 text-xs font-normal text-slate-400">{month.days.reduce((sum, day) => sum + day.commits.length, 0)} commit(s)</span></summary>
+            <summary className="cursor-pointer list-none px-5 py-4 font-semibold capitalize marker:hidden"><span className="mr-3 text-cyan-300">▸</span>{month.label}<span className="ml-3 text-xs font-normal text-slate-400">{month.days.reduce((sum, day) => sum + day.records.length, 0)} {view === "pullRequests" ? "entrega(s)" : "commit(s)"}</span></summary>
             <div className="space-y-2 border-t border-white/10 p-3 sm:p-4">
               {month.days.map(day => <details key={day.key} className="rounded-xl border border-white/10 bg-[#0b1725]">
-                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold capitalize">{day.label}<span className="ml-3 text-xs font-normal text-slate-400">{day.commits.length} commit(s)</span></summary>
+                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold capitalize">{day.label}<span className="ml-3 text-xs font-normal text-slate-400">{day.records.length} {view === "pullRequests" ? "entrega(s)" : "commit(s)"}</span></summary>
                 <ol className="space-y-3 border-t border-white/10 p-3 sm:p-4">
-                  {day.commits.map(commit => {
-                    const { title, description } = displayMessage(commit);
-                    const categories = categoriesFor(commit);
-                    return <li key={commit.sha} className="rounded-xl border border-white/10 bg-[#122235] p-4">
+                  {day.records.map(record => {
+                    const title = recordTitle(record, view);
+                    const description = recordDescription(record, view);
+                    const categories = categoriesFor(record, view);
+                    const date = recordDate(record, view);
+                    const status = view === "pullRequests" ? "Integrada à main" : statusFor(record);
+                    return <li key={recordId(record, view)} className="rounded-xl border border-white/10 bg-[#122235] p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-semibold leading-6">{title}</h3>
-                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusFor(commit) === "Planejado" ? "bg-amber-300/10 text-amber-200" : statusFor(commit) === "Em andamento" ? "bg-blue-300/10 text-blue-200" : "bg-emerald-300/10 text-emerald-200"}`}>{statusFor(commit)}</span>
-                          </div>
+                          <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold leading-6">{title}</h3><span className={view === "pullRequests" ? "rounded-full bg-emerald-300/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-200" : "rounded-full bg-blue-300/10 px-2 py-0.5 text-[11px] font-semibold text-blue-200"}>{status}</span></div>
                           {categories.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{categories.map(category => <span key={category} className="rounded-full border border-cyan-300/20 bg-cyan-300/5 px-2 py-0.5 text-[11px] font-medium text-cyan-100">{category}</span>)}</div>}
                           {description && <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-300">{description}</p>}
+                          {view === "pullRequests" && <p className="mt-3 text-xs text-slate-400">Contribuição: <span className="font-semibold text-slate-200">{record.contributorDisplay}</span></p>}
                         </div>
                         <div className="shrink-0 text-right">
-                          <p className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-slate-300"><Clock3 size={13}/>{dateLabel(commitDate(commit), { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</p>
-                          <a className="mt-2 block text-xs text-cyan-200 hover:underline" href={commit.html_url} target="_blank" rel="noreferrer">Ver commit <ArrowUpRight className="inline" size={12}/></a>
+                          <p className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-slate-300"><Clock3 size={13}/>{dateLabel(date, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</p>
+                          <a className="mt-2 block text-xs text-cyan-200 hover:underline" href={record.html_url} target="_blank" rel="noreferrer">{view === "pullRequests" ? "Abrir PR" : "Ver commit"} <ArrowUpRight className="inline" size={12}/></a>
                         </div>
                       </div>
                     </li>;
@@ -219,12 +206,10 @@ export function Updates() {
             </div>
           </details>)}
         </div>
-
-        {hasMore && <div className="mt-5 text-center"><button type="button" onClick={() => void loadPage(nextPage)} disabled={loading} className="rounded-xl border border-cyan-300/30 px-5 py-3 text-sm font-semibold text-cyan-100 hover:bg-cyan-300/10 disabled:opacity-50">{loading ? "Carregando…" : "Carregar atualizações anteriores"}</button></div>}
-        {loading && commits.length > 0 && <p role="status" className="mt-3 text-center text-xs text-slate-400">Buscando mais commits…</p>}
+        {hasMore[view] && <div className="mt-5 text-center"><button type="button" onClick={() => void loadPage(nextPage[view], view)} disabled={busy} className="rounded-xl border border-cyan-300/30 px-5 py-3 text-sm font-semibold text-cyan-100 hover:bg-cyan-300/10 disabled:opacity-50">{busy ? "Carregando…" : view === "pullRequests" ? "Carregar entregas anteriores" : "Carregar commits anteriores"}</button></div>}
+        {busy && records.length > 0 && <p role="status" className="mt-3 text-center text-xs text-slate-400">Buscando mais registros…</p>}
       </section>
-
-      <aside className="rounded-xl border border-white/10 bg-white/[.03] p-4 text-xs leading-5 text-slate-400">O histórico acompanha os commits disponíveis na branch principal. Entradas com termos como “planejado” ou “em andamento” são marcadas a partir do texto registrado; outras pendências só podem ser identificadas se estiverem descritas nos commits. O repositório é privado: o histórico aparece nesta página, mas os links externos para commits e Releases do GitHub exigem uma conta com acesso autorizado.</aside>
+      <aside className="rounded-xl border border-white/10 bg-white/[.03] p-4 text-xs leading-5 text-slate-400">As entregas são PRs integradas à main. Nome ou apelido de outros contribuidores só aparece quando a pessoa autoriza no modelo da PR; sem autorização, usamos “Contribuidor Órbita”. Os commits continuam acessíveis em uma visão técnica separada. Links externos para o repositório privado exigem acesso ao GitHub.</aside>
     </main>
   </div>;
 }
