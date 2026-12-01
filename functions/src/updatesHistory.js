@@ -67,26 +67,25 @@ export const updatesHistory = onCall({
   maxInstances: 3,
   secrets: [githubReadToken],
 }, async request => {
+  const kind = request.data?.kind === "pullRequests" ? "pullRequests" : request.data?.kind === "commits" || !request.data?.kind ? "commits" : null;
   const page = request.data?.page ?? 1;
+  if (!kind) throw new HttpsError("invalid-argument", "Tipo de histórico inválido.");
   if (!Number.isSafeInteger(page) || page < 1 || page > MAX_PAGE) {
     throw new HttpsError("invalid-argument", "Número de página inválido.");
   }
-  const cacheKey = String(page);
+  const cacheKey = kind + ":" + page;
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.savedAt < CACHE_TTL_MS) return cached.result;
 
-  const token = githubReadToken.value();
-  const pullsUrl = API_ROOT + "/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=" + PAGE_SIZE + "&page=" + page;
-  const commitsUrl = API_ROOT + "/commits?sha=main&per_page=" + PAGE_SIZE + "&page=" + page;
-  const [pullItems, commits] = await Promise.all([githubFetch(pullsUrl, token), githubFetch(commitsUrl, token)]);
-  if (!Array.isArray(pullItems) || !Array.isArray(commits)) throw new HttpsError("data-loss", "O GitHub retornou um histórico em formato inesperado.");
+  const url = kind === "pullRequests"
+    ? API_ROOT + "/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=" + PAGE_SIZE + "&page=" + page
+    : API_ROOT + "/commits?sha=main&per_page=" + PAGE_SIZE + "&page=" + page;
+  const items = await githubFetch(url, githubReadToken.value());
+  if (!Array.isArray(items)) throw new HttpsError("data-loss", "O GitHub retornou um histórico em formato inesperado.");
 
-  const result = {
-    page,
-    pullRequests: pullItems.filter(pr => pr.merged_at).map(trimPullRequest),
-    commits: commits.map(trimCommit),
-    hasMore: { pullRequests: pullItems.length === PAGE_SIZE, commits: commits.length === PAGE_SIZE },
-  };
+  const result = kind === "pullRequests"
+    ? { page, pullRequests: items.filter(pr => pr.merged_at).map(trimPullRequest), hasMore: items.length === PAGE_SIZE }
+    : { page, commits: items.map(trimCommit), hasMore: items.length === PAGE_SIZE };
   cache.set(cacheKey, { savedAt: Date.now(), result });
   if (cache.size > 40) cache.delete(cache.keys().next().value);
   return result;
