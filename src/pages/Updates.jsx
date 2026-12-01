@@ -154,9 +154,9 @@ export function Updates() {
           {latestRecord && <a href={latestRecord.html_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-cyan-200 hover:text-white">Abrir item mais recente <ArrowUpRight size={15}/></a>}
         </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-white/10 bg-black/10 p-3"><p className="text-xs text-slate-400">PRs integradas à main</p><p className="mt-1 text-lg font-semibold">{pullRequests.length}</p></div>
+          <div className="rounded-xl border border-white/10 bg-black/10 p-3"><p className="text-xs text-slate-400">PRs carregadas da main</p><p className="mt-1 text-lg font-semibold">{pullRequests.length}</p></div>
           <div className="rounded-xl border border-white/10 bg-black/10 p-3"><p className="text-xs text-slate-400">Commits carregados</p><p className="mt-1 text-lg font-semibold">{commits.length}</p></div>
-          <div className="rounded-xl border border-white/10 bg-black/10 p-3"><p className="flex items-center gap-1 text-xs text-slate-400"><Users size={13}/> Contribuidores com crédito público</p><p className="mt-1 text-lg font-semibold">{creditedContributors}</p></div>
+          <div className="rounded-xl border border-white/10 bg-black/10 p-3"><p className="flex items-center gap-1 text-xs text-slate-400"><Users size={13}/> Contribuidores creditados (carregados)</p><p className="mt-1 text-lg font-semibold">{creditedContributors}</p></div>
         </div>
       </section>
 
