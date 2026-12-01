@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.14
+
+- Unifica a página administrativa de planos com o simulador público por segmento, departamento, módulo, página e componente.
+- Permite à administração configurar os valores mensais por página e por componente; a página pública e os orçamentos passam a usar os mesmos valores salvos.
+- Mantém R$ 1,00 por página e R$ 0,01 por componente como valores iniciais, com itens obrigatórios preservados na simulação.
+
+
 ## 0.15.13
 
 - Corrige a navegação do administrador da plataforma importando explicitamente o componente `Fragment`, evitando a falha `React is not defined` ao renderizar o sidebar.
