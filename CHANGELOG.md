@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.10
+
+- Adiciona os índices do Firestore usados pela consulta de papéis dos usuários e pelo status dos dispositivos de notificação, corrigindo o erro interno ao carregar as preferências após o login.
+
 ## 0.15.9
 
 - Corrige a configuração de CORS do Firebase Storage para permitir os endereços locais do Vite usados no desenvolvimento e na prévia.
