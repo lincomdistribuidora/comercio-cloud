@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.18.1] - 2026-12-01
+
+### Corrigido
+- Adiciona fallback para manter o histórico de commits visível quando a função publicada ainda não retorna PRs.
+- Orienta a atualização da função para habilitar a consulta de PRs integradas à main.
+
 ## [0.18.0] - 2026-12-01
 
 ### Adicionado
@@ -7,8 +13,6 @@
 - Adicionado crédito público opcional e explícito para contribuidores no modelo de pull request; contribuições sem autorização usam identificação genérica.
 - Incluída na home a entrada do ecossistema Órbita para clientes, sócios comerciais e pessoas interessadas em aprender e contribuir com desenvolvimento.
 - A função de histórico passou a consultar PRs integradas e commits por páginas, com cache separado por página.
-
-# Changelog
 
 ## 0.17.1
 
