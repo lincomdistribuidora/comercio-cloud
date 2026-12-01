@@ -6,7 +6,6 @@ import { ArrowLeft, ArrowUpRight, Clock3, Github, LoaderCircle, RefreshCw } from
 
 const REPOSITORY = "lincomdistribuidora/comercio-cloud";
 const RELEASES_URL = `https://github.com/${REPOSITORY}/releases`;
-const PAGE_SIZE = 100;
 const TIME_ZONE = "America/Sao_Paulo";
 
 const CATEGORY_RULES = [
@@ -131,7 +130,7 @@ export function Updates() {
         <a href="/#/home" className="flex items-center gap-3 text-lg font-bold"><span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-cyan-300 to-blue-600 text-slate-950">◉</span><span>Órbita <span className="text-cyan-300">Comércio Cloud</span></span></a>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <a href="/#/home" className="rounded-lg border border-white/15 px-3 py-2 hover:bg-white/5">Página inicial</a>
-          <a href="/#/login" className="rounded-lg bg-cyan-300 px-4 py-2 font-bold text-slate-950 hover:bg-cyan-200">Entrar como cliente</a>
+          <a href="/#/login" className="rounded-lg bg-cyan-300 px-4 py-2 font-bold text-slate-950 hover:bg-cyan-200">Entrar como cliente Órbita</a>
         </div>
       </nav>
     </header>
@@ -141,7 +140,7 @@ export function Updates() {
           <a href="/#/home" className="inline-flex items-center gap-2 text-sm text-cyan-200 hover:text-white"><ArrowLeft size={16}/> Voltar à Órbita</a>
           <p className="mt-6 text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Histórico público do projeto</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Atualizações da Órbita</h1>
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-300">Acompanhe as entregas registradas no histórico da branch principal, da mais recente às anteriores.</p>
+          <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-300">Veja as entregas integradas à main e, em uma visão separada, o histórico de commits.</p>
         </div>
         <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-100 hover:border-cyan-300/40 hover:bg-white/5"><Github size={17}/> Releases no GitHub <ArrowUpRight size={15}/></a>
       </div>
