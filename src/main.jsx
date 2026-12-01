@@ -62,9 +62,39 @@ window.addEventListener("appinstalled", () => {
   window.dispatchEvent(new Event("orbita-app-installed"));
 });
 
-createRoot(document.getElementById("root")).render(
-  <React.StrictMode><Root /></React.StrictMode>,
-);
+async function renderApplication() {
+  // Uma instalação PWA antiga em localhost pode interceptar os módulos do Vite
+  // e misturar versões de React durante o desenvolvimento.
+  if (import.meta.env.DEV && "serviceWorker" in navigator) {
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      if (registrations.length) {
+        await Promise.all(registrations.map((registration) => registration.unregister()));
+        if ("caches" in window) {
+          const names = await caches.keys();
+          await Promise.all(
+            names
+              .filter((name) => name.startsWith("orbita-app-shell-"))
+              .map((name) => caches.delete(name)),
+          );
+        }
+        const cleanupKey = "orbita:dev-service-worker-removed";
+        if (!sessionStorage.getItem(cleanupKey)) {
+          sessionStorage.setItem(cleanupKey, "true");
+          window.location.reload();
+          return;
+        }
+      }
+    } catch {
+      // A aplicação ainda pode iniciar se o navegador não permitir limpar o service worker.
+    }
+  }
+
+  createRoot(document.getElementById("root")).render(
+    <React.StrictMode><Root /></React.StrictMode>,
+  );
+}
+void renderApplication();
 
 // O service worker disponibiliza o shell estático da aplicação após a primeira visita.
 // Dados comerciais, autenticação e chamadas Firebase permanecem fora do cache.
