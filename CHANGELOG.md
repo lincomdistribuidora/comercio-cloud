@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.13
+
+- Corrige a navegação do administrador da plataforma importando explicitamente o componente `Fragment`, evitando a falha `React is not defined` ao renderizar o sidebar.
+
 ## 0.15.12
 
 - Ajusta os filtros da central de suporte para acompanhar o tema escuro.
