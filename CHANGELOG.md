@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.1
+
+- Corrige a página de atualizações para consultar o histórico do repositório privado por uma Cloud Function autenticada, sem expor o token do GitHub no navegador.
+- Armazena em cache as páginas de commits na função e exibe mensagens claras quando o token está ausente ou sem permissão de leitura.
+
+
 ## 0.17.0
 
 - Adiciona uma página pública de atualizações baseada no histórico de commits da branch `main`, agrupada por mês e dia, com horário de Brasília, descrições e identificação automática dos segmentos alterados.
