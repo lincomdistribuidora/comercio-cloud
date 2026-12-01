@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.11
+
+- Simplifica a consulta de status de notificações durante o login, removendo leituras de papéis e filtros compostos que não são necessários para carregar as preferências.
+- Registra detalhes técnicos não sensíveis no log da Cloud Function para facilitar o diagnóstico de falhas futuras.
+
 ## 0.15.10
 
 - Adiciona os índices do Firestore usados pela consulta de papéis dos usuários e pelo status dos dispositivos de notificação, corrigindo o erro interno ao carregar as preferências após o login.
