@@ -68,6 +68,7 @@ async function renderApplication() {
   if (import.meta.env.DEV && "serviceWorker" in navigator) {
     try {
       const registrations = await navigator.serviceWorker.getRegistrations();
+      const wasControlled = Boolean(navigator.serviceWorker.controller);
       if (registrations.length) {
         await Promise.all(registrations.map((registration) => registration.unregister()));
         if ("caches" in window) {
@@ -78,9 +79,7 @@ async function renderApplication() {
               .map((name) => caches.delete(name)),
           );
         }
-        const cleanupKey = "orbita:dev-service-worker-removed";
-        if (!sessionStorage.getItem(cleanupKey)) {
-          sessionStorage.setItem(cleanupKey, "true");
+        if (wasControlled) {
           window.location.reload();
           return;
         }
