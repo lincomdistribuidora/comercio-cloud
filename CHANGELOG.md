@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.3] - 2026-12-01
+
+### Corrigido
+- Amplia a página de atualizações para acompanhar a largura padrão das demais telas em computadores.
+
 ## [0.18.2] - 2026-12-01
 
 ### Adicionado
