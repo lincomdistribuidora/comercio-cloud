@@ -1,11 +1,11 @@
-import { Autocomplete } from "../components/Autocomplete";
-import { PlanCatalog } from "../components/PlanCatalog";
-import { PLANS } from "../domain/plans";
 import { useEffect, useMemo, useState } from "react";
+import { httpsCallable } from "firebase/functions";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
 import { Card, Button, Field, Table, Cell } from "../components/ui";
-import { isFirebase } from "../infrastructure/firebase";
+import { firebase } from "../infrastructure/firebase";
+import { QuoteSimulator } from "../components/QuoteSimulator";
+import { createQuoteSelection, DEFAULT_QUOTE_PRICING } from "../domain/quoteCatalog";
 import { PaymentAdministration } from "../components/PaymentAdministration";
 import { PlatformBillingAdministration } from "../components/PlatformBillingAdministration";
 import { UsageAssessmentAdministration } from "../components/UsageAssessmentAdministration";
@@ -39,6 +39,14 @@ export function Platform({ user, run, busy, section = "overview" }) {
   const [suggestions, setSuggestions] = useState([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [suggestionsError, setSuggestionsError] = useState("");
+  const [quotePricing, setQuotePricing] = useState(DEFAULT_QUOTE_PRICING);
+  const [pricingDraft, setPricingDraft] = useState({ page: "1.00", item: "0.01" });
+  const [quoteIndustry, setQuoteIndustry] = useState("distributor");
+  const [quoteSelection, setQuoteSelection] = useState(() => createQuoteSelection("distributor"));
+  const [pricingLoading, setPricingLoading] = useState(false);
+  const [pricingSaving, setPricingSaving] = useState(false);
+  const [pricingMessage, setPricingMessage] = useState("");
+  const [pricingError, setPricingError] = useState("");
 
   async function reload() {
     setLoading(true);
@@ -51,6 +59,37 @@ export function Platform({ user, run, busy, section = "overview" }) {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function loadQuotePricing() {
+    setPricingLoading(true);
+    setPricingError("");
+    try {
+      const result = await httpsCallable(firebase.functions, "commercialPlans")({ action: "quote-pricing" });
+      const loaded = { ...DEFAULT_QUOTE_PRICING, ...result.data };
+      setQuotePricing(loaded);
+      setPricingDraft({ page: (loaded.pagePriceCents / 100).toFixed(2), item: (loaded.itemPriceCents / 100).toFixed(2) });
+    } catch (e) { setPricingError(e.message || "Não foi possível carregar os valores do orçamento."); }
+    finally { setPricingLoading(false); }
+  }
+
+  async function saveQuotePricing(event) {
+    event.preventDefault();
+    setPricingSaving(true);
+    setPricingError("");
+    setPricingMessage("");
+    try {
+      const pricing = {
+        pagePriceCents: Math.round(Number(pricingDraft.page.replace(",", ".")) * 100),
+        itemPriceCents: Math.round(Number(pricingDraft.item.replace(",", ".")) * 100),
+      };
+      if (Object.values(pricing).some(value => !Number.isSafeInteger(value) || value < 0 || value > 10000000)) throw new Error("Informe valores entre R$ 0,00 e R$ 100.000,00.");
+      const result = await httpsCallable(firebase.functions, "commercialPlans")({ action: "save-quote-pricing", pricing });
+      setQuotePricing({ ...DEFAULT_QUOTE_PRICING, ...result.data });
+      setPricingDraft({ page: (result.data.pagePriceCents / 100).toFixed(2), item: (result.data.itemPriceCents / 100).toFixed(2) });
+      setPricingMessage("Valores do orçamento atualizados para a página pública.");
+    } catch (e) { setPricingError(e.message || "Não foi possível salvar os valores do orçamento."); }
+    finally { setPricingSaving(false); }
   }
 
   async function reloadSuggestions() {
@@ -66,6 +105,10 @@ export function Platform({ user, run, busy, section = "overview" }) {
   useEffect(() => {
     if (user.platformAdmin) { reload(); reloadSuggestions(); }
   }, [user.uid]);
+
+  useEffect(() => {
+    if (section === "plans" && user.platformAdmin) loadQuotePricing();
+  }, [section, user.uid]);
 
   const counts = useMemo(() => rows.reduce((acc, row) => {
     const status = row.billingStatus || (row.plan === "free" ? "free" : "unconfigured");
@@ -162,20 +205,26 @@ export function Platform({ user, run, busy, section = "overview" }) {
       {section === "billing" && <PlatformBillingAdministration />}
       {section === "usage" && <UsageAssessmentAdministration />}
       {section === "payments" && <PaymentAdministration />}
-      {section === "plans" && <Card title={t("subscriptions.title")}>
-        <p className="mb-5 text-sm">{t("subscriptions.localNotice")}</p>
-        <PlanCatalog />
-        {!isFirebase && <form className="mt-6 grid gap-4 sm:grid-cols-3" onSubmit={async e => {
-          e.preventDefault();
-          const values = Object.fromEntries(new FormData(e.currentTarget));
-          if (await run("setPlan", values)) reload();
-        }}>
-          <Field label={t("subscriptions.account")}><Autocomplete name="tenantId" required options={rows.map(row => ({value:row.id,label:row.name,description:row.id.slice(0,8)}))}/></Field>
-          <Field label={t("platform.plan")}><select name="plan">{Object.keys(PLANS).map(id => <option key={id} value={id}>{t("plans." + id)}</option>)}</select></Field>
-          <Button disabled={busy}>{t("subscriptions.applyTest")}</Button>
-        </form>}
-        <p className="mt-4 text-sm">{t("subscriptions.scope")}</p><p className="mt-3 text-sm">{t("subscriptions.aiNotice")}</p>
-      </Card>}
+      {section === "plans" && <div className="space-y-6">
+        <Card title="Planos e assinaturas">
+          <p className="text-sm leading-6 text-slate-500 dark:text-slate-300">Monte a mesma estimativa por segmento que os clientes veem na página pública. Os valores abaixo definem o preço mensal de cada página e de cada componente e são aplicados automaticamente ao simulador público.</p>
+          <form onSubmit={saveQuotePricing} className="mt-5 grid gap-4 rounded-2xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <label className="block text-sm font-medium">Valor mensal por página (R$)
+              <input aria-label="Valor mensal por página em reais" type="number" min="0" max="100000" step="0.01" required value={pricingDraft.page} onChange={event => setPricingDraft(current => ({ ...current, page: event.target.value }))} className="mt-1 block w-full rounded-xl border border-slate-300 bg-surface px-3 py-2 dark:border-slate-700"/>
+            </label>
+            <label className="block text-sm font-medium">Valor mensal por componente (R$)
+              <input aria-label="Valor mensal por componente em reais" type="number" min="0" max="100000" step="0.01" required value={pricingDraft.item} onChange={event => setPricingDraft(current => ({ ...current, item: event.target.value }))} className="mt-1 block w-full rounded-xl border border-slate-300 bg-surface px-3 py-2 dark:border-slate-700"/>
+            </label>
+            <Button disabled={pricingLoading || pricingSaving}>{pricingSaving ? "Salvando…" : "Salvar valores"}</Button>
+          </form>
+          {pricingLoading && <p role="status" className="mt-3 text-sm text-slate-500">Carregando valores salvos…</p>}
+          {pricingError && <p role="alert" className="mt-3 text-sm text-red-600">{pricingError}</p>}
+          {pricingMessage && <p role="status" className="mt-3 text-sm text-emerald-700 dark:text-emerald-300">{pricingMessage}</p>}
+        </Card>
+        <Card>
+          <QuoteSimulator selectedIndustry={quoteIndustry} setSelectedIndustry={setQuoteIndustry} selection={quoteSelection} setSelection={setQuoteSelection} pricing={quotePricing}/>
+        </Card>
+      </div>}
       {section === "notifications" && <NotificationAdministration />}
     </div>
   );
