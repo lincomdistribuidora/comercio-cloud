@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
 const Menus = lazy(() => import("./pages/Menus").then((m) => ({ default: m.Menus })));
 const Storefront = lazy(() => import("./pages/Storefront").then((m) => ({ default: m.Storefront })));
@@ -113,7 +113,7 @@ export default function App() {
         "",
         `${window.location.pathname}${query ? `?${query}` : ""}#/app`,
       );
-      setPage(openBusinesses ? "businesses" : "overview");
+      setPage(openBusinesses ? "businesses" : w.user.platformAdmin ? "platform" : "overview");
     } else {
       setPage("overview");
     }
@@ -196,7 +196,13 @@ export default function App() {
   const enabledModules = new Set(normalizeModulesForIndustries(w.data?.settings?.enabledModules, sectors));
   const hasModule = (id) => enabledModules.has(id);
   const isRealEstate = sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector));
-  const pages = [
+  const pages = w.user.platformAdmin ? [
+    ["businesses", Building2], ["platform", ShieldCheck],
+    ["platformEstablishments", Building2], ["platformSuggestions", Activity],
+    ["platformPlans", BookOpen], ["platformBilling", Wallet],
+    ["platformUsage", Activity], ["platformPayments", Wallet],
+    ["platformNotifications", ShieldCheck],
+  ] : [
     ...(member.role === "owner" || w.user.platformAdmin ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
     ...(hasModule("quality") && member.role === "owner" ? [["quality", ShieldCheck]] : []),
@@ -268,10 +274,17 @@ export default function App() {
     files: Files,
     businesses: Businesses,
     platform: Platform,
+    platformEstablishments: Platform,
+    platformSuggestions: Platform,
+    platformPlans: Platform,
+    platformBilling: Platform,
+    platformUsage: Platform,
+    platformPayments: Platform,
+    platformNotifications: Platform,
     quality: QualityManagement,
   };
   const visiblePages = pages;
-  const effectivePage = visiblePages.some(([key]) => key === page) ? page : "overview";
+  const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : "overview";
   const Page = components[effectivePage];
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
@@ -312,7 +325,7 @@ export default function App() {
           </div>
           <div className="my-5 rounded-xl bg-mist p-3" data-help-workspace>
             <p className="mb-2 text-xs text-slate-400 dark:text-slate-400">
-              {t("workspace")}
+              {w.user.platformAdmin ? "Administrador da plataforma" : t("workspace")}
             </p>
             <select
               aria-label={t("workspace")}
@@ -320,7 +333,7 @@ export default function App() {
               value={w.tenantId}
               onChange={(e) => {
                 w.setTenantId(e.target.value);
-                setPage("overview");
+                setPage(w.user.platformAdmin ? "platform" : "overview");
               }}
             >
               {w.tenants.map((x) => (
@@ -335,8 +348,9 @@ export default function App() {
           </div>
           <nav className="space-y-1">
             {visiblePages.map(([key, Icon]) => (
+              <Fragment key={key}>
+              {w.user.platformAdmin && key === "platform" && <p className="px-3 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-slate-400">Administração da Órbita</p>}
               <button
-                key={key}
                 onClick={() => {
                   setSaleContext(null);
                   navigate(key);
@@ -347,6 +361,7 @@ export default function App() {
                 <Icon size={18} />
                 {t("nav." + key)}
               </button>
+              </Fragment>
             ))}
             <a href="/#/patrocinador" className="flex w-full items-center rounded-xl px-3 py-3 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300">Quero patrocinar a Órbita</a>
             <a href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className="flex w-full items-center rounded-xl px-3 py-3 text-sm text-slate-500 hover:bg-mist dark:text-slate-300">Central de suporte</a>
@@ -529,6 +544,7 @@ export default function App() {
                 <Suspense fallback={<Card>{t("loading")}</Card>}>
                   {Page ? (
                     <Page
+                      section={effectivePage === "platform" ? "overview" : effectivePage.replace("platform", "").toLowerCase()}
                       key={
                         w.tenantId +
                         ":" +

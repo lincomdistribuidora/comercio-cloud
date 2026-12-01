@@ -1,5 +1,59 @@
 # Changelog
 
+## [0.18.3] - 2026-12-01
+
+### Corrigido
+- Amplia a página de atualizações para acompanhar a largura padrão das demais telas em computadores.
+
+## [0.18.2] - 2026-12-01
+
+### Adicionado
+- Inclui a visão Todos para combinar PRs integradas à main e commits em uma linha do tempo única, com quantitativos por filtro.
+
+## [0.18.1] - 2026-12-01
+
+### Corrigido
+- Adiciona fallback para manter o histórico de commits visível quando a função publicada ainda não retorna PRs.
+- Orienta a atualização da função para habilitar a consulta de PRs integradas à main.
+
+## [0.18.0] - 2026-12-01
+
+### Adicionado
+- Separadas as entregas de PRs integradas à `main` do histórico técnico de commits, com filtros por visão e indicadores quantitativos.
+- Adicionado crédito público opcional e explícito para contribuidores no modelo de pull request; contribuições sem autorização usam identificação genérica.
+- Incluída na home a entrada do ecossistema Órbita para clientes, sócios comerciais e pessoas interessadas em aprender e contribuir com desenvolvimento.
+- A função de histórico passou a consultar PRs integradas e commits por páginas, com cache separado por página.
+
+## 0.17.1
+
+- Corrige a página de atualizações para consultar o histórico do repositório privado por uma Cloud Function autenticada, sem expor o token do GitHub no navegador.
+- Armazena em cache as páginas de commits na função e exibe mensagens claras quando o token está ausente ou sem permissão de leitura.
+
+
+## 0.17.0
+
+- Adiciona uma página pública de atualizações baseada no histórico de commits da branch `main`, agrupada por mês e dia, com horário de Brasília, descrições e identificação automática dos segmentos alterados.
+- Destaca a versão atual com o rótulo `latest`, permite carregar períodos anteriores e inclui acesso às Releases e aos commits no GitHub.
+- Torna a versão exibida no site e nos perfis autenticados um link para o histórico público.
+
+
+## 0.16.0
+
+- Unifica a página administrativa de planos com o simulador público por segmento, departamento, módulo, página e componente.
+- Permite à administração configurar os valores mensais por página e por componente; a página pública e os orçamentos passam a usar os mesmos valores salvos.
+- Mantém R$ 1,00 por página e R$ 0,01 por componente como valores iniciais, com itens obrigatórios preservados na simulação.
+
+
+## 0.15.13
+
+- Corrige a navegação do administrador da plataforma importando explicitamente o componente `Fragment`, evitando a falha `React is not defined` ao renderizar o sidebar.
+
+## 0.15.12
+
+- Ajusta os filtros da central de suporte para acompanhar o tema escuro.
+- Organiza a navegação do administrador da plataforma em páginas separadas para estabelecimentos, sugestões, planos, cobrança, consumo, pagamentos e notificações, mantendo Empresas e filiais acessível.
+- Identifica a área administrativa no seletor lateral e abre sua visão geral após o login do operador.
+
 ## 0.15.11
 
 - Simplifica a consulta de status de notificações durante o login, removendo leituras de papéis e filtros compostos que não são necessários para carregar as preferências.

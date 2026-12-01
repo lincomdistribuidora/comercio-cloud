@@ -1,6 +1,6 @@
 {
   "name": "comercio-cloud",
-  "version": "0.15.11",
+  "version": "0.18.3",
   "private": true,
   "type": "module",
   "engines": {

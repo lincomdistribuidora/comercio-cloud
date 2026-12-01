@@ -8,6 +8,7 @@ import { isFirebase } from "./infrastructure/firebase";
 import { PartnerLab } from "./pages/PartnerLab";
 import { BillingLab } from "./pages/BillingLab";
 import { Support } from "./pages/Support";
+import { Updates } from "./pages/Updates";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
@@ -41,6 +42,7 @@ function Root() {
   const partnerPath = route === "parceiros" || route.startsWith("parceiros/");
   if (import.meta.env.DEV && window.location.pathname === "/teste-comissoes") return <PartnerLab />;
   if (import.meta.env.DEV && window.location.pathname === "/teste-cobrancas") return <BillingLab />;
+  if (route === "atualizacoes") return <Updates />;
   if (isFirebase && route === "suporte") return <Support />;
   if (isFirebase && route === "parceiros") return <PartnerLanding />;
   if (isFirebase && route.startsWith("parceiros/catalogo/")) return <PublicPartnerCatalog />;

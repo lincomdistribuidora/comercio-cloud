@@ -1,36 +1,23 @@
 import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
-import { repository } from "../application/repository";
-import { Button, Card, Field } from "../components/ui";
 import { QuoteSimulator } from "../components/QuoteSimulator";
-import { createQuoteSelection } from "../domain/quoteCatalog";
+import { createQuoteSelection, DEFAULT_QUOTE_PRICING } from "../domain/quoteCatalog";
 
 export function CommercialPlans() {
-  const [user,setUser] = useState(null);
-  const [plans,setPlans] = useState([]);
-  const [message,setMessage] = useState("");
-  const [busy,setBusy] = useState(false);
-  const [selectedIndustry,setSelectedIndustry] = useState("distributor");
-  const [selection,setSelection] = useState(() => createQuoteSelection("distributor"));
-  useEffect(() => repository.observe(setUser), []);
+  const [message, setMessage] = useState("");
+  const [pricing, setPricing] = useState(DEFAULT_QUOTE_PRICING);
+  const [selectedIndustry, setSelectedIndustry] = useState("distributor");
+  const [selection, setSelection] = useState(() => createQuoteSelection("distributor"));
+
   useEffect(() => {
     let alive = true;
-    httpsCallable(firebase.functions,"commercialPlans")({}).then(r => {if(alive) setPlans(r.data);}).catch(e => {if(alive) setMessage(e.message);});
-    return () => {alive = false;};
-  },[user?.uid]);
-  async function save(e) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    setBusy(true);
-    try {
-      const plan = {id:data.get("id"), name:data.get("name"), monthlyCents:Math.round(Number(data.get("price"))*100),
-        features:data.get("features"), terms:data.get("terms"), active:data.get("active")==="on"};
-      const result = await httpsCallable(firebase.functions,"commercialPlans")({action:"save",plan});
-      setPlans(result.data); setMessage("Plano salvo.");
-    } catch(error) {setMessage(error.message);}
-    finally {setBusy(false);}
-  }
+    httpsCallable(firebase.functions, "commercialPlans")({ action: "quote-pricing" })
+      .then(result => { if (alive) setPricing({ ...DEFAULT_QUOTE_PRICING, ...result.data }); })
+      .catch(error => { if (alive) setMessage(error.message || "Não foi possível carregar os valores do orçamento."); });
+    return () => { alive = false; };
+  }, []);
+
   return <div className="min-h-screen bg-[#081321] text-slate-100">
     <header className="sticky top-0 z-50 border-b border-white/10 bg-[#081321]/95 shadow-lg shadow-black/10 backdrop-blur-xl">
       <nav className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-10">
@@ -50,26 +37,7 @@ export function CommercialPlans() {
         <p role="status" className="text-sm text-cyan-100">{message}</p>
       </section>
       <section className="rounded-3xl border border-white/10 bg-[#101f30] p-4 shadow-xl shadow-black/10 sm:p-6 lg:p-8">
-        <QuoteSimulator selectedIndustry={selectedIndustry} setSelectedIndustry={setSelectedIndustry} selection={selection} setSelection={setSelection} onCopied={()=>setMessage("Orçamento copiado para a área de transferência.")}/>
-      </section>
-      {user?.platformAdmin && <Card title="Criar ou atualizar plano"><form onSubmit={save} className="grid gap-3 md:grid-cols-2">
-        <Field label="Código do plano (reutilize para atualizar)" name="id" required pattern="[a-z0-9-]{1,40}"/>
-        <Field label="Nome" name="name" required maxLength={80}/>
-        <Field label="Mensalidade em reais" name="price" type="number" min="0" step="0.01" required/>
-        <label className="text-sm">Funcionalidades descritas<textarea name="features" className="mt-1 block min-h-24 w-full rounded-xl border border-slate-300 bg-transparent p-3 dark:border-slate-700" maxLength={4000}/></label>
-        <label className="text-sm">Texto dos termos<textarea name="terms" className="mt-1 block min-h-24 w-full rounded-xl border border-slate-300 bg-transparent p-3 dark:border-slate-700" maxLength={20000}/></label>
-        <label className="flex items-center gap-2"><input name="active" type="checkbox"/> Publicar no catálogo</label>
-        <Button disabled={busy}>Salvar plano</Button>
-      </form></Card>}
-      <section className="space-y-4">
-        <div><h2 className="text-2xl font-semibold">Planos publicados</h2><p className="mt-1 text-sm text-slate-400">Condições e recursos cadastrados pela administração da Órbita.</p></div>
-        {!plans.length && <p className="rounded-2xl border border-dashed border-white/15 p-6 text-sm text-slate-400">Os planos serão exibidos após a publicação pela administração. Você ainda pode montar a estimativa acima.</p>}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{plans.map(plan => <Card key={plan.id} title={plan.name}>
-          <p className="text-2xl font-bold text-cyan-200">{(plan.monthlyCents/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})} <span className="text-sm font-normal text-slate-400">/ mês</span></p>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-300">{plan.features}</p>
-          <details className="mt-4"><summary className="cursor-pointer text-sm font-semibold text-cyan-200">Ver termos</summary><p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-400">{plan.terms}</p></details>
-          {user?.platformAdmin && <p className="mt-3 text-xs text-slate-500">Código {plan.id} · {plan.active ? "Publicado" : "Rascunho"}</p>}
-        </Card>)}</div>
+        <QuoteSimulator selectedIndustry={selectedIndustry} setSelectedIndustry={setSelectedIndustry} selection={selection} setSelection={setSelection} pricing={pricing} onCopied={()=>setMessage("Orçamento copiado para a área de transferência.")}/>
       </section>
       <div className="flex flex-wrap gap-4 border-t border-white/10 pt-5 text-sm"><a className="text-cyan-200 underline" href="/#/home">Voltar à página inicial</a><a className="text-cyan-200 underline" href="/#/login">Entrar como cliente</a><a className="text-emerald-200 underline" href="/#/parceiros">Conhecer benefícios para sócios</a></div>
     </main>

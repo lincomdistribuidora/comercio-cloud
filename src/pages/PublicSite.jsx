@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Package, Users, Wallet, Building2, ArrowRight, Check,
-  Store, BarChart3, ShieldCheck, ClipboardList, Smartphone,
+  Store, BarChart3, ShieldCheck, ClipboardList, Smartphone, Github,
 } from "lucide-react";
 import DemoAccess from "./DemoAccess";
 import Auth from "./Auth";
@@ -59,7 +59,9 @@ export function PublicSite() {
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#recursos">Recursos</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#segmentos">Para seu segmento</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#planos">Planos</a>
+            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#/atualizacoes">Atualizações</a>
             {isFirebase && <a className="rounded-lg px-2 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100 sm:text-sm" href="#/parceiros/cadastro">Seja sócio</a>}
+            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#ecossistema">Ecossistema</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#sugestoes">Sugestões</a>
             {isFirebase && <a className="hidden rounded-xl border border-cyan-300/25 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-200/10 xl:inline-flex" href="/#/patrocinador">Patrocine a Órbita</a>}
             <a className="rounded-xl bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200 sm:px-4 sm:py-2.5 sm:text-sm" href="#/login">Entrar como cliente Órbita</a>
@@ -135,6 +137,18 @@ export function PublicSite() {
 
           {isFirebase && <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8"><div className="rounded-3xl border border-cyan-300/20 bg-cyan-300/[.07] p-8 sm:p-10"><div className="grid gap-8 md:grid-cols-[1fr_auto] md:items-center"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Programa de sócios</p><h2 className="mt-3 text-3xl font-bold">Indique a Órbita e receba 50% da receita líquida.</h2><p className="mt-3 max-w-2xl text-slate-300">Conhece comerciantes que precisam organizar melhor seus negócios? Participe do programa de sócios e acompanhe suas indicações.</p></div><a href="/#/parceiros" className="inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-200/30 px-5 py-3 font-semibold text-cyan-100 hover:bg-cyan-200/10">Quero ser sócio <ArrowRight size={17}/></a></div></div></section>}
 
+
+          <section id="ecossistema" className="scroll-mt-24 border-y border-white/10 bg-[#081523]">
+            <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
+              <div className="max-w-3xl"><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Faça parte da Órbita</p><h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">Um ecossistema para usar, recomendar e construir.</h2><p className="mt-4 leading-relaxed text-slate-400">Escolha como quer se relacionar com a Órbita: como cliente, sócio comercial ou pessoa interessada em aprender e contribuir com tecnologia.</p></div>
+              <div className="mt-10 grid gap-5 lg:grid-cols-3">
+                <article className="flex flex-col rounded-2xl border border-cyan-300/20 bg-[#102236] p-6"><div className="grid h-11 w-11 place-items-center rounded-xl bg-cyan-300/10 text-cyan-200"><Store size={22}/></div><h3 className="mt-5 text-xl font-semibold">Usar a Órbita</h3><p className="mt-2 flex-1 text-sm leading-relaxed text-slate-400">Conheça os módulos, monte uma proposta para seu segmento e organize a operação do seu negócio.</p><a href="#planos" className="mt-5 inline-flex items-center gap-2 font-semibold text-cyan-200 hover:text-white">Ver planos e módulos <ArrowRight size={16}/></a></article>
+                <article className="flex flex-col rounded-2xl border border-emerald-300/20 bg-[#102236] p-6"><div className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-300/10 text-emerald-200"><Users size={22}/></div><h3 className="mt-5 text-xl font-semibold">Indicar negócios</h3><p className="mt-2 flex-1 text-sm leading-relaxed text-slate-400">Torne-se sócio da Órbita, apresente a plataforma a empresas e acompanhe suas indicações.</p><a href="/#/parceiros/cadastro" className="mt-5 inline-flex items-center gap-2 font-semibold text-emerald-200 hover:text-white">Conhecer o programa de sócios <ArrowRight size={16}/></a></article>
+                <article className="flex flex-col rounded-2xl border border-violet-300/20 bg-[#102236] p-6"><div className="grid h-11 w-11 place-items-center rounded-xl bg-violet-300/10 text-violet-200"><Github size={22}/></div><h3 className="mt-5 text-xl font-semibold">Aprender e contribuir</h3><p className="mt-2 flex-1 text-sm leading-relaxed text-slate-400">Acompanhe o desenvolvimento e conheça as entregas. O caminho de contribuição para desenvolvedores está sendo construído.</p><div className="mt-5 flex flex-wrap gap-4"><a href="/#/atualizacoes" className="inline-flex items-center gap-2 font-semibold text-violet-200 hover:text-white">Ver atualizações <ArrowRight size={16}/></a><a href="https://wa.me/5527988792730?text=Ol%C3%A1%2C%20quero%20conversar%20sobre%20aprender%20e%20contribuir%20com%20o%20desenvolvimento%20da%20%C3%93rbita." target="_blank" rel="noreferrer" className="text-sm text-slate-300 underline underline-offset-4 hover:text-white">Conversar sobre desenvolvimento</a></div></article>
+              </div>
+            </div>
+          </section>
+
           <section id="planos" className="scroll-mt-24 bg-[#0d1b2a]">
             <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
               <p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Soluções e investimento</p>
@@ -178,7 +192,7 @@ export function PublicSite() {
       <footer className="border-t border-white/10 bg-[#060e18]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-5 py-8 text-sm sm:px-8">
           <div><p className="font-bold">Órbita <span className="font-medium text-cyan-300">Comércio Cloud</span></p><p className="mt-2 text-xs text-slate-500">Tecnologia para negócios em movimento.</p><p className="mt-1 text-xs text-slate-500"><AppVersion /></p></div>
-          <div className="flex flex-wrap gap-5 text-slate-400"><a href="#recursos" className="hover:text-white">Recursos</a><a href="#planos" className="hover:text-white">Planos</a><a href="#/login" className="hover:text-white">Entrar</a><a href="#/register" className="hover:text-white">Criar conta</a></div>
+          <div className="flex flex-wrap gap-5 text-slate-400"><a href="#recursos" className="hover:text-white">Recursos</a><a href="#ecossistema" className="hover:text-white">Ecossistema</a><a href="#planos" className="hover:text-white">Planos</a><a href="#/atualizacoes" className="hover:text-white">Atualizações</a><a href="#/login" className="hover:text-white">Entrar</a><a href="#/register" className="hover:text-white">Criar conta</a></div>
           <div className="text-xs text-slate-500"><p>Desenvolvido por Yuri Takeo Miyazaki.</p><a className="mt-1 inline-block underline" href="https://wa.me/5527988792730" target="_blank" rel="noreferrer">Fale com a Órbita</a></div>
         </div>
       </footer>
