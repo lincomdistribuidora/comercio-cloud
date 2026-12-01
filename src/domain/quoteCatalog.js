@@ -1,5 +1,7 @@
 import { INDUSTRIES, MODULES, modulesForIndustries } from "./industryCatalog";
 
+export const DEFAULT_QUOTE_PRICING = Object.freeze({ pagePriceCents: 100, itemPriceCents: 1 });
+
 const item = (id, name, kind, required = false, selected = true) => ({ id, name, kind, required, selected });
 const field = (id, label, required = false, selected = true) => [
   item(id + "-label", "Rótulo: " + label, "label", required, selected),
@@ -300,7 +302,9 @@ export function createQuoteSelection(segmentId) {
   ));
 }
 
-export function calculateQuote(selection) {
+export function calculateQuote(selection, pricing = DEFAULT_QUOTE_PRICING) {
+  const pagePriceCents = Number.isSafeInteger(pricing?.pagePriceCents) && pricing.pagePriceCents >= 0 ? pricing.pagePriceCents : DEFAULT_QUOTE_PRICING.pagePriceCents;
+  const itemPriceCents = Number.isSafeInteger(pricing?.itemPriceCents) && pricing.itemPriceCents >= 0 ? pricing.itemPriceCents : DEFAULT_QUOTE_PRICING.itemPriceCents;
   const departments = [];
   let pageCount = 0;
   let itemCount = 0;
@@ -314,7 +318,7 @@ export function calculateQuote(selection) {
         const items = page.items.filter((entry) => selected.pages[page.id].items[entry.id] === true);
         pageCount += 1;
         itemCount += items.length;
-        const amountCents = 100 + items.length;
+        const amountCents = pagePriceCents + items.length * itemPriceCents;
         monthlyCents += amountCents;
         return { ...page, selectedItems: items, itemCount: items.length, amountCents };
       });
@@ -331,5 +335,5 @@ export function calculateQuote(selection) {
       });
     }
   }
-  return { departments, pageCount, itemCount, monthlyCents };
+  return { departments, pageCount, itemCount, monthlyCents, pagePriceCents, itemPriceCents };
 }
