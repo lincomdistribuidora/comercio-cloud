@@ -348,8 +348,9 @@ export default function App() {
           </div>
           <nav className="space-y-1">
             {visiblePages.map(([key, Icon]) => (
+              <React.Fragment key={key}>
+              {w.user.platformAdmin && key === "platform" && <p className="px-3 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-slate-400">Administração da Órbita</p>}
               <button
-                key={key}
                 onClick={() => {
                   setSaleContext(null);
                   navigate(key);
@@ -360,6 +361,7 @@ export default function App() {
                 <Icon size={18} />
                 {t("nav." + key)}
               </button>
+              </React.Fragment>
             ))}
             <a href="/#/patrocinador" className="flex w-full items-center rounded-xl px-3 py-3 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300">Quero patrocinar a Órbita</a>
             <a href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className="flex w-full items-center rounded-xl px-3 py-3 text-sm text-slate-500 hover:bg-mist dark:text-slate-300">Central de suporte</a>
