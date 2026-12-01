@@ -1,4 +1,4 @@
-const CACHE_NAME = "orbita-app-shell-v3";
+const CACHE_NAME = "orbita-app-shell-v4";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/orbita-icon.svg", "/orbita-icon-192.png", "/orbita-icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -86,8 +86,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first apenas para recursos estáticos da mesma origem.
-  if (/\.(?:js|css|svg|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname)) {
+  // Cacheia apenas assets gerados pelo build de produção do Vite.
+  // Módulos e dependências temporárias do servidor local nunca entram neste cache.
+  if (url.pathname.startsWith("/assets/") && /\.(?:js|css|svg|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname)) {
     event.respondWith(
       caches.match(request).then((cached) => cached || fetch(request).then((response) => {
         if (response.ok) {
