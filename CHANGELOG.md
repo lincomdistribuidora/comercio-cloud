@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.6] - 2026-12-01
+
+### Segurança
+- Atualiza `websocket-driver` para 0.8.2, corrigindo a vulnerabilidade crítica identificada por `npm audit` na dependência transitiva do Firebase Realtime Database.
+
 ## [0.18.5] - 2026-12-01
 
 ### Alterado
