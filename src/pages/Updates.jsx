@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import packageInfo from "../../package.json";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
-import { ArrowLeft, ArrowUpRight, Clock3, Github, LoaderCircle, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Clock3, Github, LoaderCircle, Users, RefreshCw } from "lucide-react";
 
 const REPOSITORY = "lincomdistribuidora/comercio-cloud";
 const RELEASES_URL = `https://github.com/${REPOSITORY}/releases`;
