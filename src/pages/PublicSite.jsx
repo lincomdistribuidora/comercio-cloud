@@ -59,10 +59,11 @@ export function PublicSite() {
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#recursos">Recursos</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#segmentos">Para seu segmento</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#planos">Planos</a>
-            {isFirebase && <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="/#/suporte">Suporte</a>}
+            {isFirebase && <a className="rounded-lg px-2 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100 sm:text-sm" href="#/parceiros/cadastro">Seja sócio</a>}
+            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#sugestoes">Sugestões</a>
             {isFirebase && <a className="hidden rounded-xl border border-cyan-300/25 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-200/10 xl:inline-flex" href="/#/patrocinador">Patrocine a Órbita</a>}
-            <a className="rounded-xl border border-white/15 px-3 py-2 text-xs font-semibold text-slate-100 transition hover:bg-white/5 sm:text-sm" href="#/login">Entrar como cliente Órbita</a>
-            {isFirebase && <a className="rounded-xl bg-cyan-300 px-3 py-2 font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200 sm:px-4 sm:py-2.5" href="/#/parceiros/cadastro">Entrar como sócio</a>}
+            <a className="rounded-xl bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200 sm:px-4 sm:py-2.5 sm:text-sm" href="#/login">Entrar como cliente Órbita</a>
+            {isFirebase && <a className="sr-only" href="/#/parceiros/cadastro">Entrar como sócio</a>}
           </div>
         </nav>
       </header>
