@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.5] - 2026-12-01
+
+### Alterado
+- Exibe a versão como “latest” com o horário da PR mais recente integrada à main, no fuso de Brasília.
+
 ## [0.18.4] - 2026-12-01
 
 ### Corrigido
