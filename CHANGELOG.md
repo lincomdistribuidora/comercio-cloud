@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.2] - 2026-12-01
+
+### Adicionado
+- Inclui a visão Todos para combinar PRs integradas à main e commits em uma linha do tempo única, com quantitativos por filtro.
+
 ## [0.18.1] - 2026-12-01
 
 ### Corrigido
