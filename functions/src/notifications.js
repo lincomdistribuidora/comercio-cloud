@@ -52,19 +52,28 @@ export const notificationCenter = onCall({ region: "southamerica-east1", maxInst
   const settingsRef = db.collection("notificationPreferences").doc(uid);
 
   if (action === "status") {
-    const settings = await settingsRef.get();
-    const devices = await db.collection("pushDevices").where("uid", "==", uid).where("enabled", "==", true).limit(50).get();
-    const token = req.data?.token;
-    const currentDevice = validToken(token)
-      ? await db.collection("pushDevices").doc(tokenId(token)).get()
-      : null;
-    return {
-      categories: cleanPreferences(settings.get("categories") || {}, defaults),
-      enabledDevices: devices.size,
-      currentDeviceEnabled: currentDevice?.exists === true &&
-        currentDevice.get("uid") === uid && currentDevice.get("enabled") === true,
-      roles: await classifyAccountRoles(db, uid, req.auth.token),
-    };
+    try {
+      const [settings, devices] = await Promise.all([
+        settingsRef.get(),
+        db.collection("pushDevices").where("uid", "==", uid).limit(100).get(),
+      ]);
+      const token = req.data?.token;
+      const currentDevice = validToken(token)
+        ? await db.collection("pushDevices").doc(tokenId(token)).get()
+        : null;
+      return {
+        categories: cleanPreferences(settings.get("categories") || {}, defaults),
+        enabledDevices: devices.docs.filter((device) => device.get("enabled") === true).length,
+        currentDeviceEnabled: currentDevice?.exists === true &&
+          currentDevice.get("uid") === uid && currentDevice.get("enabled") === true,
+      };
+    } catch (error) {
+      console.error("notificationCenter status failed", {
+        code: error?.code || "unknown",
+        message: error?.message || String(error),
+      });
+      throw error;
+    }
   }
 
   if (action === "preferences") {
