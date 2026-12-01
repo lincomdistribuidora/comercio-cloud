@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.4] - 2026-12-01
+
+### Corrigido
+- Corrige metadados inconsistentes de dependências Firebase e do React Refresh no lockfile, removendo avisos ERESOLVE durante o npm ci sem alterar as dependências diretas.
+
 ## [0.18.3] - 2026-12-01
 
 ### Corrigido
