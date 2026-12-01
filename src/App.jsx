@@ -113,7 +113,7 @@ export default function App() {
         "",
         `${window.location.pathname}${query ? `?${query}` : ""}#/app`,
       );
-      setPage(openBusinesses ? "businesses" : "overview");
+      setPage(openBusinesses ? "businesses" : w.user.platformAdmin ? "platform" : "overview");
     } else {
       setPage("overview");
     }
@@ -196,7 +196,13 @@ export default function App() {
   const enabledModules = new Set(normalizeModulesForIndustries(w.data?.settings?.enabledModules, sectors));
   const hasModule = (id) => enabledModules.has(id);
   const isRealEstate = sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector));
-  const pages = [
+  const pages = w.user.platformAdmin ? [
+    ["businesses", Building2], ["platform", ShieldCheck],
+    ["platformEstablishments", Building2], ["platformSuggestions", Activity],
+    ["platformPlans", BookOpen], ["platformBilling", Wallet],
+    ["platformUsage", Activity], ["platformPayments", Wallet],
+    ["platformNotifications", ShieldCheck],
+  ] : [
     ...(member.role === "owner" || w.user.platformAdmin ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
     ...(hasModule("quality") && member.role === "owner" ? [["quality", ShieldCheck]] : []),
@@ -268,6 +274,13 @@ export default function App() {
     files: Files,
     businesses: Businesses,
     platform: Platform,
+    platformEstablishments: Platform,
+    platformSuggestions: Platform,
+    platformPlans: Platform,
+    platformBilling: Platform,
+    platformUsage: Platform,
+    platformPayments: Platform,
+    platformNotifications: Platform,
     quality: QualityManagement,
   };
   const visiblePages = pages;
@@ -312,7 +325,7 @@ export default function App() {
           </div>
           <div className="my-5 rounded-xl bg-mist p-3" data-help-workspace>
             <p className="mb-2 text-xs text-slate-400 dark:text-slate-400">
-              {t("workspace")}
+              {w.user.platformAdmin ? "Administrador da plataforma" : t("workspace")}
             </p>
             <select
               aria-label={t("workspace")}
@@ -529,6 +542,7 @@ export default function App() {
                 <Suspense fallback={<Card>{t("loading")}</Card>}>
                   {Page ? (
                     <Page
+                      section={effectivePage === "platform" ? "overview" : effectivePage.replace("platform", "").toLowerCase()}
                       key={
                         w.tenantId +
                         ":" +
