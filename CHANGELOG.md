@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.18.0] - 2026-12-01
+
+### Adicionado
+- Separadas as entregas de PRs integradas à `main` do histórico técnico de commits, com filtros por visão e indicadores quantitativos.
+- Adicionado crédito público opcional e explícito para contribuidores no modelo de pull request; contribuições sem autorização usam identificação genérica.
+- Incluída na home a entrada do ecossistema Órbita para clientes, sócios comerciais e pessoas interessadas em aprender e contribuir com desenvolvimento.
+- A função de histórico passou a consultar PRs integradas e commits por páginas, com cache separado por página.
+
+# Changelog
+
 ## 0.17.1
 
 - Corrige a página de atualizações para consultar o histórico do repositório privado por uma Cloud Function autenticada, sem expor o token do GitHub no navegador.
