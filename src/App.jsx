@@ -284,7 +284,7 @@ export default function App() {
     quality: QualityManagement,
   };
   const visiblePages = pages;
-  const effectivePage = visiblePages.some(([key]) => key === page) ? page : "overview";
+  const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : "overview";
   const Page = components[effectivePage];
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
@@ -333,7 +333,7 @@ export default function App() {
               value={w.tenantId}
               onChange={(e) => {
                 w.setTenantId(e.target.value);
-                setPage("overview");
+                setPage(w.user.platformAdmin ? "platform" : "overview");
               }}
             >
               {w.tenants.map((x) => (
