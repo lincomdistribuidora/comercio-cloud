@@ -140,7 +140,7 @@ export function Updates() {
   const allCount = pullRequests.length + commits.length;
   return <div className="min-h-screen bg-[#081321] text-slate-100">
     <header className="sticky top-0 z-30 border-b border-white/10 bg-[#081321]/95 shadow-lg shadow-black/10 backdrop-blur-xl">
-      <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <a href="/#/home" className="flex items-center gap-3 text-lg font-bold"><span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-cyan-300 to-blue-600 text-slate-950">◉</span><span>Órbita <span className="text-cyan-300">Comércio Cloud</span></span></a>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <a href="/#/home" className="rounded-lg border border-white/15 px-3 py-2 hover:bg-white/5">Página inicial</a>
@@ -148,7 +148,7 @@ export function Updates() {
         </div>
       </nav>
     </header>
-    <main className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:px-6 sm:py-12">
+    <main className="mx-auto w-full max-w-[1600px] space-y-7 px-4 py-8 sm:px-6 sm:py-12">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <a href="/#/home" className="inline-flex items-center gap-2 text-sm text-cyan-200 hover:text-white"><ArrowLeft size={16}/> Voltar à Órbita</a>
