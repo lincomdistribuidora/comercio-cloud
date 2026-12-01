@@ -224,7 +224,7 @@ export function Updates() {
         {loading && commits.length > 0 && <p role="status" className="mt-3 text-center text-xs text-slate-400">Buscando mais commits…</p>}
       </section>
 
-      <aside className="rounded-xl border border-white/10 bg-white/[.03] p-4 text-xs leading-5 text-slate-400">O histórico acompanha os commits disponíveis na branch principal. Entradas com termos como “planejado” ou “em andamento” são marcadas a partir do texto registrado; outras pendências só podem ser identificadas se estiverem descritas nos commits. Consulte as Releases do GitHub para notas formais de versões publicadas.</aside>
+      <aside className="rounded-xl border border-white/10 bg-white/[.03] p-4 text-xs leading-5 text-slate-400">O histórico acompanha os commits disponíveis na branch principal. Entradas com termos como “planejado” ou “em andamento” são marcadas a partir do texto registrado; outras pendências só podem ser identificadas se estiverem descritas nos commits. O repositório é privado: o histórico aparece nesta página, mas os links externos para commits e Releases do GitHub exigem uma conta com acesso autorizado.</aside>
     </main>
   </div>;
 }
