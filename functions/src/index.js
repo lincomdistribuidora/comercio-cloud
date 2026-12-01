@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { defineSecret } from "firebase-functions/params";
 import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayout.js";
 export { commercialPlans } from "./planCatalog.js";
+export { updatesHistory } from "./updatesHistory.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { findActiveSponsorPromotion } from "./domain/sponsorPromotion.js";
 import { subscriptionBillingStatus } from "./domain/subscriptionBillingStatus.js";
