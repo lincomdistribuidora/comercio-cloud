@@ -59,6 +59,7 @@ export function PublicSite() {
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#recursos">Recursos</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#segmentos">Para seu segmento</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#planos">Planos</a>
+            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#/atualizacoes">Atualizações</a>
             {isFirebase && <a className="rounded-lg px-2 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100 sm:text-sm" href="#/parceiros/cadastro">Seja sócio</a>}
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#sugestoes">Sugestões</a>
             {isFirebase && <a className="hidden rounded-xl border border-cyan-300/25 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-200/10 xl:inline-flex" href="/#/patrocinador">Patrocine a Órbita</a>}
@@ -178,7 +179,7 @@ export function PublicSite() {
       <footer className="border-t border-white/10 bg-[#060e18]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-5 py-8 text-sm sm:px-8">
           <div><p className="font-bold">Órbita <span className="font-medium text-cyan-300">Comércio Cloud</span></p><p className="mt-2 text-xs text-slate-500">Tecnologia para negócios em movimento.</p><p className="mt-1 text-xs text-slate-500"><AppVersion /></p></div>
-          <div className="flex flex-wrap gap-5 text-slate-400"><a href="#recursos" className="hover:text-white">Recursos</a><a href="#planos" className="hover:text-white">Planos</a><a href="#/login" className="hover:text-white">Entrar</a><a href="#/register" className="hover:text-white">Criar conta</a></div>
+          <div className="flex flex-wrap gap-5 text-slate-400"><a href="#recursos" className="hover:text-white">Recursos</a><a href="#planos" className="hover:text-white">Planos</a><a href="#/atualizacoes" className="hover:text-white">Atualizações</a><a href="#/login" className="hover:text-white">Entrar</a><a href="#/register" className="hover:text-white">Criar conta</a></div>
           <div className="text-xs text-slate-500"><p>Desenvolvido por Yuri Takeo Miyazaki.</p><a className="mt-1 inline-block underline" href="https://wa.me/5527988792730" target="_blank" rel="noreferrer">Fale com a Órbita</a></div>
         </div>
       </footer>
