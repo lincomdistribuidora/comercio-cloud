@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.15.14
+## 0.16.0
 
 - Unifica a página administrativa de planos com o simulador público por segmento, departamento, módulo, página e componente.
 - Permite à administração configurar os valores mensais por página e por componente; a página pública e os orçamentos passam a usar os mesmos valores salvos.
