@@ -72,7 +72,7 @@ function statusFor(commit) {
 }
 
 export function Updates() {
-  const [view, setView] = useState("pullRequests");
+  const [view, setView] = useState("all");
   const [commits, setCommits] = useState([]);
   const [pullRequests, setPullRequests] = useState([]);
   const [nextPage, setNextPage] = useState({ commits: 1, pullRequests: 1 });
@@ -111,14 +111,17 @@ export function Updates() {
     void loadPage(1, "commits");
   }, []);
 
-  const records = view === "pullRequests" ? pullRequests : commits;
-  const busy = loading[view];
-  const error = errors[view];
+  const records = view === "all"
+    ? [...pullRequests.map(record => ({ record, kind: "pullRequests" })), ...commits.map(record => ({ record, kind: "commits" }))]
+    : (view === "pullRequests" ? pullRequests : commits).map(record => ({ record, kind: view }));
+  const busy = view === "all" ? loading.pullRequests || loading.commits : loading[view];
+  const error = view === "all" ? errors.pullRequests || errors.commits : errors[view];
   const months = useMemo(() => {
     const groups = new Map();
-    const ordered = [...records].sort((a, b) => new Date(recordDate(b, view)) - new Date(recordDate(a, view)));
-    for (const record of ordered) {
-      const date = recordDate(record, view);
+    const ordered = [...records].sort((a, b) =>
+      new Date(recordDate(b.record, b.kind)) - new Date(recordDate(a.record, a.kind)));
+    for (const entry of ordered) {
+      const date = recordDate(entry.record, entry.kind);
       if (!date) continue;
       const parts = partsInBrazil(date);
       const key = parts.year + "-" + parts.month;
@@ -126,12 +129,15 @@ export function Updates() {
       const month = groups.get(key);
       const dayKey = parts.year + "-" + parts.month + "-" + parts.day;
       if (!month.days.has(dayKey)) month.days.set(dayKey, { key: dayKey, label: dateLabel(date, { weekday: "long", day: "numeric" }), records: [] });
-      month.days.get(dayKey).records.push(record);
+      month.days.get(dayKey).records.push(entry);
     }
     return [...groups.values()].map(month => ({ ...month, days: [...month.days.values()] }));
-  }, [records, view]);
-  const latestRecord = [...records].sort((a, b) => new Date(recordDate(b, view)) - new Date(recordDate(a, view)))[0];
+  }, [records]);
+  const latestEntry = [...records].sort((a, b) =>
+    new Date(recordDate(b.record, b.kind)) - new Date(recordDate(a.record, a.kind)))[0];
+  const latestRecord = latestEntry?.record;
   const creditedContributors = new Set(pullRequests.map(pr => pr.contributorDisplay).filter(name => name && name !== "Contribuidor Órbita")).size;
+  const allCount = pullRequests.length + commits.length;
   return <div className="min-h-screen bg-[#081321] text-slate-100">
     <header className="sticky top-0 z-30 border-b border-white/10 bg-[#081321]/95 shadow-lg shadow-black/10 backdrop-blur-xl">
       <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -171,39 +177,46 @@ export function Updates() {
       <section>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div><h2 className="text-xl font-bold">Histórico do Órbita</h2><p className="mt-1 text-sm text-slate-400">As entregas para clientes e o histórico técnico ficam em visões separadas.</p></div>
-          <button type="button" onClick={() => void loadPage(1, view)} disabled={busy} className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm hover:bg-white/5 disabled:opacity-50"><RefreshCw size={15}/> Atualizar</button>
+          <button type="button" onClick={() => view === "all" ? (void loadPage(1, "pullRequests"), void loadPage(1, "commits")) : void loadPage(1, view)} disabled={busy} className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm hover:bg-white/5 disabled:opacity-50"><RefreshCw size={15}/> Atualizar</button>
         </div>
-        <div role="tablist" aria-label="Tipo de atualização" className="mb-5 flex flex-wrap gap-2">
-          <button type="button" role="tab" aria-selected={view === "pullRequests"} onClick={() => setView("pullRequests")} className={view === "pullRequests" ? "rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950" : "rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 hover:bg-white/5"}>Entregas publicadas · PRs na main</button>
-          <button type="button" role="tab" aria-selected={view === "commits"} onClick={() => setView("commits")} className={view === "commits" ? "rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950" : "rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-slate-200 hover:bg-white/5"}>Histórico técnico · commits</button>
+        <div role="tablist" aria-label="Filtrar atualizações" className="mb-5 grid gap-3 md:grid-cols-3">
+          <button type="button" role="tab" aria-selected={view === "all"} onClick={() => setView("all")} className={view === "all" ? "rounded-2xl border border-cyan-200/60 bg-cyan-300/15 p-4 text-left ring-1 ring-cyan-300/30" : "rounded-2xl border border-white/15 bg-white/[.03] p-4 text-left hover:border-cyan-200/40 hover:bg-white/[.05]"}>
+            <span className="block text-sm font-semibold">Todos</span><span className="mt-1 block text-xs text-slate-400">PRs e commits carregados</span><span className="mt-3 block text-2xl font-bold">{allCount}</span>
+          </button>
+          <button type="button" role="tab" aria-selected={view === "pullRequests"} onClick={() => setView("pullRequests")} className={view === "pullRequests" ? "rounded-2xl border border-cyan-200/60 bg-cyan-300/15 p-4 text-left ring-1 ring-cyan-300/30" : "rounded-2xl border border-white/15 bg-white/[.03] p-4 text-left hover:border-cyan-200/40 hover:bg-white/[.05]"}>
+            <span className="block text-sm font-semibold">Entregas publicadas · PRs na main</span><span className="mt-1 block text-xs text-slate-400">Integradas à versão principal</span><span className="mt-3 block text-2xl font-bold">{pullRequests.length}</span>
+          </button>
+          <button type="button" role="tab" aria-selected={view === "commits"} onClick={() => setView("commits")} className={view === "commits" ? "rounded-2xl border border-cyan-200/60 bg-cyan-300/15 p-4 text-left ring-1 ring-cyan-300/30" : "rounded-2xl border border-white/15 bg-white/[.03] p-4 text-left hover:border-cyan-200/40 hover:bg-white/[.05]"}>
+            <span className="block text-sm font-semibold">Histórico técnico · commits</span><span className="mt-1 block text-xs text-slate-400">Alterações registradas no código</span><span className="mt-3 block text-2xl font-bold">{commits.length}</span>
+          </button>
         </div>
-        {error && <div role="alert" className="mb-4 rounded-xl border border-red-300/20 bg-red-950/30 p-4 text-sm text-red-200"><p>{error}</p><button type="button" className="mt-2 underline" onClick={() => void loadPage(1, view)}>Tentar novamente</button></div>}
+        {error && <div role="alert" className="mb-4 rounded-xl border border-red-300/20 bg-red-950/30 p-4 text-sm text-red-200"><p>{error}</p><button type="button" className="mt-2 underline" onClick={() => view === "all" ? (void loadPage(1, "pullRequests"), void loadPage(1, "commits")) : void loadPage(1, view)}>Tentar novamente</button></div>}
         {busy && !records.length && <p role="status" className="flex items-center gap-2 rounded-xl border border-white/10 p-5 text-sm text-slate-300"><LoaderCircle className="animate-spin" size={17}/> Consultando {view === "pullRequests" ? "entregas integradas" : "histórico técnico"}…</p>}
         {!busy && !error && !records.length && <p className="rounded-xl border border-dashed border-white/15 p-6 text-sm text-slate-400">{view === "pullRequests" ? "Ainda não há PRs integradas à main." : "Nenhum commit encontrado na branch principal."}</p>}
         <div className="space-y-3">
           {months.map((month, monthIndex) => <details key={month.key} open={monthIndex === 0} className="overflow-hidden rounded-2xl border border-white/10 bg-[#101e2e]">
-            <summary className="cursor-pointer list-none px-5 py-4 font-semibold capitalize marker:hidden"><span className="mr-3 text-cyan-300">▸</span>{month.label}<span className="ml-3 text-xs font-normal text-slate-400">{month.days.reduce((sum, day) => sum + day.records.length, 0)} {view === "pullRequests" ? "entrega(s)" : "commit(s)"}</span></summary>
+            <summary className="cursor-pointer list-none px-5 py-4 font-semibold capitalize marker:hidden"><span className="mr-3 text-cyan-300">▸</span>{month.label}<span className="ml-3 text-xs font-normal text-slate-400">{month.days.reduce((sum, day) => sum + day.records.length, 0)} {view === "all" ? "registro(s)" : view === "pullRequests" ? "entrega(s)" : "commit(s)"}</span></summary>
             <div className="space-y-2 border-t border-white/10 p-3 sm:p-4">
               {month.days.map(day => <details key={day.key} className="rounded-xl border border-white/10 bg-[#0b1725]">
                 <summary className="cursor-pointer px-4 py-3 text-sm font-semibold capitalize">{day.label}<span className="ml-3 text-xs font-normal text-slate-400">{day.records.length} {view === "pullRequests" ? "entrega(s)" : "commit(s)"}</span></summary>
                 <ol className="space-y-3 border-t border-white/10 p-3 sm:p-4">
-                  {day.records.map(record => {
-                    const title = recordTitle(record, view);
-                    const description = recordDescription(record, view);
-                    const categories = categoriesFor(record, view);
-                    const date = recordDate(record, view);
-                    const status = view === "pullRequests" ? "Integrada à main" : statusFor(record);
-                    return <li key={recordId(record, view)} className="rounded-xl border border-white/10 bg-[#122235] p-4">
+                  {day.records.map(({ record, kind }) => {
+                    const title = recordTitle(record, kind);
+                    const description = recordDescription(record, kind);
+                    const categories = categoriesFor(record, kind);
+                    const date = recordDate(record, kind);
+                    const status = kind === "pullRequests" ? "Integrada à main" : statusFor(record);
+                    return <li key={recordId(record, kind)} className="rounded-xl border border-white/10 bg-[#122235] p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold leading-6">{title}</h3><span className={view === "pullRequests" ? "rounded-full bg-emerald-300/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-200" : "rounded-full bg-blue-300/10 px-2 py-0.5 text-[11px] font-semibold text-blue-200"}>{status}</span></div>
+                          <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold leading-6">{title}</h3><span className={kind === "pullRequests" ? "rounded-full bg-emerald-300/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-200" : "rounded-full bg-blue-300/10 px-2 py-0.5 text-[11px] font-semibold text-blue-200"}>{status}</span></div>
                           {categories.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{categories.map(category => <span key={category} className="rounded-full border border-cyan-300/20 bg-cyan-300/5 px-2 py-0.5 text-[11px] font-medium text-cyan-100">{category}</span>)}</div>}
                           {description && <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-300">{description}</p>}
-                          {view === "pullRequests" && <p className="mt-3 text-xs text-slate-400">Contribuição: <span className="font-semibold text-slate-200">{record.contributorDisplay}</span></p>}
+                          {kind === "pullRequests" && <p className="mt-3 text-xs text-slate-400">Contribuição: <span className="font-semibold text-slate-200">{record.contributorDisplay}</span></p>}
                         </div>
                         <div className="shrink-0 text-right">
                           <p className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-slate-300"><Clock3 size={13}/>{dateLabel(date, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</p>
-                          <a className="mt-2 block text-xs text-cyan-200 hover:underline" href={record.html_url} target="_blank" rel="noreferrer">{view === "pullRequests" ? "Abrir PR" : "Ver commit"} <ArrowUpRight className="inline" size={12}/></a>
+                          <a className="mt-2 block text-xs text-cyan-200 hover:underline" href={record.html_url} target="_blank" rel="noreferrer">{kind === "pullRequests" ? "Abrir PR" : "Ver commit"} <ArrowUpRight className="inline" size={12}/></a>
                         </div>
                       </div>
                     </li>;
@@ -213,7 +226,7 @@ export function Updates() {
             </div>
           </details>)}
         </div>
-        {hasMore[view] && <div className="mt-5 text-center"><button type="button" onClick={() => void loadPage(nextPage[view], view)} disabled={busy} className="rounded-xl border border-cyan-300/30 px-5 py-3 text-sm font-semibold text-cyan-100 hover:bg-cyan-300/10 disabled:opacity-50">{busy ? "Carregando…" : view === "pullRequests" ? "Carregar entregas anteriores" : "Carregar commits anteriores"}</button></div>}
+        {(view === "all" ? hasMore.pullRequests || hasMore.commits : hasMore[view]) && <div className="mt-5 text-center"><button type="button" onClick={() => view === "all" ? (hasMore.pullRequests && void loadPage(nextPage.pullRequests, "pullRequests"), hasMore.commits && void loadPage(nextPage.commits, "commits")) : void loadPage(nextPage[view], view)} disabled={busy} className="rounded-xl border border-cyan-300/30 px-5 py-3 text-sm font-semibold text-cyan-100 hover:bg-cyan-300/10 disabled:opacity-50">{busy ? "Carregando…" : view === "all" ? "Carregar registros anteriores" : view === "pullRequests" ? "Carregar entregas anteriores" : "Carregar commits anteriores"}</button></div>}
         {busy && records.length > 0 && <p role="status" className="mt-3 text-center text-xs text-slate-400">Buscando mais registros…</p>}
       </section>
       <aside className="rounded-xl border border-white/10 bg-white/[.03] p-4 text-xs leading-5 text-slate-400">As entregas são PRs integradas à main. Nome ou apelido de outros contribuidores só aparece quando a pessoa autoriza no modelo da PR; sem autorização, usamos “Contribuidor Órbita”. Os commits continuam acessíveis em uma visão técnica separada. Links externos para o repositório privado exigem acesso ao GitHub.</aside>
