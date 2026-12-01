@@ -127,7 +127,7 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
             <a className="rounded-xl border border-cyan-300/25 px-3 py-2 text-cyan-100 hover:bg-cyan-200/10" href="/#/planos">Planos</a>
             <a className="rounded-xl border border-emerald-300/25 px-3 py-2 text-emerald-100 hover:bg-emerald-200/10" href="/#/parceiros">Benefícios para sócios</a>
             <a className="rounded-xl bg-cyan-300 px-4 py-2.5 text-center font-bold text-slate-950 hover:bg-cyan-200" href="/#/login">Entrar como cliente Órbita</a>
-            <a className="rounded-xl bg-emerald-400 px-4 py-2.5 text-center font-bold text-slate-950 hover:bg-emerald-300" href="/#/parceiros/cadastro">Entrar como sócio</a>
+            <a className="rounded-lg px-2 py-2 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100" href="/#/parceiros/cadastro">Seja sócio</a>
           </div>
         </nav>
       </header>
@@ -135,15 +135,20 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
         <section className={`flex flex-col justify-center border-b border-white/10 p-6 sm:p-10 lg:border-b-0 lg:p-14 xl:p-20 ${partner ? "bg-[#102522]" : "bg-[#0c1d33]"}`}>
           <div className="mx-auto w-full max-w-3xl">
             <span className={`text-sm font-bold uppercase tracking-[.18em] ${accentText}`}>{partner ? "Programa de sócios Órbita" : "Órbita Comércio Cloud para seu negócio"}</span>
-            <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl xl:text-6xl">{partner ? "Faça parte do crescimento dos negócios que você indica." : "Organize seu negócio com uma plataforma feita para acompanhar sua rotina."}</h1>
-            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">{partner ? "Indique empresas, acompanhe seus resultados e gerencie suas recomendações em uma área exclusiva para sócios." : "Tenha produtos, estoque, vendas, financeiro e equipe conectados em um só lugar, com acesso online e informações para decidir melhor."}</p>
+            <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl xl:text-6xl">{partner ? "Transforme boas conexões em novas oportunidades." : "Organize seu negócio com uma plataforma feita para acompanhar sua rotina."}</h1>
+            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">{partner ? "Apresente soluções para outros negócios, participe do programa de sócios e acompanhe suas indicações em uma área exclusiva." : "Tenha produtos, estoque, vendas, financeiro e equipe conectados em um só lugar, com acesso online e informações para decidir melhor."}</p>
             <div className="mt-8 grid max-w-2xl gap-3 sm:grid-cols-2">
-              {(partner ? ["Acompanhe suas indicações e resultados", "Consulte comissões e desempenho", "Conheça as regras e benefícios do programa", "Conte com um canal para falar com a Órbita"] : ["Organize produtos e movimentações de estoque", "Acompanhe vendas, entradas e saídas", "Gerencie equipe e acessos", "Escolha módulos e consulte uma estimativa de planos"]).map(item => <div key={item} className={`rounded-2xl border bg-slate-950/20 p-4 text-sm text-slate-200 ${partner ? "border-emerald-300/20" : "border-cyan-300/20"}`}><span className={`mr-2 font-bold ${accentText}`}>✓</span>{item}</div>)}
+              {(partner ? ["Apresente o catálogo de módulos por segmento", "Monte propostas para cada negócio", "Acompanhe clientes indicados e resultados", "Consulte comissões e regras do programa"] : ["Organize produtos e movimentações de estoque", "Acompanhe vendas, entradas e saídas", "Gerencie equipe e acessos", "Escolha módulos e consulte uma estimativa de planos"]).map(item => <div key={item} className={`rounded-2xl border bg-slate-950/20 p-4 text-sm text-slate-200 ${partner ? "border-emerald-300/20" : "border-cyan-300/20"}`}><span className={`mr-2 font-bold ${accentText}`}>✓</span>{item}</div>)}
             </div>
+            {partner && <div className="mt-6 rounded-2xl border border-emerald-300/20 bg-[#0b1e1b]/60 p-5">
+              <p className="text-xs font-bold uppercase tracking-[.16em] text-emerald-300">Sua jornada como sócio</p>
+              <p className="mt-2 text-sm leading-6 text-slate-200">Conheça as soluções, compartilhe seu link e acompanhe o desenvolvimento das suas indicações.</p>
+              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-emerald-100"><span>01 · Catálogo</span><span>02 · Propostas</span><span>03 · Resultados</span></div>
+            </div>}
             <div className="mt-8 flex flex-wrap gap-3">
               {partner ? <>
-                <a href="/#/parceiros" className="rounded-xl bg-emerald-400 px-5 py-3 font-bold text-slate-950 hover:bg-emerald-300">Ver benefícios para sócios</a>
-                <a href="/#/home" className="rounded-xl border border-white/20 px-5 py-3 font-semibold text-white hover:bg-white/5">Voltar à página inicial</a>
+                <a href="/#/parceiros" className="rounded-xl bg-emerald-400 px-5 py-3 font-bold text-slate-950 hover:bg-emerald-300">Conhecer o programa</a>
+                <a href="/#/home" className="rounded-xl border border-white/20 px-5 py-3 font-semibold text-white hover:bg-white/5">Ir para a página inicial</a>
               </> : <>
                 <a href="/#/planos" className="rounded-xl bg-cyan-300 px-5 py-3 font-bold text-slate-950 hover:bg-cyan-200">Conhecer planos e simular orçamento</a>
                 <a href="/#/home" className="rounded-xl border border-white/20 px-5 py-3 font-semibold text-white hover:bg-white/5">Voltar à página inicial</a>
