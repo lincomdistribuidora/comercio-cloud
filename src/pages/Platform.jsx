@@ -29,7 +29,7 @@ const statusStyles = {
 };
 
 /** Painel global do operador: visão administrativa não confunde propriedade da loja com administração da plataforma. */
-export function Platform({ user, run, busy }) {
+export function Platform({ user, run, busy, section = "overview" }) {
   const { t } = useTranslation();
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
@@ -86,6 +86,7 @@ export function Platform({ user, run, busy }) {
 
   return (
     <div className="space-y-6">
+{section === "overview" && <>
       <Card title="Administração da plataforma">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div><p className="text-sm text-slate-500 dark:text-slate-300">Acompanhe os estabelecimentos cadastrados, os responsáveis e a situação de cobrança.</p><p className="mt-2 text-sm"><b>{t("email")}:</b> {user.email}</p></div>
@@ -102,6 +103,9 @@ export function Platform({ user, run, busy }) {
         ))}
       </div>
 
+
+</>}
+{section === "establishments" && <>
       <Card title="Estabelecimentos cadastrados">
         <div className="mb-5 flex flex-wrap gap-3">
           <input aria-label="Buscar estabelecimento ou responsável" className="min-w-[220px] flex-1 rounded-xl border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700" placeholder="Buscar por empresa, e-mail ou ID…" value={query} onChange={e => setQuery(e.target.value)} />
@@ -127,6 +131,9 @@ export function Platform({ user, run, busy }) {
         <p className="mt-4 text-xs leading-relaxed text-slate-500">Regra de referência: até 30 dias de atraso = ativo; de 31 a 60 = pendente; acima de 60 = cancelado. A situação só pode ser calculada quando houver uma data de vencimento registrada. A baixa automática e a confirmação de pagamentos dependem da integração com o meio de cobrança.</p>
       </Card>
 
+
+</>}
+{section === "suggestions" && <>
       <Card title="Sugestões de segmentos e funcionalidades">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-slate-500 dark:text-slate-300">Respostas enviadas pelo formulário público da página inicial. Somente operadores da plataforma podem consultar estes dados.</p>
@@ -150,11 +157,12 @@ export function Platform({ user, run, busy }) {
         </div>
       </Card>
 
-      <PlatformBillingAdministration />
-      <UsageAssessmentAdministration />
-      <PaymentAdministration />
 
-      <Card title={t("subscriptions.title")}>
+</>}
+      {section === "billing" && <PlatformBillingAdministration />}
+      {section === "usage" && <UsageAssessmentAdministration />}
+      {section === "payments" && <PaymentAdministration />}
+      {section === "plans" && <Card title={t("subscriptions.title")}>
         <p className="mb-5 text-sm">{t("subscriptions.localNotice")}</p>
         <PlanCatalog />
         {!isFirebase && <form className="mt-6 grid gap-4 sm:grid-cols-3" onSubmit={async e => {
@@ -167,8 +175,8 @@ export function Platform({ user, run, busy }) {
           <Button disabled={busy}>{t("subscriptions.applyTest")}</Button>
         </form>}
         <p className="mt-4 text-sm">{t("subscriptions.scope")}</p><p className="mt-3 text-sm">{t("subscriptions.aiNotice")}</p>
-      </Card>
-      <NotificationAdministration />
+      </Card>}
+      {section === "notifications" && <NotificationAdministration />}
     </div>
   );
 }
