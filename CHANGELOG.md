@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.12
+
+- Ajusta os filtros da central de suporte para acompanhar o tema escuro.
+- Organiza a navegação do administrador da plataforma em páginas separadas para estabelecimentos, sugestões, planos, cobrança, consumo, pagamentos e notificações, mantendo Empresas e filiais acessível.
+- Identifica a área administrativa no seletor lateral e abre sua visão geral após o login do operador.
+
 ## 0.15.11
 
 - Simplifica a consulta de status de notificações durante o login, removendo leituras de papéis e filtros compostos que não são necessários para carregar as preferências.
