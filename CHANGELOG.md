@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.9
+
+- Corrige a configuração de CORS do Firebase Storage para permitir os endereços locais do Vite usados no desenvolvimento e na prévia.
+- Fixa a Cloud Function `paymentAdministration` na região `southamerica-east1`, alinhada às funções em São Paulo.
+- Atualiza a versão exibida no site público e na área autenticada.
+
+
 ## 0.10.4
 
 - Corrige os links da vitrine pública para manter a rota da corretora no hash da aplicação ao navegar entre Imóveis, Notícias, Contato e demais seções.
