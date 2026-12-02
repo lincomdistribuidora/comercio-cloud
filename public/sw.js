@@ -61,8 +61,11 @@ function expectedAssetMime(pathname) {
   if (/\.js$/i.test(pathname)) return "text/javascript";
   if (/\.css$/i.test(pathname)) return "text/css";
   if (/\.svg$/i.test(pathname)) return "image/svg+xml";
-  if (/\.(?:png|jpg|jpeg|webp)$/i.test(pathname)) return "image/*";
-  if (/\.woff2?$/i.test(pathname)) return "font/woff";
+  if (/\.png$/i.test(pathname)) return "image/png";
+  if (/\.(?:jpg|jpeg)$/i.test(pathname)) return "image/jpeg";
+  if (/\.webp$/i.test(pathname)) return "image/webp";
+  if (/\.woff2$/i.test(pathname)) return "font/woff2";
+  if (/\.woff$/i.test(pathname)) return "font/woff";
   return "application/octet-stream";
 }
 
