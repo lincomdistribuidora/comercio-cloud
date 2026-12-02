@@ -108,7 +108,7 @@ Functions em São Paulo usam `southamerica-east1`. O limite padrão agora é `mi
 O `firebase.json` já configura Auth, Firestore, Functions e Storage Emulator. Use um ID `demo-` para impedir que o Firebase CLI opere em um projeto real. Na raiz do repositório, em dois terminais PowerShell:
 
 ```powershell
-Copy-Item .env.emulator.example .env.local
+Copy-Item .env.emulator.example .env.emulator.local
 npm ci
 npm --prefix functions ci
 firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage
@@ -117,10 +117,10 @@ firebase emulators:start --project demo-orbita-local --only auth,firestore,funct
 No segundo terminal:
 
 ```powershell
-npm run dev
+npm run dev -- --mode emulator
 ```
 
-O `.env.local` do exemplo configura `VITE_USE_EMULATORS=true`; confirme essa variável antes de usar a aplicação. Não use `VITE_USE_EMULATORS=false` com credenciais de produção durante testes. Para validar Google OAuth, push, Mercado Pago ou comportamento integrado real, crie um projeto Firebase de homologação separado, configure nele seus próprios parâmetros e segredos e selecione explicitamente esse projeto antes de publicar. Uma branch chamada `homologacao` não separa recursos se continuar usando o ID `comercio-cloud`.
+O `.env.emulator.local` configura `VITE_USE_EMULATORS=true` e tem precedência sobre `.env.local`, preservando sua configuração existente. Confirme essa variável antes de usar a aplicação. Não use `VITE_USE_EMULATORS=false` com credenciais de produção durante testes. Para validar Google OAuth, push, Mercado Pago ou comportamento integrado real, crie um projeto Firebase de homologação separado, configure nele seus próprios parâmetros e segredos e selecione explicitamente esse projeto antes de publicar. Uma branch chamada `homologacao` não separa recursos se continuar usando o ID `comercio-cloud`.
 
 Para publicar Functions, selecione primeiro o projeto de homologação correto e confira o ID exibido pelo Firebase CLI antes do deploy. Não use o comando abaixo sem substituir o ID por um projeto separado de homologação:
 
