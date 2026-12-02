@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.20.28] - 2026-12-02
+
+### Corrigido
+- Carrega o bootstrap pelo pipeline de módulos do Vite para garantir que o build de produção sirva JavaScript compilado, evitando resposta JSX com MIME incompatível.
+- Mantém a limpeza de service workers locais antigos antes de iniciar o aplicativo.
+
 ## [0.20.27] - 2026-12-02
 
 ### Corrigido
