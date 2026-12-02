@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.7] - 2026-12-02
+
+### Corrigido
+- Declara o shim da `DOMException` nativa como dependência direta e o referencia no `fetch-blob`, evitando que `npm ls` classifique o override local como inválido.
+
 ## [0.20.6] - 2026-12-02
 
 ### Corrigido
