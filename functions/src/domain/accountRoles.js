@@ -6,9 +6,10 @@ export async function classifyAccountRoles(db, uid, token) {
     db.collection("partners").doc(uid).get(),
     db.collection(`users/${uid}/tenants`).limit(500).get(),
   ]);
-  const memberships = await Promise.all(
-    tenantRefs.docs.map((ref) => db.doc(`tenants/${ref.id}/members/${uid}`).get()),
+  const memberRefs = tenantRefs.docs.map((ref) =>
+    db.doc(`tenants/${ref.id}/members/${uid}`),
   );
+  const memberships = memberRefs.length ? await db.getAll(...memberRefs) : [];
   const roles = [];
   if (isPlatformOperator(token)) roles.push("admin");
   if (partner.exists) roles.push("socio");
