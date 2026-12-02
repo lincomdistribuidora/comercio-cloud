@@ -17,6 +17,7 @@ import { firebase } from "./firebase";
 
 const MEMBERSHIPS_CACHE_TTL_MS = 15_000;
 const WORKSPACE_REVALIDATE_MS = 5 * 60_000;
+const WORKSPACE_RETRY_MS = 30_000;
 const OWNED_REVALIDATE_MS = 5 * 60_000;
 const CACHE_DB_NAME = "orbita-local-data-v1", CACHE_STORE = "records";
 const workspaceCache = new Map(), workspaceInflight = new Map(), validationInflight = new Map();
@@ -151,7 +152,7 @@ export const firebaseRepository = {
     let cached = ownedCache.get(uid);
     if (!cached) {
       const saved = await persistentGet(`owned:${uid}`);
-      if (saved) { cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0 }; ownedCache.set(uid, cached); }
+      if (saved) { cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0, updatedAt: saved.updatedAt || saved.validatedAt || 0 }; ownedCache.set(uid, cached); }
     }
     if (!force && cached) {
       if (Date.now() - cached.validatedAt >= OWNED_REVALIDATE_MS) void this.validateOwned(uid).catch(() => {});
@@ -196,6 +197,13 @@ export const firebaseRepository = {
       if (saved) { cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0 }; workspaceCache.set(key, cached); trimMap(workspaceCache); }
     }
     if (cached) {
+      emit("orbita:workspace-sync", {
+        key,
+        status: cached.lastValidationFailed ? "failed" : "ok",
+        checkedAt: cached.validatedAt || 0,
+        lastUpdatedAt: cached.updatedAt || cached.validatedAt || 0,
+        failedSince: cached.failedSince || 0,
+      });
       if (Date.now() - cached.validatedAt >= WORKSPACE_REVALIDATE_MS) void this.validateWorkspace(tenantId, _member, page).catch(() => {});
       return cached.value;
     }
@@ -206,9 +214,11 @@ export const firebaseRepository = {
     const epoch = workspaceEpoch.get(tenantId) || 0;
     const request = httpsCallable(firebase.functions, "workspace")({ tenantId, page }).then(async ({ data }) => {
       if ((workspaceEpoch.get(tenantId) || 0) === epoch) {
-        const entry = { value: data, revision: Number(data.revision) || 0, validatedAt: Date.now() };
+        const fetchedAt = Date.now();
+        const entry = { value: data, revision: Number(data.revision) || 0, validatedAt: fetchedAt, updatedAt: fetchedAt, lastValidationFailed: false, failedSince: 0 };
         workspaceCache.set(key, entry); trimMap(workspaceCache);
-        await persistentPut({ key: `workspace:${key}`, data, revision: entry.revision, validatedAt: entry.validatedAt });
+        await persistentPut({ key: `workspace:${key}`, data, revision: entry.revision, validatedAt: entry.validatedAt, updatedAt: entry.updatedAt });
+        emit("orbita:workspace-sync", { key, status: "ok", checkedAt: fetchedAt, lastUpdatedAt: fetchedAt, failedSince: 0 });
       }
       return data;
     }).finally(() => { if (workspaceInflight.get(key) === request) workspaceInflight.delete(key); });
@@ -220,29 +230,43 @@ export const firebaseRepository = {
     const request = (async () => {
       let cached = workspaceCache.get(key);
       if (!cached) {
-        const saved = await persistentGet(`workspace:${key}`);
+        const saved = await persistentGet("workspace:" + key);
         if (!saved) return this.fetchWorkspace(tenantId, page, key);
-        cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0 }; workspaceCache.set(key, cached);
+        cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0, updatedAt: saved.updatedAt || saved.validatedAt || 0 };
+        workspaceCache.set(key, cached);
       }
-      if (Date.now() - (cached.attemptedAt || cached.validatedAt) < WORKSPACE_REVALIDATE_MS) return cached.value;
+      const retryInterval = cached.lastValidationFailed ? WORKSPACE_RETRY_MS : WORKSPACE_REVALIDATE_MS;
+      if (Date.now() - (cached.attemptedAt || cached.validatedAt) < retryInterval) return cached.value;
       cached.attemptedAt = Date.now();
       workspaceCache.set(key, cached);
-      const { data: check } = await httpsCallable(firebase.functions, "workspace")({ tenantId, page, checkOnly: true });
-      const revision = Number(check.revision) || 0;
-      if (revision !== cached.revision) {
-        const data = await this.fetchWorkspace(tenantId, page, key);
-        emit("orbita:workspace-updated", { key, data });
-        return data;
+      try {
+        const result = await httpsCallable(firebase.functions, "workspace")({ tenantId, page, checkOnly: true });
+        const revision = Number(result.data.revision) || 0;
+        if (revision !== cached.revision) {
+          const data = await this.fetchWorkspace(tenantId, page, key);
+          emit("orbita:workspace-updated", { key, data });
+          return data;
+        }
+        cached.validatedAt = Date.now();
+        cached.lastValidationFailed = false;
+        cached.failedSince = 0;
+        await persistentPut({ key: "workspace:" + key, data: cached.value, revision, validatedAt: cached.validatedAt, updatedAt: cached.updatedAt || cached.validatedAt });
+        emit("orbita:workspace-sync", { key, status: "ok", checkedAt: cached.validatedAt, lastUpdatedAt: cached.updatedAt || cached.validatedAt, failedSince: 0 });
+        return cached.value;
+      } catch (error) {
+        cached.lastValidationFailed = true;
+        cached.failedSince = cached.failedSince || Date.now();
+        workspaceCache.set(key, cached);
+        emit("orbita:workspace-sync", { key, status: "failed", checkedAt: cached.validatedAt || 0, lastUpdatedAt: cached.updatedAt || cached.validatedAt || 0, failedSince: cached.failedSince });
+        throw error;
       }
-      cached.validatedAt = Date.now();
-      await persistentPut({ key: `workspace:${key}`, data: cached.value, revision, validatedAt: cached.validatedAt });
-      return cached.value;
     })().finally(() => validationInflight.delete(key));
-    validationInflight.set(key, request); return request;
+    validationInflight.set(key, request);
+    return request;
   },
   subscribeSales(tenantId, onData, onError, maxRows = 20_000) {
     const salesQuery = query(collection(firebase.db, `tenants/${tenantId}/sales`), orderBy("createdAt", "desc"), limit(maxRows));
-    return onSnapshot(salesQuery, (snapshot) => onData(snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }))), onError);
+    return onSnapshot(salesQuery, { includeMetadataChanges: true }, (snapshot) => onData(snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id })), { fromCache: snapshot.metadata.fromCache }), onError);
   },
   invalidateWorkspace(tenantId) { invalidateWorkspace(tenantId); },
   async publicSponsorCarousel(cursor = 0) {

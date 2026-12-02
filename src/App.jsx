@@ -122,7 +122,6 @@ export default function App() {
   }, [w.data?.settings?.accessibilityProfile]);
   const { t } = useTranslation();
   const backRegistry = useBackRegistry();
-  const [pageHistory, setPageHistory] = useState([]);
   const [onboardIndustries, setOnboardIndustries] = useState([]);
   const [onboardModules, setOnboardModules] = useState([]);
   const [onboardStep, setOnboardStep] = useState(0);
@@ -133,7 +132,6 @@ export default function App() {
   const [saleContext, setSaleContext] = useState(null);
   useEffect(() => {
     setSaleContext(null);
-    setPageHistory([]);
   }, [w.user?.uid, w.tenantId]);
   const [mobile, setMobile] = useState(false),
     [platform, setPlatform] = useState(null),
@@ -156,18 +154,12 @@ export default function App() {
     }
   }, [w.user?.uid]);
   function navigate(next) {
-    if (next !== page) setPageHistory((history) => [...history, page]);
     setPage(next);
     setMobile(false);
   }
   function goBack() {
-    if (backRegistry.back) backRegistry.back();
-    else {
-      const previous = pageHistory.at(-1) || "overview";
-      setPageHistory((history) => history.slice(0, -1));
-      setSaleContext(null);
-      setPage(previous);
-    }
+    if (!backRegistry.back) return;
+    backRegistry.back();
     window.scrollTo({ top: 0 });
   }
   if (storefrontRoute(window.location))
@@ -447,22 +439,19 @@ export default function App() {
             className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10"
           >
             <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
-              <button
-                type="button"
-                aria-label={t("header.backLabel")}
-                title={t("header.back")}
-                onClick={goBack}
-                disabled={
-                  w.busy ||
-                  (!backRegistry.back &&
-                    !pageHistory.length &&
-                    page === "overview")
-                }
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 sm:h-auto sm:w-auto sm:gap-2 sm:px-3 sm:py-2"
-              >
-                <ArrowLeft size={18} />
-                <span className="hidden sm:inline">{t("header.back")}</span>
-              </button>
+              {backRegistry.back && (
+                <button
+                  type="button"
+                  aria-label={t("header.backLabel")}
+                  title={t("header.back")}
+                  onClick={goBack}
+                  disabled={w.busy}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 sm:h-auto sm:w-auto sm:gap-2 sm:px-3 sm:py-2"
+                >
+                  <ArrowLeft size={18} />
+                  <span className="hidden sm:inline">{t("header.back")}</span>
+                </button>
+              )}
               <button
                 type="button"
                 aria-label={t("menu")}
@@ -477,7 +466,7 @@ export default function App() {
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-3">
-              <ConnectionStatus />
+              <ConnectionStatus sync={w.syncStatus} contextLabel={t("nav." + effectivePage)} />
               <div className="min-w-0 max-w-[42vw] sm:max-w-none">
                 <SessionGreeting user={w.user} member={member} />
               </div>

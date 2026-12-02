@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.20.15] - 2026-12-02
+
+### Melhorado
+- Preserva em memória os dados já carregados por página e busca somente o contexto ativo.
+- Exibe a hora da última atualização do contexto e alerta após 30 segundos sem conseguir verificá-lo; tenta novamente em intervalos de 30 segundos durante falhas.
+- Mantém o botão Voltar nos submódulos e remove o histórico em pilha da navegação principal.
+
+
 ## [0.20.14] - 2026-12-02
 
 ### Corrigido
