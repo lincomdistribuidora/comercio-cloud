@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.20.19] - 2026-12-02
+
+### Revertido
+- Restaura o comportamento de cache e navegação da versão 0.20.17 após o aumento de requisições e o splash continuar piscando na 0.20.18.
+
+
 ## [0.20.18] - 2026-12-02
 
 ### Corrigido

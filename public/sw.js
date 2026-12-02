@@ -1,4 +1,4 @@
-const CACHE_NAME = "orbita-app-shell-v6";
+const CACHE_NAME = "orbita-app-shell-v5";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/orbita-icon.svg", "/orbita-icon-192.png", "/orbita-icon-512.png"];
 
 self.addEventListener("install", (event) => {

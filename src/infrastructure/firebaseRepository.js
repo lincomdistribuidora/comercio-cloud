@@ -102,8 +102,9 @@ export const firebaseRepository = {
     return onAuthStateChanged(firebase.auth, async (user) => {
       const nextUid = user?.uid || null;
       if (observedUid !== nextUid) {
-        // Workspace and membership snapshots are keyed by UID; keep them for a later session.
         observedUid = nextUid;
+        invalidateWorkspace();
+        invalidateMemberships();
       }
       if (!user) {
         cb(null);
@@ -148,41 +149,25 @@ export const firebaseRepository = {
     await sendEmailVerification(user);
   },
   async logout() {
-    // Mantém os snapshots com chave por UID para reaproveitá-los no próximo login.
+    // Limpa somente os mapas em memória; os registros persistentes permanecem isolados pelo UID para o próximo login.
     await signOut(firebase.auth);
+    invalidateWorkspace();
+    invalidateMemberships();
   },
   async resetPassword(email) {
     await sendPasswordResetEmail(firebase.auth, email);
   },
-  /** Recupera associações do cache deste UID e atualiza o servidor em segundo plano. */
+  /** Recupera associações pelo servidor, sem consultas globais de empresas. */
   async memberships() {
     const uid = firebase.auth.currentUser?.uid || "anonymous";
     const cached = membershipsCache.get(uid);
-    if (cached) {
-      if (cached.expiresAt > Date.now()) return cached.value;
-      void this.refreshMemberships(uid).catch(() => {});
-      return cached.value;
-    }
-    const saved = await persistentGet(`memberships:${uid}`);
-    if (saved && Array.isArray(saved.data)) {
-      membershipsCache.set(uid, { value: saved.data, expiresAt: 0 });
-      trimMap(membershipsCache, 8);
-      void this.refreshMemberships(uid).catch(() => {});
-      return saved.data;
-    }
-    return this.refreshMemberships(uid);
-  },
-  async refreshMemberships(uid = firebase.auth.currentUser?.uid || "anonymous") {
+    if (cached && cached.expiresAt > Date.now()) return cached.value;
     if (membershipsInflight.has(uid)) return membershipsInflight.get(uid);
     const request = httpsCallable(firebase.functions, "memberships")({})
-      .then(async ({ data }) => {
-        const value = Array.isArray(data) ? data : [];
-        const entry = { value, expiresAt: Date.now() + MEMBERSHIPS_CACHE_TTL_MS };
-        membershipsCache.set(uid, entry);
+      .then(({ data }) => {
+        membershipsCache.set(uid, { value: data, expiresAt: Date.now() + MEMBERSHIPS_CACHE_TTL_MS });
         trimMap(membershipsCache, 8);
-        await persistentPut({ key: `memberships:${uid}`, data: value, validatedAt: Date.now() });
-        emit("orbita:memberships-updated", { uid, data: value });
-        return value;
+        return data;
       })
       .finally(() => { if (membershipsInflight.get(uid) === request) membershipsInflight.delete(uid); });
     membershipsInflight.set(uid, request);
