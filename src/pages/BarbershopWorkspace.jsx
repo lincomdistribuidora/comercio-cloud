@@ -41,6 +41,7 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
   const [appointmentServices, setAppointmentServices] = useState([]);
   const [appointmentDate, setAppointmentDate] = useState("");
   const [appointmentNotes, setAppointmentNotes] = useState("");
+  const [catalogDirty, setCatalogDirty] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const activeServices = services.filter((item) => item.active !== false);
@@ -49,9 +50,11 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
   const loyaltyEnabled = modules.has("loyalty");
   const appointmentsEnabled = modules.has("appointments");
   const canManage = member?.role === "owner";
+  const catalogSaved = Array.isArray(barber.services) && barber.services.length > 0 && !catalogDirty;
 
   useEffect(() => {
     setServices(Array.isArray(barber.services) ? barber.services : DEFAULT_SERVICES);
+    setCatalogDirty(false);
     setReminderAfterDays(barber.reminderAfterDays || 30);
     setLoyaltyVisitsGoal(barber.loyaltyVisitsGoal || 10);
     setLoyaltyReward(barber.loyaltyReward || "Recompensa definida pela barbearia");
@@ -69,6 +72,7 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
     setCurrent((previous) => previous.includes(serviceId) ? previous.filter((item) => item !== serviceId) : [...previous, serviceId]);
   }
   function updateService(serviceId, field, value) {
+    setCatalogDirty(true);
     setServices((current) => current.map((service) => service.id === serviceId ? { ...service, [field]: value } : service));
   }
   async function saveSettings(event) {
@@ -79,7 +83,7 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
       return;
     }
     const result = await run("barbershopSettings", { services, reminderAfterDays: Number(reminderAfterDays), loyaltyVisitsGoal: Number(loyaltyVisitsGoal), loyaltyReward });
-    if (result !== false) setNotice("Serviços e preferências salvos.");
+    if (result !== false) { setCatalogDirty(false); setNotice("Serviços e preferências salvos."); }
   }
   async function recordVisit(event) {
     event.preventDefault();
@@ -143,7 +147,8 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
               </label>)}
             </fieldset>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><span className="text-sm">Total calculado pela soma dos serviços selecionados</span><strong className="text-xl">{money(serviceTotal)}</strong></div>
-            <Button disabled={busy || !customers.length || !selectedServices.length || serviceTotal <= 0}>Salvar atendimento</Button>
+            {!catalogSaved && <p className="text-sm text-amber-700 dark:text-amber-300">Salve o catálogo de serviços antes de registrar atendimentos.</p>}
+            <Button disabled={busy || !catalogSaved || !customers.length || !selectedServices.length || serviceTotal <= 0}>Salvar atendimento</Button>
           </form>
         )}
       </Card>
@@ -224,6 +229,7 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
         {canManage && <form className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem_auto] sm:items-end" onSubmit={(event) => {
           event.preventDefault();
           if (!serviceName.trim()) return;
+          setCatalogDirty(true);
           setServices((current) => [...current, { id: id(), name: serviceName.trim(), category: serviceCategory.trim() || "Geral", priceCents: Math.max(0, Math.round((Number(servicePrice) || 0) * 100)), active: true }]);
           setServiceName(""); setServicePrice("");
         }}>
