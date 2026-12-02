@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.24] - 2026-12-02
+
+### Corrigido
+- Remove a recarga forçada do navegador ao limpar service workers antigos no desenvolvimento local, evitando recriar a navegação/menu ao entrar e alternar entre telas.
+
 ## [0.20.23] - 2026-12-02
 
 ### Corrigido
