@@ -57,6 +57,7 @@ import {
   Moon,
   Sun,
   Palette,
+  Scissors,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
@@ -76,6 +77,7 @@ const Finance = workspacePage("Finance");
 const Settings = workspacePage("Settings");
 const Usage = workspacePage("Usage");
 const Contacts = workspacePage("Contacts");
+const BarbershopWorkspace = lazy(() => import("./pages/BarbershopWorkspace").then((m) => ({ default: m.BarbershopWorkspace })));
 import { Button, Field, Card } from "./components/ui";
 import { PageLoadBoundary } from "./components/PageLoadBoundary";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
@@ -314,6 +316,7 @@ export default function App() {
     ...(hasModule("stock") && can(member, "stock.adjust") ? [["purchases", Truck]] : []),
     ...(hasModule("reports") && can(member, "reports.view") ? [["reports", Activity]] : []),
     ...(hasModule("customers") ? [["customers", Contact]] : []),
+    ...(hasModule("services") ? [["services", Scissors]] : []),
     ...(hasModule("suppliers") ? [["suppliers", Truck]] : []),
     ...(hasModule("team") && can(member, "employees.manage") ? [["team", Users]] : []),
     ...(hasModule("finance") && can(member, "finance.manage") ? [["finance", Wallet]] : []),
@@ -386,6 +389,7 @@ export default function App() {
     platformPayments: Platform,
     platformNotifications: Platform,
     quality: QualityManagement,
+    services: BarbershopWorkspace,
   };
   const visiblePages = pages;
   const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : "overview";
