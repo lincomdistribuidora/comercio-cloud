@@ -65,6 +65,7 @@ export function PartnerPortal() {
   const [user, setUser] = useState(undefined);
   const [profileLoading, setProfileLoading] = useState(true);
   const [hasClientWorkspace, setHasClientWorkspace] = useState(false);
+  const [clientProfileStatus, setClientProfileStatus] = useState("loading");
   const [code, setCode] = useState("");
   const [contact, setContact] = useState({name:"",phone:""});
   const [payout, setPayout] = useState({pixKeyType:"cpf",pixKey:"",pixKeyMasked:"",verificationStatus:"not-provided"});
@@ -80,6 +81,7 @@ export function PartnerPortal() {
   useEffect(() => repository.observe((nextUser) => {
     setUser(nextUser);
     setProfileLoading(Boolean(nextUser));
+    setClientProfileStatus(nextUser ? "loading" : "ready");
   }), []);
   useEffect(() => {
     document.documentElement.style.fontSize = (16 * fontScale / 100) + "px";
@@ -93,18 +95,12 @@ export function PartnerPortal() {
   },[contrast]);
   useEffect(() => {
     setCode(""); setContact({name:"",phone:""}); setNotice(""); setError("");
-    if (!user) { setProfileLoading(false); setHasClientWorkspace(false); return; }
+    if (!user) { setProfileLoading(false); setHasClientWorkspace(false); setClientProfileStatus("ready"); return; }
     let active = true;
     setBusy(true); setProfileLoading(true);
-    const enrollmentRequest = httpsCallable(firebase.functions,"partnerEnrollment")({action:"lookup"});
-    const workspaceRequest = repository.memberships();
-    Promise.allSettled([enrollmentRequest, workspaceRequest])
-      .then(([enrollmentResult, workspaceResult]) => {
+    httpsCallable(firebase.functions,"partnerEnrollment")({action:"lookup"})
+      .then(({data}) => {
         if (!active) return;
-        if (workspaceResult.status === "fulfilled") setHasClientWorkspace(workspaceResult.value.length > 0);
-        else setHasClientWorkspace(false);
-        if (enrollmentResult.status === "rejected") throw enrollmentResult.reason;
-        const {data} = enrollmentResult.value;
         if (!data.enrolled) return;
         const savedAppearance = data.appearance || {};
         const nextAppearance = {
@@ -124,6 +120,20 @@ export function PartnerPortal() {
       .finally(() => { if(active) { setBusy(false); setProfileLoading(false); } });
     return () => { active = false; };
   },[user?.uid]);
+  useEffect(() => {
+    if (!user) { setHasClientWorkspace(false); setClientProfileStatus("ready"); return; }
+    let active = true;
+    setClientProfileStatus("loading");
+    repository.memberships()
+      .then((memberships) => {
+        if (active) {
+          setHasClientWorkspace(memberships.length > 0);
+          setClientProfileStatus("ready");
+        }
+      })
+      .catch(() => { if (active) setClientProfileStatus("unavailable"); });
+    return () => { active = false; };
+  }, [user?.uid]);
   useEffect(() => {
     setReport(null); setReportError("");
     if (!user || !code) return;
@@ -229,7 +239,7 @@ export function PartnerPortal() {
     <header className={`sticky top-0 z-30 border-b backdrop-blur ${theme === "dark" ? "border-slate-800 bg-slate-950/95 text-slate-100" : "border-slate-200 bg-white/95 text-slate-900"}`}>
       <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <a href="/#/parceiros/portal" className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-800 text-xl font-bold text-white">◉</span><span className="min-w-0"><b className="block text-lg leading-tight tracking-tight">Órbita</b><span className="block text-xs text-slate-500 dark:text-slate-400">Central de sócios</span></span></a>
-        <div className="flex flex-wrap items-center justify-end gap-2"><a href="/#/app" className="rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-900 hover:bg-cyan-100 dark:border-cyan-900 dark:bg-cyan-950 dark:text-cyan-100 dark:hover:bg-cyan-900">{hasClientWorkspace ? "Ir ao painel Órbita" : "Começar a utilizar o Órbita"}</a><span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200"><Building2 size={14}/> PERFIL DE PARCERIA</span><button type="button" onClick={toggleTheme} aria-label={theme==="dark" ? "Ativar tema claro" : "Ativar tema escuro"} className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">{theme==="dark" ? <Sun size={18}/> : <Moon size={18}/>}</button><button type="button" onClick={() => repository.logout()} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Sair</button></div>
+        <div className="flex flex-wrap items-center justify-end gap-2"><a href="/#/app" className="rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-900 hover:bg-cyan-100 dark:border-cyan-900 dark:bg-cyan-950 dark:text-cyan-100 dark:hover:bg-cyan-900">{clientProfileStatus === "loading" ? "Verificando perfil cliente…" : hasClientWorkspace ? "Ir ao painel Órbita" : "Começar a utilizar o Órbita"}</a><span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200"><Building2 size={14}/> PERFIL DE PARCERIA</span><button type="button" onClick={toggleTheme} aria-label={theme==="dark" ? "Ativar tema claro" : "Ativar tema escuro"} className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">{theme==="dark" ? <Sun size={18}/> : <Moon size={18}/>}</button><button type="button" onClick={() => repository.logout()} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Sair</button></div>
       </div>
       <div className={`border-t lg:hidden ${theme === "dark" ? "border-slate-800" : "border-slate-200"}`}>{code && nav(true)}</div>
     </header>
