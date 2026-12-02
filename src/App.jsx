@@ -7,6 +7,7 @@ import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
 import { LoadingSplash } from "./components/LoadingSplash";
 import { ConnectionStatus } from "./components/ConnectionStatus";
+import { StorageStatus } from "./components/StorageStatus";
 import { HelpTour } from "./components/HelpTour";
 import { IndustrySetupFields } from "./components/IndustrySetupFields";
 import { OrbitWelcome } from "./components/OrbitWelcome";
@@ -468,6 +469,7 @@ export default function App() {
             </div>
             <div className="flex shrink-0 items-center gap-3">
               <ConnectionStatus sync={w.syncStatus} contextLabel={t("nav." + effectivePage)} />
+              <StorageStatus userId={w.user?.uid} />
               <div className="min-w-0 max-w-[42vw] sm:max-w-none">
                 <SessionGreeting user={w.user} member={member} />
               </div>

@@ -14,6 +14,7 @@ import {
 import { httpsCallable } from "firebase/functions";
 import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 import { firebase } from "./firebase";
+import { canStoreLocally, reportStorageProblem, refreshStorageStatus } from "./clientStorage";
 
 const MEMBERSHIPS_CACHE_TTL_MS = 15_000;
 const WORKSPACE_REVALIDATE_MS = 5 * 60_000;
@@ -29,28 +30,54 @@ function trimMap(map, limit = 36) { while (map.size > limit) map.delete(map.keys
 function openCacheDb() {
   if (!("indexedDB" in globalThis)) return Promise.resolve(null);
   if (!cacheDbPromise) cacheDbPromise = new Promise((resolve) => {
-    const req = indexedDB.open(CACHE_DB_NAME, 1);
-    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(CACHE_STORE)) req.result.createObjectStore(CACHE_STORE, { keyPath: "key" }); };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = req.onblocked = () => resolve(null);
+    try {
+      const req = indexedDB.open(CACHE_DB_NAME, 1);
+      req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(CACHE_STORE)) req.result.createObjectStore(CACHE_STORE, { keyPath: "key" }); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = req.onblocked = () => { reportStorageProblem("unavailable"); resolve(null); };
+    } catch { reportStorageProblem("unavailable"); resolve(null); }
   });
   return cacheDbPromise;
 }
 async function persistentGet(key) {
-  const db = await openCacheDb(); if (!db) return null;
-  return new Promise((resolve) => { const req = db.transaction(CACHE_STORE, "readonly").objectStore(CACHE_STORE).get(key); req.onsuccess = () => resolve(req.result || null); req.onerror = () => resolve(null); });
+  try {
+    const db = await openCacheDb(); if (!db) return null;
+    return await new Promise((resolve) => {
+      const req = db.transaction(CACHE_STORE, "readonly").objectStore(CACHE_STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch { reportStorageProblem("unavailable"); return null; }
 }
 async function persistentPut(entry) {
-  const db = await openCacheDb(); if (!db) return;
-  await new Promise((resolve) => { const req = db.transaction(CACHE_STORE, "readwrite").objectStore(CACHE_STORE).put(entry); req.onsuccess = req.onerror = () => resolve(); });
+  let bytes = 0;
+  try { bytes = new TextEncoder().encode(JSON.stringify(entry.data ?? null)).byteLength; } catch { bytes = 0; }
+  if (!(await canStoreLocally(bytes))) return false;
+  try {
+    const db = await openCacheDb();
+    if (!db) { reportStorageProblem("unavailable"); return false; }
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(CACHE_STORE, "readwrite");
+      transaction.objectStore(CACHE_STORE).put(entry);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = transaction.onabort = () => reject(transaction.error || new Error("Falha no cache local."));
+    });
+    refreshStorageStatus();
+    return true;
+  } catch {
+    reportStorageProblem("quota");
+    return false;
+  }
 }
 async function persistentDelete(predicate) {
-  const db = await openCacheDb(); if (!db) return;
-  await new Promise((resolve) => {
-    const tx = db.transaction(CACHE_STORE, "readwrite"), req = tx.objectStore(CACHE_STORE).openCursor();
-    req.onsuccess = () => { const cur = req.result; if (!cur) return; if (predicate(cur.value.key)) cur.delete(); cur.continue(); };
-    tx.oncomplete = tx.onerror = () => resolve();
-  });
+  try {
+    const db = await openCacheDb(); if (!db) return;
+    await new Promise((resolve) => {
+      const tx = db.transaction(CACHE_STORE, "readwrite"), req = tx.objectStore(CACHE_STORE).openCursor();
+      req.onsuccess = () => { const cur = req.result; if (!cur) return; if (predicate(cur.value.key)) cur.delete(); cur.continue(); };
+      tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+    });
+  } catch { reportStorageProblem("unavailable"); }
 }
 function emit(name, detail) { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(name, { detail })); }
 function invalidateWorkspace(tenantId = "") {
@@ -122,6 +149,7 @@ export const firebaseRepository = {
     await sendEmailVerification(user);
   },
   async logout() {
+    // Limpa somente os mapas em memória; os registros persistentes permanecem isolados pelo UID para o próximo login.
     await signOut(firebase.auth);
     invalidateWorkspace();
     invalidateMemberships();
@@ -194,7 +222,7 @@ export const firebaseRepository = {
     let cached = workspaceCache.get(key);
     if (!cached) {
       const saved = await persistentGet(`workspace:${key}`);
-      if (saved) { cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0 }; workspaceCache.set(key, cached); trimMap(workspaceCache); }
+      if (saved) { cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0, updatedAt: saved.updatedAt || saved.validatedAt || 0 }; workspaceCache.set(key, cached); trimMap(workspaceCache); }
     }
     if (cached) {
       emit("orbita:workspace-sync", {

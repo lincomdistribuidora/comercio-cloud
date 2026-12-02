@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.20.17] - 2026-12-02
+
+### Melhorado
+- Mantém o cache IndexedDB de cada usuário entre logout e novo login, sem misturar contas.
+- Salva logos, imagens e anexos consultados em cache local limitado, reduzindo novas leituras do Firebase Storage.
+- Solicita persistência do armazenamento sob ação do usuário e avisa quando o espaço local está baixo; o app segue funcionando sem gravar novos itens no cache.
+
+
 ## [0.20.16] - 2026-12-02
 
 ### Corrigido
