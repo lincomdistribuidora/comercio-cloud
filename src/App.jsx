@@ -71,6 +71,7 @@ const Settings = workspacePage("Settings");
 const Usage = workspacePage("Usage");
 const Contacts = workspacePage("Contacts");
 import { Button, Field, Card } from "./components/ui";
+import { PageLoadBoundary } from "./components/PageLoadBoundary";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
   const w = useWorkspace();
@@ -541,6 +542,10 @@ export default function App() {
               {!w.data ? (
                 <Card>{t("loading")}</Card>
               ) : (
+                <PageLoadBoundary
+                  resetKey={effectivePage}
+                  onReturn={() => navigate(w.user.platformAdmin ? "platform" : "overview")}
+                >
                 <Suspense fallback={<Card>{t("loading")}</Card>}>
                   {Page ? (
                     <Page
@@ -568,6 +573,7 @@ export default function App() {
                     />
                   )}
                 </Suspense>
+                </PageLoadBoundary>
               )}
             </div>
           </div>

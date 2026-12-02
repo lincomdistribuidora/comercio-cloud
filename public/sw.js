@@ -1,4 +1,4 @@
-const CACHE_NAME = "orbita-app-shell-v4";
+const CACHE_NAME = "orbita-app-shell-v5";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/orbita-icon.svg", "/orbita-icon-192.png", "/orbita-icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -75,7 +75,8 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
+          const contentType = response.headers.get("content-type") || "";
+          if (response.ok && /^text\/html(?:;|$)/i.test(contentType)) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", copy));
           }
@@ -89,14 +90,33 @@ self.addEventListener("fetch", (event) => {
   // Cacheia apenas assets gerados pelo build de produção do Vite.
   // Módulos e dependências temporárias do servidor local nunca entram neste cache.
   if (url.pathname.startsWith("/assets/") && /\.(?:js|css|svg|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname)) {
-    event.respondWith(
-      caches.match(request).then((cached) => cached || fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+    event.respondWith((async () => {
+      const isScript = /\.(?:m?js)$/i.test(url.pathname);
+      const isStylesheet = /\.css$/i.test(url.pathname);
+      const isValidAsset = (response) => {
+        if (!response || !response.ok) return false;
+        const contentType = (response.headers.get("content-type") || "").toLowerCase();
+        if (isScript) return /^(?:text|application)\/(?:javascript|ecmascript)(?:;|$)/.test(contentType);
+        if (isStylesheet) return /^text\/css(?:;|$)/.test(contentType);
+        return !/^text\/html(?:;|$)/.test(contentType);
+      };
+
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request);
+      if (isValidAsset(cached)) return cached;
+      if (cached) await cache.delete(request);
+
+      try {
+        const response = await fetch(request);
+        if (!isValidAsset(response)) {
+          // A página HTML nunca deve ser executada ou salva como um módulo JavaScript.
+          return isScript || isStylesheet ? Response.error() : response;
         }
+        cache.put(request, response.clone()).catch(() => {});
         return response;
-      })),
-    );
+      } catch {
+        return Response.error();
+      }
+    })());
   }
 });

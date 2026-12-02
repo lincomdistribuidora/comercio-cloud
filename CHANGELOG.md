@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.18.8] - 2026-12-02
+
+### Corrigido
+- Impede que respostas HTML sejam armazenadas ou entregues como scripts pelo service worker.
+- Mantém o menu e o cabeçalho visíveis quando uma página interna falha ao carregar.
+
 ## [0.18.7] - 2026-12-02
 
 ### Corrigido
