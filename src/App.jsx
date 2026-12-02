@@ -20,6 +20,7 @@ import { SessionGreeting } from "./components/SessionGreeting";
 import { AppVersion } from "./components/AppVersion";
 const PublicSite = lazy(() => import("./pages/PublicSite").then((m) => ({ default: m.PublicSite })));
 const Businesses = lazy(() => import("./pages/Businesses").then((m) => ({ default: m.Businesses })));
+const AppearanceAccessibility = lazy(() => import("./pages/AppearanceAccessibility").then((m) => ({ default: m.AppearanceAccessibility })));
 const PropertyManagement = lazy(() => import("./pages/PropertyManagement").then((m) => ({ default: m.PropertyManagement })));
 const Platform = lazy(() => import("./pages/Platform").then((m) => ({ default: m.Platform })));
 const QualityManagement = lazy(() => import("./pages/QualityManagement").then((m) => ({ default: m.QualityManagement })));
@@ -52,6 +53,7 @@ import {
   ArrowLeft,
   Moon,
   Sun,
+  Palette,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
@@ -226,6 +228,7 @@ export default function App() {
       ["backup", FolderOpen],
       ["usage", Activity],
       ["settings", SettingsIcon],
+      ["appearance", Palette],
     ] : []),
   ];
   const props = {
@@ -269,6 +272,7 @@ export default function App() {
     team: Team,
     finance: Finance,
     settings: Settings,
+    appearance: AppearanceAccessibility,
     website: WebsiteSettings,
     menus: Menus,
     files: Files,
