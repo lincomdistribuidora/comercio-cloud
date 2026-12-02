@@ -24,5 +24,7 @@ async function clearLegacyLocalServiceWorker() {
   }
 }
 
-await clearLegacyLocalServiceWorker();
-await import("./main.jsx");
+(async () => {
+  await clearLegacyLocalServiceWorker();
+  await import("./main.jsx");
+})();
