@@ -81,7 +81,7 @@ export default function App() {
   const { theme, toggleTheme } = useTheme();
   const [partnerAccess, setPartnerAccess] = useState({ status: "loading", enrolled: false });
   const [splashMinimumVisible, setSplashMinimumVisible] = useState(false);
-  const workspaceLoading = w.user === undefined || w.membershipsLoading || Boolean(w.user && w.tenant && !w.data);
+  const workspaceLoading = w.user === undefined || w.membershipsLoading || Boolean(w.user && w.tenant && !w.data && !w.error);
   useEffect(() => {
     let active = true;
     if (!w.user?.uid || !isFirebase) {
