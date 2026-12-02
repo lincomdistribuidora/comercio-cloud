@@ -233,7 +233,7 @@ export function Businesses({ run, busy, tenantId }) {
       )}
 
       {!editTarget && (
-      <Card title={t("businesses.list")}
+      <Card title={t("businesses.list")}>
         <Table
           headers={[
             t("name"),
