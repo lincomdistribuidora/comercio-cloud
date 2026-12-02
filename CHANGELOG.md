@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.26] - 2026-12-02
+
+### Corrigido
+- Mantém a assinatura de vendas em cache após abrir Vendas, evitando reconectar o listener ao sair e voltar durante a mesma sessão.
+- Mantém o splash até carregar as configurações iniciais do estabelecimento e do menu, mostrando o aplicativo assim que os dados em cache ficam prontos.
+- Desativa o service worker no modo Firebase Emulator e limpa registros locais antigos antes de carregar os módulos do Vite.
+
 ## [0.20.25] - 2026-12-02
 
 ### Corrigido

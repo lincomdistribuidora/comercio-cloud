@@ -12,10 +12,23 @@ export function useWorkspace(activePage = "overview") {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(null),
-    [readyPageKey, setReadyPageKey] = useState("");
+    [readyPageKey, setReadyPageKey] = useState(""),
+    [salesListenerLimits, setSalesListenerLimits] = useState({});
   const lastAuthenticatedUid = useRef("");
   const pageKey = activePage || "overview";
   const currentPageKey = `${user?.uid || ""}:${tenantId}:${pageKey}`;
+  const salesScopeKey = `${user?.uid || ""}:${tenantId}`;
+  const requestedSalesLimit = ["sales", "reports"].includes(pageKey) ? 20_000 : 8;
+  const retainedSalesLimit = salesListenerLimits[salesScopeKey] || 8;
+  const liveSalesLimit = Math.max(requestedSalesLimit, retainedSalesLimit);
+  const shouldListenSales = isFirebase && Boolean(user?.uid && tenantId) &&
+    (["overview", "reports", "sales"].includes(pageKey) || retainedSalesLimit > 8);
+  useEffect(() => {
+    if (requestedSalesLimit <= retainedSalesLimit || !user?.uid || !tenantId) return;
+    setSalesListenerLimits((current) => current[salesScopeKey] >= requestedSalesLimit
+      ? current
+      : { ...current, [salesScopeKey]: requestedSalesLimit });
+  }, [requestedSalesLimit, retainedSalesLimit, salesScopeKey, tenantId, user?.uid]);
   const data = pageDataByKey[currentPageKey] || null;
   const syncStatus = syncByKey[currentPageKey] || null;
   function mergePageData(key, patch) {
@@ -80,6 +93,49 @@ export function useWorkspace(activePage = "overview") {
 
   useEffect(() => {
     let active = true;
+    if (!shouldListenSales) return () => { active = false; };
+    const prefix = `${user.uid}:${tenantId}:`;
+    const pageKeys = {
+      overview: prefix + "overview",
+      reports: prefix + "reports",
+      sales: prefix + "sales",
+    };
+    const stopSales = repository.subscribeSales(tenantId, (sales, metadata = {}) => {
+      if (!active) return;
+      const now = Date.now();
+      setPageDataByKey((current) => {
+        let changed = false;
+        const next = { ...current };
+        for (const [page, key] of Object.entries(pageKeys)) {
+          if (!current[key]) continue;
+          next[key] = { ...current[key], sales: page === "overview" ? sales.slice(0, 8) : sales };
+          changed = true;
+        }
+        return changed ? next : current;
+      });
+      setSyncByKey((current) => {
+        const next = { ...current };
+        for (const key of Object.values(pageKeys)) {
+          const previous = current[key] || {};
+          next[key] = {
+            ...previous,
+            status: metadata.fromCache ? (previous.status || "cached") : "ok",
+            lastUpdatedAt: now,
+            checkedAt: metadata.fromCache ? previous.checkedAt || 0 : now,
+            failedSince: 0,
+          };
+        }
+        return next;
+      });
+    }, (error) => { if (active) setError(error.message); }, liveSalesLimit);
+    return () => {
+      active = false;
+      if (typeof stopSales === "function") stopSales();
+    };
+  }, [tenantId, user?.uid, shouldListenSales, liveSalesLimit]);
+
+  useEffect(() => {
+    let active = true;
     if (!tenant) {
       setReadyPageKey("");
       return () => { active = false; };
@@ -94,23 +150,6 @@ export function useWorkspace(activePage = "overview") {
     };
     window.addEventListener("orbita:workspace-updated", onWorkspaceUpdate);
     window.addEventListener("orbita:workspace-sync", onWorkspaceSync);
-    const liveSalesLimit = pageKey === "overview" ? 8 : 20_000;
-    const stopSales = isFirebase && ["overview", "reports", "sales"].includes(pageKey)
-      ? repository.subscribeSales(tenantId, (sales, metadata = {}) => {
-          if (!active) return;
-          mergePageData(currentPageKey, { sales });
-          setSyncByKey((current) => ({
-            ...current,
-            [currentPageKey]: {
-              ...(current[currentPageKey] || {}),
-              status: metadata.fromCache ? (current[currentPageKey]?.status || "cached") : "ok",
-              lastUpdatedAt: Date.now(),
-              checkedAt: metadata.fromCache ? current[currentPageKey]?.checkedAt || 0 : Date.now(),
-              failedSince: 0,
-            },
-          }));
-        }, (e) => { if (active) setError(e.message); }, liveSalesLimit)
-      : null;
     const validate = () => {
       if (isFirebase && globalThis.navigator?.onLine !== false && document.visibilityState === "visible")
         void repository.validateWorkspace(tenantId, tenant.member, pageKey).catch(() => {});
@@ -135,7 +174,6 @@ export function useWorkspace(activePage = "overview") {
       window.removeEventListener("orbita:workspace-sync", onWorkspaceSync);
       window.removeEventListener("focus", validate);
       if (validationTimer) window.clearInterval(validationTimer);
-      if (typeof stopSales === "function") stopSales();
     };
   }, [tenantId, tenants, user?.uid, pageKey]);
   /** Executa uma ação e recarrega dados somente após confirmação do backend. */
@@ -199,7 +237,7 @@ export function useWorkspace(activePage = "overview") {
     tenant,
     data,
     syncStatus,
-    pageLoading: Boolean(tenant && !data && readyPageKey !== currentPageKey),
+    pageLoading: Boolean(tenant && !data?.settings && readyPageKey !== currentPageKey),
     error,
     setError,
     busy,

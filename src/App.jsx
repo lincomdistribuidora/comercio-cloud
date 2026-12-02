@@ -134,7 +134,9 @@ export default function App() {
   const [splashMinimumVisible, setSplashMinimumVisible] = useState(false);
   const lastPageUserUid = useRef("");
   // Contexto em cache mantém o shell e o menu visíveis enquanto as associações são atualizadas.
-  const workspaceLoading = w.user === undefined || (w.membershipsLoading && !w.tenant);
+  const workspaceLoading = w.user === undefined ||
+    (w.membershipsLoading && !w.tenant) ||
+    Boolean(w.user && w.tenant && !appData && w.pageLoading);
   useEffect(() => {
     let active = true;
     if (!w.user?.uid || !isFirebase) {
