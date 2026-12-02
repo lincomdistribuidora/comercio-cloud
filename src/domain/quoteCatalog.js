@@ -63,6 +63,42 @@ const MODULE_PAGES = {
       item("save", "Botão registrar compra", "button"),
     ]),
   ],
+  services: [
+    page("service-catalog", "Serviços, cortes e valores", [
+      item("title", "Título da página", "label", true),
+      item("service-list", "Lista de serviços e preços", "list", true),
+      ...field("service-name", "Nome do serviço", true),
+      ...choice("service-category", "Categoria"),
+      ...field("service-price", "Preço do serviço", true),
+      item("combo-price", "Preço próprio para combos", "input", false, false),
+    ]),
+    page("service-visit", "Atendimento e registro de visita", [
+      item("title", "Título da página", "label", true),
+      ...choice("customer", "Cliente"),
+      ...choice("service", "Serviços selecionados", true),
+      item("total", "Soma dos serviços", "label", true),
+      item("save", "Botão registrar atendimento", "button", true),
+    ]),
+  ],
+  appointments: [
+    page("appointment-list", "Agenda e fila", [
+      item("title", "Título da página", "label", true),
+      item("appointments-list", "Lista de agendamentos", "list", true),
+      ...field("date", "Data e horário", true),
+      ...choice("customer", "Cliente", true),
+      ...choice("service", "Serviço", true),
+      item("save", "Botão confirmar horário", "button", true),
+    ]),
+  ],
+  loyalty: [
+    page("loyalty-cards", "Cartões de fidelidade", [
+      item("title", "Título da página", "label", true),
+      item("cards-list", "Cartões e visitas dos clientes", "list", true),
+      ...field("visits-goal", "Visitas para recompensa", true),
+      ...field("reward", "Recompensa", true),
+      item("redeem", "Botão registrar resgate", "button"),
+    ]),
+  ],
   customers: [
     page("customer-list", "Clientes e contatos", [
       item("title", "Título da página", "label", true),
@@ -276,7 +312,7 @@ const MODULE_PAGES = {
 
 export const QUOTE_DEPARTMENTS = Object.freeze([
   { id: "catalog-stock", name: "Produtos, estoque e compras", modules: ["products", "stock", "suppliers", "menus"] },
-  { id: "sales-relations", name: "Vendas, clientes e equipe", modules: ["sales", "customers", "team", "employee_vouchers"] },
+  { id: "sales-relations", name: "Vendas, clientes e equipe", modules: ["sales", "customers", "services", "appointments", "loyalty", "team", "employee_vouchers"] },
   { id: "finance-management", name: "Financeiro e gestão", modules: ["finance", "reports"] },
   { id: "digital", name: "Presença digital", modules: ["website"] },
   { id: "properties", name: "Gestão imobiliária", modules: ["property_management"] },
