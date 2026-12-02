@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.12] - 2026-12-02
+
+### Melhorado
+- Dados de cada workspace ficam persistidos localmente por usuário, empresa e página; uma verificação leve a cada cinco minutos busca o conteúdo da página somente quando a revisão muda.
+- Vendas em Vendas e Relatórios sincronizam em tempo real pelo Firestore persistente; a visão geral acompanha apenas as oito vendas mais recentes.
+- A lista de empresas reaproveita o cache local entre sessões e valida sua revisão com uma consulta pequena.
+
 ## [0.20.11] - 2026-12-02
 
 ### Corrigido

@@ -50,6 +50,8 @@ export async function workspaceSnapshot(db, req, meter) {
   meter.authorized = true;
   meter.tenantId = tid;
   meter.uid = uid;
+  const revision = Number(settings.workspaceRevision) || 0;
+  if (req.data?.checkOnly === true) return { revision };
   const industryModules = {
     distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
     restaurant: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
@@ -85,13 +87,13 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("finance") && (member.role === "owner" || member.permissions?.includes("finance.manage"))) names.push("entries", "customerLedger");
   const page = typeof req.data?.page === "string" ? req.data.page : "overview";
   const pageCollections = {
-    overview: ["products", "sales", "properties"],
+    overview: ["products", "properties"],
     products: ["products"],
     properties: ["properties", "employees"],
     stock: ["products", "movements"],
     purchases: ["products", "suppliers", "movements"],
-    reports: ["properties", "employees", "products", "sales"],
-    sales: ["sales", "customers", "products"],
+    reports: ["properties", "employees", "products"],
+    sales: ["customers", "products"],
     customers: ["customers", "customerLedger", "sales"],
     suppliers: ["suppliers"],
     team: ["employees"],
@@ -202,6 +204,7 @@ export async function workspaceSnapshot(db, req, meter) {
   }
   return {
     ...result,
+    revision,
     settings: effectiveSettings,
     ...(page === "overview" ? { overview } : {}),
     subscription: { storeAccess: storeAccess(tid, settings) },

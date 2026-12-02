@@ -70,8 +70,21 @@ export function useWorkspace(activePage = "overview") {
       setReadyPageKey("");
       return () => { active = false; };
     }
-    repository
-      .read(tenantId, tenant.member, pageKey)
+    const onWorkspaceUpdate = (event) => {
+      if (active && event.detail?.key === currentPageKey) setData((current) => ({ ...(current || {}), ...event.detail.data }));
+    };
+    window.addEventListener("orbita:workspace-updated", onWorkspaceUpdate);
+    const liveSalesLimit = pageKey === "overview" ? 8 : 20_000;
+    const stopSales = isFirebase && ["overview", "reports", "sales"].includes(pageKey)
+      ? repository.subscribeSales(tenantId, (sales) => { if (active) setData((current) => ({ ...(current || {}), sales })); }, (e) => { if (active) setError(e.message); }, liveSalesLimit)
+      : null;
+    const validate = () => {
+      if (isFirebase && document.visibilityState === "visible")
+        void repository.validateWorkspace(tenantId, tenant.member, pageKey).catch(() => {});
+    };
+    const validationTimer = isFirebase ? window.setInterval(validate, 5 * 60_000) : null;
+    window.addEventListener("focus", validate);
+    repository.read(tenantId, tenant.member, pageKey)
       .then((partial) => {
         if (!active) return;
         setData((current) => ({ ...(current || {}), ...partial }));
@@ -79,11 +92,14 @@ export function useWorkspace(activePage = "overview") {
       })
       .catch((e) => {
         if (!active) return;
-        setError(e.message);
-        setReadyPageKey(currentPageKey);
+        setError(e.message); setReadyPageKey(currentPageKey);
       });
     return () => {
       active = false;
+      window.removeEventListener("orbita:workspace-updated", onWorkspaceUpdate);
+      window.removeEventListener("focus", validate);
+      if (validationTimer) window.clearInterval(validationTimer);
+      if (typeof stopSales === "function") stopSales();
     };
   }, [tenantId, tenants, user?.uid, pageKey]);
   /** Executa uma ação e recarrega dados somente após confirmação do backend. */

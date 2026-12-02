@@ -30,14 +30,11 @@ export function Businesses({ run, busy, tenantId }) {
   const [showCreate, setShowCreate] = useState(false);
   const [promoteOnOrbita, setPromoteOnOrbita] = useState(false);
   const sponsorEligible = rows.some((row) => row.sponsorEligible === true);
-  const lastRowsRefresh = useRef(0);
   const rowsRequest = useRef(null);
 
   async function refreshRows(force = false) {
-    if (!force && Date.now() - lastRowsRefresh.current < 30_000) return rows;
     if (rowsRequest.current) return rowsRequest.current;
     const request = repository.ownedEstablishments(force).then((owned) => {
-      lastRowsRefresh.current = Date.now();
       setRows(owned);
       return owned;
     }).finally(() => {
@@ -49,9 +46,11 @@ export function Businesses({ run, busy, tenantId }) {
 
   useEffect(() => {
     let active = true;
-    const load = () => refreshRows(false)
-      .catch((e) => { if (active) setError(e.message); });
+    const load = () => refreshRows(false).catch((e) => { if (active) setError(e.message); });
+    const onOwnedUpdate = (event) => { if (active && event.detail?.data) setRows(event.detail.data); };
+    window.addEventListener("orbita:owned-updated", onOwnedUpdate);
     void refreshRows(false).catch((e) => { if (active) setError(e.message); });
+    const refreshTimer = window.setInterval(load, 5 * 60_000);
     // A elegibilidade é calculada no servidor a partir dos pagamentos confirmados.
     // Atualiza ao voltar da tela de patrocínio/outra aba, sem exigir novo login.
     const refreshWhenVisible = () => {
@@ -65,6 +64,8 @@ export function Businesses({ run, busy, tenantId }) {
       window.removeEventListener("focus", refreshWhenVisible);
       window.removeEventListener("pageshow", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("orbita:owned-updated", onOwnedUpdate);
+      window.clearInterval(refreshTimer);
     };
   }, [tenantId]);
 

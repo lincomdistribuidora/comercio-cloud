@@ -12,22 +12,50 @@ import {
   sendEmailVerification,
 } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
+import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 import { firebase } from "./firebase";
 
-const WORKSPACE_CACHE_TTL_MS = 20_000;
 const MEMBERSHIPS_CACHE_TTL_MS = 15_000;
-const OWNED_CACHE_TTL_MS = 30_000;
-const workspaceCache = new Map(), workspaceInflight = new Map();
+const WORKSPACE_REVALIDATE_MS = 5 * 60_000;
+const OWNED_REVALIDATE_MS = 5 * 60_000;
+const CACHE_DB_NAME = "orbita-local-data-v1", CACHE_STORE = "records";
+const workspaceCache = new Map(), workspaceInflight = new Map(), validationInflight = new Map();
 const membershipsCache = new Map(), membershipsInflight = new Map();
 const ownedCache = new Map(), ownedInflight = new Map();
 const workspaceEpoch = new Map();
-let observedUid = null;
-function trimMap(map, limit = 36) {
-  while (map.size > limit) map.delete(map.keys().next().value);
+let observedUid = null, cacheDbPromise = null;
+function trimMap(map, limit = 36) { while (map.size > limit) map.delete(map.keys().next().value); }
+function openCacheDb() {
+  if (!("indexedDB" in globalThis)) return Promise.resolve(null);
+  if (!cacheDbPromise) cacheDbPromise = new Promise((resolve) => {
+    const req = indexedDB.open(CACHE_DB_NAME, 1);
+    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(CACHE_STORE)) req.result.createObjectStore(CACHE_STORE, { keyPath: "key" }); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = req.onblocked = () => resolve(null);
+  });
+  return cacheDbPromise;
 }
+async function persistentGet(key) {
+  const db = await openCacheDb(); if (!db) return null;
+  return new Promise((resolve) => { const req = db.transaction(CACHE_STORE, "readonly").objectStore(CACHE_STORE).get(key); req.onsuccess = () => resolve(req.result || null); req.onerror = () => resolve(null); });
+}
+async function persistentPut(entry) {
+  const db = await openCacheDb(); if (!db) return;
+  await new Promise((resolve) => { const req = db.transaction(CACHE_STORE, "readwrite").objectStore(CACHE_STORE).put(entry); req.onsuccess = req.onerror = () => resolve(); });
+}
+async function persistentDelete(predicate) {
+  const db = await openCacheDb(); if (!db) return;
+  await new Promise((resolve) => {
+    const tx = db.transaction(CACHE_STORE, "readwrite"), req = tx.objectStore(CACHE_STORE).openCursor();
+    req.onsuccess = () => { const cur = req.result; if (!cur) return; if (predicate(cur.value.key)) cur.delete(); cur.continue(); };
+    tx.oncomplete = tx.onerror = () => resolve();
+  });
+}
+function emit(name, detail) { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(name, { detail })); }
 function invalidateWorkspace(tenantId = "") {
+  const uid = firebase.auth.currentUser?.uid || "anonymous";
   if (!tenantId) {
-    workspaceCache.clear(); workspaceInflight.clear(); workspaceEpoch.clear();
+    workspaceCache.clear(); workspaceInflight.clear(); workspaceEpoch.clear(); validationInflight.clear();
     ownedCache.clear(); ownedInflight.clear();
     return;
   }
@@ -35,8 +63,8 @@ function invalidateWorkspace(tenantId = "") {
   const marker = `:${tenantId}:`;
   for (const key of workspaceCache.keys()) if (key.includes(marker)) workspaceCache.delete(key);
   for (const key of workspaceInflight.keys()) if (key.includes(marker)) workspaceInflight.delete(key);
-  const uid = firebase.auth.currentUser?.uid || "anonymous";
-  ownedCache.delete(uid); ownedInflight.delete(uid);
+  const prefix = `workspace:${uid}:${tenantId}:`;
+  void persistentDelete((key) => key.startsWith(prefix));
 }
 function invalidateMemberships() { membershipsCache.clear(); membershipsInflight.clear(); }
 function invalidateAfterWrite(tenantId) { invalidateWorkspace(tenantId); invalidateMemberships(); }
@@ -117,41 +145,104 @@ export const firebaseRepository = {
     return request;
   },
   invalidateMemberships() { invalidateMemberships(); },
-  /** Lista empresas próprias, inclusive arquivadas; o servidor filtra por ownerUid. */
+  /** Empresas ficam no dispositivo; ao abrir, os dados salvos aparecem antes da revalidação. */
   async ownedEstablishments(force = false) {
     const uid = firebase.auth.currentUser?.uid || "anonymous";
-    const cached = ownedCache.get(uid);
-    if (!force && cached && cached.expiresAt > Date.now()) return cached.value;
+    let cached = ownedCache.get(uid);
+    if (!cached) {
+      const saved = await persistentGet(`owned:${uid}`);
+      if (saved) { cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0 }; ownedCache.set(uid, cached); }
+    }
+    if (!force && cached) {
+      if (Date.now() - cached.validatedAt >= OWNED_REVALIDATE_MS) void this.validateOwned(uid).catch(() => {});
+      return cached.value;
+    }
+    return this.refreshOwned(uid);
+  },
+  async refreshOwned(uid = firebase.auth.currentUser?.uid || "anonymous") {
     if (ownedInflight.has(uid)) return ownedInflight.get(uid);
     const request = httpsCallable(firebase.functions, "ownedEstablishments")({})
-      .then(({ data }) => {
-        ownedCache.set(uid, { value: data, expiresAt: Date.now() + OWNED_CACHE_TTL_MS });
-        trimMap(ownedCache, 8);
-        return data;
+      .then(async ({ data }) => {
+        const value = Array.isArray(data) ? data : (data.establishments || []);
+        const entry = { value, revision: Number(data.revision) || 0, validatedAt: Date.now() };
+        ownedCache.set(uid, entry); trimMap(ownedCache, 8);
+        await persistentPut({ key: `owned:${uid}`, data: value, revision: entry.revision, validatedAt: entry.validatedAt });
+        emit("orbita:owned-updated", { uid, data: value });
+        return value;
       })
       .finally(() => { if (ownedInflight.get(uid) === request) ownedInflight.delete(uid); });
-    ownedInflight.set(uid, request);
-    return request;
+    ownedInflight.set(uid, request); return request;
   },
-  /** Snapshot limitado e autorizado no servidor, com consumo atribuído ao usuário/empresa. */
+  async validateOwned(uid = firebase.auth.currentUser?.uid || "anonymous") {
+    const cached = ownedCache.get(uid) || await persistentGet(`owned:${uid}`);
+    if (!cached) return this.refreshOwned(uid);
+    const current = cached.value ? cached : { value: cached.data, revision: cached.revision || 0, validatedAt: cached.validatedAt || 0 };
+    if (Date.now() - (current.attemptedAt || current.validatedAt) < OWNED_REVALIDATE_MS) return current.value;
+    current.attemptedAt = Date.now();
+    ownedCache.set(uid, current);
+    const { data: check } = await httpsCallable(firebase.functions, "ownedEstablishments")({ checkOnly: true });
+    if (Number(check.revision) !== current.revision || Boolean(check.sponsorEligible) !== Boolean(current.value[0]?.sponsorEligible)) return this.refreshOwned(uid);
+    current.validatedAt = Date.now();
+    ownedCache.set(uid, current);
+    await persistentPut({ key: `owned:${uid}`, data: current.value, revision: current.revision, validatedAt: current.validatedAt });
+    return current.value;
+  },
+  /** Cache persistente por usuário/empresa/página com checagem leve da revisão do servidor. */
   async read(tenantId, _member, page = "overview") {
-    const uid = firebase.auth.currentUser?.uid || "anonymous";
-    const key = `${uid}:${tenantId}:${page}`;
-    const cached = workspaceCache.get(key);
-    if (cached && cached.expiresAt > Date.now()) return cached.value;
+    const uid = firebase.auth.currentUser?.uid || "anonymous", key = `${uid}:${tenantId}:${page}`;
+    let cached = workspaceCache.get(key);
+    if (!cached) {
+      const saved = await persistentGet(`workspace:${key}`);
+      if (saved) { cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0 }; workspaceCache.set(key, cached); trimMap(workspaceCache); }
+    }
+    if (cached) {
+      if (Date.now() - cached.validatedAt >= WORKSPACE_REVALIDATE_MS) void this.validateWorkspace(tenantId, _member, page).catch(() => {});
+      return cached.value;
+    }
+    return this.fetchWorkspace(tenantId, page, key);
+  },
+  async fetchWorkspace(tenantId, page, key = `${firebase.auth.currentUser?.uid || "anonymous"}:${tenantId}:${page}`) {
     if (workspaceInflight.has(key)) return workspaceInflight.get(key);
     const epoch = workspaceEpoch.get(tenantId) || 0;
-    const request = httpsCallable(firebase.functions, "workspace")({ tenantId, page })
-      .then(({ data }) => {
-        if ((workspaceEpoch.get(tenantId) || 0) === epoch) {
-          workspaceCache.set(key, { value: data, expiresAt: Date.now() + WORKSPACE_CACHE_TTL_MS });
-          trimMap(workspaceCache);
-        }
+    const request = httpsCallable(firebase.functions, "workspace")({ tenantId, page }).then(async ({ data }) => {
+      if ((workspaceEpoch.get(tenantId) || 0) === epoch) {
+        const entry = { value: data, revision: Number(data.revision) || 0, validatedAt: Date.now() };
+        workspaceCache.set(key, entry); trimMap(workspaceCache);
+        await persistentPut({ key: `workspace:${key}`, data, revision: entry.revision, validatedAt: entry.validatedAt });
+      }
+      return data;
+    }).finally(() => { if (workspaceInflight.get(key) === request) workspaceInflight.delete(key); });
+    workspaceInflight.set(key, request); return request;
+  },
+  async validateWorkspace(tenantId, _member, page = "overview") {
+    const uid = firebase.auth.currentUser?.uid || "anonymous", key = `${uid}:${tenantId}:${page}`;
+    if (validationInflight.has(key)) return validationInflight.get(key);
+    const request = (async () => {
+      let cached = workspaceCache.get(key);
+      if (!cached) {
+        const saved = await persistentGet(`workspace:${key}`);
+        if (!saved) return this.fetchWorkspace(tenantId, page, key);
+        cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0 }; workspaceCache.set(key, cached);
+      }
+      if (Date.now() - (cached.attemptedAt || cached.validatedAt) < WORKSPACE_REVALIDATE_MS) return cached.value;
+      cached.attemptedAt = Date.now();
+      workspaceCache.set(key, cached);
+      const { data: check } = await httpsCallable(firebase.functions, "workspace")({ tenantId, page, checkOnly: true });
+      const revision = Number(check.revision) || 0;
+      if (revision !== cached.revision) {
+        const data = await this.fetchWorkspace(tenantId, page, key);
+        emit("orbita:workspace-updated", { key, data });
         return data;
-      })
-      .finally(() => { if (workspaceInflight.get(key) === request) workspaceInflight.delete(key); });
-    workspaceInflight.set(key, request);
-    return request;
+      }
+      cached.validatedAt = Date.now();
+      await persistentPut({ key: `workspace:${key}`, data: cached.value, revision, validatedAt: cached.validatedAt });
+      return cached.value;
+    })().finally(() => validationInflight.delete(key));
+    validationInflight.set(key, request); return request;
+  },
+  subscribeSales(tenantId, onData, onError, maxRows = 20_000) {
+    const salesQuery = query(collection(firebase.db, `tenants/${tenantId}/sales`), orderBy("createdAt", "desc"), limit(maxRows));
+    return onSnapshot(salesQuery, (snapshot) => onData(snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }))), onError);
   },
   invalidateWorkspace(tenantId) { invalidateWorkspace(tenantId); },
   async publicSponsorCarousel(cursor = 0) {

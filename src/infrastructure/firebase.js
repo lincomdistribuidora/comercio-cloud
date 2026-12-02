@@ -1,6 +1,9 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, connectAuthEmulator } from "firebase/auth";
-import { getFirestore, connectFirestoreEmulator } from "firebase/firestore";
+import {
+  getFirestore, initializeFirestore, persistentLocalCache,
+  persistentMultipleTabManager, connectFirestoreEmulator,
+} from "firebase/firestore";
 import { getFunctions, connectFunctionsEmulator } from "firebase/functions";
 import { getStorage, connectStorageEmulator } from "firebase/storage";
 const env = import.meta.env;
@@ -18,9 +21,17 @@ function configure() {
     messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
     appId: env.VITE_FIREBASE_APP_ID,
   });
-  const auth = getAuth(app),
-    db = getFirestore(app),
-    functions = getFunctions(
+  const auth = getAuth(app);
+  let db;
+  try {
+    db = initializeFirestore(app, {
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    });
+  } catch {
+    // Navegadores sem IndexedDB/cache persistente continuam usando Firestore online.
+    db = getFirestore(app);
+  }
+  const functions = getFunctions(
       app,
       env.VITE_FUNCTIONS_REGION || "southamerica-east1",
     ),

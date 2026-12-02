@@ -93,7 +93,7 @@ export function Sales(props) {
   const draft = hasDraft
     ? readSaleDraft(globalThis.sessionStorage, draftKey)
     : null;
-  const rows = d.sales.filter(
+  const rows = (d.sales || []).filter(
     (s) =>
       saleInDateRange(s, dateStart, dateEnd) &&
       (status === "all" ||
