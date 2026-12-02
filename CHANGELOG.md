@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.8] - 2026-12-02
+
+### Corrigido
+- Preserva o acesso à área de cliente quando o login é iniciado como cliente, mesmo que a conta também esteja cadastrada como sócia; o redirecionamento automático para o portal de sócios fica restrito à entrada pela página inicial.
+
 ## [0.18.7] - 2026-12-02
 
 ### Corrigido
