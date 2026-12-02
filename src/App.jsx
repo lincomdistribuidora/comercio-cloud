@@ -5,6 +5,7 @@ const Storefront = lazy(() => import("./pages/Storefront").then((m) => ({ defaul
 const WebsiteSettings = lazy(() => import("./pages/WebsiteSettings").then((m) => ({ default: m.WebsiteSettings })));
 import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
+import { LoadingSplash } from "./components/LoadingSplash";
 import { HelpTour } from "./components/HelpTour";
 import { IndustrySetupFields } from "./components/IndustrySetupFields";
 import { OrbitWelcome } from "./components/OrbitWelcome";
@@ -58,7 +59,8 @@ import {
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
 import { sharedLocal } from "./infrastructure/localServerRepository";
-import { isFirebase } from "./infrastructure/firebase";
+import { firebase, isFirebase } from "./infrastructure/firebase";
+import { httpsCallable } from "firebase/functions";
 import { can } from "./domain/policy";
 
 const EmployeeVouchers = lazy(() => import("./pages/EmployeeVouchers").then((m) => ({ default: m.EmployeeVouchers })));
@@ -77,6 +79,38 @@ import { Button, Field, Card } from "./components/ui";
 export default function App() {
   const w = useWorkspace();
   const { theme, toggleTheme } = useTheme();
+  const [partnerAccess, setPartnerAccess] = useState({ status: "loading", enrolled: false });
+  const [splashMinimumVisible, setSplashMinimumVisible] = useState(false);
+  const workspaceLoading = w.user === undefined || w.membershipsLoading || Boolean(w.user && w.tenant && !w.data);
+  useEffect(() => {
+    let active = true;
+    if (!w.user?.uid || !isFirebase) {
+      setPartnerAccess({ status: "ready", enrolled: false });
+      return () => { active = false; };
+    }
+    setPartnerAccess({ status: "loading", enrolled: false });
+    httpsCallable(firebase.functions, "partnerEnrollment")({ action: "lookup" })
+      .then(({ data }) => {
+        if (active) setPartnerAccess({ status: "ready", enrolled: data?.enrolled === true });
+      })
+      .catch(() => {
+        if (active) setPartnerAccess({ status: "unavailable", enrolled: false });
+      });
+    return () => { active = false; };
+  }, [w.user?.uid]);
+  useEffect(() => {
+    if (!w.user) {
+      setSplashMinimumVisible(false);
+      return;
+    }
+    if (workspaceLoading) {
+      setSplashMinimumVisible(true);
+      return;
+    }
+    if (!splashMinimumVisible) return;
+    const timer = window.setTimeout(() => setSplashMinimumVisible(false), 500);
+    return () => window.clearTimeout(timer);
+  }, [workspaceLoading, w.user?.uid, splashMinimumVisible]);
   useEffect(() => {
     if (storefrontRoute(window.location)) return;
     const profile = w.data?.settings?.accessibilityProfile || "standard";
@@ -141,12 +175,8 @@ export default function App() {
         <Storefront path={storefrontRoute(window.location)} />
       </Suspense>
     );
-  if (w.user === undefined || w.membershipsLoading)
-    return (
-      <main className="grid min-h-screen place-items-center">
-        <p role="status" aria-live="polite">{t("loading")}</p>
-      </main>
-    );
+  if (workspaceLoading || (w.user && splashMinimumVisible))
+    return <LoadingSplash tenantId={w.tenantId} settings={w.data?.settings} message={t("loading")} />;
   if (!w.user) return (
     <Suspense fallback={<main className="grid min-h-screen place-items-center"><p role="status" aria-live="polite">{t("loading")}</p></main>}>
       <PublicSite theme={theme} toggleTheme={toggleTheme} />
@@ -367,6 +397,7 @@ export default function App() {
               </button>
               </Fragment>
             ))}
+            {isFirebase && <a href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className="flex w-full items-center rounded-xl px-3 py-3 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300">{partnerAccess.status === "loading" ? "Verificando perfil de sócio…" : partnerAccess.enrolled ? "Acessar área de sócio" : "Conhecer programa de sócios"}</a>}
             <a href="/#/patrocinador" className="flex w-full items-center rounded-xl px-3 py-3 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300">Quero patrocinar a Órbita</a>
             <a href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className="flex w-full items-center rounded-xl px-3 py-3 text-sm text-slate-500 hover:bg-mist dark:text-slate-300">Central de suporte</a>
           </nav>
