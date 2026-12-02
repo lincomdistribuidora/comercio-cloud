@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.20.21] - 2026-12-02
+
+### Corrigido
+- Evita cabeçalhos duplicados nas telas de login e cadastro do cliente: o layout de autenticação mantém sua navegação própria sem renderizar também a navegação do site institucional.
+
+
 ## [0.20.20] - 2026-12-02
 
 ### Corrigido
