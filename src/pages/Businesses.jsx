@@ -169,6 +169,7 @@ export function Businesses({ run, busy, tenantId }) {
       )}
 
       {!editTarget && (
+        <>
       <div className="flex justify-end">
         <Button type="button" onClick={async () => {
           if (!showCreate) {
@@ -228,10 +229,11 @@ export function Businesses({ run, busy, tenantId }) {
           </p>
         </Card>
       )}
+        </>
       )}
 
       {!editTarget && (
-      <Card title={t("businesses.list")}>
+      <Card title={t("businesses.list")}
         <Table
           headers={[
             t("name"),
