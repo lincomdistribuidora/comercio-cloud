@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.21.0] - 2026-12-02
+
+### Adicionado
+- Habilita Barbearia como segmento configurável, com serviços, clientes, vendas, financeiro, relatórios, site e fidelidade sugeridos.
+- Permite ativar equipe, produtos, estoque, fornecedores e agendamentos conforme a rotina do estabelecimento.
+- Adiciona cadastro de cortes, barba, combos e preços, registro de atendimentos, cartão eletrônico por visitas, recompensas e lista de retornos com contato iniciado pelo barbeiro no WhatsApp.
+- Exibe o menu público de serviços e valores no site da barbearia; as publicações e fotos continuam opcionais e personalizáveis nas configurações do site.
+- Inclui serviços, agenda e fidelidade no catálogo e simulador de planos para parceiros.
+
 ## [0.20.29] - 2026-12-02
 
 ### Corrigido
