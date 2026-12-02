@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.9] - 2026-12-02
+
+### Segurança
+- Atualiza `fast-xml-parser` de 5.12.0 para 5.12.1 e alinha suas dependências transitivas, corrigindo a vulnerabilidade moderada de ReDoS apontada pelo `npm audit`.
+
 ## [0.18.8] - 2026-12-02
 
 ### Corrigido
