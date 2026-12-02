@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.19.1] - 2026-12-02
+
+### Corrigido
+- Corrige a composição JSX da tela Empresas e filiais para que o build de produção seja concluído.
+
 ## [0.19.0] - 2026-12-02
 
 ### Alterado
