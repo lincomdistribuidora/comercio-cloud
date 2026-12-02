@@ -66,7 +66,7 @@ export async function workspaceSnapshot(db, req, meter) {
     : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : settings.sector ? "independent_seller" : "distributor"];
   const defaults = [...new Set(sectors.flatMap((sector) => industryModules[sector] || []))];
   const compatible = new Set([...defaults, ...sectors.flatMap((sector) => optionalIndustryModules[sector] || []), "quality"]);
-  const modules = [...new Set([...(Array.isArray(settings.enabledModules) ? settings.enabledModules : defaults), "quality"])]
+  const modules = [...new Set(Array.isArray(settings.enabledModules) ? settings.enabledModules : defaults)]
     .filter((module) => compatible.has(module));
   // Empresas comerciais antigas já possuíam vales vinculados à equipe.
   if (compatible.has("employee_vouchers") && modules.includes("team") && !modules.includes("employee_vouchers"))

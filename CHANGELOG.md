@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.9] - 2026-12-02
+
+### Corrigido
+- O módulo Qualidade deixa de ser habilitado automaticamente em todas as empresas; ele só aparece na navegação quando selecionado nas configurações da empresa.
+- A rota da página de Qualidade permanece protegida pelo estado de módulos do workspace, e a Cloud Function continua validando a habilitação no servidor.
+
+
 ## [0.20.8] - 2026-12-02
 
 ### Corrigido
