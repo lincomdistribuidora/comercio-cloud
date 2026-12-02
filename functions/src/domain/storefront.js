@@ -137,6 +137,8 @@ export function publicStoreProjection(
   const site = validateStorefront(settings.publicSite);
   const paths = storefrontPaths(tenant);
   const isRealEstate = settings.sectors?.some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && settings.enabledModules?.includes("property_management");
+  const isBarbershop = settings.sectors?.includes("barbershop") && settings.enabledModules?.includes("services");
+  const services = isBarbershop ? (data.services || []).filter((item) => item.active !== false).slice(0, 100).map((item) => ({ id: text(item.id, 64), name: text(item.name, 80), category: text(item.category, 40), priceCents: Number(item.priceCents) || 0 })) : [];
   return {
     tenantId: tenant.id,
     name: settings.name || tenant.name,
@@ -150,7 +152,8 @@ export function publicStoreProjection(
     logoId: settings.logoId || "",
     menus: isRealEstate ? [] : publicMenus(data),
     properties: isRealEstate ? (data.properties || []).filter((item) => item.published === true && item.archived !== true && item.status === "available").slice(0, 100).map((item) => ({ id: item.id, title: text(item.title, 120), status: item.status, propertyType: item.propertyType, purpose: item.purpose, salePrice: Number(item.salePrice) || 0, rentPrice: Number(item.rentPrice) || 0, condominium: Number(item.condominium) || 0, propertyTax: Number(item.propertyTax) || 0, area: Number(item.area) || 0, bedrooms: Number(item.bedrooms) || 0, bathrooms: Number(item.bathrooms) || 0, parkingSpaces: Number(item.parkingSpaces) || 0, neighborhood: text(item.neighborhood, 80), city: text(item.city, 80), state: text(item.state, 2), description: text(item.description, 3000) })) : [],
-    industry: isRealEstate ? "real_estate" : "commerce",
+    services,
+    industry: isRealEstate ? "real_estate" : isBarbershop ? "barbershop" : "commerce",
     currency: settings.currency || "BRL",
     site: {
       ...site,
