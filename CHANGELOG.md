@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.5] - 2026-12-02
+
+### Segurança
+- Atualiza `glob` para 14.0.6 e `minimatch` para 11.0.8, com a dependência `@isaacs/nonrecursive-glob-match` alinhada, corrigindo os alertas moderado e alto do `npm audit` nas Cloud Functions.
+
 ## [0.20.4] - 2026-12-02
 
 ### Corrigido
