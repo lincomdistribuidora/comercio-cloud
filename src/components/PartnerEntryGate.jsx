@@ -41,10 +41,8 @@ export function PartnerEntryGate({ children }) {
   if (status === "ready") return children;
   if (status === "loading") return <LoadingSplash message="Verificando sua área de acesso…" />;
   return <main className="mx-auto max-w-xl space-y-4 p-10">
-    {<>
-      <p role="alert">Não foi possível verificar sua área de acesso. {error}</p>
-      <button onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
-      <button className="ml-5" onClick={() => repository.logout()}>Sair</button>
-    </>}
+    <p role="alert">Não foi possível verificar sua área de acesso. {error}</p>
+    <button onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
+    <button className="ml-5" onClick={() => repository.logout()}>Sair</button>
   </main>;
 }
