@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.20.0] - 2026-12-02
+
+### Adicionado
+- Facilita a troca entre os perfis de cliente Órbita e sócio, indicando acesso existente ou início de uso conforme o cadastro.
+- Exibe uma tela de carregamento animada durante a identificação da sessão, das empresas e do perfil de sócio; usa a logo da empresa quando já está disponível.
+
+### Corrigido
+- Evita mostrar por instantes o primeiro acesso enquanto as associações do usuário ou o cadastro de sócio ainda estão sendo consultados.
+
 ## [0.19.1] - 2026-12-02
 
 ### Corrigido
