@@ -10,7 +10,13 @@ export function useWorkspace() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(null);
-  useEffect(() => repository.observe(setUser), []);
+  useEffect(() => repository.observe((nextUser) => {
+    setMembershipsLoading(Boolean(nextUser));
+    setData(null);
+    setTenants([]);
+    setTenantId("");
+    setUser(nextUser);
+  }), []);
   async function refreshMemberships() {
     const list = await repository.memberships();
     setTenants(list);
