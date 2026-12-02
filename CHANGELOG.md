@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.11] - 2026-12-02
+
+### Corrigido
+- Empresas e filiais reutiliza o cache recente ao abrir a página, iniciar edição ou exibir o cadastro; as alterações continuam atualizando a lista após serem salvas.
+
 ## [0.20.10] - 2026-12-02
 
 ### Melhorado

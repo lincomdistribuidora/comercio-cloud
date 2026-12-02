@@ -34,7 +34,7 @@ export function Businesses({ run, busy, tenantId }) {
   const rowsRequest = useRef(null);
 
   async function refreshRows(force = false) {
-    if (!force && Date.now() - lastRowsRefresh.current < 60_000) return rows;
+    if (!force && Date.now() - lastRowsRefresh.current < 30_000) return rows;
     if (rowsRequest.current) return rowsRequest.current;
     const request = repository.ownedEstablishments(force).then((owned) => {
       lastRowsRefresh.current = Date.now();
@@ -51,7 +51,7 @@ export function Businesses({ run, busy, tenantId }) {
     let active = true;
     const load = () => refreshRows(false)
       .catch((e) => { if (active) setError(e.message); });
-    void refreshRows(true).catch((e) => { if (active) setError(e.message); });
+    void refreshRows(false).catch((e) => { if (active) setError(e.message); });
     // A elegibilidade é calculada no servidor a partir dos pagamentos confirmados.
     // Atualiza ao voltar da tela de patrocínio/outra aba, sem exigir novo login.
     const refreshWhenVisible = () => {
@@ -100,7 +100,7 @@ export function Businesses({ run, busy, tenantId }) {
     setShowCreate(false);
     setError("");
     try {
-      const latestRows = await refreshRows(true);
+      const latestRows = await refreshRows(false);
       row = latestRows.find((item) => item.id === row.id) || row;
     } catch (e) {
       setError(e.message || "Não foi possível atualizar a elegibilidade do patrocínio.");
@@ -177,7 +177,7 @@ export function Businesses({ run, busy, tenantId }) {
       <div className="flex justify-end">
         <Button type="button" onClick={async () => {
           if (!showCreate) {
-            try { await refreshRows(true); }
+            try { await refreshRows(false); }
             catch (e) { setError(e.message || "Não foi possível atualizar a elegibilidade do patrocínio."); return; }
           }
           setShowCreate((open) => !open);
