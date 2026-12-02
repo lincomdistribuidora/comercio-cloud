@@ -43,16 +43,18 @@ export function AppVersion() {
     return () => { active = false; };
   }, []);
 
-  const time = mergedAt
+  const updatedAt = mergedAt
     ? new Intl.DateTimeFormat("pt-BR", {
         timeZone: "America/Sao_Paulo",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
         hour: "2-digit",
         minute: "2-digit",
-        second: "2-digit",
         hourCycle: "h23",
       }).format(new Date(mergedAt))
     : "";
-  const label = packageInfo.version + " (latest)" + (time ? " - Atualizado em " + time : "");
+  const label = packageInfo.version + " (latest)" + (updatedAt ? " - Atualizado em " + updatedAt : "");
 
-  return <a href="/#/atualizacoes" className="underline decoration-slate-500/50 underline-offset-2 transition hover:text-cyan-600 dark:hover:text-cyan-300" title={time ? "Última PR integrada à main às " + time + ", horário de Brasília. Abrir histórico de atualizações." : "Abrir atualizações da Órbita"}>{label}</a>;
+  return <a href="/#/atualizacoes" className="underline decoration-slate-500/50 underline-offset-2 transition hover:text-cyan-600 dark:hover:text-cyan-300" title={updatedAt ? "Última PR integrada à main em " + updatedAt + ", horário de Brasília. Abrir histórico de atualizações." : "Abrir atualizações da Órbita"}>{label}</a>;
 }
