@@ -61,8 +61,9 @@ export async function workspaceSnapshot(db, req, meter) {
     real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
     real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
     construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
+    barbershop: ["services", "customers", "sales", "loyalty", "finance", "reports", "website"],
   };
-  const optionalIndustryModules = { real_estate_agent: ["stock"] };
+  const optionalIndustryModules = { real_estate_agent: ["stock"], barbershop: ["appointments", "team", "products", "stock", "suppliers"] };
   const sectors = Array.isArray(settings.sectors) && settings.sectors.length
     ? settings.sectors
     : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : settings.sector ? "independent_seller" : "distributor"];
@@ -85,6 +86,8 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("property_management") && (member.role === "owner" || member.permissions?.includes("properties.manage"))) names.push("properties");
   if (enabled.has("employee_vouchers") && (member.role === "owner" || member.voucherEnabled === true || member.voucherHistoryEnabled === true)) names.push("employeeLedger");
   if (enabled.has("finance") && (member.role === "owner" || member.permissions?.includes("finance.manage"))) names.push("entries", "customerLedger");
+  if (enabled.has("services")) names.push("serviceVisits");
+  if (enabled.has("appointments")) names.push("appointments");
   const page = typeof req.data?.page === "string" ? req.data.page : "overview";
   const pageCollections = {
     overview: ["products", "properties"],
@@ -96,6 +99,7 @@ export async function workspaceSnapshot(db, req, meter) {
     reports: ["properties", "employees", "products"],
     sales: ["customers", "products"],
     customers: ["customers", "customerLedger", "sales"],
+    services: ["customers", "serviceVisits", "appointments", "employees"],
     suppliers: ["suppliers"],
     team: ["employees"],
     vouchers: ["employees", "employeeLedger"],
