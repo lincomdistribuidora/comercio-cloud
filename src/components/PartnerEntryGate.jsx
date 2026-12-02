@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { firebase, isFirebase } from "../infrastructure/firebase";
 import { repository } from "../application/repository";
+import { LoadingSplash } from "./LoadingSplash";
 
 /** Resolve o destino antes de montar o painel e seu cadastro de loja. */
 export function PartnerEntryGate({ children }) {
@@ -38,8 +39,9 @@ export function PartnerEntryGate({ children }) {
     return () => { generation++; unsubscribe(); };
   }, [enabled, attempt]);
   if (status === "ready") return children;
+  if (status === "loading") return <LoadingSplash message="Verificando sua área de acesso…" />;
   return <main className="mx-auto max-w-xl space-y-4 p-10">
-    {status === "loading" ? <p role="status">Verificando sua área de acesso…</p> : <>
+    {<>
       <p role="alert">Não foi possível verificar sua área de acesso. {error}</p>
       <button onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
       <button className="ml-5" onClick={() => repository.logout()}>Sair</button>
