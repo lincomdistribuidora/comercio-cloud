@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { repository } from "./repository";
+import { isFirebase } from "../infrastructure/firebase";
 /** Orquestra sessão, seleção de estabelecimento e mutações com erro visível. */
 export function useWorkspace(activePage = "overview") {
   const [user, setUser] = useState(undefined),
@@ -99,7 +100,6 @@ export function useWorkspace(activePage = "overview") {
         action === "setPlan" ||
         action === "onboard" ||
         action === "settings" ||
-        action === "websiteSettings" ||
         action === "employee" ||
         action === "createEstablishment"
       )
@@ -127,8 +127,10 @@ export function useWorkspace(activePage = "overview") {
     setBusy(true);
     setError("");
     try {
-      repository.invalidateWorkspace?.(tenantId);
-      repository.invalidateMemberships?.();
+      if (isFirebase) {
+        repository.invalidateWorkspace(tenantId);
+        repository.invalidateMemberships();
+      }
       await refreshMemberships();
     } catch (e) {
       setError(e.message);

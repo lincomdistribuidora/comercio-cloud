@@ -14,24 +14,25 @@ const SECTIONS=[
 const qualityCache = new Map();
 const qualityRequests = new Map();
 const QUALITY_CACHE_TTL_MS = 30_000;
-function loadQualityProfile(tenantId) {
- const cached = qualityCache.get(tenantId);
+function loadQualityProfile(tenantId, uid) {
+ const key = `${uid || "anonymous"}:${tenantId}`;
+ const cached = qualityCache.get(key);
  if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.value);
- if (qualityRequests.has(tenantId)) return qualityRequests.get(tenantId);
+ if (qualityRequests.has(key)) return qualityRequests.get(key);
  const request = httpsCallable(firebase.functions,"qualityManagement")({action:"get",tenantId})
-  .then(({data}) => { qualityCache.set(tenantId,{value:data,expiresAt:Date.now()+QUALITY_CACHE_TTL_MS}); return data; })
-  .finally(() => { if (qualityRequests.get(tenantId) === request) qualityRequests.delete(tenantId); });
- qualityRequests.set(tenantId,request);
+  .then(({data}) => { qualityCache.set(key,{value:data,expiresAt:Date.now()+QUALITY_CACHE_TTL_MS}); return data; })
+  .finally(() => { if (qualityRequests.get(key) === request) qualityRequests.delete(key); });
+ qualityRequests.set(key,request);
  return request;
 }
 const LABELS={businessContext:"Contexto interno e externo",interestedParties:"Partes interessadas e necessidades",scope:"Escopo do sistema de gestão da qualidade",qualitySystemProcesses:"Processos e suas interações",qualityPolicy:"Política da qualidade",rolesResponsibilities:"Papéis, responsabilidades e autoridades",customerFocus:"Foco no cliente",risksOpportunities:"Riscos e oportunidades",qualityObjectives:"Objetivos da qualidade e planejamento",changePlanning:"Planejamento de mudanças",resources:"Recursos",competence:"Competência e capacitação",awareness:"Conscientização",communication:"Comunicação",documentedInformation:"Informação documentada",operationalPlanning:"Planejamento e controle operacional",customerRequirements:"Requisitos de produtos e serviços",designDevelopment:"Projeto e desenvolvimento (quando aplicável)",externalProviders:"Controle de provedores externos",serviceProvision:"Produção e provisão de serviços",release:"Liberação de produtos e serviços",nonconformityControl:"Controle de saídas não conformes",monitoringMeasurement:"Monitoramento, medição, análise e avaliação",customerSatisfaction:"Satisfação do cliente",internalAudit:"Auditoria interna",managementReview:"Análise crítica pela direção",nonconformityCorrectiveAction:"Não conformidade e ação corretiva",continualImprovement:"Melhoria contínua"};
-export function QualityManagement({tenantId,tenantName}) {
+export function QualityManagement({tenantId,tenantName,user}) {
  const [profile,setProfile]=useState({organization:tenantName||"",scope:"",qualityPolicy:"",vision:"",mission:"",values:[],processes:[],customFields:[]});
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
  const call=()=>httpsCallable(firebase.functions,"qualityManagement");
- useEffect(()=>{let alive=true;loadQualityProfile(tenantId).then(data=>{if(alive&&data.profile)setProfile(p=>({...p,...data.profile}));}).catch(e=>{if(alive)setError(e.message);}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[tenantId]);
+ useEffect(()=>{let alive=true;loadQualityProfile(tenantId,user?.uid).then(data=>{if(alive&&data.profile)setProfile(p=>({...p,...data.profile}));}).catch(e=>{if(alive)setError(e.message);}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[tenantId,user?.uid]);
  const update=(key,value)=>setProfile(p=>({...p,[key]:value}));
- async function save(){setBusy(true);setError("");setMessage("");try{const {data}=await call()({action:"save",tenantId,profile});qualityCache.set(tenantId,{value:{...data,profile:data.profile||profile},expiresAt:Date.now()+QUALITY_CACHE_TTL_MS});setMessage("Sistema de gestão da qualidade salvo.");}catch(e){setError(e.message);}finally{setBusy(false);}}
+ async function save(){setBusy(true);setError("");setMessage("");try{const {data}=await call()({action:"save",tenantId,profile});qualityCache.set(`${user?.uid || "anonymous"}:${tenantId}`,{value:{...data,profile:data.profile||profile},expiresAt:Date.now()+QUALITY_CACHE_TTL_MS});setMessage("Sistema de gestão da qualidade salvo.");}catch(e){setError(e.message);}finally{setBusy(false);}}
  function addProcess(){update("processes",[...profile.processes,{id:crypto.randomUUID(),name:"",owner:"",inputs:"",activities:"",outputs:"",indicators:"",risks:"",records:"",status:"draft"}]);}
  function addCustomField(){update("customFields",[...(profile.customFields||[]),{id:crypto.randomUUID(),label:"",type:"text",required:false,options:[],value:""}]);}
  return <div className="space-y-5">
