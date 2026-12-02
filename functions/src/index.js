@@ -340,7 +340,7 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
     const headline = text(submitted.headline, 100);
     const description = text(submitted.description, 1200);
     const selected = Array.isArray(submitted.items) ? submitted.items.slice(0, 20) : [];
-    const allowed = new Set(["overview", "sales", "inventory", "finance", "customers", "website", "real-estate", "support", "products", "stock", "suppliers", "team", "reports", "menus", "employee_vouchers", "property_management", "quality"]);
+    const allowed = new Set(["overview", "sales", "inventory", "finance", "customers", "website", "real-estate", "support", "products", "stock", "suppliers", "team", "reports", "menus", "employee_vouchers", "property_management", "quality", "services", "appointments", "loyalty"]);
     if (!headline || !description || selected.some(item => !allowed.has(item))) fail("Revise o título, a apresentação e os recursos do catálogo.");
     const catalog = { headline, description, items: [...new Set(selected)], published: submitted.published === true, showPhone: submitted.showPhone === true, updatedAt: FieldValue.serverTimestamp() };
     await ref.update({ catalog });
