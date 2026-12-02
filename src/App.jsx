@@ -85,12 +85,25 @@ export default function App() {
   const [pageSnapshots, setPageSnapshots] = useState({});
   const pageScrollPositions = useRef({});
   const workspaceScope = useRef("");
+  const workspaceContext = useRef(null);
   const w = useWorkspace(page);
+  const workspaceContextKey = `${w.user?.uid || ""}:${w.tenantId || ""}`;
+  const retainedWorkspaceData = workspaceContext.current?.scope === workspaceContextKey
+    ? workspaceContext.current.data
+    : null;
+  const appData = w.data
+    ? {
+        ...(retainedWorkspaceData || {}),
+        ...w.data,
+        settings: w.data.settings || retainedWorkspaceData?.settings,
+      }
+    : retainedWorkspaceData;
   useEffect(() => {
     const nextScope = `${w.user?.uid || ""}:${w.tenantId || ""}`;
     if (workspaceScope.current !== nextScope) {
       workspaceScope.current = nextScope;
       setPageSnapshots({});
+      workspaceContext.current = null;
       setVisitedPages([w.user?.platformAdmin ? "platform" : "overview"]);
       pageScrollPositions.current = {};
     }
@@ -98,8 +111,15 @@ export default function App() {
   useEffect(() => {
     if (!w.data || !w.user?.uid || !w.tenantId) return;
     const key = `${w.user.uid}:${w.tenantId}:${page}`;
+    const previous = workspaceContext.current?.scope === workspaceContextKey
+      ? workspaceContext.current.data
+      : {};
+    workspaceContext.current = {
+      scope: workspaceContextKey,
+      data: { ...previous, ...w.data, settings: w.data.settings || previous.settings },
+    };
     setPageSnapshots((current) => ({ ...current, [key]: w.data }));
-  }, [w.data, w.user?.uid, w.tenantId, page]);
+  }, [w.data, w.user?.uid, w.tenantId, page, workspaceContextKey]);
   useEffect(() => {
     setVisitedPages((current) => current.includes(page) ? current : [...current, page]);
   }, [page]);
@@ -146,11 +166,11 @@ export default function App() {
   }, [workspaceLoading, w.user?.uid, splashMinimumVisible]);
   useEffect(() => {
     if (storefrontRoute(window.location)) return;
-    const profile = w.data?.settings?.accessibilityProfile || "standard";
+    const profile = appData?.settings?.accessibilityProfile || "standard";
     if (profile === "standard") delete document.documentElement.dataset.colorVision;
     else document.documentElement.dataset.colorVision = profile;
     return () => { delete document.documentElement.dataset.colorVision; };
-  }, [w.data?.settings?.accessibilityProfile]);
+  }, [appData?.settings?.accessibilityProfile]);
   const { t } = useTranslation();
   const backRegistry = useBackRegistry();
   const [onboardIndustries, setOnboardIndustries] = useState([]);
@@ -158,7 +178,7 @@ export default function App() {
   const [onboardStep, setOnboardStep] = useState(0);
   const [businessName, setBusinessName] = useState("");
   const [showOrbitWelcome, setShowOrbitWelcome] = useState(false);
-  useEffect(() => { if (!w.data?.settings?.onboardingComplete || !w.tenantId || !w.user?.uid) { setShowOrbitWelcome(false); return; } const key = `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`; setShowOrbitWelcome(localStorage.getItem(key) !== "dismissed"); }, [w.data?.settings?.onboardingComplete, w.tenantId, w.user?.uid]);
+  useEffect(() => { if (!appData?.settings?.onboardingComplete || !w.tenantId || !w.user?.uid) { setShowOrbitWelcome(false); return; } const key = `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`; setShowOrbitWelcome(localStorage.getItem(key) !== "dismissed"); }, [appData?.settings?.onboardingComplete, w.tenantId, w.user?.uid]);
   function dismissOrbitWelcome() { localStorage.setItem(`orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`, "dismissed"); setShowOrbitWelcome(false); }
   const [saleContext, setSaleContext] = useState(null);
   useEffect(() => {
@@ -197,6 +217,13 @@ export default function App() {
     pageScrollPositions.current[page] = window.scrollY;
     if (w.data && w.user?.uid && w.tenantId) {
       const key = `${w.user.uid}:${w.tenantId}:${page}`;
+      const previous = workspaceContext.current?.scope === workspaceContextKey
+        ? workspaceContext.current.data
+        : {};
+      workspaceContext.current = {
+        scope: workspaceContextKey,
+        data: { ...previous, ...w.data, settings: w.data.settings || previous.settings },
+      };
       setPageSnapshots((current) => ({ ...current, [key]: w.data }));
     }
     setVisitedPages((current) => current.includes(next) ? current : [...current, next]);
@@ -216,7 +243,7 @@ export default function App() {
       </Suspense>
     );
   if (workspaceLoading || (w.user && splashMinimumVisible))
-    return <LoadingSplash tenantId={w.tenantId} settings={w.data?.settings} message={t("loading")} />;
+    return <LoadingSplash tenantId={w.tenantId} settings={appData?.settings} message={t("loading")} />;
   if (!w.user) return (
     <Suspense fallback={<main className="grid min-h-screen place-items-center"><p role="status" aria-live="polite">{t("loading")}</p></main>}>
       <PublicSite theme={theme} toggleTheme={toggleTheme} />
@@ -263,9 +290,9 @@ export default function App() {
       </main>
     );
   const member = w.tenant.member;
-  const sectors = w.data?.settings?.sectors || (w.data?.settings?.sector === "distributor" ? ["distributor"] : []);
+  const sectors = appData?.settings?.sectors || (appData?.settings?.sector === "distributor" ? ["distributor"] : []);
   // Compatibilidade defensiva: módulos antigos/incompatíveis não aparecem nem em contas já criadas.
-  const enabledModules = new Set(normalizeModulesForIndustries(w.data?.settings?.enabledModules, sectors));
+  const enabledModules = new Set(normalizeModulesForIndustries(appData?.settings?.enabledModules, sectors));
   const hasModule = (id) => enabledModules.has(id);
   const isRealEstate = sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector));
   const pages = w.user.platformAdmin ? [
@@ -290,7 +317,7 @@ export default function App() {
     ...(hasModule("finance") && can(member, "finance.manage") ? [["finance", Wallet]] : []),
     ...(hasModule("website") && can(member, "website.manage") ? [["website", Building2]] : []),
     ...(hasModule("menus") && can(member, "website.manage") ? [["menus", BookOpen]] : []),
-    ...(hasModule("employee_vouchers") && (member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (w.data?.employeeLedger?.length || 0) > 0) ? [["vouchers", Wallet]] : []),
+    ...(hasModule("employee_vouchers") && (member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (appData?.employeeLedger?.length || 0) > 0) ? [["vouchers", Wallet]] : []),
     ...(can(member, "files.manage") && !isFirebase ? [["files", FolderOpen]] : []),
     ...(w.user.platformAdmin ? [["platform", ShieldCheck]] : []),
     ...(member.role === "owner" || w.user.platformAdmin ? [
@@ -365,18 +392,18 @@ export default function App() {
       <div
         className="min-h-screen lg:flex"
         data-help-app
-        data-company-theme={!!w.data?.settings?.backgroundColor || undefined}
+        data-company-theme={!!appData?.settings?.backgroundColor || undefined}
         data-company-dark={
           companyAppearance(
-            w.data?.settings?.backgroundColor,
-            w.data?.settings?.accentColor,
-            w.data?.settings?.fontFamily,
+            appData?.settings?.backgroundColor,
+            appData?.settings?.accentColor,
+            appData?.settings?.fontFamily,
           )?.color === "#ffffff" || undefined
         }
         style={companyAppearance(
-          w.data?.settings?.backgroundColor,
-          w.data?.settings?.accentColor,
-          w.data?.settings?.fontFamily,
+          appData?.settings?.backgroundColor,
+          appData?.settings?.accentColor,
+          appData?.settings?.fontFamily,
         )}
       >
         {mobile && (
@@ -392,9 +419,9 @@ export default function App() {
         >
           <div className="px-3 py-4 text-3xl font-bold tracking-tight text-brand">
             <CompanyLogo
-              key={w.tenantId + ":" + (w.data?.settings?.logoId || "")}
+              key={w.tenantId + ":" + (appData?.settings?.logoId || "")}
               tenantId={w.tenantId}
-              settings={w.data?.settings}
+              settings={appData?.settings}
             />
           </div>
           <div className="my-5 rounded-xl bg-mist p-3" data-help-workspace>
@@ -447,7 +474,7 @@ export default function App() {
               import.meta.env.VITE_ENABLE_DEMO_SWITCHER === "true" && (
                 <DemoSessionSwitch
                   key={
-                    w.data?.employees
+                    appData?.employees
                       ?.map((e) => e.uid + e.name + e.active)
                       .join(",") || w.user.uid
                   }
@@ -459,7 +486,7 @@ export default function App() {
             <HelpTour
               page={effectivePage}
               tenantId={w.tenantId}
-              disabled={!w.data || w.busy}
+              disabled={!appData || w.busy}
               onStart={() => setMobile(false)}
             />
             <Preferences theme={theme} toggleTheme={toggleTheme} />

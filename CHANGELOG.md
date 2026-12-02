@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.25] - 2026-12-02
+
+### Corrigido
+- Mantém a configuração do estabelecimento disponível durante o carregamento de uma página sem cache, evitando que o menu desapareça e que a página ativa seja desmontada.
+
 ## [0.20.24] - 2026-12-02
 
 ### Corrigido
