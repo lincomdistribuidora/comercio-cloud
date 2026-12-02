@@ -46,7 +46,7 @@ initializeApp();
 setGlobalOptions({
   region: "southamerica-east1",
   minInstances: 0,
-  maxInstances: 10,
+  maxInstances: 2,
 });
 const db = getFirestore();
 

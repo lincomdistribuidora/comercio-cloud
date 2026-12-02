@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.20.8] - 2026-12-02
+
+### Corrigido
+- Reduz o limite padrão de instâncias paralelas das Cloud Functions de 10 para 2 e alinha os limites específicos de Instagram, notificações e histórico de atualizações para reduzir picos na cota regional de CPU do Cloud Run.
+- Documenta o uso do Firebase Emulator Suite com o projeto `demo-orbita-local`, evitando chamadas de desenvolvimento ao projeto de produção.
+
 ## [0.20.7] - 2026-12-02
 
 ### Corrigido

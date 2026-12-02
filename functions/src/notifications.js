@@ -44,7 +44,7 @@ function isInvalidTokenError(code) {
     code === "messaging/invalid-registration-token";
 }
 
-export const notificationCenter = onCall({ region: "southamerica-east1", maxInstances: 5 }, async (req) => {
+export const notificationCenter = onCall({ region: "southamerica-east1", maxInstances: 2 }, async (req) => {
   if (!req.auth) fail("Entre na sua conta.", "unauthenticated");
   const db = getFirestore();
   const uid = req.auth.uid;

@@ -64,7 +64,7 @@ export const updatesHistory = onCall({
   region: "southamerica-east1",
   timeoutSeconds: 30,
   minInstances: 0,
-  maxInstances: 3,
+  maxInstances: 2,
   secrets: [githubReadToken],
 }, async request => {
   const kind = request.data?.kind === "pullRequests" ? "pullRequests" : request.data?.kind === "commits" || !request.data?.kind ? "commits" : null;
