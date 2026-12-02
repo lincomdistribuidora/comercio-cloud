@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.20.29] - 2026-12-02
+
+### Corrigido
+- Executa a inicialização do bootstrap em função assíncrona, evitando top-level await incompatível com o alvo do build do Vite.
+
+
 ## [0.20.28] - 2026-12-02
 
 ### Corrigido
