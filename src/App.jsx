@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
 const Menus = lazy(() => import("./pages/Menus").then((m) => ({ default: m.Menus })));
 const Storefront = lazy(() => import("./pages/Storefront").then((m) => ({ default: m.Storefront })));
@@ -80,12 +80,13 @@ import { Button, Field, Card } from "./components/ui";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
   const [page, setPage] = useState("overview");
+  const lastWorkspaceUid = useRef("");
   const w = useWorkspace(page);
   const { theme, toggleTheme } = useTheme();
   const [partnerAccess, setPartnerAccess] = useState({ status: "loading", enrolled: false });
   const [splashMinimumVisible, setSplashMinimumVisible] = useState(false);
   // O splash pertence apenas à inicialização de sessão; a troca de página usa o carregamento local do conteúdo.
-  const workspaceLoading = w.user === undefined || w.membershipsLoading;
+  const workspaceLoading = w.user === undefined || (w.membershipsLoading && !w.data);
   useEffect(() => {
     let active = true;
     if (!w.user?.uid || !isFirebase) {
@@ -150,10 +151,15 @@ export default function App() {
         "",
         `${window.location.pathname}${query ? `?${query}` : ""}#/app`,
       );
-      setPage(openBusinesses ? "businesses" : w.user.platformAdmin ? "platform" : "overview");
-    } else {
+      const sameUser = lastWorkspaceUid.current === w.user.uid;
+      lastWorkspaceUid.current = w.user.uid;
+      if (openBusinesses) setPage("businesses");
+      else if (w.user.platformAdmin) setPage("platform");
+      else if (!sameUser) setPage("overview");
+    } else if (w.user === undefined) {
       setPage("overview");
     }
+    // When the same account signs in again, keep its last page and cached context.
   }, [w.user?.uid]);
   function navigate(next) {
     setPage(next);

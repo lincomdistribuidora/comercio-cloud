@@ -70,19 +70,21 @@ async function renderApplication() {
   if (import.meta.env.DEV && "serviceWorker" in navigator) {
     try {
       const registrations = await navigator.serviceWorker.getRegistrations();
-      const wasControlled = Boolean(navigator.serviceWorker.controller);
+      const hadWorker = registrations.length > 0 || Boolean(navigator.serviceWorker.controller);
       if (registrations.length) {
         await Promise.all(registrations.map((registration) => registration.unregister()));
       }
       if ("caches" in window) {
         const names = await caches.keys();
-        // No localhost, limpe também caches de versões antigas do app e do Vite.
-        await Promise.all(names.map((name) => caches.delete(name)));
+        await Promise.all(names.filter((name) => name.startsWith("orbita-app-shell-")).map((name) => caches.delete(name)));
       }
-      if (wasControlled) {
+      const cleanupKey = "orbita:dev-service-worker-cleanup";
+      if (hadWorker && !sessionStorage.getItem(cleanupKey)) {
+        sessionStorage.setItem(cleanupKey, "done");
         window.location.reload();
         return;
       }
+      if (!hadWorker) sessionStorage.removeItem(cleanupKey);
     } catch {
       // A aplicação ainda pode iniciar se o navegador não permitir limpar o service worker.
     }

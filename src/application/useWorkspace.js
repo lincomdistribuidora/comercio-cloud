@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { repository } from "./repository";
 import { isFirebase } from "../infrastructure/firebase";
 /** Orquestra sessão, seleção de estabelecimento e mutações com erro visível. */
@@ -13,6 +13,7 @@ export function useWorkspace(activePage = "overview") {
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(null),
     [readyPageKey, setReadyPageKey] = useState("");
+  const rememberedUid = useRef("");
   const pageKey = activePage || "overview";
   const currentPageKey = `${user?.uid || ""}:${tenantId}:${pageKey}`;
   const data = pageDataByKey[currentPageKey] || null;
@@ -29,15 +30,23 @@ export function useWorkspace(activePage = "overview") {
     setSyncByKey((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.includes(marker))));
   }
   useEffect(() => repository.observe((nextUser) => {
+    const nextUid = nextUser?.uid || "";
+    if (nextUid && rememberedUid.current && nextUid !== rememberedUid.current) {
+      setPageDataByKey({});
+      setSyncByKey({});
+      setTenants([]);
+      setTenantId("");
+      setNotice(null);
+      setError("");
+    }
+    if (nextUid) rememberedUid.current = nextUid;
     setMembershipsLoading(Boolean(nextUser));
-    setPageDataByKey({});
-    setSyncByKey({});
-    setTenants([]);
-    setTenantId("");
     setUser(nextUser);
   }), []);
   async function refreshMemberships() {
-    const list = await repository.memberships();
+    const list = typeof repository.refreshMemberships === "function"
+      ? await repository.refreshMemberships()
+      : await repository.memberships();
     setTenants(list);
     setTenantId((old) =>
       list.some((x) => x.id === old) ? old : list[0]?.id || "",
@@ -46,33 +55,35 @@ export function useWorkspace(activePage = "overview") {
   }
   useEffect(() => {
     let active = true;
-    setPageDataByKey({});
-    setSyncByKey({});
-    setNotice(null);
-    setError("");
-    setTenants([]);
-    setTenantId("");
     if (!user) {
       setMembershipsLoading(false);
       return () => { active = false; };
     }
+    const applyMemberships = (list) => {
+      setTenants(list);
+      setTenantId((old) =>
+        list.some((x) => x.id === old) ? old : list[0]?.id || "",
+      );
+    };
+    const onMembershipsUpdated = (event) => {
+      if (active && event.detail?.uid === user.uid && Array.isArray(event.detail.data))
+        applyMemberships(event.detail.data);
+    };
+    window.addEventListener("orbita:memberships-updated", onMembershipsUpdated);
     setMembershipsLoading(true);
-    repository
-      .memberships()
-      .then((list) => {
-        if (!active) return;
-        setTenants(list);
-        setTenantId((old) =>
-          list.some((x) => x.id === old) ? old : list[0]?.id || "",
-        );
-      })
+    repository.memberships()
+      .then((list) => { if (active) applyMemberships(list); })
       .catch((e) => {
-        if (active) setError(e.message);
+        if (active) {
+          setError(e.message);
+          setTenantId("");
+        }
       })
-      .finally(() => {
-        if (active) setMembershipsLoading(false);
-      });
-    return () => { active = false; };
+      .finally(() => { if (active) setMembershipsLoading(false); });
+    return () => {
+      active = false;
+      window.removeEventListener("orbita:memberships-updated", onMembershipsUpdated);
+    };
   }, [user?.uid]);
   const tenant = tenants.find((x) => x.id === tenantId);
   useEffect(() => {
@@ -81,7 +92,7 @@ export function useWorkspace(activePage = "overview") {
 
   useEffect(() => {
     let active = true;
-    if (!tenant) {
+    if (!user || !tenant) {
       setReadyPageKey("");
       return () => { active = false; };
     }
@@ -196,7 +207,7 @@ export function useWorkspace(activePage = "overview") {
     tenant,
     data,
     syncStatus,
-    pageLoading: Boolean(tenant && !data && readyPageKey !== currentPageKey),
+    pageLoading: Boolean(user && tenant && !data && readyPageKey !== currentPageKey),
     error,
     setError,
     busy,

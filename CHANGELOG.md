@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.20.18] - 2026-12-02
+
+### Corrigido
+- Reaproveita a página e as associações já carregadas quando a mesma conta entra novamente, sem mostrar o splash se o contexto está em cache.
+- Atualiza as associações em segundo plano e mantém os caches separados por UID.
+- Reforça a limpeza de service workers antigos no modo local e renova o cache do shell para descartar scripts obsoletos.
+
+
 ## [0.20.17] - 2026-12-02
 
 ### Melhorado
