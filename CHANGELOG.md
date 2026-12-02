@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.19.0] - 2026-12-02
+
+### Alterado
+- Separa a aparência e acessibilidade da empresa em uma página própria no perfil de cliente.
+- Reorganiza Empresas e filiais: o formulário de cadastro fica antes da lista, e a edição oculta a lista até voltar.
+
 ## [0.18.9] - 2026-12-02
 
 ### Segurança
