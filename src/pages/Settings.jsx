@@ -1,4 +1,3 @@
-import { AppearanceFields } from "../components/AppearanceFields";
 import { CollapsibleSection } from "../components/CollapsibleSection";
 import { IndustrySetupFields } from "../components/IndustrySetupFields";
 import { normalizeModulesForIndustries } from "../domain/industryCatalog";
@@ -57,8 +56,8 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
           className="grid gap-4 sm:grid-cols-2"
         >
           <CollapsibleSection
-            title="Identidade e aparência"
-            description="Nome da empresa, cores, acessibilidade, fonte e endereço personalizado."
+            title="Dados e acesso da empresa"
+            description="Nome da empresa e endereços personalizados. Aparência e acessibilidade ficam em uma página própria."
             defaultOpen
             className="sm:col-span-2"
           >
@@ -69,7 +68,6 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             defaultValue={s.name}
             required
           />
-          <AppearanceFields settings={s} />
           <Field
             name="accountSlug"
             label={t("upgrade.accountSlug")}
