@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.20.1] - 2026-12-02
+
+### Corrigido
+- Invalida o cache antigo do service worker e impede que respostas HTML do fallback da SPA sejam armazenadas como arquivos JavaScript, CSS ou mídia.
+- Configura a revalidação do HTML e do service worker e o cache imutável dos assets versionados no Render e no Netlify.
+
 ## [0.20.0] - 2026-12-02
 
 ### Adicionado
