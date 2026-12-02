@@ -248,6 +248,7 @@ export async function readPublicStore(db, path, instagram, meter) {
   meter.authorized = true;
   const access = storeAccess(tid, settings);
   const realEstate = Array.isArray(settings.sectors) && settings.sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) && settings.enabledModules?.includes("property_management");
+  const barbershop = settings.sectors?.includes("barbershop") && settings.enabledModules?.includes("services");
   let properties = [];
   if (realEstate) {
     const snapshot = await db.collection(`tenants/${tid}/properties`).where("published", "==", true).limit(100).get();
@@ -258,6 +259,7 @@ export async function readPublicStore(db, path, instagram, meter) {
     products: [],
     menus: [],
     properties,
+    services: barbershop ? settings.barbershop?.services || [] : [],
   });
   if (result) result.instagram = await instagram.public(tid, meter);
   return result;
