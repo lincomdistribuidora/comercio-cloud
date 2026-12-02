@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.22] - 2026-12-02
+
+### Corrigido
+- Isola falhas ao carregar páginas internas para manter o menu e o cabeçalho disponíveis.
+
 ## [0.20.21] - 2026-12-02
 
 ### Corrigido
