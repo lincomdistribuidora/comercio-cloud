@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.6] - 2026-12-02
+
+### Corrigido
+- Remove o aviso de depreciação do `node-domexception` no ambiente Node.js 22 das Cloud Functions usando a API DOMException nativa, preservando o módulo CommonJS esperado pela dependência.
+
 ## [0.20.5] - 2026-12-02
 
 ### Segurança
