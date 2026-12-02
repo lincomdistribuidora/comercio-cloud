@@ -14,7 +14,7 @@ export function useWorkspace(activePage = "overview") {
     [notice, setNotice] = useState(null),
     [readyPageKey, setReadyPageKey] = useState(""),
     [salesListenerLimits, setSalesListenerLimits] = useState({});
-  const lastAuthenticatedUid = useRef("");
+  const activeUserUid = useRef("");
   const pageKey = activePage || "overview";
   const currentPageKey = `${user?.uid || ""}:${tenantId}:${pageKey}`;
   const salesScopeKey = `${user?.uid || ""}:${tenantId}`;
@@ -43,14 +43,17 @@ export function useWorkspace(activePage = "overview") {
     setSyncByKey((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.includes(marker))));
   }
   useEffect(() => repository.observe((nextUser) => {
-    if (nextUser?.uid && lastAuthenticatedUid.current && lastAuthenticatedUid.current !== nextUser.uid) {
+    const previousUid = activeUserUid.current;
+    const nextUid = nextUser?.uid || "";
+    activeUserUid.current = nextUid;
+    if (previousUid !== nextUid) {
       setPageDataByKey({});
       setSyncByKey({});
       setTenants([]);
       setTenantId("");
       setReadyPageKey("");
+      setSalesListenerLimits({});
     }
-    if (nextUser?.uid) lastAuthenticatedUid.current = nextUser.uid;
     setMembershipsLoading(Boolean(nextUser));
     setUser(nextUser);
   }), []);
@@ -93,7 +96,7 @@ export function useWorkspace(activePage = "overview") {
 
   useEffect(() => {
     let active = true;
-    if (!shouldListenSales) return () => { active = false; };
+    if (!shouldListenSales || activeUserUid.current !== user?.uid) return () => { active = false; };
     const prefix = `${user.uid}:${tenantId}:`;
     const pageKeys = {
       overview: prefix + "overview",
@@ -101,19 +104,20 @@ export function useWorkspace(activePage = "overview") {
       sales: prefix + "sales",
     };
     const stopSales = repository.subscribeSales(tenantId, (sales, metadata = {}) => {
-      if (!active) return;
+      if (!active || activeUserUid.current !== user.uid) return;
       const now = Date.now();
       setPageDataByKey((current) => {
         let changed = false;
         const next = { ...current };
         for (const [page, key] of Object.entries(pageKeys)) {
-          if (!current[key]) continue;
+          if (!active || activeUserUid.current !== user.uid || !current[key]) continue;
           next[key] = { ...current[key], sales: page === "overview" ? sales.slice(0, 8) : sales };
           changed = true;
         }
         return changed ? next : current;
       });
       setSyncByKey((current) => {
+        if (!active || activeUserUid.current !== user.uid) return current;
         const next = { ...current };
         for (const key of Object.values(pageKeys)) {
           const previous = current[key] || {};
@@ -127,7 +131,7 @@ export function useWorkspace(activePage = "overview") {
         }
         return next;
       });
-    }, (error) => { if (active) setError(error.message); }, liveSalesLimit);
+    }, (error) => { if (active && activeUserUid.current === user.uid) setError(error.message); }, liveSalesLimit);
     return () => {
       active = false;
       if (typeof stopSales === "function") stopSales();
@@ -136,34 +140,34 @@ export function useWorkspace(activePage = "overview") {
 
   useEffect(() => {
     let active = true;
-    if (!tenant) {
+    if (!user?.uid || activeUserUid.current !== user.uid || !tenant) {
       setReadyPageKey("");
       return () => { active = false; };
     }
     const onWorkspaceUpdate = (event) => {
-      if (active && event.detail?.key === currentPageKey) mergePageData(currentPageKey, event.detail.data || {});
+      if (active && activeUserUid.current === user.uid && event.detail?.key === currentPageKey) mergePageData(currentPageKey, event.detail.data || {});
     };
     const onWorkspaceSync = (event) => {
-      if (active && event.detail?.key === currentPageKey) {
+      if (active && activeUserUid.current === user.uid && event.detail?.key === currentPageKey) {
         setSyncByKey((current) => ({ ...current, [currentPageKey]: event.detail }));
       }
     };
     window.addEventListener("orbita:workspace-updated", onWorkspaceUpdate);
     window.addEventListener("orbita:workspace-sync", onWorkspaceSync);
     const validate = () => {
-      if (isFirebase && globalThis.navigator?.onLine !== false && document.visibilityState === "visible")
+      if (active && user?.uid && activeUserUid.current === user.uid && isFirebase && globalThis.navigator?.onLine !== false && document.visibilityState === "visible")
         void repository.validateWorkspace(tenantId, tenant.member, pageKey).catch(() => {});
     };
     const validationTimer = isFirebase ? window.setInterval(validate, 30_000) : null;
     window.addEventListener("focus", validate);
     repository.read(tenantId, tenant.member, pageKey)
       .then((partial) => {
-        if (!active) return;
+        if (!active || activeUserUid.current !== user.uid) return;
         mergePageData(currentPageKey, partial || {});
         setReadyPageKey(currentPageKey);
       })
       .catch((e) => {
-        if (!active) return;
+        if (!active || activeUserUid.current !== user.uid) return;
         setError(e.message);
         setSyncByKey((current) => ({ ...current, [currentPageKey]: { ...(current[currentPageKey] || {}), status: "failed", failedSince: current[currentPageKey]?.failedSince || Date.now() } }));
         setReadyPageKey(currentPageKey);

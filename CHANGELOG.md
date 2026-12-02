@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.20.27] - 2026-12-02
+
+### Corrigido
+- Encerra as validações e assinaturas do workspace ao sair da conta ou desmontar o painel, evitando chamadas autenticadas com sessão encerrada.
+- Bloqueia leituras e validações do workspace sem usuário autenticado, inclusive quando uma leitura de cache termina depois do logout.
+
 ## [0.20.26] - 2026-12-02
 
 ### Corrigido
