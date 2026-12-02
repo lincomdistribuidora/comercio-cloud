@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { repository } from "./repository";
 import { isFirebase } from "../infrastructure/firebase";
 /** Orquestra sessão, seleção de estabelecimento e mutações com erro visível. */
@@ -13,6 +13,7 @@ export function useWorkspace(activePage = "overview") {
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(null),
     [readyPageKey, setReadyPageKey] = useState("");
+  const lastAuthenticatedUid = useRef("");
   const pageKey = activePage || "overview";
   const currentPageKey = `${user?.uid || ""}:${tenantId}:${pageKey}`;
   const data = pageDataByKey[currentPageKey] || null;
@@ -29,11 +30,15 @@ export function useWorkspace(activePage = "overview") {
     setSyncByKey((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.includes(marker))));
   }
   useEffect(() => repository.observe((nextUser) => {
+    if (nextUser?.uid && lastAuthenticatedUid.current && lastAuthenticatedUid.current !== nextUser.uid) {
+      setPageDataByKey({});
+      setSyncByKey({});
+      setTenants([]);
+      setTenantId("");
+      setReadyPageKey("");
+    }
+    if (nextUser?.uid) lastAuthenticatedUid.current = nextUser.uid;
     setMembershipsLoading(Boolean(nextUser));
-    setPageDataByKey({});
-    setSyncByKey({});
-    setTenants([]);
-    setTenantId("");
     setUser(nextUser);
   }), []);
   async function refreshMemberships() {
@@ -46,12 +51,6 @@ export function useWorkspace(activePage = "overview") {
   }
   useEffect(() => {
     let active = true;
-    setPageDataByKey({});
-    setSyncByKey({});
-    setNotice(null);
-    setError("");
-    setTenants([]);
-    setTenantId("");
     if (!user) {
       setMembershipsLoading(false);
       return () => { active = false; };
@@ -177,10 +176,14 @@ export function useWorkspace(activePage = "overview") {
     setError("");
     try {
       if (isFirebase) {
-        repository.invalidateWorkspace(tenantId);
         repository.invalidateMemberships();
+        await Promise.all([
+          refreshMemberships(),
+          tenant ? repository.validateWorkspace(tenantId, tenant.member, pageKey, true) : Promise.resolve(),
+        ]);
+      } else {
+        await refreshMemberships();
       }
-      await refreshMemberships();
     } catch (e) {
       setError(e.message);
     } finally {

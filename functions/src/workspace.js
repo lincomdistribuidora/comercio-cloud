@@ -88,6 +88,7 @@ export async function workspaceSnapshot(db, req, meter) {
   const page = typeof req.data?.page === "string" ? req.data.page : "overview";
   const pageCollections = {
     overview: ["products", "properties"],
+    website: [],
     products: ["products"],
     properties: ["properties", "employees"],
     stock: ["products", "movements"],

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.20.20] - 2026-12-02
+
+### Corrigido
+- Preserva a página, o menu e os dados em memória ao sair e entrar novamente com a mesma conta.
+- Mantém o contexto da página durante atualizações em segundo plano e faz o botão Atualizar validar revisões sem apagar o cache local.
+- Reaproveita por cinco minutos o status da conexão Instagram ao reabrir Site da loja e evita consultas automáticas repetidas ao recuperar foco.
+- Recarrega uma vez o ambiente local quando remove um service worker antigo que poderia responder HTML no lugar de módulos JavaScript.
+
+
 ## [0.20.19] - 2026-12-02
 
 ### Revertido

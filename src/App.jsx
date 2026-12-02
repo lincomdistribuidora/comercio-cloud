@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
 const Menus = lazy(() => import("./pages/Menus").then((m) => ({ default: m.Menus })));
 const Storefront = lazy(() => import("./pages/Storefront").then((m) => ({ default: m.Storefront })));
@@ -84,8 +84,9 @@ export default function App() {
   const { theme, toggleTheme } = useTheme();
   const [partnerAccess, setPartnerAccess] = useState({ status: "loading", enrolled: false });
   const [splashMinimumVisible, setSplashMinimumVisible] = useState(false);
-  // O splash pertence apenas à inicialização de sessão; a troca de página usa o carregamento local do conteúdo.
-  const workspaceLoading = w.user === undefined || w.membershipsLoading;
+  const lastPageUserUid = useRef("");
+  // Contexto em cache mantém o shell e o menu visíveis enquanto as associações são atualizadas.
+  const workspaceLoading = w.user === undefined || (w.membershipsLoading && !w.tenant);
   useEffect(() => {
     let active = true;
     if (!w.user?.uid || !isFirebase) {
@@ -139,24 +140,34 @@ export default function App() {
     [platform, setPlatform] = useState(null),
     [showBusinesses, setShowBusinesses] = useState(false);
   useEffect(() => {
+    if (!w.user || storefrontRoute(window.location)) return;
     setPlatform(null);
-    if (w.user && !storefrontRoute(window.location)) {
-      const params = new URLSearchParams(window.location.search);
-      const openBusinesses = params.get("orbitaAfterLogin") === "businesses";
-      params.delete("orbitaAfterLogin");
-      const query = params.toString();
-      window.history.replaceState(
-        null,
-        "",
-        `${window.location.pathname}${query ? `?${query}` : ""}#/app`,
-      );
-      setPage(openBusinesses ? "businesses" : w.user.platformAdmin ? "platform" : "overview");
-    } else {
-      setPage("overview");
+    const params = new URLSearchParams(window.location.search);
+    const openBusinesses = params.get("orbitaAfterLogin") === "businesses";
+    params.delete("orbitaAfterLogin");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}#/app`,
+    );
+    const sameSessionUser = lastPageUserUid.current === w.user.uid;
+    lastPageUserUid.current = w.user.uid;
+    if (openBusinesses) {
+      setPage("businesses");
+      return;
+    }
+    if (w.user.platformAdmin) {
+      setPage("platform");
+      return;
+    }
+    if (!sameSessionUser) {
+      setPage(localStorage.getItem(`orbita:last-page:${w.user.uid}`) || "overview");
     }
   }, [w.user?.uid]);
   function navigate(next) {
     setPage(next);
+    if (w.user?.uid) localStorage.setItem(`orbita:last-page:${w.user.uid}`, next);
     setMobile(false);
   }
   function goBack() {

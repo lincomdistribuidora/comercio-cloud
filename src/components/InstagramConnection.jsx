@@ -11,8 +11,8 @@ export function InstagramConnection({ tenantId }) {
     [notice, setNotice] = useState("");
   const available = isFirebase || sharedLocal;
   const dirty = useRef(false);
-  async function refresh() {
-    if (available) setStatus(await repository.instagramStatus(tenantId));
+  async function refresh(force = false) {
+    if (available) setStatus(await repository.instagramStatus(tenantId, { force }));
   }
   useEffect(() => {
     let active = true;
@@ -41,7 +41,7 @@ export function InstagramConnection({ tenantId }) {
     try {
       const result = await repository[method](tenantId, ...args);
       dirty.current = false;
-      await refresh();
+      if (method !== "instagramStatus") await refresh(true);
       setNotice(
         method === "instagramStatus"
           ? result.configured

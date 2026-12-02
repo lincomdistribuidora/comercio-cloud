@@ -17,12 +17,15 @@ import { firebase } from "./firebase";
 import { canStoreLocally, reportStorageProblem, refreshStorageStatus } from "./clientStorage";
 
 const MEMBERSHIPS_CACHE_TTL_MS = 15_000;
+const INSTAGRAM_STATUS_CACHE_TTL_MS = 5 * 60_000;
 const WORKSPACE_REVALIDATE_MS = 5 * 60_000;
 const WORKSPACE_RETRY_MS = 30_000;
 const OWNED_REVALIDATE_MS = 5 * 60_000;
 const CACHE_DB_NAME = "orbita-local-data-v1", CACHE_STORE = "records";
 const workspaceCache = new Map(), workspaceInflight = new Map(), validationInflight = new Map();
 const membershipsCache = new Map(), membershipsInflight = new Map();
+const instagramStatusCache = new Map(), instagramStatusInflight = new Map();
+const instagramCacheKey = (tenantId) => `${firebase.auth.currentUser?.uid || "anonymous"}:${tenantId}`;
 const ownedCache = new Map(), ownedInflight = new Map();
 const workspaceEpoch = new Map();
 let observedUid = null, cacheDbPromise = null;
@@ -101,11 +104,7 @@ export const firebaseRepository = {
   observe(cb) {
     return onAuthStateChanged(firebase.auth, async (user) => {
       const nextUid = user?.uid || null;
-      if (observedUid !== nextUid) {
-        observedUid = nextUid;
-        invalidateWorkspace();
-        invalidateMemberships();
-      }
+      if (observedUid !== nextUid) observedUid = nextUid;
       if (!user) {
         cb(null);
         return;
@@ -149,10 +148,8 @@ export const firebaseRepository = {
     await sendEmailVerification(user);
   },
   async logout() {
-    // Limpa somente os mapas em memória; os registros persistentes permanecem isolados pelo UID para o próximo login.
+    // Os caches são separados pelo UID e permanecem disponíveis para o próximo login.
     await signOut(firebase.auth);
-    invalidateWorkspace();
-    invalidateMemberships();
   },
   async resetPassword(email) {
     await sendPasswordResetEmail(firebase.auth, email);
@@ -252,7 +249,7 @@ export const firebaseRepository = {
     }).finally(() => { if (workspaceInflight.get(key) === request) workspaceInflight.delete(key); });
     workspaceInflight.set(key, request); return request;
   },
-  async validateWorkspace(tenantId, _member, page = "overview") {
+  async validateWorkspace(tenantId, _member, page = "overview", force = false) {
     const uid = firebase.auth.currentUser?.uid || "anonymous", key = `${uid}:${tenantId}:${page}`;
     if (validationInflight.has(key)) return validationInflight.get(key);
     const request = (async () => {
@@ -264,7 +261,7 @@ export const firebaseRepository = {
         workspaceCache.set(key, cached);
       }
       const retryInterval = cached.lastValidationFailed ? WORKSPACE_RETRY_MS : WORKSPACE_REVALIDATE_MS;
-      if (Date.now() - (cached.attemptedAt || cached.validatedAt) < retryInterval) return cached.value;
+      if (!force && Date.now() - (cached.attemptedAt || cached.validatedAt) < retryInterval) return cached.value;
       cached.attemptedAt = Date.now();
       workspaceCache.set(key, cached);
       try {
@@ -304,10 +301,22 @@ export const firebaseRepository = {
     return (await httpsCallable(firebase.functions, "publicStore")({ path }))
       .data;
   },
-  async instagramStatus(tenantId) {
-    return (
-      await httpsCallable(firebase.functions, "instagramStatus")({ tenantId })
-    ).data;
+  async instagramStatus(tenantId, { force = false } = {}) {
+    const cacheKey = instagramCacheKey(tenantId);
+    const cached = instagramStatusCache.get(cacheKey);
+    if (!force && cached && cached.expiresAt > Date.now()) return cached.value;
+    if (!force && instagramStatusInflight.has(cacheKey)) return instagramStatusInflight.get(cacheKey);
+    const request = httpsCallable(firebase.functions, "instagramStatus")({ tenantId })
+      .then(({ data }) => {
+        instagramStatusCache.set(cacheKey, { value: data, expiresAt: Date.now() + INSTAGRAM_STATUS_CACHE_TTL_MS });
+        trimMap(instagramStatusCache, 24);
+        return data;
+      })
+      .finally(() => {
+        if (instagramStatusInflight.get(cacheKey) === request) instagramStatusInflight.delete(cacheKey);
+      });
+    instagramStatusInflight.set(cacheKey, request);
+    return request;
   },
   async instagramStart(tenantId) {
     return (
@@ -315,33 +324,28 @@ export const firebaseRepository = {
     ).data;
   },
   async instagramSelect(tenantId, accountId) {
-    return (
-      await httpsCallable(
-        firebase.functions,
-        "instagramSelect",
-      )({ tenantId, accountId })
-    ).data;
+    const result = (await httpsCallable(firebase.functions, "instagramSelect")({ tenantId, accountId })).data;
+    instagramStatusCache.delete(instagramCacheKey(tenantId));
+    instagramStatusInflight.delete(instagramCacheKey(tenantId));
+    return result;
   },
   async instagramSync(tenantId) {
-    return (
-      await httpsCallable(firebase.functions, "instagramSync")({ tenantId })
-    ).data;
+    const result = (await httpsCallable(firebase.functions, "instagramSync")({ tenantId })).data;
+    instagramStatusCache.delete(instagramCacheKey(tenantId));
+    instagramStatusInflight.delete(instagramCacheKey(tenantId));
+    return result;
   },
   async instagramPreferences(tenantId, preferences) {
-    return (
-      await httpsCallable(
-        firebase.functions,
-        "instagramPreferences",
-      )({ tenantId, preferences })
-    ).data;
+    const result = (await httpsCallable(firebase.functions, "instagramPreferences")({ tenantId, preferences })).data;
+    instagramStatusCache.delete(instagramCacheKey(tenantId));
+    instagramStatusInflight.delete(instagramCacheKey(tenantId));
+    return result;
   },
   async instagramDisconnect(tenantId) {
-    return (
-      await httpsCallable(
-        firebase.functions,
-        "instagramDisconnect",
-      )({ tenantId })
-    ).data;
+    const result = (await httpsCallable(firebase.functions, "instagramDisconnect")({ tenantId })).data;
+    instagramStatusCache.delete(instagramCacheKey(tenantId));
+    instagramStatusInflight.delete(instagramCacheKey(tenantId));
+    return result;
   },
   async usageReport(tenantId, month) {
     return (

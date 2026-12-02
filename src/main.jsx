@@ -79,7 +79,9 @@ async function renderApplication() {
         // No localhost, limpe também caches de versões antigas do app e do Vite.
         await Promise.all(names.map((name) => caches.delete(name)));
       }
-      if (wasControlled) {
+      const cleanupKey = `orbita:dev-worker-cleaned:${window.location.origin}`;
+      if ((wasControlled || registrations.length) && sessionStorage.getItem(cleanupKey) !== "1") {
+        sessionStorage.setItem(cleanupKey, "1");
         window.location.reload();
         return;
       }
