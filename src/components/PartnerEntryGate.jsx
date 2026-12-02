@@ -25,7 +25,9 @@ export function PartnerEntryGate({ children }) {
         const { data } = await httpsCallable(firebase.functions, "partnerEnrollment")({ action: "lookup" });
         if (current !== generation) return;
         if (typeof data.enrolled !== "boolean") throw new Error("Atualize a função partnerEnrollment para continuar.");
-        if (data.enrolled) window.location.replace("/#/parceiros/portal");
+        const route = window.location.hash.replace(/^#\/?/, "").split("?")[0];
+        const enteredThroughHome = !route || route === "home";
+        if (data.enrolled && enteredThroughHome) window.location.replace("/#/parceiros/portal");
         else setStatus("ready");
       } catch (e) {
         if (current !== generation) return;
