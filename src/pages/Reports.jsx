@@ -55,7 +55,7 @@ export function Reports({ data, member, tenantName }) {
           .toLocaleLowerCase()
           .includes(search.toLocaleLowerCase()),
     ),
-    sales = data.sales.filter(
+    sales = (data.sales || []).filter(
       (s) =>
         s.status === "completed" &&
         (!from || s.date.slice(0, 10) >= from) &&

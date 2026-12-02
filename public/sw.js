@@ -1,4 +1,4 @@
-const CACHE_NAME = "orbita-app-shell-v4";
+const CACHE_NAME = "orbita-app-shell-v5";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/orbita-icon.svg", "/orbita-icon-192.png", "/orbita-icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -57,6 +57,29 @@ self.addEventListener("notificationclick", (event) => {
   }));
 });
 
+function expectedAssetMime(pathname) {
+  if (/\.js$/i.test(pathname)) return "text/javascript";
+  if (/\.css$/i.test(pathname)) return "text/css";
+  if (/\.svg$/i.test(pathname)) return "image/svg+xml";
+  if (/\.png$/i.test(pathname)) return "image/png";
+  if (/\.(?:jpg|jpeg)$/i.test(pathname)) return "image/jpeg";
+  if (/\.webp$/i.test(pathname)) return "image/webp";
+  if (/\.woff2$/i.test(pathname)) return "font/woff2";
+  if (/\.woff$/i.test(pathname)) return "font/woff";
+  return "application/octet-stream";
+}
+
+function hasExpectedAssetType(pathname, response) {
+  if (!response.ok) return false;
+  const contentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (/\.js$/i.test(pathname)) return /javascript|ecmascript/.test(contentType);
+  if (/\.css$/i.test(pathname)) return contentType === "text/css";
+  if (/\.svg$/i.test(pathname)) return contentType === "image/svg+xml";
+  if (/\.(?:png|jpg|jpeg|webp)$/i.test(pathname)) return contentType.startsWith("image/");
+  if (/\.woff2?$/i.test(pathname)) return contentType.startsWith("font/") || contentType === "application/font-woff" || contentType === "application/octet-stream";
+  return false;
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
@@ -89,14 +112,23 @@ self.addEventListener("fetch", (event) => {
   // Cacheia apenas assets gerados pelo build de produção do Vite.
   // Módulos e dependências temporárias do servidor local nunca entram neste cache.
   if (url.pathname.startsWith("/assets/") && /\.(?:js|css|svg|png|jpg|jpeg|webp|woff2?)$/i.test(url.pathname)) {
-    event.respondWith(
-      caches.match(request).then((cached) => cached || fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      })),
-    );
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request);
+      if (cached && hasExpectedAssetType(url.pathname, cached)) return cached;
+      if (cached) await cache.delete(request);
+
+      const response = await fetch(request);
+      if (!hasExpectedAssetType(url.pathname, response)) {
+        // A SPA fallback can return index.html with status 200 for a missing JS/CSS chunk.
+        // Never cache or expose that HTML as an executable asset.
+        return new Response("Asset não encontrado ou tipo de conteúdo inválido.", {
+          status: 404,
+          headers: { "Content-Type": expectedAssetMime(url.pathname), "Cache-Control": "no-store" },
+        });
+      }
+      await cache.put(request, response.clone());
+      return response;
+    })());
   }
 });

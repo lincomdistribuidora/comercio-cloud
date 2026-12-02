@@ -1,14 +1,19 @@
 import { isPlatformOperator } from "./platformOperator.js";
 
+/** Classifica os perfis pelos índices de conta que o fluxo de login já mantém. */
 export async function classifyAccountRoles(db, uid, token) {
-  const [partner, memberships] = await Promise.all([
+  const [partner, tenantRefs] = await Promise.all([
     db.collection("partners").doc(uid).get(),
-    db.collectionGroup("members").where("uid", "==", uid).limit(500).get(),
+    db.collection(`users/${uid}/tenants`).limit(500).get(),
   ]);
+  const memberRefs = tenantRefs.docs.map((ref) =>
+    db.doc(`tenants/${ref.id}/members/${uid}`),
+  );
+  const memberships = memberRefs.length ? await db.getAll(...memberRefs) : [];
   const roles = [];
   if (isPlatformOperator(token)) roles.push("admin");
   if (partner.exists) roles.push("socio");
-  if (memberships.docs.some((doc) => doc.get("active") === true)) roles.push("cliente");
+  if (memberships.some((doc) => doc.get("active") === true)) roles.push("cliente");
   if (!roles.length) roles.push("cliente");
   return [...new Set(roles)];
 }

@@ -1,4 +1,4 @@
-# Órbita — gestão comercial · v0.3.0
+# Órbita — gestão comercial · v0.20.8
 
 React JavaScript + Vite + Tailwind. Desenvolvimento local primeiro; integração Firebase existente permanece separada, sem deploy nesta entrega. Português (Brasil), modo claro/escuro e arquitetura em domínio, aplicação, infraestrutura e apresentação. Um único CSS com Tailwind.
 
@@ -101,16 +101,34 @@ O modo padrão permanece local. Não há mudança ou deploy em projetos existent
 
 Quando chegar a integração: copie `.env.example` para `.env.local`, configure o projeto e use `VITE_DATA_ADAPTER=firebase`. O adaptador Firebase atual suporta e-mail/senha e exige Functions publicadas para os comandos comerciais. Username, telefone + senha, bootstrap local e arquivos locais deste PR ainda **não** possuem fluxo equivalente de autenticação/armazenamento na nuvem; no modo Firebase, o formulário de equipe permanece por e-mail. Não habilite em produção esperando suporte automático a esses novos identificadores.
 
-Functions em São Paulo: `southamerica-east1` no backend e na configuração padrão do frontend. Firestore e o futuro bucket devem ter sua localização escolhida separadamente. Functions usam `minInstances: 0`, `maxInstances: 10`; isso não é um teto de faturamento.
+Functions em São Paulo usam `southamerica-east1`. O limite padrão agora é `minInstances: 0` e `maxInstances: 2` por função, incluindo os endpoints que antes tinham limites explícitos maiores. Esse limite reduz picos, mas não é uma cota global do projeto nem um teto de faturamento: todas as instâncias ativas na região ainda compartilham a cota regional de CPU. Se ela for atingida, novas instâncias podem falhar e as chamadas podem retornar 503. Ajuste limites por função após observar o tráfego real.
 
-```bash
-cd functions
-npm install
-cd ..
-firebase deploy --only functions:orbita,firestore --project SEU_PROJECT_ID
+### Teste local sem acessar produção
+
+O `firebase.json` já configura Auth, Firestore, Functions e Storage Emulator. Use um ID `demo-` para impedir que o Firebase CLI opere em um projeto real. Na raiz do repositório, em dois terminais PowerShell:
+
+```powershell
+Copy-Item .env.emulator.example .env.emulator.local
+npm ci
+npm --prefix functions ci
+firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage
 ```
 
-Blaze é necessário para publicar Functions e usar Cloud Storage. Teste local não exige Blaze. Informações oficiais: https://firebase.google.com/docs/functions/get-started e https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024 . Não há promessa de custo zero; regiões, uso e serviços auxiliares afetam a cobrança. Configure orçamento/alertas quando ativar faturamento.
+No segundo terminal:
+
+```powershell
+npm run dev -- --mode emulator
+```
+
+O `.env.emulator.local` configura `VITE_USE_EMULATORS=true` e tem precedência sobre `.env.local`, preservando sua configuração existente. Confirme essa variável antes de usar a aplicação. Não use `VITE_USE_EMULATORS=false` com credenciais de produção durante testes. Para validar Google OAuth, push, Mercado Pago ou comportamento integrado real, crie um projeto Firebase de homologação separado, configure nele seus próprios parâmetros e segredos e selecione explicitamente esse projeto antes de publicar. Uma branch chamada `homologacao` não separa recursos se continuar usando o ID `comercio-cloud`.
+
+Para publicar Functions, selecione primeiro o projeto de homologação correto e confira o ID exibido pelo Firebase CLI antes do deploy. Não use o comando abaixo sem substituir o ID por um projeto separado de homologação:
+
+```bash
+firebase deploy --only functions:orbita,firestore --project SEU_PROJECT_ID_DE_HOMOLOGACAO
+```
+
+Blaze é necessário para publicar Functions e usar Cloud Storage. O emulador local não exige Blaze. Informações oficiais: https://firebase.google.com/docs/functions/get-started e https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024 . Regiões, uso e serviços auxiliares afetam a cobrança; configure alertas de orçamento no projeto de homologação.
 
 ## Métricas, planos e internacionalização
 

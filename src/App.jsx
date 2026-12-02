@@ -1,10 +1,13 @@
-import { Fragment, lazy, Suspense, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
 const Menus = lazy(() => import("./pages/Menus").then((m) => ({ default: m.Menus })));
 const Storefront = lazy(() => import("./pages/Storefront").then((m) => ({ default: m.Storefront })));
 const WebsiteSettings = lazy(() => import("./pages/WebsiteSettings").then((m) => ({ default: m.WebsiteSettings })));
 import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
+import { LoadingSplash } from "./components/LoadingSplash";
+import { ConnectionStatus } from "./components/ConnectionStatus";
+import { StorageStatus } from "./components/StorageStatus";
 import { HelpTour } from "./components/HelpTour";
 import { IndustrySetupFields } from "./components/IndustrySetupFields";
 import { OrbitWelcome } from "./components/OrbitWelcome";
@@ -20,6 +23,7 @@ import { SessionGreeting } from "./components/SessionGreeting";
 import { AppVersion } from "./components/AppVersion";
 const PublicSite = lazy(() => import("./pages/PublicSite").then((m) => ({ default: m.PublicSite })));
 const Businesses = lazy(() => import("./pages/Businesses").then((m) => ({ default: m.Businesses })));
+const AppearanceAccessibility = lazy(() => import("./pages/AppearanceAccessibility").then((m) => ({ default: m.AppearanceAccessibility })));
 const PropertyManagement = lazy(() => import("./pages/PropertyManagement").then((m) => ({ default: m.PropertyManagement })));
 const Platform = lazy(() => import("./pages/Platform").then((m) => ({ default: m.Platform })));
 const QualityManagement = lazy(() => import("./pages/QualityManagement").then((m) => ({ default: m.QualityManagement })));
@@ -52,11 +56,13 @@ import {
   ArrowLeft,
   Moon,
   Sun,
+  Palette,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
 import { sharedLocal } from "./infrastructure/localServerRepository";
-import { isFirebase } from "./infrastructure/firebase";
+import { firebase, isFirebase } from "./infrastructure/firebase";
+import { httpsCallable } from "firebase/functions";
 import { can } from "./domain/policy";
 
 const EmployeeVouchers = lazy(() => import("./pages/EmployeeVouchers").then((m) => ({ default: m.EmployeeVouchers })));
@@ -71,66 +77,165 @@ const Settings = workspacePage("Settings");
 const Usage = workspacePage("Usage");
 const Contacts = workspacePage("Contacts");
 import { Button, Field, Card } from "./components/ui";
+import { PageLoadBoundary } from "./components/PageLoadBoundary";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
-  const w = useWorkspace();
+  const [page, setPage] = useState("overview");
+  const [visitedPages, setVisitedPages] = useState(["overview"]);
+  const [pageSnapshots, setPageSnapshots] = useState({});
+  const pageScrollPositions = useRef({});
+  const workspaceScope = useRef("");
+  const workspaceContext = useRef(null);
+  const w = useWorkspace(page);
+  const workspaceContextKey = `${w.user?.uid || ""}:${w.tenantId || ""}`;
+  const retainedWorkspaceData = workspaceContext.current?.scope === workspaceContextKey
+    ? workspaceContext.current.data
+    : null;
+  const appData = w.data
+    ? {
+        ...(retainedWorkspaceData || {}),
+        ...w.data,
+        settings: w.data.settings || retainedWorkspaceData?.settings,
+      }
+    : retainedWorkspaceData;
+  useEffect(() => {
+    const nextScope = `${w.user?.uid || ""}:${w.tenantId || ""}`;
+    if (workspaceScope.current !== nextScope) {
+      workspaceScope.current = nextScope;
+      setPageSnapshots({});
+      workspaceContext.current = null;
+      setVisitedPages([w.user?.platformAdmin ? "platform" : "overview"]);
+      pageScrollPositions.current = {};
+    }
+  }, [w.user?.uid, w.user?.platformAdmin, w.tenantId]);
+  useEffect(() => {
+    if (!w.data || !w.user?.uid || !w.tenantId) return;
+    const key = `${w.user.uid}:${w.tenantId}:${page}`;
+    const previous = workspaceContext.current?.scope === workspaceContextKey
+      ? workspaceContext.current.data
+      : {};
+    workspaceContext.current = {
+      scope: workspaceContextKey,
+      data: { ...previous, ...w.data, settings: w.data.settings || previous.settings },
+    };
+    setPageSnapshots((current) => ({ ...current, [key]: w.data }));
+  }, [w.data, w.user?.uid, w.tenantId, page, workspaceContextKey]);
+  useEffect(() => {
+    setVisitedPages((current) => current.includes(page) ? current : [...current, page]);
+  }, [page]);
+  useLayoutEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: pageScrollPositions.current[page] || 0, left: 0 });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [page]);
   const { theme, toggleTheme } = useTheme();
+  const [partnerAccess, setPartnerAccess] = useState({ status: "loading", enrolled: false });
+  const [splashMinimumVisible, setSplashMinimumVisible] = useState(false);
+  const lastPageUserUid = useRef("");
+  // Contexto em cache mantém o shell e o menu visíveis enquanto as associações são atualizadas.
+  const workspaceLoading = w.user === undefined ||
+    (w.membershipsLoading && !w.tenant) ||
+    Boolean(w.user && w.tenant && !appData && w.pageLoading);
+  useEffect(() => {
+    let active = true;
+    if (!w.user?.uid || !isFirebase) {
+      setPartnerAccess({ status: "ready", enrolled: false });
+      return () => { active = false; };
+    }
+    setPartnerAccess({ status: "loading", enrolled: false });
+    httpsCallable(firebase.functions, "partnerEnrollment")({ action: "lookup" })
+      .then(({ data }) => {
+        if (active) setPartnerAccess({ status: "ready", enrolled: data?.enrolled === true });
+      })
+      .catch(() => {
+        if (active) setPartnerAccess({ status: "unavailable", enrolled: false });
+      });
+    return () => { active = false; };
+  }, [w.user?.uid]);
+  useEffect(() => {
+    if (!w.user) {
+      setSplashMinimumVisible(false);
+      return;
+    }
+    if (workspaceLoading) {
+      setSplashMinimumVisible(true);
+      return;
+    }
+    if (!splashMinimumVisible) return;
+    const timer = window.setTimeout(() => setSplashMinimumVisible(false), 500);
+    return () => window.clearTimeout(timer);
+  }, [workspaceLoading, w.user?.uid, splashMinimumVisible]);
   useEffect(() => {
     if (storefrontRoute(window.location)) return;
-    const profile = w.data?.settings?.accessibilityProfile || "standard";
+    const profile = appData?.settings?.accessibilityProfile || "standard";
     if (profile === "standard") delete document.documentElement.dataset.colorVision;
     else document.documentElement.dataset.colorVision = profile;
     return () => { delete document.documentElement.dataset.colorVision; };
-  }, [w.data?.settings?.accessibilityProfile]);
+  }, [appData?.settings?.accessibilityProfile]);
   const { t } = useTranslation();
   const backRegistry = useBackRegistry();
-  const [pageHistory, setPageHistory] = useState([]);
   const [onboardIndustries, setOnboardIndustries] = useState([]);
   const [onboardModules, setOnboardModules] = useState([]);
   const [onboardStep, setOnboardStep] = useState(0);
   const [businessName, setBusinessName] = useState("");
   const [showOrbitWelcome, setShowOrbitWelcome] = useState(false);
-  useEffect(() => { if (!w.data?.settings?.onboardingComplete || !w.tenantId || !w.user?.uid) { setShowOrbitWelcome(false); return; } const key = `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`; setShowOrbitWelcome(localStorage.getItem(key) !== "dismissed"); }, [w.data?.settings?.onboardingComplete, w.tenantId, w.user?.uid]);
+  useEffect(() => { if (!appData?.settings?.onboardingComplete || !w.tenantId || !w.user?.uid) { setShowOrbitWelcome(false); return; } const key = `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`; setShowOrbitWelcome(localStorage.getItem(key) !== "dismissed"); }, [appData?.settings?.onboardingComplete, w.tenantId, w.user?.uid]);
   function dismissOrbitWelcome() { localStorage.setItem(`orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`, "dismissed"); setShowOrbitWelcome(false); }
   const [saleContext, setSaleContext] = useState(null);
   useEffect(() => {
     setSaleContext(null);
-    setPageHistory([]);
   }, [w.user?.uid, w.tenantId]);
-  const [page, setPage] = useState("overview"),
-    [mobile, setMobile] = useState(false),
+  const [mobile, setMobile] = useState(false),
     [platform, setPlatform] = useState(null),
     [showBusinesses, setShowBusinesses] = useState(false);
   useEffect(() => {
+    if (!w.user || storefrontRoute(window.location)) return;
     setPlatform(null);
-    if (w.user && !storefrontRoute(window.location)) {
-      const params = new URLSearchParams(window.location.search);
-      const openBusinesses = params.get("orbitaAfterLogin") === "businesses";
-      params.delete("orbitaAfterLogin");
-      const query = params.toString();
-      window.history.replaceState(
-        null,
-        "",
-        `${window.location.pathname}${query ? `?${query}` : ""}#/app`,
-      );
-      setPage(openBusinesses ? "businesses" : w.user.platformAdmin ? "platform" : "overview");
-    } else {
-      setPage("overview");
+    const params = new URLSearchParams(window.location.search);
+    const openBusinesses = params.get("orbitaAfterLogin") === "businesses";
+    params.delete("orbitaAfterLogin");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}#/app`,
+    );
+    const sameSessionUser = lastPageUserUid.current === w.user.uid;
+    lastPageUserUid.current = w.user.uid;
+    if (openBusinesses) {
+      setPage("businesses");
+      return;
+    }
+    if (w.user.platformAdmin) {
+      setPage("platform");
+      return;
+    }
+    if (!sameSessionUser) {
+      setPage(localStorage.getItem(`orbita:last-page:${w.user.uid}`) || "overview");
     }
   }, [w.user?.uid]);
   function navigate(next) {
-    if (next !== page) setPageHistory((history) => [...history, page]);
+    pageScrollPositions.current[page] = window.scrollY;
+    if (w.data && w.user?.uid && w.tenantId) {
+      const key = `${w.user.uid}:${w.tenantId}:${page}`;
+      const previous = workspaceContext.current?.scope === workspaceContextKey
+        ? workspaceContext.current.data
+        : {};
+      workspaceContext.current = {
+        scope: workspaceContextKey,
+        data: { ...previous, ...w.data, settings: w.data.settings || previous.settings },
+      };
+      setPageSnapshots((current) => ({ ...current, [key]: w.data }));
+    }
+    setVisitedPages((current) => current.includes(next) ? current : [...current, next]);
     setPage(next);
+    if (w.user?.uid) localStorage.setItem(`orbita:last-page:${w.user.uid}`, next);
     setMobile(false);
   }
   function goBack() {
-    if (backRegistry.back) backRegistry.back();
-    else {
-      const previous = pageHistory.at(-1) || "overview";
-      setPageHistory((history) => history.slice(0, -1));
-      setSaleContext(null);
-      setPage(previous);
-    }
+    if (!backRegistry.back) return;
+    backRegistry.back();
     window.scrollTo({ top: 0 });
   }
   if (storefrontRoute(window.location))
@@ -139,12 +244,8 @@ export default function App() {
         <Storefront path={storefrontRoute(window.location)} />
       </Suspense>
     );
-  if (w.user === undefined || w.membershipsLoading)
-    return (
-      <main className="grid min-h-screen place-items-center">
-        <p role="status" aria-live="polite">{t("loading")}</p>
-      </main>
-    );
+  if (workspaceLoading || (w.user && splashMinimumVisible))
+    return <LoadingSplash tenantId={w.tenantId} settings={appData?.settings} message={t("loading")} />;
   if (!w.user) return (
     <Suspense fallback={<main className="grid min-h-screen place-items-center"><p role="status" aria-live="polite">{t("loading")}</p></main>}>
       <PublicSite theme={theme} toggleTheme={toggleTheme} />
@@ -191,9 +292,9 @@ export default function App() {
       </main>
     );
   const member = w.tenant.member;
-  const sectors = w.data?.settings?.sectors || (w.data?.settings?.sector === "distributor" ? ["distributor"] : []);
+  const sectors = appData?.settings?.sectors || (appData?.settings?.sector === "distributor" ? ["distributor"] : []);
   // Compatibilidade defensiva: módulos antigos/incompatíveis não aparecem nem em contas já criadas.
-  const enabledModules = new Set(normalizeModulesForIndustries(w.data?.settings?.enabledModules, sectors));
+  const enabledModules = new Set(normalizeModulesForIndustries(appData?.settings?.enabledModules, sectors));
   const hasModule = (id) => enabledModules.has(id);
   const isRealEstate = sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector));
   const pages = w.user.platformAdmin ? [
@@ -218,7 +319,7 @@ export default function App() {
     ...(hasModule("finance") && can(member, "finance.manage") ? [["finance", Wallet]] : []),
     ...(hasModule("website") && can(member, "website.manage") ? [["website", Building2]] : []),
     ...(hasModule("menus") && can(member, "website.manage") ? [["menus", BookOpen]] : []),
-    ...(hasModule("employee_vouchers") && (member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (w.data?.employeeLedger?.length || 0) > 0) ? [["vouchers", Wallet]] : []),
+    ...(hasModule("employee_vouchers") && (member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (appData?.employeeLedger?.length || 0) > 0) ? [["vouchers", Wallet]] : []),
     ...(can(member, "files.manage") && !isFirebase ? [["files", FolderOpen]] : []),
     ...(w.user.platformAdmin ? [["platform", ShieldCheck]] : []),
     ...(member.role === "owner" || w.user.platformAdmin ? [
@@ -226,6 +327,7 @@ export default function App() {
       ["backup", FolderOpen],
       ["usage", Activity],
       ["settings", SettingsIcon],
+      ["appearance", Palette],
     ] : []),
   ];
   const props = {
@@ -240,6 +342,7 @@ export default function App() {
     saleContext,
     onNewSale: (customerId) => {
       setSaleContext({ customerId, token: crypto.randomUUID() });
+      pageScrollPositions.current.sales = 0;
       navigate("sales");
       setMobile(false);
       window.scrollTo({ top: 0 });
@@ -269,6 +372,7 @@ export default function App() {
     team: Team,
     finance: Finance,
     settings: Settings,
+    appearance: AppearanceAccessibility,
     website: WebsiteSettings,
     menus: Menus,
     files: Files,
@@ -285,24 +389,23 @@ export default function App() {
   };
   const visiblePages = pages;
   const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : "overview";
-  const Page = components[effectivePage];
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
       <div
         className="min-h-screen lg:flex"
         data-help-app
-        data-company-theme={!!w.data?.settings.backgroundColor || undefined}
+        data-company-theme={!!appData?.settings?.backgroundColor || undefined}
         data-company-dark={
           companyAppearance(
-            w.data?.settings.backgroundColor,
-            w.data?.settings.accentColor,
-            w.data?.settings.fontFamily,
+            appData?.settings?.backgroundColor,
+            appData?.settings?.accentColor,
+            appData?.settings?.fontFamily,
           )?.color === "#ffffff" || undefined
         }
         style={companyAppearance(
-          w.data?.settings.backgroundColor,
-          w.data?.settings.accentColor,
-          w.data?.settings.fontFamily,
+          appData?.settings?.backgroundColor,
+          appData?.settings?.accentColor,
+          appData?.settings?.fontFamily,
         )}
       >
         {mobile && (
@@ -318,9 +421,9 @@ export default function App() {
         >
           <div className="px-3 py-4 text-3xl font-bold tracking-tight text-brand">
             <CompanyLogo
-              key={w.tenantId + ":" + (w.data?.settings.logoId || "")}
+              key={w.tenantId + ":" + (appData?.settings?.logoId || "")}
               tenantId={w.tenantId}
-              settings={w.data?.settings}
+              settings={appData?.settings}
             />
           </div>
           <div className="my-5 rounded-xl bg-mist p-3" data-help-workspace>
@@ -363,6 +466,7 @@ export default function App() {
               </button>
               </Fragment>
             ))}
+            {isFirebase && <a href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className="flex w-full items-center rounded-xl px-3 py-3 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300">{partnerAccess.status === "loading" ? "Verificando perfil de sócio…" : partnerAccess.enrolled ? "Acessar área de sócio" : "Conhecer programa de sócios"}</a>}
             <a href="/#/patrocinador" className="flex w-full items-center rounded-xl px-3 py-3 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300">Quero patrocinar a Órbita</a>
             <a href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className="flex w-full items-center rounded-xl px-3 py-3 text-sm text-slate-500 hover:bg-mist dark:text-slate-300">Central de suporte</a>
           </nav>
@@ -372,7 +476,7 @@ export default function App() {
               import.meta.env.VITE_ENABLE_DEMO_SWITCHER === "true" && (
                 <DemoSessionSwitch
                   key={
-                    w.data?.employees
+                    appData?.employees
                       ?.map((e) => e.uid + e.name + e.active)
                       .join(",") || w.user.uid
                   }
@@ -384,7 +488,7 @@ export default function App() {
             <HelpTour
               page={effectivePage}
               tenantId={w.tenantId}
-              disabled={!w.data || w.busy}
+              disabled={!appData || w.busy}
               onStart={() => setMobile(false)}
             />
             <Preferences theme={theme} toggleTheme={toggleTheme} />
@@ -411,22 +515,19 @@ export default function App() {
             className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10"
           >
             <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
-              <button
-                type="button"
-                aria-label={t("header.backLabel")}
-                title={t("header.back")}
-                onClick={goBack}
-                disabled={
-                  w.busy ||
-                  (!backRegistry.back &&
-                    !pageHistory.length &&
-                    page === "overview")
-                }
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 sm:h-auto sm:w-auto sm:gap-2 sm:px-3 sm:py-2"
-              >
-                <ArrowLeft size={18} />
-                <span className="hidden sm:inline">{t("header.back")}</span>
-              </button>
+              {backRegistry.back && (
+                <button
+                  type="button"
+                  aria-label={t("header.backLabel")}
+                  title={t("header.back")}
+                  onClick={goBack}
+                  disabled={w.busy}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 sm:h-auto sm:w-auto sm:gap-2 sm:px-3 sm:py-2"
+                >
+                  <ArrowLeft size={18} />
+                  <span className="hidden sm:inline">{t("header.back")}</span>
+                </button>
+              )}
               <button
                 type="button"
                 aria-label={t("menu")}
@@ -441,6 +542,8 @@ export default function App() {
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-3">
+              <ConnectionStatus sync={w.syncStatus} contextLabel={t("nav." + effectivePage)} />
+              <StorageStatus userId={w.user?.uid} />
               <div className="min-w-0 max-w-[42vw] sm:max-w-none">
                 <SessionGreeting user={w.user} member={member} />
               </div>
@@ -538,37 +641,60 @@ export default function App() {
               </div>
             )}
             <div data-help-content>
-              {!w.data ? (
-                <Card>{t("loading")}</Card>
-              ) : (
-                <Suspense fallback={<Card>{t("loading")}</Card>}>
-                  {Page ? (
-                    <Page
-                      section={effectivePage === "platform" ? "overview" : effectivePage.replace("platform", "").toLowerCase()}
-                      key={
-                        w.tenantId +
-                        ":" +
-                        (effectivePage === "sales"
-                          ? saleContext?.token || "default"
-                          : effectivePage)
-                      }
-                      {...props}
-                    />
-                  ) : effectivePage === "usage" ? (
-                    <Usage
-                      {...props}
-                      platform={platform}
-                      loadPlatform={loadPlatform}
-                    />
-                  ) : (
-                    <Contacts
-                      key={w.tenantId + ":" + page}
-                      {...props}
-                      type={page === "customers" ? "customer" : "supplier"}
-                    />
-                  )}
-                </Suspense>
-              )}
+              {[
+                ...new Set([...visitedPages, effectivePage]),
+              ].filter((pageKey) => pageKey === effectivePage || visiblePages.some(([visibleKey]) => visibleKey === pageKey))
+                .map((pageKey) => {
+                  const isActive = pageKey === effectivePage;
+                  const snapshotKey = `${w.user.uid}:${w.tenantId}:${pageKey}`;
+                  const viewData = isActive ? (w.data || pageSnapshots[snapshotKey]) : pageSnapshots[snapshotKey];
+                  if (!viewData) {
+                    return isActive ? (
+                      <section key={pageKey} aria-live="polite">
+                        <Card><span role="status">{w.pageLoading ? "Carregando dados desta tela…" : t("loading")}</span></Card>
+                      </section>
+                    ) : null;
+                  }
+                  const Page = components[pageKey];
+                  const viewProps = { ...props, data: viewData };
+                  return (
+                    <section
+                      key={pageKey}
+                      data-page-view={pageKey}
+                      aria-hidden={!isActive}
+                      style={{ display: isActive ? undefined : "none" }}
+                    >
+                      <PageLoadBoundary
+                        key={w.tenantId + ":" + pageKey}
+                        onReturn={() => navigate(w.user.platformAdmin ? "platform" : "overview")}
+                      >
+                        <Suspense fallback={<Card>{t("loading")}</Card>}>
+                          {Page ? (
+                            <Page
+                              section={pageKey === "platform" ? "overview" : pageKey.replace("platform", "").toLowerCase()}
+                              key={
+                                w.tenantId +
+                                ":" +
+                                (pageKey === "sales"
+                                  ? saleContext?.token || "default"
+                                  : pageKey)
+                              }
+                              {...viewProps}
+                            />
+                          ) : pageKey === "usage" ? (
+                            <Usage {...viewProps} platform={platform} loadPlatform={loadPlatform} />
+                          ) : (
+                            <Contacts
+                              key={w.tenantId + ":" + pageKey}
+                              {...viewProps}
+                              type={pageKey === "customers" ? "customer" : "supplier"}
+                            />
+                          )}
+                        </Suspense>
+                      </PageLoadBoundary>
+                    </section>
+                  );
+                })}
             </div>
           </div>
           <footer className="border-t border-slate-200 dark:border-slate-700 px-6 py-5 text-center text-xs leading-6 text-slate-500 dark:text-slate-400 lg:px-10">

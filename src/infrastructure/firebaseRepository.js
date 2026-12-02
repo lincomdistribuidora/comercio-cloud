@@ -12,11 +12,99 @@ import {
   sendEmailVerification,
 } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
+import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 import { firebase } from "./firebase";
+import { canStoreLocally, reportStorageProblem, refreshStorageStatus } from "./clientStorage";
+
+const MEMBERSHIPS_CACHE_TTL_MS = 15_000;
+const INSTAGRAM_STATUS_CACHE_TTL_MS = 5 * 60_000;
+const WORKSPACE_REVALIDATE_MS = 5 * 60_000;
+const WORKSPACE_RETRY_MS = 30_000;
+const OWNED_REVALIDATE_MS = 5 * 60_000;
+const CACHE_DB_NAME = "orbita-local-data-v1", CACHE_STORE = "records";
+const workspaceCache = new Map(), workspaceInflight = new Map(), validationInflight = new Map();
+const membershipsCache = new Map(), membershipsInflight = new Map();
+const instagramStatusCache = new Map(), instagramStatusInflight = new Map();
+const instagramCacheKey = (tenantId) => `${firebase.auth.currentUser?.uid || "anonymous"}:${tenantId}`;
+const ownedCache = new Map(), ownedInflight = new Map();
+const workspaceEpoch = new Map();
+let observedUid = null, cacheDbPromise = null;
+function trimMap(map, limit = 36) { while (map.size > limit) map.delete(map.keys().next().value); }
+function openCacheDb() {
+  if (!("indexedDB" in globalThis)) return Promise.resolve(null);
+  if (!cacheDbPromise) cacheDbPromise = new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(CACHE_DB_NAME, 1);
+      req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(CACHE_STORE)) req.result.createObjectStore(CACHE_STORE, { keyPath: "key" }); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = req.onblocked = () => { reportStorageProblem("unavailable"); resolve(null); };
+    } catch { reportStorageProblem("unavailable"); resolve(null); }
+  });
+  return cacheDbPromise;
+}
+async function persistentGet(key) {
+  try {
+    const db = await openCacheDb(); if (!db) return null;
+    return await new Promise((resolve) => {
+      const req = db.transaction(CACHE_STORE, "readonly").objectStore(CACHE_STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch { reportStorageProblem("unavailable"); return null; }
+}
+async function persistentPut(entry) {
+  let bytes = 0;
+  try { bytes = new TextEncoder().encode(JSON.stringify(entry.data ?? null)).byteLength; } catch { bytes = 0; }
+  if (!(await canStoreLocally(bytes))) return false;
+  try {
+    const db = await openCacheDb();
+    if (!db) { reportStorageProblem("unavailable"); return false; }
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(CACHE_STORE, "readwrite");
+      transaction.objectStore(CACHE_STORE).put(entry);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = transaction.onabort = () => reject(transaction.error || new Error("Falha no cache local."));
+    });
+    refreshStorageStatus();
+    return true;
+  } catch {
+    reportStorageProblem("quota");
+    return false;
+  }
+}
+async function persistentDelete(predicate) {
+  try {
+    const db = await openCacheDb(); if (!db) return;
+    await new Promise((resolve) => {
+      const tx = db.transaction(CACHE_STORE, "readwrite"), req = tx.objectStore(CACHE_STORE).openCursor();
+      req.onsuccess = () => { const cur = req.result; if (!cur) return; if (predicate(cur.value.key)) cur.delete(); cur.continue(); };
+      tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+    });
+  } catch { reportStorageProblem("unavailable"); }
+}
+function emit(name, detail) { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(name, { detail })); }
+function invalidateWorkspace(tenantId = "") {
+  const uid = firebase.auth.currentUser?.uid || "anonymous";
+  if (!tenantId) {
+    workspaceCache.clear(); workspaceInflight.clear(); workspaceEpoch.clear(); validationInflight.clear();
+    ownedCache.clear(); ownedInflight.clear();
+    return;
+  }
+  workspaceEpoch.set(tenantId, (workspaceEpoch.get(tenantId) || 0) + 1);
+  const marker = `:${tenantId}:`;
+  for (const key of workspaceCache.keys()) if (key.includes(marker)) workspaceCache.delete(key);
+  for (const key of workspaceInflight.keys()) if (key.includes(marker)) workspaceInflight.delete(key);
+  const prefix = `workspace:${uid}:${tenantId}:`;
+  void persistentDelete((key) => key.startsWith(prefix));
+}
+function invalidateMemberships() { membershipsCache.clear(); membershipsInflight.clear(); }
+function invalidateAfterWrite(tenantId) { invalidateWorkspace(tenantId); invalidateMemberships(); }
 export const firebaseRepository = {
   /** Assina mudanças de sessão autenticadas pelo Firebase Auth. */
   observe(cb) {
     return onAuthStateChanged(firebase.auth, async (user) => {
+      const nextUid = user?.uid || null;
+      if (observedUid !== nextUid) observedUid = nextUid;
       if (!user) {
         cb(null);
         return;
@@ -60,6 +148,7 @@ export const firebaseRepository = {
     await sendEmailVerification(user);
   },
   async logout() {
+    // Os caches são separados pelo UID e permanecem disponíveis para o próximo login.
     await signOut(firebase.auth);
   },
   async resetPassword(email) {
@@ -67,17 +156,160 @@ export const firebaseRepository = {
   },
   /** Recupera associações pelo servidor, sem consultas globais de empresas. */
   async memberships() {
-    return (await httpsCallable(firebase.functions, "memberships")({})).data;
+    const uid = firebase.auth.currentUser?.uid || "anonymous";
+    const cached = membershipsCache.get(uid);
+    if (cached && cached.expiresAt > Date.now()) return cached.value;
+    if (membershipsInflight.has(uid)) return membershipsInflight.get(uid);
+    const request = httpsCallable(firebase.functions, "memberships")({})
+      .then(({ data }) => {
+        membershipsCache.set(uid, { value: data, expiresAt: Date.now() + MEMBERSHIPS_CACHE_TTL_MS });
+        trimMap(membershipsCache, 8);
+        return data;
+      })
+      .finally(() => { if (membershipsInflight.get(uid) === request) membershipsInflight.delete(uid); });
+    membershipsInflight.set(uid, request);
+    return request;
   },
-  /** Lista empresas próprias, inclusive arquivadas; o servidor filtra por ownerUid. */
-  async ownedEstablishments() {
-    return (await httpsCallable(firebase.functions, "ownedEstablishments")({})).data;
+  invalidateMemberships() { invalidateMemberships(); },
+  /** Empresas ficam no dispositivo; ao abrir, os dados salvos aparecem antes da revalidação. */
+  async ownedEstablishments(force = false) {
+    const uid = firebase.auth.currentUser?.uid || "anonymous";
+    let cached = ownedCache.get(uid);
+    if (!cached) {
+      const saved = await persistentGet(`owned:${uid}`);
+      if (saved) { cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0, updatedAt: saved.updatedAt || saved.validatedAt || 0 }; ownedCache.set(uid, cached); }
+    }
+    if (!force && cached) {
+      if (Date.now() - cached.validatedAt >= OWNED_REVALIDATE_MS) void this.validateOwned(uid).catch(() => {});
+      return cached.value;
+    }
+    return this.refreshOwned(uid);
   },
-  /** Snapshot limitado e autorizado no servidor, com consumo atribuído ao usuário/empresa. */
-  async read(tenantId) {
-    return (await httpsCallable(firebase.functions, "workspace")({ tenantId }))
-      .data;
+  async refreshOwned(uid = firebase.auth.currentUser?.uid || "anonymous") {
+    if (ownedInflight.has(uid)) return ownedInflight.get(uid);
+    const request = httpsCallable(firebase.functions, "ownedEstablishments")({})
+      .then(async ({ data }) => {
+        const value = Array.isArray(data) ? data : (data.establishments || []);
+        const entry = { value, revision: Number(data.revision) || 0, validatedAt: Date.now() };
+        ownedCache.set(uid, entry); trimMap(ownedCache, 8);
+        await persistentPut({ key: `owned:${uid}`, data: value, revision: entry.revision, validatedAt: entry.validatedAt });
+        emit("orbita:owned-updated", { uid, data: value });
+        return value;
+      })
+      .finally(() => { if (ownedInflight.get(uid) === request) ownedInflight.delete(uid); });
+    ownedInflight.set(uid, request); return request;
   },
+  async validateOwned(uid = firebase.auth.currentUser?.uid || "anonymous") {
+    const cached = ownedCache.get(uid) || await persistentGet(`owned:${uid}`);
+    if (!cached) return this.refreshOwned(uid);
+    const current = cached.value ? cached : { value: cached.data, revision: cached.revision || 0, validatedAt: cached.validatedAt || 0 };
+    if (Date.now() - (current.attemptedAt || current.validatedAt) < OWNED_REVALIDATE_MS) return current.value;
+    current.attemptedAt = Date.now();
+    ownedCache.set(uid, current);
+    const { data: check } = await httpsCallable(firebase.functions, "ownedEstablishments")({ checkOnly: true });
+    if (Number(check.revision) !== current.revision || Boolean(check.sponsorEligible) !== Boolean(current.value[0]?.sponsorEligible)) return this.refreshOwned(uid);
+    current.validatedAt = Date.now();
+    ownedCache.set(uid, current);
+    await persistentPut({ key: `owned:${uid}`, data: current.value, revision: current.revision, validatedAt: current.validatedAt });
+    return current.value;
+  },
+  /** Cache persistente por usuário/empresa/página com checagem leve da revisão do servidor. */
+  async read(tenantId, _member, page = "overview") {
+    const uid = firebase.auth.currentUser?.uid;
+    if (!uid) return null;
+    const key = `${uid}:${tenantId}:${page}`;
+    let cached = workspaceCache.get(key);
+    if (!cached) {
+      const saved = await persistentGet(`workspace:${key}`);
+      if (firebase.auth.currentUser?.uid !== uid) return null;
+      if (saved) { cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0, updatedAt: saved.updatedAt || saved.validatedAt || 0 }; workspaceCache.set(key, cached); trimMap(workspaceCache); }
+    }
+    if (firebase.auth.currentUser?.uid !== uid) return null;
+    if (cached) {
+      emit("orbita:workspace-sync", {
+        key,
+        status: cached.lastValidationFailed ? "failed" : "ok",
+        checkedAt: cached.validatedAt || 0,
+        lastUpdatedAt: cached.updatedAt || cached.validatedAt || 0,
+        failedSince: cached.failedSince || 0,
+      });
+      if (Date.now() - cached.validatedAt >= WORKSPACE_REVALIDATE_MS) void this.validateWorkspace(tenantId, _member, page).catch(() => {});
+      return cached.value;
+    }
+    return this.fetchWorkspace(tenantId, page, key);
+  },
+  async fetchWorkspace(tenantId, page = "overview", key) {
+    const uid = firebase.auth.currentUser?.uid;
+    if (!uid) return null;
+    const requestKey = key || `${uid}:${tenantId}:${page}`;
+    if (!requestKey.startsWith(`${uid}:`)) return null;
+    if (workspaceInflight.has(requestKey)) return workspaceInflight.get(requestKey);
+    const epoch = workspaceEpoch.get(tenantId) || 0;
+    const request = httpsCallable(firebase.functions, "workspace")({ tenantId, page }).then(async ({ data }) => {
+      if (firebase.auth.currentUser?.uid === uid && (workspaceEpoch.get(tenantId) || 0) === epoch) {
+        const fetchedAt = Date.now();
+        const entry = { value: data, revision: Number(data.revision) || 0, validatedAt: fetchedAt, updatedAt: fetchedAt, lastValidationFailed: false, failedSince: 0 };
+        workspaceCache.set(requestKey, entry); trimMap(workspaceCache);
+        await persistentPut({ key: `workspace:${requestKey}`, data, revision: entry.revision, validatedAt: entry.validatedAt, updatedAt: entry.updatedAt });
+        emit("orbita:workspace-sync", { key: requestKey, status: "ok", checkedAt: fetchedAt, lastUpdatedAt: fetchedAt, failedSince: 0 });
+      }
+      return data;
+    }).finally(() => { if (workspaceInflight.get(requestKey) === request) workspaceInflight.delete(requestKey); });
+    workspaceInflight.set(requestKey, request); return request;
+  },
+  async validateWorkspace(tenantId, _member, page = "overview", force = false) {
+    const uid = firebase.auth.currentUser?.uid;
+    if (!uid) return null;
+    const key = `${uid}:${tenantId}:${page}`;
+    if (validationInflight.has(key)) return validationInflight.get(key);
+    const request = (async () => {
+      let cached = workspaceCache.get(key);
+      if (!cached) {
+        const saved = await persistentGet("workspace:" + key);
+        if (firebase.auth.currentUser?.uid !== uid) return null;
+        if (!saved) return this.fetchWorkspace(tenantId, page, key);
+        cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0, updatedAt: saved.updatedAt || saved.validatedAt || 0 };
+        workspaceCache.set(key, cached);
+      }
+      if (firebase.auth.currentUser?.uid !== uid) return cached.value;
+      const retryInterval = cached.lastValidationFailed ? WORKSPACE_RETRY_MS : WORKSPACE_REVALIDATE_MS;
+      if (!force && Date.now() - (cached.attemptedAt || cached.validatedAt) < retryInterval) return cached.value;
+      cached.attemptedAt = Date.now();
+      workspaceCache.set(key, cached);
+      try {
+        if (firebase.auth.currentUser?.uid !== uid) return cached.value;
+        const result = await httpsCallable(firebase.functions, "workspace")({ tenantId, page, checkOnly: true });
+        if (firebase.auth.currentUser?.uid !== uid) return cached.value;
+        const revision = Number(result.data.revision) || 0;
+        if (revision !== cached.revision) {
+          const data = await this.fetchWorkspace(tenantId, page, key);
+          if (firebase.auth.currentUser?.uid !== uid) return cached.value;
+          emit("orbita:workspace-updated", { key, data });
+          return data;
+        }
+        cached.validatedAt = Date.now();
+        cached.lastValidationFailed = false;
+        cached.failedSince = 0;
+        await persistentPut({ key: "workspace:" + key, data: cached.value, revision, validatedAt: cached.validatedAt, updatedAt: cached.updatedAt || cached.validatedAt });
+        emit("orbita:workspace-sync", { key, status: "ok", checkedAt: cached.validatedAt, lastUpdatedAt: cached.updatedAt || cached.validatedAt, failedSince: 0 });
+        return cached.value;
+      } catch (error) {
+        if (firebase.auth.currentUser?.uid !== uid) return cached.value;
+        cached.lastValidationFailed = true;
+        cached.failedSince = cached.failedSince || Date.now();
+        workspaceCache.set(key, cached);
+        emit("orbita:workspace-sync", { key, status: "failed", checkedAt: cached.validatedAt || 0, lastUpdatedAt: cached.updatedAt || cached.validatedAt || 0, failedSince: cached.failedSince });
+        throw error;
+      }
+    })().finally(() => validationInflight.delete(key));
+    validationInflight.set(key, request);
+    return request;
+  },
+  subscribeSales(tenantId, onData, onError, maxRows = 20_000) {
+    const salesQuery = query(collection(firebase.db, `tenants/${tenantId}/sales`), orderBy("createdAt", "desc"), limit(maxRows));
+    return onSnapshot(salesQuery, { includeMetadataChanges: true }, (snapshot) => onData(snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id })), { fromCache: snapshot.metadata.fromCache }), onError);
+  },
+  invalidateWorkspace(tenantId) { invalidateWorkspace(tenantId); },
   async publicSponsorCarousel(cursor = 0) {
     return (await httpsCallable(firebase.functions, "getPublicSponsorCarousel")({ cursor })).data;
   },
@@ -85,10 +317,22 @@ export const firebaseRepository = {
     return (await httpsCallable(firebase.functions, "publicStore")({ path }))
       .data;
   },
-  async instagramStatus(tenantId) {
-    return (
-      await httpsCallable(firebase.functions, "instagramStatus")({ tenantId })
-    ).data;
+  async instagramStatus(tenantId, { force = false } = {}) {
+    const cacheKey = instagramCacheKey(tenantId);
+    const cached = instagramStatusCache.get(cacheKey);
+    if (!force && cached && cached.expiresAt > Date.now()) return cached.value;
+    if (!force && instagramStatusInflight.has(cacheKey)) return instagramStatusInflight.get(cacheKey);
+    const request = httpsCallable(firebase.functions, "instagramStatus")({ tenantId })
+      .then(({ data }) => {
+        instagramStatusCache.set(cacheKey, { value: data, expiresAt: Date.now() + INSTAGRAM_STATUS_CACHE_TTL_MS });
+        trimMap(instagramStatusCache, 24);
+        return data;
+      })
+      .finally(() => {
+        if (instagramStatusInflight.get(cacheKey) === request) instagramStatusInflight.delete(cacheKey);
+      });
+    instagramStatusInflight.set(cacheKey, request);
+    return request;
   },
   async instagramStart(tenantId) {
     return (
@@ -96,33 +340,28 @@ export const firebaseRepository = {
     ).data;
   },
   async instagramSelect(tenantId, accountId) {
-    return (
-      await httpsCallable(
-        firebase.functions,
-        "instagramSelect",
-      )({ tenantId, accountId })
-    ).data;
+    const result = (await httpsCallable(firebase.functions, "instagramSelect")({ tenantId, accountId })).data;
+    instagramStatusCache.delete(instagramCacheKey(tenantId));
+    instagramStatusInflight.delete(instagramCacheKey(tenantId));
+    return result;
   },
   async instagramSync(tenantId) {
-    return (
-      await httpsCallable(firebase.functions, "instagramSync")({ tenantId })
-    ).data;
+    const result = (await httpsCallable(firebase.functions, "instagramSync")({ tenantId })).data;
+    instagramStatusCache.delete(instagramCacheKey(tenantId));
+    instagramStatusInflight.delete(instagramCacheKey(tenantId));
+    return result;
   },
   async instagramPreferences(tenantId, preferences) {
-    return (
-      await httpsCallable(
-        firebase.functions,
-        "instagramPreferences",
-      )({ tenantId, preferences })
-    ).data;
+    const result = (await httpsCallable(firebase.functions, "instagramPreferences")({ tenantId, preferences })).data;
+    instagramStatusCache.delete(instagramCacheKey(tenantId));
+    instagramStatusInflight.delete(instagramCacheKey(tenantId));
+    return result;
   },
   async instagramDisconnect(tenantId) {
-    return (
-      await httpsCallable(
-        firebase.functions,
-        "instagramDisconnect",
-      )({ tenantId })
-    ).data;
+    const result = (await httpsCallable(firebase.functions, "instagramDisconnect")({ tenantId })).data;
+    instagramStatusCache.delete(instagramCacheKey(tenantId));
+    instagramStatusInflight.delete(instagramCacheKey(tenantId));
+    return result;
   },
   async usageReport(tenantId, month) {
     return (
@@ -135,17 +374,19 @@ export const firebaseRepository = {
   /** Todas as escritas passam pelo backend, que valida usuário, empresa e capacidade. */
   async command(tenantId, action, payload) {
     if (action === "tenantData") {
-      return (await httpsCallable(firebase.functions, "tenantData", { timeout: 540000 })({
+      const result = (await httpsCallable(firebase.functions, "tenantData", { timeout: 540000 })({
         tenantId,
         ...payload,
       })).data;
+      invalidateAfterWrite(tenantId);
+      return result;
     }
     if (action === "importCompany") {
       const apply = httpsCallable(firebase.functions, "command", { timeout: 120000 });
       let previous = -1;
       while (true) {
         const { data } = await apply({ tenantId, action, payload });
-        if (data.completed) return data;
+        if (data.completed) { invalidateAfterWrite(tenantId); return data; }
         if (data.processed <= previous) throw Error("Importação interrompida. Retome o mesmo arquivo JSON.");
         previous = data.processed;
       }
@@ -184,6 +425,7 @@ export const firebaseRepository = {
         "command",
       )({ tenantId, action, payload })
     ).data;
+    invalidateAfterWrite(tenantId);
     if (action === "employee" && result.employeeCreated) {
       await sendPasswordResetEmail(firebase.auth, payload.email.trim());
     }

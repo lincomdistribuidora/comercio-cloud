@@ -38,6 +38,8 @@ export function PublicSite() {
       isFirebase ? <Auth initialRegister /> : <Signup />
     ) : null;
 
+  const authOwnsLayout = isFirebase && (route === "login" || route === "register");
+
   const features = [
     { icon: Package, title: "Produtos e estoque", description: "Organize seu catálogo, acompanhe quantidades e registre movimentações com mais controle." },
     { icon: Wallet, title: "Vendas e financeiro", description: "Acompanhe vendas, recebimentos, despesas e a movimentação financeira do estabelecimento." },
@@ -49,6 +51,7 @@ export function PublicSite() {
 
   return (
     <div className="min-h-screen overflow-x-clip bg-[#081321] text-slate-100">
+      {!authOwnsLayout && (
       <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-[#081321]/90 backdrop-blur-xl">
         <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <a href="#/home" className="flex items-center gap-3 text-xl font-bold tracking-tight">
@@ -68,6 +71,7 @@ export function PublicSite() {
           </div>
         </nav>
       </header>
+      )}
 
       {form || (
         <main className="pt-[136px] sm:pt-24">
@@ -189,6 +193,7 @@ export function PublicSite() {
         </main>
       )}
 
+      {!authOwnsLayout && (
       <footer className="border-t border-white/10 bg-[#060e18]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-5 py-8 text-sm sm:px-8">
           <div><p className="font-bold">Órbita <span className="font-medium text-cyan-300">Comércio Cloud</span></p><p className="mt-2 text-xs text-slate-500">Tecnologia para negócios em movimento.</p><p className="mt-1 text-xs text-slate-500"><AppVersion /></p></div>
@@ -196,6 +201,7 @@ export function PublicSite() {
           <div className="text-xs text-slate-500"><p>Desenvolvido por Yuri Takeo Miyazaki.</p><a className="mt-1 inline-block underline" href="https://wa.me/5527988792730" target="_blank" rel="noreferrer">Fale com a Órbita</a></div>
         </div>
       </footer>
+      )}
     </div>
   );
 }

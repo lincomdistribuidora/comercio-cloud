@@ -6,7 +6,7 @@ import { companyLogo } from "../application/companyLogo";
 import { Card, Button } from "./ui";
 
 /** Nunca mantém a logo da empresa anterior durante troca ou leitura assíncrona. */
-export function CompanyLogo({ tenantId, settings, preview = false }) {
+export function CompanyLogo({ tenantId, settings, preview = false, loading = false }) {
   const { t } = useTranslation();
   const [image, setImage] = useState(null);
   const id = settings?.logoId;
@@ -41,9 +41,11 @@ export function CompanyLogo({ tenantId, settings, preview = false }) {
     <img
       src={current}
       alt={`Logo de ${settings?.name || "sua empresa"}`}
-      className="mx-auto h-20 max-w-full object-contain"
+      className={loading ? "h-16 w-16 object-contain" : "mx-auto h-20 max-w-full object-contain"}
       onError={() => setImage(null)}
     />
+  ) : loading ? (
+    <span className="grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 text-4xl font-bold text-slate-950 shadow-lg shadow-cyan-500/20">◉</span>
   ) : (
     <span className="block text-brand">
       {preview

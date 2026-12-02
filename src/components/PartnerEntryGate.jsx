@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { firebase, isFirebase } from "../infrastructure/firebase";
 import { repository } from "../application/repository";
+import { LoadingSplash } from "./LoadingSplash";
 
 /** Resolve o destino antes de montar o painel e seu cadastro de loja. */
 export function PartnerEntryGate({ children }) {
@@ -25,7 +26,9 @@ export function PartnerEntryGate({ children }) {
         const { data } = await httpsCallable(firebase.functions, "partnerEnrollment")({ action: "lookup" });
         if (current !== generation) return;
         if (typeof data.enrolled !== "boolean") throw new Error("Atualize a função partnerEnrollment para continuar.");
-        if (data.enrolled) window.location.replace("/#/parceiros/portal");
+        const route = window.location.hash.replace(/^#\/?/, "").split("?")[0];
+        const enteredThroughHome = !route || route === "home";
+        if (data.enrolled && enteredThroughHome) window.location.replace("/#/parceiros/portal");
         else setStatus("ready");
       } catch (e) {
         if (current !== generation) return;
@@ -36,11 +39,10 @@ export function PartnerEntryGate({ children }) {
     return () => { generation++; unsubscribe(); };
   }, [enabled, attempt]);
   if (status === "ready") return children;
+  if (status === "loading") return <LoadingSplash message="Verificando sua área de acesso…" />;
   return <main className="mx-auto max-w-xl space-y-4 p-10">
-    {status === "loading" ? <p role="status">Verificando sua área de acesso…</p> : <>
-      <p role="alert">Não foi possível verificar sua área de acesso. {error}</p>
-      <button onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
-      <button className="ml-5" onClick={() => repository.logout()}>Sair</button>
-    </>}
+    <p role="alert">Não foi possível verificar sua área de acesso. {error}</p>
+    <button onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button>
+    <button className="ml-5" onClick={() => repository.logout()}>Sair</button>
   </main>;
 }

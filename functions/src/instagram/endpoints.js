@@ -18,7 +18,7 @@ export const instagramOptions = {
   timeoutSeconds: 120,
   memory: "256MiB",
   minInstances: 0,
-  maxInstances: 3,
+  maxInstances: 2,
 };
 // Criado apenas em execução: o Admin App e os segredos já estão disponíveis.
 function service() {

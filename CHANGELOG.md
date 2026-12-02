@@ -1,5 +1,203 @@
 # Changelog
 
+## [0.20.27] - 2026-12-02
+
+### Corrigido
+- Encerra as validações e assinaturas do workspace ao sair da conta ou desmontar o painel, evitando chamadas autenticadas com sessão encerrada.
+- Bloqueia leituras e validações do workspace sem usuário autenticado, inclusive quando uma leitura de cache termina depois do logout.
+
+## [0.20.26] - 2026-12-02
+
+### Corrigido
+- Mantém a assinatura de vendas em cache após abrir Vendas, evitando reconectar o listener ao sair e voltar durante a mesma sessão.
+- Mantém o splash até carregar as configurações iniciais do estabelecimento e do menu, mostrando o aplicativo assim que os dados em cache ficam prontos.
+- Desativa o service worker no modo Firebase Emulator e limpa registros locais antigos antes de carregar os módulos do Vite.
+
+## [0.20.25] - 2026-12-02
+
+### Corrigido
+- Mantém a configuração do estabelecimento disponível durante o carregamento de uma página sem cache, evitando que o menu desapareça e que a página ativa seja desmontada.
+
+## [0.20.24] - 2026-12-02
+
+### Corrigido
+- Remove a recarga forçada do navegador ao limpar service workers antigos no desenvolvimento local, evitando recriar a navegação/menu ao entrar e alternar entre telas.
+
+## [0.20.23] - 2026-12-02
+
+### Corrigido
+- Prepara a limpeza de service workers antigos antes de carregar o módulo de entrada no desenvolvimento local.
+- Mantém em memória páginas já visitadas, incluindo formulários e posição de rolagem, ao alternar telas dentro do mesmo estabelecimento e sessão.
+
+## [0.20.22] - 2026-12-02
+
+### Corrigido
+- Isola falhas ao carregar páginas internas para manter o menu e o cabeçalho disponíveis.
+
+## [0.20.21] - 2026-12-02
+
+### Corrigido
+- Evita cabeçalhos duplicados nas telas de login e cadastro do cliente: o layout de autenticação mantém sua navegação própria sem renderizar também a navegação do site institucional.
+
+
+## [0.20.20] - 2026-12-02
+
+### Corrigido
+- Preserva a página, o menu e os dados em memória ao sair e entrar novamente com a mesma conta.
+- Mantém o contexto da página durante atualizações em segundo plano e faz o botão Atualizar validar revisões sem apagar o cache local.
+- Reaproveita por cinco minutos o status da conexão Instagram ao reabrir Site da loja e evita consultas automáticas repetidas ao recuperar foco.
+- Recarrega uma vez o ambiente local quando remove um service worker antigo que poderia responder HTML no lugar de módulos JavaScript.
+
+
+## [0.20.19] - 2026-12-02
+
+### Revertido
+- Restaura o comportamento de cache e navegação da versão 0.20.17 após o aumento de requisições e o splash continuar piscando na 0.20.18.
+
+
+## [0.20.18] - 2026-12-02
+
+### Corrigido
+- Reaproveita a página e as associações já carregadas quando a mesma conta entra novamente, sem mostrar o splash se o contexto está em cache.
+- Atualiza as associações em segundo plano e mantém os caches separados por UID.
+- Reforça a limpeza de service workers antigos no modo local e renova o cache do shell para descartar scripts obsoletos.
+
+
+## [0.20.17] - 2026-12-02
+
+### Melhorado
+- Mantém o cache IndexedDB de cada usuário entre logout e novo login, sem misturar contas.
+- Salva logos, imagens e anexos consultados em cache local limitado, reduzindo novas leituras do Firebase Storage.
+- Solicita persistência do armazenamento sob ação do usuário e avisa quando o espaço local está baixo; o app segue funcionando sem gravar novos itens no cache.
+
+
+## [0.20.16] - 2026-12-02
+
+### Corrigido
+- Mantém o shell do workspace visível ao trocar de página e mostra o carregamento somente na área dinâmica.
+- Evita falha no relatório financeiro quando vendas ou lançamentos ainda não foram carregados.
+- Limpa todos os caches locais de service worker no modo de desenvolvimento para evitar scripts antigos ou respostas HTML servidas como módulos.
+
+
+## [0.20.15] - 2026-12-02
+
+### Melhorado
+- Preserva em memória os dados já carregados por página e busca somente o contexto ativo.
+- Exibe a hora da última atualização do contexto e alerta após 30 segundos sem conseguir verificá-lo; tenta novamente em intervalos de 30 segundos durante falhas.
+- Mantém o botão Voltar nos submódulos e remove o histórico em pilha da navegação principal.
+
+
+## [0.20.14] - 2026-12-02
+
+### Corrigido
+- Evita falha em Contatos quando listas de clientes, fornecedores ou dados auxiliares ainda estão sendo carregados.
+
+
+## [0.20.13] - 2026-12-02
+
+### Corrigido
+- Evita erro de renderização quando as configurações da empresa ainda não chegaram do cache ou do Firebase.
+
+## [0.20.12] - 2026-12-02
+
+### Melhorado
+- Dados de cada workspace ficam persistidos localmente por usuário, empresa e página; uma verificação leve a cada cinco minutos busca o conteúdo da página somente quando a revisão muda.
+- Vendas em Vendas e Relatórios sincronizam em tempo real pelo Firestore persistente; a visão geral acompanha apenas as oito vendas mais recentes.
+- A lista de empresas reaproveita o cache local entre sessões e valida sua revisão com uma consulta pequena.
+
+## [0.20.11] - 2026-12-02
+
+### Corrigido
+- Empresas e filiais reutiliza o cache recente ao abrir a página, iniciar edição ou exibir o cadastro; as alterações continuam atualizando a lista após serem salvas.
+
+## [0.20.10] - 2026-12-02
+
+### Melhorado
+- O workspace busca somente as coleções necessárias à página ativa; áreas de backup carregam os dados completos apenas quando abertas.
+- Adicionado cache em memória por usuário, empresa e página, com validade curta e invalidação após gravações e atualização manual.
+- Reduzidas chamadas repetidas em Empresas e filiais, Qualidade e preços do módulo Uso.
+- Adicionado indicador de conexão: verde após verificação recente, amarelo quando a conexão não pôde ser confirmada e vermelho quando o navegador informa ausência de rede.
+
+## [0.20.9] - 2026-12-02
+
+### Corrigido
+- O módulo Qualidade deixa de ser habilitado automaticamente em todas as empresas; ele só aparece na navegação quando selecionado nas configurações da empresa.
+- A rota da página de Qualidade permanece protegida pelo estado de módulos do workspace, e a Cloud Function continua validando a habilitação no servidor.
+
+
+## [0.20.8] - 2026-12-02
+
+### Corrigido
+- Reduz o limite padrão de instâncias paralelas das Cloud Functions de 10 para 2 e alinha os limites específicos de Instagram, notificações e histórico de atualizações para reduzir picos na cota regional de CPU do Cloud Run.
+- Documenta o uso do Firebase Emulator Suite com o projeto `demo-orbita-local`, evitando chamadas de desenvolvimento ao projeto de produção.
+
+## [0.20.7] - 2026-12-02
+
+### Corrigido
+- Declara o shim da `DOMException` nativa como dependência direta e o referencia no `fetch-blob`, evitando que `npm ls` classifique o override local como inválido.
+
+## [0.20.6] - 2026-12-02
+
+### Corrigido
+- Remove o aviso de depreciação do `node-domexception` no ambiente Node.js 22 das Cloud Functions usando a API DOMException nativa, preservando o módulo CommonJS esperado pela dependência.
+
+## [0.20.5] - 2026-12-02
+
+### Segurança
+- Atualiza `glob` para 14.0.6 e `minimatch` para 11.0.8, com a dependência `@isaacs/nonrecursive-glob-match` alinhada, corrigindo os alertas moderado e alto do `npm audit` nas Cloud Functions.
+
+## [0.20.4] - 2026-12-02
+
+### Corrigido
+- Alinha `websocket-extensions` em 0.3.0 no lockfile das Cloud Functions para atender à versão corrigida de `websocket-driver` e permitir `npm ci`.
+
+## [0.20.3] - 2026-12-02
+
+### Segurança
+- Atualiza as dependências transitivas `websocket-driver` para 0.8.2 e `fast-xml-parser` para 5.12.1, corrigindo vulnerabilidades apontadas na instalação das Cloud Functions.
+
+## [0.20.2] - 2026-12-02
+
+### Corrigido
+- Corrige a classificação dos perfis usados no registro de notificações para consultar o índice de empresas do usuário, sem depender de uma consulta de grupo de membros que pode falhar por falta de índice.
+- Registra detalhes técnicos sem token ou dados sensíveis quando a Cloud Function falha ao registrar um dispositivo.
+
+## [0.20.1] - 2026-12-02
+
+### Corrigido
+- Invalida o cache antigo do service worker e impede que respostas HTML do fallback da SPA sejam armazenadas como arquivos JavaScript, CSS ou mídia.
+- Configura a revalidação do HTML e do service worker e o cache imutável dos assets versionados no Render e no Netlify.
+
+## [0.20.0] - 2026-12-02
+
+### Adicionado
+- Facilita a troca entre os perfis de cliente Órbita e sócio, indicando acesso existente ou início de uso conforme o cadastro.
+- Exibe uma tela de carregamento animada durante a identificação da sessão, das empresas e do perfil de sócio; usa a logo da empresa quando já está disponível.
+
+### Corrigido
+- Evita mostrar por instantes o primeiro acesso enquanto as associações do usuário ou o cadastro de sócio ainda estão sendo consultados.
+
+## [0.19.1] - 2026-12-02
+
+### Corrigido
+- Corrige a composição JSX da tela Empresas e filiais para que o build de produção seja concluído.
+
+## [0.19.0] - 2026-12-02
+
+### Alterado
+- Separa a aparência e acessibilidade da empresa em uma página própria no perfil de cliente.
+- Reorganiza Empresas e filiais: o formulário de cadastro fica antes da lista, e a edição oculta a lista até voltar.
+
+## [0.18.9] - 2026-12-02
+
+### Segurança
+- Atualiza `fast-xml-parser` de 5.12.0 para 5.12.1 e alinha suas dependências transitivas, corrigindo a vulnerabilidade moderada de ReDoS apontada pelo `npm audit`.
+
+## [0.18.8] - 2026-12-02
+
+### Corrigido
+- Preserva o acesso à área de cliente quando o login é iniciado como cliente, mesmo que a conta também esteja cadastrada como sócia; o redirecionamento automático para o portal de sócios fica restrito à entrada pela página inicial.
+
 ## [0.18.7] - 2026-12-02
 
 ### Corrigido

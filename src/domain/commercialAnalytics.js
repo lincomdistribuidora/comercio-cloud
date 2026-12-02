@@ -1,7 +1,9 @@
 import { localDateKey } from "./saleDateFilter.js";
 /** Competência comercial separada do caixa: histórico importado não gera novas entradas financeiras. */
-export function commercialAnalytics(data, month) {
-  const sales = data.sales.filter(
+export function commercialAnalytics(data = {}, month = "") {
+  const salesData = Array.isArray(data?.sales) ? data.sales : [];
+  const entries = Array.isArray(data?.entries) ? data.entries : [];
+  const sales = salesData.filter(
     (s) =>
       s.status === "completed" &&
       !s.legacyPaymentOnly &&
@@ -11,7 +13,7 @@ export function commercialAnalytics(data, month) {
   const historical = sales
     .filter((s) => s.historical)
     .reduce((n, s) => n + s.total, 0);
-  const fixed = data.entries
+  const fixed = entries
     .filter(
       (e) =>
         e.kind === "expense" &&
@@ -19,7 +21,7 @@ export function commercialAnalytics(data, month) {
         e.due?.startsWith(month),
     )
     .reduce((n, e) => n + e.amount, 0);
-  const variable = data.entries
+  const variable = entries
     .filter(
       (e) =>
         e.kind === "expense" &&

@@ -46,7 +46,7 @@ initializeApp();
 setGlobalOptions({
   region: "southamerica-east1",
   minInstances: 0,
-  maxInstances: 10,
+  maxInstances: 2,
 });
 const db = getFirestore();
 
@@ -207,8 +207,18 @@ export const memberships = onCall(async (req) => {
 export const ownedEstablishments = onCall(async (req) => {
   const uid = uidOf(req);
   const verifiedEmail = req.auth?.token?.email_verified === true ? req.auth.token.email : "";
+  if (req.data?.checkOnly === true) {
+    const [profile, sponsorPromotion] = await Promise.all([
+      db.doc(`users/${uid}`).get(),
+      sponsorPromotionForUid(uid, verifiedEmail),
+    ]);
+    return { revision: Number(profile.get("ownedRevision")) || 0, sponsorEligible: sponsorPromotion.active };
+  }
   const sponsorPromotion = await sponsorPromotionForUid(uid, verifiedEmail);
-  const refs = await db.collection(`users/${uid}/tenants`).limit(10000).get();
+  const [profile, refs] = await Promise.all([
+    db.doc(`users/${uid}`).get(),
+    db.collection(`users/${uid}/tenants`).limit(10000).get(),
+  ]);
   const rows = await Promise.all(refs.docs.map(async (ref) => {
     const snapshot = await db.doc(`tenants/${ref.id}`).get();
     if (!snapshot.exists || snapshot.get("ownerUid") !== uid) return null;
@@ -234,7 +244,10 @@ export const ownedEstablishments = onCall(async (req) => {
       logoId: data.logoId || "",
     };
   }));
-  return rows.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  return {
+    revision: Number(profile.get("ownedRevision")) || 0,
+    establishments: rows.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
+  };
 });
 // Identifier-first entry intentionally returns only account existence, never profile data.
 export const accountEntry = onCall(async req => {
@@ -411,7 +424,7 @@ async function handleCommand(req, meter) {
         });
         meter.firestoreWrites++;
       }
-      tx.set(profile, { ownedCount: count + 1 }, { merge: true });
+      tx.set(profile, { ownedCount: count + 1, ownedRevision: FieldValue.increment(1) }, { merge: true });
       tx.create(tenant, {
         name,
         plan: "free",
@@ -493,7 +506,7 @@ async function handleCommand(req, meter) {
       const companyId = parent
         ? (parent.companyId || p.parentTenantId)
         : tenantRef.id;
-      tx.set(profile, { ownedCount: count + 1 }, { merge: true });
+      tx.set(profile, { ownedCount: count + 1, ownedRevision: FieldValue.increment(1) }, { merge: true });
       tx.create(tenantRef, {
         name,
         plan: "free",
@@ -577,6 +590,7 @@ async function handleCommand(req, meter) {
         actorUid: uid,
         createdAt: FieldValue.serverTimestamp(),
       });
+      tx.set(db.doc(`users/${uid}`), { ownedRevision: FieldValue.increment(1) }, { merge: true });
       // Mantém o índice users/{uid}/tenants para permitir reativação futura.
     });
     return true;
@@ -1229,7 +1243,10 @@ async function handleCommand(req, meter) {
       },
       { merge: true },
     );
-    meter.firestoreWrites += writes + 1;
+    tx.set(tenant, { workspaceRevision: FieldValue.increment(1) }, { merge: true });
+    if (action === "settings" || action === "companyLogo")
+      tx.set(db.doc(`users/${uid}`), { ownedRevision: FieldValue.increment(1) }, { merge: true });
+    meter.firestoreWrites += writes + 2 + (action === "settings" || action === "companyLogo" ? 1 : 0);
     return { ok: true, employeeCreated, ...(createdSupplierId ? { supplierId: createdSupplierId } : {}) };
   });
 }

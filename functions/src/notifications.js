@@ -44,7 +44,7 @@ function isInvalidTokenError(code) {
     code === "messaging/invalid-registration-token";
 }
 
-export const notificationCenter = onCall({ region: "southamerica-east1", maxInstances: 5 }, async (req) => {
+export const notificationCenter = onCall({ region: "southamerica-east1", maxInstances: 2 }, async (req) => {
   if (!req.auth) fail("Entre na sua conta.", "unauthenticated");
   const db = getFirestore();
   const uid = req.auth.uid;
@@ -86,25 +86,33 @@ export const notificationCenter = onCall({ region: "southamerica-east1", maxInst
   if (action === "register") {
     const token = req.data?.token;
     if (!validToken(token)) fail("O navegador não forneceu um token de notificação válido.");
-    const id = tokenId(token);
-    const ref = db.collection("pushDevices").doc(id);
-    const existing = await ref.get();
-    const roles = await classifyAccountRoles(db, uid, req.auth.token);
-    await ref.set({
-      uid,
-      token,
-      email: req.auth.token.email || "",
-      displayName: req.auth.token.name || "",
-      roles,
-      enabled: true,
-      updatedAt: FieldValue.serverTimestamp(),
-      ...(existing.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
-    }, { merge: true });
-    const settings = await settingsRef.get();
-    if (!settings.exists) {
-      await settingsRef.set({ categories: defaults, updatedAt: FieldValue.serverTimestamp() });
+    try {
+      const id = tokenId(token);
+      const ref = db.collection("pushDevices").doc(id);
+      const existing = await ref.get();
+      const roles = await classifyAccountRoles(db, uid, req.auth.token);
+      await ref.set({
+        uid,
+        token,
+        email: req.auth.token.email || "",
+        displayName: req.auth.token.name || "",
+        roles,
+        enabled: true,
+        updatedAt: FieldValue.serverTimestamp(),
+        ...(existing.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
+      }, { merge: true });
+      const settings = await settingsRef.get();
+      if (!settings.exists) {
+        await settingsRef.set({ categories: defaults, updatedAt: FieldValue.serverTimestamp() });
+      }
+      return { enabled: true, roles };
+    } catch (error) {
+      console.error("notificationCenter register failed", {
+        code: error?.code || "unknown",
+        message: error?.message || String(error),
+      });
+      throw error;
     }
-    return { enabled: true, roles };
   }
 
   if (action === "unregister") {

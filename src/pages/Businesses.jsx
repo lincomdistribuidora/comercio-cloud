@@ -1,7 +1,7 @@
 import { Autocomplete } from "../components/Autocomplete";
 import { IndustrySetupFields } from "../components/IndustrySetupFields";
 import { websiteSuggestions, normalizeIndustries, normalizeModulesForIndustries, modulesForIndustries } from "../domain/industryCatalog";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
 import { Card, Field, Button, Table, Cell } from "../components/ui";
@@ -30,24 +30,27 @@ export function Businesses({ run, busy, tenantId }) {
   const [showCreate, setShowCreate] = useState(false);
   const [promoteOnOrbita, setPromoteOnOrbita] = useState(false);
   const sponsorEligible = rows.some((row) => row.sponsorEligible === true);
+  const rowsRequest = useRef(null);
 
-  async function refreshRows() {
-    const owned = await repository.ownedEstablishments();
-    setRows(owned);
-    return owned;
+  async function refreshRows(force = false) {
+    if (rowsRequest.current) return rowsRequest.current;
+    const request = repository.ownedEstablishments(force).then((owned) => {
+      setRows(owned);
+      return owned;
+    }).finally(() => {
+      if (rowsRequest.current === request) rowsRequest.current = null;
+    });
+    rowsRequest.current = request;
+    return request;
   }
 
   useEffect(() => {
     let active = true;
-    const load = () => repository
-      .ownedEstablishments()
-      .then((owned) => {
-        if (active) setRows(owned);
-      })
-      .catch((e) => {
-        if (active) setError(e.message);
-      });
-    load();
+    const load = () => refreshRows(false).catch((e) => { if (active) setError(e.message); });
+    const onOwnedUpdate = (event) => { if (active && event.detail?.data) setRows(event.detail.data); };
+    window.addEventListener("orbita:owned-updated", onOwnedUpdate);
+    void refreshRows(false).catch((e) => { if (active) setError(e.message); });
+    const refreshTimer = window.setInterval(load, 5 * 60_000);
     // A elegibilidade é calculada no servidor a partir dos pagamentos confirmados.
     // Atualiza ao voltar da tela de patrocínio/outra aba, sem exigir novo login.
     const refreshWhenVisible = () => {
@@ -61,6 +64,8 @@ export function Businesses({ run, busy, tenantId }) {
       window.removeEventListener("focus", refreshWhenVisible);
       window.removeEventListener("pageshow", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("orbita:owned-updated", onOwnedUpdate);
+      window.clearInterval(refreshTimer);
     };
   }, [tenantId]);
 
@@ -83,7 +88,7 @@ export function Businesses({ run, busy, tenantId }) {
     });
     if (result === false) return;
     try {
-      await refreshRows();
+      await refreshRows(true);
       setBusinessName("");
       setKind("company");
       setShowCreate(false);
@@ -93,9 +98,10 @@ export function Businesses({ run, busy, tenantId }) {
   }
 
   async function startEditing(row) {
+    setShowCreate(false);
     setError("");
     try {
-      const latestRows = await refreshRows();
+      const latestRows = await refreshRows(false);
       row = latestRows.find((item) => item.id === row.id) || row;
     } catch (e) {
       setError(e.message || "Não foi possível atualizar a elegibilidade do patrocínio.");
@@ -141,7 +147,7 @@ export function Businesses({ run, busy, tenantId }) {
         promoteOnOrbita: editPromoteOnOrbita,
       }, editTarget.id);
       if (result === false) return;
-      const updatedRows = await refreshRows();
+      const updatedRows = await refreshRows(true);
       const updated = updatedRows.find((row) => row.id === editTarget.id);
       if (!updated) {
         setError("As alterações foram enviadas, mas a empresa não apareceu na lista atualizada. Atualize os dados e confira o cadastro.");
@@ -167,143 +173,12 @@ export function Businesses({ run, busy, tenantId }) {
         </p>
       )}
 
-      <Card title={t("businesses.list")}>
-        <Table
-          headers={[
-            t("name"),
-            t("businesses.kind"),
-            t("businesses.parent"),
-            t("platform.plan"),
-            t("upgrade.employeeLink"),
-            t("actions"),
-          ]}
-          empty={!rows.length}
-        >
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <Cell>
-                {row.name}
-                <p className="text-xs">
-                  {row.ownerEmail} •{" "}
-                  {row.archived ? t("upgrade.archived") : row.id.slice(0, 8)}
-                </p>
-              </Cell>
-              <Cell>
-                {t(row.parentTenantId ? "businesses.branch" : "businesses.company")}
-              </Cell>
-              <Cell>
-                {rows.find((parent) => parent.id === row.parentTenantId)?.name || "—"}
-              </Cell>
-              <Cell>{t("plans." + row.plan)}</Cell>
-              <Cell>
-                <a className="text-brand underline" href={row.loginPath}>
-                  {row.loginPath}
-                </a>
-              </Cell>
-              <Cell>
-                <div className="flex flex-wrap gap-2">
-                  {!row.archived && (
-                    <Button secondary onClick={() => startEditing(row)}>
-                      Editar
-                    </Button>
-                  )}
-                  <Button secondary onClick={() => setArchiveTarget(row)}>
-                    {t(row.archived ? "upgrade.reactivate" : "upgrade.archiveCompany")}
-                  </Button>
-                </div>
-              </Cell>
-            </tr>
-          ))}
-        </Table>
-      </Card>
-
-      {editTarget && (
-        <Card title={`Editar empresa: ${editTarget.name}`}>
-          <form onSubmit={saveEditing} className="grid gap-4 sm:grid-cols-2">
-            <Field label={t("name")} name="editName">
-              <input value={editName} onChange={(e) => setEditName(e.target.value)} required minLength={2} maxLength={120} placeholder="Insira o nome da sua Empresa" />
-            </Field>
-            <Field label={t("settings.currency")}>
-              <select value={editCurrency} onChange={(e) => setEditCurrency(e.target.value)}>
-                <option value="BRL">BRL</option>
-                <option value="USD">USD</option>
-                <option value="EUR">EUR</option>
-              </select>
-            </Field>
-            <div className="sm:col-span-2">
-              <IndustrySetupFields industries={editIndustries} onIndustriesChange={setEditIndustries} modules={editModules} onModulesChange={setEditModules} businessName={editName} />
-            </div>
-            <Field label={t("settings.location")} name="editLocation">
-              <input value={editLocation} onChange={(e) => setEditLocation(e.target.value)} maxLength={300} />
-            </Field>
-            {editModules.includes("sales") && (
-              <Field label={t("settings.policy")}>
-                <select value={editSalePolicy} onChange={(e) => setEditSalePolicy(e.target.value)}>
-                  <option value="automatic">{t("settings.automatic")}</option>
-                  <option value="approval">{t("settings.approval")}</option>
-                </select>
-              </Field>
-            )}
-            {editModules.includes("stock") && (
-              <fieldset className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30">
-                <label className="flex items-start gap-3 text-sm font-medium">
-                  <input className="mt-0.5 w-auto" type="checkbox" checked={editAllowNegativeStock} onChange={(e) => setEditAllowNegativeStock(e.target.checked)} />
-                  Permitir vendas com estoque insuficiente
-                </label>
-                <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Quando ativada, o estoque poderá ficar negativo. Essa opção não emite nota fiscal.</p>
-              </fieldset>
-            )}
-            <fieldset className="sm:col-span-2 rounded-xl border border-cyan-200/40 bg-cyan-50/60 p-4 dark:border-cyan-800 dark:bg-cyan-950/20"><label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-0.5 w-auto" type="checkbox" checked={editPromoteOnOrbita} disabled={!editSponsorEligible && !editPromoteOnOrbita} onChange={(e) => { if (e.target.checked && !editSponsorEligible) return; setEditPromoteOnOrbita(e.target.checked); }} />Divulgar esta empresa no carrossel da Órbita</label><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{editSponsorEligible ? "Patrocínio ativo: você pode ativar ou desativar a divulgação quando quiser. Cadastre uma logo para a empresa aparecer no carrossel." : "Disponível somente para patrocinadores ativos. A opção permanece desmarcada por padrão."}</p></fieldset>
-            <div className="sm:col-span-2 flex flex-wrap gap-2">
-              <Button disabled={savingEdit || busy || !editIndustries.length || !editModules.length}>
-                {savingEdit || busy ? "Salvando..." : t("save")}
-              </Button>
-              <Button type="button" secondary onClick={() => setEditTarget(null)}>{t("cancel")}</Button>
-            </div>
-          </form>
-        </Card>
-      )}
-
-      {archiveTarget && (
-        <Card title={t("upgrade.archiveCompany")}>
-          <p className="mb-3">
-            {archiveTarget.name} • {archiveTarget.ownerEmail} • {archiveTarget.id}
-          </p>
-          <p className="mb-3 text-sm">{t("upgrade.archiveHint")}</p>
-          <form
-            className="space-y-3"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const result = await run("archiveEstablishment", {
-                id: archiveTarget.id,
-                confirmName: new FormData(e.currentTarget).get("confirmName"),
-                reactivate: archiveTarget.archived,
-              });
-              if (result !== false) {
-                setArchiveTarget(null);
-                try {
-                  await refreshRows();
-                } catch (refreshError) {
-                  setError(refreshError.message);
-                }
-              }
-            }}
-          >
-            <Field name="confirmName" label={t("upgrade.confirmCompany")} required />
-            <Button disabled={busy}>
-              {t(archiveTarget.archived ? "upgrade.reactivate" : "upgrade.archiveCompany")}
-            </Button>
-            <Button type="button" secondary onClick={() => setArchiveTarget(null)}>
-              {t("cancel")}
-            </Button>
-          </form>
-        </Card>
-      )}
-
+      {!editTarget && (
+        <>
       <div className="flex justify-end">
         <Button type="button" onClick={async () => {
           if (!showCreate) {
-            try { await refreshRows(); }
+            try { await refreshRows(false); }
             catch (e) { setError(e.message || "Não foi possível atualizar a elegibilidade do patrocínio."); return; }
           }
           setShowCreate((open) => !open);
@@ -359,6 +234,148 @@ export function Businesses({ run, busy, tenantId }) {
           </p>
         </Card>
       )}
+        </>
+      )}
+
+      {!editTarget && (
+      <Card title={t("businesses.list")}>
+        <Table
+          headers={[
+            t("name"),
+            t("businesses.kind"),
+            t("businesses.parent"),
+            t("platform.plan"),
+            t("upgrade.employeeLink"),
+            t("actions"),
+          ]}
+          empty={!rows.length}
+        >
+          {rows.map((row) => (
+            <tr key={row.id}>
+              <Cell>
+                {row.name}
+                <p className="text-xs">
+                  {row.ownerEmail} •{" "}
+                  {row.archived ? t("upgrade.archived") : row.id.slice(0, 8)}
+                </p>
+              </Cell>
+              <Cell>
+                {t(row.parentTenantId ? "businesses.branch" : "businesses.company")}
+              </Cell>
+              <Cell>
+                {rows.find((parent) => parent.id === row.parentTenantId)?.name || "—"}
+              </Cell>
+              <Cell>{t("plans." + row.plan)}</Cell>
+              <Cell>
+                <a className="text-brand underline" href={row.loginPath}>
+                  {row.loginPath}
+                </a>
+              </Cell>
+              <Cell>
+                <div className="flex flex-wrap gap-2">
+                  {!row.archived && (
+                    <Button secondary onClick={() => startEditing(row)}>
+                      Editar
+                    </Button>
+                  )}
+                  <Button secondary onClick={() => setArchiveTarget(row)}>
+                    {t(row.archived ? "upgrade.reactivate" : "upgrade.archiveCompany")}
+                  </Button>
+                </div>
+              </Cell>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+      )}
+
+      {editTarget && (
+        <>
+          <div className="flex justify-start">
+            <Button type="button" secondary onClick={() => setEditTarget(null)}>Voltar para empresas</Button>
+          </div>
+        <Card title={`Editar empresa: ${editTarget.name}`}>
+          <form onSubmit={saveEditing} className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("name")} name="editName">
+              <input value={editName} onChange={(e) => setEditName(e.target.value)} required minLength={2} maxLength={120} placeholder="Insira o nome da sua Empresa" />
+            </Field>
+            <Field label={t("settings.currency")}>
+              <select value={editCurrency} onChange={(e) => setEditCurrency(e.target.value)}>
+                <option value="BRL">BRL</option>
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+              </select>
+            </Field>
+            <div className="sm:col-span-2">
+              <IndustrySetupFields industries={editIndustries} onIndustriesChange={setEditIndustries} modules={editModules} onModulesChange={setEditModules} businessName={editName} />
+            </div>
+            <Field label={t("settings.location")} name="editLocation">
+              <input value={editLocation} onChange={(e) => setEditLocation(e.target.value)} maxLength={300} />
+            </Field>
+            {editModules.includes("sales") && (
+              <Field label={t("settings.policy")}>
+                <select value={editSalePolicy} onChange={(e) => setEditSalePolicy(e.target.value)}>
+                  <option value="automatic">{t("settings.automatic")}</option>
+                  <option value="approval">{t("settings.approval")}</option>
+                </select>
+              </Field>
+            )}
+            {editModules.includes("stock") && (
+              <fieldset className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30">
+                <label className="flex items-start gap-3 text-sm font-medium">
+                  <input className="mt-0.5 w-auto" type="checkbox" checked={editAllowNegativeStock} onChange={(e) => setEditAllowNegativeStock(e.target.checked)} />
+                  Permitir vendas com estoque insuficiente
+                </label>
+                <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Quando ativada, o estoque poderá ficar negativo. Essa opção não emite nota fiscal.</p>
+              </fieldset>
+            )}
+            <fieldset className="sm:col-span-2 rounded-xl border border-cyan-200/40 bg-cyan-50/60 p-4 dark:border-cyan-800 dark:bg-cyan-950/20"><label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-0.5 w-auto" type="checkbox" checked={editPromoteOnOrbita} disabled={!editSponsorEligible && !editPromoteOnOrbita} onChange={(e) => { if (e.target.checked && !editSponsorEligible) return; setEditPromoteOnOrbita(e.target.checked); }} />Divulgar esta empresa no carrossel da Órbita</label><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{editSponsorEligible ? "Patrocínio ativo: você pode ativar ou desativar a divulgação quando quiser. Cadastre uma logo para a empresa aparecer no carrossel." : "Disponível somente para patrocinadores ativos. A opção permanece desmarcada por padrão."}</p></fieldset>
+            <div className="sm:col-span-2 flex flex-wrap gap-2">
+              <Button disabled={savingEdit || busy || !editIndustries.length || !editModules.length}>
+                {savingEdit || busy ? "Salvando..." : t("save")}
+              </Button>
+                          </div>
+          </form>
+        </Card>
+        </>
+      )}
+      {!editTarget && archiveTarget && (
+        <Card title={t("upgrade.archiveCompany")}>
+          <p className="mb-3">
+            {archiveTarget.name} • {archiveTarget.ownerEmail} • {archiveTarget.id}
+          </p>
+          <p className="mb-3 text-sm">{t("upgrade.archiveHint")}</p>
+          <form
+            className="space-y-3"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const result = await run("archiveEstablishment", {
+                id: archiveTarget.id,
+                confirmName: new FormData(e.currentTarget).get("confirmName"),
+                reactivate: archiveTarget.archived,
+              });
+              if (result !== false) {
+                setArchiveTarget(null);
+                try {
+                  await refreshRows(true);
+                } catch (refreshError) {
+                  setError(refreshError.message);
+                }
+              }
+            }}
+          >
+            <Field name="confirmName" label={t("upgrade.confirmCompany")} required />
+            <Button disabled={busy}>
+              {t(archiveTarget.archived ? "upgrade.reactivate" : "upgrade.archiveCompany")}
+            </Button>
+            <Button type="button" secondary onClick={() => setArchiveTarget(null)}>
+              {t("cancel")}
+            </Button>
+          </form>
+        </Card>
+      )}
+
+
     </div>
   );
 }
