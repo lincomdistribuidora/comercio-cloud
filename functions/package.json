@@ -15,6 +15,7 @@
     "firebase-functions": "7.4.0"
   },
   "overrides": {
+    "node-domexception": "file:vendor/native-domexception",
     "glob": "14.0.6",
     "minimatch": "11.0.8",
     "fast-xml-parser": "5.12.1",
