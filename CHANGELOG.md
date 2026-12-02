@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.20.14] - 2026-12-02
+
+### Corrigido
+- Evita falha em Contatos quando listas de clientes, fornecedores ou dados auxiliares ainda estão sendo carregados.
+
+
 ## [0.20.13] - 2026-12-02
 
 ### Corrigido

@@ -10,6 +10,8 @@ import { CustomerAccount } from "./CustomerAccount";
 import { BrokerCustomerWorkspace } from "../components/BrokerCustomerWorkspace";
 import { buildWhatsAppUrl, FIRST_CONTACT_TEMPLATE } from "../domain/customerRelationship";
 
+const EMPTY_LIST = Object.freeze([]);
+
 const BROKER_STAGES = ["new", "contacted", "qualified", "visit_scheduled", "proposal", "converted", "inactive"];
 const dateValue = (value) => {
   if (!value) return 0;
@@ -30,12 +32,27 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantNa
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState("all");
-  const alertPreferenceKey = "orbita:broker-alert-days:" + tenantId + ":" + (member.uid || "user");
+  const settings = d?.settings || {};
+  const customerList = Array.isArray(d?.customers) ? d.customers : EMPTY_LIST;
+  const supplierList = Array.isArray(d?.suppliers) ? d.suppliers : EMPTY_LIST;
+  const safeData = {
+    ...(d || {}),
+    settings,
+    customers: customerList,
+    suppliers: supplierList,
+    sales: Array.isArray(d?.sales) ? d.sales : EMPTY_LIST,
+    customerLedger: Array.isArray(d?.customerLedger) ? d.customerLedger : EMPTY_LIST,
+  };
+  const alertPreferenceKey = "orbita:broker-alert-days:" + tenantId + ":" + (member?.uid || "user");
   const [alertDays, setAlertDays] = useState(() => Number(window.localStorage.getItem(alertPreferenceKey)) || 7);
-  const industries = d.settings.sectors || (d.settings.sector === "distributor" ? ["distributor"] : [d.settings.sector]);
+  const industries = Array.isArray(settings.sectors)
+    ? settings.sectors
+    : settings.sector === "distributor"
+      ? ["distributor"]
+      : settings.sector ? [settings.sector] : [];
   const isBrokerWorkspace = industries.some((sector) => ["real_estate", "real_estate_agent"].includes(sector));
-  const selectedCustomer = d.customers.find((customer) => customer.id === selected);
-  const customers = (d.customers || []).filter((customer) => !customer.archived);
+  const selectedCustomer = customerList.find((customer) => customer.id === selected);
+  const customers = customerList.filter((customer) => !customer.archived);
   const now = Date.now();
   const staleCustomers = customers.filter((customer) => {
     if (["converted", "inactive"].includes(customer.stage)) return false;
@@ -46,11 +63,11 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantNa
     result[stage] = customers.filter((customer) => (customer.stage || "new") === stage).length;
     return result;
   }, {});
-  const rows = useMemo(() => (type === "customer" ? d.customers : d.suppliers)
+  const rows = useMemo(() => (type === "customer" ? customerList : supplierList)
     .filter((customer) => showArchived || !customer.archived)
     .filter((customer) => !isBrokerWorkspace || stageFilter === "all" || stageFilter === "attention" || (customer.stage || "new") === stageFilter)
     .filter((customer) => [customer.name, customer.email, customer.phone].join(" ").toLocaleLowerCase().includes(search.toLocaleLowerCase())),
-  [type, d.customers, d.suppliers, showArchived, isBrokerWorkspace, stageFilter, search]);
+  [type, customerList, supplierList, showArchived, isBrokerWorkspace, stageFilter, search]);
 
   usePanelBack(() => {
     if (creating) setCreating(false);
@@ -115,7 +132,7 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantNa
         </>
       )}
 
-      {member.role === "owner" && (
+      {member?.role === "owner" && (
         <label className="flex items-center gap-3 text-sm">
           <input className="h-4 w-4" type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
           {t("management.showArchived")}
@@ -163,7 +180,7 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantNa
                 </>
               ) : (
                 <>
-                  <Cell>{money(customerSummary(d, customer.id).balance, d.settings.currency)}</Cell>
+                  <Cell>{money(customerSummary(safeData, customer.id).balance, settings.currency)}</Cell>
                   <Cell><div className="flex gap-2">
                     <Button secondary onClick={() => setSelected(customer.id)}>{t("saleFlow.statement")}</Button>
                     <ManageItem item={customer} collection="customers" member={member} run={run} busy={busy} />
