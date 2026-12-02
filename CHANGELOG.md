@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.4] - 2026-12-02
+
+### Corrigido
+- Alinha `websocket-extensions` em 0.3.0 no lockfile das Cloud Functions para atender à versão corrigida de `websocket-driver` e permitir `npm ci`.
+
 ## [0.20.3] - 2026-12-02
 
 ### Segurança
