@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.20.2] - 2026-12-02
+
+### Corrigido
+- Corrige a classificação dos perfis usados no registro de notificações para consultar o índice de empresas do usuário, sem depender de uma consulta de grupo de membros que pode falhar por falta de índice.
+- Registra detalhes técnicos sem token ou dados sensíveis quando a Cloud Function falha ao registrar um dispositivo.
+
 ## [0.20.1] - 2026-12-02
 
 ### Corrigido
