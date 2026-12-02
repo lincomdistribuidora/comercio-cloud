@@ -178,6 +178,20 @@ function PropertyCatalog({ properties, currency, whatsapp }) {
     </section>
   );
 }
+function BarberServiceCatalog({ services, phone, storeName }) {
+  const money = (cents) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((Number(cents) || 0) / 100);
+  const message = encodeURIComponent(`Olá! Vi os serviços da ${storeName} no site e gostaria de saber mais.`);
+  const whatsapp = phone ? `https://wa.me/${phone}?text=${message}` : "";
+  if (!services.length) return null;
+  return (
+    <section id="servicos" className="scroll-mt-8 space-y-5">
+      <div><p className="text-xs font-semibold uppercase tracking-widest text-brand">Barbearia</p><h2 className="mt-2 text-3xl font-semibold">Serviços e valores</h2><p className="mt-2 text-sm opacity-75">Escolha um serviço ou combine opções com o barbeiro.</p></div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {services.map((service) => <article key={service.id} className="rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{service.category || "Serviço"}</p><h3 className="mt-2 text-xl font-semibold">{service.name}</h3><p className="mt-3 text-lg font-bold">{money(service.priceCents)}</p>{whatsapp && <a className="mt-4 inline-flex min-h-11 items-center rounded-xl border px-4 py-2 text-sm font-semibold" href={whatsapp} target="_blank" rel="noopener noreferrer">Perguntar no WhatsApp</a>}</article>)}
+      </div>
+    </section>
+  );
+}
 export function Storefront({ path }) {
   const [store, setStore] = useState(undefined),
     [error, setError] = useState(""),
@@ -278,6 +292,7 @@ export function Storefront({ path }) {
             aria-label="Navegação da loja"
           >
             {store.industry === "real_estate" && store.properties?.length > 0 && <a href={storefrontSectionUrl(store.paths.home, "imoveis")}>Imóveis</a>}
+            {store.industry === "barbershop" && store.services?.length > 0 && <a href={storefrontSectionUrl(store.paths.home, "servicos")}>Serviços</a>}
             {menus.length > 0 && (
               <a href={storefrontSectionUrl(store.paths.home, "cardapios")}>Cardápios</a>
             )}
@@ -308,6 +323,9 @@ export function Storefront({ path }) {
               </p>
             )}
             <div className="mt-8 flex flex-wrap gap-3">
+              {store.industry === "barbershop" && store.services?.length > 0 && (
+                <a className="rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white" href={storefrontSectionUrl(store.paths.home, "servicos")}>Ver serviços</a>
+              )}
               {menus.length > 0 && (
                 <a
                   className="rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white"
@@ -379,6 +397,7 @@ export function Storefront({ path }) {
           )}
         </section>
         {store.industry === "real_estate" && <PropertyCatalog properties={store.properties || []} currency={store.currency} whatsapp={site.whatsapp} />}
+        {store.industry === "barbershop" && <BarberServiceCatalog services={store.services || []} phone={site.whatsapp} storeName={store.name} />}
         <PublicMenus store={store} />
         <PublicInstagram content={store.instagram} />
         {site.news?.length > 0 && <section id="noticias" className="scroll-mt-8 space-y-5"><div><p className="text-xs font-semibold uppercase tracking-widest text-brand">Informações da equipe</p><h2 className="mt-2 text-3xl font-semibold">Notícias e novidades</h2></div><div className="grid gap-5 md:grid-cols-2">{site.news.map((item, index) => <article key={index} className="rounded-2xl border border-current/15 bg-surface p-5">{item.image && <img src={item.image} alt="" loading="lazy" className="mb-4 max-h-64 w-full rounded-xl object-cover" />}<time className="text-xs opacity-70">{item.date.split("-").reverse().join("/")}</time><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-3 whitespace-pre-line leading-relaxed">{item.body}</p></article>)}</div></section>}
