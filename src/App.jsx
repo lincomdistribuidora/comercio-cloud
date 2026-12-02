@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
 const Menus = lazy(() => import("./pages/Menus").then((m) => ({ default: m.Menus })));
 const Storefront = lazy(() => import("./pages/Storefront").then((m) => ({ default: m.Storefront })));
@@ -81,7 +81,34 @@ import { PageLoadBoundary } from "./components/PageLoadBoundary";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
   const [page, setPage] = useState("overview");
+  const [visitedPages, setVisitedPages] = useState(["overview"]);
+  const [pageSnapshots, setPageSnapshots] = useState({});
+  const pageScrollPositions = useRef({});
+  const workspaceScope = useRef("");
   const w = useWorkspace(page);
+  useEffect(() => {
+    const nextScope = `${w.user?.uid || ""}:${w.tenantId || ""}`;
+    if (workspaceScope.current !== nextScope) {
+      workspaceScope.current = nextScope;
+      setPageSnapshots({});
+      setVisitedPages([w.user?.platformAdmin ? "platform" : "overview"]);
+      pageScrollPositions.current = {};
+    }
+  }, [w.user?.uid, w.user?.platformAdmin, w.tenantId]);
+  useEffect(() => {
+    if (!w.data || !w.user?.uid || !w.tenantId) return;
+    const key = `${w.user.uid}:${w.tenantId}:${page}`;
+    setPageSnapshots((current) => ({ ...current, [key]: w.data }));
+  }, [w.data, w.user?.uid, w.tenantId, page]);
+  useEffect(() => {
+    setVisitedPages((current) => current.includes(page) ? current : [...current, page]);
+  }, [page]);
+  useLayoutEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: pageScrollPositions.current[page] || 0, left: 0 });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [page]);
   const { theme, toggleTheme } = useTheme();
   const [partnerAccess, setPartnerAccess] = useState({ status: "loading", enrolled: false });
   const [splashMinimumVisible, setSplashMinimumVisible] = useState(false);
@@ -167,6 +194,12 @@ export default function App() {
     }
   }, [w.user?.uid]);
   function navigate(next) {
+    pageScrollPositions.current[page] = window.scrollY;
+    if (w.data && w.user?.uid && w.tenantId) {
+      const key = `${w.user.uid}:${w.tenantId}:${page}`;
+      setPageSnapshots((current) => ({ ...current, [key]: w.data }));
+    }
+    setVisitedPages((current) => current.includes(next) ? current : [...current, next]);
     setPage(next);
     if (w.user?.uid) localStorage.setItem(`orbita:last-page:${w.user.uid}`, next);
     setMobile(false);
@@ -280,6 +313,7 @@ export default function App() {
     saleContext,
     onNewSale: (customerId) => {
       setSaleContext({ customerId, token: crypto.randomUUID() });
+      pageScrollPositions.current.sales = 0;
       navigate("sales");
       setMobile(false);
       window.scrollTo({ top: 0 });
@@ -326,7 +360,6 @@ export default function App() {
   };
   const visiblePages = pages;
   const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : "overview";
-  const Page = components[effectivePage];
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
       <div
@@ -579,42 +612,60 @@ export default function App() {
               </div>
             )}
             <div data-help-content>
-              {!w.data || w.pageLoading ? (
-                <Card><span role="status" aria-live="polite">{w.pageLoading ? "Carregando dados desta tela…" : t("loading")}</span></Card>
-              ) : (
-                <PageLoadBoundary
-                  key={effectivePage}
-                  onReturn={() => navigate(w.user.platformAdmin ? "platform" : "overview")}
-                >
-                <Suspense fallback={<Card>{t("loading")}</Card>}>
-                  {Page ? (
-                    <Page
-                      section={effectivePage === "platform" ? "overview" : effectivePage.replace("platform", "").toLowerCase()}
-                      key={
-                        w.tenantId +
-                        ":" +
-                        (effectivePage === "sales"
-                          ? saleContext?.token || "default"
-                          : effectivePage)
-                      }
-                      {...props}
-                    />
-                  ) : effectivePage === "usage" ? (
-                    <Usage
-                      {...props}
-                      platform={platform}
-                      loadPlatform={loadPlatform}
-                    />
-                  ) : (
-                    <Contacts
-                      key={w.tenantId + ":" + page}
-                      {...props}
-                      type={page === "customers" ? "customer" : "supplier"}
-                    />
-                  )}
-                </Suspense>
-                </PageLoadBoundary>
-              )}
+              {[
+                ...new Set([...visitedPages, effectivePage]),
+              ].filter((pageKey) => pageKey === effectivePage || visiblePages.some(([visibleKey]) => visibleKey === pageKey))
+                .map((pageKey) => {
+                  const isActive = pageKey === effectivePage;
+                  const snapshotKey = `${w.user.uid}:${w.tenantId}:${pageKey}`;
+                  const viewData = isActive ? (w.data || pageSnapshots[snapshotKey]) : pageSnapshots[snapshotKey];
+                  if (!viewData) {
+                    return isActive ? (
+                      <section key={pageKey} aria-live="polite">
+                        <Card><span role="status">{w.pageLoading ? "Carregando dados desta tela…" : t("loading")}</span></Card>
+                      </section>
+                    ) : null;
+                  }
+                  const Page = components[pageKey];
+                  const viewProps = { ...props, data: viewData };
+                  return (
+                    <section
+                      key={pageKey}
+                      data-page-view={pageKey}
+                      aria-hidden={!isActive}
+                      style={{ display: isActive ? undefined : "none" }}
+                    >
+                      <PageLoadBoundary
+                        key={w.tenantId + ":" + pageKey}
+                        onReturn={() => navigate(w.user.platformAdmin ? "platform" : "overview")}
+                      >
+                        <Suspense fallback={<Card>{t("loading")}</Card>}>
+                          {Page ? (
+                            <Page
+                              section={pageKey === "platform" ? "overview" : pageKey.replace("platform", "").toLowerCase()}
+                              key={
+                                w.tenantId +
+                                ":" +
+                                (pageKey === "sales"
+                                  ? saleContext?.token || "default"
+                                  : pageKey)
+                              }
+                              {...viewProps}
+                            />
+                          ) : pageKey === "usage" ? (
+                            <Usage {...viewProps} platform={platform} loadPlatform={loadPlatform} />
+                          ) : (
+                            <Contacts
+                              key={w.tenantId + ":" + pageKey}
+                              {...viewProps}
+                              type={pageKey === "customers" ? "customer" : "supplier"}
+                            />
+                          )}
+                        </Suspense>
+                      </PageLoadBoundary>
+                    </section>
+                  );
+                })}
             </div>
           </div>
           <footer className="border-t border-slate-200 dark:border-slate-700 px-6 py-5 text-center text-xs leading-6 text-slate-500 dark:text-slate-400 lg:px-10">

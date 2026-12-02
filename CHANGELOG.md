@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.20.23] - 2026-12-02
+
+### Corrigido
+- Prepara a limpeza de service workers antigos antes de carregar o módulo de entrada no desenvolvimento local.
+- Mantém em memória páginas já visitadas, incluindo formulários e posição de rolagem, ao alternar telas dentro do mesmo estabelecimento e sessão.
+
 ## [0.20.22] - 2026-12-02
 
 ### Corrigido
