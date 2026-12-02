@@ -22,6 +22,20 @@ const initialRates = {
   responseBytes: "",
 };
 const money = cents => (cents / 100).toLocaleString("pt-BR", {style:"currency", currency:"BRL", maximumFractionDigits:2});
+const pricingCache = new Map();
+const pricingRequests = new Map();
+const PRICING_CACHE_TTL_MS = 30_000;
+function loadPricing(tenantId, uid) {
+  const key = `${uid || "anonymous"}:${tenantId}`;
+  const cached = pricingCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.value);
+  if (pricingRequests.has(key)) return pricingRequests.get(key);
+  const request = httpsCallable(firebase.functions, "usagePricingConfig")({tenantId})
+    .then(({data}) => { pricingCache.set(key,{value:data,expiresAt:Date.now()+PRICING_CACHE_TTL_MS}); return data; })
+    .finally(() => { if (pricingRequests.get(key) === request) pricingRequests.delete(key); });
+  pricingRequests.set(key,request);
+  return request;
+}
 
 /** Mostra medição operacional e estimativa baseada na tabela definida pela administração. */
 export function FirebaseUsage({ tenantId, user, platform, loadPlatform }) {
@@ -52,8 +66,8 @@ export function FirebaseUsage({ tenantId, user, platform, loadPlatform }) {
     let active = true;
     setPricing(null);
     setPricingError("");
-    httpsCallable(firebase.functions, "usagePricingConfig")({tenantId:selected})
-      .then(({data}) => {
+    loadPricing(selected,user?.uid)
+      .then((data) => {
         if (!active) return;
         setPricing(data);
         setRates(Object.fromEntries(Object.keys(initialRates).map(key => [key, data.rates?.[key] == null ? "" : String(data.rates[key])])));
@@ -87,6 +101,8 @@ export function FirebaseUsage({ tenantId, user, platform, loadPlatform }) {
         invoiceFeeCents: invoiceFee === "" ? 0 : Number(invoiceFee),
       };
       const {data} = await httpsCallable(firebase.functions, "usagePricingConfig")({action:"save", pricing:payload});
+      pricingCache.clear();
+      pricingCache.set(`${user?.uid || "anonymous"}:${selected}`,{value:data,expiresAt:Date.now()+PRICING_CACHE_TTL_MS});
       setPricing(data);
       setPricingNotice("Tabela de preços salva. Novos cálculos usarão esta versão.");
     } catch (e) {

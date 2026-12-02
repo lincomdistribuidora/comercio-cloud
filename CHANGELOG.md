@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.20.10] - 2026-12-02
+
+### Melhorado
+- O workspace busca somente as coleções necessárias à página ativa; áreas de backup carregam os dados completos apenas quando abertas.
+- Adicionado cache em memória por usuário, empresa e página, com validade curta e invalidação após gravações e atualização manual.
+- Reduzidas chamadas repetidas em Empresas e filiais, Qualidade e preços do módulo Uso.
+- Adicionado indicador de conexão: verde após verificação recente, amarelo quando a conexão não pôde ser confirmada e vermelho quando o navegador informa ausência de rede.
+
 ## [0.20.9] - 2026-12-02
 
 ### Corrigido

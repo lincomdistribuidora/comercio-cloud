@@ -83,8 +83,27 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("property_management") && (member.role === "owner" || member.permissions?.includes("properties.manage"))) names.push("properties");
   if (enabled.has("employee_vouchers") && (member.role === "owner" || member.voucherEnabled === true || member.voucherHistoryEnabled === true)) names.push("employeeLedger");
   if (enabled.has("finance") && (member.role === "owner" || member.permissions?.includes("finance.manage"))) names.push("entries", "customerLedger");
+  const page = typeof req.data?.page === "string" ? req.data.page : "overview";
+  const pageCollections = {
+    overview: ["products", "sales", "properties"],
+    products: ["products"],
+    properties: ["properties", "employees"],
+    stock: ["products", "movements"],
+    purchases: ["products", "suppliers", "movements"],
+    reports: ["properties", "employees", "products", "sales"],
+    sales: ["sales", "customers", "products"],
+    customers: ["customers", "customerLedger", "sales"],
+    suppliers: ["suppliers"],
+    team: ["employees"],
+    vouchers: ["employees", "employeeLedger"],
+    finance: ["entries", "suppliers"],
+    backup: names,
+  };
+  const requestedNames = page === "backup"
+    ? names
+    : (pageCollections[page] || []).filter((name) => names.includes(name));
   const rows = await Promise.all(
-    names.map(async (name) => {
+    requestedNames.map(async (name) => {
       // O histórico financeiro do cliente precisa ser completo: o limite de 100
       // continua nas listas operacionais, mas não pode truncar vendas/extrato.
       const limit = name === "sales" || name === "customerLedger" || name === "employeeLedger" ? 20000 : 100;
@@ -122,7 +141,7 @@ export async function workspaceSnapshot(db, req, meter) {
   let completedSalesCount = 0;
   let pendingSalesCount = 0;
   let productsCount = 0;
-  if (enabled.has("sales") && enabled.has("products") &&
+  if (page === "overview" && enabled.has("sales") && enabled.has("products") &&
     typeof salesCollection.where === "function" &&
     typeof productsCollection.count === "function"
   ) {
@@ -138,7 +157,7 @@ export async function workspaceSnapshot(db, req, meter) {
     pendingSalesCount = pendingAggregate.data().count || 0;
     productsCount = productsAggregate.data().count || 0;
     meter.firestoreReads += 3;
-  } else if (enabled.has("sales") && enabled.has("products")) {
+  } else if (page === "overview" && enabled.has("sales") && enabled.has("products")) {
     // Compatibilidade com o Firestore em memória usado nos testes.
     const [salesSnapshot, productsSnapshot] = await Promise.all([
       salesCollection.get(),
@@ -165,7 +184,7 @@ export async function workspaceSnapshot(db, req, meter) {
     productsCount,
   };
   const usage =
-    member.role === "owner"
+    page === "usage" && member.role === "owner"
       ? await tenant.collection("metrics").doc("usage").get()
       : null;
   if (usage) meter.firestoreReads++;
@@ -182,21 +201,13 @@ export async function workspaceSnapshot(db, req, meter) {
     }
   }
   return {
-    products: [],
-    sales: [],
-    movements: [],
-    customers: [],
-    suppliers: [],
-    properties: [],
-    employees: [],
-    entries: [],
-    employeeLedger: [],
-    customerLedger: [],
     ...result,
     settings: effectiveSettings,
-    overview,
+    ...(page === "overview" ? { overview } : {}),
     subscription: { storeAccess: storeAccess(tid, settings) },
-    usage: usage?.data() || { commands: 0, writes: 0 },
+    ...(page === "usage" && member.role === "owner"
+      ? { usage: usage?.data() || { commands: 0, writes: 0 } }
+      : {}),
   };
 }
 /** Lookup por caminho registrado, seguido de projeção explícita; nunca expõe documento de empresa inteiro. */

@@ -6,6 +6,7 @@ const WebsiteSettings = lazy(() => import("./pages/WebsiteSettings").then((m) =>
 import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
 import { LoadingSplash } from "./components/LoadingSplash";
+import { ConnectionStatus } from "./components/ConnectionStatus";
 import { HelpTour } from "./components/HelpTour";
 import { IndustrySetupFields } from "./components/IndustrySetupFields";
 import { OrbitWelcome } from "./components/OrbitWelcome";
@@ -77,7 +78,8 @@ const Contacts = workspacePage("Contacts");
 import { Button, Field, Card } from "./components/ui";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
-  const w = useWorkspace();
+  const [page, setPage] = useState("overview");
+  const w = useWorkspace(page);
   const { theme, toggleTheme } = useTheme();
   const [partnerAccess, setPartnerAccess] = useState({ status: "loading", enrolled: false });
   const [splashMinimumVisible, setSplashMinimumVisible] = useState(false);
@@ -133,8 +135,7 @@ export default function App() {
     setSaleContext(null);
     setPageHistory([]);
   }, [w.user?.uid, w.tenantId]);
-  const [page, setPage] = useState("overview"),
-    [mobile, setMobile] = useState(false),
+  const [mobile, setMobile] = useState(false),
     [platform, setPlatform] = useState(null),
     [showBusinesses, setShowBusinesses] = useState(false);
   useEffect(() => {
@@ -476,6 +477,7 @@ export default function App() {
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-3">
+              <ConnectionStatus />
               <div className="min-w-0 max-w-[42vw] sm:max-w-none">
                 <SessionGreeting user={w.user} member={member} />
               </div>
@@ -573,8 +575,8 @@ export default function App() {
               </div>
             )}
             <div data-help-content>
-              {!w.data ? (
-                <Card>{t("loading")}</Card>
+              {!w.data || w.pageLoading ? (
+                <Card><span role="status" aria-live="polite">{w.pageLoading ? "Carregando dados desta tela…" : t("loading")}</span></Card>
               ) : (
                 <Suspense fallback={<Card>{t("loading")}</Card>}>
                   {Page ? (

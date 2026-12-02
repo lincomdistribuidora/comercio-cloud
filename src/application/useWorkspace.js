@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { repository } from "./repository";
 /** Orquestra sessão, seleção de estabelecimento e mutações com erro visível. */
-export function useWorkspace() {
+export function useWorkspace(activePage = "overview") {
   const [user, setUser] = useState(undefined),
     [tenants, setTenants] = useState([]),
     [membershipsLoading, setMembershipsLoading] = useState(false),
@@ -9,7 +9,10 @@ export function useWorkspace() {
     [data, setData] = useState(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [notice, setNotice] = useState(null);
+    [notice, setNotice] = useState(null),
+    [readyPageKey, setReadyPageKey] = useState("");
+  const pageKey = activePage || "overview";
+  const currentPageKey = `${user?.uid || ""}:${tenantId}:${pageKey}`;
   useEffect(() => repository.observe((nextUser) => {
     setMembershipsLoading(Boolean(nextUser));
     setData(null);
@@ -56,19 +59,32 @@ export function useWorkspace() {
   }, [user?.uid]);
   const tenant = tenants.find((x) => x.id === tenantId);
   useEffect(() => {
-    let active = true;
     setData(null);
-    if (tenant)
-      repository
-        .read(tenantId, tenant.member)
-        .then((d) => {
-          if (active) setData(d);
-        })
-        .catch((e) => setError(e.message));
+    setReadyPageKey("");
+  }, [tenantId, user?.uid]);
+
+  useEffect(() => {
+    let active = true;
+    if (!tenant) {
+      setReadyPageKey("");
+      return () => { active = false; };
+    }
+    repository
+      .read(tenantId, tenant.member, pageKey)
+      .then((partial) => {
+        if (!active) return;
+        setData((current) => ({ ...(current || {}), ...partial }));
+        setReadyPageKey(currentPageKey);
+      })
+      .catch((e) => {
+        if (!active) return;
+        setError(e.message);
+        setReadyPageKey(currentPageKey);
+      });
     return () => {
       active = false;
     };
-  }, [tenantId, tenants]);
+  }, [tenantId, tenants, user?.uid, pageKey]);
   /** Executa uma ação e recarrega dados somente após confirmação do backend. */
   async function run(action, payload, targetTenantId = tenantId) {
     setBusy(true);
@@ -88,7 +104,16 @@ export function useWorkspace() {
         action === "createEstablishment"
       )
         await refreshMemberships();
-      else if (targetTenantId === tenantId) setData(await repository.read(tenantId, tenant.member));
+      else if (action === "websiteSettings" && targetTenantId === tenantId) {
+        setData((current) => current
+          ? { ...current, settings: { ...current.settings, publicSite: payload } }
+          : current);
+        setReadyPageKey(currentPageKey);
+      } else if (targetTenantId === tenantId) {
+        const partial = await repository.read(tenantId, tenant.member, pageKey);
+        setData((current) => ({ ...(current || {}), ...partial }));
+        setReadyPageKey(currentPageKey);
+      }
       return result;
     } catch (e) {
       setError(e.message);
@@ -102,6 +127,8 @@ export function useWorkspace() {
     setBusy(true);
     setError("");
     try {
+      repository.invalidateWorkspace?.(tenantId);
+      repository.invalidateMemberships?.();
       await refreshMemberships();
     } catch (e) {
       setError(e.message);
@@ -117,6 +144,7 @@ export function useWorkspace() {
     setTenantId,
     tenant,
     data,
+    pageLoading: Boolean(tenant && readyPageKey !== currentPageKey),
     error,
     setError,
     busy,
