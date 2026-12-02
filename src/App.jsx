@@ -83,7 +83,8 @@ export default function App() {
   const { theme, toggleTheme } = useTheme();
   const [partnerAccess, setPartnerAccess] = useState({ status: "loading", enrolled: false });
   const [splashMinimumVisible, setSplashMinimumVisible] = useState(false);
-  const workspaceLoading = w.user === undefined || w.membershipsLoading || Boolean(w.user && w.tenant && !w.data && !w.error);
+  // O splash pertence apenas à inicialização de sessão; a troca de página usa o carregamento local do conteúdo.
+  const workspaceLoading = w.user === undefined || w.membershipsLoading;
   useEffect(() => {
     let active = true;
     if (!w.user?.uid || !isFirebase) {

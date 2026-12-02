@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.20.16] - 2026-12-02
+
+### Corrigido
+- Mantém o shell do workspace visível ao trocar de página e mostra o carregamento somente na área dinâmica.
+- Evita falha no relatório financeiro quando vendas ou lançamentos ainda não foram carregados.
+- Limpa todos os caches locais de service worker no modo de desenvolvimento para evitar scripts antigos ou respostas HTML servidas como módulos.
+
+
 ## [0.20.15] - 2026-12-02
 
 ### Melhorado

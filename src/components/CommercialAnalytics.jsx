@@ -4,10 +4,16 @@ import { Card, Table, Cell } from "./ui";
 import { money } from "../pages/shared";
 /** Vendas por competência da empresa selecionada, incluindo histórico sem duplicar o caixa. */
 export function CommercialAnalytics({ data, month }) {
-  const { t } = useTranslation(),
-    u = (k) => t("upgrade." + k),
-    a = commercialAnalytics(data, month),
-    m = (n) => money(n, data.settings.currency);
+  const { t } = useTranslation();
+  const safeData = {
+    ...(data || {}),
+    settings: data?.settings || {},
+    sales: Array.isArray(data?.sales) ? data.sales : [],
+    entries: Array.isArray(data?.entries) ? data.entries : [],
+  };
+  const u = (k) => t("upgrade." + k);
+  const a = commercialAnalytics(safeData, month);
+  const m = (n) => money(n, safeData.settings.currency || "BRL");
   return (
     <Card title={u("commercialReport")}>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
