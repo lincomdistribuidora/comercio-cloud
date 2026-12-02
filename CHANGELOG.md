@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.7] - 2026-12-02
+
+### Corrigido
+- Exibe a data e o horário da PR mais recente integrada à `main` no formato `dd/MM/aaaa HH:mm`, no fuso de Brasília.
+
 ## [0.18.6] - 2026-12-01
 
 ### Segurança
