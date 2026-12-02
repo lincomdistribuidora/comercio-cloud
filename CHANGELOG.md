@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.13] - 2026-12-02
+
+### Corrigido
+- Evita erro de renderização quando as configurações da empresa ainda não chegaram do cache ou do Firebase.
+
 ## [0.20.12] - 2026-12-02
 
 ### Melhorado

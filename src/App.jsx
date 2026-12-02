@@ -326,18 +326,18 @@ export default function App() {
       <div
         className="min-h-screen lg:flex"
         data-help-app
-        data-company-theme={!!w.data?.settings.backgroundColor || undefined}
+        data-company-theme={!!w.data?.settings?.backgroundColor || undefined}
         data-company-dark={
           companyAppearance(
-            w.data?.settings.backgroundColor,
-            w.data?.settings.accentColor,
-            w.data?.settings.fontFamily,
+            w.data?.settings?.backgroundColor,
+            w.data?.settings?.accentColor,
+            w.data?.settings?.fontFamily,
           )?.color === "#ffffff" || undefined
         }
         style={companyAppearance(
-          w.data?.settings.backgroundColor,
-          w.data?.settings.accentColor,
-          w.data?.settings.fontFamily,
+          w.data?.settings?.backgroundColor,
+          w.data?.settings?.accentColor,
+          w.data?.settings?.fontFamily,
         )}
       >
         {mobile && (
@@ -353,7 +353,7 @@ export default function App() {
         >
           <div className="px-3 py-4 text-3xl font-bold tracking-tight text-brand">
             <CompanyLogo
-              key={w.tenantId + ":" + (w.data?.settings.logoId || "")}
+              key={w.tenantId + ":" + (w.data?.settings?.logoId || "")}
               tenantId={w.tenantId}
               settings={w.data?.settings}
             />
