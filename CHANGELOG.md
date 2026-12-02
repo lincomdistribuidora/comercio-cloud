@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.3] - 2026-12-02
+
+### Segurança
+- Atualiza as dependências transitivas `websocket-driver` para 0.8.2 e `fast-xml-parser` para 5.12.1, corrigindo vulnerabilidades apontadas na instalação das Cloud Functions.
+
 ## [0.20.2] - 2026-12-02
 
 ### Corrigido
