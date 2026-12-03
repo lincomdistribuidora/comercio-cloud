@@ -79,7 +79,7 @@ export function NewSale({
   });
   const total = items.reduce((n, i) => n + i.total, 0),
     paid = draft.payments.reduce((n, p) => n + p.amount, 0),
-    account = customerSummary(d, draft.customerId),
+    account = customerSummary({ ...d, sales: Array.isArray(d?.sales) ? d.sales : [], customerLedger: Array.isArray(d?.customerLedger) ? d.customerLedger : [] }, draft.customerId),
     projected = account.balance + paid - total;
   const p = products.find((p) => p.id === productId),
     customer = customers.find((c) => c.id === draft.customerId),
