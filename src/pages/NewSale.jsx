@@ -349,7 +349,7 @@ export function NewSale({
                     {i.product}
                     <p className="text-xs text-slate-500 dark:text-slate-300">
                       {i.quantity}{" "}
-                      {i.pack === "package" ? f("packages") : f("units")}
+                      {i.serviceId ? "serviço(s)" : i.pack === "package" ? f("packages") : f("units")}
                     </p>
                   </Cell>
                   <Cell>{i.units}</Cell>
