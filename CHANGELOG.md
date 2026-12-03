@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.21.1] - 2026-12-03
+
+### Corrigido
+- Evita falha no relatório quando o estabelecimento ainda não possui produtos cadastrados.
+- Inclui atendimentos e agendamentos habilitados nos dados dos relatórios da barbearia.
+
 ## [0.21.0] - 2026-12-02
 
 ### Adicionado
