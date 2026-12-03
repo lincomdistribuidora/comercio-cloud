@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.22.1] - 2026-12-03
+
+### Corrigido
+- Carrega as vendas ao abrir a tela de Vendas e trata listas ausentes no resumo da conta.
+- Explicita nas configurações que Serviços e Fidelidade são módulos independentes, cada um com sua própria página.
+
 ## [0.22.0] - 2026-12-03
 
 ### Adicionado
