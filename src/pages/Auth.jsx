@@ -132,7 +132,7 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
         </nav>
       </header>
       <main className="grid min-h-[calc(100vh-76px)] w-full lg:grid-cols-2">
-        <section className={`flex flex-col justify-center border-b border-white/10 p-6 sm:p-10 lg:border-b-0 lg:p-14 xl:p-20 ${partner ? "bg-[#102522]" : "bg-[#0c1d33]"}`}>
+        <section className={`order-2 flex flex-col justify-center border-b border-white/10 p-6 sm:p-10 lg:order-1 lg:border-b-0 lg:p-14 xl:p-20 ${partner ? "bg-[#102522]" : "bg-[#0c1d33]"}`}>
           <div className="mx-auto w-full max-w-3xl">
             <span className={`text-sm font-bold uppercase tracking-[.18em] ${accentText}`}>{partner ? "Programa de sócios Órbita" : "Órbita Comércio Cloud para seu negócio"}</span>
             <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl xl:text-6xl">{partner ? "Transforme boas conexões em novas oportunidades." : "Organize seu negócio com uma plataforma feita para acompanhar sua rotina."}</h1>
@@ -157,7 +157,7 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
             <p className="mt-10 text-sm text-slate-500">{partner ? "Acesse sua área para acompanhar a parceria com a Órbita." : "Comece consultando os recursos e os planos disponíveis para o seu segmento."}</p>
           </div>
         </section>
-        <section className="flex items-center justify-center px-5 py-10 sm:px-10 lg:px-14 xl:px-20">
+        <section className="order-1 flex items-center justify-center px-5 py-10 sm:order-2 sm:px-10 lg:order-2 lg:px-14 xl:px-20">
           <form onSubmit={submit} className="w-full max-w-xl space-y-5">
             <p className={`text-sm font-semibold ${accentText}`}>{partner ? "Área de sócios" : "Área do cliente Órbita"}</p>
             <h2 className="text-3xl font-semibold">{step === "email" ? (partner ? "Entre na área de sócios" : "Entre ou crie sua conta Órbita") : partner ? (register ? "Criar cadastro de sócio" : "Entrar na área do sócio") : t(register ? "auth.register" : "auth.login")}</h2>
