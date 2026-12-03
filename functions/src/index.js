@@ -1102,28 +1102,16 @@ async function handleCommand(req, meter) {
       const reminderAfterDays = Number(settings.barbershop?.reminderAfterDays) || 30;
       const nextReminderAt = new Date(Date.parse(date) + reminderAfterDays * 86400000).toISOString();
       const customer = customerSnap.data();
-      let loyaltyStamps = Number.isSafeInteger(customer.loyaltyStamps) ? customer.loyaltyStamps : 0;
-      let loyaltyRewards = Number.isSafeInteger(customer.loyaltyRewards) ? customer.loyaltyRewards : 0;
-      if (enabledModules.has("loyalty")) {
-        loyaltyStamps++;
-        const goal = Number(settings.barbershop?.loyaltyVisitsGoal) || 10;
-        if (loyaltyStamps >= goal) {
-          loyaltyStamps = 0;
-          loyaltyRewards++;
-        }
-      }
       set(visitRef, { customerId, customerName: customer.name || "", services, totalCents, date, actorUid: uid, createdAt: stamp() });
       set(customerRef, {
         lastVisitAt: date,
         nextReminderAt,
         lastServices: services.map((item) => item.name),
-        ...(enabledModules.has("loyalty") ? { loyaltyStamps, loyaltyRewards } : {}),
         updatedAt: stamp(),
       }, true);
     } else if (action === "loyaltyVisit") {
       need("customers.manage");
       if (!enabledModules.has("loyalty")) fail("O cartão de fidelidade está desativado.", "failed-precondition");
-      if (enabledModules.has("services")) fail("Registre a visita pela tela de Serviços para contabilizar o atendimento.", "failed-precondition");
       const customerId = identifier(p.customerId);
       const visitRef = ref("loyaltyVisits", identifier(p.requestId));
       const existingVisit = await meteredGet(tx, visitRef);
@@ -1137,9 +1125,10 @@ async function handleCommand(req, meter) {
       const goal = Number(settings.barbershop?.loyaltyVisitsGoal) || 10;
       if (stamps >= goal) { stamps = 0; rewards++; }
       set(visitRef, { customerId, actorUid: uid, date: now, createdAt: stamp() });
-      set(customerRef, { loyaltyStamps: stamps, loyaltyRewards: rewards, updatedAt: stamp() }, true);
+      set(customerRef, { loyaltyStamps: stamps, loyaltyRewards: rewards, lastLoyaltyVisitAt: now, updatedAt: stamp() }, true);
     } else if (action === "loyaltyRedeem") {
       need("customers.manage");
+      if (!enabledModules.has("loyalty")) fail("O cartão de fidelidade está desativado.", "failed-precondition");
       const customerRef = ref("customers", identifier(p.customerId));
       const customerSnap = await meteredGet(tx, customerRef);
       if (!customerSnap.exists) fail("Cliente não encontrado.", "not-found");
