@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.22.4] - 2026-12-03
+
+### Corrigido
+- Mantém o formulário de login antes da apresentação em telas menores nos acessos de cliente e sócios/parceiros.
+- Mantém a apresentação antes do formulário em telas grandes.
+
 ## [0.22.3] - 2026-12-03
 
 ### Ajustado
