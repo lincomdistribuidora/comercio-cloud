@@ -26,12 +26,14 @@ export function searchProducts(products, query = "", category = "") {
 }
 /** Cinco favoritos do cliente e até cinco produtos recentes da loja, sem repetir IDs. */
 export function productRecommendations(data, customerId) {
+  const products = Array.isArray(data?.products) ? data.products : [];
+  const sales = Array.isArray(data?.sales) ? data.sales : [];
   const available = new Set(
-    data.products.filter((p) => !p.archived).map((p) => p.id),
+    products.filter((p) => !p.archived).map((p) => p.id),
   );
   const counts = new Map(),
     recent = [];
-  for (const sale of [...data.sales]
+  for (const sale of [...sales]
     .filter((s) => s.status === "completed")
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))) {
     for (const item of sale.items || []) {

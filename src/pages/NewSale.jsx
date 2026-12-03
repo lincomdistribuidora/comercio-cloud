@@ -19,11 +19,24 @@ export function NewSale({
   tenantId,
   onBack,
   onSaved,
+  onOpenServices,
+  onOpenSettings,
 }) {
+  const products = Array.isArray(d?.products) ? d.products : [];
+  const customers = Array.isArray(d?.customers) ? d.customers : [];
+  const settings = d?.settings || {};
+  const modules = new Set(Array.isArray(settings.enabledModules) ? settings.enabledModules : []);
+  const availableProducts = modules.has("products") ? products.filter((item) => !item.archived) : [];
+  const servicesEnabled = modules.has("services");
+  const services = servicesEnabled && Array.isArray(settings.barbershop?.services)
+    ? settings.barbershop.services.filter((item) => item.active !== false)
+    : [];
+  const pricedServices = services.filter((item) => Number.isSafeInteger(item.priceCents) && item.priceCents > 0);
+  const isBarbershop = Array.isArray(settings.sectors) && settings.sectors.includes("barbershop");
   const { t } = useTranslation(),
     u = (k) => t("salesUX." + k),
     f = (k) => t("saleFlow." + k),
-    m = (n) => money(n, d.settings.currency);
+    m = (n) => money(n, settings.currency || "BRL");
   const [draft, setDraft] = useState(() => {
     try {
       return (
@@ -46,6 +59,8 @@ export function NewSale({
   const [customerPending, setCustomerPending] = useState(false);
   const [step, setStep] = useState(0),
     [productId, setProduct] = useState(""),
+    [serviceId, setService] = useState(""),
+    [itemType, setItemType] = useState(() => availableProducts.length ? "product" : "service"),
     [quantity, setQuantity] = useState(1),
     [pack, setPack] = useState("unit"),
     [method, setMethod] = useState("pix"),
@@ -66,25 +81,28 @@ export function NewSale({
     }
   }, [draft, draftKey]);
   const items = draft.items.map((i) => {
-    const p = d.products.find((p) => p.id === i.productId);
-    const units = i.quantity * (i.pack === "package" ? p?.packSize || 0 : 1);
+    const product = i.productId ? products.find((item) => item.id === i.productId) : null;
+    const service = i.serviceId ? services.find((item) => item.id === i.serviceId) : null;
+    const units = service ? i.quantity : i.quantity * (i.pack === "package" ? product?.packSize || 0 : 1);
+    const unitPrice = service ? Number(service.priceCents) || 0 : Number(product?.price) || 0;
     return {
       ...i,
-      product: p?.name || u("missingProduct"),
+      product: service?.name || product?.name || u("missingProduct"),
       units,
-      total: units * (p?.price || 0),
+      total: units * unitPrice,
     };
   });
   const total = items.reduce((n, i) => n + i.total, 0),
     paid = draft.payments.reduce((n, p) => n + p.amount, 0),
-    account = customerSummary(d, draft.customerId),
+    account = customerSummary({ ...d, sales: Array.isArray(d?.sales) ? d.sales : [], customerLedger: Array.isArray(d?.customerLedger) ? d.customerLedger : [] }, draft.customerId),
     projected = account.balance + paid - total;
-  const p = d.products.find((p) => p.id === productId),
-    customer = d.customers.find((c) => c.id === draft.customerId),
-    allowNegativeStock = d.settings.allowNegativeStock === true,
-    stockImpact = [...new Set(items.map((item) => item.productId))]
+  const p = products.find((p) => p.id === productId),
+    service = pricedServices.find((item) => item.id === serviceId),
+    customer = customers.find((c) => c.id === draft.customerId),
+    allowNegativeStock = settings.allowNegativeStock === true,
+    stockImpact = [...new Set(items.filter((item) => item.productId).map((item) => item.productId))]
       .map((id) => {
-        const product = d.products.find((item) => item.id === id);
+        const product = products.find((item) => item.id === id);
         const sold = items
           .filter((item) => item.productId === id)
           .reduce((sum, item) => sum + item.units, 0);
@@ -99,32 +117,31 @@ export function NewSale({
   }
   function add(e) {
     e.preventDefault();
-    const q = Number(quantity),
-      units = q * (pack === "package" ? p?.packSize || 0 : 1),
-      already = items
-        .filter((i) => i.productId === productId)
-        .reduce((n, i) => n + i.units, 0);
-    if (
-      !p ||
-      !Number.isSafeInteger(q) ||
-      q <= 0 ||
-      units <= 0 ||
-      (!allowNegativeStock && units + already > p.stock)
-    ) {
+    const q = Number(quantity);
+    if (!Number.isSafeInteger(q) || q <= 0) {
       setError(u("stockError"));
       return;
     }
-    setDraft({
-      ...draft,
-      items: [
-        ...draft.items,
-        { key: crypto.randomUUID(), productId, quantity: q, pack },
-      ],
-    });
+    if (itemType === "service") {
+      if (!service || !Number.isSafeInteger(service.priceCents) || service.priceCents <= 0) {
+        setError("Selecione um serviço ativo com valor configurado.");
+        return;
+      }
+      setDraft({ ...draft, items: [...draft.items, { key: crypto.randomUUID(), serviceId, quantity: q, pack: "unit" }] });
+      setService("");
+    } else {
+      const units = q * (pack === "package" ? p?.packSize || 0 : 1);
+      const already = items.filter((i) => i.productId === productId).reduce((n, i) => n + i.units, 0);
+      if (!p || units <= 0 || (!allowNegativeStock && units + already > p.stock)) {
+        setError(u("stockError"));
+        return;
+      }
+      setDraft({ ...draft, items: [...draft.items, { key: crypto.randomUUID(), productId, quantity: q, pack }] });
+      setProduct("");
+      setPack("unit");
+    }
     setError("");
-    setProduct("");
     setQuantity(1);
-    setPack("unit");
   }
   function addPayment(e) {
     e.preventDefault();
@@ -163,10 +180,11 @@ export function NewSale({
       if (
         await run("sale", {
           ...draft,
-          items: draft.items.map(({ productId, quantity, pack }) => ({
-            productId,
+          items: draft.items.map(({ productId, serviceId, quantity, pack }) => ({
+            ...(productId ? { productId } : {}),
+            ...(serviceId ? { serviceId } : {}),
             quantity,
-            pack,
+            pack: pack || "unit",
           })),
         })
       ) {
@@ -250,7 +268,7 @@ export function NewSale({
                 onChange={(id) => setDraft({ ...draft, customerId: id })}
                 options={[
                   { value: "", label: t("sales.walkIn") },
-                  ...d.customers
+                  ...customers
                     .filter((c) => !c.archived)
                     .map((c) => ({
                       value: c.id,
@@ -260,29 +278,67 @@ export function NewSale({
                 ]}
               />
             </Field>
-            <form onSubmit={add} className="my-6 grid gap-4 sm:grid-cols-3">
-              <ProductPicker
-                data={d}
-                tenantId={tenantId}
-                customerId={draft.customerId}
-                value={productId}
-                onChange={(id) => {
-                  setProduct(id);
-                  setPack("unit");
-                }}
-              />
-              <Packaging t={t} pack={pack} setPack={setPack} p={p} />
-              <Field
-                label={t("quantity")}
-                type="number"
-                min="1"
-                step="1"
-                required
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-              />
-              <Button disabled={!p}>{f("addItem")}</Button>
-            </form>
+            {availableProducts.length > 0 && pricedServices.length > 0 && (
+              <div className="mb-4 flex flex-wrap gap-2">
+                <Button type="button" secondary={itemType !== "product"} onClick={() => setItemType("product")}>Produto</Button>
+                <Button type="button" secondary={itemType !== "service"} onClick={() => setItemType("service")}>Serviço</Button>
+              </div>
+            )}
+            {(availableProducts.length > 0 || pricedServices.length > 0) && (
+              <form onSubmit={add} className="my-6 grid gap-4 sm:grid-cols-3">
+                {itemType === "product" && availableProducts.length > 0 && <ProductPicker
+                  data={{ ...d, products: availableProducts, sales: Array.isArray(d?.sales) ? d.sales : [] }}
+                  tenantId={tenantId}
+                  customerId={draft.customerId}
+                  value={productId}
+                  onChange={(id) => {
+                    setProduct(id);
+                    setPack("unit");
+                  }}
+                />}
+                {itemType === "service" && pricedServices.length > 0 && (
+                  <div className="sm:col-span-3">
+                    <Field label="Serviço">
+                      <select required value={serviceId} onChange={(e) => setService(e.target.value)}>
+                        <option value="">Selecione um serviço</option>
+                        {pricedServices.map((item) => (
+                          <option key={item.id} value={item.id}>{item.name} • {money(item.priceCents, settings.currency || "BRL")}</option>
+                        ))}
+                      </select>
+                    </Field>
+                  </div>
+                )}
+                {itemType === "product" && availableProducts.length > 0 && <Packaging t={t} pack={pack} setPack={setPack} p={p} />}
+                <Field
+                  label={t("quantity")}
+                  type="number"
+                  min="1"
+                  step="1"
+                  required
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                />
+                <Button disabled={itemType === "service" ? !service : !p}>{f("addItem")}</Button>
+              </form>
+            )}
+            {isBarbershop && servicesEnabled && pricedServices.length === 0 && member?.role === "owner" && (
+              <div className="my-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                <p className="font-semibold">Cadastre e salve os serviços e valores antes de lançar a venda.</p>
+                <Button type="button" secondary className="mt-3" onClick={onOpenServices}>Configurar serviços</Button>
+              </div>
+            )}
+            {isBarbershop && !servicesEnabled && availableProducts.length === 0 && member?.role === "owner" && (
+              <div className="my-4 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
+                <p>Ative o módulo de serviços ou produtos para lançar uma venda.</p>
+                <Button type="button" secondary className="mt-3" onClick={onOpenSettings}>Abrir configurações</Button>
+              </div>
+            )}
+            {itemType === "product" && !availableProducts.length && pricedServices.length > 0 && (
+              <div className="my-4 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
+                <p>Nenhum produto cadastrado. Você pode lançar a venda de um serviço.</p>
+                <Button type="button" secondary className="mt-3" onClick={() => setItemType("service")}>Adicionar serviço</Button>
+              </div>
+            )}
             <Table
               headers={[t("product"), f("units"), t("total"), t("actions")]}
               empty={!items.length}
@@ -293,7 +349,7 @@ export function NewSale({
                     {i.product}
                     <p className="text-xs text-slate-500 dark:text-slate-300">
                       {i.quantity}{" "}
-                      {i.pack === "package" ? f("packages") : f("units")}
+                      {i.serviceId ? "serviço(s)" : i.pack === "package" ? f("packages") : f("units")}
                     </p>
                   </Cell>
                   <Cell>{i.units}</Cell>
@@ -448,7 +504,7 @@ export function NewSale({
               </div>
             )}
             <p className="mb-4 text-sm">
-              {t("sales.policy." + d.settings.salePolicy)}
+              {t("sales.policy." + settings.salePolicy)}
             </p>
             <form id="confirm-sale" onSubmit={confirm}>
               <label className="flex items-start gap-3 text-sm">
@@ -478,8 +534,8 @@ export function NewSale({
               <Button
                 disabled={!items.length || customerPending}
                 onClick={() => {
-                  if (productId) {
-                    setError(u("unaddedProduct"));
+                  if (productId || serviceId) {
+                    setError("Adicione o item selecionado antes de continuar.");
                     return;
                   }
                   go(1);

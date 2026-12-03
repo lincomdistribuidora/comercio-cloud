@@ -3,7 +3,7 @@ import { HttpsError } from "firebase-functions/v2/https";
 
 export const TENANT_DATA_COLLECTIONS = [
   "products", "customers", "suppliers", "sales", "movements", "entries",
-  "employees", "customerLedger", "employeeLedger", "imports", "receipts", "tables", "menus",
+  "employees", "customerLedger", "employeeLedger", "imports", "receipts", "tables", "menus", "serviceVisits", "appointments",
   "migrationState",
 ];
 const PAGE_SIZE = 100;

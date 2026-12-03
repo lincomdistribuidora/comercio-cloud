@@ -15,10 +15,10 @@ import { Button } from "../components/ui";
 import {
   LayoutDashboard, Users, Wallet, Link2, Palette, Package, Building2,
   Moon, Sun, Copy, ExternalLink, Sparkles, Globe, ShoppingBag,
-  Warehouse, Home, LifeBuoy, CheckCircle2, Bell,
+  Warehouse, Home, LifeBuoy, CheckCircle2, Bell, Scissors, CalendarDays, Award,
 } from "lucide-react";
 
-const ICON_BY_MODULE = { products: Package, sales: ShoppingBag, stock: Warehouse, customers: Users, suppliers: Building2, team: Users, finance: Wallet, reports: LayoutDashboard, website: Globe, menus: Globe, employee_vouchers: Wallet, property_management: Home, quality: CheckCircle2 };
+const ICON_BY_MODULE = { products: Package, sales: ShoppingBag, stock: Warehouse, customers: Users, suppliers: Building2, team: Users, finance: Wallet, reports: LayoutDashboard, website: Globe, menus: Globe, employee_vouchers: Wallet, property_management: Home, quality: CheckCircle2, services: Scissors, appointments: CalendarDays, loyalty: Award };
 const DESCRIPTION_BY_MODULE = {
   products: "Cadastro, organização e apresentação do catálogo de produtos.",
   sales: "Registro e acompanhamento de vendas e pedidos.",
@@ -33,6 +33,9 @@ const DESCRIPTION_BY_MODULE = {
   employee_vouchers: "Cadastro e acompanhamento de vales de funcionários.",
   property_management: "Captação, carteira, venda e locação de imóveis.",
   quality: "Gestão da qualidade e processos baseada em ISO 9001:2015.",
+  services: "Menu de cortes e serviços com valores próprios e combos.",
+  appointments: "Agendamento opcional e fila de atendimento.",
+  loyalty: "Cartão eletrônico de visitas, recompensas e resgates.",
 };
 const CATALOG = [
   ["overview", "Visão geral", "Indicadores e acompanhamento da operação.", LayoutDashboard],

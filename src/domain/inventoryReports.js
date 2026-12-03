@@ -7,8 +7,9 @@ export function stockStatus(p) {
       : "normal";
 }
 /** Inventário e sugestão de reposição; custo zero não é considerado margem confiável. */
-export function inventoryReport(products) {
-  return products.map((p) => ({
+export function inventoryReport(products = []) {
+  const rows = Array.isArray(products) ? products : [];
+  return rows.map((p) => ({
     ...p,
     minStock: p.minStock || 0,
     status: stockStatus(p),

@@ -10,7 +10,7 @@ export const INDUSTRIES = Object.freeze([
   { id: "market", label: "Mercado", active: false },
   { id: "bakery", label: "Padaria", active: false },
   { id: "butcher", label: "Açougue", active: false },
-  { id: "barbershop", label: "Barbearia", active: false },
+  { id: "barbershop", label: "Barbearia", active: true },
   { id: "beauty_salon", label: "Salão de beleza", active: false },
   { id: "law", label: "Advocacia", active: false },
   { id: "engineering", label: "Engenharia", active: false },
@@ -35,10 +35,10 @@ export const MODULES = Object.freeze([
   { id: "quality", label: "Qualidade e processos (ISO 9001:2015)", active: true },
   { id: "cash_register", label: "Frente de caixa e leitor de código de barras", active: false },
   { id: "cash_sessions", label: "Abertura, suprimento e fechamento de caixa", active: false },
-  { id: "appointments", label: "Agendamentos e fila de atendimento", active: false },
-  { id: "services", label: "Serviços e profissionais", active: false },
+  { id: "appointments", label: "Agendamentos e fila de atendimento", active: true },
+  { id: "services", label: "Serviços, cortes e valores", active: true },
   { id: "commissions", label: "Comissões e folha", active: false },
-  { id: "loyalty", label: "Programa de fidelidade", active: false },
+  { id: "loyalty", label: "Cartão de fidelidade", active: true },
   { id: "professional_cases", label: "Processos e projetos profissionais", active: false },
   { id: "health_records", label: "Prontuários e rotinas clínicas", active: false },
   { id: "pet_care", label: "Serviços e histórico pet", active: false },
@@ -54,11 +54,13 @@ const PRESETS = Object.freeze({
   real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
   real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
   construction_company: [...COMMERCE, "property_management"],
+  barbershop: ["customers", "sales", "finance", "reports", "website"],
 });
 
 // Corretoras podem ativar estoque manualmente, mas ele não é habilitado por padrão.
 const OPTIONAL_MODULES_BY_INDUSTRY = Object.freeze({
   real_estate_agent: ["stock"],
+  barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"],
 });
 
 const INDUSTRY_PERMISSIONS = Object.freeze({
@@ -72,6 +74,9 @@ const INDUSTRY_PERMISSIONS = Object.freeze({
   menus: ["tables.configure"],
   property_management: ["properties.manage"],
   customers: ["customers.manage"],
+  services: ["customers.manage"],
+  appointments: ["customers.manage"],
+  loyalty: ["customers.manage"],
 });
 
 export function normalizeIndustries(values) {
@@ -136,6 +141,12 @@ export function industryLabels(values) {
 
 export function websiteSuggestions(name, industries) {
   const business = (name || "seu negócio").trim() || "seu negócio";
+  const selectedIndustries = Array.isArray(industries) ? industries : [];
+  if (selectedIndustries.includes("barbershop")) return {
+    headline: `${business}: seu estilo bem cuidado, do seu jeito.`,
+    description: `Conheça os serviços da ${business}, confira os cuidados disponíveis e fale com o barbeiro para combinar seu atendimento.`,
+    message: `Olá! Encontrei a ${business} pelo site e gostaria de saber mais sobre os serviços.`,
+  };
   const labels = industryLabels(industries);
   const focus = labels.length ? labels.join(", ").toLowerCase() : "comércio e serviços";
   return {

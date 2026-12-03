@@ -63,8 +63,8 @@ async function sponsorPromotionForUid(uid, verifiedEmail = "", now = Date.now())
   return findActiveSponsorPromotion(db, uid, now, email);
 }
 const partnerDataEncryptionKey = defineSecret("PARTNER_DATA_ENCRYPTION_KEY");
-const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company"]);
-const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management", "quality"]);
+const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company", "barbershop"]);
+const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management", "quality", "appointments", "services", "loyalty"]);
 const INDUSTRY_MODULES = {
   distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
   restaurant: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
@@ -74,9 +74,11 @@ const INDUSTRY_MODULES = {
   real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
   real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
   construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
+  barbershop: ["customers", "sales", "finance", "reports", "website"],
 };
 const OPTIONAL_INDUSTRY_MODULES = {
   real_estate_agent: ["stock"],
+  barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"],
 };
 function modulesForSectors(sectors) {
   return [...new Set(sectors.flatMap((sector) => INDUSTRY_MODULES[sector] || []))];
@@ -112,6 +114,7 @@ const MODULE_PERMISSIONS = {
   reports: ["reports.view"], website: ["website.manage"],
   property_management: ["properties.manage"],
   customers: ["customers.manage"],
+  services: ["customers.manage"], appointments: ["customers.manage"], loyalty: ["customers.manage"],
 };
 function permissionsForSectors(sectors, selectedModules) {
   const defaults = modulesForSectors(sectors);
@@ -159,6 +162,18 @@ function integer(value, min = 0, max = 1e12) {
 function one(value, values) {
   if (!values.includes(value)) fail("Opção inválida.");
   return value;
+}
+function selectedBarberServices(settings, ids) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > 12)
+    fail("Selecione ao menos um serviço.");
+  const unique = [...new Set(ids.map(identifier))];
+  if (unique.length !== ids.length) fail("Serviços repetidos na seleção.");
+  const catalog = Array.isArray(settings.barbershop?.services) ? settings.barbershop.services : [];
+  return unique.map((id) => {
+    const service = catalog.find((item) => item.id === id && item.active !== false);
+    if (!service) fail("Um dos serviços não está ativo no catálogo.");
+    return { id: service.id, name: service.name, category: service.category || "Geral", priceCents: integer(service.priceCents, 0, 1e10) };
+  });
 }
 /** Checa a capacidade atual, relida dentro da transação. */
 function allowed(member, permission) {
@@ -325,7 +340,7 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
     const headline = text(submitted.headline, 100);
     const description = text(submitted.description, 1200);
     const selected = Array.isArray(submitted.items) ? submitted.items.slice(0, 20) : [];
-    const allowed = new Set(["overview", "sales", "inventory", "finance", "customers", "website", "real-estate", "support", "products", "stock", "suppliers", "team", "reports", "menus", "employee_vouchers", "property_management", "quality"]);
+    const allowed = new Set(["overview", "sales", "inventory", "finance", "customers", "website", "real-estate", "support", "products", "stock", "suppliers", "team", "reports", "menus", "employee_vouchers", "property_management", "quality", "services", "appointments", "loyalty"]);
     if (!headline || !description || selected.some(item => !allowed.has(item))) fail("Revise o título, a apresentação e os recursos do catálogo.");
     const catalog = { headline, description, items: [...new Set(selected)], published: submitted.published === true, showPhone: submitted.showPhone === true, updatedAt: FieldValue.serverTimestamp() };
     await ref.update({ catalog });
@@ -686,6 +701,8 @@ async function handleCommand(req, meter) {
       customer: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
       entry: "finance", financeSupplier: "finance", settle: "finance",
       websiteSettings: "website", companyLogo: "website",
+      barbershopSettings: "services", serviceVisit: "services",
+      appointmentCreate: "appointments", appointmentCancel: "appointments", loyaltyRedeem: "loyalty",
     };
     const requiredModule = actionModules[action];
     if (requiredModule && !enabledModules.has(requiredModule))
@@ -755,110 +772,270 @@ async function handleCommand(req, meter) {
       });
     } else if (action === "sale") {
       need("sales.create");
-      const saleRef = ref("sales", identifier(p.requestId)),
-        existing = await meteredGet(tx, saleRef);
+      const saleRef = ref("sales", identifier(p.requestId));
+      const existing = await meteredGet(tx, saleRef);
       if (existing.exists) return { id: saleRef.id, replayed: true };
-      const pr = ref("products", identifier(p.productId)),
-        ps = await meteredGet(tx, pr);
-      if (!ps.exists) fail("Produto não encontrado.");
-      const product = ps.data(),
-        amount = quantity(p, product);
-      if (!canSellWithStock(product.stock, amount, settings.allowNegativeStock))
-        fail("Estoque insuficiente. O proprietário configurou o bloqueio de vendas sem saldo.", "failed-precondition");
-      const payment = one(p.payment, ["cash", "credit"]);
-      const customerId = p.customerId ? identifier(p.customerId) : "";
-      if (payment === "credit" && !customerId)
-        fail("Selecione um cliente para venda a receber.");
-      if (customerId) {
-        const customer = await meteredGet(tx, ref("customers", customerId));
-        if (!customer.exists) fail("Cliente não encontrado.");
+      const rawItems = p.items;
+      if (!Array.isArray(rawItems) || !rawItems.length || rawItems.length > 100)
+        fail("Adicione ao menos um produto ou serviço à venda.");
+      const merged = new Map();
+      for (const line of rawItems) {
+        const hasProduct = typeof line.productId === "string" && !!line.productId;
+        const hasService = typeof line.serviceId === "string" && !!line.serviceId;
+        if (hasProduct === hasService) fail("Cada item precisa ser um produto ou um serviço.");
+        if (hasService) {
+          if (!enabledModules.has("services")) fail("O módulo de Serviços está desativado.", "failed-precondition");
+          const serviceId = identifier(line.serviceId);
+          const catalog = Array.isArray(settings.barbershop?.services) ? settings.barbershop.services : [];
+          const service = catalog.find((item) => item.id === serviceId && item.active !== false);
+          if (!service) fail("Serviço não encontrado ou inativo no catálogo.");
+          const quantityValue = integer(line.quantity, 1, 1000000);
+          const unitPrice = integer(service.priceCents, 1, 1e11);
+          const key = "service:" + serviceId;
+          const previous = merged.get(key);
+          merged.set(key, {
+            serviceId,
+            product: text(service.name, 120),
+            category: text(service.category || "Geral", 60, false),
+            quantity: quantityValue + (previous?.quantity || 0),
+            unitPrice,
+            type: "service",
+          });
+        } else {
+          if (!enabledModules.has("products")) fail("O módulo de Produtos está desativado.", "failed-precondition");
+          const productId = identifier(line.productId);
+          const pack = one(line.pack || "unit", ["unit", "package"]);
+          const quantityValue = integer(line.quantity, 1, 1000000);
+          const key = "product:" + productId;
+          const previous = merged.get(key);
+          merged.set(key, {
+            productId,
+            quantity: quantityValue + (previous?.quantity || 0),
+            pack,
+            type: "product",
+          });
+        }
       }
-      const total = integer(amount * product.price),
-        pending =
-          settings.salePolicy === "approval" &&
-          !allowed(member, "sales.approve");
+      const productIds = [...new Set([...merged.values()].filter((item) => item.productId).map((item) => item.productId))];
+      const productSnapshots = await Promise.all(productIds.map((id) => meteredGet(tx, ref("products", id))));
+      const productById = new Map(productIds.map((id, index) => [id, productSnapshots[index]]));
+      const items = [...merged.values()].map((item) => {
+        if (item.type === "service") {
+          const total = integer(item.quantity * item.unitPrice, 1, 1e11);
+          return { ...item, total };
+        }
+        const snapshot = productById.get(item.productId);
+        if (!snapshot?.exists || snapshot.get("archived") === true) fail("Produto não encontrado ou arquivado.");
+        const product = snapshot.data();
+        const amount = quantity({ quantity: item.quantity, pack: item.pack }, product);
+        const unitPrice = integer(product.price, 0, 1e11);
+        const total = integer(amount * unitPrice, 1, 1e11);
+        return {
+          productId: item.productId,
+          product: text(product.name, 120),
+          quantity: amount,
+          unitPrice,
+          total,
+          pack: item.pack,
+          packSize: integer(product.packSize, 1, 100000),
+          type: "product",
+        };
+      });
+      const total = integer(items.reduce((sum, item) => sum + item.total, 0), 1, 1e11);
+      for (const item of items.filter((row) => row.productId)) {
+        const product = productById.get(item.productId).data();
+        if (!canSellWithStock(product.stock, item.quantity, settings.allowNegativeStock))
+          fail("Estoque insuficiente. O proprietário configurou o bloqueio de vendas sem saldo.", "failed-precondition");
+      }
+      const payments = p.payments === undefined
+        ? (p.payment === "credit" ? [] : [{ method: p.payment || "cash", amount: total }])
+        : (() => {
+            if (!Array.isArray(p.payments) || p.payments.length > 30) fail("Pagamentos inválidos.");
+            return p.payments.map((payment) => ({
+              method: one(payment.method, ["cash", "pix", "credit_card", "debit_card"]),
+              amount: integer(payment.amount, 1, 1e11),
+            }));
+          })();
+      const paid = integer(payments.reduce((sum, payment) => sum + payment.amount, 0), 0, total);
+      const customerId = p.customerId ? identifier(p.customerId) : "";
+      let customerSnapshot = null;
+      if (customerId) {
+        customerSnapshot = await meteredGet(tx, ref("customers", customerId));
+        if (!customerSnapshot.exists || customerSnapshot.get("archived") === true) fail("Cliente não encontrado.");
+      }
+      if (!customerId && paid !== total) fail("Selecione um cliente para deixar saldo pendente.");
+      const pending = settings.salePolicy === "approval" && !allowed(member, "sales.approve");
+      const serviceItems = items.filter((item) => item.serviceId);
+      const productNames = [...new Set(items.map((item) => item.product))];
       const sale = {
-        productId: pr.id,
-        product: product.name,
-        quantity: amount,
+        items,
+        payments,
         total,
+        outstanding: pending ? 0 : total - paid,
+        customerId,
+        product: productNames.join(", "),
+        quantity: items.reduce((sum, item) => sum + item.quantity, 0),
         status: pending ? "pending" : "completed",
         date: now,
-        customerId,
-        payment,
         actorUid: uid,
         createdAt: stamp(),
-        pack: p.pack,
-        packSize: product.packSize,
+        ...(items.length === 1 && items[0].productId ? { productId: items[0].productId } : {}),
+        payment: payments.length === 1 ? payments[0].method : paid === 0 ? "credit" : "mixed",
       };
       set(saleRef, sale);
       if (!pending) {
-        set(pr, { stock: product.stock - amount }, true);
-        set(ref("movements"), {
-          productId: pr.id,
-          product: product.name,
-          delta: -amount,
-          stockBefore: product.stock,
-          stockAfter: product.stock - amount,
-          reason: "Venda",
-          saleId: saleRef.id,
-          date: now,
-          actorUid: uid,
-          createdAt: stamp(),
-        });
-        set(ref("entries", saleRef.id), {
-          description: "Venda " + product.name,
-          amount: total,
-          kind: "income",
-          category: "sale",
-          status: payment === "cash" ? "paid" : "planned",
-          due: now.slice(0, 10),
+        for (const item of items.filter((row) => row.productId)) {
+          const productSnapshot = productById.get(item.productId);
+          const product = productSnapshot.data();
+          set(ref("products", item.productId), { stock: product.stock - item.quantity }, true);
+          set(ref("movements"), {
+            productId: item.productId,
+            product: item.product,
+            delta: -item.quantity,
+            stockBefore: product.stock,
+            stockAfter: product.stock - item.quantity,
+            reason: "Venda",
+            saleId: saleRef.id,
+            date: now,
+            actorUid: uid,
+            createdAt: stamp(),
+          });
+        }
+        payments.forEach((payment, index) => set(ref("entries", saleRef.id + "-payment-" + index), {
+          sourceId: saleRef.id,
           customerId,
+          description: "Recebimento • " + payment.method,
+          amount: payment.amount,
+          kind: "income",
+          status: "paid",
+          due: now.slice(0, 10),
+          category: "sale",
+          method: payment.method,
           saleId: saleRef.id,
           createdAt: stamp(),
-        });
+        }));
+        if (customerId) {
+          set(ref("customerLedger", saleRef.id + "-sale"), {
+            customerId,
+            saleId: saleRef.id,
+            date: now,
+            kind: "sale",
+            description: "Venda " + sale.product,
+            amount: -total,
+            createdAt: stamp(),
+          });
+          if (paid > 0) set(ref("customerLedger", saleRef.id + "-payment"), {
+            customerId,
+            saleId: saleRef.id,
+            date: now,
+            kind: "payment",
+            description: "Pagamento da venda",
+            amount: paid,
+            payments,
+            createdAt: stamp(),
+          });
+          if (serviceItems.length) {
+            const reminderDays = Math.min(365, Math.max(1, Number(settings.barbershop?.reminderAfterDays) || 30));
+            set(ref("customers", customerId), {
+              lastVisitAt: now,
+              nextReminderAt: new Date(Date.now() + reminderDays * 86400000).toISOString(),
+              lastServices: [...new Set(serviceItems.map((item) => item.product))],
+              updatedAt: stamp(),
+            }, true);
+          }
+        }
       }
     } else if (action === "approve") {
       need("sales.approve");
-      const sr = ref("sales", identifier(p.id)),
-        ss = await meteredGet(tx, sr);
-      if (!ss.exists) fail("Venda não encontrada.");
-      const sale = ss.data();
-      if (sale.status !== "pending")
-        fail("Venda já processada.", "failed-precondition");
-      const pr = ref("products", sale.productId),
-        ps = await meteredGet(tx, pr);
-      if (!ps.exists || !canSellWithStock(ps.data().stock, sale.quantity, settings.allowNegativeStock))
-        fail("Estoque insuficiente. O proprietário configurou o bloqueio de vendas sem saldo.", "failed-precondition");
-      set(
-        sr,
-        { status: "completed", approvedBy: uid, approvedAt: stamp() },
-        true,
-      );
-      set(pr, { stock: ps.data().stock - sale.quantity }, true);
-      set(ref("movements"), {
-        productId: pr.id,
-        product: sale.product,
-        delta: -sale.quantity,
-        stockBefore: ps.data().stock,
-        stockAfter: ps.data().stock - sale.quantity,
-        reason: "Venda aprovada",
-        saleId: sr.id,
-        date: now,
-        actorUid: uid,
-        createdAt: stamp(),
-      });
-      set(ref("entries", sr.id), {
-        description: "Venda " + sale.product,
-        amount: sale.total,
+      const saleRef = ref("sales", identifier(p.id));
+      const saleSnapshot = await meteredGet(tx, saleRef);
+      if (!saleSnapshot.exists) fail("Venda não encontrada.");
+      const sale = saleSnapshot.data();
+      if (sale.status !== "pending") fail("Venda já processada.", "failed-precondition");
+      const items = Array.isArray(sale.items) && sale.items.length
+        ? sale.items
+        : [{ productId: sale.productId, product: sale.product, quantity: sale.quantity, total: sale.total }];
+      const productItems = items.filter((item) => item.productId);
+      const productIds = [...new Set(productItems.map((item) => identifier(item.productId)))];
+      const productSnapshots = await Promise.all(productIds.map((id) => meteredGet(tx, ref("products", id))));
+      const productById = new Map(productIds.map((id, index) => [id, productSnapshots[index]]));
+      for (const item of productItems) {
+        const snapshot = productById.get(item.productId);
+        if (!snapshot?.exists || !canSellWithStock(snapshot.get("stock"), integer(item.quantity, 1, 1e12), settings.allowNegativeStock))
+          fail("Estoque insuficiente. O proprietário configurou o bloqueio de vendas sem saldo.", "failed-precondition");
+      }
+      const customerId = sale.customerId || "";
+      const serviceItems = items.filter((item) => item.serviceId);
+      let customerSnapshot = null;
+      if (customerId && serviceItems.length) {
+        customerSnapshot = await meteredGet(tx, ref("customers", identifier(customerId)));
+        if (!customerSnapshot.exists) fail("Cliente não encontrado.");
+      }
+      const payments = Array.isArray(sale.payments)
+        ? sale.payments
+        : sale.payment === "credit" ? [] : [{ method: sale.payment || "cash", amount: sale.total }];
+      const paid = payments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
+      set(saleRef, { status: "completed", outstanding: Math.max(0, sale.total - paid), approvedBy: uid, approvedAt: stamp() }, true);
+      for (const item of productItems) {
+        const snapshot = productById.get(item.productId);
+        const product = snapshot.data();
+        set(ref("products", item.productId), { stock: product.stock - item.quantity }, true);
+        set(ref("movements"), {
+          productId: item.productId,
+          product: item.product,
+          delta: -item.quantity,
+          stockBefore: product.stock,
+          stockAfter: product.stock - item.quantity,
+          reason: "Venda aprovada",
+          saleId: saleRef.id,
+          date: sale.date || now,
+          actorUid: uid,
+          createdAt: stamp(),
+        });
+      }
+      payments.forEach((payment, index) => set(ref("entries", saleRef.id + "-payment-" + index), {
+        sourceId: saleRef.id,
+        customerId,
+        description: "Recebimento • " + payment.method,
+        amount: payment.amount,
         kind: "income",
+        status: "paid",
+        due: (sale.date || now).slice(0, 10),
         category: "sale",
-        status: sale.payment === "cash" ? "paid" : "planned",
-        due: sale.date.slice(0, 10),
-        customerId: sale.customerId,
-        saleId: sr.id,
+        method: payment.method,
+        saleId: saleRef.id,
         createdAt: stamp(),
-      });
+      }));
+      if (customerId) {
+        set(ref("customerLedger", saleRef.id + "-sale"), {
+          customerId,
+          saleId: saleRef.id,
+          date: sale.date || now,
+          kind: "sale",
+          description: "Venda " + sale.product,
+          amount: -sale.total,
+          createdAt: stamp(),
+        });
+        if (paid > 0) set(ref("customerLedger", saleRef.id + "-payment"), {
+          customerId,
+          saleId: saleRef.id,
+          date: sale.date || now,
+          kind: "payment",
+          description: "Pagamento da venda",
+          amount: paid,
+          payments,
+          createdAt: stamp(),
+        });
+        if (serviceItems.length) {
+          const reminderDays = Math.min(365, Math.max(1, Number(settings.barbershop?.reminderAfterDays) || 30));
+          set(ref("customers", customerId), {
+            lastVisitAt: sale.date || now,
+            nextReminderAt: new Date(Date.now() + reminderDays * 86400000).toISOString(),
+            lastServices: [...new Set(serviceItems.map((item) => item.product))],
+            updatedAt: stamp(),
+          }, true);
+        }
+      }
     } else if (action === "employee") {
       need("employees.manage");
       if (employeeUid === settings.ownerUid)
@@ -1044,6 +1221,110 @@ async function handleCommand(req, meter) {
         settlementFrequency: employee.settlementFrequency || "monthly",
         createdAt: stamp(),
       });
+    } else if (action === "barbershopSettings") {
+      if (member.role !== "owner") fail("Apenas o proprietário pode configurar os serviços.", "permission-denied");
+      const patch = {};
+      if (p.services !== undefined) {
+        if (!Array.isArray(p.services)) fail("Lista de serviços inválida.");
+        const rawServices = p.services;
+        if (rawServices.length > 60) fail("O catálogo aceita até 60 serviços.");
+        const seenServiceIds = new Set();
+        patch.services = rawServices.map((item) => {
+          const serviceId = text(item.id, 64);
+          if (!/^[a-zA-Z0-9-]+$/.test(serviceId) || seenServiceIds.has(serviceId)) fail("Identificador de serviço inválido ou repetido.");
+          seenServiceIds.add(serviceId);
+          return {
+            id: serviceId,
+            name: text(item.name, 80),
+            category: text(item.category || "Geral", 40),
+            priceCents: integer(item.priceCents, 0, 1e10),
+            active: item.active !== false,
+          };
+        });
+      }
+      if (p.reminderAfterDays !== undefined) patch.reminderAfterDays = one(p.reminderAfterDays, [14, 21, 30, 45, 60, 90]);
+      if (p.loyaltyVisitsGoal !== undefined) patch.loyaltyVisitsGoal = integer(p.loyaltyVisitsGoal, 2, 50);
+      if (p.loyaltyReward !== undefined) patch.loyaltyReward = text(p.loyaltyReward, 120);
+      if (!Object.keys(patch).length) fail("Nenhuma configuração de barbearia foi informada.");
+      set(tenant, { barbershop: patch }, true);
+    } else if (action === "serviceVisit") {
+      need("customers.manage");
+      const customerId = identifier(p.customerId);
+      const visitRef = ref("serviceVisits", identifier(p.requestId));
+      const existingVisit = await meteredGet(tx, visitRef);
+      if (existingVisit.exists) return { id: visitRef.id, replayed: true };
+      const customerRef = ref("customers", customerId);
+      const customerSnap = await meteredGet(tx, customerRef);
+      if (!customerSnap.exists) fail("Cliente não encontrado.", "not-found");
+      const services = selectedBarberServices(settings, p.serviceIds);
+      const totalCents = services.reduce((sum, item) => sum + item.priceCents, 0);
+      const date = now;
+      const reminderAfterDays = Number(settings.barbershop?.reminderAfterDays) || 30;
+      const nextReminderAt = new Date(Date.parse(date) + reminderAfterDays * 86400000).toISOString();
+      const customer = customerSnap.data();
+      set(visitRef, { customerId, customerName: customer.name || "", services, totalCents, date, actorUid: uid, createdAt: stamp() });
+      set(customerRef, {
+        lastVisitAt: date,
+        nextReminderAt,
+        lastServices: services.map((item) => item.name),
+        updatedAt: stamp(),
+      }, true);
+    } else if (action === "loyaltyVisit") {
+      need("customers.manage");
+      if (!enabledModules.has("loyalty")) fail("O cartão de fidelidade está desativado.", "failed-precondition");
+      const customerId = identifier(p.customerId);
+      const visitRef = ref("loyaltyVisits", identifier(p.requestId));
+      const existingVisit = await meteredGet(tx, visitRef);
+      if (existingVisit.exists) return { id: visitRef.id, replayed: true };
+      const customerRef = ref("customers", customerId);
+      const customerSnap = await meteredGet(tx, customerRef);
+      if (!customerSnap.exists) fail("Cliente não encontrado.", "not-found");
+      let stamps = Number.isSafeInteger(customerSnap.get("loyaltyStamps")) ? customerSnap.get("loyaltyStamps") : 0;
+      let rewards = Number.isSafeInteger(customerSnap.get("loyaltyRewards")) ? customerSnap.get("loyaltyRewards") : 0;
+      stamps++;
+      const goal = Number(settings.barbershop?.loyaltyVisitsGoal) || 10;
+      if (stamps >= goal) { stamps = 0; rewards++; }
+      set(visitRef, { customerId, actorUid: uid, date: now, createdAt: stamp() });
+      set(customerRef, { loyaltyStamps: stamps, loyaltyRewards: rewards, lastLoyaltyVisitAt: now, updatedAt: stamp() }, true);
+    } else if (action === "loyaltyRedeem") {
+      need("customers.manage");
+      if (!enabledModules.has("loyalty")) fail("O cartão de fidelidade está desativado.", "failed-precondition");
+      const customerRef = ref("customers", identifier(p.customerId));
+      const customerSnap = await meteredGet(tx, customerRef);
+      if (!customerSnap.exists) fail("Cliente não encontrado.", "not-found");
+      const rewards = Number.isSafeInteger(customerSnap.get("loyaltyRewards")) ? customerSnap.get("loyaltyRewards") : 0;
+      if (rewards < 1) fail("Este cliente ainda não possui recompensa disponível.", "failed-precondition");
+      set(customerRef, { loyaltyRewards: rewards - 1, lastLoyaltyRedemptionAt: now, updatedAt: stamp() }, true);
+    } else if (action === "appointmentCreate") {
+      need("customers.manage");
+      const appointmentRef = ref("appointments", identifier(p.requestId));
+      const existingAppointment = await meteredGet(tx, appointmentRef);
+      if (existingAppointment.exists) return { id: appointmentRef.id, replayed: true };
+      const customerRef = ref("customers", identifier(p.customerId));
+      const customerSnap = await meteredGet(tx, customerRef);
+      if (!customerSnap.exists) fail("Cliente não encontrado.", "not-found");
+      const services = selectedBarberServices(settings, p.serviceIds);
+      const scheduledAt = text(p.scheduledAt, 40);
+      if (!Number.isFinite(Date.parse(scheduledAt))) fail("Data e horário do agendamento inválidos.");
+      set(appointmentRef, {
+        customerId: customerRef.id,
+        customerName: customerSnap.get("name") || "",
+        customerPhone: customerSnap.get("phone") || "",
+        services,
+        totalCents: services.reduce((sum, item) => sum + item.priceCents, 0),
+        scheduledAt: new Date(scheduledAt).toISOString(),
+        notes: text(p.notes || "", 500, false),
+        status: "scheduled",
+        actorUid: uid,
+        createdAt: stamp(),
+      });
+    } else if (action === "appointmentCancel") {
+      need("customers.manage");
+      const appointmentRef = ref("appointments", identifier(p.id));
+      const appointmentSnap = await meteredGet(tx, appointmentRef);
+      if (!appointmentSnap.exists) fail("Agendamento não encontrado.", "not-found");
+      if (appointmentSnap.get("status") !== "scheduled") fail("Este agendamento não está mais ativo.", "failed-precondition");
+      set(appointmentRef, { status: "canceled", canceledAt: now, canceledBy: uid }, true);
     } else if (action === "customer" || action === "supplier") {
       need("sales.create");
       const customer = action === "customer";

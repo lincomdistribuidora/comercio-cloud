@@ -6,10 +6,12 @@ import { Field } from "./ui";
 import { money } from "../pages/shared";
 /** Autocomplete compartilhado e sugestões sem duplicar produtos; nenhuma seleção grava a venda. */
 export function ProductPicker({ data, customerId, tenantId, value, onChange }) {
+  const products = Array.isArray(data?.products) ? data.products : [];
+  const settings = data?.settings || {};
   const { t } = useTranslation(),
     u = (key) => t("upgrade." + key),
-    recommendations = productRecommendations(data, customerId),
-    selected = data.products.find((p) => p.id === value);
+    recommendations = productRecommendations({ ...data, products, sales: Array.isArray(data?.sales) ? data.sales : [] }, customerId),
+    selected = products.find((p) => p.id === value);
   function suggestions(ids, title) {
     return (
       !!ids.length && (
@@ -17,7 +19,7 @@ export function ProductPicker({ data, customerId, tenantId, value, onChange }) {
           <p className="mb-2 text-xs font-semibold">{title}</p>
           <div className="flex flex-wrap gap-2">
             {ids.map((id) => {
-              const p = data.products.find((p) => p.id === id);
+              const p = products.find((p) => p.id === id);
               return (
                 <button
                   type="button"
@@ -27,7 +29,7 @@ export function ProductPicker({ data, customerId, tenantId, value, onChange }) {
                 >
                   {p.name}{" "}
                   <span className="text-xs">
-                    • {money(p.price, data.settings.currency)}
+                    • {money(p.price, settings.currency)}
                   </span>
                 </button>
               );
@@ -44,7 +46,7 @@ export function ProductPicker({ data, customerId, tenantId, value, onChange }) {
           required
           value={value}
           onChange={onChange}
-          options={data.products
+          options={products
             .filter((p) => !p.archived)
             .map((p) => ({
               value: p.id,
@@ -60,7 +62,7 @@ export function ProductPicker({ data, customerId, tenantId, value, onChange }) {
                 p.barcode,
                 p.category,
               ].join(" "),
-              description: `${p.stock} ${p.unit} • ${money(p.price, data.settings.currency)}`,
+              description: `${p.stock} ${p.unit} • ${money(p.price, settings.currency)}`,
             }))}
         />
       </Field>
@@ -69,7 +71,7 @@ export function ProductPicker({ data, customerId, tenantId, value, onChange }) {
           <ProductImage tenantId={tenantId} product={selected} />
           <p className="font-semibold">
             {selected.name} • {selected.stock} {selected.unit} •{" "}
-            {money(selected.price, data.settings.currency)}
+            {money(selected.price, settings.currency)}
           </p>
         </div>
       )}

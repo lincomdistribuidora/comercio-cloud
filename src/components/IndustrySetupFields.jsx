@@ -12,6 +12,18 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
   }
   const suggestions = websiteSuggestions(businessName, industries);
   const availableModules = modulesAvailableForIndustries(industries);
+  const isBarbershop = industries.includes("barbershop");
+  const barbershopModuleIds = new Set(["services", "loyalty"]);
+  const barbershopModules = isBarbershop
+    ? availableModules.filter((item) => barbershopModuleIds.has(item.id)).sort((a, b) => ["services", "loyalty"].indexOf(a.id) - ["services", "loyalty"].indexOf(b.id))
+    : [];
+  const otherModules = availableModules.filter((item) => !barbershopModuleIds.has(item.id));
+  function renderModule(item) {
+    return <label key={item.id} className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${item.active ? "border-slate-200 dark:border-slate-700" : "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-900/50"}`}>
+      <input className="mt-0.5 w-auto" type="checkbox" checked={item.active && modules.includes(item.id)} disabled={!item.active} onChange={(e) => toggleModule(item.id, e.target.checked)} />
+      <span className="flex-1">{item.label}{item.id === "quality" && <span className="mt-1 block text-xs">Opcional · ative somente se sua empresa precisar</span>}{!item.active && <span className="mt-1 block text-xs">Em desenvolvimento — ainda não disponível</span>}</span>
+    </label>;
+  }
   return (
     <div className="space-y-5">
       <section className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
@@ -27,12 +39,11 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
       <section className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
         <h3 className="font-semibold">Módulos sugeridos para começar</h3>
         <p className="mt-1 mb-3 text-sm text-slate-500 dark:text-slate-300">A seleção de segmentos recomenda módulos. Você pode ajustar os que já estão disponíveis.</p>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {availableModules.map((item) => <label key={item.id} className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${item.active ? "border-slate-200 dark:border-slate-700" : "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-900/50"}`}>
-            <input className="mt-0.5 w-auto" type="checkbox" checked={item.active && modules.includes(item.id)} disabled={!item.active} onChange={(e) => toggleModule(item.id, e.target.checked)} />
-            <span className="flex-1">{item.label}{item.id === "quality" && <span className="mt-1 block text-xs">Opcional · ative somente se sua empresa precisar</span>}{!item.active && <span className="mt-1 block text-xs">Em desenvolvimento — ainda não disponível</span>}</span>
-          </label>)}
-        </div>
+        {isBarbershop && <div className="mb-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
+          <p>Escolha os recursos da barbearia conforme sua forma de trabalhar. Serviços e Cartão de fidelidade são independentes: você pode ativar um, os dois ou nenhum.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">{barbershopModules.map(renderModule)}</div>
+        </div>}
+        <div className="grid gap-2 sm:grid-cols-2">{otherModules.map(renderModule)}</div>
       </section>
       {showSitePreview && <section className="rounded-2xl border border-cyan-900/20 bg-cyan-50 p-4 dark:border-cyan-800 dark:bg-cyan-950/30">
         <h3 className="font-semibold text-cyan-950 dark:text-cyan-100">Sugestões para o site e WhatsApp</h3>

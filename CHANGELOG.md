@@ -1,5 +1,66 @@
 # Changelog
 
+## [0.22.5] - 2026-12-03
+
+### Corrigido
+- Evita erro em Nova venda quando Produtos ou Vendas ainda não foram carregados.
+- Permite vender serviços da barbearia usando os nomes e valores salvos no catálogo, com validação do preço no backend.
+- Registra pagamentos, baixa de estoque para produtos e lembretes de retorno após vendas de serviços.
+- Encaminha o proprietário ao cadastro de serviços quando não há valores prontos para venda.
+- Exibe os segmentos ativos do estabelecimento acima do menu lateral.
+
+## [0.22.4] - 2026-12-03
+
+### Corrigido
+- Mantém o formulário de login antes da apresentação em telas menores nos acessos de cliente e sócios/parceiros.
+- Mantém a apresentação antes do formulário em telas grandes.
+
+## [0.22.3] - 2026-12-03
+
+### Ajustado
+- Alinha os nomes de Serviços e Cartão de fidelidade no menu e na configuração da barbearia.
+- Apresenta os dois módulos lado a lado como opções independentes nos fluxos de criação e edição.
+- Deixa Serviços e Cartão de fidelidade desativados por padrão para novas barbearias, mantendo as escolhas existentes ao editar empresas.
+
+## [0.22.2] - 2026-12-03
+
+### Corrigido
+- Isola regras, registro de visitas e resgates de fidelidade em uma página e componente próprios.
+- Remove o registro automático de fidelidade da operação de Serviços; somente a página de Fidelidade altera cartões.
+- Mantém a criação de nova venda segura quando Produtos, Clientes, vendas ou extrato não estão carregados.
+
+## [0.22.1] - 2026-12-03
+
+### Corrigido
+- Carrega as vendas ao abrir a tela de Vendas e trata listas ausentes no resumo da conta.
+- Explicita nas configurações que Serviços e Fidelidade são módulos independentes, cada um com sua própria página.
+
+## [0.22.0] - 2026-12-03
+
+### Adicionado
+- Separa as páginas de Serviços e Fidelidade e mantém a ativação de cada módulo independente nas configurações.
+- Permite registrar visitas do cartão de fidelidade quando Serviços está desativado.
+
+### Corrigido
+- Coloca o formulário antes das informações de apresentação nos logins do cliente e do sócio em telas estreitas.
+- Permite digitar preços com teclado decimal, excluir serviços e identifica os preços iniciais pendentes.
+- Evita erro ao iniciar uma venda quando o estabelecimento ainda não tem produtos ou clientes carregados.
+
+## [0.21.1] - 2026-12-03
+
+### Corrigido
+- Evita falha no relatório quando o estabelecimento ainda não possui produtos cadastrados.
+- Inclui atendimentos e agendamentos habilitados nos dados dos relatórios da barbearia.
+
+## [0.21.0] - 2026-12-02
+
+### Adicionado
+- Habilita Barbearia como segmento configurável, com serviços, clientes, vendas, financeiro, relatórios, site e fidelidade sugeridos.
+- Permite ativar equipe, produtos, estoque, fornecedores e agendamentos conforme a rotina do estabelecimento.
+- Adiciona cadastro de cortes, barba, combos e preços, registro de atendimentos, cartão eletrônico por visitas, recompensas e lista de retornos com contato iniciado pelo barbeiro no WhatsApp.
+- Exibe o menu público de serviços e valores no site da barbearia; as publicações e fotos continuam opcionais e personalizáveis nas configurações do site.
+- Inclui serviços, agenda e fidelidade no catálogo e simulador de planos para parceiros.
+
 ## [0.20.29] - 2026-12-02
 
 ### Corrigido

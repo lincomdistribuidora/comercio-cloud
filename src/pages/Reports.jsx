@@ -46,7 +46,93 @@ export function Reports({ data, member, tenantName }) {
       </div>
     );
   }
-  const inventory = inventoryReport(data.products),
+  const isBarbershop = data.settings?.sectors?.includes("barbershop");
+  if (isBarbershop) {
+    const visits = (data.serviceVisits || []).filter((visit) => {
+      const raw = visit.date || visit.createdAt;
+      const date = raw?.toDate ? raw.toDate() : new Date(raw);
+      if (Number.isNaN(date.getTime())) return false;
+      const day = date.toISOString().slice(0, 10);
+      return (!from || day >= from) && (!to || day <= to);
+    }).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    const totalCents = visits.reduce((sum, visit) => sum + (Number(visit.totalCents) || 0), 0);
+    const clientCount = new Set(visits.map((visit) => visit.customerId).filter(Boolean)).size;
+    const serviceTotals = new Map();
+    for (const visit of visits) for (const service of visit.services || []) {
+      const item = serviceTotals.get(service.name) || { name: service.name, count: 0, totalCents: 0 };
+      item.count++;
+      item.totalCents += Number(service.priceCents) || 0;
+      serviceTotals.set(service.name, item);
+    }
+    const popularServices = [...serviceTotals.values()].sort((a, b) => b.count - a.count || b.totalCents - a.totalCents);
+    const appointmentsEnabled = data.settings?.enabledModules?.includes("appointments");
+    const today = Date.now();
+    const appointments = (data.appointments || [])
+      .filter((item) => item.status === "scheduled" && Date.parse(item.scheduledAt) >= today)
+      .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt));
+    const csv = reportCSV(
+      ["Data", "Cliente", "Serviços", "Valor total"],
+      visits.map((visit) => {
+        const raw = visit.date || visit.createdAt;
+        const date = raw?.toDate ? raw.toDate() : new Date(raw);
+        return [
+          Number.isNaN(date.getTime()) ? "" : date.toLocaleString("pt-BR"),
+          visit.customerName || "",
+          (visit.services || []).map((service) => service.name).join(", "),
+          ((Number(visit.totalCents) || 0) / 100).toFixed(2),
+        ];
+      }),
+    );
+    const downloadVisits = () => {
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "orbita-atendimentos-barbearia.csv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    const displayDate = (value) => {
+      const date = value?.toDate ? value.toDate() : new Date(value);
+      return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("pt-BR");
+    };
+    const m = (value) => money(value, data.settings.currency);
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold">{tenantName} · Relatório da barbearia</h2>
+          <Button onClick={downloadVisits}>Exportar atendimentos CSV</Button>
+        </div>
+        <Card>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Data inicial" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+            <Field label="Data final" type="date" min={from} value={to} onChange={(event) => setTo(event.target.value)} />
+          </div>
+        </Card>
+        <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
+          <Card><p className="text-sm text-slate-500">Atendimentos</p><p className="mt-2 text-2xl font-semibold">{visits.length}</p></Card>
+          <Card><p className="text-sm text-slate-500">Clientes atendidos</p><p className="mt-2 text-2xl font-semibold">{clientCount}</p></Card>
+          <Card><p className="text-sm text-slate-500">Valor registrado</p><p className="mt-2 text-2xl font-semibold">{m(totalCents)}</p></Card>
+          {appointmentsEnabled && <Card><p className="text-sm text-slate-500">Próximos agendamentos</p><p className="mt-2 text-2xl font-semibold">{appointments.length}</p></Card>}
+        </div>
+        <Card title="Serviços realizados">
+          <Table headers={["Serviço", "Atendimentos", "Valor registrado"]} empty={!popularServices.length}>
+            {popularServices.map((item) => <tr key={item.name}><Cell>{item.name}</Cell><Cell>{item.count}</Cell><Cell>{m(item.totalCents)}</Cell></tr>)}
+          </Table>
+        </Card>
+        {appointmentsEnabled && <Card title="Próximos agendamentos">
+          <Table headers={["Data e horário", "Cliente", "Serviço(s)", "Valor estimado"]} empty={!appointments.length}>
+            {appointments.slice(0, 50).map((item) => <tr key={item.id}><Cell>{displayDate(item.scheduledAt)}</Cell><Cell>{item.customerName || "—"}</Cell><Cell>{(item.services || []).map((service) => service.name).join(", ")}</Cell><Cell>{m(item.totalCents || 0)}</Cell></tr>)}
+          </Table>
+        </Card>}
+        <Card title="Histórico de atendimentos">
+          <Table headers={["Data", "Cliente", "Serviço(s)", "Valor"]} empty={!visits.length}>
+            {visits.slice(0, 100).map((visit) => <tr key={visit.id}><Cell>{displayDate(visit.date || visit.createdAt)}</Cell><Cell>{visit.customerName || "—"}</Cell><Cell>{(visit.services || []).map((service) => service.name).join(", ")}</Cell><Cell>{m(visit.totalCents || 0)}</Cell></tr>)}
+          </Table>
+        </Card>
+      </div>
+    );
+  }
+  const inventory = inventoryReport(Array.isArray(data.products) ? data.products : []),
     rows = inventory.filter(
       (p) =>
         (filter === "all" || p.status === filter) &&

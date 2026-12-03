@@ -61,8 +61,9 @@ export async function workspaceSnapshot(db, req, meter) {
     real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
     real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
     construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
+    barbershop: ["customers", "sales", "finance", "reports", "website"],
   };
-  const optionalIndustryModules = { real_estate_agent: ["stock"] };
+  const optionalIndustryModules = { real_estate_agent: ["stock"], barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"] };
   const sectors = Array.isArray(settings.sectors) && settings.sectors.length
     ? settings.sectors
     : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : settings.sector ? "independent_seller" : "distributor"];
@@ -85,6 +86,9 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("property_management") && (member.role === "owner" || member.permissions?.includes("properties.manage"))) names.push("properties");
   if (enabled.has("employee_vouchers") && (member.role === "owner" || member.voucherEnabled === true || member.voucherHistoryEnabled === true)) names.push("employeeLedger");
   if (enabled.has("finance") && (member.role === "owner" || member.permissions?.includes("finance.manage"))) names.push("entries", "customerLedger");
+  if (enabled.has("services")) names.push("serviceVisits");
+  if (enabled.has("loyalty")) names.push("loyaltyVisits");
+  if (enabled.has("appointments")) names.push("appointments");
   const page = typeof req.data?.page === "string" ? req.data.page : "overview";
   const pageCollections = {
     overview: ["products", "properties"],
@@ -93,9 +97,11 @@ export async function workspaceSnapshot(db, req, meter) {
     properties: ["properties", "employees"],
     stock: ["products", "movements"],
     purchases: ["products", "suppliers", "movements"],
-    reports: ["properties", "employees", "products"],
-    sales: ["customers", "products"],
+    reports: ["properties", "employees", "products", "serviceVisits", "appointments"],
+    sales: ["sales", "customers", "products"],
     customers: ["customers", "customerLedger", "sales"],
+    services: ["customers", "serviceVisits", "appointments", "employees"],
+    loyalty: ["customers", "loyaltyVisits"],
     suppliers: ["suppliers"],
     team: ["employees"],
     vouchers: ["employees", "employeeLedger"],
@@ -244,6 +250,7 @@ export async function readPublicStore(db, path, instagram, meter) {
   meter.authorized = true;
   const access = storeAccess(tid, settings);
   const realEstate = Array.isArray(settings.sectors) && settings.sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) && settings.enabledModules?.includes("property_management");
+  const barbershop = settings.sectors?.includes("barbershop") && settings.enabledModules?.includes("services");
   let properties = [];
   if (realEstate) {
     const snapshot = await db.collection(`tenants/${tid}/properties`).where("published", "==", true).limit(100).get();
@@ -254,6 +261,7 @@ export async function readPublicStore(db, path, instagram, meter) {
     products: [],
     menus: [],
     properties,
+    services: barbershop ? settings.barbershop?.services || [] : [],
   });
   if (result) result.instagram = await instagram.public(tid, meter);
   return result;

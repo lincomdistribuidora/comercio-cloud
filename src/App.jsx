@@ -11,7 +11,7 @@ import { StorageStatus } from "./components/StorageStatus";
 import { HelpTour } from "./components/HelpTour";
 import { IndustrySetupFields } from "./components/IndustrySetupFields";
 import { OrbitWelcome } from "./components/OrbitWelcome";
-import { websiteSuggestions, normalizeModulesForIndustries } from "./domain/industryCatalog";
+import { websiteSuggestions, normalizeModulesForIndustries, industryLabels } from "./domain/industryCatalog";
 import { companyAppearance } from "./domain/companyAppearance";
 const Procurement = lazy(() => import("./components/Procurement").then((m) => ({ default: m.Procurement })));
 const LegacyExport = lazy(() => import("./pages/LegacyExport").then((m) => ({ default: m.LegacyExport })));
@@ -57,6 +57,8 @@ import {
   Moon,
   Sun,
   Palette,
+  Scissors,
+  Award,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
@@ -76,6 +78,8 @@ const Finance = workspacePage("Finance");
 const Settings = workspacePage("Settings");
 const Usage = workspacePage("Usage");
 const Contacts = workspacePage("Contacts");
+const BarbershopWorkspace = lazy(() => import("./pages/BarbershopWorkspace").then((m) => ({ default: m.BarbershopWorkspace })));
+const BarbershopLoyalty = lazy(() => import("./pages/BarbershopLoyalty").then((m) => ({ default: m.BarbershopLoyalty })));
 import { Button, Field, Card } from "./components/ui";
 import { PageLoadBoundary } from "./components/PageLoadBoundary";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
@@ -292,7 +296,10 @@ export default function App() {
       </main>
     );
   const member = w.tenant.member;
-  const sectors = appData?.settings?.sectors || (appData?.settings?.sector === "distributor" ? ["distributor"] : []);
+  const sectors = Array.isArray(appData?.settings?.sectors) && appData.settings.sectors.length
+    ? appData.settings.sectors
+    : appData?.settings?.sector ? [appData.settings.sector === "snack" ? "snack_bar" : appData.settings.sector] : [];
+  const segmentNames = industryLabels(sectors);
   // Compatibilidade defensiva: módulos antigos/incompatíveis não aparecem nem em contas já criadas.
   const enabledModules = new Set(normalizeModulesForIndustries(appData?.settings?.enabledModules, sectors));
   const hasModule = (id) => enabledModules.has(id);
@@ -314,6 +321,8 @@ export default function App() {
     ...(hasModule("stock") && can(member, "stock.adjust") ? [["purchases", Truck]] : []),
     ...(hasModule("reports") && can(member, "reports.view") ? [["reports", Activity]] : []),
     ...(hasModule("customers") ? [["customers", Contact]] : []),
+    ...(hasModule("services") ? [["services", Scissors]] : []),
+    ...(hasModule("loyalty") ? [["loyalty", Award]] : []),
     ...(hasModule("suppliers") ? [["suppliers", Truck]] : []),
     ...(hasModule("team") && can(member, "employees.manage") ? [["team", Users]] : []),
     ...(hasModule("finance") && can(member, "finance.manage") ? [["finance", Wallet]] : []),
@@ -338,6 +347,8 @@ export default function App() {
     tenantId: w.tenantId,
     tenantName: w.tenant.name,
     onRestored: w.reload,
+    onOpenServices: () => { navigate("services"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenSettings: () => { navigate("settings"); setMobile(false); window.scrollTo({ top: 0 }); },
     user: w.user,
     saleContext,
     onNewSale: (customerId) => {
@@ -386,6 +397,8 @@ export default function App() {
     platformPayments: Platform,
     platformNotifications: Platform,
     quality: QualityManagement,
+    services: BarbershopWorkspace,
+    loyalty: BarbershopLoyalty,
   };
   const visiblePages = pages;
   const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : "overview";
@@ -448,6 +461,10 @@ export default function App() {
             <p className="mt-2 text-xs text-brand">
               {t("plans." + w.tenant.plan)} · {t("roles." + member.role)}
             </p>
+          </div>
+          <div className="mb-3 rounded-xl border border-slate-200 bg-mist px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-300">
+            <span className="font-semibold">Menus dos segmentos:</span>{" "}
+            {segmentNames.length ? segmentNames.join(", ") : "Geral"}
           </div>
           <nav className="space-y-1">
             {visiblePages.map(([key, Icon]) => (
