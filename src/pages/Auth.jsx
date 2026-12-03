@@ -157,7 +157,7 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
             <p className="mt-10 text-sm text-slate-500">{partner ? "Acesse sua área para acompanhar a parceria com a Órbita." : "Comece consultando os recursos e os planos disponíveis para o seu segmento."}</p>
           </div>
         </section>
-        <section className="order-1 flex items-center justify-center px-5 py-10 sm:order-2 sm:px-10 lg:order-2 lg:px-14 xl:px-20">
+        <section className="order-1 flex items-center justify-center px-5 py-10 sm:px-10 lg:order-2 lg:px-14 xl:px-20">
           <form onSubmit={submit} className="w-full max-w-xl space-y-5">
             <p className={`text-sm font-semibold ${accentText}`}>{partner ? "Área de sócios" : "Área do cliente Órbita"}</p>
             <h2 className="text-3xl font-semibold">{step === "email" ? (partner ? "Entre na área de sócios" : "Entre ou crie sua conta Órbita") : partner ? (register ? "Criar cadastro de sócio" : "Entrar na área do sócio") : t(register ? "auth.register" : "auth.login")}</h2>
