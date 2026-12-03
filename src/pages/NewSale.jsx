@@ -20,8 +20,8 @@ export function NewSale({
   onBack,
   onSaved,
 }) {
-  const products = Array.isArray(d?.products) ? products : [];
-  const customers = Array.isArray(d?.customers) ? customers : [];
+  const products = Array.isArray(d?.products) ? d.products : [];
+  const customers = Array.isArray(d?.customers) ? d.customers : [];
   const { t } = useTranslation(),
     u = (k) => t("salesUX." + k),
     f = (k) => t("saleFlow." + k),
