@@ -79,6 +79,7 @@ const Settings = workspacePage("Settings");
 const Usage = workspacePage("Usage");
 const Contacts = workspacePage("Contacts");
 const BarbershopWorkspace = lazy(() => import("./pages/BarbershopWorkspace").then((m) => ({ default: m.BarbershopWorkspace })));
+const BarbershopLoyalty = lazy(() => import("./pages/BarbershopLoyalty").then((m) => ({ default: m.BarbershopLoyalty })));
 import { Button, Field, Card } from "./components/ui";
 import { PageLoadBoundary } from "./components/PageLoadBoundary";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
@@ -392,7 +393,7 @@ export default function App() {
     platformNotifications: Platform,
     quality: QualityManagement,
     services: BarbershopWorkspace,
-    loyalty: BarbershopWorkspace,
+    loyalty: BarbershopLoyalty,
   };
   const visiblePages = pages;
   const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : "overview";
