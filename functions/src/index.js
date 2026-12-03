@@ -74,11 +74,11 @@ const INDUSTRY_MODULES = {
   real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
   real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
   construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
-  barbershop: ["services", "customers", "sales", "loyalty", "finance", "reports", "website"],
+  barbershop: ["customers", "sales", "finance", "reports", "website"],
 };
 const OPTIONAL_INDUSTRY_MODULES = {
   real_estate_agent: ["stock"],
-  barbershop: ["appointments", "team", "products", "stock", "suppliers"],
+  barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"],
 };
 function modulesForSectors(sectors) {
   return [...new Set(sectors.flatMap((sector) => INDUSTRY_MODULES[sector] || []))];
