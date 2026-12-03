@@ -409,8 +409,6 @@ export const firebaseRepository = {
         "deleteItem",
         "unarchiveItem",
         "setPlan",
-        "sale",
-        "approve",
         "appendSale",
         "customerPayment",
         "customerAdjustment",
