@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.22.0] - 2026-12-03
+
+### Adicionado
+- Separa as páginas de Serviços e Fidelidade e mantém a ativação de cada módulo independente nas configurações.
+- Permite registrar visitas do cartão de fidelidade quando Serviços está desativado.
+
+### Corrigido
+- Coloca o formulário antes das informações de apresentação nos logins do cliente e do sócio em telas estreitas.
+- Permite digitar preços com teclado decimal, excluir serviços e identifica os preços iniciais pendentes.
+- Evita erro ao iniciar uma venda quando o estabelecimento ainda não tem produtos ou clientes carregados.
+
 ## [0.21.1] - 2026-12-03
 
 ### Corrigido
