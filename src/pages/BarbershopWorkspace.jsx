@@ -29,7 +29,7 @@ function whatsappUrl(phone, name) {
 }
 const inputClass = "mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-base text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white";
 
-export function BarbershopWorkspace({ data, member, run, busy, tenantId, section = "services" }) {
+export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
   const barber = data?.settings?.barbershop || {};
   const modules = new Set(data?.settings?.enabledModules || []);
   const customers = Array.isArray(data?.customers) ? data.customers.filter((item) => !item.archived) : [];
@@ -37,8 +37,6 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId, section
   const appointments = Array.isArray(data?.appointments) ? data.appointments : [];
   const [services, setServices] = useState(Array.isArray(barber.services) ? barber.services : DEFAULT_SERVICES);
   const [reminderAfterDays, setReminderAfterDays] = useState(barber.reminderAfterDays || 30);
-  const [loyaltyVisitsGoal, setLoyaltyVisitsGoal] = useState(barber.loyaltyVisitsGoal || 10);
-  const [loyaltyReward, setLoyaltyReward] = useState(barber.loyaltyReward || "Recompensa definida pela barbearia");
   const [serviceName, setServiceName] = useState("");
   const [serviceCategory, setServiceCategory] = useState("Cabelo");
   const [servicePrice, setServicePrice] = useState("");
@@ -55,7 +53,6 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId, section
   const activeServices = services.filter((item) => item.active !== false);
   const serviceTotal = useMemo(() => activeServices.filter((item) => selectedServices.includes(item.id)).reduce((sum, item) => sum + (Number(item.priceCents) || 0), 0), [activeServices, selectedServices]);
   const appointmentTotal = useMemo(() => activeServices.filter((item) => appointmentServices.includes(item.id)).reduce((sum, item) => sum + (Number(item.priceCents) || 0), 0), [activeServices, appointmentServices]);
-  const loyaltyEnabled = modules.has("loyalty");
   const appointmentsEnabled = modules.has("appointments");
   const canManage = member?.role === "owner";
   const catalogSaved = Array.isArray(barber.services) && barber.services.length > 0 && !catalogDirty;
@@ -64,9 +61,7 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId, section
     setServices(Array.isArray(barber.services) ? barber.services : DEFAULT_SERVICES);
     setCatalogDirty(false);
     setReminderAfterDays(barber.reminderAfterDays || 30);
-    setLoyaltyVisitsGoal(barber.loyaltyVisitsGoal || 10);
-    setLoyaltyReward(barber.loyaltyReward || "Recompensa definida pela barbearia");
-  }, [tenantId, barber.services, barber.reminderAfterDays, barber.loyaltyVisitsGoal, barber.loyaltyReward]);
+  }, [tenantId, barber.services, barber.reminderAfterDays]);
 
   const dueCustomers = customers.filter((customer) => {
     const due = customer.nextReminderAt?.toDate ? customer.nextReminderAt.toDate().getTime() : Date.parse(customer.nextReminderAt || "");
@@ -98,12 +93,6 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId, section
       setNotice("Menu de serviços salvo.");
     }
   }
-  async function saveLoyaltySettings(event) {
-    event.preventDefault();
-    setError(""); setNotice("");
-    const result = await run("barbershopSettings", { loyaltyVisitsGoal: Number(loyaltyVisitsGoal), loyaltyReward });
-    if (result !== false) setNotice("Regras de fidelidade salvas.");
-  }
   function removeService(serviceId) {
     setServices((current) => current.filter((service) => service.id !== serviceId));
     setSelectedServices((current) => current.filter((item) => item !== serviceId));
@@ -118,7 +107,7 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId, section
     if (serviceTotal <= 0) { setError("Configure um preço maior que zero para os serviços selecionados."); return; }
     const result = await run("serviceVisit", { requestId: id(), customerId, serviceIds: selectedServices });
     if (result !== false) {
-      setNotice(loyaltyEnabled ? "Atendimento registrado. A data do próximo lembrete e a fidelidade do cliente foram atualizadas." : "Atendimento registrado. A data do próximo lembrete foi atualizada.");
+      setNotice("Atendimento registrado. A data do próximo lembrete foi atualizada.");
       setSelectedServices([]);
     }
   }
@@ -135,45 +124,7 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId, section
       setAppointmentServices([]); setAppointmentDate(""); setAppointmentNotes("");
     }
   }
-  async function redeem(customer) {
-    setError(""); setNotice("");
-    const result = await run("loyaltyRedeem", { customerId: customer.id });
-    if (result !== false) setNotice("Recompensa marcada como resgatada para " + customer.name + ".");
-  }
-  async function registerLoyaltyVisit(customer) {
-    setError(""); setNotice("");
-    const result = await run("loyaltyVisit", { requestId: id(), customerId: customer.id });
-    if (result !== false) setNotice("Visita registrada no cartão de " + customer.name + ".");
-  }
-
-  const loyaltyPanel = (
-    <Card title="Cartão de fidelidade eletrônico">
-        <p className="mb-4 text-sm text-slate-500 dark:text-slate-300">Cada atendimento registrado conta uma visita. Ao completar {loyaltyVisitsGoal}, o cartão libera uma recompensa. O barbeiro controla a entrega e o resgate.</p>
-        <div className="mb-4 grid gap-3 sm:grid-cols-2">
-          <label className="block text-sm">Visitas para recompensa<input className={inputClass} type="number" min="2" max="50" value={loyaltyVisitsGoal} onChange={(event) => setLoyaltyVisitsGoal(event.target.value)} /></label>
-          <label className="block text-sm">Recompensa<input className={inputClass} maxLength={120} value={loyaltyReward} onChange={(event) => setLoyaltyReward(event.target.value)} /></label>
-        </div>
-        <div className="space-y-3">
-          {customers.map((customer) => {
-            const stamps = Number(customer.loyaltyStamps) || 0;
-            const rewards = Number(customer.loyaltyRewards) || 0;
-            return <article key={customer.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
-              <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold">{customer.name}</p><p className="text-sm text-slate-500">{stamps} de {loyaltyVisitsGoal} visitas · {rewards} recompensa(s) disponível(is)</p></div>
-                <div className="flex flex-wrap gap-2">
-                  {!modules.has("services") && canManage && <Button secondary disabled={busy} onClick={() => registerLoyaltyVisit(customer)}>Registrar visita</Button>}
-                  {rewards > 0 && <Button secondary disabled={busy} onClick={() => redeem(customer)}>Registrar resgate</Button>}
-                </div>
-              </div>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-emerald-500" style={{ width: Math.min(100, stamps / Math.max(1, Number(loyaltyVisitsGoal)) * 100) + "%" }} /></div>
-              <p className="mt-2 text-xs text-slate-500">{loyaltyReward}</p>
-            </article>;
-          })}
-          {!customers.length && <p className="text-sm text-slate-500">Clientes e cartões aparecerão aqui após o cadastro.</p>}
-        </div>
-      </Card>
-  );
-  if (section === "loyalty") {
-    return (
+  return (
       <div className="space-y-5">
         <Card>
           <p className="text-sm text-emerald-700 dark:text-emerald-300">Fidelidade da barbearia</p>
