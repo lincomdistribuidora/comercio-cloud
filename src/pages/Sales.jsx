@@ -13,6 +13,8 @@ import { NewSale } from "./NewSale";
 /** Uma tela por tarefa: consulta, criação guiada ou detalhe de uma venda. */
 export function Sales(props) {
   const { data: d, member, busy, saleContext } = props,
+    customers = Array.isArray(d?.customers) ? d.customers : [],
+    products = Array.isArray(d?.products) ? d.products : [],
     { t } = useTranslation(),
     u = (k) => t("salesUX." + k);
   const draftKey = `orbita-sale-draft:${props.tenantId}:${props.user?.uid || member.uid}`;
@@ -107,7 +109,7 @@ export function Sales(props) {
       [
         s.product,
         ...(s.items || []).map((item) => item.product),
-        d.customers.find((c) => c.id === s.customerId)?.name ||
+        customers.find((c) => c.id === s.customerId)?.name ||
           s.customerName ||
           t("sales.walkIn"),
         s.id,
@@ -147,14 +149,14 @@ export function Sales(props) {
         <Card title={t("tables.draftTitle")}>
           <p className="mb-3 text-sm">{u("draftHint")}</p>
           <p>
-            {d.customers.find((c) => c.id === draft.customerId)?.name ||
+            {customers.find((c) => c.id === draft.customerId)?.name ||
               t("sales.walkIn")}{" "}
             • {draft.items.length} {t("tables.draftItems")} •{" "}
             {t("tables.estimated")}:{" "}
             <b>
               {money(
                 draft.items.reduce((n, item) => {
-                  const p = d.products.find((p) => p.id === item.productId);
+                  const p = products.find((p) => p.id === item.productId);
                   return (
                     n +
                     item.quantity *
@@ -275,7 +277,7 @@ export function Sales(props) {
               </Cell>
               <Cell>
                 <p>
-                  {d.customers.find((c) => c.id === s.customerId)?.name ||
+                  {customers.find((c) => c.id === s.customerId)?.name ||
                     s.customerName ||
                     t("sales.walkIn")}
                 </p>
