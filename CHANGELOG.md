@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.3] - 2026-12-03
+
+### Ajustado
+- Alinha os nomes de Serviços e Cartão de fidelidade no menu e na configuração da barbearia.
+- Apresenta os dois módulos lado a lado como opções independentes nos fluxos de criação e edição.
+- Deixa Serviços e Cartão de fidelidade desativados por padrão para novas barbearias, mantendo as escolhas existentes ao editar empresas.
+
 ## [0.22.2] - 2026-12-03
 
 ### Corrigido
