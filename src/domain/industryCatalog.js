@@ -38,7 +38,7 @@ export const MODULES = Object.freeze([
   { id: "appointments", label: "Agendamentos e fila de atendimento", active: true },
   { id: "services", label: "Serviços, cortes e valores", active: true },
   { id: "commissions", label: "Comissões e folha", active: false },
-  { id: "loyalty", label: "Cartão de fidelidade eletrônico", active: true },
+  { id: "loyalty", label: "Cartão de fidelidade", active: true },
   { id: "professional_cases", label: "Processos e projetos profissionais", active: false },
   { id: "health_records", label: "Prontuários e rotinas clínicas", active: false },
   { id: "pet_care", label: "Serviços e histórico pet", active: false },
@@ -54,13 +54,13 @@ const PRESETS = Object.freeze({
   real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
   real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
   construction_company: [...COMMERCE, "property_management"],
-  barbershop: ["services", "customers", "sales", "loyalty", "finance", "reports", "website"],
+  barbershop: ["customers", "sales", "finance", "reports", "website"],
 });
 
 // Corretoras podem ativar estoque manualmente, mas ele não é habilitado por padrão.
 const OPTIONAL_MODULES_BY_INDUSTRY = Object.freeze({
   real_estate_agent: ["stock"],
-  barbershop: ["appointments", "team", "products", "stock", "suppliers"],
+  barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"],
 });
 
 const INDUSTRY_PERMISSIONS = Object.freeze({
