@@ -58,6 +58,7 @@ import {
   Sun,
   Palette,
   Scissors,
+  Award,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
@@ -317,6 +318,7 @@ export default function App() {
     ...(hasModule("reports") && can(member, "reports.view") ? [["reports", Activity]] : []),
     ...(hasModule("customers") ? [["customers", Contact]] : []),
     ...(hasModule("services") ? [["services", Scissors]] : []),
+    ...(hasModule("loyalty") ? [["loyalty", Award]] : []),
     ...(hasModule("suppliers") ? [["suppliers", Truck]] : []),
     ...(hasModule("team") && can(member, "employees.manage") ? [["team", Users]] : []),
     ...(hasModule("finance") && can(member, "finance.manage") ? [["finance", Wallet]] : []),
@@ -390,6 +392,7 @@ export default function App() {
     platformNotifications: Platform,
     quality: QualityManagement,
     services: BarbershopWorkspace,
+    loyalty: BarbershopWorkspace,
   };
   const visiblePages = pages;
   const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : "overview";
