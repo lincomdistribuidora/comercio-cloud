@@ -772,110 +772,270 @@ async function handleCommand(req, meter) {
       });
     } else if (action === "sale") {
       need("sales.create");
-      const saleRef = ref("sales", identifier(p.requestId)),
-        existing = await meteredGet(tx, saleRef);
+      const saleRef = ref("sales", identifier(p.requestId));
+      const existing = await meteredGet(tx, saleRef);
       if (existing.exists) return { id: saleRef.id, replayed: true };
-      const pr = ref("products", identifier(p.productId)),
-        ps = await meteredGet(tx, pr);
-      if (!ps.exists) fail("Produto não encontrado.");
-      const product = ps.data(),
-        amount = quantity(p, product);
-      if (!canSellWithStock(product.stock, amount, settings.allowNegativeStock))
-        fail("Estoque insuficiente. O proprietário configurou o bloqueio de vendas sem saldo.", "failed-precondition");
-      const payment = one(p.payment, ["cash", "credit"]);
-      const customerId = p.customerId ? identifier(p.customerId) : "";
-      if (payment === "credit" && !customerId)
-        fail("Selecione um cliente para venda a receber.");
-      if (customerId) {
-        const customer = await meteredGet(tx, ref("customers", customerId));
-        if (!customer.exists) fail("Cliente não encontrado.");
+      const rawItems = p.items;
+      if (!Array.isArray(rawItems) || !rawItems.length || rawItems.length > 100)
+        fail("Adicione ao menos um produto ou serviço à venda.");
+      const merged = new Map();
+      for (const line of rawItems) {
+        const hasProduct = typeof line.productId === "string" && !!line.productId;
+        const hasService = typeof line.serviceId === "string" && !!line.serviceId;
+        if (hasProduct === hasService) fail("Cada item precisa ser um produto ou um serviço.");
+        if (hasService) {
+          if (!enabledModules.has("services")) fail("O módulo de Serviços está desativado.", "failed-precondition");
+          const serviceId = identifier(line.serviceId);
+          const catalog = Array.isArray(settings.barbershop?.services) ? settings.barbershop.services : [];
+          const service = catalog.find((item) => item.id === serviceId && item.active !== false);
+          if (!service) fail("Serviço não encontrado ou inativo no catálogo.");
+          const quantityValue = integer(line.quantity, 1, 1000000);
+          const unitPrice = integer(service.priceCents, 1, 1e11);
+          const key = "service:" + serviceId;
+          const previous = merged.get(key);
+          merged.set(key, {
+            serviceId,
+            product: text(service.name, 120),
+            category: text(service.category || "Geral", 60, false),
+            quantity: quantityValue + (previous?.quantity || 0),
+            unitPrice,
+            type: "service",
+          });
+        } else {
+          if (!enabledModules.has("products")) fail("O módulo de Produtos está desativado.", "failed-precondition");
+          const productId = identifier(line.productId);
+          const pack = one(line.pack || "unit", ["unit", "package"]);
+          const quantityValue = integer(line.quantity, 1, 1000000);
+          const key = "product:" + productId;
+          const previous = merged.get(key);
+          merged.set(key, {
+            productId,
+            quantity: quantityValue + (previous?.quantity || 0),
+            pack,
+            type: "product",
+          });
+        }
       }
-      const total = integer(amount * product.price),
-        pending =
-          settings.salePolicy === "approval" &&
-          !allowed(member, "sales.approve");
+      const productIds = [...new Set([...merged.values()].filter((item) => item.productId).map((item) => item.productId))];
+      const productSnapshots = await Promise.all(productIds.map((id) => meteredGet(tx, ref("products", id))));
+      const productById = new Map(productIds.map((id, index) => [id, productSnapshots[index]]));
+      const items = [...merged.values()].map((item) => {
+        if (item.type === "service") {
+          const total = integer(item.quantity * item.unitPrice, 1, 1e11);
+          return { ...item, total };
+        }
+        const snapshot = productById.get(item.productId);
+        if (!snapshot?.exists || snapshot.get("archived") === true) fail("Produto não encontrado ou arquivado.");
+        const product = snapshot.data();
+        const amount = quantity({ quantity: item.quantity, pack: item.pack }, product);
+        const unitPrice = integer(product.price, 0, 1e11);
+        const total = integer(amount * unitPrice, 1, 1e11);
+        return {
+          productId: item.productId,
+          product: text(product.name, 120),
+          quantity: amount,
+          unitPrice,
+          total,
+          pack: item.pack,
+          packSize: integer(product.packSize, 1, 100000),
+          type: "product",
+        };
+      });
+      const total = integer(items.reduce((sum, item) => sum + item.total, 0), 1, 1e11);
+      for (const item of items.filter((row) => row.productId)) {
+        const product = productById.get(item.productId).data();
+        if (!canSellWithStock(product.stock, item.quantity, settings.allowNegativeStock))
+          fail("Estoque insuficiente. O proprietário configurou o bloqueio de vendas sem saldo.", "failed-precondition");
+      }
+      const payments = p.payments === undefined
+        ? (p.payment === "credit" ? [] : [{ method: p.payment || "cash", amount: total }])
+        : (() => {
+            if (!Array.isArray(p.payments) || p.payments.length > 30) fail("Pagamentos inválidos.");
+            return p.payments.map((payment) => ({
+              method: one(payment.method, ["cash", "pix", "credit_card", "debit_card"]),
+              amount: integer(payment.amount, 1, 1e11),
+            }));
+          })();
+      const paid = integer(payments.reduce((sum, payment) => sum + payment.amount, 0), 0, total);
+      const customerId = p.customerId ? identifier(p.customerId) : "";
+      let customerSnapshot = null;
+      if (customerId) {
+        customerSnapshot = await meteredGet(tx, ref("customers", customerId));
+        if (!customerSnapshot.exists || customerSnapshot.get("archived") === true) fail("Cliente não encontrado.");
+      }
+      if (!customerId && paid !== total) fail("Selecione um cliente para deixar saldo pendente.");
+      const pending = settings.salePolicy === "approval" && !allowed(member, "sales.approve");
+      const serviceItems = items.filter((item) => item.serviceId);
+      const productNames = [...new Set(items.map((item) => item.product))];
       const sale = {
-        productId: pr.id,
-        product: product.name,
-        quantity: amount,
+        items,
+        payments,
         total,
+        outstanding: pending ? 0 : total - paid,
+        customerId,
+        product: productNames.join(", "),
+        quantity: items.reduce((sum, item) => sum + item.quantity, 0),
         status: pending ? "pending" : "completed",
         date: now,
-        customerId,
-        payment,
         actorUid: uid,
         createdAt: stamp(),
-        pack: p.pack,
-        packSize: product.packSize,
+        ...(items.length === 1 && items[0].productId ? { productId: items[0].productId } : {}),
+        payment: payments.length === 1 ? payments[0].method : paid === 0 ? "credit" : "mixed",
       };
       set(saleRef, sale);
       if (!pending) {
-        set(pr, { stock: product.stock - amount }, true);
-        set(ref("movements"), {
-          productId: pr.id,
-          product: product.name,
-          delta: -amount,
-          stockBefore: product.stock,
-          stockAfter: product.stock - amount,
-          reason: "Venda",
-          saleId: saleRef.id,
-          date: now,
-          actorUid: uid,
-          createdAt: stamp(),
-        });
-        set(ref("entries", saleRef.id), {
-          description: "Venda " + product.name,
-          amount: total,
-          kind: "income",
-          category: "sale",
-          status: payment === "cash" ? "paid" : "planned",
-          due: now.slice(0, 10),
+        for (const item of items.filter((row) => row.productId)) {
+          const productSnapshot = productById.get(item.productId);
+          const product = productSnapshot.data();
+          set(ref("products", item.productId), { stock: product.stock - item.quantity }, true);
+          set(ref("movements"), {
+            productId: item.productId,
+            product: item.product,
+            delta: -item.quantity,
+            stockBefore: product.stock,
+            stockAfter: product.stock - item.quantity,
+            reason: "Venda",
+            saleId: saleRef.id,
+            date: now,
+            actorUid: uid,
+            createdAt: stamp(),
+          });
+        }
+        payments.forEach((payment, index) => set(ref("entries", saleRef.id + "-payment-" + index), {
+          sourceId: saleRef.id,
           customerId,
+          description: "Recebimento • " + payment.method,
+          amount: payment.amount,
+          kind: "income",
+          status: "paid",
+          due: now.slice(0, 10),
+          category: "sale",
+          method: payment.method,
           saleId: saleRef.id,
           createdAt: stamp(),
-        });
+        }));
+        if (customerId) {
+          set(ref("customerLedger", saleRef.id + "-sale"), {
+            customerId,
+            saleId: saleRef.id,
+            date: now,
+            kind: "sale",
+            description: "Venda " + sale.product,
+            amount: -total,
+            createdAt: stamp(),
+          });
+          if (paid > 0) set(ref("customerLedger", saleRef.id + "-payment"), {
+            customerId,
+            saleId: saleRef.id,
+            date: now,
+            kind: "payment",
+            description: "Pagamento da venda",
+            amount: paid,
+            payments,
+            createdAt: stamp(),
+          });
+          if (serviceItems.length) {
+            const reminderDays = Math.min(365, Math.max(1, Number(settings.barbershop?.reminderAfterDays) || 30));
+            set(ref("customers", customerId), {
+              lastVisitAt: now,
+              nextReminderAt: new Date(Date.now() + reminderDays * 86400000).toISOString(),
+              lastServices: [...new Set(serviceItems.map((item) => item.product))],
+              updatedAt: stamp(),
+            }, true);
+          }
+        }
       }
     } else if (action === "approve") {
       need("sales.approve");
-      const sr = ref("sales", identifier(p.id)),
-        ss = await meteredGet(tx, sr);
-      if (!ss.exists) fail("Venda não encontrada.");
-      const sale = ss.data();
-      if (sale.status !== "pending")
-        fail("Venda já processada.", "failed-precondition");
-      const pr = ref("products", sale.productId),
-        ps = await meteredGet(tx, pr);
-      if (!ps.exists || !canSellWithStock(ps.data().stock, sale.quantity, settings.allowNegativeStock))
-        fail("Estoque insuficiente. O proprietário configurou o bloqueio de vendas sem saldo.", "failed-precondition");
-      set(
-        sr,
-        { status: "completed", approvedBy: uid, approvedAt: stamp() },
-        true,
-      );
-      set(pr, { stock: ps.data().stock - sale.quantity }, true);
-      set(ref("movements"), {
-        productId: pr.id,
-        product: sale.product,
-        delta: -sale.quantity,
-        stockBefore: ps.data().stock,
-        stockAfter: ps.data().stock - sale.quantity,
-        reason: "Venda aprovada",
-        saleId: sr.id,
-        date: now,
-        actorUid: uid,
-        createdAt: stamp(),
-      });
-      set(ref("entries", sr.id), {
-        description: "Venda " + sale.product,
-        amount: sale.total,
+      const saleRef = ref("sales", identifier(p.id));
+      const saleSnapshot = await meteredGet(tx, saleRef);
+      if (!saleSnapshot.exists) fail("Venda não encontrada.");
+      const sale = saleSnapshot.data();
+      if (sale.status !== "pending") fail("Venda já processada.", "failed-precondition");
+      const items = Array.isArray(sale.items) && sale.items.length
+        ? sale.items
+        : [{ productId: sale.productId, product: sale.product, quantity: sale.quantity, total: sale.total }];
+      const productItems = items.filter((item) => item.productId);
+      const productIds = [...new Set(productItems.map((item) => identifier(item.productId)))];
+      const productSnapshots = await Promise.all(productIds.map((id) => meteredGet(tx, ref("products", id))));
+      const productById = new Map(productIds.map((id, index) => [id, productSnapshots[index]]));
+      for (const item of productItems) {
+        const snapshot = productById.get(item.productId);
+        if (!snapshot?.exists || !canSellWithStock(snapshot.get("stock"), integer(item.quantity, 1, 1e12), settings.allowNegativeStock))
+          fail("Estoque insuficiente. O proprietário configurou o bloqueio de vendas sem saldo.", "failed-precondition");
+      }
+      const customerId = sale.customerId || "";
+      const serviceItems = items.filter((item) => item.serviceId);
+      let customerSnapshot = null;
+      if (customerId && serviceItems.length) {
+        customerSnapshot = await meteredGet(tx, ref("customers", identifier(customerId)));
+        if (!customerSnapshot.exists) fail("Cliente não encontrado.");
+      }
+      const payments = Array.isArray(sale.payments)
+        ? sale.payments
+        : sale.payment === "credit" ? [] : [{ method: sale.payment || "cash", amount: sale.total }];
+      const paid = payments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
+      set(saleRef, { status: "completed", outstanding: Math.max(0, sale.total - paid), approvedBy: uid, approvedAt: stamp() }, true);
+      for (const item of productItems) {
+        const snapshot = productById.get(item.productId);
+        const product = snapshot.data();
+        set(ref("products", item.productId), { stock: product.stock - item.quantity }, true);
+        set(ref("movements"), {
+          productId: item.productId,
+          product: item.product,
+          delta: -item.quantity,
+          stockBefore: product.stock,
+          stockAfter: product.stock - item.quantity,
+          reason: "Venda aprovada",
+          saleId: saleRef.id,
+          date: sale.date || now,
+          actorUid: uid,
+          createdAt: stamp(),
+        });
+      }
+      payments.forEach((payment, index) => set(ref("entries", saleRef.id + "-payment-" + index), {
+        sourceId: saleRef.id,
+        customerId,
+        description: "Recebimento • " + payment.method,
+        amount: payment.amount,
         kind: "income",
+        status: "paid",
+        due: (sale.date || now).slice(0, 10),
         category: "sale",
-        status: sale.payment === "cash" ? "paid" : "planned",
-        due: sale.date.slice(0, 10),
-        customerId: sale.customerId,
-        saleId: sr.id,
+        method: payment.method,
+        saleId: saleRef.id,
         createdAt: stamp(),
-      });
+      }));
+      if (customerId) {
+        set(ref("customerLedger", saleRef.id + "-sale"), {
+          customerId,
+          saleId: saleRef.id,
+          date: sale.date || now,
+          kind: "sale",
+          description: "Venda " + sale.product,
+          amount: -sale.total,
+          createdAt: stamp(),
+        });
+        if (paid > 0) set(ref("customerLedger", saleRef.id + "-payment"), {
+          customerId,
+          saleId: saleRef.id,
+          date: sale.date || now,
+          kind: "payment",
+          description: "Pagamento da venda",
+          amount: paid,
+          payments,
+          createdAt: stamp(),
+        });
+        if (serviceItems.length) {
+          const reminderDays = Math.min(365, Math.max(1, Number(settings.barbershop?.reminderAfterDays) || 30));
+          set(ref("customers", customerId), {
+            lastVisitAt: sale.date || now,
+            nextReminderAt: new Date(Date.now() + reminderDays * 86400000).toISOString(),
+            lastServices: [...new Set(serviceItems.map((item) => item.product))],
+            updatedAt: stamp(),
+          }, true);
+        }
+      }
     } else if (action === "employee") {
       need("employees.manage");
       if (employeeUid === settings.ownerUid)
