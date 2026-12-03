@@ -20,6 +20,8 @@ export function NewSale({
   onBack,
   onSaved,
 }) {
+  const products = Array.isArray(d?.products) ? products : [];
+  const customers = Array.isArray(d?.customers) ? customers : [];
   const { t } = useTranslation(),
     u = (k) => t("salesUX." + k),
     f = (k) => t("saleFlow." + k),
@@ -66,7 +68,7 @@ export function NewSale({
     }
   }, [draft, draftKey]);
   const items = draft.items.map((i) => {
-    const p = d.products.find((p) => p.id === i.productId);
+    const p = products.find((p) => p.id === i.productId);
     const units = i.quantity * (i.pack === "package" ? p?.packSize || 0 : 1);
     return {
       ...i,
@@ -79,12 +81,12 @@ export function NewSale({
     paid = draft.payments.reduce((n, p) => n + p.amount, 0),
     account = customerSummary(d, draft.customerId),
     projected = account.balance + paid - total;
-  const p = d.products.find((p) => p.id === productId),
-    customer = d.customers.find((c) => c.id === draft.customerId),
+  const p = products.find((p) => p.id === productId),
+    customer = customers.find((c) => c.id === draft.customerId),
     allowNegativeStock = d.settings.allowNegativeStock === true,
     stockImpact = [...new Set(items.map((item) => item.productId))]
       .map((id) => {
-        const product = d.products.find((item) => item.id === id);
+        const product = products.find((item) => item.id === id);
         const sold = items
           .filter((item) => item.productId === id)
           .reduce((sum, item) => sum + item.units, 0);
@@ -250,7 +252,7 @@ export function NewSale({
                 onChange={(id) => setDraft({ ...draft, customerId: id })}
                 options={[
                   { value: "", label: t("sales.walkIn") },
-                  ...d.customers
+                  ...customers
                     .filter((c) => !c.archived)
                     .map((c) => ({
                       value: c.id,
