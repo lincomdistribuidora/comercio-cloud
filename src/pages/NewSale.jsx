@@ -19,6 +19,8 @@ export function NewSale({
   tenantId,
   onBack,
   onSaved,
+  onOpenServices,
+  onOpenSettings,
 }) {
   const products = Array.isArray(d?.products) ? d.products : [];
   const customers = Array.isArray(d?.customers) ? d.customers : [];
@@ -532,8 +534,8 @@ export function NewSale({
               <Button
                 disabled={!items.length || customerPending}
                 onClick={() => {
-                  if (productId) {
-                    setError(u("unaddedProduct"));
+                  if (productId || serviceId) {
+                    setError("Adicione o item selecionado antes de continuar.");
                     return;
                   }
                   go(1);
