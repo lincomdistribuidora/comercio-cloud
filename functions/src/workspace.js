@@ -87,6 +87,7 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("employee_vouchers") && (member.role === "owner" || member.voucherEnabled === true || member.voucherHistoryEnabled === true)) names.push("employeeLedger");
   if (enabled.has("finance") && (member.role === "owner" || member.permissions?.includes("finance.manage"))) names.push("entries", "customerLedger");
   if (enabled.has("services")) names.push("serviceVisits");
+  if (enabled.has("loyalty")) names.push("loyaltyVisits");
   if (enabled.has("appointments")) names.push("appointments");
   const page = typeof req.data?.page === "string" ? req.data.page : "overview";
   const pageCollections = {
@@ -100,6 +101,7 @@ export async function workspaceSnapshot(db, req, meter) {
     sales: ["customers", "products"],
     customers: ["customers", "customerLedger", "sales"],
     services: ["customers", "serviceVisits", "appointments", "employees"],
+    loyalty: ["customers", "loyaltyVisits"],
     suppliers: ["suppliers"],
     team: ["employees"],
     vouchers: ["employees", "employeeLedger"],
