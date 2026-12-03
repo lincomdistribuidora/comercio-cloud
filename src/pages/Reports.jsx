@@ -132,7 +132,7 @@ export function Reports({ data, member, tenantName }) {
       </div>
     );
   }
-  const inventory = inventoryReport(data.products || []),
+  const inventory = inventoryReport(Array.isArray(data.products) ? data.products : []),
     rows = inventory.filter(
       (p) =>
         (filter === "all" || p.status === filter) &&
