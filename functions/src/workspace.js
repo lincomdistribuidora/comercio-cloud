@@ -96,7 +96,7 @@ export async function workspaceSnapshot(db, req, meter) {
     properties: ["properties", "employees"],
     stock: ["products", "movements"],
     purchases: ["products", "suppliers", "movements"],
-    reports: ["properties", "employees", "products"],
+    reports: ["properties", "employees", "products", "serviceVisits", "appointments"],
     sales: ["customers", "products"],
     customers: ["customers", "customerLedger", "sales"],
     services: ["customers", "serviceVisits", "appointments", "employees"],
