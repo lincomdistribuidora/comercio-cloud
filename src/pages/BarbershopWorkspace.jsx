@@ -125,20 +125,6 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
     }
   }
   return (
-      <div className="space-y-5">
-        <Card>
-          <p className="text-sm text-emerald-700 dark:text-emerald-300">Fidelidade da barbearia</p>
-          <h2 className="mt-1 text-2xl font-semibold">Cartão de fidelidade</h2>
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">Configure a recompensa e registre visitas. Serviços e Fidelidade podem ser habilitados separadamente em Configurações.</p>
-        </Card>
-        {error && <Card><p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p></Card>}
-        {notice && <Card><p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{notice}</p></Card>}
-        {loyaltyPanel}
-        {canManage && <Button disabled={busy} onClick={saveLoyaltySettings}>Salvar regras de fidelidade</Button>}
-      </div>
-    );
-  }
-  return (
     <div className="space-y-5">
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
