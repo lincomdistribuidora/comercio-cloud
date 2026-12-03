@@ -51,7 +51,7 @@
     "stock": "Estoque",
     "sales": "Vendas",
     "customers": "Clientes",
-    "services": "Serviços e fidelidade",
+    "services": "Serviços, cortes e valores",
     "suppliers": "Fornecedores",
     "team": "Equipe e acessos",
     "finance": "Financeiro",
@@ -75,7 +75,7 @@
     "properties": "Imóveis",
     "quality": "Qualidade e processos",
     "appearance": "Aparência e acessibilidade",
-    "loyalty": "Fidelidade"
+    "loyalty": "Cartão de fidelidade"
   },
   "subtitle": {
     "overview": "Um olhar sobre a sua operação.",
@@ -84,7 +84,7 @@
     "stock": "Cada entrada e saída com um rastro.",
     "sales": "Venda com agilidade, mantenha o controle.",
     "customers": "Organize sua carteira e acompanhe cada atendimento.",
-    "services": "Registre cortes, fidelidade e retornos em poucos toques.",
+    "services": "Cadastre serviços, cortes e valores e acompanhe os retornos.",
     "suppliers": "Seus parceiros de abastecimento.",
     "team": "As pessoas certas, com os acessos certos.",
     "finance": "Entradas, saídas e próximos compromissos.",
