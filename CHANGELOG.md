@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.22.5] - 2026-12-03
+
+### Corrigido
+- Evita erro em Nova venda quando Produtos ou Vendas ainda não foram carregados.
+- Permite vender serviços da barbearia usando os nomes e valores salvos no catálogo, com validação do preço no backend.
+- Registra pagamentos, baixa de estoque para produtos e lembretes de retorno após vendas de serviços.
+- Encaminha o proprietário ao cadastro de serviços quando não há valores prontos para venda.
+- Exibe os segmentos ativos do estabelecimento acima do menu lateral.
+
 ## [0.22.4] - 2026-12-03
 
 ### Corrigido
