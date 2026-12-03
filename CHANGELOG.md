@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.2] - 2026-12-03
+
+### Corrigido
+- Isola regras, registro de visitas e resgates de fidelidade em uma página e componente próprios.
+- Remove o registro automático de fidelidade da operação de Serviços; somente a página de Fidelidade altera cartões.
+- Mantém a criação de nova venda segura quando Produtos, Clientes, vendas ou extrato não estão carregados.
+
 ## [0.22.1] - 2026-12-03
 
 ### Corrigido
