@@ -64,6 +64,8 @@ export function Sales(props) {
         {...props}
         draftKey={draftKey}
         onBack={back}
+        onOpenServices={props.onOpenServices}
+        onOpenSettings={props.onOpenSettings}
         onSaved={() => {
           setHasDraft(false);
           setSaved(true);
