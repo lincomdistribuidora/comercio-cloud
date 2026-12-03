@@ -17,7 +17,8 @@ export function validPayments(payments) {
 }
 /** Mesa tem uma venda global e apenas a parte atribuída aparece em cada conta de cliente. */
 export function customerPurchases(data, customerId) {
-  return data.sales
+  const sales = Array.isArray(data?.sales) ? data.sales : [];
+  return sales
     .filter((s) => s.status === "completed")
     .flatMap((sale) => {
       if (sale.customerId === customerId) return [sale];
@@ -41,7 +42,7 @@ export function customerPurchases(data, customerId) {
 /** Extrato imutável: positivo é crédito do cliente; negativo é dívida. */
 export function customerSummary(data, customerId) {
   let balance = 0;
-  const events = (data.customerLedger || []).filter(
+  const events = (Array.isArray(data?.customerLedger) ? data.customerLedger : []).filter(
     (e) => e.customerId === customerId,
   );
   const statement = events.map((e) => ({
