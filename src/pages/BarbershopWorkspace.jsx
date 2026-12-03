@@ -8,6 +8,13 @@ const DEFAULT_SERVICES = [
 ];
 const DAY_OPTIONS = [14, 21, 30, 45, 60, 90];
 const money = (cents) => (Math.max(0, Number(cents) || 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const formatPriceInput = (cents) => (Math.max(0, Number(cents) || 0) / 100).toFixed(2).replace(".", ",");
+function parsePriceCents(value) {
+  let raw = String(value ?? "").trim().replace(/\s/g, "");
+  if (raw.includes(",")) raw = raw.replace(/\./g, "").replace(",", ".");
+  const amount = Number(raw);
+  return Number.isFinite(amount) && amount >= 0 ? Math.round(amount * 100) : 0;
+}
 const id = () => globalThis.crypto?.randomUUID?.() || "service-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const dateLabel = (value) => {
   const date = value?.toDate ? value.toDate() : new Date(value);
@@ -22,7 +29,7 @@ function whatsappUrl(phone, name) {
 }
 const inputClass = "mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-base text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white";
 
-export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
+export function BarbershopWorkspace({ data, member, run, busy, tenantId, section = "services" }) {
   const barber = data?.settings?.barbershop || {};
   const modules = new Set(data?.settings?.enabledModules || []);
   const customers = Array.isArray(data?.customers) ? data.customers.filter((item) => !item.archived) : [];
@@ -35,6 +42,7 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
   const [serviceName, setServiceName] = useState("");
   const [serviceCategory, setServiceCategory] = useState("Cabelo");
   const [servicePrice, setServicePrice] = useState("");
+  const [priceDrafts, setPriceDrafts] = useState({});
   const [customerId, setCustomerId] = useState("");
   const [selectedServices, setSelectedServices] = useState([]);
   const [appointmentCustomerId, setAppointmentCustomerId] = useState("");
@@ -78,12 +86,30 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
   async function saveSettings(event) {
     event.preventDefault();
     setError(""); setNotice("");
-    if (!services.some((service) => service.active !== false && Number(service.priceCents) > 0)) {
-      setError("Cadastre ao menos um serviço ativo com preço maior que zero.");
-      return;
+    const savedServices = services.map((service) => ({
+      ...service,
+      priceCents: priceDrafts[service.id] === undefined ? Number(service.priceCents) || 0 : parsePriceCents(priceDrafts[service.id]),
+    }));
+    const result = await run("barbershopSettings", { services: savedServices, reminderAfterDays: Number(reminderAfterDays) });
+    if (result !== false) {
+      setServices(savedServices);
+      setPriceDrafts({});
+      setCatalogDirty(false);
+      setNotice("Menu de serviços salvo.");
     }
-    const result = await run("barbershopSettings", { services, reminderAfterDays: Number(reminderAfterDays), loyaltyVisitsGoal: Number(loyaltyVisitsGoal), loyaltyReward });
-    if (result !== false) { setCatalogDirty(false); setNotice("Serviços e preferências salvos."); }
+  }
+  async function saveLoyaltySettings(event) {
+    event.preventDefault();
+    setError(""); setNotice("");
+    const result = await run("barbershopSettings", { loyaltyVisitsGoal: Number(loyaltyVisitsGoal), loyaltyReward });
+    if (result !== false) setNotice("Regras de fidelidade salvas.");
+  }
+  function removeService(serviceId) {
+    setServices((current) => current.filter((service) => service.id !== serviceId));
+    setSelectedServices((current) => current.filter((item) => item !== serviceId));
+    setAppointmentServices((current) => current.filter((item) => item !== serviceId));
+    setPriceDrafts((current) => { const next = { ...current }; delete next[serviceId]; return next; });
+    setCatalogDirty(true);
   }
   async function recordVisit(event) {
     event.preventDefault();
@@ -92,7 +118,7 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
     if (serviceTotal <= 0) { setError("Configure um preço maior que zero para os serviços selecionados."); return; }
     const result = await run("serviceVisit", { requestId: id(), customerId, serviceIds: selectedServices });
     if (result !== false) {
-      setNotice("Atendimento registrado. A data do próximo lembrete e a fidelidade do cliente foram atualizadas.");
+      setNotice(loyaltyEnabled ? "Atendimento registrado. A data do próximo lembrete e a fidelidade do cliente foram atualizadas." : "Atendimento registrado. A data do próximo lembrete foi atualizada.");
       setSelectedServices([]);
     }
   }
@@ -114,7 +140,53 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
     const result = await run("loyaltyRedeem", { customerId: customer.id });
     if (result !== false) setNotice("Recompensa marcada como resgatada para " + customer.name + ".");
   }
+  async function registerLoyaltyVisit(customer) {
+    setError(""); setNotice("");
+    const result = await run("loyaltyVisit", { requestId: id(), customerId: customer.id });
+    if (result !== false) setNotice("Visita registrada no cartão de " + customer.name + ".");
+  }
 
+  const loyaltyPanel = (
+    <Card title="Cartão de fidelidade eletrônico">
+        <p className="mb-4 text-sm text-slate-500 dark:text-slate-300">Cada atendimento registrado conta uma visita. Ao completar {loyaltyVisitsGoal}, o cartão libera uma recompensa. O barbeiro controla a entrega e o resgate.</p>
+        <div className="mb-4 grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">Visitas para recompensa<input className={inputClass} type="number" min="2" max="50" value={loyaltyVisitsGoal} onChange={(event) => setLoyaltyVisitsGoal(event.target.value)} /></label>
+          <label className="block text-sm">Recompensa<input className={inputClass} maxLength={120} value={loyaltyReward} onChange={(event) => setLoyaltyReward(event.target.value)} /></label>
+        </div>
+        <div className="space-y-3">
+          {customers.map((customer) => {
+            const stamps = Number(customer.loyaltyStamps) || 0;
+            const rewards = Number(customer.loyaltyRewards) || 0;
+            return <article key={customer.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold">{customer.name}</p><p className="text-sm text-slate-500">{stamps} de {loyaltyVisitsGoal} visitas · {rewards} recompensa(s) disponível(is)</p></div>
+                <div className="flex flex-wrap gap-2">
+                  {!modules.has("services") && canManage && <Button secondary disabled={busy} onClick={() => registerLoyaltyVisit(customer)}>Registrar visita</Button>}
+                  {rewards > 0 && <Button secondary disabled={busy} onClick={() => redeem(customer)}>Registrar resgate</Button>}
+                </div>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-emerald-500" style={{ width: Math.min(100, stamps / Math.max(1, Number(loyaltyVisitsGoal)) * 100) + "%" }} /></div>
+              <p className="mt-2 text-xs text-slate-500">{loyaltyReward}</p>
+            </article>;
+          })}
+          {!customers.length && <p className="text-sm text-slate-500">Clientes e cartões aparecerão aqui após o cadastro.</p>}
+        </div>
+      </Card>
+  );
+  if (section === "loyalty") {
+    return (
+      <div className="space-y-5">
+        <Card>
+          <p className="text-sm text-emerald-700 dark:text-emerald-300">Fidelidade da barbearia</p>
+          <h2 className="mt-1 text-2xl font-semibold">Cartão de fidelidade</h2>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">Configure a recompensa e registre visitas. Serviços e Fidelidade podem ser habilitados separadamente em Configurações.</p>
+        </Card>
+        {error && <Card><p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p></Card>}
+        {notice && <Card><p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{notice}</p></Card>}
+        {loyaltyPanel}
+        {canManage && <Button disabled={busy} onClick={saveLoyaltySettings}>Salvar regras de fidelidade</Button>}
+      </div>
+    );
+  }
   return (
     <div className="space-y-5">
       <Card>
@@ -183,26 +255,7 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
         </div>
       </Card>}
 
-      {loyaltyEnabled && <Card title="Cartão de fidelidade eletrônico">
-        <p className="mb-4 text-sm text-slate-500 dark:text-slate-300">Cada atendimento registrado conta uma visita. Ao completar {loyaltyVisitsGoal}, o cartão libera uma recompensa. O barbeiro controla a entrega e o resgate.</p>
-        <div className="mb-4 grid gap-3 sm:grid-cols-2">
-          <label className="block text-sm">Visitas para recompensa<input className={inputClass} type="number" min="2" max="50" value={loyaltyVisitsGoal} onChange={(event) => setLoyaltyVisitsGoal(event.target.value)} /></label>
-          <label className="block text-sm">Recompensa<input className={inputClass} maxLength={120} value={loyaltyReward} onChange={(event) => setLoyaltyReward(event.target.value)} /></label>
-        </div>
-        <div className="space-y-3">
-          {customers.map((customer) => {
-            const stamps = Number(customer.loyaltyStamps) || 0;
-            const rewards = Number(customer.loyaltyRewards) || 0;
-            return <article key={customer.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
-              <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold">{customer.name}</p><p className="text-sm text-slate-500">{stamps} de {loyaltyVisitsGoal} visitas · {rewards} recompensa(s) disponível(is)</p></div>
-                {rewards > 0 && <Button secondary disabled={busy} onClick={() => redeem(customer)}>Registrar resgate</Button>}</div>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-emerald-500" style={{ width: Math.min(100, stamps / Math.max(1, Number(loyaltyVisitsGoal)) * 100) + "%" }} /></div>
-              <p className="mt-2 text-xs text-slate-500">{loyaltyReward}</p>
-            </article>;
-          })}
-          {!customers.length && <p className="text-sm text-slate-500">Clientes e cartões aparecerão aqui após o cadastro.</p>}
-        </div>
-      </Card>}
+      
 
       <Card title="Lembretes de retorno">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-500 dark:text-slate-300">O sistema destaca quem já atingiu a estimativa de retorno. O contato é iniciado pelo barbeiro no WhatsApp.</p>
@@ -219,26 +272,32 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
       <Card title="Menu de serviços e valores">
         <p className="mb-4 text-sm text-slate-500 dark:text-slate-300">Cadastre corte, barba, sobrancelha, combos e outros atendimentos. Selecionar serviços separados soma os preços; um combo pode ter seu próprio valor.</p>
         <div className="space-y-3">
-          {services.map((service) => <div key={service.id} className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem_auto] sm:items-end dark:border-slate-700">
-            <label className="block text-sm">Serviço<input className={inputClass} value={service.name} maxLength={80} onChange={(event) => updateService(service.id, "name", event.target.value)} disabled={!canManage} /></label>
-            <label className="block text-sm">Categoria<input className={inputClass} value={service.category} maxLength={40} onChange={(event) => updateService(service.id, "category", event.target.value)} disabled={!canManage} /></label>
-            <label className="block text-sm">Preço (R$)<input className={inputClass} type="number" min="0" step="0.01" value={(Number(service.priceCents) / 100).toFixed(2)} onChange={(event) => updateService(service.id, "priceCents", Math.round((Number(event.target.value) || 0) * 100))} disabled={!canManage} /></label>
-            <button type="button" className="min-h-12 rounded-xl border px-3 text-sm" disabled={!canManage} onClick={() => updateService(service.id, "active", service.active === false)}> {service.active === false ? "Ativar" : "Pausar"} </button>
-          </div>)}
+          {!services.length && <p className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">Nenhum serviço no menu. Adicione os serviços que o estabelecimento oferece.</p>}
+          {services.map((service) => {
+            const missingPrice = Number(service.priceCents) <= 0;
+            return <div key={service.id} className={`grid gap-3 rounded-xl border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem_auto_auto] sm:items-end ${missingPrice ? "border-amber-400 bg-amber-50/70 dark:border-amber-500 dark:bg-amber-950/20" : "border-slate-200 dark:border-slate-700"}`}>
+              <label className="block text-sm">Serviço<input className={inputClass} value={service.name} maxLength={80} onChange={(event) => updateService(service.id, "name", event.target.value)} disabled={!canManage} /></label>
+              <label className="block text-sm">Categoria<input className={inputClass} value={service.category} maxLength={40} onChange={(event) => updateService(service.id, "category", event.target.value)} disabled={!canManage} /></label>
+              <label className="block text-sm">Preço (R$)<input className={inputClass} type="text" inputMode="decimal" value={priceDrafts[service.id] ?? formatPriceInput(service.priceCents)} onChange={(event) => { setPriceDrafts((current) => ({ ...current, [service.id]: event.target.value })); setCatalogDirty(true); }} onBlur={(event) => { updateService(service.id, "priceCents", parsePriceCents(event.target.value)); setPriceDrafts((current) => { const next = { ...current }; delete next[service.id]; return next; }); }} disabled={!canManage} /></label>
+              <button type="button" className="min-h-12 rounded-xl border px-3 text-sm" disabled={!canManage} onClick={() => updateService(service.id, "active", service.active === false)}> {service.active === false ? "Ativar" : "Pausar"} </button>
+              <button type="button" className="min-h-12 rounded-xl border border-red-300 px-3 text-sm text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40" disabled={!canManage} onClick={() => removeService(service.id)}>Excluir</button>
+              {missingPrice && <p className="text-sm font-medium text-amber-800 dark:text-amber-200 sm:col-span-5">Preço inicial: informe o valor praticado pela barbearia e salve o menu antes de registrar atendimentos.</p>}
+            </div>;
+          })}
         </div>
         {canManage && <form className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem_auto] sm:items-end" onSubmit={(event) => {
           event.preventDefault();
           if (!serviceName.trim()) return;
           setCatalogDirty(true);
-          setServices((current) => [...current, { id: id(), name: serviceName.trim(), category: serviceCategory.trim() || "Geral", priceCents: Math.max(0, Math.round((Number(servicePrice) || 0) * 100)), active: true }]);
+          setServices((current) => [...current, { id: id(), name: serviceName.trim(), category: serviceCategory.trim() || "Geral", priceCents: parsePriceCents(servicePrice), active: true }]);
           setServiceName(""); setServicePrice("");
         }}>
           <label className="block text-sm">Novo serviço<input className={inputClass} value={serviceName} maxLength={80} onChange={(event) => setServiceName(event.target.value)} placeholder="Ex.: Sobrancelha" /></label>
           <label className="block text-sm">Categoria<input className={inputClass} value={serviceCategory} maxLength={40} onChange={(event) => setServiceCategory(event.target.value)} placeholder="Ex.: Outros" /></label>
-          <label className="block text-sm">Preço (R$)<input className={inputClass} type="number" min="0" step="0.01" value={servicePrice} onChange={(event) => setServicePrice(event.target.value)} /></label>
+          <label className="block text-sm">Preço (R$)<input className={inputClass} type="text" inputMode="decimal" value={servicePrice} onChange={(event) => setServicePrice(event.target.value)} /></label>
           <Button type="submit" secondary>Adicionar</Button>
         </form>}
-        {canManage && <div className="mt-5"><Button disabled={busy} onClick={saveSettings}>Salvar configurações da barbearia</Button></div>}
+        {canManage && <div className="mt-5"><Button disabled={busy} onClick={saveSettings}>Salvar menu de serviços</Button></div>}
       </Card>
     </div>
   );
