@@ -1063,25 +1063,30 @@ async function handleCommand(req, meter) {
       });
     } else if (action === "barbershopSettings") {
       if (member.role !== "owner") fail("Apenas o proprietário pode configurar os serviços.", "permission-denied");
-      const rawServices = Array.isArray(p.services) ? p.services : [];
-      if (rawServices.length > 60) fail("O catálogo aceita até 60 serviços.");
-      const seenServiceIds = new Set();
-      const services = rawServices.map((item) => {
-        const id = text(item.id, 64);
-        if (!/^[a-zA-Z0-9-]+$/.test(id) || seenServiceIds.has(id)) fail("Identificador de serviço inválido ou repetido.");
-        seenServiceIds.add(id);
-        return {
-          id,
-          name: text(item.name, 80),
-          category: text(item.category || "Geral", 40),
-          priceCents: integer(item.priceCents, 0, 1e10),
-          active: item.active !== false,
-        };
-      });
-      const reminderAfterDays = one(p.reminderAfterDays, [14, 21, 30, 45, 60, 90]);
-      const loyaltyVisitsGoal = integer(p.loyaltyVisitsGoal, 2, 50);
-      const loyaltyReward = text(p.loyaltyReward, 120);
-      set(tenant, { barbershop: { services, reminderAfterDays, loyaltyVisitsGoal, loyaltyReward } }, true);
+      const patch = {};
+      if (p.services !== undefined) {
+        if (!Array.isArray(p.services)) fail("Lista de serviços inválida.");
+        const rawServices = p.services;
+        if (rawServices.length > 60) fail("O catálogo aceita até 60 serviços.");
+        const seenServiceIds = new Set();
+        patch.services = rawServices.map((item) => {
+          const serviceId = text(item.id, 64);
+          if (!/^[a-zA-Z0-9-]+$/.test(serviceId) || seenServiceIds.has(serviceId)) fail("Identificador de serviço inválido ou repetido.");
+          seenServiceIds.add(serviceId);
+          return {
+            id: serviceId,
+            name: text(item.name, 80),
+            category: text(item.category || "Geral", 40),
+            priceCents: integer(item.priceCents, 0, 1e10),
+            active: item.active !== false,
+          };
+        });
+      }
+      if (p.reminderAfterDays !== undefined) patch.reminderAfterDays = one(p.reminderAfterDays, [14, 21, 30, 45, 60, 90]);
+      if (p.loyaltyVisitsGoal !== undefined) patch.loyaltyVisitsGoal = integer(p.loyaltyVisitsGoal, 2, 50);
+      if (p.loyaltyReward !== undefined) patch.loyaltyReward = text(p.loyaltyReward, 120);
+      if (!Object.keys(patch).length) fail("Nenhuma configuração de barbearia foi informada.");
+      set(tenant, { barbershop: patch }, true);
     } else if (action === "serviceVisit") {
       need("customers.manage");
       const customerId = identifier(p.customerId);
@@ -1115,6 +1120,24 @@ async function handleCommand(req, meter) {
         ...(enabledModules.has("loyalty") ? { loyaltyStamps, loyaltyRewards } : {}),
         updatedAt: stamp(),
       }, true);
+    } else if (action === "loyaltyVisit") {
+      need("customers.manage");
+      if (!enabledModules.has("loyalty")) fail("O cartão de fidelidade está desativado.", "failed-precondition");
+      if (enabledModules.has("services")) fail("Registre a visita pela tela de Serviços para contabilizar o atendimento.", "failed-precondition");
+      const customerId = identifier(p.customerId);
+      const visitRef = ref("loyaltyVisits", identifier(p.requestId));
+      const existingVisit = await meteredGet(tx, visitRef);
+      if (existingVisit.exists) return { id: visitRef.id, replayed: true };
+      const customerRef = ref("customers", customerId);
+      const customerSnap = await meteredGet(tx, customerRef);
+      if (!customerSnap.exists) fail("Cliente não encontrado.", "not-found");
+      let stamps = Number.isSafeInteger(customerSnap.get("loyaltyStamps")) ? customerSnap.get("loyaltyStamps") : 0;
+      let rewards = Number.isSafeInteger(customerSnap.get("loyaltyRewards")) ? customerSnap.get("loyaltyRewards") : 0;
+      stamps++;
+      const goal = Number(settings.barbershop?.loyaltyVisitsGoal) || 10;
+      if (stamps >= goal) { stamps = 0; rewards++; }
+      set(visitRef, { customerId, actorUid: uid, date: now, createdAt: stamp() });
+      set(customerRef, { loyaltyStamps: stamps, loyaltyRewards: rewards, updatedAt: stamp() }, true);
     } else if (action === "loyaltyRedeem") {
       need("customers.manage");
       const customerRef = ref("customers", identifier(p.customerId));
