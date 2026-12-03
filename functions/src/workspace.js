@@ -61,9 +61,9 @@ export async function workspaceSnapshot(db, req, meter) {
     real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
     real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
     construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
-    barbershop: ["services", "customers", "sales", "loyalty", "finance", "reports", "website"],
+    barbershop: ["customers", "sales", "finance", "reports", "website"],
   };
-  const optionalIndustryModules = { real_estate_agent: ["stock"], barbershop: ["appointments", "team", "products", "stock", "suppliers"] };
+  const optionalIndustryModules = { real_estate_agent: ["stock"], barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"] };
   const sectors = Array.isArray(settings.sectors) && settings.sectors.length
     ? settings.sectors
     : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : settings.sector ? "independent_seller" : "distributor"];
