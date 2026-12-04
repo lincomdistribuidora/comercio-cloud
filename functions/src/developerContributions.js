@@ -160,6 +160,8 @@ export const developerContributions = onCall({
           approvedAt: iso(data.approvedAt),
           deactivatedAt: iso(data.deactivatedAt),
           email: String(data.email || ""),
+          accessSettings: data.accessSettings || { branchOnly: true, repositoryWrite: false, pullRequestToMain: true, requireAdminApproval: true },
+          githubAccessStatus: data.githubAccessStatus || "not_configured",
         };
       }).sort((a, b) => a.displayName.localeCompare(b.displayName, "pt-BR")),
     };
@@ -180,14 +182,30 @@ export const developerContributions = onCall({
     const profile = snapshot.data();
     if (decision === "approve") {
       if (profile.status !== "pending") throw new HttpsError("failed-precondition", "A solicitação já foi processada.");
+      const requestedAccess = request.data?.accessSettings || {};
+      const accessSettings = {
+        branchOnly: requestedAccess.branchOnly !== false,
+        repositoryWrite: requestedAccess.repositoryWrite === true,
+        pullRequestToMain: true,
+        requireAdminApproval: true,
+      };
+      if (accessSettings.branchOnly && accessSettings.repositoryWrite) {
+        throw new HttpsError("invalid-argument", "Escolha entre limitar à branch pessoal ou permitir escrita no repositório inteiro.");
+      }
+      if (!accessSettings.branchOnly && !accessSettings.repositoryWrite) {
+        throw new HttpsError("invalid-argument", "Selecione uma política de acesso antes de aprovar.");
+      }
+      const branchName = "dev-orbita-" + String(profile.githubUsername || "").toLowerCase();
       await target.set({
         status: "active",
-        branchName: "dev-orbita-" + String(profile.githubUsername || "").toLowerCase(),
+        branchName,
+        accessSettings,
+        githubAccessStatus: "not_configured",
         approvedAt: FieldValue.serverTimestamp(),
         approvedBy: uid,
         updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
-      return { status: "active", branchName: "dev-orbita-" + String(profile.githubUsername || "").toLowerCase() };
+      return { status: "active", branchName, accessSettings, githubAccessStatus: "not_configured" };
     }
     if (decision === "reject") {
       if (profile.status !== "pending") throw new HttpsError("failed-precondition", "Somente solicitações pendentes podem ser recusadas.");
