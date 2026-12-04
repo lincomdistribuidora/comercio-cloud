@@ -123,7 +123,7 @@ export function Platform({ user, run, busy, section = "overview" }) {
     } catch (cause) { setDeveloperError(cause.message || "Não foi possível carregar os perfis DEV."); }
     finally { setDeveloperLoading(false); }
   }
-  function developerAccessFor(item) { return developerAccessDrafts[item.id] || { branchOnly: true, repositoryWrite: false }; }
+  function developerAccessFor(item) { return developerAccessDrafts[item.id] || { branchOnly: item.accessSettings?.branchOnly !== false, repositoryWrite: item.accessSettings?.repositoryWrite === true }; }
   function updateDeveloperAccess(uid, key, checked) {
     setDeveloperAccessDrafts(current => {
       const currentSettings = current[uid] || { branchOnly: true, repositoryWrite: false };
@@ -137,6 +137,15 @@ export function Platform({ user, run, busy, section = "overview" }) {
       await httpsCallable(firebase.functions, "developerContributions")({ action: "decide", uid, decision, accessSettings });
       await reloadDevelopers();
     } catch (cause) { setDeveloperError(cause.message || "Não foi possível atualizar o perfil DEV."); }
+    finally { setDeveloperBusyUid(""); }
+  }
+
+  async function syncDeveloperAccess(uid, accessSettings) {
+    setDeveloperBusyUid(uid); setDeveloperError("");
+    try {
+      await httpsCallable(firebase.functions, "developerContributions")({ action: "syncAccess", uid, accessSettings });
+      await reloadDevelopers();
+    } catch (cause) { setDeveloperError(cause.message || "Não foi possível configurar o acesso GitHub."); }
     finally { setDeveloperBusyUid(""); }
   }
 
@@ -258,8 +267,19 @@ export function Platform({ user, run, busy, section = "overview" }) {
         })}</div>
         <h3 className="mt-8 text-lg font-semibold">Desenvolvedores ativos ({developerRows.active.length})</h3>
         {!developerLoading && !developerRows.active.length && <p className="mt-2 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">Nenhum perfil DEV ativo.</p>}
-        <div className="mt-3 space-y-3">{developerRows.active.map(item => <article key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 p-4 dark:border-emerald-900"><div><h4 className="font-semibold">{item.displayName}</h4><p className="mt-1 text-sm text-slate-500">{item.email || item.id} · @{item.githubUsername}</p><p className="mt-1 text-xs text-slate-500">Branch de referência: {item.branchName || "dev-orbita-"+item.githubUsername.toLowerCase()}</p><p className="mt-1 text-xs text-slate-500">Permissão escolhida: {item.accessSettings?.repositoryWrite ? "escrita em todo o repositório" : "branch pessoal (requer ruleset)"}</p><p className="mt-1 text-xs text-amber-700 dark:text-amber-300">Acesso GitHub: {item.githubAccessStatus === "granted" ? "concedido" : "não configurado pela integração"}</p></div><Button secondary disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"deactivate")}>Desativar acesso</Button></article>)}</div>
-        <p className="mt-5 rounded-xl bg-amber-50 p-4 text-xs leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">O Órbita registra a decisão e a branch de referência, mas ainda não concede acesso ao GitHub. Acesso de escrita por branch depende das regras do repositório; um convite de colaborador com escrita permite leitura do repositório privado inteiro. Revise o plano e as regras do GitHub antes de usar a opção de escrita ampla.</p>
+        <div className="mt-3 space-y-3">{developerRows.active.map(item => {
+          const settings = developerAccessFor(item);
+          const githubStatus = item.githubAccessStatus === "granted" ? "Acesso concedido" : item.githubAccessStatus === "invited" ? "Convite enviado; aguardando aceitação" : item.githubAccessStatus === "simulated" ? "Simulado no emulador; sem acesso real" : item.githubAccessStatus === "revoked" ? "Acesso revogado" : "Sem acesso GitHub configurado";
+          return <article key={item.id} className="rounded-xl border border-emerald-200 p-4 dark:border-emerald-900">
+            <div className="flex flex-wrap items-start justify-between gap-4"><div><h4 className="font-semibold">{item.displayName}</h4><p className="mt-1 text-sm text-slate-500">{item.email || item.id} · @{item.githubUsername}</p><p className="mt-1 text-xs text-slate-500">Branch pessoal: {item.branchName || "dev-orbita-"+item.githubUsername.toLowerCase()}</p><p className="mt-1 text-xs text-amber-700 dark:text-amber-300">GitHub: {githubStatus}</p>{item.githubInvitationUrl && <a className="mt-1 inline-block text-xs text-blue-700 underline dark:text-blue-300" href={item.githubInvitationUrl} target="_blank" rel="noreferrer">Abrir convite GitHub</a>}</div><Button secondary disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"deactivate")}>Desativar perfil</Button></div>
+            <fieldset className="mt-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700"><legend className="px-1 text-sm font-semibold">Política de acesso</legend>
+              <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={settings.branchOnly} onChange={event => updateDeveloperAccess(item.id, "branchOnly", event.target.checked)} /><span><b>Somente branch pessoal</b><span className="block text-xs text-slate-500">Requer regras de branch compatíveis habilitadas no GitHub.</span></span></label>
+              <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={settings.repositoryWrite} onChange={event => updateDeveloperAccess(item.id, "repositoryWrite", event.target.checked)} /><span><b>Escrita em todo o repositório</b><span className="block text-xs text-slate-500">Permissão Write também permite ler todo o repositório privado.</span></span></label>
+              <div className="mt-3 flex flex-wrap gap-2"><Button disabled={developerBusyUid===item.id} onClick={()=>syncDeveloperAccess(item.id,settings)}>{developerBusyUid===item.id ? "Configurando…" : "Salvar e configurar GitHub"}</Button></div>
+            </fieldset>
+          </article>;
+        })}</div>
+        <p className="mt-5 rounded-xl bg-amber-50 p-4 text-xs leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">A integração cria a branch e envia o convite quando GITHUB_DEVELOPER_ADMIN_TOKEN estiver configurado no Functions. O convidado precisa aceitar o convite. A escrita ampla também permite leitura de todo o repositório privado; a política de branch será recusada enquanto a restrição não puder ser aplicada.</p>
       </Card>}
       {section === "billing" && <PlatformBillingAdministration />}
       {section === "usage" && <UsageAssessmentAdministration />}
