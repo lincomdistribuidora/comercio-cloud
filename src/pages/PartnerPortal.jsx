@@ -8,6 +8,7 @@ import { HelpTour } from "../components/HelpTour";
 import { OrbiAvatar } from "../components/OrbiAvatar";
 import { NotificationPreferences } from "../components/NotificationPreferences";
 import { LoadingSplash } from "../components/LoadingSplash";
+import { AppVersion } from "../components/AppVersion";
 import { QUOTE_DEPARTMENTS, createQuoteSelection } from "../domain/quoteCatalog";
 import { QuoteSimulator } from "../components/QuoteSimulator";
 import Auth from "./Auth";
@@ -302,7 +303,7 @@ export function PartnerPortal() {
       {code && <aside className={`hidden min-h-[calc(100vh-65px)] border-r p-5 lg:flex lg:flex-col ${theme === "dark" ? "border-slate-800 bg-slate-900 text-slate-100" : "border-slate-200 bg-white text-slate-900"}`}>
         <div className="mb-5 rounded-2xl border border-slate-300 p-4 dark:border-slate-700" style={appearanceStyle}><p className="text-xs font-semibold uppercase tracking-wider">Programa Órbita</p><p className="mt-2 text-lg font-semibold">Área exclusiva do sócio</p><p className="mt-1 text-xs leading-5">Apresente soluções, acompanhe indicações e personalize sua experiência.</p></div>
         {code && nav()}
-        <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-700"><p className="truncate px-2 text-xs text-slate-500 dark:text-slate-400">{user.email}</p><button type="button" onClick={() => repository.logout()} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950">Encerrar sessão</button></div>
+        <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-700"><p className="truncate px-2 text-xs text-slate-500 dark:text-slate-400">{user.email}</p><button type="button" onClick={() => repository.logout()} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950">Encerrar sessão</button><p className="mt-3 px-2 text-xs text-slate-500 dark:text-slate-400"><AppVersion /></p></div>
       </aside>}
       <main className="min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3" data-help-title>
