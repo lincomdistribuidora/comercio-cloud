@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.23.2] - 2026-12-04
+
+### Ajustado
+- Exibe a versão atual com link para Atualizações no rodapé da navegação do perfil de sócio, abaixo de Encerrar sessão.
+
+
 ## [0.23.1] - 2026-12-04
 
 ### Corrigido
