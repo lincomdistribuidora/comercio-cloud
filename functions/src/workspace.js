@@ -113,9 +113,9 @@ export async function workspaceSnapshot(db, req, meter) {
     : (pageCollections[page] || []).filter((name) => names.includes(name));
   const rows = await Promise.all(
     requestedNames.map(async (name) => {
-      // O histórico financeiro do cliente precisa ser completo: o limite de 100
-      // continua nas listas operacionais, mas não pode truncar vendas/extrato.
-      const limit = name === "sales" || name === "customerLedger" || name === "employeeLedger" ? 20000 : 100;
+      // StructuredQuery do Firestore permite no máximo 10.000 documentos por consulta.
+      // Listas operacionais continuam limitadas a 100.
+      const limit = name === "sales" || name === "customerLedger" || name === "employeeLedger" ? 10_000 : 100;
       const collection = tenant.collection(name);
       let q;
       if ((name === "properties" && member.role !== "owner") || (name === "customers" && member.role === "broker")) {
