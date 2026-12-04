@@ -47,6 +47,10 @@ export function Platform({ user, run, busy, section = "overview" }) {
   const [pricingSaving, setPricingSaving] = useState(false);
   const [pricingMessage, setPricingMessage] = useState("");
   const [pricingError, setPricingError] = useState("");
+  const [developerRows, setDeveloperRows] = useState({ pending: [], active: [] });
+  const [developerLoading, setDeveloperLoading] = useState(false);
+  const [developerError, setDeveloperError] = useState("");
+  const [developerBusyUid, setDeveloperBusyUid] = useState("");
 
   async function reload() {
     setLoading(true);
@@ -105,6 +109,8 @@ export function Platform({ user, run, busy, section = "overview" }) {
   useEffect(() => {
     if (user.platformAdmin) { reload(); reloadSuggestions(); }
   }, [user.uid]);
+
+  useEffect(() => { if (section === "developers" && user.platformAdmin) void reloadDevelopers(); }, [section, user.uid]);
 
   useEffect(() => {
     if (section === "plans" && user.platformAdmin) loadQuotePricing();
@@ -202,6 +208,18 @@ export function Platform({ user, run, busy, section = "overview" }) {
 
 
 </>}
+      {section === "developers" && <Card title="Desenvolvedores Órbita">
+        <div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-300">Analise solicitações de sócios e gerencie os perfis ativos. Somente a administração da plataforma pode aprovar ou desativar um perfil.</p><Button secondary disabled={developerLoading} onClick={reloadDevelopers}>{developerLoading ? "Atualizando…" : "Atualizar lista"}</Button></div>
+        {developerError && <p role="alert" className="mt-4 text-sm text-red-600">{developerError}</p>}
+        {developerLoading && <p role="status" className="mt-4 text-sm text-slate-500">Carregando solicitações e perfis ativos…</p>}
+        <h3 className="mt-6 text-lg font-semibold">Solicitações pendentes ({developerRows.pending.length})</h3>
+        {!developerLoading && !developerRows.pending.length && <p className="mt-2 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">Nenhuma solicitação pendente.</p>}
+        <div className="mt-3 space-y-3">{developerRows.pending.map(item => <article key={item.id} className="rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30"><div className="flex flex-wrap items-start justify-between gap-4"><div><h4 className="font-semibold">{item.displayName}</h4><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{item.email || item.id}</p><a className="mt-1 inline-block text-sm text-blue-700 underline dark:text-blue-300" href={item.githubUrl} target="_blank" rel="noreferrer">GitHub @{item.githubUsername}</a><p className="mt-1 text-xs text-slate-500">Branch sugerida: dev-orbita-{item.githubUsername.toLowerCase()}</p></div><div className="flex gap-2"><Button disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"approve")}>{developerBusyUid===item.id ? "Salvando…" : "Aprovar"}</Button><Button secondary disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"reject")}>Recusar</Button></div></div></article>)}</div>
+        <h3 className="mt-8 text-lg font-semibold">Desenvolvedores ativos ({developerRows.active.length})</h3>
+        {!developerLoading && !developerRows.active.length && <p className="mt-2 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">Nenhum perfil DEV ativo.</p>}
+        <div className="mt-3 space-y-3">{developerRows.active.map(item => <article key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 p-4 dark:border-emerald-900"><div><h4 className="font-semibold">{item.displayName}</h4><p className="mt-1 text-sm text-slate-500">{item.email || item.id} · @{item.githubUsername}</p><p className="mt-1 text-xs text-slate-500">Branch de referência: {item.branchName || "dev-orbita-"+item.githubUsername.toLowerCase()}</p></div><Button secondary disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"deactivate")}>Desativar acesso</Button></article>)}</div>
+        <p className="mt-5 rounded-xl bg-slate-100 p-4 text-xs leading-5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">A aprovação registra o acesso no Órbita e associa uma branch de referência. A concessão de acesso GitHub real ao repositório privado ainda requer GitHub App/OAuth; o GitHub não oferece acesso privado limitado a uma única branch para um colaborador comum.</p>
+      </Card>}
       {section === "billing" && <PlatformBillingAdministration />}
       {section === "usage" && <UsageAssessmentAdministration />}
       {section === "payments" && <PaymentAdministration />}
