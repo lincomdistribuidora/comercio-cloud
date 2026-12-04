@@ -27,4 +27,4 @@ firebase deploy --only functions:orbita:developerContributions --project SEU_PRO
 
 ## Escopo por branch
 
-A opção **Somente branch pessoal** não concede acesso enquanto a restrição não puder ser imposta no GitHub. O fluxo falha com uma explicação em vez de enviar convite amplo e registrar uma permissão mais restrita do que a real. Em repositório privado, a disponibilidade de regras depende do plano e da configuração do GitHub.
+A opção **Somente branch pessoal** ainda não é aplicada nem validada automaticamente pelo Órbita. O fluxo falha em modo real em vez de enviar convite amplo sob uma permissão enganosa. Em repositórios privados, regras de branch dependem do plano do GitHub; sem proteção de main, escrita ampla pode permitir push direto para main.
