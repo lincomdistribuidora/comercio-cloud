@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.23.0] - 2026-12-04
+
+### Adicionado
+- Cria a área de Desenvolvimento Órbita para sócios, com vínculo GitHub simulado apenas no emulador, solicitação pendente, aprovação administrativa e opção de desativação pelo próprio desenvolvedor.
+- Inclui no painel da plataforma a análise de solicitações e a gestão de desenvolvedores ativos.
+- Exibe desenvolvedores ativos na página de atualizações e permite que perfis DEV ativos consultem detalhes de commits privados dentro do Órbita.
+
+### Observação
+- A integração GitHub real e a criação/concessão de acesso a branches dependem da configuração OAuth/GitHub App. A branch exibida no perfil é uma referência; não é criada nem compartilhada automaticamente.
+
+
 ## [0.22.5] - 2026-12-03
 
 ### Corrigido
