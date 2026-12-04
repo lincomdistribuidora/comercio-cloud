@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { CheckCircle2, Circle, Copy, ExternalLink } from "lucide-react";
-import { Button } from "./ui";
 
 const operatingSystems = [
   { id: "windows", label: "Windows" },
@@ -47,7 +46,7 @@ export function DeveloperSetupGuide({ profile }) {
   const workspaceCommand = "npm ci\nnpm ci --prefix functions";
   const status = {
     granted: { title: "Acesso GitHub confirmado", detail: "Você pode clonar a branch depois de autenticar sua conta GitHub nesta máquina.", className: "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200" },
-    invited: { title: "Pendente: aceitar o convite do GitHub", detail: "Aceite o convite para liberar o acesso ao repositório privado. Depois, volte aqui e atualize a situação.", className: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" },
+    invited: { title: "Pendente: aceitar o convite do GitHub", detail: "Aceite o convite para liberar o acesso ao repositório privado. O status pode continuar como convite enviado até o administrador sincronizar novamente; após aceitar, você já pode tentar clonar.", className: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" },
     simulated: { title: "Aprovação simulada no emulador", detail: "A branch e o acesso não existem no GitHub por causa da simulação. O passo de clone só funcionará depois que o administrador configurar e conceder o acesso real.", className: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" },
     not_configured: { title: "Pendente: configurar o acesso GitHub", detail: "O administrador ainda precisa sincronizar o convite. O perfil ativo no Órbita, sozinho, não libera o repositório.", className: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" },
     revoked: { title: "Acesso GitHub revogado", detail: "Peça ao administrador para reativar seu acesso antes de clonar ou atualizar a branch.", className: "border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200" },
