@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1] - 2026-12-04
+
+### Corrigido
+- Encaminha a seção Desenvolvedores do administrador ao painel de solicitações, aprovação e rejeição.
+- Traduz o título e o subtítulo da nova seção administrativa.
+- Corrige o padrão HTML do usuário GitHub para aceitar hífen em navegadores que validam expressões com o modo Unicode.
+
 ## [0.23.0] - 2026-12-04
 
 ### Adicionado
