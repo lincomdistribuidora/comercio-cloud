@@ -51,6 +51,7 @@ export function Platform({ user, run, busy, section = "overview" }) {
   const [developerLoading, setDeveloperLoading] = useState(false);
   const [developerError, setDeveloperError] = useState("");
   const [developerBusyUid, setDeveloperBusyUid] = useState("");
+  const [developerAccessDrafts, setDeveloperAccessDrafts] = useState({});
 
   async function reload() {
     setLoading(true);
@@ -122,10 +123,18 @@ export function Platform({ user, run, busy, section = "overview" }) {
     } catch (cause) { setDeveloperError(cause.message || "Não foi possível carregar os perfis DEV."); }
     finally { setDeveloperLoading(false); }
   }
-  async function decideDeveloper(uid, decision) {
+  function developerAccessFor(item) { return developerAccessDrafts[item.id] || { branchOnly: true, repositoryWrite: false }; }
+  function updateDeveloperAccess(uid, key, checked) {
+    setDeveloperAccessDrafts(current => {
+      const currentSettings = current[uid] || { branchOnly: true, repositoryWrite: false };
+      if (key === "branchOnly") return { ...current, [uid]: { branchOnly: checked, repositoryWrite: checked ? false : currentSettings.repositoryWrite } };
+      return { ...current, [uid]: { branchOnly: checked ? false : currentSettings.branchOnly, repositoryWrite: checked } };
+    });
+  }
+  async function decideDeveloper(uid, decision, accessSettings) {
     setDeveloperBusyUid(uid); setDeveloperError("");
     try {
-      await httpsCallable(firebase.functions, "developerContributions")({ action: "decide", uid, decision });
+      await httpsCallable(firebase.functions, "developerContributions")({ action: "decide", uid, decision, accessSettings });
       await reloadDevelopers();
     } catch (cause) { setDeveloperError(cause.message || "Não foi possível atualizar o perfil DEV."); }
     finally { setDeveloperBusyUid(""); }
@@ -235,11 +244,22 @@ export function Platform({ user, run, busy, section = "overview" }) {
         {developerLoading && <p role="status" className="mt-4 text-sm text-slate-500">Carregando solicitações e perfis ativos…</p>}
         <h3 className="mt-6 text-lg font-semibold">Solicitações pendentes ({developerRows.pending.length})</h3>
         {!developerLoading && !developerRows.pending.length && <p className="mt-2 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">Nenhuma solicitação pendente.</p>}
-        <div className="mt-3 space-y-3">{developerRows.pending.map(item => <article key={item.id} className="rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30"><div className="flex flex-wrap items-start justify-between gap-4"><div><h4 className="font-semibold">{item.displayName}</h4><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{item.email || item.id}</p><a className="mt-1 inline-block text-sm text-blue-700 underline dark:text-blue-300" href={item.githubUrl} target="_blank" rel="noreferrer">GitHub @{item.githubUsername}</a><p className="mt-1 text-xs text-slate-500">Branch sugerida: dev-orbita-{item.githubUsername.toLowerCase()}</p></div><div className="flex gap-2"><Button disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"approve")}>{developerBusyUid===item.id ? "Salvando…" : "Aprovar"}</Button><Button secondary disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"reject")}>Recusar</Button></div></div></article>)}</div>
+        <div className="mt-3 space-y-3">{developerRows.pending.map(item => {
+          const settings = developerAccessFor(item);
+          return <article key={item.id} className="rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30">
+            <div className="flex flex-wrap items-start justify-between gap-4"><div><h4 className="font-semibold">{item.displayName}</h4><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{item.email || item.id}</p><a className="mt-1 inline-block text-sm text-blue-700 underline dark:text-blue-300" href={item.githubUrl} target="_blank" rel="noreferrer">GitHub @{item.githubUsername}</a><p className="mt-1 text-xs text-slate-500">Branch pessoal sugerida: dev-orbita-{item.githubUsername.toLowerCase()}</p></div></div>
+            <fieldset className="mt-4 rounded-lg border border-amber-200 p-3 dark:border-amber-900"><legend className="px-1 text-sm font-semibold">Permissões para aprovar</legend>
+              <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={settings.branchOnly} onChange={event => updateDeveloperAccess(item.id, "branchOnly", event.target.checked)} /><span><b>Limitar gravação à branch pessoal</b><span className="block text-xs text-slate-500">Padrão: dev-orbita-{item.githubUsername.toLowerCase()}. Exige proteção de branches/rulesets configurada no GitHub.</span></span></label>
+              <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={settings.repositoryWrite} onChange={event => updateDeveloperAccess(item.id, "repositoryWrite", event.target.checked)} /><span><b>Permitir gravação em todo o repositório</b><span className="block text-xs text-slate-500">Concede escrita ampla e leitura do repositório privado; use somente se desejar esse alcance.</span></span></label>
+              <div className="mt-2 border-t border-amber-200 pt-2 text-xs text-slate-600 dark:border-amber-900 dark:text-slate-300">PR para main e revisão do administrador permanecem obrigatórias. Esta aprovação registra a política escolhida no Órbita; a concessão real e o bloqueio por branch dependem da integração e das regras do GitHub.</div>
+              <div className="mt-3 flex gap-2"><Button disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"approve",settings)}>{developerBusyUid===item.id ? "Salvando…" : "Aprovar com estas permissões"}</Button><Button secondary disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"reject")}>Recusar</Button></div>
+            </fieldset>
+          </article>;
+        })}</div>
         <h3 className="mt-8 text-lg font-semibold">Desenvolvedores ativos ({developerRows.active.length})</h3>
         {!developerLoading && !developerRows.active.length && <p className="mt-2 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">Nenhum perfil DEV ativo.</p>}
-        <div className="mt-3 space-y-3">{developerRows.active.map(item => <article key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 p-4 dark:border-emerald-900"><div><h4 className="font-semibold">{item.displayName}</h4><p className="mt-1 text-sm text-slate-500">{item.email || item.id} · @{item.githubUsername}</p><p className="mt-1 text-xs text-slate-500">Branch de referência: {item.branchName || "dev-orbita-"+item.githubUsername.toLowerCase()}</p></div><Button secondary disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"deactivate")}>Desativar acesso</Button></article>)}</div>
-        <p className="mt-5 rounded-xl bg-slate-100 p-4 text-xs leading-5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">A aprovação registra o acesso no Órbita e associa uma branch de referência. A concessão de acesso GitHub real ao repositório privado ainda requer GitHub App/OAuth; o GitHub não oferece acesso privado limitado a uma única branch para um colaborador comum.</p>
+        <div className="mt-3 space-y-3">{developerRows.active.map(item => <article key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 p-4 dark:border-emerald-900"><div><h4 className="font-semibold">{item.displayName}</h4><p className="mt-1 text-sm text-slate-500">{item.email || item.id} · @{item.githubUsername}</p><p className="mt-1 text-xs text-slate-500">Branch de referência: {item.branchName || "dev-orbita-"+item.githubUsername.toLowerCase()}</p><p className="mt-1 text-xs text-slate-500">Permissão escolhida: {item.accessSettings?.repositoryWrite ? "escrita em todo o repositório" : "branch pessoal (requer ruleset)"}</p><p className="mt-1 text-xs text-amber-700 dark:text-amber-300">Acesso GitHub: {item.githubAccessStatus === "granted" ? "concedido" : "não configurado pela integração"}</p></div><Button secondary disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"deactivate")}>Desativar acesso</Button></article>)}</div>
+        <p className="mt-5 rounded-xl bg-amber-50 p-4 text-xs leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">O Órbita registra a decisão e a branch de referência, mas ainda não concede acesso ao GitHub. Acesso de escrita por branch depende das regras do repositório; um convite de colaborador com escrita permite leitura do repositório privado inteiro. Revise o plano e as regras do GitHub antes de usar a opção de escrita ampla.</p>
       </Card>}
       {section === "billing" && <PlatformBillingAdministration />}
       {section === "usage" && <UsageAssessmentAdministration />}
