@@ -306,7 +306,8 @@ export default function App() {
   const isRealEstate = sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector));
   const pages = w.user.platformAdmin ? [
     ["businesses", Building2], ["platform", ShieldCheck],
-    ["platformEstablishments", Building2], ["platformSuggestions", Activity],\n    ["platformDevelopers", Users],
+    ["platformEstablishments", Building2], ["platformSuggestions", Activity],
+    ["platformDevelopers", Users],
     ["platformPlans", BookOpen], ["platformBilling", Wallet],
     ["platformUsage", Activity], ["platformPayments", Wallet],
     ["platformNotifications", ShieldCheck],
