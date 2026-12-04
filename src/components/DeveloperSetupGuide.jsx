@@ -95,5 +95,37 @@ export function DeveloperSetupGuide({ profile }) {
       <div><p className="text-sm font-semibold">Terminal 2 · aplicação em modo emulador</p><CommandBlock label="Na raiz do repositório" command="npm run dev -- --mode emulator"/></div>
     </div>
     <p className="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">Ao iniciar, abra o endereço local exibido no terminal (normalmente http://localhost:5173). Use somente contas/dados de teste nos emuladores. {ready ? "" : "Os comandos estão disponíveis para consulta, mas o clone privado depende da liberação real indicada acima."}</p>
+
+    <details className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-900 dark:bg-amber-950/30">
+      <summary className="cursor-pointer font-semibold">FAQ DEV · O que fazer se uma credencial for exposta?</summary>
+      <div className="mt-3 space-y-4 text-xs leading-5 text-slate-700 dark:text-slate-300">
+        <p><b>Fluxo recomendado:</b> identifique o tipo de credencial, revogue ou rotacione-a no serviço que a emitiu, substitua-a no ambiente local ou no Secret Manager, reimplante as Functions vinculadas e confirme que o valor antigo deixou de funcionar. Remover uma linha do arquivo ou do commit não invalida a credencial e não apaga cópias do histórico Git.</p>
+        <p>Para treinar o procedimento, use uma credencial descartável com permissões mínimas e faça o exercício no emulador. Não publique valores reais em commits, PRs, capturas de tela ou mensagens.</p>
+
+        <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+          <p className="font-semibold">PAT do histórico GitHub · <code>GITHUB_CHANGELOG_TOKEN</code></p>
+          <p className="mt-1">Revogue o token em GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens. Crie outro restrito ao repositório <code>lincomdistribuidora/comercio-cloud</code>, com Contents: read e Pull requests: read. No emulador, atualize somente <code>functions/.secret.local</code>. Na produção, grave a nova versão no Secret Manager e reimplante <code>updatesHistory</code>.</p>
+        </div>
+
+        <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+          <p className="font-semibold">OAuth GitHub · Client ID e Client Secret</p>
+          <p className="mt-1">O Client ID e o Client Secret vêm do OAuth App em <a className="underline" href="https://github.com/settings/developers" target="_blank" rel="noreferrer">GitHub Developer Settings</a>. Se o Client Secret vazar, gere outro nas configurações do app. O Client Secret não é um PAT: não use <code>GITHUB_CHANGELOG_TOKEN</code> nesse campo. Configure o app local em <code>functions/.secret.local</code>; configure produção no Firebase Secret Manager. O Client ID pode ser público, mas este projeto também o lê como secret.</p>
+        </div>
+
+        <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+          <p className="font-semibold">Meta/Instagram · <code>META_APP_SECRET</code> e <code>INSTAGRAM_ENCRYPTION_KEY</code></p>
+          <p className="mt-1">Gere um novo App Secret nas configurações do app Meta e atualize o secret local ou do Firebase. A chave de criptografia deve ser aleatória, em Base64, e decodificar para 32 bytes; nunca use um access token como chave. Se tokens do Instagram já estiverem criptografados com a chave antiga, planeje a migração antes de substituí-la. Sem migração, será necessário reconectar as contas.</p>
+        </div>
+
+        <div>
+          <p className="font-semibold">Atualizar os secrets de produção</p>
+          <p className="mt-1">Execute da raiz do projeto depois que a versão correspondente estiver na branch usada para deploy. A CLI solicita os valores sem colocá-los no código.</p>
+          <CommandBlock label="GitHub · após publicar o código OAuth" command={"firebase functions:secrets:set GITHUB_CHANGELOG_TOKEN --project comercio-cloud\nfirebase functions:secrets:set GITHUB_DEVELOPER_OAUTH_CLIENT_ID --project comercio-cloud\nfirebase functions:secrets:set GITHUB_DEVELOPER_OAUTH_CLIENT_SECRET --project comercio-cloud\nfirebase deploy --only functions:orbita:updatesHistory,functions:orbita:githubDeveloperOAuthStart,functions:orbita:githubDeveloperOAuthCallback --project comercio-cloud"}/>
+          <CommandBlock label="Meta · quando rotacionar secrets do Instagram" command={"firebase functions:secrets:set META_APP_SECRET --project comercio-cloud\nfirebase functions:secrets:set INSTAGRAM_ENCRYPTION_KEY --project comercio-cloud\nfirebase deploy --only functions:orbita:instagramStatus,functions:orbita:instagramStart,functions:orbita:instagramSelect,functions:orbita:instagramSync,functions:orbita:instagramPreferences,functions:orbita:instagramDisconnect,functions:orbita:instagramOAuth --project comercio-cloud"}/>
+        </div>
+
+        <p>Os arquivos <code>functions/.env.local</code> e <code>functions/.secret.local</code> são locais e devem permanecer ignorados pelo Git. Os valores em <code>functions/.env.local</code> são parâmetros de ambiente, não substituem os secrets. Depois de alterar um secret de produção, reimplante todas as Functions que o utilizam para que recebam a versão nova.</p>
+      </div>
+    </details>
   </section>;
 }
