@@ -4,6 +4,7 @@ import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayo
 export { commercialPlans } from "./planCatalog.js";
 export { updatesHistory } from "./updatesHistory.js";
 export { developerContributions } from "./developerContributions.js";
+export { githubDeveloperOAuthStart, githubDeveloperOAuthCallback } from "./developerGithubOAuth.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { findActiveSponsorPromotion } from "./domain/sponsorPromotion.js";
 import { subscriptionBillingStatus } from "./domain/subscriptionBillingStatus.js";
