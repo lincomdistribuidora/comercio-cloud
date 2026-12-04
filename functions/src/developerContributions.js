@@ -2,8 +2,8 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 
-const db = getFirestore();
-const contributors = () => db.collection("developerContributors");
+const db = () => getFirestore();
+const contributors = () => db().collection("developerContributors");
 const githubLoginPattern = /^[a-zA-Z0-9-]{1,39}$/;
 
 function requireUser(request) {
@@ -56,7 +56,7 @@ export const developerContributions = onCall({
     if (typeof username !== "string" || !githubLoginPattern.test(username)) {
       throw new HttpsError("invalid-argument", "Informe um usuário GitHub válido.");
     }
-    const partner = await db.collection("partners").doc(uid).get();
+    const partner = await db().collection("partners").doc(uid).get();
     if (!partner.exists) throw new HttpsError("failed-precondition", "Conclua primeiro o cadastro de sócio Órbita.");
     const existing = await ref.get();
     if (existing.exists && existing.get("status") === "active") {
@@ -79,7 +79,7 @@ export const developerContributions = onCall({
 
   if (action === "status") {
     const [partner, profile] = await Promise.all([
-      db.collection("partners").doc(uid).get(),
+      db().collection("partners").doc(uid).get(),
       ref.get(),
     ]);
     if (!partner.exists) throw new HttpsError("failed-precondition", "Conclua primeiro o cadastro de sócio Órbita.");
@@ -98,7 +98,7 @@ export const developerContributions = onCall({
   }
 
   if (action === "request") {
-    const partner = await db.collection("partners").doc(uid).get();
+    const partner = await db().collection("partners").doc(uid).get();
     if (!partner.exists) throw new HttpsError("failed-precondition", "Conclua primeiro o cadastro de sócio Órbita.");
     const snapshot = await ref.get();
     const profile = snapshot.data() || {};
