@@ -39,7 +39,10 @@ export const developerContributions = onCall({
     const snapshot = await contributors().where("status", "==", "active").limit(200).get();
     return {
       developers: snapshot.docs
-        .map(doc => publicProfile(doc.id, doc.data()))
+        .map(doc => {
+          const { id, ...safeProfile } = publicProfile(doc.id, doc.data());
+          return safeProfile;
+        })
         .filter(item => item.githubUsername)
         .sort((a, b) => a.displayName.localeCompare(b.displayName, "pt-BR")),
     };
@@ -74,7 +77,7 @@ export const developerContributions = onCall({
       createdAt: existing.exists ? existing.get("createdAt") : FieldValue.serverTimestamp(),
     }, { merge: true });
     const saved = await ref.get();
-    return { profile: { status: saved.get("status"), githubUsername: username, branchName: saved.get("branchName") || "" } };
+    return { profile: { status: saved.get("status"), githubUsername: username, githubConnectionMode: saved.get("githubConnectionMode"), branchName: saved.get("branchName") || "" } };
   }
 
   if (action === "status") {
@@ -89,6 +92,7 @@ export const developerContributions = onCall({
       profile: profile.exists ? {
         status: data.status || "not_requested",
         githubUsername: data.githubUsername || "",
+        githubConnectionMode: data.githubConnectionMode || "",
         branchName: data.branchName || "",
         requestedAt: iso(data.requestedAt),
         approvedAt: iso(data.approvedAt),
