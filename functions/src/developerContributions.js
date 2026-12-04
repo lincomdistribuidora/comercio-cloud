@@ -40,8 +40,13 @@ export const developerContributions = onCall({
     return {
       developers: snapshot.docs
         .map(doc => {
-          const { id, ...safeProfile } = publicProfile(doc.id, doc.data());
-          return safeProfile;
+          const profile = publicProfile(doc.id, doc.data());
+          return {
+            displayName: profile.displayName,
+            githubUsername: profile.githubUsername,
+            githubUrl: profile.githubUrl,
+            activeSince: profile.activeSince,
+          };
         })
         .filter(item => item.githubUsername)
         .sort((a, b) => a.displayName.localeCompare(b.displayName, "pt-BR")),
