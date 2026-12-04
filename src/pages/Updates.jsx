@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import packageInfo from "../../package.json";
 import { httpsCallable } from "firebase/functions";
+import { onAuthStateChanged } from "firebase/auth";
 import { firebase } from "../infrastructure/firebase";
 import { ArrowLeft, ArrowUpRight, Clock3, Github, LoaderCircle, Users, RefreshCw } from "lucide-react";
 
@@ -83,6 +84,7 @@ export function Updates() {
   const [developerError, setDeveloperError] = useState("");
   const [privateDetails, setPrivateDetails] = useState({});
   const [detailLoading, setDetailLoading] = useState("");
+  const [hasAuthenticatedUser, setHasAuthenticatedUser] = useState(Boolean(firebase.auth?.currentUser));
 
   async function loadPage(page, kind = view) {
     setLoading(current => ({ ...current, [kind]: true }));
@@ -121,6 +123,7 @@ export function Updates() {
     } finally { setDetailLoading(""); }
   }
   useEffect(() => {
+    const unsubscribe = firebase.auth ? onAuthStateChanged(firebase.auth, user => setHasAuthenticatedUser(Boolean(user))) : () => {};
     void loadPage(1, "pullRequests");
     void loadPage(1, "commits");
     httpsCallable(firebase.functions, "developerContributions")({ action: "directory" })
@@ -241,7 +244,7 @@ export function Updates() {
                           <p className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-slate-300"><Clock3 size={13}/>{dateLabel(date, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</p>
                           {kind === "pullRequests"
                             ? <a className="mt-2 block text-xs text-cyan-200 hover:underline" href={record.html_url} target="_blank" rel="noreferrer">Abrir PR <ArrowUpRight className="inline" size={12}/></a>
-                            : <><a className="mt-2 block text-xs text-cyan-200 hover:underline" href={record.html_url} target="_blank" rel="noreferrer">Abrir no GitHub <ArrowUpRight className="inline" size={12}/></a>{firebase.auth?.currentUser && <button type="button" className="mt-2 text-xs font-semibold text-emerald-200 hover:underline disabled:opacity-50" disabled={detailLoading===record.sha} onClick={()=>void loadPrivateCommit(record.sha)}>{detailLoading===record.sha ? "Carregando…" : privateDetails[record.sha] ? "Atualizar detalhes DEV" : "Ver detalhes (DEV)"}</button>}</>
+                            : <><a className="mt-2 block text-xs text-cyan-200 hover:underline" href={record.html_url} target="_blank" rel="noreferrer">Abrir no GitHub <ArrowUpRight className="inline" size={12}/></a>{hasAuthenticatedUser && <button type="button" className="mt-2 text-xs font-semibold text-emerald-200 hover:underline disabled:opacity-50" disabled={detailLoading===record.sha} onClick={()=>void loadPrivateCommit(record.sha)}>{detailLoading===record.sha ? "Carregando…" : privateDetails[record.sha] ? "Atualizar detalhes DEV" : "Ver detalhes (DEV)"}</button>}</>
                           }
                         </div>
                       </div>
