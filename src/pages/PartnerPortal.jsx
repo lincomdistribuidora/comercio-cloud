@@ -213,6 +213,14 @@ export function PartnerPortal() {
       const next = data?.profile || { status: "not_requested", githubUsername: "", branchName: "" };
       setDevProfile(next);
       setDevUsername(next.githubUsername || "");
+      const hashParts = window.location.hash.split("?");
+      const oauthStatus = new URLSearchParams(hashParts[1] || "").get("github_oauth");
+      if (oauthStatus) {
+        if (oauthStatus === "connected") setNotice("Conta GitHub vinculada e verificada.");
+        else if (oauthStatus === "cancelled") setNotice("A autorização do GitHub foi cancelada.");
+        else setError("Não foi possível concluir o vínculo com o GitHub. Tente novamente.");
+        window.history.replaceState(null, "", window.location.pathname + window.location.search + hashParts[0]);
+      }
     } catch (cause) {
       setError(cause.message || "Não foi possível consultar seu perfil DEV.");
     } finally {
@@ -230,6 +238,17 @@ export function PartnerPortal() {
       setNotice("Conta GitHub de teste vinculada ao emulador.");
     } catch (cause) { setError(cause.message || "Não foi possível vincular a conta GitHub."); }
     finally { setDevBusy(false); }
+  }
+  async function startDeveloperGithubOAuth() {
+    setDevBusy(true); setError(""); setNotice("");
+    try {
+      const { data } = await httpsCallable(firebase.functions, "githubDeveloperOAuthStart")({});
+      if (!data?.authorizationUrl) throw new Error("O GitHub não retornou o endereço de autorização.");
+      window.location.assign(data.authorizationUrl);
+    } catch (cause) {
+      setError(cause.message || "Não foi possível iniciar o vínculo com o GitHub.");
+      setDevBusy(false);
+    }
   }
   async function requestDeveloperAccess() {
     setDevBusy(true); setError(""); setNotice("");
@@ -324,7 +343,7 @@ export function PartnerPortal() {
               <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
                 <p className="text-sm font-semibold">Conta GitHub</p>
                 {devProfile.githubUsername ? <p className="mt-2 text-sm">Conectada: <a className="font-semibold text-emerald-700 underline dark:text-emerald-300" href={"https://github.com/"+encodeURIComponent(devProfile.githubUsername)} target="_blank" rel="noreferrer">@{devProfile.githubUsername}</a>{devProfile.githubConnectionMode === "emulator" ? <span className="ml-2 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-900">simulação local</span> : null}</p> : <p className="mt-2 text-sm text-slate-500">Nenhuma conta GitHub vinculada.</p>}
-                {emulatorGithubLink ? <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]"><label className="text-sm">Usuário GitHub<input className={inputClass} maxLength={39} pattern="[A-Za-z0-9\x2d]{1,39}" placeholder="ex.: seu-usuario" value={devUsername} onChange={event=>setDevUsername(event.target.value)}/></label><div className="self-end"><Button type="button" secondary disabled={devBusy || !devUsername.trim()} onClick={connectDeveloperGithub}>{devBusy ? "Vinculando…" : "Vincular conta de teste"}</Button></div></div> : <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-5 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">O login GitHub real será habilitado após configurar OAuth/GitHub App da Órbita. Esta vinculação por nome de usuário existe somente no emulador e não verifica identidade.</p>}
+                {emulatorGithubLink ? <div className="mt-4 space-y-3"><div className="grid gap-3 sm:grid-cols-[1fr_auto]"><label className="text-sm">Usuário GitHub de teste<input className={inputClass} maxLength={39} pattern="[A-Za-z0-9\\x2d]{1,39}" placeholder="ex.: seu-usuario" value={devUsername} onChange={event=>setDevUsername(event.target.value)}/></label><div className="self-end"><Button type="button" secondary disabled={devBusy || !devUsername.trim()} onClick={connectDeveloperGithub}>{devBusy ? "Vinculando…" : "Vincular conta de teste"}</Button></div></div><div><Button type="button" secondary disabled={devBusy || devProfile.status === "pending" || devProfile.status === "active"} onClick={startDeveloperGithubOAuth}>{devBusy ? "Conectando…" : "Testar vínculo real com GitHub"}</Button><p className="mt-2 text-xs leading-5 text-slate-500">A opção real exige as credenciais OAuth locais em <code>functions/.secret.local</code>. Ela verifica sua conta GitHub, mas não concede acesso ao repositório.</p></div></div> : <div className="mt-4"><Button type="button" secondary disabled={devBusy || devProfile.status === "pending" || devProfile.status === "active"} onClick={startDeveloperGithubOAuth}>{devBusy ? "Conectando…" : devProfile.githubUsername ? "Reconectar conta GitHub" : "Conectar conta GitHub"}</Button><p className="mt-2 text-xs leading-5 text-slate-500">Você será redirecionado ao GitHub para confirmar sua identidade. O Órbita não armazena o token de acesso retornado.</p></div>}
               </div>
               <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700"><p className="text-sm font-semibold">Situação do acesso</p>
                 <p className="mt-2 text-sm">{devProfile.status === "active" ? "Perfil DEV ativo no Órbita" : devProfile.status === "pending" ? "Solicitação pendente de aprovação" : devProfile.status === "rejected" ? "Solicitação recusada. Você pode enviar uma nova solicitação." : devProfile.status === "inactive" ? "Perfil DEV desativado" : "Você ainda não solicitou acesso DEV."}</p><Button type="button" secondary disabled={devLoading || devBusy} onClick={refreshDeveloperProfile}>{devLoading ? "Atualizando…" : "Atualizar situação"}</Button>
