@@ -1,5 +1,6 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
+import { getFirestore } from "firebase-admin/firestore";
 
 const githubReadToken = defineSecret("GITHUB_CHANGELOG_TOKEN");
 const cache = new Map();
@@ -67,6 +68,28 @@ export const updatesHistory = onCall({
   maxInstances: 2,
   secrets: [githubReadToken],
 }, async request => {
+  if (request.data?.kind === "commitDetail") {
+    if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Entre na sua conta Órbita.");
+    const access = await getFirestore().collection("developerContributors").doc(request.auth.uid).get();
+    if (!access.exists || access.get("status") !== "active") {
+      throw new HttpsError("permission-denied", "Os detalhes do repositório privado estão disponíveis para desenvolvedores Órbita ativos.");
+    }
+    const sha = request.data?.sha;
+    if (typeof sha !== "string" || !/^[a-f0-9]{7,40}$/i.test(sha)) {
+      throw new HttpsError("invalid-argument", "Identificador de commit inválido.");
+    }
+    const commit = await githubFetch(API_ROOT + "/commits/" + encodeURIComponent(sha), githubReadToken.value());
+    return {
+      commit: trimCommit(commit),
+      files: Array.isArray(commit.files) ? commit.files.slice(0, 30).map(file => ({
+        filename: String(file.filename || "").slice(0, 300),
+        status: String(file.status || "").slice(0, 30),
+        additions: Number(file.additions || 0),
+        deletions: Number(file.deletions || 0),
+        patch: String(file.patch || "").slice(0, 12000),
+      })) : [],
+    };
+  }
   const kind = request.data?.kind === "pullRequests" ? "pullRequests" : request.data?.kind === "commits" || !request.data?.kind ? "commits" : null;
   const page = request.data?.page ?? 1;
   if (!kind) throw new HttpsError("invalid-argument", "Tipo de histórico inválido.");
