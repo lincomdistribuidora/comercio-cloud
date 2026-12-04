@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.24.1] - 2026-12-04
+
+### Corrigido
+- A aprovação cria a branch pessoal sem sobrescrever uma existente e, quando o administrador escolhe escrita ampla, envia convite real ao repositório pela API do GitHub.
+- Exibe no perfil e na administração o status confirmado, simulado, convite pendente ou revogado; permite sincronizar novamente um perfil já aprovado.
+- A desativação remove o convite ou o acesso GitHub real antes de encerrar o perfil.
+- Impede aprovar escopo limitado a branch enquanto não houver mecanismo compatível para impor essa restrição.
+
+### Observação
+- Sem secret GitHub no emulador, a aprovação é apenas simulada. Convites reais exigem configurar GITHUB_DEVELOPER_ADMIN_TOKEN; escrita ampla também concede leitura do repositório privado.
+
+
 ## [0.24.0] - 2026-12-04
 
 ### Adicionado
