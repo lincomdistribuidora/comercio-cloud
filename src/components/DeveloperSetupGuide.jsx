@@ -1,0 +1,93 @@
+import { useState } from "react";
+import { CheckCircle2, Circle, Copy, ExternalLink } from "lucide-react";
+import { Button } from "./ui";
+
+const operatingSystems = [
+  { id: "windows", label: "Windows" },
+  { id: "macos", label: "macOS" },
+  { id: "linux", label: "Linux" },
+];
+
+const installCommands = {
+  windows: {
+    note: "Abra o PowerShell. O winget está disponível nas versões atuais do Windows 10/11. Depois da instalação, feche e abra o terminal novamente.",
+    command: "winget install --id OpenJS.NodeJS.LTS -e\nwinget install --id Git.Git -e\nwinget install --id EclipseAdoptium.Temurin.21.JDK -e\nwinget install --id GitHub.cli -e\nnpm install --global firebase-tools",
+  },
+  macos: {
+    note: "No Terminal, instale o Homebrew se ainda não tiver. O Node 22 atende à versão exigida pelo projeto.",
+    command: "brew install node@22 git gh\nbrew install --cask temurin@21\necho 'export PATH=\"$(brew --prefix node@22)/bin:$PATH\"' >> ~/.zshrc\nsource ~/.zshrc\nnpm install --global firebase-tools",
+  },
+  linux: {
+    note: "Estes comandos são para Ubuntu/Debian. Instale o GitHub CLI pelo guia oficial caso ele não esteja disponível no repositório da sua distribuição.",
+    command: "sudo apt update\nsudo apt install -y git curl openjdk-21-jdk\ncurl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash\nsource ~/.bashrc\nnvm install 22\nnpm install --global firebase-tools",
+  },
+};
+
+function CommandBlock({ command, label }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(command);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {}
+  }
+  return <div className="mt-2 overflow-hidden rounded-xl border border-slate-700 bg-slate-950">
+    <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-3 py-2"><span className="text-xs font-semibold text-slate-300">{label}</span><button type="button" onClick={copy} className="inline-flex items-center gap-1 text-xs text-cyan-300 hover:text-cyan-200"><Copy size={13}/>{copied ? "Copiado" : "Copiar"}</button></div>
+    <pre className="overflow-x-auto whitespace-pre-wrap break-words p-3 text-xs leading-5 text-slate-100"><code>{command}</code></pre>
+  </div>;
+}
+
+export function DeveloperSetupGuide({ profile }) {
+  const [os, setOs] = useState("windows");
+  const branch = profile?.branchName || ("dev-orbita-" + String(profile?.githubUsername || "seu-usuario").toLowerCase());
+  const access = profile?.githubAccessStatus || "not_configured";
+  const cloneCommand = "gh auth login\ngh auth setup-git\ngit clone --single-branch --branch " + branch + " https://github.com/lincomdistribuidora/comercio-cloud.git comercio-cloud\ncd comercio-cloud";
+  const updateCommand = "git switch " + branch + "\ngit pull --ff-only origin " + branch;
+  const workspaceCommand = "npm ci\nnpm ci --prefix functions";
+  const status = {
+    granted: { title: "Acesso GitHub confirmado", detail: "Você pode clonar a branch depois de autenticar sua conta GitHub nesta máquina.", className: "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200" },
+    invited: { title: "Pendente: aceitar o convite do GitHub", detail: "Aceite o convite para liberar o acesso ao repositório privado. Depois, volte aqui e atualize a situação.", className: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" },
+    simulated: { title: "Aprovação simulada no emulador", detail: "A branch e o acesso não existem no GitHub por causa da simulação. O passo de clone só funcionará depois que o administrador configurar e conceder o acesso real.", className: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" },
+    not_configured: { title: "Pendente: configurar o acesso GitHub", detail: "O administrador ainda precisa sincronizar o convite. O perfil ativo no Órbita, sozinho, não libera o repositório.", className: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" },
+    revoked: { title: "Acesso GitHub revogado", detail: "Peça ao administrador para reativar seu acesso antes de clonar ou atualizar a branch.", className: "border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200" },
+  }[access] || { title: "Acesso GitHub não confirmado", detail: "Atualize a situação ou contate o administrador da plataforma.", className: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" };
+  const ready = access === "granted";
+  const invitationUrl = profile?.githubInvitationUrl;
+
+  return <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 sm:p-5">
+    <div><p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Próxima etapa</p><h3 className="mt-1 text-lg font-semibold">Preparar o ambiente local</h3><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Siga estes passos para trabalhar na sua branch <code className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">{branch}</code> e executar o Órbita com os emuladores.</p></div>
+
+    <div className={"mt-4 rounded-xl border p-3 text-sm " + status.className}>
+      <p className="font-semibold">{status.title}</p><p className="mt-1 text-xs leading-5">{status.detail}</p>
+      {invitationUrl && access === "invited" && <a className="mt-2 inline-flex items-center gap-1 text-sm font-semibold underline" href={invitationUrl} target="_blank" rel="noreferrer">Abrir convite do GitHub <ExternalLink size={14}/></a>}
+    </div>
+
+    <ol className="mt-4 space-y-3">
+      <li className="flex gap-2 text-sm"><span className="mt-0.5 text-emerald-600">{access === "granted" ? <CheckCircle2 size={17}/> : <Circle size={17}/>}</span><span><b>1. Confirme o acesso.</b> Se o convite estiver pendente, aceite-o no GitHub. A branch privada só pode ser clonada depois da liberação.</span></li>
+      <li className="flex gap-2 text-sm"><span className="mt-0.5 text-slate-400"><Circle size={17}/></span><span><b>2. Instale as ferramentas.</b> Node.js 22 ou superior, Git, GitHub CLI e JDK 21 ou superior. O projeto requer Node 22+ e os emuladores Firebase atuais usam Java 21+.</span></li>
+      <li className="flex gap-2 text-sm"><span className="mt-0.5 text-slate-400"><Circle size={17}/></span><span><b>3. Clone sua branch e instale as dependências.</b> Os comandos usam a branch vinculada ao seu usuário.</span></li>
+      <li className="flex gap-2 text-sm"><span className="mt-0.5 text-slate-400"><Circle size={17}/></span><span><b>4. Inicie os emuladores e o site.</b> Mantenha cada comando em um terminal separado.</span></li>
+    </ol>
+
+    <div className="mt-5">
+      <p className="text-sm font-semibold">Instalação para seu sistema</p>
+      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Sistema operacional">
+        {operatingSystems.map(option => <button key={option.id} type="button" aria-pressed={os===option.id} onClick={() => setOs(option.id)} className={"rounded-lg border px-3 py-2 text-sm font-medium " + (os===option.id ? "border-emerald-600 bg-emerald-700 text-white" : "border-slate-300 text-slate-700 dark:border-slate-600 dark:text-slate-200")}>{option.label}</button>)}
+      </div>
+      <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">{installCommands[os].note}</p>
+      {os === "linux" && <p className="mt-1 text-xs">GitHub CLI: <a className="text-blue-700 underline dark:text-blue-300" href="https://github.com/cli/cli/blob/trunk/docs/install_linux.md" target="_blank" rel="noreferrer">instruções oficiais para Linux</a>.</p>}
+      {os === "macos" && <p className="mt-1 text-xs">Se não tiver Homebrew: <a className="text-blue-700 underline dark:text-blue-300" href="https://brew.sh/" target="_blank" rel="noreferrer">instale pelo site oficial</a>.</p>}
+      <CommandBlock label={"Instalar ferramentas · " + operatingSystems.find(item => item.id === os)?.label} command={installCommands[os].command}/>
+    </div>
+
+    <div className="mt-5 space-y-4">
+      <div><p className="text-sm font-semibold">Clonar a branch e autenticar no GitHub</p><p className="mt-1 text-xs text-slate-500">A autenticação é feita na conta GitHub do desenvolvedor. Nenhum segredo do administrador ou credencial de produção é necessário.</p><CommandBlock label="Login e clone" command={cloneCommand}/></div>
+      <div><p className="text-sm font-semibold">Instalar dependências do projeto</p><CommandBlock label="Na pasta comercio-cloud" command={workspaceCommand}/></div>
+      <div><p className="text-sm font-semibold">Atualizar sua branch depois</p><CommandBlock label="Puxar alterações da sua branch remota" command={updateCommand}/></div>
+      <div><p className="text-sm font-semibold">Terminal 1 · Firebase Emulator Suite</p><CommandBlock label="Na raiz do repositório" command="firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage"/></div>
+      <div><p className="text-sm font-semibold">Terminal 2 · aplicação em modo emulador</p><CommandBlock label="Na raiz do repositório" command="npm run dev -- --mode emulator"/></div>
+    </div>
+    <p className="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">Ao iniciar, abra o endereço local exibido no terminal (normalmente http://localhost:5173). Use somente contas/dados de teste nos emuladores. {ready ? "" : "Os comandos estão disponíveis para consulta, mas o clone privado depende da liberação real indicada acima."}</p>
+  </section>;
+}
