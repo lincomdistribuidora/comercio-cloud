@@ -104,7 +104,8 @@ export function DeveloperSetupGuide({ profile }) {
 
         <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
           <p className="font-semibold">PAT do histórico GitHub · <code>GITHUB_CHANGELOG_TOKEN</code></p>
-          <p className="mt-1">Revogue o token em GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens. Crie outro restrito ao repositório <code>lincomdistribuidora/comercio-cloud</code>, com Contents: read e Pull requests: read. No emulador, atualize somente <code>functions/.secret.local</code>. Na produção, grave a nova versão no Secret Manager e reimplante <code>updatesHistory</code>.</p>
+          <p className="mt-1">Revogue o token em GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens. Crie outro restrito ao repositório <code>lincomdistribuidora/comercio-cloud</code>, com Contents: read e Pull requests: read. No emulador, adicione-o a <code>functions/.env.local</code>; o código lê essa variável apenas quando <code>FUNCTIONS_EMULATOR=true</code>. Em produção, configure-o no Secret Manager e reimplante <code>updatesHistory</code>.</p>
+          <CommandBlock label="Em functions/.env.local · somente no computador local" command="GITHUB_CHANGELOG_TOKEN=SEU_PAT_DO_HISTORICO"/>
         </div>
 
         <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
