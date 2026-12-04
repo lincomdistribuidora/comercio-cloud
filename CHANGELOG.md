@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.2] - 2026-12-04
+
+### Adicionado
+- Inclui no perfil DEV do sócio um guia pós-aprovação com pendências do convite GitHub, pré-requisitos e instalação para Windows, macOS e Linux.
+- Gera os comandos com a branch pessoal do desenvolvedor para autenticar, clonar, atualizar, instalar dependências e iniciar o modo emulador em dois terminais.
+- Identifica quando a aprovação é apenas simulada e informa que ela não libera clone nem cria branch no GitHub.
+
+
 ## [0.24.1] - 2026-12-04
 
 ### Corrigido
