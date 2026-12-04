@@ -307,6 +307,7 @@ export default function App() {
   const pages = w.user.platformAdmin ? [
     ["businesses", Building2], ["platform", ShieldCheck],
     ["platformEstablishments", Building2], ["platformSuggestions", Activity],
+    ["platformDevelopers", Users],
     ["platformPlans", BookOpen], ["platformBilling", Wallet],
     ["platformUsage", Activity], ["platformPayments", Wallet],
     ["platformNotifications", ShieldCheck],
@@ -396,6 +397,7 @@ export default function App() {
     platformUsage: Platform,
     platformPayments: Platform,
     platformNotifications: Platform,
+    platformDevelopers: Platform,
     quality: QualityManagement,
     services: BarbershopWorkspace,
     loyalty: BarbershopLoyalty,
@@ -479,7 +481,7 @@ export default function App() {
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
               >
                 <Icon size={18} />
-                {t("nav." + key)}
+                {key === "platformDevelopers" ? "Desenvolvedores" : t("nav." + key)}
               </button>
               </Fragment>
             ))}

@@ -1,5 +1,64 @@
 # Changelog
 
+## [0.24.3] - 2026-12-04
+
+### Ajustado
+- Explica no guia DEV que `gh` é o GitHub CLI, diferente de `git`, e que a autenticação precisa ocorrer antes de configurar o Git.
+- Inclui verificação `gh --version`, orientação para reabrir o terminal após instalação e alternativa de autenticação com Git Credential Manager.
+
+
+## [0.24.2] - 2026-12-04
+
+### Adicionado
+- Inclui no perfil DEV do sócio um guia pós-aprovação com pendências do convite GitHub, pré-requisitos e instalação para Windows, macOS e Linux.
+- Gera os comandos com a branch pessoal do desenvolvedor para autenticar, clonar, atualizar, instalar dependências e iniciar o modo emulador em dois terminais.
+- Identifica quando a aprovação é apenas simulada e informa que ela não libera clone nem cria branch no GitHub.
+
+
+## [0.24.1] - 2026-12-04
+
+### Corrigido
+- A aprovação cria a branch pessoal sem sobrescrever uma existente e, quando o administrador escolhe escrita ampla, envia convite real ao repositório pela API do GitHub.
+- Exibe no perfil e na administração o status confirmado, simulado, convite pendente ou revogado; permite sincronizar novamente um perfil já aprovado.
+- A desativação remove o convite ou o acesso GitHub real antes de encerrar o perfil.
+- Impede aprovar escopo limitado a branch enquanto não houver mecanismo compatível para impor essa restrição.
+
+### Observação
+- Sem secret GitHub no emulador, a aprovação é apenas simulada. Convites reais exigem configurar GITHUB_DEVELOPER_ADMIN_TOKEN; escrita ampla também concede leitura do repositório privado.
+
+
+## [0.24.0] - 2026-12-04
+
+### Adicionado
+- Permite ao administrador escolher na aprovação DEV entre escrita limitada à branch pessoal (opção padrão) ou escrita ampla no repositório.
+- Registra a política escolhida; a exigência de PR para main e revisão administrativa só fica efetiva quando as proteções correspondentes forem configuradas no GitHub.
+- Explicita quando a aprovação é apenas do perfil Órbita e quando o acesso GitHub ainda depende de integração e regras do repositório.
+
+
+## [0.23.2] - 2026-12-04
+
+### Ajustado
+- Exibe a versão atual com link para Atualizações no rodapé da navegação do perfil de sócio, abaixo de Encerrar sessão.
+
+
+## [0.23.1] - 2026-12-04
+
+### Corrigido
+- Encaminha a seção Desenvolvedores do administrador ao painel de solicitações, aprovação e rejeição.
+- Traduz o título e o subtítulo da nova seção administrativa.
+- Corrige o padrão HTML do usuário GitHub para aceitar hífen em navegadores que validam expressões com o modo Unicode.
+
+## [0.23.0] - 2026-12-04
+
+### Adicionado
+- Cria a área de Desenvolvimento Órbita para sócios, com vínculo GitHub simulado apenas no emulador, solicitação pendente, aprovação administrativa e opção de desativação pelo próprio desenvolvedor.
+- Inclui no painel da plataforma a análise de solicitações e a gestão de desenvolvedores ativos.
+- Exibe desenvolvedores ativos na página de atualizações e permite que perfis DEV ativos consultem detalhes de commits privados dentro do Órbita.
+
+### Observação
+- A integração GitHub real e a criação/concessão de acesso a branches dependem da configuração OAuth/GitHub App. A branch exibida no perfil é uma referência; não é criada nem compartilhada automaticamente.
+
+
 ## [0.22.5] - 2026-12-03
 
 ### Corrigido

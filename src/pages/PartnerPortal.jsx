@@ -7,7 +7,9 @@ import { useTheme } from "../application/useTheme";
 import { HelpTour } from "../components/HelpTour";
 import { OrbiAvatar } from "../components/OrbiAvatar";
 import { NotificationPreferences } from "../components/NotificationPreferences";
+import { DeveloperSetupGuide } from "../components/DeveloperSetupGuide";
 import { LoadingSplash } from "../components/LoadingSplash";
+import { AppVersion } from "../components/AppVersion";
 import { QUOTE_DEPARTMENTS, createQuoteSelection } from "../domain/quoteCatalog";
 import { QuoteSimulator } from "../components/QuoteSimulator";
 import Auth from "./Auth";
@@ -15,7 +17,7 @@ import { Button } from "../components/ui";
 import {
   LayoutDashboard, Users, Wallet, Link2, Palette, Package, Building2,
   Moon, Sun, Copy, ExternalLink, Sparkles, Globe, ShoppingBag,
-  Warehouse, Home, LifeBuoy, CheckCircle2, Bell, Scissors, CalendarDays, Award,
+  Warehouse, Home, LifeBuoy, CheckCircle2, Bell, Scissors, CalendarDays, Award, Code2,
 } from "lucide-react";
 
 const ICON_BY_MODULE = { products: Package, sales: ShoppingBag, stock: Warehouse, customers: Users, suppliers: Building2, team: Users, finance: Wallet, reports: LayoutDashboard, website: Globe, menus: Globe, employee_vouchers: Wallet, property_management: Home, quality: CheckCircle2, services: Scissors, appointments: CalendarDays, loyalty: Award };
@@ -80,6 +82,11 @@ export function PartnerPortal() {
   const [contrast,setContrast] = useState(() => localStorage.getItem("orbita-partner-contrast") || "standard");
   const [orbitOpen,setOrbitOpen] = useState(() => localStorage.getItem("orbita-partner-orbit-dismissed") !== "true");
   const [copied,setCopied] = useState(false);
+  const [devProfile, setDevProfile] = useState({ status: "not_requested", githubUsername: "", branchName: "" });
+  const [devUsername, setDevUsername] = useState("");
+  const [devLoading, setDevLoading] = useState(false);
+  const [devBusy, setDevBusy] = useState(false);
+  const emulatorGithubLink = import.meta.env.MODE === "emulator" || import.meta.env.VITE_USE_EMULATORS === "true";
 
   useEffect(() => repository.observe((nextUser) => {
     setUser(nextUser);
@@ -198,6 +205,52 @@ export function PartnerPortal() {
     } catch(e) { setError(e.message); } finally { setBusy(false); }
   }
 
+  async function refreshDeveloperProfile() {
+    if (!user || !code) return;
+    setDevLoading(true);
+    try {
+      const { data } = await httpsCallable(firebase.functions, "developerContributions")({ action: "status" });
+      const next = data?.profile || { status: "not_requested", githubUsername: "", branchName: "" };
+      setDevProfile(next);
+      setDevUsername(next.githubUsername || "");
+    } catch (cause) {
+      setError(cause.message || "Não foi possível consultar seu perfil DEV.");
+    } finally {
+      setDevLoading(false);
+    }
+  }
+  useEffect(() => { void refreshDeveloperProfile(); }, [user?.uid, code]);
+  async function connectDeveloperGithub() {
+    setDevBusy(true); setError(""); setNotice("");
+    try {
+      const { data } = await httpsCallable(firebase.functions, "developerContributions")({
+        action: "connectLocal", githubUsername: devUsername.trim(),
+      });
+      setDevProfile(current => ({ ...current, ...(data.profile || {}) }));
+      setNotice("Conta GitHub de teste vinculada ao emulador.");
+    } catch (cause) { setError(cause.message || "Não foi possível vincular a conta GitHub."); }
+    finally { setDevBusy(false); }
+  }
+  async function requestDeveloperAccess() {
+    setDevBusy(true); setError(""); setNotice("");
+    try {
+      const { data } = await httpsCallable(firebase.functions, "developerContributions")({ action: "request" });
+      setDevProfile(current => ({ ...current, status: data.status || "pending" }));
+      setNotice("Solicitação enviada. O perfil ficará pendente até a aprovação da administração Órbita.");
+    } catch (cause) { setError(cause.message || "Não foi possível solicitar acesso DEV."); }
+    finally { setDevBusy(false); }
+  }
+  async function deactivateDeveloperAccess() {
+    if (!window.confirm("Desativar seu perfil de desenvolvedor Órbita?")) return;
+    setDevBusy(true); setError(""); setNotice("");
+    try {
+      const { data } = await httpsCallable(firebase.functions, "developerContributions")({ action: "deactivate" });
+      setDevProfile(current => ({ ...current, status: data.status || "inactive", branchName: "" }));
+      setNotice("Perfil DEV desativado. Você não aparecerá mais na lista de desenvolvedores ativos.");
+    } catch (cause) { setError(cause.message || "Não foi possível desativar o perfil DEV."); }
+    finally { setDevBusy(false); }
+  }
+
   if (user === undefined) return <LoadingSplash message="Carregando área de sócio…" />;
   if (!user) return <Auth partner initialRegister onPartnerEnrolled={({code,contact:savedContact}) => {setCode(code);setContact(savedContact || {name:"",phone:""});}} />;
   if (profileLoading) return <LoadingSplash message="Carregando área de sócio…" />;
@@ -217,6 +270,7 @@ export function PartnerPortal() {
     ["contact","Link e contato",Link2],
     ["payout","Recebimento",Wallet],
     ["appearance","Aparência e acessibilidade",Palette],
+    ["developer","Desenvolvimento Órbita",Code2],
   ];
   const nav = (compact=false) => <nav aria-label="Navegação do sócio" className={compact ? "flex min-w-max gap-2 overflow-x-auto px-4 pb-3" : "grid gap-1"}>
     {pages.map(([id,label,Icon]) => <button key={id} type="button" aria-current={page===id ? "page" : undefined} onClick={() => {setPage(id);setNotice("");setError("");}} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${page===id ? "bg-emerald-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"} ${compact ? "whitespace-nowrap" : ""}`}><Icon size={18}/>{label}</button>)}
@@ -250,7 +304,7 @@ export function PartnerPortal() {
       {code && <aside className={`hidden min-h-[calc(100vh-65px)] border-r p-5 lg:flex lg:flex-col ${theme === "dark" ? "border-slate-800 bg-slate-900 text-slate-100" : "border-slate-200 bg-white text-slate-900"}`}>
         <div className="mb-5 rounded-2xl border border-slate-300 p-4 dark:border-slate-700" style={appearanceStyle}><p className="text-xs font-semibold uppercase tracking-wider">Programa Órbita</p><p className="mt-2 text-lg font-semibold">Área exclusiva do sócio</p><p className="mt-1 text-xs leading-5">Apresente soluções, acompanhe indicações e personalize sua experiência.</p></div>
         {code && nav()}
-        <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-700"><p className="truncate px-2 text-xs text-slate-500 dark:text-slate-400">{user.email}</p><button type="button" onClick={() => repository.logout()} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950">Encerrar sessão</button></div>
+        <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-700"><p className="truncate px-2 text-xs text-slate-500 dark:text-slate-400">{user.email}</p><button type="button" onClick={() => repository.logout()} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950">Encerrar sessão</button><p className="mt-3 px-2 text-xs text-slate-500 dark:text-slate-400"><AppVersion /></p></div>
       </aside>}
       <main className="min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3" data-help-title>
@@ -264,6 +318,23 @@ export function PartnerPortal() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900"><div className="text-sm"><b>Ajuda passo a passo</b><p className="text-xs text-slate-500 dark:text-slate-400">O Orbit explica os elementos desta tela sem alterar dados.</p></div><div className="w-52"><HelpTour page={page} tenantId="partner-portal" disabled={busy} /></div></div>
         <div data-help-header className="sr-only">Área do sócio</div>
         <div data-help-content>
+          {code && page==="developer" && <section className={panel}>
+            <div className="flex items-start gap-3"><Code2 className="mt-1 text-emerald-600"/><div><h2 className="text-xl font-semibold">Contribuir com o Órbita</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">O acesso DEV é opcional e depende da aprovação da administração da plataforma. Depois de aprovado, seu perfil e a branch de trabalho de referência aparecerão aqui.</p></div></div>
+            {devLoading ? <p role="status" className="mt-5 text-sm text-slate-500">Consultando sua solicitação…</p> : <div className="mt-5 space-y-4">
+              <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                <p className="text-sm font-semibold">Conta GitHub</p>
+                {devProfile.githubUsername ? <p className="mt-2 text-sm">Conectada: <a className="font-semibold text-emerald-700 underline dark:text-emerald-300" href={"https://github.com/"+encodeURIComponent(devProfile.githubUsername)} target="_blank" rel="noreferrer">@{devProfile.githubUsername}</a>{devProfile.githubConnectionMode === "emulator" ? <span className="ml-2 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-900">simulação local</span> : null}</p> : <p className="mt-2 text-sm text-slate-500">Nenhuma conta GitHub vinculada.</p>}
+                {emulatorGithubLink ? <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]"><label className="text-sm">Usuário GitHub<input className={inputClass} maxLength={39} pattern="[A-Za-z0-9\x2d]{1,39}" placeholder="ex.: seu-usuario" value={devUsername} onChange={event=>setDevUsername(event.target.value)}/></label><div className="self-end"><Button type="button" secondary disabled={devBusy || !devUsername.trim()} onClick={connectDeveloperGithub}>{devBusy ? "Vinculando…" : "Vincular conta de teste"}</Button></div></div> : <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-5 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">O login GitHub real será habilitado após configurar OAuth/GitHub App da Órbita. Esta vinculação por nome de usuário existe somente no emulador e não verifica identidade.</p>}
+              </div>
+              <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700"><p className="text-sm font-semibold">Situação do acesso</p>
+                <p className="mt-2 text-sm">{devProfile.status === "active" ? "Perfil DEV ativo no Órbita" : devProfile.status === "pending" ? "Solicitação pendente de aprovação" : devProfile.status === "rejected" ? "Solicitação recusada. Você pode enviar uma nova solicitação." : devProfile.status === "inactive" ? "Perfil DEV desativado" : "Você ainda não solicitou acesso DEV."}</p><Button type="button" secondary disabled={devLoading || devBusy} onClick={refreshDeveloperProfile}>{devLoading ? "Atualizando…" : "Atualizar situação"}</Button>
+                {devProfile.status === "pending" && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">A administração Órbita analisará sua solicitação. Ela permanecerá pendente até uma decisão.</p>}
+                {devProfile.status === "active" && <><p className="mt-2 text-sm">Branch individual de referência: <code className="rounded bg-slate-100 px-2 py-1 dark:bg-slate-800">{devProfile.branchName || "dev-orbita-" + devProfile.githubUsername.toLowerCase()}</code></p><p className="mt-2 text-sm">{devProfile.githubAccessStatus === "granted" ? "Acesso GitHub concedido." : devProfile.githubAccessStatus === "invited" ? "Convite enviado pelo GitHub; aceite-o para acessar o repositório." : devProfile.githubAccessStatus === "simulated" ? "Aprovação simulada no emulador; nenhum acesso real ao GitHub foi concedido." : devProfile.githubAccessStatus === "revoked" ? "O acesso ao repositório foi revogado." : "Acesso GitHub ainda não configurado."}</p>{devProfile.githubInvitationUrl && <a className="mt-2 inline-block text-sm text-blue-700 underline dark:text-blue-300" href={devProfile.githubInvitationUrl} target="_blank" rel="noreferrer">Abrir convite GitHub</a>}<p className="mt-2 text-xs text-slate-500">A branch pessoal é criada durante a aprovação. O escopo de branch exige regras compatíveis no GitHub.</p><Button type="button" secondary disabled={devBusy} onClick={deactivateDeveloperAccess}>Desativar meu perfil DEV</Button></>}
+                {!["pending","active"].includes(devProfile.status) && <div className="mt-4"><Button type="button" disabled={devBusy || !devProfile.githubUsername} onClick={requestDeveloperAccess}>{devBusy ? "Enviando…" : "Solicitar acesso DEV"}</Button>{!devProfile.githubUsername && <p className="mt-2 text-xs text-slate-500">Vincule sua conta GitHub antes de solicitar.</p>}</div>}
+              </div>
+              {devProfile.status === "active" && <DeveloperSetupGuide profile={devProfile} />}
+            </div>}
+          </section>}
           {code && page==="overview" && <div className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><div className={panel}><p className="text-sm text-slate-500 dark:text-slate-400">Clientes ativos indicados</p><p className="mt-3 text-3xl font-bold tabular-nums">{activeStores}</p></div><div className={panel}><p className="text-sm text-slate-500 dark:text-slate-400">Total de indicações</p><p className="mt-3 text-3xl font-bold tabular-nums">{report?.referrals.length ?? "—"}</p></div><div className={panel}><p className="text-sm text-slate-500 dark:text-slate-400">Participação prevista</p><p className="mt-3 text-3xl font-bold">50%</p><p className="mt-1 text-xs text-slate-500">Da receita líquida elegível</p></div><div className={panel}><p className="text-sm text-slate-500 dark:text-slate-400">Catálogo público</p><p className="mt-3 text-lg font-bold">{catalog.published ? "Publicado" : "Rascunho"}</p><p className="mt-1 text-xs text-slate-500">Configure em Meu catálogo</p></div></div>
             {reportError && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800">{reportError}</p>}{!report && !reportError && <p role="status" className="text-sm text-slate-500">Carregando indicadores…</p>}

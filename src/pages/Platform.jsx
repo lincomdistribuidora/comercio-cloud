@@ -47,6 +47,11 @@ export function Platform({ user, run, busy, section = "overview" }) {
   const [pricingSaving, setPricingSaving] = useState(false);
   const [pricingMessage, setPricingMessage] = useState("");
   const [pricingError, setPricingError] = useState("");
+  const [developerRows, setDeveloperRows] = useState({ pending: [], active: [] });
+  const [developerLoading, setDeveloperLoading] = useState(false);
+  const [developerError, setDeveloperError] = useState("");
+  const [developerBusyUid, setDeveloperBusyUid] = useState("");
+  const [developerAccessDrafts, setDeveloperAccessDrafts] = useState({});
 
   async function reload() {
     setLoading(true);
@@ -105,6 +110,48 @@ export function Platform({ user, run, busy, section = "overview" }) {
   useEffect(() => {
     if (user.platformAdmin) { reload(); reloadSuggestions(); }
   }, [user.uid]);
+
+  async function reloadDevelopers() {
+    setDeveloperLoading(true); setDeveloperError("");
+    try {
+      const call = httpsCallable(firebase.functions, "developerContributions");
+      const [pending, active] = await Promise.all([
+        call({ action: "list", status: "pending" }),
+        call({ action: "list", status: "active" }),
+      ]);
+      setDeveloperRows({ pending: pending.data?.developers || [], active: active.data?.developers || [] });
+    } catch (cause) { setDeveloperError(cause.message || "Não foi possível carregar os perfis DEV."); }
+    finally { setDeveloperLoading(false); }
+  }
+  function developerAccessFor(item) { return developerAccessDrafts[item.id] || { branchOnly: item.accessSettings?.branchOnly !== false, repositoryWrite: item.accessSettings?.repositoryWrite === true }; }
+  function updateDeveloperAccess(uid, key, checked) {
+    setDeveloperAccessDrafts(current => {
+      const currentSettings = current[uid] || { branchOnly: true, repositoryWrite: false };
+      if (key === "branchOnly") return { ...current, [uid]: { branchOnly: checked, repositoryWrite: checked ? false : currentSettings.repositoryWrite } };
+      return { ...current, [uid]: { branchOnly: checked ? false : currentSettings.branchOnly, repositoryWrite: checked } };
+    });
+  }
+  async function decideDeveloper(uid, decision, accessSettings) {
+    if (decision === "approve" && accessSettings?.repositoryWrite && !window.confirm("A permissão Write dará leitura e escrita no repositório inteiro. Sem proteção do GitHub, pode permitir push direto em main. Deseja prosseguir?")) return;
+    setDeveloperBusyUid(uid); setDeveloperError("");
+    try {
+      await httpsCallable(firebase.functions, "developerContributions")({ action: "decide", uid, decision, accessSettings });
+      await reloadDevelopers();
+    } catch (cause) { setDeveloperError(cause.message || "Não foi possível atualizar o perfil DEV."); }
+    finally { setDeveloperBusyUid(""); }
+  }
+
+  async function syncDeveloperAccess(uid, accessSettings) {
+    if (accessSettings?.repositoryWrite && !window.confirm("A permissão Write dará leitura e escrita no repositório inteiro. Sem proteção do GitHub, pode permitir push direto em main. Deseja prosseguir?")) return;
+    setDeveloperBusyUid(uid); setDeveloperError("");
+    try {
+      await httpsCallable(firebase.functions, "developerContributions")({ action: "syncAccess", uid, accessSettings });
+      await reloadDevelopers();
+    } catch (cause) { setDeveloperError(cause.message || "Não foi possível configurar o acesso GitHub."); }
+    finally { setDeveloperBusyUid(""); }
+  }
+
+  useEffect(() => { if (section === "developers" && user.platformAdmin) void reloadDevelopers(); }, [section, user.uid]);
 
   useEffect(() => {
     if (section === "plans" && user.platformAdmin) loadQuotePricing();
@@ -202,6 +249,40 @@ export function Platform({ user, run, busy, section = "overview" }) {
 
 
 </>}
+      {section === "developers" && <Card title="Desenvolvedores Órbita">
+        <div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-300">Analise solicitações de sócios e gerencie os perfis ativos. Somente a administração da plataforma pode aprovar ou desativar um perfil.</p><Button secondary disabled={developerLoading} onClick={reloadDevelopers}>{developerLoading ? "Atualizando…" : "Atualizar lista"}</Button></div>
+        {developerError && <p role="alert" className="mt-4 text-sm text-red-600">{developerError}</p>}
+        {developerLoading && <p role="status" className="mt-4 text-sm text-slate-500">Carregando solicitações e perfis ativos…</p>}
+        <h3 className="mt-6 text-lg font-semibold">Solicitações pendentes ({developerRows.pending.length})</h3>
+        {!developerLoading && !developerRows.pending.length && <p className="mt-2 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">Nenhuma solicitação pendente.</p>}
+        <div className="mt-3 space-y-3">{developerRows.pending.map(item => {
+          const settings = developerAccessFor(item);
+          return <article key={item.id} className="rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30">
+            <div className="flex flex-wrap items-start justify-between gap-4"><div><h4 className="font-semibold">{item.displayName}</h4><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{item.email || item.id}</p><a className="mt-1 inline-block text-sm text-blue-700 underline dark:text-blue-300" href={item.githubUrl} target="_blank" rel="noreferrer">GitHub @{item.githubUsername}</a><p className="mt-1 text-xs text-slate-500">Branch pessoal sugerida: dev-orbita-{item.githubUsername.toLowerCase()}</p></div></div>
+            <fieldset className="mt-4 rounded-lg border border-amber-200 p-3 dark:border-amber-900"><legend className="px-1 text-sm font-semibold">Permissões para aprovar</legend>
+              <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={settings.branchOnly} onChange={event => updateDeveloperAccess(item.id, "branchOnly", event.target.checked)} /><span><b>Limitar gravação à branch pessoal</b><span className="block text-xs text-slate-500">Padrão: dev-orbita-{item.githubUsername.toLowerCase()}. O Órbita ainda não consegue aplicar nem validar essa restrição.</span></span></label>
+              <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={settings.repositoryWrite} onChange={event => updateDeveloperAccess(item.id, "repositoryWrite", event.target.checked)} /><span><b>Permitir gravação em todo o repositório</b><span className="block text-xs text-slate-500">Concede escrita em todas as branches e leitura do repositório privado. Sem proteção no GitHub, pode permitir push direto em main.</span></span></label>
+              <div className="mt-2 border-t border-amber-200 pt-2 text-xs text-slate-600 dark:border-amber-900 dark:text-slate-300">O fluxo desejado é PR para main com revisão administrativa; o GitHub só impõe isso se as regras de proteção forem configuradas no repositório. O convite real precisa ser aceito.</div>
+              <div className="mt-3 flex gap-2"><Button disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"approve",settings)}>{developerBusyUid===item.id ? "Salvando…" : "Aprovar com estas permissões"}</Button><Button secondary disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"reject")}>Recusar</Button></div>
+            </fieldset>
+          </article>;
+        })}</div>
+        <h3 className="mt-8 text-lg font-semibold">Desenvolvedores ativos ({developerRows.active.length})</h3>
+        {!developerLoading && !developerRows.active.length && <p className="mt-2 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">Nenhum perfil DEV ativo.</p>}
+        <div className="mt-3 space-y-3">{developerRows.active.map(item => {
+          const settings = developerAccessFor(item);
+          const githubStatus = item.githubAccessStatus === "granted" ? "Acesso concedido" : item.githubAccessStatus === "invited" ? "Convite enviado; aguardando aceitação" : item.githubAccessStatus === "simulated" ? "Simulado no emulador; sem acesso real" : item.githubAccessStatus === "revoked" ? "Acesso revogado" : "Sem acesso GitHub configurado";
+          return <article key={item.id} className="rounded-xl border border-emerald-200 p-4 dark:border-emerald-900">
+            <div className="flex flex-wrap items-start justify-between gap-4"><div><h4 className="font-semibold">{item.displayName}</h4><p className="mt-1 text-sm text-slate-500">{item.email || item.id} · @{item.githubUsername}</p><p className="mt-1 text-xs text-slate-500">Branch pessoal: {item.branchName || "dev-orbita-"+item.githubUsername.toLowerCase()}</p><p className="mt-1 text-xs text-amber-700 dark:text-amber-300">GitHub: {githubStatus}</p>{item.githubInvitationUrl && <a className="mt-1 inline-block text-xs text-blue-700 underline dark:text-blue-300" href={item.githubInvitationUrl} target="_blank" rel="noreferrer">Abrir convite GitHub</a>}</div><Button secondary disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"deactivate")}>Desativar perfil</Button></div>
+            <fieldset className="mt-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700"><legend className="px-1 text-sm font-semibold">Política de acesso</legend>
+              <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={settings.branchOnly} onChange={event => updateDeveloperAccess(item.id, "branchOnly", event.target.checked)} /><span><b>Somente branch pessoal</b><span className="block text-xs text-slate-500">O Órbita ainda não aplica nem verifica essa restrição por branch.</span></span></label>
+              <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={settings.repositoryWrite} onChange={event => updateDeveloperAccess(item.id, "repositoryWrite", event.target.checked)} /><span><b>Escrita em todo o repositório</b><span className="block text-xs text-slate-500">Escrita em todas as branches e leitura do repositório privado; sem proteção no GitHub, pode permitir push direto em main.</span></span></label>
+              <div className="mt-3 flex flex-wrap gap-2"><Button disabled={developerBusyUid===item.id} onClick={()=>syncDeveloperAccess(item.id,settings)}>{developerBusyUid===item.id ? "Configurando…" : "Salvar e configurar GitHub"}</Button></div>
+            </fieldset>
+          </article>;
+        })}</div>
+        <p className="mt-5 rounded-xl bg-amber-50 p-4 text-xs leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">A integração cria a branch e envia o convite quando GITHUB_DEVELOPER_ADMIN_TOKEN estiver configurado no Functions. O convidado precisa aceitar o convite. A escrita ampla permite ler e escrever em todas as branches; sem proteção externa no GitHub, poderá enviar commits diretamente para main.</p>
+      </Card>}
       {section === "billing" && <PlatformBillingAdministration />}
       {section === "usage" && <UsageAssessmentAdministration />}
       {section === "payments" && <PaymentAdministration />}
