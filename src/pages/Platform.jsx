@@ -132,6 +132,7 @@ export function Platform({ user, run, busy, section = "overview" }) {
     });
   }
   async function decideDeveloper(uid, decision, accessSettings) {
+    if (decision === "approve" && accessSettings?.repositoryWrite && !window.confirm("A permissão Write dará leitura e escrita no repositório inteiro. Sem proteção do GitHub, pode permitir push direto em main. Deseja prosseguir?")) return;
     setDeveloperBusyUid(uid); setDeveloperError("");
     try {
       await httpsCallable(firebase.functions, "developerContributions")({ action: "decide", uid, decision, accessSettings });
@@ -141,6 +142,7 @@ export function Platform({ user, run, busy, section = "overview" }) {
   }
 
   async function syncDeveloperAccess(uid, accessSettings) {
+    if (accessSettings?.repositoryWrite && !window.confirm("A permissão Write dará leitura e escrita no repositório inteiro. Sem proteção do GitHub, pode permitir push direto em main. Deseja prosseguir?")) return;
     setDeveloperBusyUid(uid); setDeveloperError("");
     try {
       await httpsCallable(firebase.functions, "developerContributions")({ action: "syncAccess", uid, accessSettings });
@@ -260,7 +262,7 @@ export function Platform({ user, run, busy, section = "overview" }) {
             <fieldset className="mt-4 rounded-lg border border-amber-200 p-3 dark:border-amber-900"><legend className="px-1 text-sm font-semibold">Permissões para aprovar</legend>
               <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={settings.branchOnly} onChange={event => updateDeveloperAccess(item.id, "branchOnly", event.target.checked)} /><span><b>Limitar gravação à branch pessoal</b><span className="block text-xs text-slate-500">Padrão: dev-orbita-{item.githubUsername.toLowerCase()}. O Órbita ainda não consegue aplicar nem validar essa restrição.</span></span></label>
               <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={settings.repositoryWrite} onChange={event => updateDeveloperAccess(item.id, "repositoryWrite", event.target.checked)} /><span><b>Permitir gravação em todo o repositório</b><span className="block text-xs text-slate-500">Concede escrita em todas as branches e leitura do repositório privado. Sem proteção no GitHub, pode permitir push direto em main.</span></span></label>
-              <div className="mt-2 border-t border-amber-200 pt-2 text-xs text-slate-600 dark:border-amber-900 dark:text-slate-300">PR para main e revisão do administrador permanecem obrigatórias. Esta aprovação registra a política escolhida no Órbita; a concessão real e o bloqueio por branch dependem da integração e das regras do GitHub.</div>
+              <div className="mt-2 border-t border-amber-200 pt-2 text-xs text-slate-600 dark:border-amber-900 dark:text-slate-300">O fluxo desejado é PR para main com revisão administrativa; o GitHub só impõe isso se as regras de proteção forem configuradas no repositório. O convite real precisa ser aceito.</div>
               <div className="mt-3 flex gap-2"><Button disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"approve",settings)}>{developerBusyUid===item.id ? "Salvando…" : "Aprovar com estas permissões"}</Button><Button secondary disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"reject")}>Recusar</Button></div>
             </fieldset>
           </article>;
@@ -273,8 +275,8 @@ export function Platform({ user, run, busy, section = "overview" }) {
           return <article key={item.id} className="rounded-xl border border-emerald-200 p-4 dark:border-emerald-900">
             <div className="flex flex-wrap items-start justify-between gap-4"><div><h4 className="font-semibold">{item.displayName}</h4><p className="mt-1 text-sm text-slate-500">{item.email || item.id} · @{item.githubUsername}</p><p className="mt-1 text-xs text-slate-500">Branch pessoal: {item.branchName || "dev-orbita-"+item.githubUsername.toLowerCase()}</p><p className="mt-1 text-xs text-amber-700 dark:text-amber-300">GitHub: {githubStatus}</p>{item.githubInvitationUrl && <a className="mt-1 inline-block text-xs text-blue-700 underline dark:text-blue-300" href={item.githubInvitationUrl} target="_blank" rel="noreferrer">Abrir convite GitHub</a>}</div><Button secondary disabled={developerBusyUid===item.id} onClick={()=>decideDeveloper(item.id,"deactivate")}>Desativar perfil</Button></div>
             <fieldset className="mt-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700"><legend className="px-1 text-sm font-semibold">Política de acesso</legend>
-              <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={settings.branchOnly} onChange={event => updateDeveloperAccess(item.id, "branchOnly", event.target.checked)} /><span><b>Somente branch pessoal</b><span className="block text-xs text-slate-500">Requer regras de branch compatíveis habilitadas no GitHub.</span></span></label>
-              <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={settings.repositoryWrite} onChange={event => updateDeveloperAccess(item.id, "repositoryWrite", event.target.checked)} /><span><b>Escrita em todo o repositório</b><span className="block text-xs text-slate-500">Permissão Write também permite ler todo o repositório privado.</span></span></label>
+              <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={settings.branchOnly} onChange={event => updateDeveloperAccess(item.id, "branchOnly", event.target.checked)} /><span><b>Somente branch pessoal</b><span className="block text-xs text-slate-500">O Órbita ainda não aplica nem verifica essa restrição por branch.</span></span></label>
+              <label className="flex items-start gap-2 py-1 text-sm"><input type="checkbox" checked={settings.repositoryWrite} onChange={event => updateDeveloperAccess(item.id, "repositoryWrite", event.target.checked)} /><span><b>Escrita em todo o repositório</b><span className="block text-xs text-slate-500">Escrita em todas as branches e leitura do repositório privado; sem proteção no GitHub, pode permitir push direto em main.</span></span></label>
               <div className="mt-3 flex flex-wrap gap-2"><Button disabled={developerBusyUid===item.id} onClick={()=>syncDeveloperAccess(item.id,settings)}>{developerBusyUid===item.id ? "Configurando…" : "Salvar e configurar GitHub"}</Button></div>
             </fieldset>
           </article>;
