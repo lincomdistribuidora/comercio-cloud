@@ -66,6 +66,7 @@ export const developerContributions = onCall({
       uid,
       displayName: String(partner.get("contact.name") || request.auth.token.name || "Sócio Órbita").slice(0, 80),
       githubUsername: username,
+      email: String(request.auth.token.email || ""),
       githubConnected: true,
       githubConnectionMode: "emulator",
       status: existing.exists ? (existing.get("status") || "not_requested") : "not_requested",
