@@ -79,7 +79,12 @@ export function PartnerPortal() {
   const [fontScale,setFontScale] = useState(() => Math.max(100,Math.min(150,Number(localStorage.getItem("orbita-partner-font-scale")) || 100)));
   const [contrast,setContrast] = useState(() => localStorage.getItem("orbita-partner-contrast") || "standard");
   const [orbitOpen,setOrbitOpen] = useState(() => localStorage.getItem("orbita-partner-orbit-dismissed") !== "true");
-  const [copied,setCopied] = useState(false);\n  const [devProfile, setDevProfile] = useState({ status: "not_requested", githubUsername: "", branchName: "" });\n  const [devUsername, setDevUsername] = useState("");\n  const [devLoading, setDevLoading] = useState(false);\n  const [devBusy, setDevBusy] = useState(false);\n  const emulatorGithubLink = import.meta.env.MODE === "emulator" || import.meta.env.VITE_USE_EMULATORS === "true";
+  const [copied,setCopied] = useState(false);
+  const [devProfile, setDevProfile] = useState({ status: "not_requested", githubUsername: "", branchName: "" });
+  const [devUsername, setDevUsername] = useState("");
+  const [devLoading, setDevLoading] = useState(false);
+  const [devBusy, setDevBusy] = useState(false);
+  const emulatorGithubLink = import.meta.env.MODE === "emulator" || import.meta.env.VITE_USE_EMULATORS === "true";
 
   useEffect(() => repository.observe((nextUser) => {
     setUser(nextUser);
@@ -262,7 +267,8 @@ export function PartnerPortal() {
     ["earnings","Ganhos e bonificação",Wallet],
     ["contact","Link e contato",Link2],
     ["payout","Recebimento",Wallet],
-    ["appearance","Aparência e acessibilidade",Palette],\n    ["developer","Desenvolvimento Órbita",Code2],
+    ["appearance","Aparência e acessibilidade",Palette],
+    ["developer","Desenvolvimento Órbita",Code2],
   ];
   const nav = (compact=false) => <nav aria-label="Navegação do sócio" className={compact ? "flex min-w-max gap-2 overflow-x-auto px-4 pb-3" : "grid gap-1"}>
     {pages.map(([id,label,Icon]) => <button key={id} type="button" aria-current={page===id ? "page" : undefined} onClick={() => {setPage(id);setNotice("");setError("");}} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${page===id ? "bg-emerald-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"} ${compact ? "whitespace-nowrap" : ""}`}><Icon size={18}/>{label}</button>)}
