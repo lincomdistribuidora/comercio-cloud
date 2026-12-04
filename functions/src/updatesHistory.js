@@ -43,7 +43,23 @@ function trimPullRequest(pr) {
   };
 }
 
+function getGithubReadToken() {
+  // Local-only override: functions/.env.local is loaded by the Functions emulator.
+  // Production always uses the Secret Manager value bound to this callable.
+  if (process.env.FUNCTIONS_EMULATOR === "true") {
+    return String(process.env.GITHUB_CHANGELOG_TOKEN || "").trim();
+  }
+  try {
+    return String(githubReadToken.value() || "").trim();
+  } catch {
+    return "";
+  }
+}
+
 async function githubFetch(url, token) {
+  if (!token) {
+    throw new HttpsError("failed-precondition", "Configure GITHUB_CHANGELOG_TOKEN no ambiente atual.");
+  }
   const response = await fetch(url, {
     headers: {
       Accept: "application/vnd.github+json",
@@ -66,7 +82,7 @@ export const updatesHistory = onCall({
   timeoutSeconds: 30,
   minInstances: 0,
   maxInstances: 2,
-  secrets: [githubReadToken],
+  secrets: process.env.FUNCTIONS_EMULATOR === "true" ? [] : [githubReadToken],
 }, async request => {
   if (request.data?.kind === "commitDetail") {
     if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Entre na sua conta Órbita.");
@@ -78,7 +94,7 @@ export const updatesHistory = onCall({
     if (typeof sha !== "string" || !/^[a-f0-9]{7,40}$/i.test(sha)) {
       throw new HttpsError("invalid-argument", "Identificador de commit inválido.");
     }
-    const commit = await githubFetch(API_ROOT + "/commits/" + encodeURIComponent(sha), githubReadToken.value());
+    const commit = await githubFetch(API_ROOT + "/commits/" + encodeURIComponent(sha), getGithubReadToken());
     return {
       commit: trimCommit(commit),
       files: Array.isArray(commit.files) ? commit.files.slice(0, 30).map(file => ({
@@ -103,7 +119,7 @@ export const updatesHistory = onCall({
   const url = kind === "pullRequests"
     ? API_ROOT + "/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=" + PAGE_SIZE + "&page=" + page
     : API_ROOT + "/commits?sha=main&per_page=" + PAGE_SIZE + "&page=" + page;
-  const items = await githubFetch(url, githubReadToken.value());
+  const items = await githubFetch(url, getGithubReadToken());
   if (!Array.isArray(items)) throw new HttpsError("data-loss", "O GitHub retornou um histórico em formato inesperado.");
 
   const result = kind === "pullRequests"
