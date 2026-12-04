@@ -110,6 +110,27 @@ export function Platform({ user, run, busy, section = "overview" }) {
     if (user.platformAdmin) { reload(); reloadSuggestions(); }
   }, [user.uid]);
 
+  async function reloadDevelopers() {
+    setDeveloperLoading(true); setDeveloperError("");
+    try {
+      const call = httpsCallable(firebase.functions, "developerContributions");
+      const [pending, active] = await Promise.all([
+        call({ action: "list", status: "pending" }),
+        call({ action: "list", status: "active" }),
+      ]);
+      setDeveloperRows({ pending: pending.data?.developers || [], active: active.data?.developers || [] });
+    } catch (cause) { setDeveloperError(cause.message || "Não foi possível carregar os perfis DEV."); }
+    finally { setDeveloperLoading(false); }
+  }
+  async function decideDeveloper(uid, decision) {
+    setDeveloperBusyUid(uid); setDeveloperError("");
+    try {
+      await httpsCallable(firebase.functions, "developerContributions")({ action: "decide", uid, decision });
+      await reloadDevelopers();
+    } catch (cause) { setDeveloperError(cause.message || "Não foi possível atualizar o perfil DEV."); }
+    finally { setDeveloperBusyUid(""); }
+  }
+
   useEffect(() => { if (section === "developers" && user.platformAdmin) void reloadDevelopers(); }, [section, user.uid]);
 
   useEffect(() => {
