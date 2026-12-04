@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.3] - 2026-12-04
+
+### Ajustado
+- Explica no guia DEV que `gh` é o GitHub CLI, diferente de `git`, e que a autenticação precisa ocorrer antes de configurar o Git.
+- Inclui verificação `gh --version`, orientação para reabrir o terminal após instalação e alternativa de autenticação com Git Credential Manager.
+
+
 ## [0.24.2] - 2026-12-04
 
 ### Adicionado
