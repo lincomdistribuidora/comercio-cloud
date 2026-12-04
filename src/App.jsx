@@ -397,6 +397,7 @@ export default function App() {
     platformUsage: Platform,
     platformPayments: Platform,
     platformNotifications: Platform,
+    platformDevelopers: Platform,
     quality: QualityManagement,
     services: BarbershopWorkspace,
     loyalty: BarbershopLoyalty,
