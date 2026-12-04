@@ -16,7 +16,7 @@
 
 ### Adicionado
 - Permite ao administrador escolher na aprovação DEV entre escrita limitada à branch pessoal (opção padrão) ou escrita ampla no repositório.
-- Registra a política escolhida e mantém PR para main e revisão administrativa como requisitos obrigatórios.
+- Registra a política escolhida; a exigência de PR para main e revisão administrativa só fica efetiva quando as proteções correspondentes forem configuradas no GitHub.
 - Explicita quando a aprovação é apenas do perfil Órbita e quando o acesso GitHub ainda depende de integração e regras do repositório.
 
 
