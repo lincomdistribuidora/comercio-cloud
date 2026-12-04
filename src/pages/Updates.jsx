@@ -79,6 +79,10 @@ export function Updates() {
   const [hasMore, setHasMore] = useState({ commits: true, pullRequests: true });
   const [loading, setLoading] = useState({ commits: true, pullRequests: true });
   const [errors, setErrors] = useState({ commits: "", pullRequests: "" });
+  const [developers, setDevelopers] = useState([]);
+  const [developerError, setDeveloperError] = useState("");
+  const [privateDetails, setPrivateDetails] = useState({});
+  const [detailLoading, setDetailLoading] = useState("");
 
   async function loadPage(page, kind = view) {
     setLoading(current => ({ ...current, [kind]: true }));
@@ -106,9 +110,22 @@ export function Updates() {
       setLoading(current => ({ ...current, [kind]: false }));
     }
   }
+  async function loadPrivateCommit(sha) {
+    setDetailLoading(sha);
+    setDeveloperError("");
+    try {
+      const { data } = await httpsCallable(firebase.functions, "updatesHistory")({ kind: "commitDetail", sha });
+      setPrivateDetails(current => ({ ...current, [sha]: data }));
+    } catch (cause) {
+      setDeveloperError(cause.message || "Os detalhes privados só podem ser consultados por um desenvolvedor Órbita ativo.");
+    } finally { setDetailLoading(""); }
+  }
   useEffect(() => {
     void loadPage(1, "pullRequests");
     void loadPage(1, "commits");
+    httpsCallable(firebase.functions, "developerContributions")({ action: "directory" })
+      .then(({ data }) => setDevelopers(Array.isArray(data?.developers) ? data.developers : []))
+      .catch(() => setDevelopers([]));
   }, []);
 
   const records = view === "all"
@@ -174,6 +191,11 @@ export function Updates() {
         </div>
       </section>
 
+      <section className="rounded-2xl border border-emerald-300/20 bg-emerald-300/[.04] p-5 sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-200">Comunidade técnica</p><h2 className="mt-2 text-xl font-bold">Desenvolvedores ativos do Órbita</h2><p className="mt-1 text-sm text-slate-400">Sócios aprovados pela administração e que mantêm o perfil DEV ativo.</p></div><span className="rounded-full bg-emerald-300/10 px-3 py-1 text-xs font-semibold text-emerald-100">{developers.length} ativo(s)</span></div>
+        {developers.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{developers.map(person => <article key={person.id} className="rounded-xl border border-white/10 bg-[#101e2e] p-4"><p className="font-semibold">{person.displayName}</p><a className="mt-1 inline-flex text-sm text-cyan-200 hover:underline" href={person.githubUrl} target="_blank" rel="noreferrer">@{person.githubUsername} <ArrowUpRight size={13} className="ml-1"/></a>{person.activeSince && <p className="mt-2 text-xs text-slate-500">Ativo desde {dateLabel(person.activeSince,{day:"2-digit",month:"2-digit",year:"numeric"})}</p>}</article>)}</div> : <p className="mt-4 rounded-xl border border-dashed border-white/10 p-4 text-sm text-slate-400">Ainda não há desenvolvedores ativos.</p>}
+      </section>
+
       <section>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div><h2 className="text-xl font-bold">Histórico do Órbita</h2><p className="mt-1 text-sm text-slate-400">As entregas para clientes e o histórico técnico ficam em visões separadas.</p></div>
@@ -216,9 +238,16 @@ export function Updates() {
                         </div>
                         <div className="shrink-0 text-right">
                           <p className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-slate-300"><Clock3 size={13}/>{dateLabel(date, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</p>
-                          <a className="mt-2 block text-xs text-cyan-200 hover:underline" href={record.html_url} target="_blank" rel="noreferrer">{kind === "pullRequests" ? "Abrir PR" : "Ver commit"} <ArrowUpRight className="inline" size={12}/></a>
+                          {kind === "pullRequests"
+                            ? <a className="mt-2 block text-xs text-cyan-200 hover:underline" href={record.html_url} target="_blank" rel="noreferrer">Abrir PR <ArrowUpRight className="inline" size={12}/></a>
+                            : <><a className="mt-2 block text-xs text-cyan-200 hover:underline" href={record.html_url} target="_blank" rel="noreferrer">Abrir no GitHub <ArrowUpRight className="inline" size={12}/></a>{firebase.auth?.currentUser && <button type="button" className="mt-2 text-xs font-semibold text-emerald-200 hover:underline disabled:opacity-50" disabled={detailLoading===record.sha} onClick={()=>void loadPrivateCommit(record.sha)}>{detailLoading===record.sha ? "Carregando…" : privateDetails[record.sha] ? "Atualizar detalhes DEV" : "Ver detalhes (DEV)"}</button>}</>
+                          }
                         </div>
                       </div>
+                      {privateDetails[record.sha] && <details className="mt-4 rounded-lg border border-emerald-300/20 bg-black/10 p-3">
+                        <summary className="cursor-pointer text-sm font-semibold text-emerald-100">Arquivos alterados ({privateDetails[record.sha].files?.length || 0})</summary>
+                        <div className="mt-3 space-y-3">{(privateDetails[record.sha].files || []).map(file => <article key={file.filename} className="rounded-lg border border-white/10 p-3"><p className="break-all text-xs font-semibold">{file.filename}</p><p className="mt-1 text-[11px] text-slate-400">{file.status} · +{file.additions} / −{file.deletions}</p>{file.patch && <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded bg-black/30 p-2 text-[11px] leading-5 text-slate-300">{file.patch}</pre>}</article>)}</div>
+                      </details>}
                     </li>;
                   })}
                 </ol>
