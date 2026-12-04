@@ -40,7 +40,7 @@ async function githubRequest(path, options = {}) {
 
 async function provisionGithubAccess(username, branchName, settings) {
   if (process.env.FUNCTIONS_EMULATOR === "true" && !getGithubToken()) return { status: "simulated", invitationUrl: "", invitationId: null };
-  if (settings.branchOnly) throw new HttpsError("failed-precondition", "A escrita limitada a uma branch ainda não pode ser aplicada automaticamente neste repositório. Configure um ruleset compatível no GitHub ou selecione escrita em todo o repositório.");
+  if (settings.branchOnly) throw new HttpsError("failed-precondition", "O Órbita ainda não aplica nem verifica restrições por branch. Para não conceder escrita mais ampla do que a solicitada, selecione escrita em todo o repositório ou aguarde a integração de rulesets.");
   await githubRequest("/users/" + encodeURIComponent(username));
   const branchPath = "/repos/" + githubRepository + "/git/ref/heads/" + encodeURIComponent(branchName);
   const existingBranch = await githubFetch(branchPath);
