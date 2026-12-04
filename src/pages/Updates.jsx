@@ -129,6 +129,7 @@ export function Updates() {
     httpsCallable(firebase.functions, "developerContributions")({ action: "directory" })
       .then(({ data }) => setDevelopers(Array.isArray(data?.developers) ? data.developers : []))
       .catch(() => setDevelopers([]));
+    return unsubscribe;
   }, []);
 
   const records = view === "all"
