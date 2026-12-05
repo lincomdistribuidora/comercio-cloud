@@ -6,6 +6,7 @@
 - Atualiza `websocket-driver` de 0.8.2 para 0.8.3 nos lockfiles da aplicação e das Functions, corrigindo duas vulnerabilidades altas de negação de serviço.
 - Mantém as versões corrigidas centralizadas via overrides para impedir que dependências transitivas tragam novamente as versões vulneráveis.
 - Atualiza `minimatch` de 11.0.8 para 11.0.10 nas Functions, eliminando também um alerta de baixa severidade encontrado na auditoria do lockfile.
+- Atualiza o teste do catálogo: Barbearia permanece selecionável e Clínica continua bloqueada enquanto está em desenvolvimento.
 
 
 ## [0.24.8] - 2026-12-05
