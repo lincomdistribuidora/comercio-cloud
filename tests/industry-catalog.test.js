@@ -8,7 +8,8 @@ test("catálogo lista os segmentos acordados", () => {
 });
 
 test("segmentos em desenvolvimento não podem ser selecionados", () => {
-  assert.deepEqual(normalizeIndustries(["distributor", "barbershop", "clinic"]), ["distributor"]);
+  assert.deepEqual(normalizeIndustries(["distributor", "barbershop", "clinic"]), ["distributor", "barbershop"]);
+  assert.equal(INDUSTRIES.find((item) => item.id === "barbershop")?.active, true);
   assert.equal(INDUSTRIES.find((item) => item.id === "clinic")?.active, false);
 });
 
