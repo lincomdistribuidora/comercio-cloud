@@ -68,17 +68,25 @@ async function githubUserId(username) {
 
 async function syncGithubRules(activeOverrides = []) {
   const snapshot = await contributors().where("status", "==", "active").limit(200).get();
+  if (snapshot.size >= 200) throw new HttpsError("resource-exhausted", "Há 200 ou mais perfis DEV ativos. O Órbita não consegue confirmar o escopo completo das regras com segurança.");
   const profilesByUid = new Map(snapshot.docs.map(doc => [doc.id, { uid: doc.id, ...doc.data() }]));
   for (const profile of activeOverrides) {
     if (profile?.uid && profile.status === "active") profilesByUid.set(profile.uid, profile);
   }
   const profiles = [...profilesByUid.values()].filter(profile => profile.status === "active" && githubLoginPattern.test(String(profile.githubUsername || "")));
+  const usernames = profiles.map(profile => String(profile.githubUsername).toLowerCase());
+  if (new Set(usernames).size !== usernames.length) throw new HttpsError("failed-precondition", "A mesma conta GitHub está vinculada a mais de um perfil DEV ativo. Resolva a duplicidade antes de sincronizar permissões.");
   const branchOnly = profiles.filter(profile => profile.accessSettings?.branchOnly !== false);
+  const repositoryWriters = profiles.filter(profile => profile.accessSettings?.repositoryWrite === true);
   if (branchOnly.length > 73) throw new HttpsError("resource-exhausted", "O limite de rulesets do GitHub foi atingido para branches pessoais. Remova perfis DEV inativos ou use escrita ampla após avaliação da administração.");
 
-  const ownerId = await githubUserId(githubOwner);
+  const ownerId = branchOnly.length ? await githubUserId(githubOwner) : null;
   const actorIds = {};
-  for (const profile of profiles) actorIds[String(profile.githubUsername).toLowerCase()] = await githubUserId(profile.githubUsername);
+  const actorsToResolve = branchOnly.length ? [...branchOnly, ...repositoryWriters] : [];
+  for (const profile of actorsToResolve) {
+    const username = String(profile.githubUsername).toLowerCase();
+    if (!actorIds[username]) actorIds[username] = await githubUserId(profile.githubUsername);
+  }
   const desired = buildDeveloperRulesets(profiles, ownerId, actorIds);
   const listResponse = await githubRulesetRequest("/repos/" + githubRepository + "/rulesets?per_page=100");
   const current = Array.isArray(listResponse.data) ? listResponse.data : [];
