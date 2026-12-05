@@ -1,30 +1,36 @@
 # Integração GitHub dos desenvolvedores Órbita
 
+## Política de acesso
+
+A função `developerContributions` usa o token administrativo do GitHub para criar a branch pessoal e aplicar rulesets antes de enviar convite de colaborador.
+
+- **Somente branch pessoal**: o desenvolvedor recebe permissão de escrita, mas rulesets bloqueiam a criação, alteração e exclusão de outras branches. A branch pessoal `dev-orbita-{usuario_github}` fica liberada somente para aquele desenvolvedor e para a administração do repositório.
+- **Escrita em todo o repositório**: libera gravação nas branches gerais, preservando as branches pessoais exclusivas. A `main` continua exigindo pull request, aprovação de code owner e aprovação após o último push.
+- O arquivo `CODEOWNERS` define `@lincomdistribuidora` como responsável por revisão de todos os arquivos.
+- Repositórios privados precisam de GitHub Pro, Team ou Enterprise para usar rulesets. O PAT precisa estar limitado a `lincomdistribuidora/comercio-cloud` e ter **Administration: write**, **Contents: write** e **Pull requests: read/write**.
+- Cada branch-only ativo consome um ruleset próprio; a implementação respeita o limite de 75 rulesets por repositório e recusa ativar mais perfis do que o limite permite.
+
+A aprovação e a sincronização falham sem enviar convite se o GitHub não aceitar a configuração das regras. Corrija o plano, escopo ou permissões indicados pela mensagem e sincronize o perfil novamente.
+
 ## Emulador local
 
-Sem credencial, a aprovação é simulada: não cria branch nem convite e não libera o repositório. O perfil mostra explicitamente esse estado.
+Sem um token em `functions/.secret.local`, a aprovação é simulada e não altera o GitHub. Se colocar um token real nesse arquivo, as chamadas do emulador podem criar branches, alterar rulesets e enviar convites no repositório real. Não use o PAT de produção para testes locais que não devam alterar o GitHub.
 
-Para testar um convite real, configure um token fine-grained do GitHub limitado ao repositório `lincomdistribuidora/comercio-cloud`, com permissão de repositório **Administration: read/write** e **Contents: read/write**. Não cole o token no chat nem no código.
+Para executar os testes unitários das regras:
 
-No Firebase Emulator, crie `functions/.secret.local` com uma linha:
-
-```env
-GITHUB_DEVELOPER_ADMIN_TOKEN=seu_token
+```powershell
+cd functions
+npm test
+npm run check
 ```
-
-Reinicie os emuladores. Ao sincronizar um desenvolvedor, selecione **Escrita em todo o repositório** e confirme a ação: isso cria a branch pessoal a partir de `main` (se ainda não existir) e envia convite de colaborador com permissão Write. O convidado precisa aceitar o convite do GitHub. Essa opção permite leitura do repositório privado inteiro.
-
-Sem o token, deixe `functions/.secret.local` ausente e use o emulador normalmente; o estado ficará como simulado.
 
 ## Produção
 
-Cadastre o segredo pelo Firebase CLI e associe a secret à função, conforme já feito no código:
+Depois de validar o commit na `dev`, cadastre ou atualize o segredo e publique somente a função:
 
-```bash
-firebase functions:secrets:set GITHUB_DEVELOPER_ADMIN_TOKEN --project SEU_PROJETO
-firebase deploy --only functions:orbita:developerContributions --project SEU_PROJETO
+```powershell
+firebase functions:secrets:set GITHUB_DEVELOPER_ADMIN_TOKEN --project comercio-cloud
+firebase deploy --only functions:orbita:developerContributions --project comercio-cloud
 ```
 
-## Escopo por branch
-
-A opção **Somente branch pessoal** ainda não é aplicada nem validada automaticamente pelo Órbita. O fluxo falha em modo real em vez de enviar convite amplo sob uma permissão enganosa. Em repositórios privados, regras de branch dependem do plano do GitHub; sem proteção de main, escrita ampla pode permitir push direto para main.
+Ao atualizar o segredo, se o Firebase perguntar se deve reimplantar automaticamente, responda **N** e execute o deploy específico acima. Não é necessário build do frontend para alterações somente na função.
