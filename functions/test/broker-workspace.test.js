@@ -39,12 +39,29 @@ test("corretor recebe somente clientes e imóveis atribuídos ao próprio usuár
   });
 
   const meter = { firestoreReads: 0 };
-  const snapshot = await workspaceSnapshot(
+  const customerSnapshot = await workspaceSnapshot(
     db,
-    { auth: { uid: "broker-a" }, data: { tenantId: "tenant-a" } },
+    {
+      auth: { uid: "broker-a" },
+      data: { tenantId: "tenant-a", page: "customers" },
+    },
+    meter,
+  );
+  const propertySnapshot = await workspaceSnapshot(
+    db,
+    {
+      auth: { uid: "broker-a" },
+      data: { tenantId: "tenant-a", page: "properties" },
+    },
     meter,
   );
 
-  assert.deepEqual(snapshot.customers.map((item) => item.id), ["customer-own"]);
-  assert.deepEqual(snapshot.properties.map((item) => item.id), ["property-own"]);
+  assert.deepEqual(
+    customerSnapshot.customers.map((item) => item.id),
+    ["customer-own"],
+  );
+  assert.deepEqual(
+    propertySnapshot.properties.map((item) => item.id),
+    ["property-own"],
+  );
 });
