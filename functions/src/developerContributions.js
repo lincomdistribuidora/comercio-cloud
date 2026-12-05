@@ -2,12 +2,15 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { isPlatformOperator } from "./domain/platformOperator.js";
+import { buildDeveloperRulesets } from "./githubBranchRules.js";
 
 const db = () => getFirestore();
 const contributors = () => db().collection("developerContributors");
 const githubLoginPattern = /^[a-zA-Z0-9-]{1,39}$/;
 const githubAdminToken = defineSecret("GITHUB_DEVELOPER_ADMIN_TOKEN");
 const githubRepository = "lincomdistribuidora/comercio-cloud";
+const githubOwner = "lincomdistribuidora";
+const branchRulesetPrefix = "orbita-dev-";
 const githubApiBase = "https://api.github.com";
 
 function accessSettingsFrom(value = {}) {
@@ -34,20 +37,87 @@ async function githubFetch(path, options = {}) {
 
 async function githubRequest(path, options = {}) {
   const response = await githubFetch(path, options);
-  if (response.status < 200 || response.status >= 300) { const reason = String(response.data?.message || "erro sem detalhes").slice(0, 220); throw new HttpsError("failed-precondition", "GitHub recusou a operação (HTTP " + response.status + "): " + reason + ". Confira as permissões Administration e Contents do token."); }
+  if (response.status < 200 || response.status >= 300) {
+    const reason = String(response.data?.message || "erro sem detalhes").slice(0, 220);
+    const planHint = response.status === 404 ? " Em repositório privado, rulesets exigem GitHub Pro, Team ou Enterprise; confirme também o acesso do token ao repositório." : "";
+    throw new HttpsError("failed-precondition", "GitHub recusou a operação (HTTP " + response.status + "): " + reason + ". Confira as permissões Administration: write e Contents: write do token." + planHint);
+  }
   return response;
 }
 
-async function provisionGithubAccess(username, branchName, settings) {
+async function githubRulesetRequest(path, options = {}) {
+  try { return await githubRequest(path, options); }
+  catch (error) {
+    const message = String(error?.message || "");
+    if (/HTTP 403/.test(message)) {
+      throw new HttpsError("failed-precondition", "O GitHub negou a configuração das regras. Confirme Administration: write no PAT, o escopo do token para comercio-cloud e o plano GitHub Pro (ou superior) para repositório privado. " + message);
+    }
+    if (/HTTP 404/.test(message)) {
+      throw new HttpsError("failed-precondition", "O GitHub não disponibilizou a API de rulesets. Rulesets em repositório privado exigem GitHub Pro, Team ou Enterprise. " + message);
+    }
+    throw error;
+  }
+}
+
+async function githubUserId(username) {
+  const response = await githubRequest("/users/" + encodeURIComponent(username));
+  const id = Number(response.data?.id);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new HttpsError("failed-precondition", "O GitHub não retornou um identificador válido para @" + username + ".");
+  return id;
+}
+
+async function syncGithubRules(activeOverrides = []) {
+  const snapshot = await contributors().where("status", "==", "active").limit(200).get();
+  const profilesByUid = new Map(snapshot.docs.map(doc => [doc.id, { uid: doc.id, ...doc.data() }]));
+  for (const profile of activeOverrides) {
+    if (profile?.uid && profile.status === "active") profilesByUid.set(profile.uid, profile);
+  }
+  const profiles = [...profilesByUid.values()].filter(profile => profile.status === "active" && githubLoginPattern.test(String(profile.githubUsername || "")));
+  const branchOnly = profiles.filter(profile => profile.accessSettings?.branchOnly !== false);
+  if (branchOnly.length > 73) throw new HttpsError("resource-exhausted", "O limite de rulesets do GitHub foi atingido para branches pessoais. Remova perfis DEV inativos ou use escrita ampla após avaliação da administração.");
+
+  const ownerId = await githubUserId(githubOwner);
+  const actorIds = {};
+  for (const profile of profiles) actorIds[String(profile.githubUsername).toLowerCase()] = await githubUserId(profile.githubUsername);
+  const desired = buildDeveloperRulesets(profiles, ownerId, actorIds);
+  const listResponse = await githubRulesetRequest("/repos/" + githubRepository + "/rulesets?per_page=100");
+  const current = Array.isArray(listResponse.data) ? listResponse.data : [];
+  const desiredNames = new Set(desired.map(item => item.name));
+
+  for (const ruleset of desired) {
+    const existing = current.find(item => item.name === ruleset.name && item.source_type === "Repository");
+    if (existing) {
+      await githubRulesetRequest("/repos/" + githubRepository + "/rulesets/" + existing.id, { method: "PUT", body: ruleset });
+    } else {
+      await githubRulesetRequest("/repos/" + githubRepository + "/rulesets", { method: "POST", body: ruleset });
+    }
+  }
+
+  for (const ruleset of current) {
+    if (ruleset.source_type === "Repository" && String(ruleset.name || "").startsWith(branchRulesetPrefix) && !desiredNames.has(ruleset.name)) {
+      await githubRulesetRequest("/repos/" + githubRepository + "/rulesets/" + ruleset.id, { method: "DELETE" });
+    }
+  }
+  return { mainPullRequestProtection: true, branchIsolationEnforced: branchOnly.length > 0 };
+}
+
+async function provisionGithubAccess(username, branchName, settings, profileOverride) {
   if (process.env.FUNCTIONS_EMULATOR === "true" && !getGithubToken()) return { status: "simulated", invitationUrl: "", invitationId: null };
-  if (settings.branchOnly) throw new HttpsError("failed-precondition", "O Órbita ainda não aplica nem verifica restrições por branch. Para não conceder escrita mais ampla do que a solicitada, selecione escrita em todo o repositório ou aguarde a integração de rulesets.");
+  if (!githubLoginPattern.test(String(username || ""))) throw new HttpsError("invalid-argument", "Informe um usuário GitHub válido.");
   await githubRequest("/users/" + encodeURIComponent(username));
   const branchPath = "/repos/" + githubRepository + "/git/ref/heads/" + encodeURIComponent(branchName);
   const existingBranch = await githubFetch(branchPath);
-  if (existingBranch.status === 404) { const mainRef = await githubRequest("/repos/" + githubRepository + "/git/ref/heads/main"); await githubRequest("/repos/" + githubRepository + "/git/refs", { method: "POST", body: { ref: "refs/heads/" + branchName, sha: mainRef.data.object.sha } }); }
-  else if (existingBranch.status < 200 || existingBranch.status >= 300) throw new HttpsError("failed-precondition", "Não foi possível verificar a branch " + branchName + " no GitHub (HTTP " + existingBranch.status + ").");
+  if (existingBranch.status === 404) {
+    const mainRef = await githubRequest("/repos/" + githubRepository + "/git/ref/heads/main");
+    await githubRequest("/repos/" + githubRepository + "/git/refs", { method: "POST", body: { ref: "refs/heads/" + branchName, sha: mainRef.data.object.sha } });
+  } else if (existingBranch.status < 200 || existingBranch.status >= 300) {
+    throw new HttpsError("failed-precondition", "Não foi possível verificar a branch " + branchName + " no GitHub (HTTP " + existingBranch.status + ").");
+  }
+
+  const profile = { ...profileOverride, status: "active", githubUsername: username, branchName, accessSettings: settings };
+  await syncGithubRules([profile]);
   const invite = await githubRequest("/repos/" + githubRepository + "/collaborators/" + encodeURIComponent(username), { method: "PUT", body: { permission: "push" } });
-  return { status: invite.status === 201 ? "invited" : "granted", invitationUrl: invite.data?.html_url || (invite.status === 201 ? "https://github.com/" + githubRepository + "/invitations" : ""), invitationId: invite.data?.id || null };
+  return { status: invite.status === 201 ? "invited" : "granted", invitationUrl: invite.data?.html_url || (invite.status === 201 ? "https://github.com/" + githubRepository + "/invitations" : ""), invitationId: invite.data?.id || null, branchRulesEnforced: settings.branchOnly };
 }
 
 async function revokeGithubAccess(profile) {
@@ -57,7 +127,6 @@ async function revokeGithubAccess(profile) {
   const removed = await githubFetch("/repos/" + githubRepository + "/collaborators/" + encodeURIComponent(username), { method: "DELETE" });
   if (removed.status < 200 || removed.status >= 300) throw new HttpsError("failed-precondition", "Não foi possível remover o acesso GitHub (HTTP " + removed.status + ").");
 }
-
 
 function requireUser(request) {
   if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Entre na sua conta.");
@@ -84,7 +153,7 @@ function publicProfile(id, data) {
 
 export const developerContributions = onCall({
   region: "southamerica-east1",
-  timeoutSeconds: 30,
+  timeoutSeconds: 120,
   secrets: [githubAdminToken],
 }, async request => {
   const action = request.data?.action;
@@ -195,6 +264,7 @@ export const developerContributions = onCall({
       deactivatedAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
+    if (snapshot.get("githubAccessStatus") !== "simulated") await syncGithubRules();
     return { status: "inactive" };
   }
 
@@ -234,7 +304,7 @@ export const developerContributions = onCall({
     if (!snapshot.exists || snapshot.get("status") !== "active") throw new HttpsError("failed-precondition", "O perfil DEV não está ativo.");
     const profile = snapshot.data(); const settings = accessSettingsFrom(request.data?.accessSettings || profile.accessSettings || {});
     const branchName = "dev-orbita-" + String(profile.githubUsername || "").toLowerCase();
-    const grant = await provisionGithubAccess(profile.githubUsername, branchName, settings);
+    const grant = await provisionGithubAccess(profile.githubUsername, branchName, settings, { uid: targetUid, ...profile });
     await target.set({ accessSettings: settings, branchName, githubAccessStatus: grant.status, githubInvitationUrl: grant.invitationUrl, githubInvitationId: grant.invitationId, githubAccessUpdatedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     return { status: "active", branchName, accessSettings: settings, ...grant };
   }
@@ -255,7 +325,7 @@ export const developerContributions = onCall({
       if (profile.status !== "pending") throw new HttpsError("failed-precondition", "A solicitação já foi processada.");
       const accessSettings = accessSettingsFrom(request.data?.accessSettings || {});
       const branchName = "dev-orbita-" + String(profile.githubUsername || "").toLowerCase();
-      const grant = await provisionGithubAccess(profile.githubUsername, branchName, accessSettings);
+      const grant = await provisionGithubAccess(profile.githubUsername, branchName, accessSettings, { uid: targetUid, ...profile });
       await target.set({
         status: "active",
         branchName,
@@ -277,6 +347,7 @@ export const developerContributions = onCall({
     if (profile.status !== "active") throw new HttpsError("failed-precondition", "O perfil não está ativo.");
     await revokeGithubAccess(profile);
     await target.set({ status: "inactive", githubAccessStatus: profile.githubAccessStatus === "simulated" ? "simulated" : "revoked", deactivatedAt: FieldValue.serverTimestamp(), deactivatedBy: uid, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    if (profile.githubAccessStatus !== "simulated") await syncGithubRules();
     return { status: "inactive" };
   }
 
