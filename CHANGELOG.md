@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.24.9] - 2026-12-05
+
+### Segurança
+- Atualiza `websocket-driver` de 0.8.2 para 0.8.3 nos lockfiles da aplicação e das Functions, corrigindo duas vulnerabilidades altas de negação de serviço.
+- Mantém as versões corrigidas centralizadas via overrides para impedir que dependências transitivas tragam novamente as versões vulneráveis.
+- Atualiza `minimatch` de 11.0.8 para 11.0.10 nas Functions, eliminando também um alerta de baixa severidade encontrado na auditoria do lockfile.
+- Atualiza o teste do catálogo: Barbearia permanece selecionável e Clínica continua bloqueada enquanto está em desenvolvimento.
+
+
+## [0.24.8] - 2026-12-05
+
+### Corrigido
+- Implementa acesso GitHub limitado à branch pessoal com rulesets que bloqueiam criação, edição e exclusão de outras branches.
+- Protege `main` com pull request, revisão do code owner e nova aprovação após o último push; gravação ampla não permite ignorar essa proteção.
+- Só envia convite após regras configuradas; informa incompatibilidade de plano e falta de permissão do token.
+- Adiciona testes de política e documenta os requisitos do GitHub Pro e os cuidados ao usar token real no emulador.
+
+
 ## [0.24.3] - 2026-12-04
 
 ### Ajustado
