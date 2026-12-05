@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.24.8] - 2026-12-05
+
+### Corrigido
+- Implementa acesso GitHub limitado à branch pessoal com rulesets que bloqueiam criação, edição e exclusão de outras branches.
+- Protege `main` com pull request, revisão do code owner e nova aprovação após o último push; gravação ampla não permite ignorar essa proteção.
+- Só envia convite após regras configuradas; informa incompatibilidade de plano e falta de permissão do token.
+- Adiciona testes de política e documenta os requisitos do GitHub Pro e os cuidados ao usar token real no emulador.
+
+
 ## [0.24.3] - 2026-12-04
 
 ### Ajustado
