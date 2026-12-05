@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.9] - 2026-12-05
+
+### Segurança
+- Atualiza `websocket-driver` de 0.8.2 para 0.8.3 nos lockfiles da aplicação e das Functions, corrigindo duas vulnerabilidades altas de negação de serviço.
+- Mantém as versões corrigidas centralizadas via overrides para impedir que dependências transitivas tragam novamente as versões vulneráveis.
+- Atualiza `minimatch` de 11.0.8 para 11.0.10 nas Functions, eliminando também um alerta de baixa severidade encontrado na auditoria do lockfile.
+
+
 ## [0.24.8] - 2026-12-05
 
 ### Corrigido
