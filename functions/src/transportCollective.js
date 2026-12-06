@@ -10,7 +10,7 @@ const PERMISSIONS = [
   "products.write", "sales.create", "sales.approve", "stock.adjust",
   "employees.manage", "finance.manage", "data.import", "reports.view",
   "website.manage", "properties.manage", "customers.manage", "tables.configure",
-  "transport.manage", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance",
+  "transport.manage", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate",
 ];
 const TYPES = new Set(["authority", "union", "operator"]);
 const COLLECTIONS = new Set(["lines", "lineVersions", "departments", "vehicleTypes", "vehicles", "dayTypes", "employees", "shifts", "operations", "attendance", "settings"]);
@@ -21,7 +21,7 @@ const FIELDS = {
   vehicleTypes: ["name", "category", "seats", "airConditioned", "accessible", "active"],
   vehicles: ["prefix", "vehicleTypeId", "plate", "status", "companyName", "maintenanceDue", "notes"],
   dayTypes: ["code", "name", "weekdays", "active"],
-  employees: ["name", "role", "phone", "email", "active", "employeeCode"],
+  employees: ["name", "role", "phone", "email", "active", "employeeCode", "departmentId"],
   shifts: ["serviceDate", "dayTypeId", "lineId", "vehicleTypeId", "vehicleId", "vehicleLabel", "employeeId", "employeeName", "role", "status", "departureTime", "terminal", "notes"],
   attendance: ["serviceDate", "time", "employeeId", "employeeName", "eventType", "location", "notes"],
   operations: ["serviceDate", "lineId", "vehicleLabel", "employeeName", "location", "eventType", "occurredAt", "notes", "status"],

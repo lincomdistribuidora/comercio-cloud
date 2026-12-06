@@ -6,6 +6,7 @@ export { updatesHistory } from "./updatesHistory.js";
 export { developerContributions } from "./developerContributions.js";
 export { githubDeveloperOAuthStart, githubDeveloperOAuthCallback } from "./developerGithubOAuth.js";
 export { transportEnrollment, transportManagement } from "./transportCollective.js";
+export { transportCommunications } from "./transportCommunications.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { findActiveSponsorPromotion } from "./domain/sponsorPromotion.js";
 import { subscriptionBillingStatus } from "./domain/subscriptionBillingStatus.js";
@@ -110,7 +111,7 @@ function selectedCatalogValues(value, allowed, fallback = []) {
 const PERMISSIONS = [
   "products.write", "sales.create", "sales.approve", "stock.adjust",
   "employees.manage", "finance.manage", "data.import", "reports.view",
-  "website.manage", "properties.manage", "customers.manage", "transport.manage", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance",
+  "website.manage", "properties.manage", "customers.manage", "transport.manage", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate",
 ];
 const MODULE_PERMISSIONS = {
   products: ["products.write"], sales: ["sales.create", "sales.approve"],
@@ -118,7 +119,7 @@ const MODULE_PERMISSIONS = {
   reports: ["reports.view"], website: ["website.manage"],
   property_management: ["properties.manage"],
   customers: ["customers.manage"],
-  transport: ["transport.manage", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance"],
+  transport: ["transport.manage", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate"],
   services: ["customers.manage"], appointments: ["customers.manage"], loyalty: ["customers.manage"],
 };
 function permissionsForSectors(sectors, selectedModules) {

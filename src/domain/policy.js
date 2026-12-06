@@ -19,6 +19,7 @@ export const PERMISSIONS = [
   "transport.shifts",
   "transport.operations",
   "transport.attendance",
+  "transport.communicate",
 ];
 /** Retorna um novo conjunto de permissões iniciais, editável por funcionário. */
 export function rolePermissions(role) {

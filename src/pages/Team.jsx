@@ -188,7 +188,7 @@ export function Team({ data: d, member, run, busy }) {
                     )
                   }
                 />
-                {({ "transport.manage": "Administração completa do transporte", "transport.plan": "Planejar linhas e tipos de dia", "transport.fleet": "Gerenciar frota e tipos de veículo", "transport.shifts": "Gerenciar escalas", "transport.operations": "Gerenciar operação e ocorrências", "transport.attendance": "Registrar e consultar ponto" })[p] || t("permissions." + p)}
+                {({ "transport.manage": "Administração completa do transporte", "transport.plan": "Planejar linhas e tipos de dia", "transport.fleet": "Gerenciar frota e tipos de veículo", "transport.shifts": "Gerenciar escalas", "transport.operations": "Gerenciar operação e ocorrências", "transport.attendance": "Registrar e consultar ponto", "transport.communicate": "Publicar comunicados de transporte" })[p] || t("permissions." + p)}
               </label>
             ))}
           </div>

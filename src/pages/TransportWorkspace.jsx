@@ -14,13 +14,15 @@ const empty = {
   vehicleTypes: { name: "", category: "convencional", seats: 0, airConditioned: false, accessible: false, active: true },
   vehicles: { prefix: "", vehicleTypeId: "", plate: "", status: "active", companyName: "", maintenanceDue: "", notes: "" },
   dayTypes: { code: "", name: "", weekdays: "", active: true },
-  employees: { name: "", role: "driver", phone: "", email: "", employeeCode: "", active: true },
+  employees: { name: "", role: "driver", phone: "", email: "", employeeCode: "", departmentId: "", active: true },
   shifts: { serviceDate: "", departureTime: "", terminal: "", dayTypeId: "", lineId: "", vehicleTypeId: "", vehicleLabel: "", employeeId: "", employeeName: "", role: "driver", status: "planned", notes: "" },
   operations: { serviceDate: new Date().toISOString().slice(0, 10), lineId: "", vehicleLabel: "", employeeName: "", location: "", eventType: "delay", occurredAt: "", notes: "", status: "open" },
   attendance: { serviceDate: new Date().toISOString().slice(0, 10), time: new Date().toTimeString().slice(0, 5), employeeId: "", employeeName: "", eventType: "entry", location: "", notes: "" },
   settings: { dispatcherReminderMinutes: 15, terminalReminderMinutes: 10, attendanceEnabled: true, driverPortalEnabled: true, whatsappMessage: "Olá, {nome}. Você está escalado para a linha {linha} às {hora}, em {local}. A equipe aguarda sua apresentação." },
 };
-const employeeRoles = [["driver","Motorista"],["collector","Cobrador"],["inspector","Fiscal de terminal"],["dispatcher","Soltador de veículos"],["maintenance","Manutenção"],["planner","Planejamento"],["manager","Administrador"]];
+const employeeRoles = [["driver","Motorista"],["collector","Cobrador"],["inspector","Fiscal de terminal"],["dispatcher","Soltador de veículos"],["maintenance","Manutenção"],["planner","Planejamento"],["manager","Administrador"],["seller","Colaborador"]];
+const roleLabels = Object.fromEntries(employeeRoles);
+const typeLabels = { authority: "Órgão gestor · CETURB", union: "Sindicato · GVBUS", operator: "Empresa de ônibus" };
 
 function Records({ rows, emptyText, onEdit, onDelete, onReuse, onWhatsApp, canWhatsApp, canEdit = true, canDelete = true }) {
   if (!rows.length) return <div className="rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-500 dark:border-slate-700">{emptyText}</div>;
@@ -43,6 +45,14 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     (!selfServiceRole || ["shifts", "attendance"].includes(kind))
   );
   const [sharedLines, setSharedLines] = useState([]);
+  const communicationsApi = httpsCallable(firebase.functions, "transportCommunications");
+  const [communications, setCommunications] = useState([]);
+  const [communicationDirectory, setCommunicationDirectory] = useState([]);
+  const [communicationError, setCommunicationError] = useState("");
+  const [communicationBusy, setCommunicationBusy] = useState(false);
+  const [communicationDraft, setCommunicationDraft] = useState({ channel: "internal", title: "", body: "", departmentIds: [], roles: [], targetTypes: [], targetTenantIds: [] });
+  const transportType = data?.settings?.transportProfile?.customerType || "operator";
+  const availableTargetTypes = transportType === "authority" ? ["union", "operator"] : transportType === "union" ? ["authority", "operator"] : ["authority", "union", "operator"];
   const [draft, setDraft] = useState(empty.lines);
   const [editingId, setEditingId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,9 +66,34 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     setRows(current => ({ ...current, ...(result.data?.records || {}) }));
     setSharedLines(result.data?.sharedLines || []);
   }
+  async function refreshCommunications() {
+    const result = await communicationsApi({ action: "list", tenantId });
+    setCommunications(result.data?.messages || []);
+    setCommunicationDirectory(result.data?.directory || []);
+  }
+  async function sendCommunication(event) {
+    event.preventDefault();
+    setCommunicationBusy(true); setCommunicationError("");
+    try {
+      await communicationsApi({ action: "send", tenantId, ...communicationDraft });
+      setCommunicationDraft({ channel: communicationDraft.channel, title: "", body: "", departmentIds: [], roles: [], targetTypes: [], targetTenantIds: [] });
+      await refreshCommunications();
+    } catch (cause) { setCommunicationError(cause.message || "Não foi possível publicar o comunicado."); }
+    finally { setCommunicationBusy(false); }
+  }
+  function toggleCommunicationValue(key, value, checked) {
+    setCommunicationDraft(current => {
+      const values = new Set(current[key] || []);
+      checked ? values.add(value) : values.delete(value);
+      return { ...current, [key]: [...values] };
+    });
+  }
+  useEffect(() => {
+    refreshCommunications().catch(cause => setCommunicationError(cause.message || "Não foi possível carregar os comunicados."));
+  }, [tenantId]);
   useEffect(() => { refresh().catch(cause => setError(cause.message || "Não foi possível carregar os dados de transporte.")); }, [tenantId]);
-  useEffect(() => { if (!visibleKinds.includes(section)) setSection(visibleKinds[0] || "lines"); }, [visibleKinds.join(",")]);
-  useEffect(() => { setDraft(empty[section]); setEditingId(""); setError(""); setMessage(""); }, [section]);
+  useEffect(() => { if (section !== "communications" && !visibleKinds.includes(section)) setSection(visibleKinds[0] || "lines"); }, [section, visibleKinds.join(",")]);
+  useEffect(() => { if (section === "communications") return; setDraft(empty[section]); setEditingId(""); setError(""); setMessage(""); }, [section]);
 
   async function save(event) {
     event.preventDefault();
@@ -124,17 +159,60 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     if (section === "vehicleTypes") return <>{field("name","Tipo de veículo")}{field("category","Categoria","select",[["convencional","Convencional"],["articulado","Articulado"],["micro","Micro-ônibus"],["van","Van"],["acessivel","Mão na roda/acessível"],["other","Outro"]])}{field("seats","Capacidade de passageiros","number")}{field("airConditioned","Com ar-condicionado","checkbox")}{field("accessible","Acessível","checkbox")}{field("active","Ativo","checkbox")}</>;
     if (section === "vehicles") return <>{field("prefix","Prefixo do ônibus")}{field("vehicleTypeId","Tipo de veículo","select",[["","Selecione"],...rows.vehicleTypes.map(row => [row.id,row.name])])}{field("plate","Placa")}{field("status","Situação","select",[["active","Ativo"],["reserve","Reserva"],["maintenance","Em manutenção"],["inactive","Inativo"]])}{field("companyName","Empresa/garagem")}{field("maintenanceDue","Próxima revisão","date")}{field("notes","Observações")}</>;
     if (section === "dayTypes") return <>{field("code","Sigla (ex.: DU, SAB, DOM, ATI, FRD)")}{field("name","Descrição")}{field("weekdays","Dias da semana separados por vírgula (SEG, TER...)")}{field("active","Ativo","checkbox")}</>;
-    if (section === "employees") return <>{field("name","Nome")}{field("role","Função","select",employeeRoles)}{field("employeeCode","Matrícula")}{field("phone","WhatsApp")}{field("email","E-mail","email")}{field("active","Ativo","checkbox")}</>;
+    if (section === "employees") return <>{field("name","Nome")}{field("role","Função","select",employeeRoles)}{field("departmentId","Diretoria/setor","select",[["","Sem diretoria/setor"],...rows.departments.map(row => [row.id,row.acronym ? row.acronym + " · " + row.name : row.name])])}{field("employeeCode","Matrícula")}{field("phone","WhatsApp")}{field("email","E-mail","email")}{field("active","Ativo","checkbox")}</>;
     if (section === "shifts") return <>{field("serviceDate","Data de operação","date")}{field("departureTime","Horário de saída","time")}{field("terminal","Garagem / terminal")}{field("dayTypeId","Tipo de dia","select",[["","Selecione"],...rows.dayTypes.map(row => [row.id,row.code + " · " + row.name])])}{field("lineId","Linha","select",[["","Selecione"],...rows.lines.map(row => [row.id,row.code + " · " + row.name])])}{field("vehicleTypeId","Tipo de veículo","select",[["","Selecione"],...rows.vehicleTypes.map(row => [row.id,row.name])])}{field("vehicleId","Ônibus da frota","select",[["","Sem veículo/reserva"],...rows.vehicles.filter(row => row.status === "active" || row.status === "reserve").map(row => [row.id,row.prefix])])}{field("vehicleLabel","Prefixo/veículo")}{field("employeeId","Funcionário","select",[["","Sem funcionário/reserva"],...rows.employees.map(row => [row.id,row.name])])}{field("employeeName","Nome do funcionário")}{field("role","Função","select",employeeRoles)}{field("status","Situação","select",[["planned","Programada"],["reserve","Reserva"],["open","Furada"],["active","Em operação"],["completed","Concluída"]])}{field("notes","Observações")}</>;
     if (section === "attendance") return <>{field("serviceDate","Data","date")}{field("time","Horário","time")}{field("employeeId","Funcionário","select",[["","Selecione"],...rows.employees.map(row => [row.id,row.name])])}{field("employeeName","Nome do funcionário")}{field("eventType","Marcação","select",[["entry","Entrada"],["exit","Saída"],["break_start","Início de intervalo"],["break_end","Fim de intervalo"]])}{field("location","Local")}{field("notes","Observações")}</>;
     if (section === "operations") return <>{field("serviceDate","Data","date")}{field("lineId","Linha","select",[["","Selecione"],...rows.lines.map(row => [row.id,row.code + " · " + row.name])])}{field("vehicleLabel","Prefixo/veículo")}{field("employeeName","Funcionário")}{field("location","Local / terminal / garagem")}{field("eventType","Ocorrência","select",[["delay","Atraso"],["employee_swap","Troca de funcionário"],["vehicle_swap","Troca de veículo"],["maintenance","Manutenção/socorro"],["inspection","Vistoria"],["absence","Ausência"],["other","Outro"]])}{field("occurredAt","Horário","time")}{field("status","Situação","select",[["open","Aberta"],["resolved","Resolvida"]])}{field("notes","Relato")}</>;
     return <>{field("attendanceEnabled","Permitir registro de ponto","checkbox")}{field("driverPortalEnabled","Portal de motorista e cobrador","checkbox")}{field("dispatcherReminderMinutes","Aviso na garagem (minutos)","number")}{field("terminalReminderMinutes","Aviso no terminal (minutos)","number")}<Field label="Mensagem WhatsApp"><textarea rows="4" value={draft.whatsappMessage || ""} onChange={e => setDraft(current => ({...current,whatsappMessage:e.target.value}))}/><span className="mt-1 block text-xs text-slate-500">Variáveis: {"{nome}"}, {"{linha}"}, {"{local}"} e {"{hora}"}.</span></Field></>;
   }
+  function renderCommunications() {
+    const internalSelected = communicationDraft.departmentIds.length || communicationDraft.roles.length;
+    const directory = communicationDirectory.filter(item => availableTargetTypes.includes(item.customerType));
+    const mayPublish = can("transport.communicate") || can("transport.manage");
+    return <div className="space-y-5">
+      {communicationError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200">{communicationError}</p>}
+      {mayPublish && <Card title="Novo comunicado" description="Publique avisos internos por diretoria/função ou encaminhe notícias às organizações de transporte da região.">
+        <form onSubmit={sendCommunication} className="space-y-4">
+          <Field label="Canal"><select value={communicationDraft.channel} onChange={event => setCommunicationDraft(current => ({...current, channel:event.target.value, departmentIds:[], roles:[], targetTypes:[], targetTenantIds:[]}))}><option value="internal">Interno desta organização</option><option value="regional">Entre organizações do transporte</option></select></Field>
+          <Field label="Título"><input required minLength={3} maxLength={140} value={communicationDraft.title} onChange={event => setCommunicationDraft(current => ({...current,title:event.target.value}))}/></Field>
+          <Field label="Comunicado"><textarea required minLength={3} maxLength={6000} rows="5" value={communicationDraft.body} onChange={event => setCommunicationDraft(current => ({...current,body:event.target.value}))}/></Field>
+          {communicationDraft.channel === "internal" ? <div className="grid gap-4 md:grid-cols-2">
+            <fieldset className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><legend className="px-1 text-sm font-semibold">Diretorias/setores</legend>
+              {rows.departments.length ? rows.departments.map(item => <label key={item.id} className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" className="w-auto" checked={communicationDraft.departmentIds.includes(item.id)} onChange={event => toggleCommunicationValue("departmentIds",item.id,event.target.checked)}/>{item.acronym ? item.acronym+" · " : ""}{item.name}</label>) : <p className="text-xs text-slate-500">Cadastre diretorias na aba correspondente para filtrar por setor.</p>}
+            </fieldset>
+            <fieldset className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><legend className="px-1 text-sm font-semibold">Funções</legend>
+              {employeeRoles.map(([role,label]) => <label key={role} className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" className="w-auto" checked={communicationDraft.roles.includes(role)} onChange={event => toggleCommunicationValue("roles",role,event.target.checked)}/>{label}</label>)}
+            </fieldset>
+            <p className="text-xs text-slate-500 md:col-span-2">{internalSelected ? "O aviso será exibido a quem estiver em qualquer setor ou função marcada." : "Sem filtros, o comunicado será exibido para todos os funcionários da organização."}</p>
+          </div> : <div className="space-y-3">
+            <fieldset className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><legend className="px-1 text-sm font-semibold">Categorias destinatárias</legend>
+              {availableTargetTypes.map(type => <label key={type} className="mr-4 inline-flex items-center gap-2 py-1 text-sm"><input type="checkbox" className="w-auto" checked={communicationDraft.targetTypes.includes(type)} onChange={event => toggleCommunicationValue("targetTypes",type,event.target.checked)}/>{typeLabels[type]}</label>)}
+            </fieldset>
+            <fieldset className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><legend className="px-1 text-sm font-semibold">Organizações específicas da região</legend>
+              {directory.length ? <div className="grid gap-1 sm:grid-cols-2">{directory.map(item => <label key={item.id} className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" className="w-auto" checked={communicationDraft.targetTenantIds.includes(item.id)} onChange={event => toggleCommunicationValue("targetTenantIds",item.id,event.target.checked)}/>{item.name} <span className="text-xs text-slate-500">· {typeLabels[item.customerType]}</span></label>)}</div> : <p className="text-xs text-slate-500">Ainda não há outras organizações de transporte aprovadas nesta região.</p>}
+            </fieldset>
+            <p className="text-xs text-slate-500">Você pode selecionar uma categoria inteira, organizações específicas ou combinar as opções.</p>
+          </div>}
+          <Button disabled={communicationBusy}>{communicationBusy ? "Publicando…" : "Publicar comunicado"}</Button>
+        </form>
+      </Card>}
+      <Card title="Comunicados e notícias">
+        <p className="mb-4 text-sm text-slate-500 dark:text-slate-300">Os avisos internos são filtrados pelo setor/função do funcionário. As mensagens regionais são restritas às organizações selecionadas e à região.</p>
+        {communications.length ? <div className="space-y-3">{communications.map(item => <article key={item.channel+":"+item.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+          <div className="flex flex-wrap items-center justify-between gap-2"><strong>{item.title}</strong><span className="rounded-full bg-cyan-50 px-2 py-1 text-xs text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-200">{item.channel === "regional" ? "Entre organizações" : "Interno"}</span></div>
+          <p className="mt-1 text-xs text-slate-500">{item.senderOrganization || tenantName}{item.senderName ? " · "+item.senderName : ""}{item.channel === "regional" && item.targetTypes?.length ? " · Para: "+item.targetTypes.map(type=>typeLabels[type]||type).join(", ") : ""}{item.createdAt ? " · "+new Date(item.createdAt).toLocaleString("pt-BR") : ""}</p>
+          <p className="mt-3 whitespace-pre-wrap text-sm">{item.body}</p>
+        </article>)}</div> : <p className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">Nenhum comunicado disponível para seu perfil.</p>}
+      </Card>
+    </div>;
+  }
+
   return <main className="space-y-5">
     <header><p className="text-xs font-semibold uppercase tracking-wide text-brand">Transporte coletivo · {tenantName}</p><h1 className="text-3xl font-bold">Planejamento e operação</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-300">Organize linhas, vigências, tipos de dia, frota, escalas e ocorrências do Transcol. Os cadastros podem ser reaproveitados em novas programações.</p></header>
-    <nav className="flex flex-wrap gap-2">{visibleKinds.map(kind => <Button key={kind} secondary={section !== kind} onClick={() => setSection(kind)}>{LABELS[kind]}</Button>)}</nav>
+    <nav className="flex flex-wrap gap-2">{visibleKinds.map(kind => <Button key={kind} secondary={section !== kind} onClick={() => setSection(kind)}>{LABELS[kind]}</Button>)}<Button secondary={section !== "communications"} onClick={() => setSection("communications")}>Comunicação</Button></nav>
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
     {message && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">{message}</p>}
+    {section === "communications" ? renderCommunications() : <>
     {!(selfServiceRole && section === "shifts") && !(readOnlyShiftRole && section === "shifts") && <Card title={editingId ? "Editar " + LABELS[section].toLowerCase() : "Novo cadastro · " + LABELS[section].toLowerCase()}>
       <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
         {renderForm()}
@@ -148,5 +226,6 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     </Card>
     {section === "lines" && sharedLines.length > 0 && <Card title="Programações publicadas por órgãos gestores"><p className="mb-3 text-sm text-slate-500">Use uma programação regional como base e mantenha sua vigência e escala locais.</p><Records rows={sharedLines} emptyText="" onEdit={() => {}} onDelete={() => {}} onReuse={importShared} canEdit={false} canDelete={false} /></Card>}
     {section === "operations" && <p className="rounded-xl border border-amber-400/40 bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">Lembretes iniciais: {rows.settings[0]?.dispatcherReminderMinutes ?? 15} min para soltura na garagem e {rows.settings[0]?.terminalReminderMinutes ?? 10} min para fiscais no terminal. O WhatsApp abre preenchido e exige o envio pelo usuário.</p>}
+    </>}
   </main>;
 }

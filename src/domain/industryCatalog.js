@@ -77,7 +77,7 @@ const INDUSTRY_PERMISSIONS = Object.freeze({
   menus: ["tables.configure"],
   property_management: ["properties.manage"],
   customers: ["customers.manage"],
-  transport: ["transport.manage", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance"],
+  transport: ["transport.manage", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate"],
   services: ["customers.manage"],
   appointments: ["customers.manage"],
   loyalty: ["customers.manage"],
