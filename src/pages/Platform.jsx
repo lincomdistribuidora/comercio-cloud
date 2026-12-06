@@ -52,6 +52,10 @@ export function Platform({ user, run, busy, section = "overview" }) {
   const [developerError, setDeveloperError] = useState("");
   const [developerBusyUid, setDeveloperBusyUid] = useState("");
   const [developerAccessDrafts, setDeveloperAccessDrafts] = useState({});
+  const [transportApplications, setTransportApplications] = useState([]);
+  const [transportApplicationError, setTransportApplicationError] = useState("");
+  const [transportApplicationLoading, setTransportApplicationLoading] = useState(false);
+  const [transportApplicationBusyUid, setTransportApplicationBusyUid] = useState("");
 
   async function reload() {
     setLoading(true);
@@ -111,6 +115,23 @@ export function Platform({ user, run, busy, section = "overview" }) {
     if (user.platformAdmin) { reload(); reloadSuggestions(); }
   }, [user.uid]);
 
+  async function reloadTransportApplications() {
+    setTransportApplicationLoading(true); setTransportApplicationError("");
+    try {
+      const result = await httpsCallable(firebase.functions, "transportEnrollment")({ action: "list" });
+      setTransportApplications(result.data?.applications || []);
+    } catch (cause) { setTransportApplicationError(cause.message || "Não foi possível carregar as solicitações de transporte."); }
+    finally { setTransportApplicationLoading(false); }
+  }
+  async function decideTransportApplication(uid, decision) {
+    setTransportApplicationBusyUid(uid); setTransportApplicationError("");
+    try {
+      await httpsCallable(firebase.functions, "transportEnrollment")({ action: "decide", uid, decision });
+      await reloadTransportApplications();
+    } catch (cause) { setTransportApplicationError(cause.message || "Não foi possível atualizar a solicitação."); }
+    finally { setTransportApplicationBusyUid(""); }
+  }
+  useEffect(() => { if (section === "transport") reloadTransportApplications(); }, [section]);
   async function reloadDevelopers() {
     setDeveloperLoading(true); setDeveloperError("");
     try {
@@ -307,6 +328,18 @@ export function Platform({ user, run, busy, section = "overview" }) {
         </Card>
       </div>}
       {section === "notifications" && <NotificationAdministration />}
+      {section === "transport" && <Card title="Solicitações de transporte coletivo">
+        <div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-3xl text-sm text-slate-500 dark:text-slate-300">Aprove ou recuse novos órgãos gestores, sindicatos e empresas. A aprovação cria o espaço de trabalho e libera os módulos do segmento.</p><Button secondary disabled={transportApplicationLoading} onClick={reloadTransportApplications}>{transportApplicationLoading ? "Atualizando…" : "Atualizar lista"}</Button></div>
+        {transportApplicationError && <p role="alert" className="mt-4 text-sm text-red-600">{transportApplicationError}</p>}
+        {transportApplicationLoading && <p role="status" className="mt-4 text-sm text-slate-500">Carregando solicitações…</p>}
+        {!transportApplicationLoading && transportApplications.length === 0 && <p className="mt-4 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">Nenhuma solicitação pendente.</p>}
+        <div className="mt-4 space-y-3">{transportApplications.map(item => <article key={item.id} className="rounded-xl border border-cyan-800/30 p-4">
+          <h3 className="font-semibold">{item.name}</h3><p className="mt-1 text-sm">{item.email} · {item.profile?.customerType === "authority" ? "Órgão Gestor" : item.profile?.customerType === "union" ? "Sindicato" : "Empresa de ônibus"}</p>
+          <p className="mt-1 text-sm text-slate-500">{item.profile?.organizationName || item.name}{[item.profile?.city,item.profile?.state,item.profile?.country].filter(Boolean).length ? " · " + [item.profile?.city,item.profile?.state,item.profile?.country].filter(Boolean).join(", ") : ""}</p>
+          <div className="mt-3 flex gap-2"><Button disabled={transportApplicationBusyUid === item.id} onClick={() => decideTransportApplication(item.id,"approve")}>{transportApplicationBusyUid === item.id ? "Salvando…" : "Aprovar e liberar módulos"}</Button><Button secondary disabled={transportApplicationBusyUid === item.id} onClick={() => decideTransportApplication(item.id,"reject")}>Recusar</Button></div>
+        </article>)}</div>
+      </Card>}
+
     </div>
   );
 }

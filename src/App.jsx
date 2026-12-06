@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
 const Menus = lazy(() => import("./pages/Menus").then((m) => ({ default: m.Menus })));
+const TransportWorkspace = lazy(() => import("./pages/TransportWorkspace").then((m) => ({ default: m.TransportWorkspace })));
 const Storefront = lazy(() => import("./pages/Storefront").then((m) => ({ default: m.Storefront })));
 const WebsiteSettings = lazy(() => import("./pages/WebsiteSettings").then((m) => ({ default: m.WebsiteSettings })));
 import { storefrontRoute } from "./domain/storefront.js";
@@ -143,6 +144,14 @@ export default function App() {
     Boolean(w.user && w.tenant && !appData && w.pageLoading);
   useEffect(() => {
     let active = true;
+    if (!w.user?.uid || !isFirebase || w.tenant) { setTransportApplication(null); return () => { active = false; }; }
+    httpsCallable(firebase.functions, "transportEnrollment")({ action: "status" })
+      .then(({ data }) => { if (active && data?.status && data.status !== "none") setTransportApplication(data); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [w.user?.uid, w.tenantId, w.tenant]);
+  useEffect(() => {
+    let active = true;
     if (!w.user?.uid || !isFirebase) {
       setPartnerAccess({ status: "ready", enrolled: false });
       return () => { active = false; };
@@ -183,6 +192,9 @@ export default function App() {
   const [onboardModules, setOnboardModules] = useState([]);
   const [onboardStep, setOnboardStep] = useState(0);
   const [businessName, setBusinessName] = useState("");
+  const [transportProfile, setTransportProfile] = useState({ customerType: "", country: "Brasil", state: "Espírito Santo", city: "", organizationName: "" });
+  const [transportApplication, setTransportApplication] = useState(null);
+  const [transportApplicationBusy, setTransportApplicationBusy] = useState(false);
   const [showOrbitWelcome, setShowOrbitWelcome] = useState(false);
   useEffect(() => { if (!appData?.settings?.onboardingComplete || !w.tenantId || !w.user?.uid) { setShowOrbitWelcome(false); return; } const key = `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`; setShowOrbitWelcome(localStorage.getItem(key) !== "dismissed"); }, [appData?.settings?.onboardingComplete, w.tenantId, w.user?.uid]);
   function dismissOrbitWelcome() { localStorage.setItem(`orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`, "dismissed"); setShowOrbitWelcome(false); }
@@ -258,8 +270,28 @@ export default function App() {
   async function onboard(e) {
     e.preventDefault();
     if (!onboardIndustries.length) { w.setError("Selecione pelo menos um segmento disponível."); return; }
+    if (onboardIndustries.includes("public_transport")) {
+      setTransportApplicationBusy(true);
+      try {
+        const { data } = await httpsCallable(firebase.functions, "transportEnrollment")({ action: "submit", name: businessName, profile: transportProfile });
+        setTransportApplication(data || { status: "pending" });
+      } catch (cause) { w.setError(cause.message || "Não foi possível enviar a solicitação."); }
+      finally { setTransportApplicationBusy(false); }
+      return;
+    }
     await w.run("onboard", { name: businessName, sectors: onboardIndustries, modules: onboardModules, siteSuggestions: websiteSuggestions(businessName, onboardIndustries), referral: new URLSearchParams(window.location.search).get("indicacao") });
   }
+  if (!w.tenant && transportApplication?.status === "pending")
+    return <main className="mx-auto max-w-2xl space-y-5 p-8">
+      <h1 className="text-3xl font-bold">Solicitação em análise</h1>
+      <Card title="Acesso ao Transporte coletivo">
+        <p>Sua solicitação para <strong>{transportApplication.organizationName || businessName}</strong> foi enviada à administração da Órbita. O acesso aos módulos será liberado depois da aprovação.</p>
+        <p className="mt-2 text-sm text-slate-500">Após a aprovação, entre novamente ou atualize esta página para abrir o portal.</p>
+        <div className="mt-4 flex gap-2"><Button onClick={() => window.location.reload()}>Atualizar situação</Button><Button secondary onClick={() => repository.logout()}>{t("logout")}</Button></div>
+      </Card>
+    </main>;
+  if (!w.tenant && transportApplication?.status === "approved")
+    return <main className="mx-auto max-w-2xl space-y-5 p-8"><Card title="Acesso aprovado"><p>Seu acesso foi aprovado. Atualize a sessão para carregar o estabelecimento e os módulos.</p><Button className="mt-4" onClick={() => window.location.reload()}>Abrir portal</Button></Card></main>;
   if (!w.tenant)
     return (
       <main className="mx-auto max-w-xl p-10">
@@ -274,8 +306,8 @@ export default function App() {
           <form onSubmit={onboard} className="space-y-5">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">{["Sua empresa", "Segmentos e módulos", "Site e conexão"].map((label, index) => <div key={label} className={`flex-1 rounded-full px-2 py-2 text-center ${onboardStep === index ? "bg-cyan-700 text-white" : onboardStep > index ? "bg-cyan-100 text-cyan-900 dark:bg-cyan-900 dark:text-cyan-100" : "bg-slate-100 dark:bg-slate-800"}`}>{index + 1}. {label}</div>)}</div>
             {onboardStep === 0 && <><div className="rounded-2xl border border-cyan-800/30 bg-cyan-50 p-4 dark:bg-cyan-950/30"><p className="font-semibold text-cyan-950 dark:text-cyan-100">Olá! Eu sou o Orbit, seu guia na Órbita.</p><p className="mt-1 text-sm text-cyan-900/80 dark:text-cyan-100/80">Vamos configurar sua empresa juntos. Primeiro, confirme o nome do negócio.</p></div><p className="text-sm text-slate-500 dark:text-slate-300">{t("onboard.description")}</p><Field label={t("settings.name")} name="name" value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Digite o nome da sua Empresa" required minLength={2} maxLength={120}/><Button type="button" disabled={businessName.trim().length < 2} onClick={() => setOnboardStep(1)}>Continuar</Button></>}
-            {onboardStep === 1 && <><p className="text-sm text-slate-500 dark:text-slate-300">Selecione os segmentos da operação. O Orbit sugere módulos disponíveis; os recursos em desenvolvimento ficam bloqueados.</p><IndustrySetupFields industries={onboardIndustries} onIndustriesChange={setOnboardIndustries} modules={onboardModules} onModulesChange={setOnboardModules} businessName={businessName} showSitePreview={false} showInstagramGuidance={false}/><div className="flex gap-3"><Button type="button" secondary onClick={() => setOnboardStep(0)}>Voltar</Button><Button type="button" disabled={!onboardIndustries.length} onClick={() => setOnboardStep(2)}>Continuar</Button></div></>}
-            {onboardStep === 2 && <><div className="rounded-2xl border border-cyan-900/20 bg-cyan-50 p-4 dark:bg-cyan-950/30"><h3 className="font-semibold">Sugestões iniciais para o site</h3><p className="mt-1 text-sm">Os textos serão salvos como rascunho; você poderá editar antes de publicar.</p><div className="mt-3 space-y-3 text-sm"><div><b>Chamada principal</b><p>{websiteSuggestions(businessName, onboardIndustries).headline}</p></div><div><b>Sobre a loja</b><p>{websiteSuggestions(businessName, onboardIndustries).description}</p></div><div><b>Mensagem inicial do WhatsApp</b><p>{websiteSuggestions(businessName, onboardIndustries).message}</p></div></div></div><div className="rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700"><b>Instagram empresarial</b><p className="mt-1 text-slate-500 dark:text-slate-300">A conexão exige uma conta profissional Business ou Creator vinculada a uma Página do Facebook. Contas pessoais não são compatíveis. Você poderá conectar depois nas configurações do site.</p></div><div className="flex flex-wrap gap-3"><Button type="button" secondary onClick={() => setOnboardStep(1)}>Voltar</Button><Button disabled={w.busy || !onboardIndustries.length}>{w.busy ? "Preparando sua empresa..." : "Criar empresa"}</Button></div></>}
+            {onboardStep === 1 && <><p className="text-sm text-slate-500 dark:text-slate-300">Selecione os segmentos da operação. O Orbit sugere módulos disponíveis; os recursos em desenvolvimento ficam bloqueados.</p><IndustrySetupFields industries={onboardIndustries} onIndustriesChange={setOnboardIndustries} modules={onboardModules} onModulesChange={setOnboardModules} businessName={businessName} showSitePreview={false} showInstagramGuidance={false} transportProfile={transportProfile} onTransportProfileChange={setTransportProfile}/><div className="flex gap-3"><Button type="button" secondary onClick={() => setOnboardStep(0)}>Voltar</Button><Button type="button" disabled={!onboardIndustries.length} onClick={() => setOnboardStep(2)}>Continuar</Button></div></>}
+            {onboardStep === 2 && <><div className="rounded-2xl border border-cyan-900/20 bg-cyan-50 p-4 dark:bg-cyan-950/30"><h3 className="font-semibold">Sugestões iniciais para o site</h3><p className="mt-1 text-sm">Os textos serão salvos como rascunho; você poderá editar antes de publicar.</p><div className="mt-3 space-y-3 text-sm"><div><b>Chamada principal</b><p>{websiteSuggestions(businessName, onboardIndustries).headline}</p></div><div><b>Sobre a loja</b><p>{websiteSuggestions(businessName, onboardIndustries).description}</p></div><div><b>Mensagem inicial do WhatsApp</b><p>{websiteSuggestions(businessName, onboardIndustries).message}</p></div></div></div><div className="rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700"><b>Instagram empresarial</b><p className="mt-1 text-slate-500 dark:text-slate-300">A conexão exige uma conta profissional Business ou Creator vinculada a uma Página do Facebook. Contas pessoais não são compatíveis. Você poderá conectar depois nas configurações do site.</p></div><div className="flex flex-wrap gap-3"><Button type="button" secondary onClick={() => setOnboardStep(1)}>Voltar</Button><Button disabled={w.busy || !onboardIndustries.length}>{transportApplicationBusy || w.busy ? "Enviando solicitação..." : onboardIndustries.includes("public_transport") ? "Solicitar acesso" : "Criar empresa"}</Button></div></>}
           </form>
         </Card>
         <button
@@ -303,17 +335,20 @@ export default function App() {
   // Compatibilidade defensiva: módulos antigos/incompatíveis não aparecem nem em contas já criadas.
   const enabledModules = new Set(normalizeModulesForIndustries(appData?.settings?.enabledModules, sectors));
   const hasModule = (id) => enabledModules.has(id);
+  const canUseTransport = member.role === "owner" || ["transport.manage", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance"].some((permission) => can(member, permission));
   const isRealEstate = sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector));
   const pages = w.user.platformAdmin ? [
     ["businesses", Building2], ["platform", ShieldCheck],
     ["platformEstablishments", Building2], ["platformSuggestions", Activity],
     ["platformDevelopers", Users],
+    ["platformTransport", Truck],
     ["platformPlans", BookOpen], ["platformBilling", Wallet],
     ["platformUsage", Activity], ["platformPayments", Wallet],
     ["platformNotifications", ShieldCheck],
   ] : [
     ...(member.role === "owner" || w.user.platformAdmin ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
+    ...(hasModule("transport") && canUseTransport ? [["transport", Truck]] : []),
     ...(hasModule("quality") && member.role === "owner" ? [["quality", ShieldCheck]] : []),
     ...(hasModule("property_management") && isRealEstate && (member.role === "owner" || can(member, "properties.manage")) ? [["properties", Home]] : []),
     ...(hasModule("products") ? [["products", Package]] : []),
@@ -398,6 +433,8 @@ export default function App() {
     platformPayments: Platform,
     platformNotifications: Platform,
     platformDevelopers: Platform,
+    platformTransport: Platform,
+    transport: TransportWorkspace,
     quality: QualityManagement,
     services: BarbershopWorkspace,
     loyalty: BarbershopLoyalty,
@@ -481,7 +518,7 @@ export default function App() {
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
               >
                 <Icon size={18} />
-                {key === "platformDevelopers" ? "Desenvolvedores" : t("nav." + key)}
+                {key === "platformDevelopers" ? "Desenvolvedores" : key === "platformTransport" ? "Transporte coletivo" : t("nav." + key)}
               </button>
               </Fragment>
             ))}

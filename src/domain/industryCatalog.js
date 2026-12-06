@@ -11,6 +11,7 @@ export const INDUSTRIES = Object.freeze([
   { id: "bakery", label: "Padaria", active: false },
   { id: "butcher", label: "Açougue", active: false },
   { id: "barbershop", label: "Barbearia", active: true },
+  { id: "public_transport", label: "Transporte coletivo", active: true },
   { id: "beauty_salon", label: "Salão de beleza", active: false },
   { id: "law", label: "Advocacia", active: false },
   { id: "engineering", label: "Engenharia", active: false },
@@ -42,6 +43,7 @@ export const MODULES = Object.freeze([
   { id: "professional_cases", label: "Processos e projetos profissionais", active: false },
   { id: "health_records", label: "Prontuários e rotinas clínicas", active: false },
   { id: "pet_care", label: "Serviços e histórico pet", active: false },
+  { id: "transport", label: "Transporte coletivo · linhas, frota e operação", active: true },
 ]);
 
 const COMMERCE = ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website"];
@@ -55,6 +57,7 @@ const PRESETS = Object.freeze({
   real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
   construction_company: [...COMMERCE, "property_management"],
   barbershop: ["customers", "sales", "finance", "reports", "website"],
+  public_transport: ["products","sales","stock","customers","suppliers","team","finance","reports","website","menus","employee_vouchers","property_management","quality","appointments","services","loyalty","transport"],
 });
 
 // Corretoras podem ativar estoque manualmente, mas ele não é habilitado por padrão.
@@ -74,6 +77,7 @@ const INDUSTRY_PERMISSIONS = Object.freeze({
   menus: ["tables.configure"],
   property_management: ["properties.manage"],
   customers: ["customers.manage"],
+  transport: ["transport.manage", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance"],
   services: ["customers.manage"],
   appointments: ["customers.manage"],
   loyalty: ["customers.manage"],

@@ -76,7 +76,8 @@
     "properties": "Imóveis",
     "quality": "Qualidade e processos",
     "appearance": "Aparência e acessibilidade",
-    "loyalty": "Cartão de fidelidade"
+    "loyalty": "Cartão de fidelidade",
+    "platformTransport": "Transporte coletivo · solicitações"
   },
   "subtitle": {
     "overview": "Um olhar sobre a sua operação.",

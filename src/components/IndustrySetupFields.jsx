@@ -1,9 +1,11 @@
 import { INDUSTRIES, modulesAvailableForIndustries, modulesForIndustries, websiteSuggestions } from "../domain/industryCatalog";
 
 /** Seleção múltipla de segmentos e módulos; recursos futuros permanecem bloqueados. */
-export function IndustrySetupFields({ industries, onIndustriesChange, modules, onModulesChange, businessName = "", showSitePreview = true, showInstagramGuidance = true }) {
+export function IndustrySetupFields({ industries, onIndustriesChange, modules, onModulesChange, businessName = "", showSitePreview = true, showInstagramGuidance = true, transportProfile = {}, onTransportProfileChange = () => {} }) {
   function toggleIndustry(id, checked) {
-    const next = checked ? [...industries, id] : industries.filter((item) => item !== id);
+    const next = checked
+      ? id === "public_transport" ? [id] : [...industries.filter((item) => item !== "public_transport"), id]
+      : industries.filter((item) => item !== id);
     onIndustriesChange(next);
     onModulesChange(modulesForIndustries(next));
   }
@@ -13,6 +15,17 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
   const suggestions = websiteSuggestions(businessName, industries);
   const availableModules = modulesAvailableForIndustries(industries);
   const isBarbershop = industries.includes("barbershop");
+  const isPublicTransport = industries.includes("public_transport");
+  const updateTransportProfile = (patch) => {
+    const next = { country: "Brasil", state: "Espírito Santo", city: "", customerType: "", organizationName: "", ...transportProfile, ...patch };
+    const wasDefaultName = ["CETURB", "GVBUS"].includes(transportProfile.organizationName);
+    if (patch.country !== undefined && next.country !== "Brasil" && next.state === "Espírito Santo") next.state = "";
+    else if (patch.country !== undefined && next.country === "Brasil" && !next.state) next.state = "Espírito Santo";
+    if (next.country === "Brasil" && next.state === "Espírito Santo" && next.customerType === "authority" && (!next.organizationName || wasDefaultName)) next.organizationName = "CETURB";
+    else if (next.country === "Brasil" && next.state === "Espírito Santo" && next.customerType === "union" && (!next.organizationName || wasDefaultName)) next.organizationName = "GVBUS";
+    else if ((next.customerType === "operator" || next.country !== "Brasil" || next.state !== "Espírito Santo") && wasDefaultName) next.organizationName = "";
+    onTransportProfileChange(next);
+  };
   const barbershopModuleIds = new Set(["services", "loyalty"]);
   const barbershopModules = isBarbershop
     ? availableModules.filter((item) => barbershopModuleIds.has(item.id)).sort((a, b) => ["services", "loyalty"].indexOf(a.id) - ["services", "loyalty"].indexOf(b.id))
@@ -36,6 +49,24 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
           </label>)}
         </div>
       </section>
+      {isPublicTransport && <section className="rounded-2xl border border-cyan-800/40 bg-cyan-50 p-4 dark:bg-cyan-950/30">
+        <h3 className="font-semibold">Perfil do cliente de transporte coletivo</h3>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">O cadastro passa por aprovação da administração da Órbita antes de liberar os módulos. País, estado e cidade são opcionais; Brasil e Espírito Santo começam selecionados para facilitar o teste do Transcol.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm font-medium">Tipo de cliente
+            <select required value={transportProfile.customerType || ""} onChange={event => updateTransportProfile({ customerType: event.target.value })}>
+              <option value="">Selecione</option><option value="authority">Órgão Gestor (CETURB)</option><option value="union">Sindicato (GVBUS)</option><option value="operator">Empresa de ônibus</option>
+            </select>
+          </label>
+          <label className="block text-sm font-medium">País (opcional)<input value={transportProfile.country ?? "Brasil"} onChange={event => updateTransportProfile({ country: event.target.value })} placeholder="Brasil" maxLength={80}/></label>
+          <label className="block text-sm font-medium">Estado (opcional)<input value={transportProfile.state ?? "Espírito Santo"} onChange={event => updateTransportProfile({ state: event.target.value })} placeholder="Espírito Santo" maxLength={80}/></label>
+          <label className="block text-sm font-medium">Cidade (opcional)<input value={transportProfile.city || ""} onChange={event => updateTransportProfile({ city: event.target.value })} placeholder="Vitória" maxLength={100}/></label>
+          <label className="block text-sm font-medium sm:col-span-2">{transportProfile.customerType === "operator" ? "Nome da empresa de ônibus" : "Órgão ou sindicato"}
+            <input required={transportProfile.customerType !== "operator"} value={transportProfile.organizationName || (transportProfile.customerType === "operator" ? businessName : "")} onChange={event => updateTransportProfile({ organizationName: event.target.value })} placeholder={transportProfile.customerType === "authority" ? "CETURB" : transportProfile.customerType === "union" ? "GVBUS" : "Ex.: Santa Paula"} maxLength={120}/>
+          </label>
+        </div>
+        <p className="mt-3 text-xs text-slate-500">No Espírito Santo, o Órgão Gestor sugere CETURB e o Sindicato sugere GVBUS. Você pode editar o nome.</p>
+      </section>}
       <section className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
         <h3 className="font-semibold">Módulos sugeridos para começar</h3>
         <p className="mt-1 mb-3 text-sm text-slate-500 dark:text-slate-300">A seleção de segmentos recomenda módulos. Você pode ajustar os que já estão disponíveis.</p>

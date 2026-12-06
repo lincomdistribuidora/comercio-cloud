@@ -13,6 +13,12 @@ export const PERMISSIONS = [
   "website.manage",
   "properties.manage",
   "customers.manage",
+  "transport.manage",
+  "transport.plan",
+  "transport.fleet",
+  "transport.shifts",
+  "transport.operations",
+  "transport.attendance",
 ];
 /** Retorna um novo conjunto de permissões iniciais, editável por funcionário. */
 export function rolePermissions(role) {
@@ -20,6 +26,10 @@ export function rolePermissions(role) {
     ? [...PERMISSIONS]
      : role === "broker"
       ? ["sales.create", "properties.manage", "customers.manage"]
+      : role === "planner" ? ["transport.plan"]
+      : role === "dispatcher" || role === "inspector" ? ["transport.operations", "transport.shifts", "transport.attendance"]
+      : role === "maintenance" ? ["transport.fleet", "transport.operations"]
+      : role === "driver" || role === "collector" ? ["transport.shifts", "transport.attendance"]
       : role === "manager"
       ? [
           "products.write",

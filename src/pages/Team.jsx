@@ -18,6 +18,7 @@ export function Team({ data: d, member, run, busy }) {
   const { t } = useTranslation();
   const realEstateEnabled = (d.settings?.sectors || []).some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && (d.settings?.enabledModules || []).includes("property_management");
   const enabledModules = d.settings?.enabledModules || [];
+  const transportEnabled = (d.settings?.sectors || []).includes("public_transport") && enabledModules.includes("transport");
   const vouchersEnabled = enabledModules.includes("employee_vouchers");
   const availablePermissions = PERMISSIONS.filter(
     (permission) =>
@@ -147,7 +148,7 @@ export function Team({ data: d, member, run, busy }) {
               >
                 <option value="seller">{t("roles.seller")}</option>
                 <option value="manager">{t("roles.manager")}</option>
-                {realEstateEnabled && <option value="broker">{t("roles.broker")}</option>}
+                {realEstateEnabled && <option value="broker">{t("roles.broker")}</option>}{transportEnabled && <><option value="planner">Planejamento · GEPLA</option><option value="dispatcher">Operação · soltura</option><option value="inspector">Fiscal de terminal</option><option value="maintenance">Manutenção</option><option value="driver">Motorista</option><option value="collector">Cobrador</option></>}
               </select>
             </Field>
             <Field
@@ -187,7 +188,7 @@ export function Team({ data: d, member, run, busy }) {
                     )
                   }
                 />
-                {t("permissions." + p)}
+                {({ "transport.manage": "Administração completa do transporte", "transport.plan": "Planejar linhas e tipos de dia", "transport.fleet": "Gerenciar frota e tipos de veículo", "transport.shifts": "Gerenciar escalas", "transport.operations": "Gerenciar operação e ocorrências", "transport.attendance": "Registrar e consultar ponto" })[p] || t("permissions." + p)}
               </label>
             ))}
           </div>
