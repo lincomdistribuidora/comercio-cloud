@@ -2,16 +2,23 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 
-const MODULES = [
-  "products", "sales", "stock", "customers", "suppliers", "team",
-  "finance", "reports", "website", "menus", "employee_vouchers", "property_management", "quality", "appointments", "services", "loyalty", "transport",
-];
-const PERMISSIONS = [
-  "products.write", "sales.create", "sales.approve", "stock.adjust",
-  "employees.manage", "finance.manage", "data.import", "reports.view",
-  "website.manage", "properties.manage", "customers.manage", "tables.configure",
-  "transport.manage", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate",
-];
+const DEFAULT_MODULES = ["transport", "quality", "suppliers", "finance", "website", "team"];
+const OPERATOR_MODULES = [...DEFAULT_MODULES, "maintenance"];
+const MODULE_PERMISSIONS = {
+  transport: ["transport.manage", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate"],
+  maintenance: ["transport.fleet", "transport.operations"],
+  quality: [], suppliers: [], finance: ["finance.manage"], website: ["website.manage"], team: ["employees.manage"],
+};
+function selectedModules(value, customerType) {
+  const allowed = new Set(customerType === "operator" ? OPERATOR_MODULES : DEFAULT_MODULES);
+  const requested = Array.isArray(value) ? value.filter((module) => typeof module === "string" && allowed.has(module)) : [];
+  const selected = new Set(requested.length ? requested : (customerType === "operator" ? OPERATOR_MODULES : DEFAULT_MODULES));
+  selected.add("transport");
+  return [...selected];
+}
+function permissionsForModules(modules) {
+  return [...new Set(modules.flatMap((module) => MODULE_PERMISSIONS[module] || []))];
+}
 const TYPES = new Set(["authority", "union", "operator"]);
 const COLLECTIONS = new Set(["lines", "lineVersions", "departments", "vehicleTypes", "vehicles", "dayTypes", "employees", "shifts", "operations", "attendance", "settings"]);
 const FIELDS = {
@@ -45,8 +52,10 @@ function normalizeProfile(value = {}) {
   const state = typeof value.state === "string" ? safeText(value.state, 80) : (country === "Brasil" ? "Espírito Santo" : "");
   const city = safeText(value.city, 100);
   let organizationName = safeText(value.organizationName, 120);
-  if (state === "Espírito Santo" && customerType === "authority" && !organizationName) organizationName = "CETURB";
-  if (state === "Espírito Santo" && customerType === "union" && !organizationName) organizationName = "GVBUS";
+  const isEs = country.trim().toLocaleLowerCase("pt-BR") === "brasil"
+    && state.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLocaleLowerCase("pt-BR") === "espirito santo";
+  if (isEs && customerType === "authority" && !organizationName) organizationName = "CETURB";
+  if (isEs && customerType === "union" && !organizationName) organizationName = "GVBUS";
   return { customerType, country, state, city, organizationName };
 }
 
@@ -61,6 +70,7 @@ export const transportEnrollment = onCall(async (req) => {
   if (action === "submit") {
     const name = safeText(req.data?.name, 120);
     const profile = normalizeProfile(req.data?.profile);
+    const modules = selectedModules(req.data?.modules, profile.customerType);
     if (profile.customerType === "operator" && !profile.organizationName) profile.organizationName = name;
     if (name.length < 2) fail("Informe o nome da organização.");
     if (!profile.customerType) fail("Selecione se você representa um Órgão Gestor, Sindicato ou Empresa.");
@@ -74,6 +84,7 @@ export const transportEnrollment = onCall(async (req) => {
       name,
       email: safeText(req.auth.token.email, 200),
       profile,
+      modules,
       status: "pending",
       submittedAt: FieldValue.serverTimestamp(),
       reviewedAt: null,
@@ -113,13 +124,15 @@ export const transportEnrollment = onCall(async (req) => {
       const profileSnap = await tx.get(profileRef);
       const ownedCount = Number(profileSnap.get("ownedCount")) || 0;
       const sectors = ["public_transport"];
+      const enabledModules = selectedModules(app.modules, app.profile?.customerType);
+      const permissions = permissionsForModules(enabledModules);
       tx.create(tenantRef, {
         name: app.name,
         plan: "free",
         ownerUid: applicationUid,
         sector: "other",
         sectors,
-        enabledModules: MODULES,
+        enabledModules,
         transportProfile: app.profile,
         transportApproval: { status: "approved", approvedAt: FieldValue.serverTimestamp(), approvedBy: req.auth.uid },
         onboardingComplete: true,
@@ -134,7 +147,7 @@ export const transportEnrollment = onCall(async (req) => {
       });
       tx.set(profileRef, { ownedCount: ownedCount + 1, ownedRevision: FieldValue.increment(1) }, { merge: true });
       tx.create(tenantRef.collection("members").doc(applicationUid), {
-        uid: applicationUid, role: "owner", permissions: PERMISSIONS, active: true,
+        uid: applicationUid, role: "owner", permissions, active: true,
         name: safeText(app.name, 120),
       });
       tx.create(getFirestore().doc(`users/${applicationUid}/tenants/${tenantRef.id}`), { name: app.name });

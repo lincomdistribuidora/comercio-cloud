@@ -273,7 +273,7 @@ export default function App() {
     if (onboardIndustries.includes("public_transport")) {
       setTransportApplicationBusy(true);
       try {
-        const { data } = await httpsCallable(firebase.functions, "transportEnrollment")({ action: "submit", name: businessName, profile: transportProfile });
+        const { data } = await httpsCallable(firebase.functions, "transportEnrollment")({ action: "submit", name: businessName, profile: transportProfile, modules: onboardModules });
         setTransportApplication(data || { status: "pending" });
       } catch (cause) { w.setError(cause.message || "Não foi possível enviar a solicitação."); }
       finally { setTransportApplicationBusy(false); }

@@ -68,7 +68,7 @@ async function sponsorPromotionForUid(uid, verifiedEmail = "", now = Date.now())
 }
 const partnerDataEncryptionKey = defineSecret("PARTNER_DATA_ENCRYPTION_KEY");
 const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company", "barbershop", "public_transport"]);
-const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management", "quality", "appointments", "services", "loyalty", "transport"]);
+const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management", "quality", "appointments", "services", "loyalty", "transport", "maintenance"]);
 const INDUSTRY_MODULES = {
   distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
   restaurant: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
@@ -79,11 +79,12 @@ const INDUSTRY_MODULES = {
   real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
   construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
   barbershop: ["customers", "sales", "finance", "reports", "website"],
-  public_transport: ["products","sales","stock","customers","suppliers","team","finance","reports","website","menus","employee_vouchers","property_management","quality","appointments","services","loyalty","transport"],
+  public_transport: ["transport", "quality", "suppliers", "finance", "website", "team"],
 };
 const OPTIONAL_INDUSTRY_MODULES = {
   real_estate_agent: ["stock"],
   barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"],
+  public_transport: ["maintenance"],
 };
 function modulesForSectors(sectors) {
   return [...new Set(sectors.flatMap((sector) => INDUSTRY_MODULES[sector] || []))];
@@ -120,6 +121,7 @@ const MODULE_PERMISSIONS = {
   property_management: ["properties.manage"],
   customers: ["customers.manage"],
   transport: ["transport.manage", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate"],
+  maintenance: ["transport.fleet", "transport.operations"],
   services: ["customers.manage"], appointments: ["customers.manage"], loyalty: ["customers.manage"],
 };
 function permissionsForSectors(sectors, selectedModules) {
