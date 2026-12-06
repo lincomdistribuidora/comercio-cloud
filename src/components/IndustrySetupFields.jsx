@@ -1,4 +1,4 @@
-import { INDUSTRIES, modulesAvailableForIndustries, modulesForIndustries, websiteSuggestions } from "../domain/industryCatalog";
+import { INDUSTRIES, modulesAvailableForIndustries, modulesForIndustries, transportModulesForCustomerType, websiteSuggestions } from "../domain/industryCatalog";
 
 /** Seleção múltipla de segmentos e módulos; recursos futuros permanecem bloqueados. */
 export function IndustrySetupFields({ industries, onIndustriesChange, modules, onModulesChange, businessName = "", showSitePreview = true, showInstagramGuidance = true, transportProfile = {}, onTransportProfileChange = () => {} }) {
@@ -8,14 +8,14 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
       : industries.filter((item) => item !== id);
     onIndustriesChange(next);
     onModulesChange(next.includes("public_transport")
-      ? ["transport", "quality", "suppliers", "finance", "website", "team"]
+      ? ["quality", "suppliers", "finance", "website"]
       : modulesForIndustries(next));
   }
   function toggleModule(id, checked) {
     onModulesChange(checked ? [...modules, id] : modules.filter((item) => item !== id));
   }
   const suggestions = websiteSuggestions(businessName, industries);
-  const transportModuleIds = new Set(["transport", "quality", "suppliers", "finance", "website", "team", "maintenance"]);
+  const transportModuleIds = new Set(["quality", "suppliers", "finance", "website", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"]);
   const availableModules = modulesAvailableForIndustries(industries).filter((item) =>
     !industries.includes("public_transport") || transportModuleIds.has(item.id)
   );
@@ -33,11 +33,7 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
     else if (isEs(next) && next.customerType === "union" && (!next.organizationName || wasDefaultName)) next.organizationName = "GVBUS";
     else if ((!isEs(next) || next.customerType === "operator") && wasDefaultName) next.organizationName = "";
     if (patch.customerType && patch.customerType !== previousType) {
-      const selected = new Set(modules);
-      if (patch.customerType === "operator") selected.add("maintenance");
-      else selected.delete("maintenance");
-      selected.add("transport");
-      onModulesChange([...selected]);
+      onModulesChange(transportModulesForCustomerType(patch.customerType));
     }
     onTransportProfileChange(next);
   };
@@ -49,7 +45,7 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
   function renderModule(item) {
     return <label key={item.id} className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${item.active ? "border-slate-200 dark:border-slate-700" : "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-900/50"}`}>
       <input className="mt-0.5 w-auto" type="checkbox" checked={item.active && modules.includes(item.id)} disabled={!item.active} onChange={(e) => toggleModule(item.id, e.target.checked)} />
-      <span className="flex-1">{item.label}{item.id === "quality" && <span className="mt-1 block text-xs">Opcional · ative somente se sua empresa precisar</span>}{!item.active && <span className="mt-1 block text-xs">Em desenvolvimento — ainda não disponível</span>}</span>
+      <span className="flex-1">{item.label}{item.id === "quality" && <span className="mt-1 block text-xs">Opcional · ative somente se sua organização precisar</span>}{!item.active && <span className="mt-1 block text-xs">Em desenvolvimento — ainda não disponível</span>}</span>
     </label>;
   }
   return (
@@ -76,7 +72,7 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
           <label className="block text-sm font-medium">País (opcional)<input value={transportProfile.country ?? "Brasil"} onChange={event => updateTransportProfile({ country: event.target.value })} placeholder="Brasil" maxLength={80}/></label>
           <label className="block text-sm font-medium">Estado (opcional)<input value={transportProfile.state ?? "Espírito Santo"} onChange={event => updateTransportProfile({ state: event.target.value })} placeholder="Espírito Santo" maxLength={80}/></label>
           <label className="block text-sm font-medium">Cidade (opcional)<input value={transportProfile.city || ""} onChange={event => updateTransportProfile({ city: event.target.value })} placeholder="Vitória" maxLength={100}/></label>
-          <label className="block text-sm font-medium sm:col-span-2">{transportProfile.customerType === "operator" ? "Nome da empresa de ônibus" : "Órgão ou sindicato"}
+          <label className="block text-sm font-medium sm:col-span-2">{transportProfile.customerType === "operator" ? "Nome da empresa de ônibus" : transportProfile.customerType === "authority" ? "Órgão gestor" : "Sindicato"}
             <input required={transportProfile.customerType !== "operator"} value={transportProfile.organizationName || (transportProfile.customerType === "operator" ? businessName : "")} onChange={event => updateTransportProfile({ organizationName: event.target.value })} placeholder={transportProfile.customerType === "authority" && isEs(transportProfile) ? "CETURB" : transportProfile.customerType === "union" && isEs(transportProfile) ? "GVBUS" : transportProfile.customerType === "operator" ? "Ex.: Santa Paula" : transportProfile.customerType === "authority" ? "Nome do órgão gestor" : "Nome do sindicato"} maxLength={120}/>
           </label>
         </div>
@@ -84,7 +80,7 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
       </section>}
       <section className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
         <h3 className="font-semibold">Módulos sugeridos para começar</h3>
-        <p className="mt-1 mb-3 text-sm text-slate-500 dark:text-slate-300">{isPublicTransport ? "Módulos do transporte coletivo. Gestão de linhas e frota são disponibilizadas conforme o tipo de cliente aprovado." : "A seleção de segmentos recomenda módulos. Você pode ajustar os que já estão disponíveis."}</p>
+        <p className="mt-1 mb-3 text-sm text-slate-500 dark:text-slate-300">{isPublicTransport ? "Selecione separadamente os módulos do transporte que esta organização utilizará. Os portais de fiscal, motorista e cobrador podem ser liberados por perfil e atribuídos aos usuários depois. O acesso será liberado após a aprovação da Órbita." : "A seleção de segmentos recomenda módulos. Você pode ajustar os que já estão disponíveis."}</p>
         {isBarbershop && <div className="mb-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
           <p>Escolha os recursos da barbearia conforme sua forma de trabalhar. Serviços e Cartão de fidelidade são independentes: você pode ativar um, os dois ou nenhum.</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">{barbershopModules.map(renderModule)}</div>

@@ -14,6 +14,9 @@ export const PERMISSIONS = [
   "properties.manage",
   "customers.manage",
   "transport.manage",
+  "transport.admin",
+  "transport.staff",
+  "transport.maintenance",
   "transport.plan",
   "transport.fleet",
   "transport.shifts",
@@ -27,9 +30,10 @@ export function rolePermissions(role) {
     ? [...PERMISSIONS]
      : role === "broker"
       ? ["sales.create", "properties.manage", "customers.manage"]
-      : role === "planner" ? ["transport.plan"]
-      : role === "dispatcher" || role === "inspector" ? ["transport.operations", "transport.shifts", "transport.attendance"]
-      : role === "maintenance" ? ["transport.fleet", "transport.operations"]
+      : role === "planner" ? ["transport.plan", "transport.shifts"]
+      : role === "dispatcher" ? ["transport.operations", "transport.shifts", "transport.maintenance"]
+      : role === "inspector" ? ["transport.operations", "transport.attendance"]
+      : role === "maintenance" ? ["transport.maintenance"]
       : role === "driver" || role === "collector" ? ["transport.shifts", "transport.attendance"]
       : role === "manager"
       ? [
@@ -39,6 +43,15 @@ export function rolePermissions(role) {
           "stock.adjust",
           "tables.configure",
           "website.manage",
+          "transport.admin",
+          "transport.staff",
+          "transport.plan",
+          "transport.fleet",
+          "transport.shifts",
+          "transport.operations",
+          "transport.attendance",
+          "transport.maintenance",
+          "transport.communicate",
         ]
       : ["sales.create"];
 }

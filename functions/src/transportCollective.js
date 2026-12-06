@@ -2,19 +2,56 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 
-const DEFAULT_MODULES = ["transport", "quality", "suppliers", "finance", "website", "team"];
-const OPERATOR_MODULES = [...DEFAULT_MODULES, "maintenance"];
-const MODULE_PERMISSIONS = {
-  transport: ["transport.manage", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate"],
-  maintenance: ["transport.fleet", "transport.operations"],
-  quality: [], suppliers: [], finance: ["finance.manage"], website: ["website.manage"], team: ["employees.manage"],
+const BASE_MODULES = ["quality", "suppliers", "finance", "website"];
+const FEATURE_MODULES = [
+  "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops",
+  "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications",
+  "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal",
+];
+const DEFAULT_FEATURES = {
+  authority: ["transport_planning", "transport_scheduling", "transport_traffic_admin", "transport_staff", "transport_fleet", "transport_communications"],
+  union: ["transport_staff", "transport_communications"],
+  operator: [...FEATURE_MODULES],
 };
-function selectedModules(value, customerType) {
-  const allowed = new Set(customerType === "operator" ? OPERATOR_MODULES : DEFAULT_MODULES);
+const MODULE_PERMISSIONS = {
+  transport: [],
+  transport_planning: ["transport.plan"],
+  transport_scheduling: ["transport.shifts"],
+  transport_workpoints: ["transport.attendance"],
+  transport_traffic_ops: ["transport.operations"],
+  transport_traffic_admin: ["transport.admin"],
+  transport_staff: ["transport.staff", "employees.manage"],
+  transport_fleet: ["transport.fleet"],
+  maintenance: ["transport.maintenance"],
+  transport_communications: ["transport.communicate"],
+  transport_inspector_portal: ["transport.operations", "transport.attendance"],
+  transport_driver_portal: ["transport.shifts", "transport.attendance"],
+  transport_collector_portal: ["transport.shifts", "transport.attendance"],
+  quality: [], suppliers: [], finance: ["finance.manage"], website: ["website.manage"],
+};
+function selectedModules(value, customerType, allowLegacyFallback = false) {
+  const type = TYPES.has(customerType) ? customerType : "operator";
+  const allowed = new Set([...BASE_MODULES, ...FEATURE_MODULES, "transport"]);
   const requested = Array.isArray(value) ? value.filter((module) => typeof module === "string" && allowed.has(module)) : [];
-  const selected = new Set(requested.length ? requested : (customerType === "operator" ? OPERATOR_MODULES : DEFAULT_MODULES));
+  const selected = new Set(requested);
+  const hasFeature = FEATURE_MODULES.some((module) => selected.has(module));
+  if (!hasFeature) {
+    if (Array.isArray(value) && !allowLegacyFallback) fail("Selecione ao menos um módulo do transporte para solicitar acesso.");
+    BASE_MODULES.forEach((module) => selected.add(module));
+    (DEFAULT_FEATURES[type] || DEFAULT_FEATURES.operator).forEach((module) => selected.add(module));
+  }
+  if (type !== "operator") selected.delete("maintenance");
   selected.add("transport");
   return [...selected];
+}
+function effectiveTransportModules(tenant) {
+  const selected = new Set(Array.isArray(tenant.enabledModules) ? tenant.enabledModules : []);
+  const hasFeature = FEATURE_MODULES.some((module) => selected.has(module));
+  if (selected.has("transport") && !hasFeature) {
+    BASE_MODULES.forEach((module) => selected.add(module));
+    (DEFAULT_FEATURES[tenant.transportProfile?.customerType] || DEFAULT_FEATURES.operator).forEach((module) => selected.add(module));
+  }
+  return selected;
 }
 function permissionsForModules(modules) {
   return [...new Set(modules.flatMap((module) => MODULE_PERMISSIONS[module] || []))];
@@ -124,7 +161,7 @@ export const transportEnrollment = onCall(async (req) => {
       const profileSnap = await tx.get(profileRef);
       const ownedCount = Number(profileSnap.get("ownedCount")) || 0;
       const sectors = ["public_transport"];
-      const enabledModules = selectedModules(app.modules, app.profile?.customerType);
+      const enabledModules = selectedModules(app.modules, app.profile?.customerType, true);
       const permissions = permissionsForModules(enabledModules);
       tx.create(tenantRef, {
         name: app.name,
@@ -176,38 +213,52 @@ export const transportManagement = onCall(async (req) => {
       !Array.isArray(tenant.enabledModules) || !tenant.enabledModules.includes("transport"))
     fail("O módulo de transporte coletivo não está ativo.", "failed-precondition");
   const member = memberSnap.data();
-  const hasPermission = (permission) => member.role === "owner" || (Array.isArray(member.permissions) && (member.permissions.includes("transport.manage") || member.permissions.includes(permission)));
+  const legacyTransport = Array.isArray(tenant.enabledModules) && tenant.enabledModules.includes("transport")
+    && !FEATURE_MODULES.some((module) => tenant.enabledModules.includes(module));
+  const enabledModules = effectiveTransportModules(tenant);
+  const hasPermission = (permission) => member.role === "owner" ||
+    (Array.isArray(member.permissions) && (member.permissions.includes(permission) || (legacyTransport && member.permissions.includes("transport.manage"))));
+  const moduleForKind = (kind) => ({
+    lines: ["transport_planning"], lineVersions: ["transport_planning"], dayTypes: ["transport_planning"],
+    departments: ["transport_traffic_admin"], vehicleTypes: ["transport_fleet"],
+    vehicles: ["transport_fleet", "maintenance"], employees: ["transport_staff"],
+    shifts: ["transport_scheduling", "transport_driver_portal", "transport_collector_portal"], operations: ["transport_traffic_ops", "transport_inspector_portal"],
+    attendance: ["transport_workpoints", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"], settings: ["transport_traffic_admin"],
+  })[kind] || [];
   const permissionForKind = (kind) => ({
-    lines: "transport.plan", lineVersions: "transport.plan", dayTypes: "transport.plan", departments: "transport.manage",
-    vehicleTypes: "transport.fleet", vehicles: "transport.fleet",
-    employees: "employees.manage", shifts: "transport.shifts",
-    operations: "transport.operations", attendance: "transport.attendance", settings: "transport.manage",
+    lines: "transport.plan", lineVersions: "transport.plan", dayTypes: "transport.plan", departments: "transport.admin",
+    vehicleTypes: "transport.fleet", vehicles: "transport.fleet", employees: "transport.staff",
+    shifts: "transport.shifts", operations: "transport.operations", attendance: "transport.attendance", settings: "transport.admin",
   })[kind];
   if (["driver", "collector"].includes(member.role)) {
+    const profileModule = member.role === "driver" ? "transport_driver_portal" : "transport_collector_portal";
+    if (!legacyTransport && !enabledModules.has(profileModule)) fail("O portal deste perfil não foi habilitado pela organização.", "permission-denied");
     const config = await tenantRef.collection("transportData").doc("settings").collection("records").doc("config").get();
     if (config.exists && config.get("driverPortalEnabled") === false) fail("O portal de motorista e cobrador está desabilitado pela empresa.", "permission-denied");
   }
+  if (member.role === "inspector" && !legacyTransport && !enabledModules.has("transport_inspector_portal")) fail("O portal de fiscal não foi habilitado pela organização.", "permission-denied");
   if (action === "list") {
     const results = {};
+    const hasAnyModule = (...ids) => ids.some((id) => enabledModules.has(id));
     const readable = {
-      departments: hasPermission("transport.manage"),
-      lines: hasPermission("transport.plan") || hasPermission("transport.shifts"),
-      dayTypes: hasPermission("transport.plan") || hasPermission("transport.shifts"),
-      lineVersions: hasPermission("transport.plan"),
-      vehicleTypes: hasPermission("transport.fleet") || hasPermission("transport.shifts"),
-      vehicles: hasPermission("transport.fleet") || hasPermission("transport.shifts") || hasPermission("transport.operations"),
-      employees: hasPermission("employees.manage") || hasPermission("transport.shifts") || hasPermission("transport.operations") || hasPermission("transport.attendance"),
-      shifts: hasPermission("transport.shifts") || hasPermission("transport.operations"),
-      operations: hasPermission("transport.operations"),
-      attendance: hasPermission("transport.attendance"),
-      settings: hasPermission("transport.manage") || hasPermission("transport.operations"),
+      departments: enabledModules.has("transport_traffic_admin") && hasPermission("transport.admin"),
+      lines: hasAnyModule("transport_planning", "transport_scheduling", "transport_traffic_ops", "transport_driver_portal", "transport_collector_portal") && (hasPermission("transport.plan") || hasPermission("transport.shifts") || hasPermission("transport.operations")),
+      dayTypes: hasAnyModule("transport_planning", "transport_scheduling") && (hasPermission("transport.plan") || hasPermission("transport.shifts")),
+      lineVersions: enabledModules.has("transport_planning") && hasPermission("transport.plan"),
+      vehicleTypes: hasAnyModule("transport_fleet", "transport_scheduling", "transport_traffic_ops") && (hasPermission("transport.fleet") || hasPermission("transport.shifts") || hasPermission("transport.operations")),
+      vehicles: hasAnyModule("transport_fleet", "transport_scheduling", "transport_traffic_ops", "maintenance") && (hasPermission("transport.fleet") || hasPermission("transport.shifts") || hasPermission("transport.operations") || hasPermission("transport.maintenance")),
+      employees: hasAnyModule("transport_staff", "transport_scheduling", "transport_traffic_ops", "transport_workpoints") && (hasPermission("transport.staff") || hasPermission("employees.manage") || hasPermission("transport.shifts") || hasPermission("transport.operations") || hasPermission("transport.attendance")),
+      shifts: hasAnyModule("transport_scheduling", "transport_traffic_ops", "transport_workpoints", "transport_driver_portal", "transport_collector_portal") && (hasPermission("transport.shifts") || hasPermission("transport.operations") || hasPermission("transport.attendance")),
+      operations: hasAnyModule("transport_traffic_ops", "transport_inspector_portal") && hasPermission("transport.operations"),
+      attendance: hasAnyModule("transport_workpoints", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal") && hasPermission("transport.attendance"),
+      settings: hasAnyModule("transport_traffic_admin", "transport_traffic_ops") && (hasPermission("transport.admin") || hasPermission("transport.operations")),
     };
     await Promise.all([...COLLECTIONS].filter((kind) => readable[kind]).map(async (kind) => {
       const snap = await tenantRef.collection("transportData").doc(kind).collection("records").limit(500).get();
       results[kind] = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
     }));
     let sharedLines = [];
-    if ((hasPermission("transport.plan") || hasPermission("transport.shifts")) && (tenant.transportProfile?.country || tenant.transportProfile?.state)) {
+    if (((enabledModules.has("transport_planning") && hasPermission("transport.plan")) || (enabledModules.has("transport_scheduling") && hasPermission("transport.shifts"))) && (tenant.transportProfile?.country || tenant.transportProfile?.state)) {
       const snapshot = await getFirestore().collection("transportProgrammes").limit(500).get();
       sharedLines = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })).filter((line) => line.tenantId !== tenantId && (!tenant.transportProfile?.country || line.country === tenant.transportProfile.country) && (!tenant.transportProfile?.state || line.state === tenant.transportProfile.state));
     }
@@ -231,9 +282,12 @@ export const transportManagement = onCall(async (req) => {
   if (["dispatcher", "inspector"].includes(member.role) && kind === "shifts" && action !== "list") {
     fail("Este perfil pode consultar a escala, mas não alterá-la.", "permission-denied");
   }
-  if (!hasPermission(permissionForKind(kind))) fail("Seu perfil não tem permissão para este módulo.", "permission-denied");
+  const requiredModules = moduleForKind(kind);
+  if (!requiredModules.some((module) => enabledModules.has(module))) fail("Este módulo do transporte não está habilitado para a organização.", "permission-denied");
+  if (!hasPermission(permissionForKind(kind)) && !(kind === "vehicles" && hasPermission("transport.maintenance"))) fail("Seu perfil não tem permissão para este módulo.", "permission-denied");
   const records = tenantRef.collection("transportData").doc(kind).collection("records");
   if (action === "delete") {
+    if (kind === "vehicles" && !enabledModules.has("transport_fleet")) fail("O perfil de manutenção não pode excluir veículos.", "permission-denied");
     const id = safeText(req.data?.id, 128);
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) fail("Identificador inválido.");
     await records.doc(id).delete();
@@ -243,7 +297,8 @@ export const transportManagement = onCall(async (req) => {
   if (action !== "save") fail("Ação de transporte inválida.");
   const raw = req.data?.record;
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) fail("Registro inválido.");
-  const allowed = new Set(FIELDS[kind]);
+  const fleetEdit = kind === "vehicles" && enabledModules.has("transport_fleet") && hasPermission("transport.fleet");
+  const allowed = new Set(kind === "vehicles" && !fleetEdit ? ["status", "maintenanceDue", "notes"] : FIELDS[kind]);
   const record = {};
   for (const [key, value] of Object.entries(raw)) {
     if (!allowed.has(key)) continue;

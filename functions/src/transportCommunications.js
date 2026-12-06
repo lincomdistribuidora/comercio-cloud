@@ -21,8 +21,8 @@ function recipientTypesFor(senderType) {
   if (senderType === "operator") return new Set(["authority", "union", "operator"]);
   return new Set();
 }
-function canPublish(member) {
-  return member.role === "owner" || member.permissions?.includes("transport.manage") || member.permissions?.includes("transport.communicate");
+function canPublish(member, legacy = false) {
+  return member.role === "owner" || member.permissions?.includes("transport.communicate") || (legacy && member.permissions?.includes("transport.manage"));
 }
 function audienceMatches(message, uid, roles, departmentIds) {
   if (message.createdBy === uid || message.audienceMode === "all") return true;
@@ -48,6 +48,11 @@ export const transportCommunications = onCall(async (req) => {
       !Array.isArray(tenant.enabledModules) || !tenant.enabledModules.includes("transport"))
     fail("O módulo de transporte coletivo não está ativo.", "failed-precondition");
   const member = memberSnap.data();
+  const enabledModules = new Set(Array.isArray(tenant.enabledModules) ? tenant.enabledModules : []);
+  const transportFeatureModules = ["transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"];
+  const legacyTransport = enabledModules.has("transport") && !transportFeatureModules.some((module) => enabledModules.has(module));
+  if (!enabledModules.has("transport_communications") && !legacyTransport) fail("O portal de comunicação não está habilitado para esta organização.", "permission-denied");
+  const memberWithLegacy = { ...member, legacyTransport };
   const profile = tenant.transportProfile || {};
   const customerType = TYPES.has(profile.customerType) ? profile.customerType : "operator";
   const email = clean(req.auth.token.email, 254).toLowerCase();
@@ -97,7 +102,7 @@ export const transportCommunications = onCall(async (req) => {
   }
 
   if (action !== "send") fail("Ação de comunicação inválida.");
-  if (!canPublish(member)) fail("Seu perfil não tem permissão para publicar comunicados.", "permission-denied");
+  if (!canPublish(memberWithLegacy, legacyTransport)) fail("Seu perfil não tem permissão para publicar comunicados.", "permission-denied");
   const channel = req.data?.channel;
   const title = clean(req.data?.title, 140);
   const body = clean(req.data?.body, 6000);

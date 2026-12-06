@@ -62,9 +62,9 @@ export async function workspaceSnapshot(db, req, meter) {
     real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
     construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
     barbershop: ["customers", "sales", "finance", "reports", "website"],
-    public_transport: ["transport", "quality", "suppliers", "finance", "website", "team"],
+    public_transport: ["transport", "quality", "suppliers", "finance", "website", "team", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"],
   };
-  const optionalIndustryModules = { real_estate_agent: ["stock"], barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"], public_transport: ["maintenance"] };
+  const optionalIndustryModules = { real_estate_agent: ["stock"], barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"] };
   const sectors = Array.isArray(settings.sectors) && settings.sectors.length
     ? settings.sectors
     : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : settings.sector ? "independent_seller" : "distributor"];
@@ -72,6 +72,19 @@ export async function workspaceSnapshot(db, req, meter) {
   const compatible = new Set([...defaults, ...sectors.flatMap((sector) => optionalIndustryModules[sector] || []), "quality"]);
   const modules = [...new Set(Array.isArray(settings.enabledModules) ? settings.enabledModules : defaults)]
     .filter((module) => compatible.has(module));
+  const transportFeatureModules = ["transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"];
+  const hasGranularTransportModules = transportFeatureModules.some((module) => modules.includes(module));
+  if (sectors.includes("public_transport") && modules.includes("transport") && !hasGranularTransportModules) {
+    const legacyDefaults = {
+      authority: ["transport_planning", "transport_scheduling", "transport_traffic_admin", "transport_staff", "transport_fleet", "transport_communications"],
+      union: ["transport_staff", "transport_communications"],
+      operator: transportFeatureModules,
+    };
+    for (const module of legacyDefaults[settings.transportProfile?.customerType] || legacyDefaults.operator)
+      if (compatible.has(module) && !modules.includes(module)) modules.push(module);
+    for (const module of ["quality", "suppliers", "finance", "website"])
+      if (compatible.has(module) && !modules.includes(module)) modules.push(module);
+  }
   // Empresas comerciais antigas já possuíam vales vinculados à equipe.
   if (compatible.has("employee_vouchers") && modules.includes("team") && !modules.includes("employee_vouchers"))
     modules.push("employee_vouchers");

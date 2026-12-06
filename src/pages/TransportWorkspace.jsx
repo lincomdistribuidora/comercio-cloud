@@ -34,13 +34,29 @@ function Records({ rows, emptyText, onEdit, onDelete, onReuse, onWhatsApp, canWh
 
 export function TransportWorkspace({ tenantId, tenantName, data, member }) {
   const [section, setSection] = useState("lines");
-  const can = (permission) => member?.role === "owner" || member?.permissions?.includes("transport.manage") || member?.permissions?.includes(permission);
-  const requiredPermission = { departments: "transport.manage", lines: "transport.plan", vehicleTypes: "transport.fleet", vehicles: "transport.fleet", dayTypes: "transport.plan", employees: "employees.manage", shifts: "transport.shifts", operations: "transport.operations", attendance: "transport.attendance", settings: "transport.manage" };
+  const can = (permission) => member?.role === "owner" || member?.permissions?.includes(permission) || member?.permissions?.includes("transport.manage");
+  const enabledTransportModules = new Set(data?.settings?.enabledModules || []);
+  const modulesForKind = {
+    departments: ["transport_traffic_admin"], lines: ["transport_planning"], vehicleTypes: ["transport_fleet"],
+    vehicles: ["transport_fleet", "maintenance"], dayTypes: ["transport_planning"], employees: ["transport_staff"],
+    shifts: ["transport_scheduling", "transport_driver_portal", "transport_collector_portal"], operations: ["transport_traffic_ops", "transport_inspector_portal"], attendance: ["transport_workpoints", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"],
+    settings: ["transport_traffic_admin"],
+  };
+  const permissionsForKind = {
+    departments: ["transport.admin"], lines: ["transport.plan"], vehicleTypes: ["transport.fleet"],
+    vehicles: ["transport.fleet", "transport.maintenance"], dayTypes: ["transport.plan"], employees: ["transport.staff", "employees.manage"],
+    shifts: ["transport.shifts"], operations: ["transport.operations"], attendance: ["transport.attendance"],
+    settings: ["transport.admin"],
+  };
+  const hasFeature = (kind) => (modulesForKind[kind] || []).some((id) => enabledTransportModules.has(id));
+  const canUseKind = (kind) => hasFeature(kind) && (permissionsForKind[kind] || []).some(can);
+  const hasCommunicationModule = enabledTransportModules.has("transport_communications");
+  const canCommunicate = hasCommunicationModule && can("transport.communicate");
   const [rows, setRows] = useState(Object.fromEntries(KINDS.map(kind => [kind, []])));
   const selfServiceRole = ["driver", "collector"].includes(member?.role);
   const readOnlyShiftRole = ["dispatcher", "inspector"].includes(member?.role);
   const visibleKinds = KINDS.filter(kind =>
-    can(requiredPermission[kind]) &&
+    canUseKind(kind) &&
     (kind !== "attendance" || rows.settings[0]?.attendanceEnabled !== false) &&
     (!selfServiceRole || ["shifts", "attendance"].includes(kind))
   );
@@ -92,7 +108,7 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     refreshCommunications().catch(cause => setCommunicationError(cause.message || "Não foi possível carregar os comunicados."));
   }, [tenantId]);
   useEffect(() => { refresh().catch(cause => setError(cause.message || "Não foi possível carregar os dados de transporte.")); }, [tenantId]);
-  useEffect(() => { if (section !== "communications" && !visibleKinds.includes(section)) setSection(visibleKinds[0] || "lines"); }, [section, visibleKinds.join(",")]);
+  useEffect(() => { if (section !== "communications" && !visibleKinds.includes(section)) setSection(visibleKinds[0] || (hasCommunicationModule ? "communications" : "lines")); }, [section, visibleKinds.join(","), canCommunicate, hasCommunicationModule]);
   useEffect(() => { if (section === "communications") return; setDraft(empty[section]); setEditingId(""); setError(""); setMessage(""); }, [section]);
 
   async function save(event) {
@@ -168,7 +184,7 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
   function renderCommunications() {
     const internalSelected = communicationDraft.departmentIds.length || communicationDraft.roles.length;
     const directory = communicationDirectory.filter(item => availableTargetTypes.includes(item.customerType));
-    const mayPublish = can("transport.communicate") || can("transport.manage");
+    const mayPublish = canCommunicate;
     return <div className="space-y-5">
       {communicationError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200">{communicationError}</p>}
       {mayPublish && <Card title="Novo comunicado" description="Publique avisos internos por diretoria/função ou encaminhe notícias às organizações de transporte da região.">
@@ -207,9 +223,11 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     </div>;
   }
 
+  if (!visibleKinds.length && !hasCommunicationModule) return <main className="rounded-xl border border-slate-200 p-5 text-sm text-slate-500 dark:border-slate-700">Nenhum módulo operacional do transporte está habilitado para este perfil.</main>;
+
   return <main className="space-y-5">
     <header><p className="text-xs font-semibold uppercase tracking-wide text-brand">Transporte coletivo · {tenantName}</p><h1 className="text-3xl font-bold">Planejamento e operação</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-300">Organize linhas, vigências, tipos de dia, frota, escalas e ocorrências do Transcol. Os cadastros podem ser reaproveitados em novas programações.</p></header>
-    <nav className="flex flex-wrap gap-2">{visibleKinds.map(kind => <Button key={kind} secondary={section !== kind} onClick={() => setSection(kind)}>{LABELS[kind]}</Button>)}<Button secondary={section !== "communications"} onClick={() => setSection("communications")}>Comunicação</Button></nav>
+    <nav className="flex flex-wrap gap-2">{visibleKinds.map(kind => <Button key={kind} secondary={section !== kind} onClick={() => setSection(kind)}>{kind === "vehicles" && enabledTransportModules.has("maintenance") && !enabledTransportModules.has("transport_fleet") ? "Manutenção de frota" : LABELS[kind]}</Button>)}{hasCommunicationModule && <Button secondary={section !== "communications"} onClick={() => setSection("communications")}>Comunicação</Button>}</nav>
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
     {message && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">{message}</p>}
     {section === "communications" ? renderCommunications() : <>
