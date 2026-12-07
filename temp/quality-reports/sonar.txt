@@ -1,1 +1,0 @@
-Ignorado: SONAR_TOKEN não está definido. Configure o token apenas na sessão local e rode npm run quality:report novamente.

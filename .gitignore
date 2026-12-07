@@ -9,6 +9,7 @@ coverage/
 .env
 .env.*
 !.env.example
+!.env.*.example
 
 # Firebase local e logs
 .firebase/
@@ -36,10 +37,8 @@ exports/
 .secret.local
 
 # Também ignora links simbólicos usados no ambiente de desenvolvimento.
-functions/node_modules
+functions/node_modules/
 
-# Relatórios locais de qualidade podem ser revisados e commitados em temp/quality-reports/.
+# Relatórios locais de qualidade e análise estática (não versionar)
 .scannerwork/
-
-# Relatórios locais de qualidade são versionáveis em temp/quality-reports/.
-.scannerwork/
+temp/quality-reports/
