@@ -1,9 +1,9 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
-const Menus = lazy(() => import("./pages/Menus").then((m) => ({ default: m.Menus })));
-const TransportWorkspace = lazy(() => import("./pages/TransportWorkspace").then((m) => ({ default: m.TransportWorkspace })));
-const Storefront = lazy(() => import("./pages/Storefront").then((m) => ({ default: m.Storefront })));
-const WebsiteSettings = lazy(() => import("./pages/WebsiteSettings").then((m) => ({ default: m.WebsiteSettings })));
+const Menus = lazy(() => import("./pages/Menus.jsx").then((m) => ({ default: m.Menus })));
+const TransportWorkspace = lazy(() => import("./pages/TransportWorkspace.jsx").then((m) => ({ default: m.TransportWorkspace })));
+const Storefront = lazy(() => import("./pages/Storefront.jsx").then((m) => ({ default: m.Storefront })));
+const WebsiteSettings = lazy(() => import("./pages/WebsiteSettings.jsx").then((m) => ({ default: m.WebsiteSettings })));
 import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
 import { LoadingSplash } from "./components/LoadingSplash";
@@ -14,21 +14,21 @@ import { IndustrySetupFields } from "./components/IndustrySetupFields";
 import { OrbitWelcome } from "./components/OrbitWelcome";
 import { websiteSuggestions, normalizeModulesForIndustries, industryLabels } from "./domain/industryCatalog";
 import { companyAppearance } from "./domain/companyAppearance";
-const Procurement = lazy(() => import("./components/Procurement").then((m) => ({ default: m.Procurement })));
-const LegacyExport = lazy(() => import("./pages/LegacyExport").then((m) => ({ default: m.LegacyExport })));
+const Procurement = lazy(() => import("./components/Procurement.jsx").then((m) => ({ default: m.Procurement })));
+const LegacyExport = lazy(() => import("./pages/LegacyExport.jsx").then((m) => ({ default: m.LegacyExport })));
 import { legacyExportMenuVisible } from "./domain/legacyExport";
-const BackupRestore = lazy(() => import("./pages/BackupRestore").then((m) => ({ default: m.BackupRestore })));
-const Reports = lazy(() => import("./pages/Reports").then((m) => ({ default: m.Reports })));
+const BackupRestore = lazy(() => import("./pages/BackupRestore.jsx").then((m) => ({ default: m.BackupRestore })));
+const Reports = lazy(() => import("./pages/Reports.jsx").then((m) => ({ default: m.Reports })));
 import { PanelBackContext, useBackRegistry } from "./application/usePanelBack";
 import { SessionGreeting } from "./components/SessionGreeting";
 import { AppVersion } from "./components/AppVersion";
-const PublicSite = lazy(() => import("./pages/PublicSite").then((m) => ({ default: m.PublicSite })));
-const Businesses = lazy(() => import("./pages/Businesses").then((m) => ({ default: m.Businesses })));
-const AppearanceAccessibility = lazy(() => import("./pages/AppearanceAccessibility").then((m) => ({ default: m.AppearanceAccessibility })));
-const PropertyManagement = lazy(() => import("./pages/PropertyManagement").then((m) => ({ default: m.PropertyManagement })));
-const Platform = lazy(() => import("./pages/Platform").then((m) => ({ default: m.Platform })));
-const QualityManagement = lazy(() => import("./pages/QualityManagement").then((m) => ({ default: m.QualityManagement })));
-const Files = lazy(() => import("./pages/Files").then((m) => ({ default: m.Files })));
+const PublicSite = lazy(() => import("./pages/PublicSite.jsx").then((m) => ({ default: m.PublicSite })));
+const Businesses = lazy(() => import("./pages/Businesses.jsx").then((m) => ({ default: m.Businesses })));
+const AppearanceAccessibility = lazy(() => import("./pages/AppearanceAccessibility.jsx").then((m) => ({ default: m.AppearanceAccessibility })));
+const PropertyManagement = lazy(() => import("./pages/PropertyManagement.jsx").then((m) => ({ default: m.PropertyManagement })));
+const Platform = lazy(() => import("./pages/Platform.jsx").then((m) => ({ default: m.Platform })));
+const QualityManagement = lazy(() => import("./pages/QualityManagement.jsx").then((m) => ({ default: m.QualityManagement })));
+const Files = lazy(() => import("./pages/Files.jsx").then((m) => ({ default: m.Files })));
 
 import { useTheme } from "./application/useTheme";
 import { Preferences } from "./components/Preferences";
@@ -68,8 +68,8 @@ import { firebase, isFirebase } from "./infrastructure/firebase";
 import { httpsCallable } from "firebase/functions";
 import { can } from "./domain/policy";
 
-const EmployeeVouchers = lazy(() => import("./pages/EmployeeVouchers").then((m) => ({ default: m.EmployeeVouchers })));
-const workspacePage = (name) => lazy(() => import("./pages/WorkspacePages").then((module) => ({ default: module[name] })));
+const EmployeeVouchers = lazy(() => import("./pages/EmployeeVouchers.jsx").then((m) => ({ default: m.EmployeeVouchers })));
+const workspacePage = (name) => lazy(() => import("./pages/WorkspacePages.jsx").then((module) => ({ default: module[name] })));
 const Overview = workspacePage("Overview");
 const Products = workspacePage("Products");
 const Stock = workspacePage("Stock");
@@ -79,8 +79,8 @@ const Finance = workspacePage("Finance");
 const Settings = workspacePage("Settings");
 const Usage = workspacePage("Usage");
 const Contacts = workspacePage("Contacts");
-const BarbershopWorkspace = lazy(() => import("./pages/BarbershopWorkspace").then((m) => ({ default: m.BarbershopWorkspace })));
-const BarbershopLoyalty = lazy(() => import("./pages/BarbershopLoyalty").then((m) => ({ default: m.BarbershopLoyalty })));
+const BarbershopWorkspace = lazy(() => import("./pages/BarbershopWorkspace.jsx").then((m) => ({ default: m.BarbershopWorkspace })));
+const BarbershopLoyalty = lazy(() => import("./pages/BarbershopLoyalty.jsx").then((m) => ({ default: m.BarbershopLoyalty })));
 import { Button, Field, Card } from "./components/ui";
 import { PageLoadBoundary } from "./components/PageLoadBoundary";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
@@ -728,6 +728,7 @@ export default function App() {
                       style={{ display: isActive ? undefined : "none" }}
                     >
                       <PageLoadBoundary
+                        pageName={pageKey}
                         key={w.tenantId + ":" + pageKey}
                         onReturn={() => navigate(w.user.platformAdmin ? "platform" : "overview")}
                       >

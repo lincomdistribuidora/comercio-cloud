@@ -18,6 +18,7 @@ export function Team({ data: d, member, run, busy }) {
   const { t } = useTranslation();
   const realEstateEnabled = (d.settings?.sectors || []).some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && (d.settings?.enabledModules || []).includes("property_management");
   const enabledModules = d.settings?.enabledModules || [];
+  const employees = Array.isArray(d?.employees) ? d.employees : [];
   const transportEnabled = (d.settings?.sectors || []).includes("public_transport") && enabledModules.includes("transport");
   const vouchersEnabled = enabledModules.includes("employee_vouchers");
   const availablePermissions = PERMISSIONS.filter(
@@ -213,9 +214,9 @@ export function Team({ data: d, member, run, busy }) {
             t("statusLabel"),
             t("actions"),
           ]}
-          empty={!d.employees.length}
+          empty={!employees.length}
         >
-          {d.employees.map((e) => (
+          {employees.map((e) => (
             <tr key={e.id}>
               <Cell>
                 {e.name}

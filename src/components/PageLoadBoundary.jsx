@@ -7,6 +7,14 @@ export class PageLoadBoundary extends Component {
     return { failed: true };
   }
 
+  componentDidCatch(error, info) {
+    console.error("[Órbita] Falha ao renderizar página", {
+      page: this.props.pageName || "desconhecida",
+      message: error?.message || String(error),
+      componentStack: info?.componentStack || "",
+    });
+  }
+
   render() {
     if (this.state.failed) {
       return (

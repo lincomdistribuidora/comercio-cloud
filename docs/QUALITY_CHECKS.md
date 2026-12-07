@@ -36,8 +36,41 @@ Depois de revisar os resultados:
 
 ```powershell
 git add temp/quality-reports
-git commit -m "test: [v0.25.5] registra relatórios locais de qualidade"
+git commit -m "test: [v0.25.6] registra relatórios locais de qualidade"
 git push origin dev
 ```
 
 O scanner npm atual requer Node.js 22.12 ou superior. Confira com `node --version`.
+
+
+## Diagnóstico local do navegador
+
+Para guardar a saída dos emuladores e do Vite durante a reprodução de erros, abra dois terminais na raiz do repositório e use os comandos PowerShell de diagnóstico fornecidos para essa versão. Os arquivos podem ser mantidos em `temp/quality-reports/`; revise-os antes de compartilhar.
+
+### Capturar erros dos emuladores e do navegador local
+
+Antes de iniciar, crie a pasta dos relatórios:
+
+```powershell
+New-Item -ItemType Directory -Force temp/quality-reports | Out-Null
+```
+
+Em um terminal, registre o Firebase Emulator:
+
+```powershell
+firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage 2>&1 | Tee-Object temp/quality-reports/firebase-emulators.txt
+```
+
+Em outro terminal, registre o Vite:
+
+```powershell
+npm run dev -- --mode emulator 2>&1 | Tee-Object temp/quality-reports/vite-dev.txt
+```
+
+Reproduza as telas com erro e, em um terceiro terminal, gere os relatórios automatizados:
+
+```powershell
+npm run quality:report 2>&1 | Tee-Object temp/quality-reports/quality-report-console.txt
+```
+
+Se o erro só aparecer no navegador, abra o Console e a aba Network do DevTools, limpe a lista, reproduza uma vez e salve a requisição que falhou. Inclua a URL, o status, a resposta e a primeira mensagem completa do Console; remova tokens e dados pessoais antes de compartilhar.

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.25.6] - 2026-12-07
+
+### Corrigido
+- Carrega os funcionários do transporte na tela Equipe quando o módulo `transport_staff` está habilitado.
+- Normaliza listas retornadas pelas APIs de transporte e evita que uma resposta incompleta derrube a tela.
+- Identifica no console qual página falhou ao renderizar e adiciona rótulos da navegação de transporte.
+- Explicita extensões JSX nos imports dinâmicos das páginas para facilitar a resolução do Vite.
+
+
 ## [0.24.9] - 2026-12-05
 
 ### Segurança

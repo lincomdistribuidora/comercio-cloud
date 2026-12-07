@@ -77,7 +77,8 @@
     "quality": "Qualidade e processos",
     "appearance": "Aparência e acessibilidade",
     "loyalty": "Cartão de fidelidade",
-    "platformTransport": "Transporte coletivo · solicitações"
+    "platformTransport": "Transporte coletivo · solicitações",
+    "transport": "Transporte coletivo"
   },
   "subtitle": {
     "overview": "Um olhar sobre a sua operação.",
@@ -109,7 +110,8 @@
     "website": "Sua loja, também na internet.",
     "menus": "Selecione o que sua loja quer apresentar ao público.",
     "properties": "Cadastre imóveis, organize a carteira e acompanhe vendas e locações.",
-    "quality": "Sistema de Gestão da Qualidade baseado na ISO 9001:2015"
+    "quality": "Sistema de Gestão da Qualidade baseado na ISO 9001:2015",
+    "transport": "Programação, escalas, frota e operação do transporte."
   },
   "overview": {
     "revenue": "Vendas concluídas",

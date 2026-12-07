@@ -77,7 +77,7 @@ if (process.env.SONAR_TOKEN) {
 
 const summary = {
   createdAt: new Date().toISOString(),
-  version: "0.25.5",
+  version: "0.25.6",
   lint: lintSummary,
   results,
 };

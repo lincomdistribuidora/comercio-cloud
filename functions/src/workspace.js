@@ -96,7 +96,8 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("stock")) names.push("movements");
   if (enabled.has("customers")) names.push("customers");
   if (enabled.has("suppliers")) names.push("suppliers");
-  if (enabled.has("team") && (member.role === "owner" || member.permissions?.includes("employees.manage"))) names.push("employees");
+  const canManageEmployees = member.role === "owner" || (Array.isArray(member.permissions) && (member.permissions.includes("employees.manage") || member.permissions.includes("transport.staff")));
+  if ((enabled.has("team") || (sectors.includes("public_transport") && enabled.has("transport_staff"))) && canManageEmployees) names.push("employees");
   if (enabled.has("property_management") && (member.role === "owner" || member.permissions?.includes("properties.manage"))) names.push("properties");
   if (enabled.has("employee_vouchers") && (member.role === "owner" || member.voucherEnabled === true || member.voucherHistoryEnabled === true)) names.push("employeeLedger");
   if (enabled.has("finance") && (member.role === "owner" || member.permissions?.includes("finance.manage"))) names.push("entries", "customerLedger");

@@ -79,13 +79,14 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
 
   async function refresh() {
     const result = await api({ action: "list", tenantId });
-    setRows(current => ({ ...current, ...(result.data?.records || {}) }));
-    setSharedLines(result.data?.sharedLines || []);
+    const records = result.data?.records && typeof result.data.records === "object" ? result.data.records : {};
+    setRows(Object.fromEntries(KINDS.map(kind => [kind, Array.isArray(records[kind]) ? records[kind] : []])));
+    setSharedLines(Array.isArray(result.data?.sharedLines) ? result.data.sharedLines : []);
   }
   async function refreshCommunications() {
     const result = await communicationsApi({ action: "list", tenantId });
-    setCommunications(result.data?.messages || []);
-    setCommunicationDirectory(result.data?.directory || []);
+    setCommunications(Array.isArray(result.data?.messages) ? result.data.messages : []);
+    setCommunicationDirectory(Array.isArray(result.data?.directory) ? result.data.directory : []);
   }
   async function sendCommunication(event) {
     event.preventDefault();
