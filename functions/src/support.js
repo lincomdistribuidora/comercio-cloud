@@ -16,6 +16,7 @@ function diagnosticText(value, max) {
     .replace(/github_pat_[A-Za-z0-9_]+/gi, "[token redigido]")
     .replace(/gh[pousr]_[A-Za-z0-9_]+/gi, "[token redigido]")
     .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[chave redigida]")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[e-mail redigido]")
     .replace(/(password|senha|secret|token|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[redigido]")
     .slice(0, max);
 }

@@ -8,6 +8,7 @@ function redact(value, max = 5000) {
     .replace(/github_pat_[A-Za-z0-9_]+/gi, "[token redigido]")
     .replace(/gh[pousr]_[A-Za-z0-9_]+/gi, "[token redigido]")
     .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[chave redigida]")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[e-mail redigido]")
     .replace(/(password|senha|secret|token|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[redigido]")
     .slice(0, max);
 }
@@ -21,7 +22,7 @@ export function recordClientError(error, context = {}) {
   const entry = {
     id: (globalThis.crypto?.randomUUID?.() || String(Date.now()) + Math.random()),
     kind: redact(context.kind || "react", 40),
-    page: redact(context.page || "desconhecida", 80),
+    page: redact(String(context.page || "desconhecida").replace(/^#\/?/, "").split(/[?#]/, 1)[0], 80),
     message: redact(error?.message || error || "Erro sem mensagem", 1000),
     stack: redact(error?.stack || "", 5000),
     componentStack: redact(context.componentStack || "", 3000),
