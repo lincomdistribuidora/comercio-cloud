@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 $ports = @(4000, 5001, 8080, 9099, 9199)
-$firebaseCommandPattern = '(?i)(firebase-tools[\\/].*firebase\\.js|firebase\\.js.*emulators:|cloud-firestore-emulator|cloud-storage-rules-runtime|firebase.*emulator)'
+$firebaseCommandPattern = '(?i)(firebase-tools[\\/].*firebase\.js|firebase\.js.*emulators:|cloud-firestore-emulator|cloud-storage-rules-runtime|firebase.*emulator)'
 $processes = @(Get-CimInstance -ClassName Win32_Process)
 $processById = @{}
 foreach ($process in $processes) {
