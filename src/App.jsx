@@ -199,6 +199,7 @@ export default function App() {
   const [onboardIndustries, setOnboardIndustries] = useState([]);
   const [onboardModules, setOnboardModules] = useState([]);
   const [onboardStep, setOnboardStep] = useState(0);
+  const [showAdminCompanySetup, setShowAdminCompanySetup] = useState(false);
   const [businessName, setBusinessName] = useState("");
   const [transportProfile, setTransportProfile] = useState({ customerType: "", country: "Brasil", state: "Espírito Santo", city: "", organizationName: "" });
   const [transportApplication, setTransportApplication] = useState(null);
@@ -309,27 +310,50 @@ export default function App() {
     </main>;
   if (!w.tenant && transportApplication?.status === "approved")
     return <main className="mx-auto max-w-2xl space-y-5 p-8"><Card title="Acesso aprovado"><p>Seu acesso foi aprovado. Atualize a sessão para carregar o estabelecimento e os módulos.</p><Button className="mt-4" onClick={() => window.location.reload()}>Abrir portal</Button></Card>{supportReporter}</main>;
-  const adminFirstLoginKey = w.user?.uid ? `orbita:platform-admin-first-login:${w.user.uid}` : "";
-  let adminFirstLoginComplete = false;
-  try { adminFirstLoginComplete = Boolean(adminFirstLoginKey && localStorage.getItem(adminFirstLoginKey) === "true"); } catch {}
-  if (w.user.platformAdmin && !adminFirstLoginComplete)
+  if (!w.tenant && w.user.platformAdmin && !showAdminCompanySetup)
     return (
-      <main className="mx-auto max-w-xl space-y-5 p-10">
-        <h1 className="text-3xl font-bold">◉ {t("brand")}</h1>
-        <Card title="Bem-vindo à Administração da plataforma">
-          <p className="text-sm text-slate-600 dark:text-slate-300">No primeiro acesso, o cadastro de empresas e as opções de configuração ficam ocultos. Finalize esta entrada e, ao entrar novamente, você poderá criar empresas normalmente.</p>
-          <Button className="mt-5" onClick={async () => {
-            try { localStorage.setItem(adminFirstLoginKey, "true"); } catch {}
-            await repository.logout();
-          }}>Finalizar primeiro acesso e sair</Button>
-        </Card>
+      <div className="min-h-screen bg-mist text-ink lg:flex">
+        <aside className="flex w-full shrink-0 flex-col gap-5 border-b border-slate-200 bg-surface p-4 dark:border-slate-700 lg:min-h-screen lg:w-72 lg:border-b-0 lg:border-r">
+          <h1 className="text-2xl font-bold text-brand">◉ {t("brand")}</h1>
+          <div className="rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
+            <p className="text-xs font-semibold text-slate-500">Empresa selecionada</p>
+            <p className="mt-2 rounded-xl bg-mist px-3 py-2 text-sm">Nenhuma empresa cadastrada</p>
+            <Button className="mt-3 w-full" onClick={() => setShowAdminCompanySetup(true)}>Cadastrar empresa</Button>
+          </div>
+          <nav aria-label="Navegação da plataforma" className="space-y-2">
+            <p className="px-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Administração</p>
+            <div className="flex items-center gap-3 rounded-xl bg-brand/10 px-3 py-3 font-semibold text-brand">
+              <ShieldCheck size={18} /> Painel da plataforma
+            </div>
+          </nav>
+          <button type="button" onClick={() => repository.logout()} className="mt-auto rounded-xl border border-red-200 px-3 py-2 text-left text-sm font-semibold text-red-700 dark:border-red-900 dark:text-red-300">{t("logout")}</button>
+        </aside>
+        <div className="min-w-0 flex-1">
+          <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-surface/95 px-4 backdrop-blur dark:border-slate-700 sm:px-6">
+            <div><p className="text-xs text-slate-500">Administração da plataforma</p><h2 className="font-semibold">Painel</h2></div>
+            <div className="flex items-center gap-2">
+              <NotificationControls user={w.user} tenantId="" />
+              <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} title={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700">{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button>
+            </div>
+          </header>
+          <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
+            <Card title="Cadastro de empresas opcional">
+              <p className="text-sm text-slate-600 dark:text-slate-300">Você entrou direto no painel da Órbita. Nenhuma empresa precisa ser criada agora; quando quiser, use o atalho no seletor ao lado.</p>
+              <Button className="mt-4" onClick={() => setShowAdminCompanySetup(true)}>Cadastrar nova empresa para a Órbita</Button>
+            </Card>
+            <Suspense fallback={<p role="status" className="p-4 text-sm text-slate-500">Carregando painel…</p>}>
+              <Platform user={w.user} run={w.run} busy={w.busy} section="overview" />
+            </Suspense>
+          </main>
+        </div>
         {supportReporter}
-      </main>
+      </div>
     );
   if (!w.tenant)
     return (
       <main className="mx-auto max-w-xl p-10">
         <h1 className="mb-8 text-3xl font-bold">◉ {t("brand")}</h1>
+        {w.user.platformAdmin && <Button secondary className="mb-5" onClick={() => setShowAdminCompanySetup(false)}>Voltar ao painel da plataforma</Button>}
         {w.error && (
           <p role="alert" className="mb-4 text-red-600 dark:text-red-400">
             {w.error}
