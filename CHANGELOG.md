@@ -1,3 +1,8 @@
+## [0.25.7] - 2026-12-07
+
+### Corrigido
+- Corrige a execução do ESLint no relatório local em Windows quando o caminho do projeto contém espaços.
+
 # Changelog
 
 ## [0.25.6] - 2026-12-07

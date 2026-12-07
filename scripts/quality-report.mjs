@@ -17,7 +17,7 @@ async function execute(name, command, args, reportName) {
     cwd: root,
     encoding: "utf8",
     windowsHide: true,
-    shell: windows,
+    shell: windows && command.toLowerCase().endsWith(".cmd"),
     env: process.env,
   });
   const stdout = result.stdout || "";
@@ -77,7 +77,7 @@ if (process.env.SONAR_TOKEN) {
 
 const summary = {
   createdAt: new Date().toISOString(),
-  version: "0.25.6",
+  version: "0.25.7",
   lint: lintSummary,
   results,
 };
