@@ -84,6 +84,7 @@ const BarbershopLoyalty = lazy(() => import("./pages/BarbershopLoyalty.jsx").the
 import { Button, Field, Card } from "./components/ui";
 import { PageLoadBoundary } from "./components/PageLoadBoundary";
 import { ClientErrorReporter } from "./components/ClientErrorReporter";
+import { recordClientError } from "./observability/clientErrors";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
   const [page, setPage] = useState("overview");
@@ -148,7 +149,9 @@ export default function App() {
     if (!w.user?.uid || !isFirebase || w.tenant) { setTransportApplication(null); return () => { active = false; }; }
     httpsCallable(firebase.functions, "transportEnrollment")({ action: "status" })
       .then(({ data }) => { if (active && data?.status && data.status !== "none") setTransportApplication(data); })
-      .catch(() => {});
+      .catch((error) => {
+        if (active) recordClientError(error, { kind: "firebase-call", page: "#/onboarding", source: "transportEnrollment.status" });
+      });
     return () => { active = false; };
   }, [w.user?.uid, w.tenantId, w.tenant]);
   useEffect(() => {
@@ -162,8 +165,11 @@ export default function App() {
       .then(({ data }) => {
         if (active) setPartnerAccess({ status: "ready", enrolled: data?.enrolled === true });
       })
-      .catch(() => {
-        if (active) setPartnerAccess({ status: "unavailable", enrolled: false });
+      .catch((error) => {
+        if (active) {
+          recordClientError(error, { kind: "firebase-call", page: window.location.hash, source: "partnerEnrollment.lookup" });
+          setPartnerAccess({ status: "unavailable", enrolled: false });
+        }
       });
     return () => { active = false; };
   }, [w.user?.uid]);
@@ -270,6 +276,7 @@ export default function App() {
       <PublicSite theme={theme} toggleTheme={toggleTheme} />
     </Suspense>
   );
+  const supportReporter = <ClientErrorReporter tenantId={w.tenantId || ""} />;
   async function onboard(e) {
     e.preventDefault();
     if (!onboardIndustries.length) { w.setError("Selecione pelo menos um segmento disponível."); return; }
@@ -297,9 +304,10 @@ export default function App() {
         <p className="mt-2 text-sm text-slate-500">Após a aprovação, entre novamente ou atualize esta página para abrir o portal.</p>
         <div className="mt-4 flex gap-2"><Button onClick={() => window.location.reload()}>Atualizar situação</Button><Button secondary onClick={() => repository.logout()}>{t("logout")}</Button></div>
       </Card>
+      {supportReporter}
     </main>;
   if (!w.tenant && transportApplication?.status === "approved")
-    return <main className="mx-auto max-w-2xl space-y-5 p-8"><Card title="Acesso aprovado"><p>Seu acesso foi aprovado. Atualize a sessão para carregar o estabelecimento e os módulos.</p><Button className="mt-4" onClick={() => window.location.reload()}>Abrir portal</Button></Card></main>;
+    return <main className="mx-auto max-w-2xl space-y-5 p-8"><Card title="Acesso aprovado"><p>Seu acesso foi aprovado. Atualize a sessão para carregar o estabelecimento e os módulos.</p><Button className="mt-4" onClick={() => window.location.reload()}>Abrir portal</Button></Card>{supportReporter}</main>;
   if (!w.tenant)
     return (
       <main className="mx-auto max-w-xl p-10">
@@ -333,6 +341,7 @@ export default function App() {
         <button className="mt-5 block text-sm" onClick={() => repository.logout()}>
           {t("logout")}
         </button>
+        {supportReporter}
       </main>
     );
   const member = w.tenant.member;
@@ -762,7 +771,7 @@ export default function App() {
                 })}
             </div>
           </div>
-          <ClientErrorReporter tenantId={w.tenantId || ""} />
+          {supportReporter}
           <footer className="border-t border-slate-200 dark:border-slate-700 px-6 py-5 text-center text-xs leading-6 text-slate-500 dark:text-slate-400 lg:px-10">
             <p className="font-medium">Ambiente em fase de desenvolvimento por Yuri Takeo Miyazaki.</p>
             <p>
