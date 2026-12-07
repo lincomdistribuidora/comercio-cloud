@@ -9,373 +9,373 @@ TAP version 13
 # Subtest: corretor recebe somente clientes e imóveis atribuídos ao próprio usuário
 ok 1 - corretor recebe somente clientes e imóveis atribuídos ao próprio usuário
   ---
-  duration_ms: 15.2201
+  duration_ms: 8.1862
   type: 'test'
   ...
 # Subtest: calcula saldo somando vales e abatendo pagamentos
 ok 2 - calcula saldo somando vales e abatendo pagamentos
   ---
-  duration_ms: 1.8316
+  duration_ms: 1.8673
   type: 'test'
   ...
 # Subtest: não permite vale acima do limite individual
 ok 3 - não permite vale acima do limite individual
   ---
-  duration_ms: 0.325
+  duration_ms: 0.3799
   type: 'test'
   ...
 # Subtest: pagamento não pode ultrapassar o saldo devedor
 ok 4 - pagamento não pode ultrapassar o saldo devedor
   ---
-  duration_ms: 0.2919
+  duration_ms: 0.309
   type: 'test'
   ...
 # Subtest: permite arquivar quando a conta mantém outra empresa ativa
 ok 5 - permite arquivar quando a conta mantém outra empresa ativa
   ---
-  duration_ms: 2.0182
+  duration_ms: 2.1881
   type: 'test'
   ...
 # Subtest: impede arquivar a última empresa ativa
 ok 6 - impede arquivar a última empresa ativa
   ---
-  duration_ms: 0.9067
+  duration_ms: 0.8639
   type: 'test'
   ...
 # Subtest: impede arquivar uma matriz com filial ativa
 ok 7 - impede arquivar uma matriz com filial ativa
   ---
-  duration_ms: 0.3171
+  duration_ms: 0.2997
   type: 'test'
   ...
 # Subtest: exige confirmação exata do nome e permite reativação
 ok 8 - exige confirmação exata do nome e permite reativação
   ---
-  duration_ms: 10.4015
+  duration_ms: 1.4487
   type: 'test'
   ...
 # Subtest: impede reativar filial enquanto a matriz estiver arquivada
 ok 9 - impede reativar filial enquanto a matriz estiver arquivada
   ---
-  duration_ms: 0.7771
+  duration_ms: 0.4924
   type: 'test'
   ...
 # Subtest: main sempre exige PR aprovado por code owner
 ok 10 - main sempre exige PR aprovado por code owner
   ---
-  duration_ms: 5.3213
+  duration_ms: 3.8679
   type: 'test'
   ...
 # Subtest: branch-only só libera a branch individual e bloqueia criação e escrita nas outras
 ok 11 - branch-only só libera a branch individual e bloqueia criação e escrita nas outras
   ---
-  duration_ms: 0.8607
+  duration_ms: 0.9713
   type: 'test'
   ...
 # Subtest: escrita ampla não cria regra de branch pessoal para o desenvolvedor
 ok 12 - escrita ampla não cria regra de branch pessoal para o desenvolvedor
   ---
-  duration_ms: 0.2799
+  duration_ms: 0.381
   type: 'test'
   ...
 # Subtest: configuração exige config_id, HTTPS, versão e chave de 32 bytes
 ok 13 - configuração exige config_id, HTTPS, versão e chave de 32 bytes
   ---
-  duration_ms: 4.0863
+  duration_ms: 3.2022
   type: 'test'
   ...
 # Subtest: cifra autenticada não pode ser transplantada entre empresas
 ok 14 - cifra autenticada não pode ser transplantada entre empresas
   ---
-  duration_ms: 4.8481
+  duration_ms: 2.2113
   type: 'test'
   ...
 # Subtest: Unified Login usa config_id e ativos diretos, sem escopos de Páginas ou troca long-lived
 ok 15 - Unified Login usa config_id e ativos diretos, sem escopos de Páginas ou troca long-lived
   ---
-  duration_ms: 16.3829
+  duration_ms: 9.7884
   type: 'test'
   ...
 # Subtest: estado sobrevive a outra instância, exige cookie e não admite replay
 ok 16 - estado sobrevive a outra instância, exige cookie e não admite replay
   ---
-  duration_ms: 4.6421
+  duration_ms: 3.8666
   type: 'test'
   ...
 # Subtest: estado expirado e conta cancelada não conectam Instagram
 ok 17 - estado expirado e conta cancelada não conectam Instagram
   ---
-  duration_ms: 3.1729
+  duration_ms: 3.0251
   type: 'test'
   ...
 # Subtest: vendedor, empresa alheia e associação revogada são recusados
 ok 18 - vendedor, empresa alheia e associação revogada são recusados
   ---
-  duration_ms: 4.3668
+  duration_ms: 2.9069
   type: 'test'
   ...
 # Subtest: revogação durante a troca OAuth impede persistir credenciais
 ok 19 - revogação durante a troca OAuth impede persistir credenciais
   ---
-  duration_ms: 3.2744
+  duration_ms: 2.6756
   type: 'test'
   ...
 # Subtest: seleção é vinculada ao usuário, conta atribuída e empresa; tokens nunca saem no status
 ok 20 - seleção é vinculada ao usuário, conta atribuída e empresa; tokens nunca saem no status
   ---
-  duration_ms: 31.4838
+  duration_ms: 11.5579
   type: 'test'
   ...
 # Subtest: publicação depende de opt-in, seleção e site habilitado; não vaza dados operacionais
 ok 21 - publicação depende de opt-in, seleção e site habilitado; não vaza dados operacionais
   ---
-  duration_ms: 10.7807
+  duration_ms: 6.236
   type: 'test'
   ...
 # Subtest: cache transacional limita consultas simultâneas e Stories expiram
 ok 22 - cache transacional limita consultas simultâneas e Stories expiram
   ---
-  duration_ms: 6.1326
+  duration_ms: 4.1657
   type: 'test'
   ...
 # Subtest: desconexão vence sincronização em trânsito e invalida retornos OAuth antigos
 ok 23 - desconexão vence sincronização em trânsito e invalida retornos OAuth antigos
   ---
-  duration_ms: 6.0248
+  duration_ms: 5.901
   type: 'test'
   ...
 # Subtest: token revogado retira ambas as seções e indica reconexão
 ok 24 - token revogado retira ambas as seções e indica reconexão
   ---
-  duration_ms: 7.4442
+  duration_ms: 3.1043
   type: 'test'
   ...
 # Subtest: uso por usuário/empresa e acessos públicos soma no mês, incluindo escritas de medição
 ok 25 - uso por usuário/empresa e acessos públicos soma no mês, incluindo escritas de medição
   ---
-  duration_ms: 5.9707
+  duration_ms: 5.487
   type: 'test'
   ...
 # Subtest: relatório é restrito ao dono ou plataforma; payload não escolhe usuário nem contadores
 ok 26 - relatório é restrito ao dono ou plataforma; payload não escolhe usuário nem contadores
   ---
-  duration_ms: 5.0633
+  duration_ms: 3.9446
   type: 'test'
   ...
 # Subtest: backend publicado permite frontend localhost sem liberar callback HTTP
 ok 27 - backend publicado permite frontend localhost sem liberar callback HTTP
   ---
-  duration_ms: 0.4447
+  duration_ms: 0.261
   type: 'test'
   ...
 # Subtest: importa snapshot, mantém vínculos e não reaplica venda em estoque/saldo/caixa
 ok 28 - importa snapshot, mantém vínculos e não reaplica venda em estoque/saldo/caixa
   ---
-  duration_ms: 18.3037
+  duration_ms: 14.5353
   type: 'test'
   ...
 # Subtest: lotes retomam por cursor e concorrência não duplica nem sobrescreve
 ok 29 - lotes retomam por cursor e concorrência não duplica nem sobrescreve
   ---
-  duration_ms: 61.1104
+  duration_ms: 40.447
   type: 'test'
   ...
 # Subtest: nega destino com dados e usuário sem propriedade sem gravar
 ok 30 - nega destino com dados e usuário sem propriedade sem gravar
   ---
-  duration_ms: 4.1057
+  duration_ms: 2.1473
   type: 'test'
   ...
 # Subtest: valida arquivo inteiro antes do lote inicial, inclusive erro no último registro
 ok 31 - valida arquivo inteiro antes do lote inicial, inclusive erro no último registro
   ---
-  duration_ms: 10.5866
+  duration_ms: 6.5719
   type: 'test'
   ...
 # Subtest: relê autorização e rejeita moeda diferente antes de gravar
 ok 32 - relê autorização e rejeita moeda diferente antes de gravar
   ---
-  duration_ms: 3.0365
+  duration_ms: 1.7134
   type: 'test'
   ...
 # Subtest: entrada identifica cadastro sem criar usuário e limita tentativas
 ok 33 - entrada identifica cadastro sem criar usuário e limita tentativas
   ---
-  duration_ms: 24.7509
+  duration_ms: 4.5546
   type: 'test'
   ...
 # Subtest: relatório usa UID autenticado e rejeita visitante ou excesso de registros
 ok 34 - relatório usa UID autenticado e rejeita visitante ou excesso de registros
   ---
-  duration_ms: 1.911
+  duration_ms: 0.5623
   type: 'test'
   ...
 # Subtest: catálogo público retorna somente conteúdo publicado do parceiro
 ok 35 - catálogo público retorna somente conteúdo publicado do parceiro
   ---
-  duration_ms: 1.9663
+  duration_ms: 0.6245
   type: 'test'
   ...
 # Subtest: valida chaves Pix por tipo e rejeita documentos inválidos
 ok 36 - valida chaves Pix por tipo e rejeita documentos inválidos
   ---
-  duration_ms: 3.0673
+  duration_ms: 4.4481
   type: 'test'
   ...
 # Subtest: mascara a chave e cifra seu conteúdo com AES-256-GCM
 ok 37 - mascara a chave e cifra seu conteúdo com AES-256-GCM
   ---
-  duration_ms: 3
+  duration_ms: 3.5941
   type: 'test'
   ...
 # Subtest: uses 30 days of regular sponsorship and 3 additional days of delinquency tolerance
 ok 38 - uses 30 days of regular sponsorship and 3 additional days of delinquency tolerance
   ---
-  duration_ms: 2.3262
+  duration_ms: 1.8957
   type: 'test'
   ...
 # Subtest: accepts custom sponsorship amounts from R$ 1 to R$ 1 million
 ok 39 - accepts custom sponsorship amounts from R$ 1 to R$ 1 million
   ---
-  duration_ms: 0.4452
+  duration_ms: 0.2991
   type: 'test'
   ...
 # Subtest: accepts monthly and one-time sponsorship modes only
 ok 40 - accepts monthly and one-time sponsorship modes only
   ---
-  duration_ms: 0.4141
+  duration_ms: 0.2314
   type: 'test'
   ...
 # Subtest: accepts Mercado Pago test and production access tokens, never Public Keys
 ok 41 - accepts Mercado Pago test and production access tokens, never Public Keys
   ---
-  duration_ms: 0.5892
+  duration_ms: 0.4245
   type: 'test'
   ...
 # Subtest: accepts alphanumeric Mercado Pago Orders identifiers
 ok 42 - accepts alphanumeric Mercado Pago Orders identifiers
   ---
-  duration_ms: 0.4523
+  duration_ms: 0.3554
   type: 'test'
   ...
 # Subtest: generates Mercado Pago external_reference using only accepted identifier characters
 ok 43 - generates Mercado Pago external_reference using only accepted identifier characters
   ---
-  duration_ms: 1.1432
+  duration_ms: 1.1013
   type: 'test'
   ...
 # Subtest: preserves detailed Mercado Pago Orders transaction failures
 ok 44 - preserves detailed Mercado Pago Orders transaction failures
   ---
-  duration_ms: 2.2215
+  duration_ms: 1.7902
   type: 'test'
   ...
 # Subtest: extracts Pix payment data from the Orders transactions structure
 ok 45 - extracts Pix payment data from the Orders transactions structure
   ---
-  duration_ms: 0.6539
+  duration_ms: 0.3361
   type: 'test'
   ...
 # Subtest: normalizes an accredited Mercado Pago Orders payment as approved
 ok 46 - normalizes an accredited Mercado Pago Orders payment as approved
   ---
-  duration_ms: 0.7801
+  duration_ms: 0.5841
   type: 'test'
   ...
 # Subtest: does not approve a processed order without the accredited payment detail
 ok 47 - does not approve a processed order without the accredited payment detail
   ---
-  duration_ms: 0.8443
+  duration_ms: 0.684
   type: 'test'
   ...
 # Subtest: uses the separately configured secret, not the token prefix, to select environment
 ok 48 - uses the separately configured secret, not the token prefix, to select environment
   ---
-  duration_ms: 0.429
+  duration_ms: 0.3555
   type: 'test'
   ...
 # Subtest: defaults unknown sponsor payment environment to production
 ok 49 - defaults unknown sponsor payment environment to production
   ---
-  duration_ms: 0.2681
+  duration_ms: 0.2157
   type: 'test'
   ...
 # Subtest: validates Orders webhook signature using the exact order id and request id
 ok 50 - validates Orders webhook signature using the exact order id and request id
   ---
-  duration_ms: 1.733
+  duration_ms: 1.5401
   type: 'test'
   ...
 # Subtest: rejects expired or replayed Orders webhook signatures
 ok 51 - rejects expired or replayed Orders webhook signatures
   ---
-  duration_ms: 0.2926
+  duration_ms: 0.2705
   type: 'test'
   ...
 # Subtest: rejects malformed webhook signature identifiers
 ok 52 - rejects malformed webhook signature identifiers
   ---
-  duration_ms: 0.1929
+  duration_ms: 0.1778
   type: 'test'
   ...
 # Subtest: monthly sponsor promotion remains available through its 3-day grace period
 ok 53 - monthly sponsor promotion remains available through its 3-day grace period
   ---
-  duration_ms: 3.2608
+  duration_ms: 2.067
   type: 'test'
   ...
 # Subtest: one-time sponsor promotion lasts 30 days
 ok 54 - one-time sponsor promotion lasts 30 days
   ---
-  duration_ms: 0.3148
+  duration_ms: 0.2996
   type: 'test'
   ...
 # Subtest: legacy approved sponsor payment falls back to creation date when confirmation timestamp is missing
 ok 55 - legacy approved sponsor payment falls back to creation date when confirmation timestamp is missing
   ---
-  duration_ms: 0.3052
+  duration_ms: 0.243
   type: 'test'
   ...
 # Subtest: legacy monthly approved payment ignores old Pix QR expiration and uses 33-day period
 ok 56 - legacy monthly approved payment ignores old Pix QR expiration and uses 33-day period
   ---
-  duration_ms: 1.8143
+  duration_ms: 1.6235
   type: 'test'
   ...
 # Subtest: pending, expired and unconfirmed payments never unlock promotion
 ok 57 - pending, expired and unconfirmed payments never unlock promotion
   ---
-  duration_ms: 0.3939
+  duration_ms: 0.4138
   type: 'test'
   ...
 # Subtest: legacy payment can be matched by verified email only when it has no owner UID
 ok 58 - legacy payment can be matched by verified email only when it has no owner UID
   ---
-  duration_ms: 0.3955
+  duration_ms: 0.4621
   type: 'test'
   ...
 # Subtest: permite venda quando o saldo cobre a quantidade
 ok 59 - permite venda quando o saldo cobre a quantidade
   ---
-  duration_ms: 2.0504
+  duration_ms: 2.5319
   type: 'test'
   ...
 # Subtest: bloqueia venda com saldo insuficiente por padrão
 ok 60 - bloqueia venda com saldo insuficiente por padrão
   ---
-  duration_ms: 0.3189
+  duration_ms: 0.3538
   type: 'test'
   ...
 # Subtest: permite saldo negativo somente quando a política está explicitamente ativa
 ok 61 - permite saldo negativo somente quando a política está explicitamente ativa
   ---
-  duration_ms: 0.2522
+  duration_ms: 0.2219
   type: 'test'
   ...
 # Subtest: rejeita quantidades e saldos inválidos
 ok 62 - rejeita quantidades e saldos inválidos
   ---
-  duration_ms: 0.248
+  duration_ms: 0.2236
   type: 'test'
   ...
 1..62
@@ -386,5 +386,5 @@ ok 62 - rejeita quantidades e saldos inválidos
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 2872.9222
+# duration_ms 2402.848
 

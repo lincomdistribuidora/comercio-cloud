@@ -1,0 +1,91 @@
+[36m[1mi  emulators:[22m[39m Starting emulators: auth, functions, firestore, storage
+[36m[1mi  emulators:[22m[39m Detected demo project ID "demo-orbita-local", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
+[33m[1m!  functions:[22m[39m Application Default Credentials detected. Non-emulated services will access production using these credentials. Be careful!
+[36m[1mi  firestore:[22m[39m Firestore Emulator logging to [1mfirestore-debug.log[22m
+[32m[1m+  firestore:[22m[39m Firestore Emulator was started in standard edition.
+[32m[1m+  firestore:[22m[39m Firestore Emulator UI websocket is running on 9150.
+[36m[1mi  functions:[22m[39m Watching "D:\Area de trabalho nvme\LINCOM\comercio-cloud\functions" for Cloud Functions...
+[32m[1m+  functions:[22m[39m Using node@22 from host.
+[36m[1mi [22m[39m [36m[1mfunctions: [22m[39mLoaded environment variables from functions\.env.local
+Serving at port 8630
+
+[32m[1m+  functions:[22m[39m Loaded functions definitions from source: accountEntry, billingAdministration, billingCycle, command, commercialPlans, createSponsorPix, createSponsorPixTest, developerContributions, expireMonthlySponsorships, getPublicSponsorCarousel, getSponsorPaymentConfig, getSponsorPaymentStatus, getSponsorPayments, githubDeveloperOAuthCallback, githubDeveloperOAuthStart, industrySuggestions, instagramDisconnect, instagramOAuth, instagramPreferences, instagramSelect, instagramStart, instagramStatus, instagramSync, memberships, notificationCenter, ownedEstablishments, partnerEnrollment, partnerPublicCatalog, partnerReport, partnerTestTrialCycle, paymentAdministration, platformUsage, publicStore, qualityManagement, referralPreview, setSponsorPaymentEnvironment, sponsorPaymentWebhook, supportTickets, tenantData, tenantUsage, transportCommunications, transportEnrollment, transportManagement, updatesHistory, usagePricingConfig, workspace.
+[32m[1m+  functions[southamerica-east1-accountEntry]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/accountEntry).
+[32m[1m+  functions[southamerica-east1-billingAdministration]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/billingAdministration).
+[36m[1mi  functions[southamerica-east1-billingCycle]:[22m[39m function ignored because the pubsub emulator does not exist or is not running.
+[32m[1m+  functions[southamerica-east1-command]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/command).
+[32m[1m+  functions[southamerica-east1-commercialPlans]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/commercialPlans).
+[32m[1m+  functions[southamerica-east1-createSponsorPix]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/createSponsorPix).
+[32m[1m+  functions[southamerica-east1-createSponsorPixTest]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/createSponsorPixTest).
+[32m[1m+  functions[southamerica-east1-developerContributions]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/developerContributions).
+[36m[1mi  functions[southamerica-east1-expireMonthlySponsorships]:[22m[39m function ignored because the pubsub emulator does not exist or is not running.
+[32m[1m+  functions[southamerica-east1-getPublicSponsorCarousel]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/getPublicSponsorCarousel).
+[32m[1m+  functions[southamerica-east1-getSponsorPaymentConfig]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/getSponsorPaymentConfig).
+[32m[1m+  functions[southamerica-east1-getSponsorPaymentStatus]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/getSponsorPaymentStatus).
+[32m[1m+  functions[southamerica-east1-getSponsorPayments]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/getSponsorPayments).
+[32m[1m+  functions[southamerica-east1-githubDeveloperOAuthCallback]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/githubDeveloperOAuthCallback).
+[32m[1m+  functions[southamerica-east1-githubDeveloperOAuthStart]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/githubDeveloperOAuthStart).
+[32m[1m+  functions[southamerica-east1-industrySuggestions]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/industrySuggestions).
+[32m[1m+  functions[southamerica-east1-instagramDisconnect]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/instagramDisconnect).
+[32m[1m+  functions[southamerica-east1-instagramOAuth]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/instagramOAuth).
+[32m[1m+  functions[southamerica-east1-instagramPreferences]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/instagramPreferences).
+[32m[1m+  functions[southamerica-east1-instagramSelect]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/instagramSelect).
+[32m[1m+  functions[southamerica-east1-instagramStart]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/instagramStart).
+[32m[1m+  functions[southamerica-east1-instagramStatus]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/instagramStatus).
+[32m[1m+  functions[southamerica-east1-instagramSync]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/instagramSync).
+[32m[1m+  functions[southamerica-east1-memberships]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/memberships).
+[32m[1m+  functions[southamerica-east1-notificationCenter]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/notificationCenter).
+[32m[1m+  functions[southamerica-east1-ownedEstablishments]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/ownedEstablishments).
+[32m[1m+  functions[southamerica-east1-partnerEnrollment]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/partnerEnrollment).
+[32m[1m+  functions[southamerica-east1-partnerPublicCatalog]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/partnerPublicCatalog).
+[32m[1m+  functions[southamerica-east1-partnerReport]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/partnerReport).
+[36m[1mi  functions[southamerica-east1-partnerTestTrialCycle]:[22m[39m function ignored because the pubsub emulator does not exist or is not running.
+[32m[1m+  functions[southamerica-east1-paymentAdministration]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/paymentAdministration).
+[32m[1m+  functions[southamerica-east1-platformUsage]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/platformUsage).
+[32m[1m+  functions[southamerica-east1-publicStore]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/publicStore).
+[32m[1m+  functions[southamerica-east1-qualityManagement]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/qualityManagement).
+[32m[1m+  functions[southamerica-east1-referralPreview]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/referralPreview).
+[32m[1m+  functions[southamerica-east1-setSponsorPaymentEnvironment]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/setSponsorPaymentEnvironment).
+[32m[1m+  functions[southamerica-east1-sponsorPaymentWebhook]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/sponsorPaymentWebhook).
+[32m[1m+  functions[southamerica-east1-supportTickets]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/supportTickets).
+[32m[1m+  functions[southamerica-east1-tenantData]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/tenantData).
+[32m[1m+  functions[southamerica-east1-tenantUsage]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/tenantUsage).
+[32m[1m+  functions[southamerica-east1-transportCommunications]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/transportCommunications).
+[32m[1m+  functions[southamerica-east1-transportEnrollment]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/transportEnrollment).
+[32m[1m+  functions[southamerica-east1-transportManagement]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/transportManagement).
+[32m[1m+  functions[southamerica-east1-updatesHistory]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/updatesHistory).
+[32m[1m+  functions[southamerica-east1-usagePricingConfig]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/usagePricingConfig).
+[32m[1m+  functions[southamerica-east1-workspace]:[22m[39m [1mhttp[22m function initialized (http://127.0.0.1:5001/demo-orbita-local/southamerica-east1/workspace).
+
+[90mÔöîÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÉ[39m
+[90mÔöé[39m [32mÔ£ö[39m  [1mAll emulators ready! It is now safe to connect your app.[22m [90mÔöé[39m
+[90mÔöé[39m [36mi[39m  View Emulator UI at [4m[1mhttp://127.0.0.1:4000/[22m[24m               [90mÔöé[39m
+[90mÔööÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÿ[39m
+
+[90mÔöîÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ[39m[90mÔö¼ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ[39m[90mÔö¼ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÉ[39m
+[90mÔöé[39m[33m Emulator       [39m[90mÔöé[39m[33m Host:Port      [39m[90mÔöé[39m[33m View in Emulator UI             [39m[90mÔöé[39m
+[90mÔö£ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ[39m[90mÔö╝ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ[39m[90mÔö╝ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöñ[39m
+[90mÔöé[39m Authentication [90mÔöé[39m 127.0.0.1:9099 [90mÔöé[39m [4m[1mhttp://127.0.0.1:4000/auth[22m[24m      [90mÔöé[39m
+[90mÔö£ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ[39m[90mÔö╝ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ[39m[90mÔö╝ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöñ[39m
+[90mÔöé[39m Functions      [90mÔöé[39m 127.0.0.1:5001 [90mÔöé[39m [4m[1mhttp://127.0.0.1:4000/functions[22m[24m [90mÔöé[39m
+[90mÔö£ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ[39m[90mÔö╝ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ[39m[90mÔö╝ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöñ[39m
+[90mÔöé[39m Firestore      [90mÔöé[39m 127.0.0.1:8080 [90mÔöé[39m [4m[1mhttp://127.0.0.1:4000/firestore[22m[24m [90mÔöé[39m
+[90mÔö£ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ[39m[90mÔö╝ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ[39m[90mÔö╝ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöñ[39m
+[90mÔöé[39m Storage        [90mÔöé[39m 127.0.0.1:9199 [90mÔöé[39m [4m[1mhttp://127.0.0.1:4000/storage[22m[24m   [90mÔöé[39m
+[90mÔööÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ[39m[90mÔö┤ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ[39m[90mÔö┤ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÿ[39m
+[90m  Emulator Hub host: 127.0.0.1 port: 4400[39m
+[90m  Other reserved ports:[39m 4500, 9150
+
+Issues? Report them at [4m[1mhttps://github.com/firebase/firebase-tools/issues[22m[24m and attach the *-debug.log files.
+ 
+[36m[1mi [22m[39m [36m[1mfunctions: [22m[39mLoaded environment variables from functions\.env.local
+[36m[1mi  functions:[22m[39m Beginning execution of "southamerica-east1-publicStore"
+[36m[1mi  functions:[22m[39m Finished "southamerica-east1-publicStore" in 4.0187ms
+[36m[1mi  functions:[22m[39m Beginning execution of "southamerica-east1-publicStore"
+[90m> [39m {"verifications":{"app":"MISSING","auth":"VALID"},"logging.googleapis.com/labels":{"firebase-log-type":"callable-request-verification"},"severity":"DEBUG","message":"Callable request verification passed"}
+[36m[1mi  functions:[22m[39m Finished "southamerica-east1-publicStore" in 2228.5555ms
+[36m[1mi  functions:[22m[39m Beginning execution of "southamerica-east1-publicStore"
+[36m[1mi  functions:[22m[39m Finished "southamerica-east1-publicStore" in 6.6523ms
+[36m[1mi  functions:[22m[39m Beginning execution of "southamerica-east1-publicStore"
+[90m> [39m {"verifications":{"app":"MISSING","auth":"VALID"},"logging.googleapis.com/labels":{"firebase-log-type":"callable-request-verification"},"severity":"DEBUG","message":"Callable request verification passed"}
+[36m[1mi  functions:[22m[39m Finished "southamerica-east1-publicStore" in 49.0856ms
