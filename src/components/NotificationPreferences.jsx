@@ -108,7 +108,7 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
             data: { link: link.startsWith("/") && !link.startsWith("//") ? link : "/#/home" },
           }));
         });
-      } catch {}
+      } catch { /* Best-effort local operation; continue with the safe fallback. */ }
     })();
     return () => { active = false; unsubscribe(); };
   }, [currentDeviceEnabled, supported]);
@@ -129,7 +129,7 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
         ? "A permissão está bloqueada no navegador. Altere-a nas configurações do site."
         : "Permita as notificações no aviso do navegador para concluir.");
       if (USE_EMULATORS) {
-        try { localStorage.setItem(localDeviceKey(), "true"); } catch {}
+        try { localStorage.setItem(localDeviceKey(), "true"); } catch { /* Best-effort local operation; continue with the safe fallback. */ }
         setCurrentDeviceEnabled(true);
         setEnabledDevices((count) => Math.max(count, 1));
         setNotice("Permissão do navegador ativada neste teste local. O envio push real continua disponível no ambiente publicado.");
@@ -157,7 +157,7 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
     setBusy(true); setError(""); setNotice("");
     try {
       if (USE_EMULATORS) {
-        try { localStorage.setItem(localDeviceKey(), "false"); } catch {}
+        try { localStorage.setItem(localDeviceKey(), "false"); } catch { /* Best-effort local operation; continue with the safe fallback. */ }
       } else {
         const token = deviceToken || await readDeviceToken();
         if (token) {

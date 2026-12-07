@@ -13,7 +13,7 @@ const supportOwnerEmail = "yuri.takeo.miyazaki@gmail.com";
 function diagnosticText(value, max) {
   if (typeof value !== "string") return "";
   return value
-    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [redigido]")
+    .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [redigido]")
     .replace(/github_pat_[A-Za-z0-9_]+/gi, "[token redigido]")
     .replace(/gh[pousr]_[A-Za-z0-9_]+/gi, "[token redigido]")
     .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[chave redigida]")

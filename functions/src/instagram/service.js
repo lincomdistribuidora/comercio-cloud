@@ -83,7 +83,7 @@ export function unifiedConfig(input) {
       (app.protocol === "https:" ||
         (app.protocol === "http:" &&
           ["localhost", "127.0.0.1"].includes(app.hostname)));
-  } catch {}
+  } catch { /* Invalid URLs leave the integration marked as unavailable. */ }
   c.ready = !!(
     numeric(c.appId) &&
     numeric(c.configId) &&

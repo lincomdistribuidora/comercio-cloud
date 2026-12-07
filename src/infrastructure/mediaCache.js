@@ -73,7 +73,7 @@ export const mediaCache = {
       const entry = await requestResult(db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(key));
       if (!entry?.blob) return null;
       entry.lastAccessedAt = Date.now();
-      try { void db.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(entry); } catch {}
+      try { void db.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(entry); } catch { /* Best-effort local operation; continue with the safe fallback. */ }
       return entry.blob;
     } catch {
       reportStorageProblem("unavailable");
@@ -129,7 +129,7 @@ export const mediaCache = {
       }).map((entry) => entry.key);
       await removeKeys(db, keys);
       refreshStorageStatus();
-    } catch {}
+    } catch { /* Best-effort local operation; continue with the safe fallback. */ }
   },
   async removeTenant(tenantId) {
     try {
@@ -138,6 +138,6 @@ export const mediaCache = {
       const entries = await requestResult(db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll());
       await removeKeys(db, entries.filter((entry) => entry.tenantId === tenantId).map((entry) => entry.key));
       refreshStorageStatus();
-    } catch {}
+    } catch { /* Best-effort local operation; continue with the safe fallback. */ }
   },
 };

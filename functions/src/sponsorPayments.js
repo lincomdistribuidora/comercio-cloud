@@ -146,7 +146,7 @@ async function fetchMercadoPago(url, token, options = {}) {
   const responseText = await response.text();
   let payload = {};
   try { payload = responseText ? JSON.parse(responseText) : {}; }
-  catch { payload = {}; }
+  catch { /* Invalid provider JSON keeps the safe empty-object fallback. */ }
   if (!response.ok) {
     const safeDetails = normalizeMercadoPagoErrorDetails(payload, response.status, responseText);
     const error = new Error(

@@ -119,7 +119,7 @@ export function PartnerPortal() {
           accentColor: savedAppearance.accentColor === "#087f68" || !savedAppearance.accentColor ? "#60a5fa" : savedAppearance.accentColor,
         };
         let localCatalog = null;
-        try { localCatalog = localStorage.getItem("orbita-partner-catalog:" + data.code); } catch {}
+        try { localCatalog = localStorage.getItem("orbita-partner-catalog:" + data.code); } catch { /* Best-effort local operation; continue with the safe fallback. */ }
         const nextCatalog = data.catalog || (localCatalog ? JSON.parse(localCatalog) : DEFAULT_CATALOG);
         setAppearance(nextAppearance); setDraftAppearance(nextAppearance);
         setCatalog(nextCatalog); setDraftCatalog(nextCatalog);

@@ -44,7 +44,7 @@ export function instagramConfig(input = {}) {
       (u.protocol === "https:" ||
         (u.protocol === "http:" &&
           ["localhost", "127.0.0.1"].includes(u.hostname)));
-  } catch {}
+  } catch { /* Invalid URLs leave the integration marked as unavailable. */ }
   return {
     ...c,
     ready:

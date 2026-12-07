@@ -39,7 +39,7 @@ export function PublicPartnerCatalog() {
           else setError("Este parceiro ainda não publicou seu catálogo.");
           return () => { active = false; };
         }
-      } catch {}
+      } catch { /* Best-effort local operation; continue with the safe fallback. */ }
     }
     httpsCallable(firebase.functions, "partnerPublicCatalog")({ code })
       .then(({ data }) => { if (active) setCatalog(data); })

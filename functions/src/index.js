@@ -889,9 +889,8 @@ async function handleCommand(req, meter) {
           })();
       const paid = integer(payments.reduce((sum, payment) => sum + payment.amount, 0), 0, total);
       const customerId = p.customerId ? identifier(p.customerId) : "";
-      let customerSnapshot = null;
       if (customerId) {
-        customerSnapshot = await meteredGet(tx, ref("customers", customerId));
+        const customerSnapshot = await meteredGet(tx, ref("customers", customerId));
         if (!customerSnapshot.exists || customerSnapshot.get("archived") === true) fail("Cliente não encontrado.");
       }
       if (!customerId && paid !== total) fail("Selecione um cliente para deixar saldo pendente.");
@@ -997,9 +996,8 @@ async function handleCommand(req, meter) {
       }
       const customerId = sale.customerId || "";
       const serviceItems = items.filter((item) => item.serviceId);
-      let customerSnapshot = null;
       if (customerId && serviceItems.length) {
-        customerSnapshot = await meteredGet(tx, ref("customers", identifier(customerId)));
+        const customerSnapshot = await meteredGet(tx, ref("customers", identifier(customerId)));
         if (!customerSnapshot.exists) fail("Cliente não encontrado.");
       }
       const payments = Array.isArray(sale.payments)

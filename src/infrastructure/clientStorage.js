@@ -9,9 +9,9 @@ export async function inspectClientStorage() {
   const storage = globalThis.navigator?.storage;
   if (!storage) return { supported: false, persistentSupported: false, persisted: false, low: false };
   let estimate = {};
-  try { estimate = await storage.estimate?.() || {}; } catch {}
+  try { estimate = await storage.estimate?.() || {}; } catch { /* Best-effort local operation; continue with the safe fallback. */ }
   let persisted = false;
-  try { persisted = await storage.persisted?.() || false; } catch {}
+  try { persisted = await storage.persisted?.() || false; } catch { /* Best-effort local operation; continue with the safe fallback. */ }
   const usage = Number(estimate.usage) || 0;
   const quota = Number(estimate.quota) || 0;
   const available = quota > 0 ? Math.max(0, quota - usage) : null;
@@ -49,7 +49,7 @@ export async function requestPersistentStorage() {
     return false;
   }
   let granted = false;
-  try { granted = await storage.persist(); } catch {}
+  try { granted = await storage.persist(); } catch { /* Best-effort local operation; continue with the safe fallback. */ }
   emitStorageEvent(granted ? "orbita:storage-refresh" : "orbita:storage-warning", {
     reason: granted ? "refreshed" : "persistence-denied",
   });

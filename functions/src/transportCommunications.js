@@ -8,7 +8,7 @@ const LABELS = { authority: "Órgão gestor · CETURB", union: "Sindicato · GVB
 function fail(message, code = "failed-precondition") { throw new HttpsError(code, message); }
 function clean(value, max = 240) {
   return typeof value === "string"
-    ? value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, max)
+    ? value.replace(/\p{Cc}/gu, (character) => ["\t", "\n", "\r"].includes(character) ? character : "").trim().slice(0, max)
     : "";
 }
 function uniqueStrings(value, max = 30) {
@@ -146,7 +146,7 @@ export const transportCommunications = onCall({ region: "southamerica-east1" }, 
   if (!targetTypes.every((type) => allowedTypes.has(type))) fail("Este perfil não pode publicar para um dos tipos de organização selecionados.");
   if (targetTypes.length === 0 && targetTenantIds.length === 0) fail("Selecione ao menos uma organização destinatária.");
   if (targetTenantIds.includes(tenantId)) fail("Não é possível enviar uma mensagem para o próprio estabelecimento.");
-  let recipients = [];
+  let recipients;
   if (targetTenantIds.length) {
     const snapshots = await Promise.all(targetTenantIds.map((id) => db.doc(`tenants/${id}`).get()));
     recipients = snapshots.map((snap) => ({ snap, data: snap.data() }));

@@ -30,7 +30,7 @@ export function BarbershopLoyalty({ data, member, run, busy, tenantId }) {
     setNotice("");
     const result = await run("barbershopSettings", {
       loyaltyVisitsGoal: Number(visitsGoal),
-      loyaltyReward,
+      loyaltyReward: reward,
     });
     if (result !== false) setNotice("Configurações do cartão salvas.");
   }

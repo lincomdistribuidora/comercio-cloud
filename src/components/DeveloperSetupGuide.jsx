@@ -29,7 +29,7 @@ function CommandBlock({ command, label }) {
       await navigator.clipboard.writeText(command);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
-    } catch {}
+    } catch { /* Best-effort local operation; continue with the safe fallback. */ }
   }
   return <div className="mt-2 overflow-hidden rounded-xl border border-slate-700 bg-slate-950">
     <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-3 py-2"><span className="text-xs font-semibold text-slate-300">{label}</span><button type="button" onClick={copy} className="inline-flex items-center gap-1 text-xs text-cyan-300 hover:text-cyan-200"><Copy size={13}/>{copied ? "Copiado" : "Copiar"}</button></div>
