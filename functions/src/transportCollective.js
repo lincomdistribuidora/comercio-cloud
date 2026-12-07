@@ -101,7 +101,7 @@ function recordsFor(tenantRef, kind, id) {
   return tenantRef.collection("transportData").doc(kind).collection("records").doc(id).get();
 }
 
-export const transportEnrollment = onCall(async (req) => {
+export const transportEnrollment = onCall({ cors: true }, async (req) => {
   const uid = authUid(req);
   const action = req.data?.action;
   if (action === "submit") {
