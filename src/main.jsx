@@ -14,6 +14,9 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import "./i18n";
 import App from "./App";
+import { installClientErrorCapture } from "./observability/clientErrors";
+
+installClientErrorCapture();
 
 function currentRoute() {
   const hash = window.location.hash.replace(/^#\/?/, "").split("?")[0];

@@ -1,4 +1,4 @@
-import { cloneElement, useId } from "react";
+import { Children, cloneElement, isValidElement, useId } from "react";
 import { ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 /** Ação principal compartilhada, com bloqueio durante requisições. */
@@ -22,7 +22,18 @@ export function Field({ label, children, ...props }) {
         {label}
       </label>
       {children ? (
-        cloneElement(children, { id: controlId, "aria-labelledby": labelId })
+        Children.map(children, (child) => {
+          if (
+            !isValidElement(child) ||
+            !["input", "select", "textarea"].includes(child.type)
+          ) {
+            return child;
+          }
+          return cloneElement(child, {
+            id: child.props.id || controlId,
+            "aria-labelledby": child.props["aria-labelledby"] || labelId,
+          });
+        })
       ) : (
         <input {...props} id={controlId} aria-labelledby={labelId} />
       )}

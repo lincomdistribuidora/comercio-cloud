@@ -8,6 +8,39 @@ import { classifyAccountRoles } from "./domain/accountRoles.js";
 const statuses = ["open", "in_progress", "waiting_user", "resolved", "closed"];
 const types = ["existing_issue", "new_module"];
 
+const supportOwnerEmail = "yuri.takeo.miyazaki@gmail.com";
+function diagnosticText(value, max) {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [redigido]")
+    .replace(/github_pat_[A-Za-z0-9_]+/gi, "[token redigido]")
+    .replace(/gh[pousr]_[A-Za-z0-9_]+/gi, "[token redigido]")
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[chave redigida]")
+    .replace(/(password|senha|secret|token|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[redigido]")
+    .slice(0, max);
+}
+function sanitizeDiagnostics(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) fail("Diagnóstico inválido.");
+  const errors = Array.isArray(raw.errors) ? raw.errors.slice(0, 10) : [];
+  return {
+    page: diagnosticText(raw.page || "desconhecida", 80),
+    route: diagnosticText(raw.route || "", 200).split(/[?#]/, 1)[0],
+    appVersion: diagnosticText(raw.appVersion || "", 40),
+    userAgent: diagnosticText(raw.userAgent || "", 300),
+    occurredAt: diagnosticText(raw.occurredAt || "", 40),
+    errors: errors.map(item => ({
+      kind: diagnosticText(item?.kind || "frontend", 40),
+      message: diagnosticText(item?.message || "Erro sem mensagem", 1000),
+      stack: diagnosticText(item?.stack || "", 5000),
+      componentStack: diagnosticText(item?.componentStack || "", 3000),
+      source: diagnosticText(item?.source || "", 300),
+      line: Number.isInteger(item?.line) ? item.line : null,
+      column: Number.isInteger(item?.column) ? item.column : null,
+    })),
+  };
+}
+
+
 function fail(message, code = "invalid-argument") {
   throw new HttpsError(code, message);
 }
@@ -24,6 +57,32 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
   const admin = isPlatformOperator(req.auth.token);
   const action = req.data?.action || "list";
 
+  if (action === "report_error") {
+    const diagnostics = sanitizeDiagnostics(req.data?.diagnostics);
+    if (!diagnostics.errors.length) fail("Não há erros capturados para enviar.");
+    const tenantId = typeof req.data?.tenantId === "string" ? req.data.tenantId : "";
+    if (tenantId) {
+      if (tenantId.includes("/") || tenantId.length > 128) fail("Estabelecimento inválido.");
+      const member = await db.doc("tenants/" + tenantId + "/members/" + uid).get();
+      if (!(member.data()?.active === true)) fail("Você não tem acesso ao estabelecimento informado.", "permission-denied");
+    }
+    const userDescription = clean(req.data?.description || "", 1500, false);
+    const title = "Erro reportado: " + (diagnostics.page || "página não identificada");
+    const description = userDescription || "O cliente enviou um relatório técnico pelo botão de suporte da aplicação."; 
+    const requesterRoles = await classifyAccountRoles(db, uid, req.auth.token);
+    const ref = db.collection("supportTickets").doc();
+    const number = "SUP-" + ref.id.slice(-8).toUpperCase();
+    const now = new Date().toISOString();
+    await ref.create({
+      number, requesterUid:uid, requesterEmail:req.auth.token.email || "", requesterRoles,
+      tenantId:tenantId || null, type:"existing_issue", category:"Erro da aplicação", priority:"high",
+      title, description, errorReport:true, supportEmail:supportOwnerEmail, diagnostics,
+      messages:[{id:ref.id + "-initial", actorUid:uid, actorName:req.auth.token.name || req.auth.token.email || "Usuário", body:description, createdAt:now}],
+      history:[{status:"open", actorUid:uid, createdAt:now}],
+      status:"open", createdAt:FieldValue.serverTimestamp(), updatedAt:FieldValue.serverTimestamp(),
+    });
+    return {id:ref.id, number, status:"open", supportEmail:supportOwnerEmail};
+  }
   if (action === "create") {
     const type = req.data?.type;
     if (!types.includes(type)) fail("Tipo de solicitação inválido.");
@@ -162,6 +221,8 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
     const ref = db.collection("supportTickets").doc(ticketId);
     const snapshot = await ref.get();
     if (!snapshot.exists) fail("Chamado não encontrado.", "not-found");
+    if (snapshot.get("errorReport") === true && ["resolved", "closed"].includes(status) && !note)
+      fail("Registre o teste de validação antes de concluir este erro.", "failed-precondition");
     await ref.update({
       status,
       priority:req.data?.priority && ["low","normal","high","urgent"].includes(req.data.priority) ? req.data.priority : snapshot.get("priority"),

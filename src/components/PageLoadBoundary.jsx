@@ -1,4 +1,5 @@
 import { Component } from "react";
+import { recordClientError } from "../observability/clientErrors";
 
 export class PageLoadBoundary extends Component {
   state = { failed: false };
@@ -8,9 +9,15 @@ export class PageLoadBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
+    const page = this.props.pageName || "desconhecida";
     console.error("[Órbita] Falha ao renderizar página", {
-      page: this.props.pageName || "desconhecida",
+      page,
       message: error?.message || String(error),
+      componentStack: info?.componentStack || "",
+    });
+    recordClientError(error, {
+      kind: "react",
+      page,
       componentStack: info?.componentStack || "",
     });
   }
@@ -24,7 +31,7 @@ export class PageLoadBoundary extends Component {
         >
           <h2 className="font-semibold">Não foi possível abrir esta página.</h2>
           <p className="mt-2 text-sm">
-            O menu e o cabeçalho continuam disponíveis. Você pode voltar ao painel ou abrir outra página pelo menu.
+            O menu e o cabeçalho continuam disponíveis. Use “Reportar erro” para enviar os detalhes técnicos ao suporte e acompanhar a solução.
           </p>
           <button
             type="button"

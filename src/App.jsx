@@ -83,6 +83,7 @@ const BarbershopWorkspace = lazy(() => import("./pages/BarbershopWorkspace.jsx")
 const BarbershopLoyalty = lazy(() => import("./pages/BarbershopLoyalty.jsx").then((m) => ({ default: m.BarbershopLoyalty })));
 import { Button, Field, Card } from "./components/ui";
 import { PageLoadBoundary } from "./components/PageLoadBoundary";
+import { ClientErrorReporter } from "./components/ClientErrorReporter";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
   const [page, setPage] = useState("overview");
@@ -761,6 +762,7 @@ export default function App() {
                 })}
             </div>
           </div>
+          <ClientErrorReporter tenantId={w.tenantId || ""} />
           <footer className="border-t border-slate-200 dark:border-slate-700 px-6 py-5 text-center text-xs leading-6 text-slate-500 dark:text-slate-400 lg:px-10">
             <p className="font-medium">Ambiente em fase de desenvolvimento por Yuri Takeo Miyazaki.</p>
             <p>
