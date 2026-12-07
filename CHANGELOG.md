@@ -1,3 +1,10 @@
+## [0.26.1] - 2026-12-07
+
+### Corrigido
+- Aceita a combinação completa de módulos ativos ao cadastrar empresas com vários segmentos.
+- Registra falhas tratadas pelas operações Firebase e mantém um atalho flutuante de suporte, inclusive antes do primeiro estabelecimento.
+- Permite abrir chamado manual com descrição quando nenhum log técnico foi capturado.
+
 ## [0.25.8] - 2026-12-07
 
 ### Segurança
