@@ -40,7 +40,7 @@ git commit -m "test: [v0.25.6] registra relatórios locais de qualidade"
 git push origin dev
 ```
 
-O scanner npm atual requer Node.js 22.12 ou superior. No Windows, o relatório executa o ESLint diretamente pelo Node e usa shell apenas ao chamar `npm.cmd`, para que caminhos do repositório com espaços funcionem corretamente. Confira com `node --version`.
+O scanner npm atual requer Node.js 22.12 ou superior. O lockfile fixa node-forge em 1.4.4 para atender ao alerta GHSA-w73w-hhm4-q25p sem fazer downgrade do SonarScanner v5. No Windows, o relatório executa o ESLint diretamente pelo Node e usa shell apenas ao chamar `npm.cmd`, para que caminhos do repositório com espaços funcionem corretamente. Confira com `node --version`.
 
 
 ## Diagnóstico local do navegador

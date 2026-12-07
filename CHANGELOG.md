@@ -1,3 +1,8 @@
+## [0.25.8] - 2026-12-07
+
+### Segurança
+- Atualiza a dependência transitiva node-forge para 1.4.4 por override, mantendo o SonarScanner v5 e corrigindo o alerta GHSA-w73w-hhm4-q25p.
+
 ## [0.25.7] - 2026-12-07
 
 ### Corrigido
