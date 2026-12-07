@@ -1,0 +1,42 @@
+{
+  "createdAt": "2026-12-07T02:53:51.260Z",
+  "version": "0.25.5",
+  "lint": {
+    "errors": null,
+    "warnings": null,
+    "parseError": "O relatório JSON do ESLint não pôde ser interpretado."
+  },
+  "results": [
+    {
+      "name": "eslint",
+      "exitCode": 1,
+      "report": "eslint-console.txt"
+    },
+    {
+      "name": "tests-root",
+      "exitCode": 0,
+      "report": "tests-root.txt"
+    },
+    {
+      "name": "functions-check",
+      "exitCode": 0,
+      "report": "functions-check.txt"
+    },
+    {
+      "name": "tests-functions",
+      "exitCode": 0,
+      "report": "tests-functions.txt"
+    },
+    {
+      "name": "build-emulator",
+      "exitCode": 0,
+      "report": "build-emulator.txt"
+    },
+    {
+      "name": "sonar",
+      "exitCode": null,
+      "skipped": true,
+      "report": "sonar.txt"
+    }
+  ]
+}
