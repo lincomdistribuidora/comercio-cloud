@@ -14,8 +14,7 @@ function readSeen(uid) {
 }
 
 export function NotificationControls({ user, tenantId = "" }) {
-  const [tickets, setTickets] = useState([]);
-  const [seenByTicket, setSeenByTicket] = useState({});
+  const [supportState, setSupportState] = useState({ uid: "", tickets: [], seenByTicket: {} });
   const [notificationOpen, setNotificationOpen] = useState(false);
   const notificationDetailsRef = useRef(null);
 
@@ -42,20 +41,19 @@ export function NotificationControls({ user, tenantId = "" }) {
   }, [notificationOpen]);
 
   useEffect(() => {
-    if (!isFirebase || !user?.uid) {
-      setTickets([]);
-      setSeenByTicket({});
-      return undefined;
-    }
+    if (!isFirebase || !user?.uid) return undefined;
     let active = true;
     const refreshTickets = async () => {
       try {
         const { data } = await httpsCallable(firebase.functions, "supportTickets")({ action: "list" });
         if (!active) return;
-        setTickets(Array.isArray(data?.tickets) ? data.tickets : []);
-        setSeenByTicket(readSeen(user.uid));
+        setSupportState({
+          uid: user.uid,
+          tickets: Array.isArray(data?.tickets) ? data.tickets : [],
+          seenByTicket: readSeen(user.uid),
+        });
       } catch {
-        if (active) setTickets([]);
+        if (active) setSupportState((current) => current.uid === user.uid ? { ...current, tickets: [] } : current);
       }
     };
     void refreshTickets();
@@ -69,13 +67,21 @@ export function NotificationControls({ user, tenantId = "" }) {
   }, [user?.uid]);
 
   if (!isFirebase || !user?.uid) return null;
+  const currentSupportState = supportState.uid === user.uid
+    ? supportState
+    : { tickets: [], seenByTicket: {} };
+  const { tickets, seenByTicket } = currentSupportState;
   const unread = unreadSupportTickets(tickets, seenByTicket);
   const showSupport = shouldShowSupportShortcut(tickets, seenByTicket);
 
   function openSupport() {
     const nextSeen = markSupportTicketsSeen(tickets, seenByTicket);
-    try { localStorage.setItem(seenKey(user.uid), JSON.stringify(nextSeen)); } catch {}
-    setSeenByTicket(nextSeen);
+    try {
+      localStorage.setItem(seenKey(user.uid), JSON.stringify(nextSeen));
+    } catch {
+      // A atualização em memória ainda vale para esta sessão se o navegador bloquear o armazenamento.
+    }
+    setSupportState((current) => ({ ...current, uid: user.uid, seenByTicket: nextSeen }));
     window.location.assign(`/#/suporte?tenantId=${encodeURIComponent(tenantId)}`);
   }
 
