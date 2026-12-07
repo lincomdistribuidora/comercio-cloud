@@ -32,6 +32,7 @@ const Files = lazy(() => import("./pages/Files.jsx").then((m) => ({ default: m.F
 
 import { useTheme } from "./application/useTheme";
 import { Preferences } from "./components/Preferences";
+import { NotificationControls } from "./components/NotificationControls";
 import { DemoSessionSwitch } from "./components/DemoSessionSwitch";
 
 import { useTranslation } from "react-i18next";
@@ -308,6 +309,23 @@ export default function App() {
     </main>;
   if (!w.tenant && transportApplication?.status === "approved")
     return <main className="mx-auto max-w-2xl space-y-5 p-8"><Card title="Acesso aprovado"><p>Seu acesso foi aprovado. Atualize a sessão para carregar o estabelecimento e os módulos.</p><Button className="mt-4" onClick={() => window.location.reload()}>Abrir portal</Button></Card>{supportReporter}</main>;
+  const adminFirstLoginKey = w.user?.uid ? `orbita:platform-admin-first-login:${w.user.uid}` : "";
+  let adminFirstLoginComplete = false;
+  try { adminFirstLoginComplete = Boolean(adminFirstLoginKey && localStorage.getItem(adminFirstLoginKey) === "true"); } catch {}
+  if (w.user.platformAdmin && !w.tenant && !adminFirstLoginComplete)
+    return (
+      <main className="mx-auto max-w-xl space-y-5 p-10">
+        <h1 className="text-3xl font-bold">◉ {t("brand")}</h1>
+        <Card title="Bem-vindo à Administração da plataforma">
+          <p className="text-sm text-slate-600 dark:text-slate-300">No primeiro acesso, o cadastro de empresas e as opções de configuração ficam ocultos. Finalize esta entrada e, ao entrar novamente, você poderá criar empresas normalmente.</p>
+          <Button className="mt-5" onClick={async () => {
+            try { localStorage.setItem(adminFirstLoginKey, "true"); } catch {}
+            await repository.logout();
+          }}>Finalizar primeiro acesso e sair</Button>
+        </Card>
+        {supportReporter}
+      </main>
+    );
   if (!w.tenant)
     return (
       <main className="mx-auto max-w-xl p-10">
@@ -620,6 +638,7 @@ export default function App() {
               <div className="min-w-0 max-w-[42vw] sm:max-w-none">
                 <SessionGreeting user={w.user} member={member} />
               </div>
+              <NotificationControls user={w.user} tenantId={w.tenantId} />
               <button
                 type="button"
                 onClick={toggleTheme}

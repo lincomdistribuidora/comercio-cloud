@@ -1,0 +1,87 @@
+import { useEffect, useState } from "react";
+import { httpsCallable } from "firebase/functions";
+import { Bell, MessageCircle } from "lucide-react";
+import { firebase, isFirebase } from "../infrastructure/firebase";
+import { NotificationPreferences } from "./NotificationPreferences";
+import { markSupportTicketsSeen, shouldShowSupportShortcut, unreadSupportTickets } from "../domain/supportIndicator";
+
+function seenKey(uid) { return `orbita:support-ticket-seen:${uid}`; }
+function readSeen(uid) {
+  try {
+    const value = JSON.parse(localStorage.getItem(seenKey(uid)) || "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch { return {}; }
+}
+
+export function NotificationControls({ user, tenantId = "" }) {
+  const [tickets, setTickets] = useState([]);
+  const [seenByTicket, setSeenByTicket] = useState({});
+  const [notificationOpen, setNotificationOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isFirebase || !user?.uid) {
+      setTickets([]);
+      setSeenByTicket({});
+      return undefined;
+    }
+    let active = true;
+    const refreshTickets = async () => {
+      try {
+        const { data } = await httpsCallable(firebase.functions, "supportTickets")({ action: "list" });
+        if (!active) return;
+        setTickets(Array.isArray(data?.tickets) ? data.tickets : []);
+        setSeenByTicket(readSeen(user.uid));
+      } catch {
+        if (active) setTickets([]);
+      }
+    };
+    void refreshTickets();
+    const timer = window.setInterval(refreshTickets, 60_000);
+    window.addEventListener("focus", refreshTickets);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshTickets);
+    };
+  }, [user?.uid]);
+
+  if (!isFirebase || !user?.uid) return null;
+  const unread = unreadSupportTickets(tickets, seenByTicket);
+  const showSupport = shouldShowSupportShortcut(tickets, seenByTicket);
+
+  function openSupport() {
+    const nextSeen = markSupportTicketsSeen(tickets, seenByTicket);
+    try { localStorage.setItem(seenKey(user.uid), JSON.stringify(nextSeen)); } catch {}
+    setSeenByTicket(nextSeen);
+    window.location.assign(`/#/suporte?tenantId=${encodeURIComponent(tenantId)}`);
+  }
+
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      <details className="relative">
+        <summary
+          aria-label="Notificações do Órbita"
+          title="Notificações do Órbita"
+          className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700"
+        >
+          <Bell size={17} />
+        </summary>
+        <div className="absolute right-0 top-12 z-[120] max-h-[min(80vh,42rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-surface p-3 shadow-2xl dark:border-slate-700">
+          <NotificationPreferences compact />
+        </div>
+      </details>
+      {showSupport && (
+        <button
+          type="button"
+          onClick={openSupport}
+          aria-label={unread.length ? `Abrir suporte: ${unread.length} atualização(ões) não lida(s)` : "Abrir suporte"}
+          title={unread.length ? `${unread.length} atualização(ões) de suporte não lida(s)` : "Chamados de suporte em andamento"}
+          className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${unread.length ? "animate-pulse border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200" : "border-slate-200 dark:border-slate-700"}`}
+        >
+          <MessageCircle size={17} />
+          {unread.length > 0 && <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">{unread.length}</span>}
+        </button>
+      )}
+    </div>
+  );
+}
