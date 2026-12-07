@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { Bell, MessageCircle } from "lucide-react";
 import { firebase, isFirebase } from "../infrastructure/firebase";
@@ -17,6 +17,29 @@ export function NotificationControls({ user, tenantId = "" }) {
   const [tickets, setTickets] = useState([]);
   const [seenByTicket, setSeenByTicket] = useState({});
   const [notificationOpen, setNotificationOpen] = useState(false);
+  const notificationDetailsRef = useRef(null);
+
+  useEffect(() => {
+    if (!notificationOpen) return undefined;
+    const closeOnOutsideClick = (event) => {
+      if (notificationDetailsRef.current && !notificationDetailsRef.current.contains(event.target)) {
+        notificationDetailsRef.current.open = false;
+        setNotificationOpen(false);
+      }
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") {
+        notificationDetailsRef.current?.removeAttribute("open");
+        setNotificationOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick, true);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick, true);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [notificationOpen]);
 
   useEffect(() => {
     if (!isFirebase || !user?.uid) {
@@ -58,11 +81,12 @@ export function NotificationControls({ user, tenantId = "" }) {
 
   return (
     <div className="flex shrink-0 items-center gap-2">
-      <details className="relative">
+      <details ref={notificationDetailsRef} className="relative" onToggle={(event) => setNotificationOpen(event.currentTarget.open)}>
         <summary
           aria-label="Notificações do Órbita"
+          aria-expanded={notificationOpen}
           title="Notificações do Órbita"
-          className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700"
+          className={`flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-xl border transition-colors dark:border-slate-700 ${notificationOpen ? "border-brand bg-brand/10 text-brand ring-2 ring-brand/30" : "border-slate-200"}`}
         >
           <Bell size={17} />
         </summary>
