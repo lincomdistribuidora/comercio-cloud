@@ -312,7 +312,7 @@ export default function App() {
   const adminFirstLoginKey = w.user?.uid ? `orbita:platform-admin-first-login:${w.user.uid}` : "";
   let adminFirstLoginComplete = false;
   try { adminFirstLoginComplete = Boolean(adminFirstLoginKey && localStorage.getItem(adminFirstLoginKey) === "true"); } catch {}
-  if (w.user.platformAdmin && !w.tenant && !adminFirstLoginComplete)
+  if (w.user.platformAdmin && !adminFirstLoginComplete)
     return (
       <main className="mx-auto max-w-xl space-y-5 p-10">
         <h1 className="text-3xl font-bold">◉ {t("brand")}</h1>
