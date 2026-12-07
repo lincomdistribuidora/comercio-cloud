@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { repository } from "./repository";
 import { isFirebase } from "../infrastructure/firebase";
+import { recordClientError } from "../observability/clientErrors";
 /** Orquestra sessão, seleção de estabelecimento e mutações com erro visível. */
 export function useWorkspace(activePage = "overview") {
   const [user, setUser] = useState(undefined),
@@ -9,13 +10,19 @@ export function useWorkspace(activePage = "overview") {
     [tenantId, setTenantId] = useState(""),
     [pageDataByKey, setPageDataByKey] = useState({}),
     [syncByKey, setSyncByKey] = useState({}),
-    [error, setError] = useState(""),
+    [error, setErrorState] = useState(""),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(null),
     [readyPageKey, setReadyPageKey] = useState(""),
     [salesListenerLimits, setSalesListenerLimits] = useState({});
   const activeUserUid = useRef("");
   const pageKey = activePage || "overview";
+  function setError(message) {
+    if (typeof message === "string" && message.trim()) {
+      recordClientError(message, { kind: "application", page: `#/${pageKey}` });
+    }
+    setErrorState(message);
+  }
   const currentPageKey = `${user?.uid || ""}:${tenantId}:${pageKey}`;
   const salesScopeKey = `${user?.uid || ""}:${tenantId}`;
   const requestedSalesLimit = ["sales", "reports"].includes(pageKey) ? 10_000 : 8;
