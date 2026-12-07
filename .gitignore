@@ -37,3 +37,9 @@ exports/
 
 # Também ignora links simbólicos usados no ambiente de desenvolvimento.
 functions/node_modules
+
+# Relatórios locais de qualidade podem ser revisados e commitados em temp/quality-reports/.
+.scannerwork/
+
+# Relatórios locais de qualidade são versionáveis em temp/quality-reports/.
+.scannerwork/

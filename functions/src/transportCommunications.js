@@ -31,7 +31,7 @@ function audienceMatches(message, uid, roles, departmentIds) {
   return wantedRoles.some((role) => roles.has(role)) || wantedDepartments.some((id) => departmentIds.has(id));
 }
 
-export const transportCommunications = onCall(async (req) => {
+export const transportCommunications = onCall({ region: "southamerica-east1" }, async (req) => {
   const uid = req.auth?.uid;
   if (!uid) fail("Entre na sua conta para continuar.", "unauthenticated");
   const tenantId = clean(req.data?.tenantId, 128);

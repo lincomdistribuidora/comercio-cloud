@@ -101,7 +101,7 @@ function recordsFor(tenantRef, kind, id) {
   return tenantRef.collection("transportData").doc(kind).collection("records").doc(id).get();
 }
 
-export const transportEnrollment = onCall({ cors: true }, async (req) => {
+export const transportEnrollment = onCall({ region: "southamerica-east1", cors: true }, async (req) => {
   const uid = authUid(req);
   const action = req.data?.action;
   if (action === "submit") {
@@ -198,7 +198,7 @@ export const transportEnrollment = onCall({ cors: true }, async (req) => {
   fail("Ação de acesso ao transporte inválida.");
 });
 
-export const transportManagement = onCall(async (req) => {
+export const transportManagement = onCall({ region: "southamerica-east1" }, async (req) => {
   const uid = authUid(req);
   const tenantId = safeText(req.data?.tenantId, 128);
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(tenantId)) fail("Identificador do estabelecimento inválido.", "invalid-argument");
