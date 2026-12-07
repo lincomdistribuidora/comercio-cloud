@@ -1,4 +1,23 @@
+## [0.25.8] - 2026-12-07
+
+### Segurança
+- Atualiza a dependência transitiva node-forge para 1.4.4 por override, mantendo o SonarScanner v5 e corrigindo o alerta GHSA-w73w-hhm4-q25p.
+
+## [0.25.7] - 2026-12-07
+
+### Corrigido
+- Corrige a execução do ESLint no relatório local em Windows quando o caminho do projeto contém espaços.
+
 # Changelog
+
+## [0.25.6] - 2026-12-07
+
+### Corrigido
+- Carrega os funcionários do transporte na tela Equipe quando o módulo `transport_staff` está habilitado.
+- Normaliza listas retornadas pelas APIs de transporte e evita que uma resposta incompleta derrube a tela.
+- Identifica no console qual página falhou ao renderizar e adiciona rótulos da navegação de transporte.
+- Explicita extensões JSX nos imports dinâmicos das páginas para facilitar a resolução do Vite.
+
 
 ## [0.24.9] - 2026-12-05
 

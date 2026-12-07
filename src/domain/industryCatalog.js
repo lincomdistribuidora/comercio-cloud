@@ -11,6 +11,7 @@ export const INDUSTRIES = Object.freeze([
   { id: "bakery", label: "Padaria", active: false },
   { id: "butcher", label: "Açougue", active: false },
   { id: "barbershop", label: "Barbearia", active: true },
+  { id: "public_transport", label: "Transporte coletivo", active: true },
   { id: "beauty_salon", label: "Salão de beleza", active: false },
   { id: "law", label: "Advocacia", active: false },
   { id: "engineering", label: "Engenharia", active: false },
@@ -42,6 +43,19 @@ export const MODULES = Object.freeze([
   { id: "professional_cases", label: "Processos e projetos profissionais", active: false },
   { id: "health_records", label: "Prontuários e rotinas clínicas", active: false },
   { id: "pet_care", label: "Serviços e histórico pet", active: false },
+  { id: "transport", label: "Transporte coletivo · acesso ao espaço", active: true },
+  { id: "transport_planning", label: "Programação de linhas e itinerários", active: true },
+  { id: "transport_scheduling", label: "Criação e gestão de escalas", active: true },
+  { id: "transport_workpoints", label: "Ponto de trabalho", active: true },
+  { id: "transport_traffic_ops", label: "Operacional do tráfego", active: true },
+  { id: "transport_traffic_admin", label: "Administrativo do tráfego", active: true },
+  { id: "transport_staff", label: "Equipe e perfis operacionais", active: true },
+  { id: "transport_fleet", label: "Frota e tipos de veículos", active: true },
+  { id: "transport_communications", label: "Portal de comunicação interna e regional", active: true },
+  { id: "transport_inspector_portal", label: "Portal e perfil de acesso · Fiscal de terminal", active: true },
+  { id: "transport_driver_portal", label: "Portal e perfil de acesso · Motorista", active: true },
+  { id: "transport_collector_portal", label: "Portal e perfil de acesso · Cobrador", active: true },
+  { id: "maintenance", label: "Manutenção de frota", active: true },
 ]);
 
 const COMMERCE = ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website"];
@@ -55,12 +69,14 @@ const PRESETS = Object.freeze({
   real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
   construction_company: [...COMMERCE, "property_management"],
   barbershop: ["customers", "sales", "finance", "reports", "website"],
+  public_transport: ["quality", "suppliers", "finance", "website", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "transport"],
 });
 
 // Corretoras podem ativar estoque manualmente, mas ele não é habilitado por padrão.
 const OPTIONAL_MODULES_BY_INDUSTRY = Object.freeze({
   real_estate_agent: ["stock"],
   barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"],
+  public_transport: ["maintenance"],
 });
 
 const INDUSTRY_PERMISSIONS = Object.freeze({
@@ -74,6 +90,19 @@ const INDUSTRY_PERMISSIONS = Object.freeze({
   menus: ["tables.configure"],
   property_management: ["properties.manage"],
   customers: ["customers.manage"],
+  transport: [],
+  transport_planning: ["transport.plan"],
+  transport_scheduling: ["transport.shifts"],
+  transport_workpoints: ["transport.attendance"],
+  transport_traffic_ops: ["transport.operations"],
+  transport_traffic_admin: ["transport.admin"],
+  transport_staff: ["transport.staff", "employees.manage"],
+  transport_fleet: ["transport.fleet"],
+  transport_communications: ["transport.communicate"],
+  transport_inspector_portal: ["transport.operations", "transport.attendance"],
+  transport_driver_portal: ["transport.shifts", "transport.attendance"],
+  transport_collector_portal: ["transport.shifts", "transport.attendance"],
+  maintenance: ["transport.maintenance"],
   services: ["customers.manage"],
   appointments: ["customers.manage"],
   loyalty: ["customers.manage"],
@@ -82,6 +111,16 @@ const INDUSTRY_PERMISSIONS = Object.freeze({
 export function normalizeIndustries(values) {
   const allowed = new Set(INDUSTRIES.filter((item) => item.active).map((item) => item.id));
   return [...new Set((Array.isArray(values) ? values : []).filter((id) => allowed.has(id)))];
+}
+
+export const TRANSPORT_BASE_MODULES = Object.freeze(["quality", "suppliers", "finance", "website"]);
+const TRANSPORT_MODULE_DEFAULTS = Object.freeze({
+  authority: ["transport_planning", "transport_scheduling", "transport_traffic_admin", "transport_staff", "transport_fleet", "transport_communications"],
+  union: ["transport_staff", "transport_communications"],
+  operator: ["transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"],
+});
+export function transportModulesForCustomerType(customerType) {
+  return [...TRANSPORT_BASE_MODULES, ...(TRANSPORT_MODULE_DEFAULTS[customerType] || [])];
 }
 
 export function modulesForIndustries(industries) {

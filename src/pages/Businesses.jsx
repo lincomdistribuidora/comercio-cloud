@@ -17,6 +17,7 @@ export function Businesses({ run, busy, tenantId }) {
   const [editName, setEditName] = useState("");
   const [editIndustries, setEditIndustries] = useState([]);
   const [editModules, setEditModules] = useState([]);
+  const [editTransportProfile, setEditTransportProfile] = useState({ customerType: "operator", country: "Brasil", state: "Espírito Santo", city: "", organizationName: "" });
   const [editCurrency, setEditCurrency] = useState("BRL");
   const [editLocation, setEditLocation] = useState("");
   const [editSalePolicy, setEditSalePolicy] = useState("automatic");
@@ -27,6 +28,7 @@ export function Businesses({ run, busy, tenantId }) {
   const [businessName, setBusinessName] = useState("");
   const [industries, setIndustries] = useState(["distributor"]);
   const [modules, setModules] = useState(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus"]);
+  const [transportProfile, setTransportProfile] = useState({ customerType: "operator", country: "Brasil", state: "Espírito Santo", city: "", organizationName: "" });
   const [showCreate, setShowCreate] = useState(false);
   const [promoteOnOrbita, setPromoteOnOrbita] = useState(false);
   const sponsorEligible = rows.some((row) => row.sponsorEligible === true);
@@ -114,6 +116,7 @@ export function Businesses({ run, busy, tenantId }) {
     const safeModules = normalizeModulesForIndustries(row.enabledModules, selectedIndustries);
     setEditIndustries(selectedIndustries);
     setEditModules(safeModules.length ? safeModules : modulesForIndustries(selectedIndustries));
+    setEditTransportProfile(row.transportProfile || { customerType: "operator", country: "Brasil", state: "Espírito Santo", city: "", organizationName: "" });
     setEditCurrency(row.currency || "BRL");
     setEditLocation(row.location || "");
     setEditSalePolicy(row.salePolicy || "automatic");
@@ -145,6 +148,7 @@ export function Businesses({ run, busy, tenantId }) {
         salePolicy: editSalePolicy,
         allowNegativeStock: editModules.includes("stock") && editAllowNegativeStock,
         promoteOnOrbita: editPromoteOnOrbita,
+        transportProfile: editTransportProfile,
       }, editTarget.id);
       if (result === false) return;
       const updatedRows = await refreshRows(true);
@@ -220,7 +224,7 @@ export function Businesses({ run, busy, tenantId }) {
               </Field>
             )}
             <div className="sm:col-span-3">
-              <IndustrySetupFields industries={industries} onIndustriesChange={setIndustries} modules={modules} onModulesChange={setModules} businessName={businessName} />
+              <IndustrySetupFields industries={industries} onIndustriesChange={setIndustries} modules={modules} onModulesChange={setModules} businessName={businessName} transportProfile={transportProfile} onTransportProfileChange={setTransportProfile} />
             </div>
             <fieldset className="sm:col-span-3 rounded-xl border border-cyan-200/40 bg-cyan-50/60 p-4 dark:border-cyan-800 dark:bg-cyan-950/20"><label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-0.5 w-auto" type="checkbox" checked={promoteOnOrbita} disabled={!sponsorEligible} onChange={(e) => setPromoteOnOrbita(e.target.checked)} />Divulgar esta empresa no carrossel da Órbita</label><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{sponsorEligible ? "Patrocínio ativo: a divulgação poderá ser ativada depois que a logo for cadastrada nas configurações da empresa. A opção começa desmarcada." : "Disponível somente para patrocinadores ativos. A opção começa desmarcada."}</p></fieldset>
             <div className="flex items-end">
@@ -307,7 +311,7 @@ export function Businesses({ run, busy, tenantId }) {
               </select>
             </Field>
             <div className="sm:col-span-2">
-              <IndustrySetupFields industries={editIndustries} onIndustriesChange={setEditIndustries} modules={editModules} onModulesChange={setEditModules} businessName={editName} />
+              <IndustrySetupFields industries={editIndustries} onIndustriesChange={setEditIndustries} modules={editModules} onModulesChange={setEditModules} businessName={editName} transportProfile={editTransportProfile} onTransportProfileChange={setEditTransportProfile} />
             </div>
             <Field label={t("settings.location")} name="editLocation">
               <input value={editLocation} onChange={(e) => setEditLocation(e.target.value)} maxLength={300} />

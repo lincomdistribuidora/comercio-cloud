@@ -22,7 +22,7 @@ function isAppleMobile() {
   return /iPad|iPhone|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
 }
 
-export function NotificationPreferences({ compact = false }) {
+export function NotificationPreferences({ compact = false, supportOnly = false }) {
   const [supported, setSupported] = useState(null);
   const [permission, setPermission] = useState(() => typeof Notification === "undefined" ? "unsupported" : Notification.permission);
   const [categories, setCategories] = useState(DEFAULTS);
@@ -32,6 +32,7 @@ export function NotificationPreferences({ compact = false }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const visibleOptions = supportOnly ? OPTIONS.filter(([key]) => key === "support") : OPTIONS;
 
   async function readDeviceToken() {
     if (!VAPID_KEY || typeof Notification === "undefined" || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return "";
@@ -177,7 +178,7 @@ export function NotificationPreferences({ compact = false }) {
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex items-start gap-3">
         <Bell className="mt-1 shrink-0 text-cyan-600 dark:text-cyan-300" size={20}/>
-        <div><h2 className="font-semibold">Notificações do Órbita</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">A permissão é por dispositivo. Escolha também quais tipos de aviso deseja receber.</p></div>
+        <div><h2 className="font-semibold">{supportOnly ? "Notificações dos chamados" : "Notificações do Órbita"}</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{supportOnly ? "Ative os avisos de respostas e mudanças de situação dos seus chamados." : "A permissão é por dispositivo. Escolha também quais tipos de aviso deseja receber."}</p></div>
       </div>
       <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold dark:bg-slate-800">{statusText}</span>
     </div>
@@ -193,12 +194,12 @@ export function NotificationPreferences({ compact = false }) {
     </div>}
     <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy || !isFirebase}>
       <legend className="mb-2 text-sm font-semibold">Quais alertas você quer receber?</legend>
-      {OPTIONS.map(([key, label]) => <label key={key} className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">
+      {visibleOptions.map(([key, label]) => <label key={key} className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">
         <input type="checkbox" checked={categories[key] !== false} onChange={(event) => setCategories((value) => ({ ...value, [key]: event.target.checked }))}/>
         <span>{label}</span>
       </label>)}
     </fieldset>
-    <button type="button" disabled={busy || !isFirebase} onClick={saveCategories} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800">{busy ? "Salvando…" : "Salvar preferências"}</button>
+    <button type="button" disabled={busy || !isFirebase} onClick={saveCategories} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800">{busy ? "Salvando…" : supportOnly ? "Salvar avisos de suporte" : "Salvar preferências"}</button>
     {notice && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{notice}</p>}
     {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>}
   </section>;

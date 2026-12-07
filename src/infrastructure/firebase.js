@@ -37,10 +37,11 @@ function configure() {
     ),
     storage = getStorage(app);
   if (env.VITE_USE_EMULATORS === "true") {
-    connectAuthEmulator(auth, "http://127.0.0.1:9099");
-    connectFirestoreEmulator(db, "127.0.0.1", 8080);
-    connectFunctionsEmulator(functions, "127.0.0.1", 5001);
-    connectStorageEmulator(storage, "127.0.0.1", 9199);
+    const emulatorHost = window.location.hostname === "localhost" ? "localhost" : "127.0.0.1";
+    connectAuthEmulator(auth, `http://${emulatorHost}:9099`);
+    connectFirestoreEmulator(db, emulatorHost, 8080);
+    connectFunctionsEmulator(functions, emulatorHost, 5001);
+    connectStorageEmulator(storage, emulatorHost, 9199);
   }
   return { auth, db, functions, storage };
 }

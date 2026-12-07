@@ -1,12 +1,78 @@
 import { randomUUID } from "node:crypto";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
+import { getMessaging } from "firebase-admin/messaging";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { classifyAccountRoles } from "./domain/accountRoles.js";
 
 const statuses = ["open", "in_progress", "waiting_user", "resolved", "closed"];
 const types = ["existing_issue", "new_module"];
+
+const supportOwnerEmail = "yuri.takeo.miyazaki@gmail.com";
+function diagnosticText(value, max) {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [redigido]")
+    .replace(/github_pat_[A-Za-z0-9_]+/gi, "[token redigido]")
+    .replace(/gh[pousr]_[A-Za-z0-9_]+/gi, "[token redigido]")
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[chave redigida]")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[e-mail redigido]")
+    .replace(/(password|senha|secret|token|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[redigido]")
+    .slice(0, max);
+}
+function sanitizeDiagnostics(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) fail("Diagnóstico inválido.");
+  const errors = Array.isArray(raw.errors) ? raw.errors.slice(0, 10) : [];
+  return {
+    page: diagnosticText(raw.page || "desconhecida", 80),
+    route: diagnosticText(raw.route || "", 200).split(/[?#]/, 1)[0],
+    appVersion: diagnosticText(raw.appVersion || "", 40),
+    userAgent: diagnosticText(raw.userAgent || "", 300),
+    occurredAt: diagnosticText(raw.occurredAt || "", 40),
+    errors: errors.map(item => ({
+      kind: diagnosticText(item?.kind || "frontend", 40),
+      message: diagnosticText(item?.message || "Erro sem mensagem", 1000),
+      stack: diagnosticText(item?.stack || "", 5000),
+      componentStack: diagnosticText(item?.componentStack || "", 3000),
+      source: diagnosticText(item?.source || "", 300),
+      line: Number.isInteger(item?.line) ? item.line : null,
+      column: Number.isInteger(item?.column) ? item.column : null,
+    })),
+  };
+}
+
+
+async function notifyTicketOwner(db, ticket, title, body) {
+  const requesterUid = ticket?.requesterUid;
+  if (!requesterUid) return;
+  try {
+    const [preferences, devices] = await Promise.all([
+      db.collection("notificationPreferences").doc(requesterUid).get(),
+      db.collection("pushDevices").where("uid", "==", requesterUid).limit(100).get(),
+    ]);
+    if (preferences.get("categories")?.support === false) return;
+    const rows = devices.docs.map(doc => ({ ref: doc.ref, ...doc.data() }))
+      .filter(row => row.enabled === true && typeof row.token === "string" && row.token.length >= 100 && row.token.length <= 4096);
+    if (!rows.length) return;
+    const link = "/#/suporte";
+    const response = await getMessaging().sendEachForMulticast({
+      tokens: rows.map(row => row.token),
+      notification: { title, body },
+      data: { category: "support", link },
+      webpush: { notification: { icon: "/orbita-icon-192.png", badge: "/orbita-icon-192.png", data: { category: "support", link } } },
+    });
+    const stale = [];
+    response.responses.forEach((result, index) => {
+      const code = result.error?.code;
+      if (!result.success && ["messaging/registration-token-not-registered", "messaging/invalid-registration-token"].includes(code))
+        stale.push(rows[index].ref.delete());
+    });
+    await Promise.all(stale);
+  } catch (error) {
+    console.warn("Não foi possível enviar notificação do chamado.", { code: error?.code || "unknown" });
+  }
+}
 
 function fail(message, code = "invalid-argument") {
   throw new HttpsError(code, message);
@@ -24,6 +90,32 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
   const admin = isPlatformOperator(req.auth.token);
   const action = req.data?.action || "list";
 
+  if (action === "report_error") {
+    const diagnostics = sanitizeDiagnostics(req.data?.diagnostics);
+    if (!diagnostics.errors.length) fail("Não há erros capturados para enviar.");
+    const tenantId = typeof req.data?.tenantId === "string" ? req.data.tenantId : "";
+    if (tenantId) {
+      if (tenantId.includes("/") || tenantId.length > 128) fail("Estabelecimento inválido.");
+      const member = await db.doc("tenants/" + tenantId + "/members/" + uid).get();
+      if (!(member.data()?.active === true)) fail("Você não tem acesso ao estabelecimento informado.", "permission-denied");
+    }
+    const userDescription = clean(req.data?.description || "", 1500, false);
+    const title = "Erro reportado: " + (diagnostics.page || "página não identificada");
+    const description = userDescription || "O cliente enviou um relatório técnico pelo botão de suporte da aplicação."; 
+    const requesterRoles = await classifyAccountRoles(db, uid, req.auth.token);
+    const ref = db.collection("supportTickets").doc();
+    const number = "SUP-" + ref.id.slice(-8).toUpperCase();
+    const now = new Date().toISOString();
+    await ref.create({
+      number, requesterUid:uid, requesterEmail:req.auth.token.email || "", requesterRoles,
+      tenantId:tenantId || null, type:"existing_issue", category:"Erro da aplicação", priority:"high",
+      title, description, errorReport:true, supportEmail:supportOwnerEmail, diagnostics,
+      messages:[{id:ref.id + "-initial", actorUid:uid, actorName:req.auth.token.name || req.auth.token.email || "Usuário", body:description, createdAt:now}],
+      history:[{status:"open", actorUid:uid, createdAt:now}],
+      status:"open", createdAt:FieldValue.serverTimestamp(), updatedAt:FieldValue.serverTimestamp(),
+    });
+    return {id:ref.id, number, status:"open", supportEmail:supportOwnerEmail};
+  }
   if (action === "create") {
     const type = req.data?.type;
     if (!types.includes(type)) fail("Tipo de solicitação inválido.");
@@ -127,6 +219,8 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
       }),
       updatedAt:FieldValue.serverTimestamp(),
     });
+    if (admin && snapshot.get("requesterUid") !== uid)
+      await notifyTicketOwner(db, snapshot.data(), "Resposta do suporte Órbita", "A equipe respondeu ao chamado " + snapshot.get("number") + ". Abra a Central de suporte para ler.");
     return {saved:true};
   }
 
@@ -162,12 +256,16 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
     const ref = db.collection("supportTickets").doc(ticketId);
     const snapshot = await ref.get();
     if (!snapshot.exists) fail("Chamado não encontrado.", "not-found");
+    if (snapshot.get("errorReport") === true && ["resolved", "closed"].includes(status) && !note)
+      fail("Registre o teste de validação antes de concluir este erro.", "failed-precondition");
     await ref.update({
       status,
       priority:req.data?.priority && ["low","normal","high","urgent"].includes(req.data.priority) ? req.data.priority : snapshot.get("priority"),
       history:FieldValue.arrayUnion({status, note, actorUid:uid, createdAt:new Date().toISOString()}),
       updatedAt:FieldValue.serverTimestamp(),
     });
+    if (snapshot.get("requesterUid") !== uid && status !== snapshot.get("status"))
+      await notifyTicketOwner(db, snapshot.data(), "Atualização do suporte Órbita", "O chamado " + snapshot.get("number") + " agora está: " + status + ".");
     return {saved:true};
   }
 

@@ -1,8 +1,9 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
-const Menus = lazy(() => import("./pages/Menus").then((m) => ({ default: m.Menus })));
-const Storefront = lazy(() => import("./pages/Storefront").then((m) => ({ default: m.Storefront })));
-const WebsiteSettings = lazy(() => import("./pages/WebsiteSettings").then((m) => ({ default: m.WebsiteSettings })));
+const Menus = lazy(() => import("./pages/Menus.jsx").then((m) => ({ default: m.Menus })));
+const TransportWorkspace = lazy(() => import("./pages/TransportWorkspace.jsx").then((m) => ({ default: m.TransportWorkspace })));
+const Storefront = lazy(() => import("./pages/Storefront.jsx").then((m) => ({ default: m.Storefront })));
+const WebsiteSettings = lazy(() => import("./pages/WebsiteSettings.jsx").then((m) => ({ default: m.WebsiteSettings })));
 import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
 import { LoadingSplash } from "./components/LoadingSplash";
@@ -13,21 +14,21 @@ import { IndustrySetupFields } from "./components/IndustrySetupFields";
 import { OrbitWelcome } from "./components/OrbitWelcome";
 import { websiteSuggestions, normalizeModulesForIndustries, industryLabels } from "./domain/industryCatalog";
 import { companyAppearance } from "./domain/companyAppearance";
-const Procurement = lazy(() => import("./components/Procurement").then((m) => ({ default: m.Procurement })));
-const LegacyExport = lazy(() => import("./pages/LegacyExport").then((m) => ({ default: m.LegacyExport })));
+const Procurement = lazy(() => import("./components/Procurement.jsx").then((m) => ({ default: m.Procurement })));
+const LegacyExport = lazy(() => import("./pages/LegacyExport.jsx").then((m) => ({ default: m.LegacyExport })));
 import { legacyExportMenuVisible } from "./domain/legacyExport";
-const BackupRestore = lazy(() => import("./pages/BackupRestore").then((m) => ({ default: m.BackupRestore })));
-const Reports = lazy(() => import("./pages/Reports").then((m) => ({ default: m.Reports })));
+const BackupRestore = lazy(() => import("./pages/BackupRestore.jsx").then((m) => ({ default: m.BackupRestore })));
+const Reports = lazy(() => import("./pages/Reports.jsx").then((m) => ({ default: m.Reports })));
 import { PanelBackContext, useBackRegistry } from "./application/usePanelBack";
 import { SessionGreeting } from "./components/SessionGreeting";
 import { AppVersion } from "./components/AppVersion";
-const PublicSite = lazy(() => import("./pages/PublicSite").then((m) => ({ default: m.PublicSite })));
-const Businesses = lazy(() => import("./pages/Businesses").then((m) => ({ default: m.Businesses })));
-const AppearanceAccessibility = lazy(() => import("./pages/AppearanceAccessibility").then((m) => ({ default: m.AppearanceAccessibility })));
-const PropertyManagement = lazy(() => import("./pages/PropertyManagement").then((m) => ({ default: m.PropertyManagement })));
-const Platform = lazy(() => import("./pages/Platform").then((m) => ({ default: m.Platform })));
-const QualityManagement = lazy(() => import("./pages/QualityManagement").then((m) => ({ default: m.QualityManagement })));
-const Files = lazy(() => import("./pages/Files").then((m) => ({ default: m.Files })));
+const PublicSite = lazy(() => import("./pages/PublicSite.jsx").then((m) => ({ default: m.PublicSite })));
+const Businesses = lazy(() => import("./pages/Businesses.jsx").then((m) => ({ default: m.Businesses })));
+const AppearanceAccessibility = lazy(() => import("./pages/AppearanceAccessibility.jsx").then((m) => ({ default: m.AppearanceAccessibility })));
+const PropertyManagement = lazy(() => import("./pages/PropertyManagement.jsx").then((m) => ({ default: m.PropertyManagement })));
+const Platform = lazy(() => import("./pages/Platform.jsx").then((m) => ({ default: m.Platform })));
+const QualityManagement = lazy(() => import("./pages/QualityManagement.jsx").then((m) => ({ default: m.QualityManagement })));
+const Files = lazy(() => import("./pages/Files.jsx").then((m) => ({ default: m.Files })));
 
 import { useTheme } from "./application/useTheme";
 import { Preferences } from "./components/Preferences";
@@ -67,8 +68,8 @@ import { firebase, isFirebase } from "./infrastructure/firebase";
 import { httpsCallable } from "firebase/functions";
 import { can } from "./domain/policy";
 
-const EmployeeVouchers = lazy(() => import("./pages/EmployeeVouchers").then((m) => ({ default: m.EmployeeVouchers })));
-const workspacePage = (name) => lazy(() => import("./pages/WorkspacePages").then((module) => ({ default: module[name] })));
+const EmployeeVouchers = lazy(() => import("./pages/EmployeeVouchers.jsx").then((m) => ({ default: m.EmployeeVouchers })));
+const workspacePage = (name) => lazy(() => import("./pages/WorkspacePages.jsx").then((module) => ({ default: module[name] })));
 const Overview = workspacePage("Overview");
 const Products = workspacePage("Products");
 const Stock = workspacePage("Stock");
@@ -78,10 +79,11 @@ const Finance = workspacePage("Finance");
 const Settings = workspacePage("Settings");
 const Usage = workspacePage("Usage");
 const Contacts = workspacePage("Contacts");
-const BarbershopWorkspace = lazy(() => import("./pages/BarbershopWorkspace").then((m) => ({ default: m.BarbershopWorkspace })));
-const BarbershopLoyalty = lazy(() => import("./pages/BarbershopLoyalty").then((m) => ({ default: m.BarbershopLoyalty })));
+const BarbershopWorkspace = lazy(() => import("./pages/BarbershopWorkspace.jsx").then((m) => ({ default: m.BarbershopWorkspace })));
+const BarbershopLoyalty = lazy(() => import("./pages/BarbershopLoyalty.jsx").then((m) => ({ default: m.BarbershopLoyalty })));
 import { Button, Field, Card } from "./components/ui";
 import { PageLoadBoundary } from "./components/PageLoadBoundary";
+import { ClientErrorReporter } from "./components/ClientErrorReporter";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
   const [page, setPage] = useState("overview");
@@ -143,6 +145,14 @@ export default function App() {
     Boolean(w.user && w.tenant && !appData && w.pageLoading);
   useEffect(() => {
     let active = true;
+    if (!w.user?.uid || !isFirebase || w.tenant) { setTransportApplication(null); return () => { active = false; }; }
+    httpsCallable(firebase.functions, "transportEnrollment")({ action: "status" })
+      .then(({ data }) => { if (active && data?.status && data.status !== "none") setTransportApplication(data); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [w.user?.uid, w.tenantId, w.tenant]);
+  useEffect(() => {
+    let active = true;
     if (!w.user?.uid || !isFirebase) {
       setPartnerAccess({ status: "ready", enrolled: false });
       return () => { active = false; };
@@ -183,6 +193,11 @@ export default function App() {
   const [onboardModules, setOnboardModules] = useState([]);
   const [onboardStep, setOnboardStep] = useState(0);
   const [businessName, setBusinessName] = useState("");
+  const [transportProfile, setTransportProfile] = useState({ customerType: "", country: "Brasil", state: "Espírito Santo", city: "", organizationName: "" });
+  const [transportApplication, setTransportApplication] = useState(null);
+  const [transportApplicationBusy, setTransportApplicationBusy] = useState(false);
+  const transportProfileValid = ["authority", "union", "operator"].includes(transportProfile.customerType)
+    && (transportProfile.customerType === "operator" || String(transportProfile.organizationName || "").trim().length >= 2);
   const [showOrbitWelcome, setShowOrbitWelcome] = useState(false);
   useEffect(() => { if (!appData?.settings?.onboardingComplete || !w.tenantId || !w.user?.uid) { setShowOrbitWelcome(false); return; } const key = `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`; setShowOrbitWelcome(localStorage.getItem(key) !== "dismissed"); }, [appData?.settings?.onboardingComplete, w.tenantId, w.user?.uid]);
   function dismissOrbitWelcome() { localStorage.setItem(`orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`, "dismissed"); setShowOrbitWelcome(false); }
@@ -258,8 +273,33 @@ export default function App() {
   async function onboard(e) {
     e.preventDefault();
     if (!onboardIndustries.length) { w.setError("Selecione pelo menos um segmento disponível."); return; }
+    if (onboardIndustries.includes("public_transport")) {
+      if (!transportProfileValid) {
+        w.setError("Selecione o tipo de cliente e informe o nome do órgão ou sindicato antes de continuar.");
+        setOnboardStep(1);
+        return;
+      }
+      setTransportApplicationBusy(true);
+      try {
+        const { data } = await httpsCallable(firebase.functions, "transportEnrollment")({ action: "submit", name: businessName, profile: transportProfile, modules: onboardModules });
+        setTransportApplication(data || { status: "pending" });
+      } catch (cause) { w.setError(cause.message || "Não foi possível enviar a solicitação."); }
+      finally { setTransportApplicationBusy(false); }
+      return;
+    }
     await w.run("onboard", { name: businessName, sectors: onboardIndustries, modules: onboardModules, siteSuggestions: websiteSuggestions(businessName, onboardIndustries), referral: new URLSearchParams(window.location.search).get("indicacao") });
   }
+  if (!w.tenant && transportApplication?.status === "pending")
+    return <main className="mx-auto max-w-2xl space-y-5 p-8">
+      <h1 className="text-3xl font-bold">Solicitação em análise</h1>
+      <Card title="Acesso ao Transporte coletivo">
+        <p>Sua solicitação para <strong>{transportApplication.organizationName || businessName}</strong> foi enviada à administração da Órbita. O acesso aos módulos será liberado depois da aprovação.</p>
+        <p className="mt-2 text-sm text-slate-500">Após a aprovação, entre novamente ou atualize esta página para abrir o portal.</p>
+        <div className="mt-4 flex gap-2"><Button onClick={() => window.location.reload()}>Atualizar situação</Button><Button secondary onClick={() => repository.logout()}>{t("logout")}</Button></div>
+      </Card>
+    </main>;
+  if (!w.tenant && transportApplication?.status === "approved")
+    return <main className="mx-auto max-w-2xl space-y-5 p-8"><Card title="Acesso aprovado"><p>Seu acesso foi aprovado. Atualize a sessão para carregar o estabelecimento e os módulos.</p><Button className="mt-4" onClick={() => window.location.reload()}>Abrir portal</Button></Card></main>;
   if (!w.tenant)
     return (
       <main className="mx-auto max-w-xl p-10">
@@ -274,8 +314,8 @@ export default function App() {
           <form onSubmit={onboard} className="space-y-5">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">{["Sua empresa", "Segmentos e módulos", "Site e conexão"].map((label, index) => <div key={label} className={`flex-1 rounded-full px-2 py-2 text-center ${onboardStep === index ? "bg-cyan-700 text-white" : onboardStep > index ? "bg-cyan-100 text-cyan-900 dark:bg-cyan-900 dark:text-cyan-100" : "bg-slate-100 dark:bg-slate-800"}`}>{index + 1}. {label}</div>)}</div>
             {onboardStep === 0 && <><div className="rounded-2xl border border-cyan-800/30 bg-cyan-50 p-4 dark:bg-cyan-950/30"><p className="font-semibold text-cyan-950 dark:text-cyan-100">Olá! Eu sou o Orbit, seu guia na Órbita.</p><p className="mt-1 text-sm text-cyan-900/80 dark:text-cyan-100/80">Vamos configurar sua empresa juntos. Primeiro, confirme o nome do negócio.</p></div><p className="text-sm text-slate-500 dark:text-slate-300">{t("onboard.description")}</p><Field label={t("settings.name")} name="name" value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Digite o nome da sua Empresa" required minLength={2} maxLength={120}/><Button type="button" disabled={businessName.trim().length < 2} onClick={() => setOnboardStep(1)}>Continuar</Button></>}
-            {onboardStep === 1 && <><p className="text-sm text-slate-500 dark:text-slate-300">Selecione os segmentos da operação. O Orbit sugere módulos disponíveis; os recursos em desenvolvimento ficam bloqueados.</p><IndustrySetupFields industries={onboardIndustries} onIndustriesChange={setOnboardIndustries} modules={onboardModules} onModulesChange={setOnboardModules} businessName={businessName} showSitePreview={false} showInstagramGuidance={false}/><div className="flex gap-3"><Button type="button" secondary onClick={() => setOnboardStep(0)}>Voltar</Button><Button type="button" disabled={!onboardIndustries.length} onClick={() => setOnboardStep(2)}>Continuar</Button></div></>}
-            {onboardStep === 2 && <><div className="rounded-2xl border border-cyan-900/20 bg-cyan-50 p-4 dark:bg-cyan-950/30"><h3 className="font-semibold">Sugestões iniciais para o site</h3><p className="mt-1 text-sm">Os textos serão salvos como rascunho; você poderá editar antes de publicar.</p><div className="mt-3 space-y-3 text-sm"><div><b>Chamada principal</b><p>{websiteSuggestions(businessName, onboardIndustries).headline}</p></div><div><b>Sobre a loja</b><p>{websiteSuggestions(businessName, onboardIndustries).description}</p></div><div><b>Mensagem inicial do WhatsApp</b><p>{websiteSuggestions(businessName, onboardIndustries).message}</p></div></div></div><div className="rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700"><b>Instagram empresarial</b><p className="mt-1 text-slate-500 dark:text-slate-300">A conexão exige uma conta profissional Business ou Creator vinculada a uma Página do Facebook. Contas pessoais não são compatíveis. Você poderá conectar depois nas configurações do site.</p></div><div className="flex flex-wrap gap-3"><Button type="button" secondary onClick={() => setOnboardStep(1)}>Voltar</Button><Button disabled={w.busy || !onboardIndustries.length}>{w.busy ? "Preparando sua empresa..." : "Criar empresa"}</Button></div></>}
+            {onboardStep === 1 && <><p className="text-sm text-slate-500 dark:text-slate-300">Selecione os segmentos da operação. O Orbit sugere módulos disponíveis; os recursos em desenvolvimento ficam bloqueados.</p><IndustrySetupFields industries={onboardIndustries} onIndustriesChange={setOnboardIndustries} modules={onboardModules} onModulesChange={setOnboardModules} businessName={businessName} showSitePreview={false} showInstagramGuidance={false} transportProfile={transportProfile} onTransportProfileChange={setTransportProfile}/><div className="flex gap-3"><Button type="button" secondary onClick={() => setOnboardStep(0)}>Voltar</Button><Button type="button" disabled={!onboardIndustries.length || (onboardIndustries.includes("public_transport") && !transportProfileValid)} onClick={() => setOnboardStep(2)}>Continuar</Button></div></>}
+            {onboardStep === 2 && <>{onboardIndustries.includes("public_transport") && !transportProfileValid && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">Volte à etapa anterior e selecione o tipo de cliente. Órgão gestor e sindicato também precisam do nome da organização.</p>}<div className="rounded-2xl border border-cyan-900/20 bg-cyan-50 p-4 dark:bg-cyan-950/30"><h3 className="font-semibold">Sugestões iniciais para o site</h3><p className="mt-1 text-sm">Os textos serão salvos como rascunho; você poderá editar antes de publicar.</p><div className="mt-3 space-y-3 text-sm"><div><b>Chamada principal</b><p>{websiteSuggestions(businessName, onboardIndustries).headline}</p></div><div><b>Sobre a loja</b><p>{websiteSuggestions(businessName, onboardIndustries).description}</p></div><div><b>Mensagem inicial do WhatsApp</b><p>{websiteSuggestions(businessName, onboardIndustries).message}</p></div></div></div><div className="rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700"><b>Instagram empresarial</b><p className="mt-1 text-slate-500 dark:text-slate-300">A conexão exige uma conta profissional Business ou Creator vinculada a uma Página do Facebook. Contas pessoais não são compatíveis. Você poderá conectar depois nas configurações do site.</p></div><div className="flex flex-wrap gap-3"><Button type="button" secondary onClick={() => setOnboardStep(1)}>Voltar</Button><Button disabled={w.busy || transportApplicationBusy || !onboardIndustries.length || (onboardIndustries.includes("public_transport") && !transportProfileValid)}>{transportApplicationBusy || w.busy ? "Enviando solicitação..." : onboardIndustries.includes("public_transport") ? "Solicitar acesso" : "Criar empresa"}</Button></div></>}
           </form>
         </Card>
         <button
@@ -303,17 +343,20 @@ export default function App() {
   // Compatibilidade defensiva: módulos antigos/incompatíveis não aparecem nem em contas já criadas.
   const enabledModules = new Set(normalizeModulesForIndustries(appData?.settings?.enabledModules, sectors));
   const hasModule = (id) => enabledModules.has(id);
+  const canUseTransport = member.role === "owner" || hasModule("transport_communications") || ["transport.manage", "transport.admin", "transport.staff", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.maintenance", "transport.communicate"].some((permission) => can(member, permission));
   const isRealEstate = sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector));
   const pages = w.user.platformAdmin ? [
     ["businesses", Building2], ["platform", ShieldCheck],
     ["platformEstablishments", Building2], ["platformSuggestions", Activity],
     ["platformDevelopers", Users],
+    ["platformTransport", Truck],
     ["platformPlans", BookOpen], ["platformBilling", Wallet],
     ["platformUsage", Activity], ["platformPayments", Wallet],
     ["platformNotifications", ShieldCheck],
   ] : [
     ...(member.role === "owner" || w.user.platformAdmin ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
+    ...(hasModule("transport") && canUseTransport ? [["transport", Truck]] : []),
     ...(hasModule("quality") && member.role === "owner" ? [["quality", ShieldCheck]] : []),
     ...(hasModule("property_management") && isRealEstate && (member.role === "owner" || can(member, "properties.manage")) ? [["properties", Home]] : []),
     ...(hasModule("products") ? [["products", Package]] : []),
@@ -325,7 +368,7 @@ export default function App() {
     ...(hasModule("services") ? [["services", Scissors]] : []),
     ...(hasModule("loyalty") ? [["loyalty", Award]] : []),
     ...(hasModule("suppliers") ? [["suppliers", Truck]] : []),
-    ...(hasModule("team") && can(member, "employees.manage") ? [["team", Users]] : []),
+    ...((hasModule("team") || hasModule("transport_staff")) && can(member, "employees.manage") ? [["team", Users]] : []),
     ...(hasModule("finance") && can(member, "finance.manage") ? [["finance", Wallet]] : []),
     ...(hasModule("website") && can(member, "website.manage") ? [["website", Building2]] : []),
     ...(hasModule("menus") && can(member, "website.manage") ? [["menus", BookOpen]] : []),
@@ -398,6 +441,8 @@ export default function App() {
     platformPayments: Platform,
     platformNotifications: Platform,
     platformDevelopers: Platform,
+    platformTransport: Platform,
+    transport: TransportWorkspace,
     quality: QualityManagement,
     services: BarbershopWorkspace,
     loyalty: BarbershopLoyalty,
@@ -481,7 +526,7 @@ export default function App() {
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
               >
                 <Icon size={18} />
-                {key === "platformDevelopers" ? "Desenvolvedores" : t("nav." + key)}
+                {key === "platformDevelopers" ? "Desenvolvedores" : key === "platformTransport" ? "Transporte coletivo" : t("nav." + key)}
               </button>
               </Fragment>
             ))}
@@ -684,6 +729,7 @@ export default function App() {
                       style={{ display: isActive ? undefined : "none" }}
                     >
                       <PageLoadBoundary
+                        pageName={pageKey}
                         key={w.tenantId + ":" + pageKey}
                         onReturn={() => navigate(w.user.platformAdmin ? "platform" : "overview")}
                       >
@@ -716,6 +762,7 @@ export default function App() {
                 })}
             </div>
           </div>
+          <ClientErrorReporter tenantId={w.tenantId || ""} />
           <footer className="border-t border-slate-200 dark:border-slate-700 px-6 py-5 text-center text-xs leading-6 text-slate-500 dark:text-slate-400 lg:px-10">
             <p className="font-medium">Ambiente em fase de desenvolvimento por Yuri Takeo Miyazaki.</p>
             <p>

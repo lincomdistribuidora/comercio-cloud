@@ -18,6 +18,8 @@ export function Team({ data: d, member, run, busy }) {
   const { t } = useTranslation();
   const realEstateEnabled = (d.settings?.sectors || []).some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && (d.settings?.enabledModules || []).includes("property_management");
   const enabledModules = d.settings?.enabledModules || [];
+  const employees = Array.isArray(d?.employees) ? d.employees : [];
+  const transportEnabled = (d.settings?.sectors || []).includes("public_transport") && enabledModules.includes("transport");
   const vouchersEnabled = enabledModules.includes("employee_vouchers");
   const availablePermissions = PERMISSIONS.filter(
     (permission) =>
@@ -147,7 +149,7 @@ export function Team({ data: d, member, run, busy }) {
               >
                 <option value="seller">{t("roles.seller")}</option>
                 <option value="manager">{t("roles.manager")}</option>
-                {realEstateEnabled && <option value="broker">{t("roles.broker")}</option>}
+                {realEstateEnabled && <option value="broker">{t("roles.broker")}</option>}{transportEnabled && <><option value="planner">Planejamento · GEPLA</option><option value="dispatcher">Operação · soltura</option><option value="inspector">Fiscal de terminal</option><option value="maintenance">Manutenção</option><option value="driver">Motorista</option><option value="collector">Cobrador</option></>}
               </select>
             </Field>
             <Field
@@ -187,7 +189,7 @@ export function Team({ data: d, member, run, busy }) {
                     )
                   }
                 />
-                {t("permissions." + p)}
+                {({ "transport.admin": "Administrar o tráfego e as diretorias", "transport.staff": "Gerenciar equipe e perfis operacionais", "transport.maintenance": "Manutenção da frota", "transport.plan": "Programar linhas e tipos de dia", "transport.fleet": "Gerenciar frota e tipos de veículo", "transport.shifts": "Gerenciar escalas", "transport.operations": "Operar o tráfego e ocorrências", "transport.attendance": "Gerenciar ponto de trabalho", "transport.communicate": "Publicar comunicados de transporte" })[p] || t("permissions." + p)}
               </label>
             ))}
           </div>
@@ -212,9 +214,9 @@ export function Team({ data: d, member, run, busy }) {
             t("statusLabel"),
             t("actions"),
           ]}
-          empty={!d.employees.length}
+          empty={!employees.length}
         >
-          {d.employees.map((e) => (
+          {employees.map((e) => (
             <tr key={e.id}>
               <Cell>
                 {e.name}
