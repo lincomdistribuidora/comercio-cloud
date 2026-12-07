@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
+import { getMessaging } from "firebase-admin/messaging";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { classifyAccountRoles } from "./domain/accountRoles.js";
@@ -41,6 +42,37 @@ function sanitizeDiagnostics(raw) {
   };
 }
 
+
+async function notifyTicketOwner(db, ticket, title, body) {
+  const requesterUid = ticket?.requesterUid;
+  if (!requesterUid) return;
+  try {
+    const [preferences, devices] = await Promise.all([
+      db.collection("notificationPreferences").doc(requesterUid).get(),
+      db.collection("pushDevices").where("uid", "==", requesterUid).limit(100).get(),
+    ]);
+    if (preferences.get("categories")?.support === false) return;
+    const rows = devices.docs.map(doc => ({ ref: doc.ref, ...doc.data() }))
+      .filter(row => row.enabled === true && typeof row.token === "string" && row.token.length >= 100 && row.token.length <= 4096);
+    if (!rows.length) return;
+    const link = "/#/suporte";
+    const response = await getMessaging().sendEachForMulticast({
+      tokens: rows.map(row => row.token),
+      notification: { title, body },
+      data: { category: "support", link },
+      webpush: { notification: { icon: "/orbita-icon-192.png", badge: "/orbita-icon-192.png", data: { category: "support", link } } },
+    });
+    const stale = [];
+    response.responses.forEach((result, index) => {
+      const code = result.error?.code;
+      if (!result.success && ["messaging/registration-token-not-registered", "messaging/invalid-registration-token"].includes(code))
+        stale.push(rows[index].ref.delete());
+    });
+    await Promise.all(stale);
+  } catch (error) {
+    console.warn("Não foi possível enviar notificação do chamado.", { code: error?.code || "unknown" });
+  }
+}
 
 function fail(message, code = "invalid-argument") {
   throw new HttpsError(code, message);
@@ -187,6 +219,8 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
       }),
       updatedAt:FieldValue.serverTimestamp(),
     });
+    if (admin && snapshot.get("requesterUid") !== uid)
+      await notifyTicketOwner(db, snapshot.data(), "Resposta do suporte Órbita", "A equipe respondeu ao chamado " + snapshot.get("number") + ". Abra a Central de suporte para ler.");
     return {saved:true};
   }
 
@@ -230,6 +264,8 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
       history:FieldValue.arrayUnion({status, note, actorUid:uid, createdAt:new Date().toISOString()}),
       updatedAt:FieldValue.serverTimestamp(),
     });
+    if (snapshot.get("requesterUid") !== uid && status !== snapshot.get("status"))
+      await notifyTicketOwner(db, snapshot.data(), "Atualização do suporte Órbita", "O chamado " + snapshot.get("number") + " agora está: " + status + ".");
     return {saved:true};
   }
 

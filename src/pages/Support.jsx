@@ -5,6 +5,7 @@ import { firebase } from "../infrastructure/firebase";
 import { repository } from "../application/repository";
 import { Button, Card, Field } from "../components/ui";
 import Auth from "./Auth";
+import { NotificationPreferences } from "../components/NotificationPreferences";
 
 const statusLabels = {open:"Aberto",in_progress:"Em atendimento",waiting_user:"Aguardando você",resolved:"Concluído (validado)",closed:"Encerrado"};
 const priorityLabels = {low:"Baixa",normal:"Normal",high:"Alta",urgent:"Urgente"};
@@ -142,6 +143,7 @@ export function Support() {
   return <main className="mx-auto max-w-5xl space-y-6 p-6 lg:p-10">
     <nav aria-label="Navegação do suporte" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><a className="font-semibold text-brand" href="/#/home">Órbita · Página inicial</a><div className="flex flex-wrap gap-2 text-sm"><a className="rounded-lg px-3 py-2 underline" href="/#/parceiros">Benefícios para sócios</a>{partnerSource&&<a className="rounded-lg px-3 py-2 underline" href="/#/parceiros/portal">Voltar à área do sócio</a>}<a className="rounded-lg px-3 py-2 underline" href="/#/login">Entrar como cliente Órbita</a></div></nav>
     <header><p className="text-sm font-semibold uppercase tracking-widest text-brand">Atendimento Órbita</p><h1 className="mt-2 text-3xl font-semibold">Central de suporte</h1><p className="mt-2 text-sm text-slate-500">{isAdmin?"Acompanhe e gerencie os chamados de clientes e sócios da Órbita.":"Abra solicitações, acompanhe o histórico e responda à equipe de atendimento."}</p><p className="mt-2 text-sm">Destino do suporte Órbita: <strong>yuri.takeo.miyazaki@gmail.com</strong></p></header>
+    {!isAdmin&&<NotificationPreferences compact supportOnly />}
     {!isAdmin&&<Card title="Abrir novo chamado">
       <form onSubmit={create} className="grid gap-4 sm:grid-cols-2">
         <label>Tipo de solicitação<select name="type" defaultValue={requestedType} className="block w-full rounded border p-2"><option value="existing_issue">Problema ou ajuste em funcionalidade existente</option><option value="new_module">Solicitação de novo módulo</option></select></label>
