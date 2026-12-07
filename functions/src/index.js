@@ -104,7 +104,7 @@ function compatibleModules(value, sectors, fallback) {
 }
 function selectedCatalogValues(value, allowed, fallback = []) {
   if (value === undefined) return fallback;
-  if (!Array.isArray(value) || value.length > 20) fail("Seleção de segmentos ou módulos inválida.");
+  if (!Array.isArray(value) || value.length > allowed.size) fail("Seleção de segmentos ou módulos inválida.");
   const values = [...new Set(value)];
   if (values.some((item) => typeof item !== "string" || !allowed.has(item))) fail("Um dos segmentos ou módulos ainda não está disponível.");
   return values;
