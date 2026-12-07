@@ -8,7 +8,7 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
       : industries.filter((item) => item !== id);
     onIndustriesChange(next);
     onModulesChange(next.includes("public_transport")
-      ? ["quality", "suppliers", "finance", "website"]
+      ? transportModulesForCustomerType(transportProfile.customerType || "operator")
       : modulesForIndustries(next));
   }
   function toggleModule(id, checked) {
