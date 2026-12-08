@@ -1,28 +1,43 @@
 # Documentação do Órbita
 
-**Revisão:** 30/11/2026. Os guias desta pasta foram conferidos com o código de `main` em 25/11 e com a branch `homologacao`, incluindo a alteração própria de instalação PWA. O estado atual está em [ESTADO_ATUAL_E_ROTEIRO_EXECUCAO_2026-11-30.md](ESTADO_ATUAL_E_ROTEIRO_EXECUCAO_2026-11-30.md); o inventário de 23/11 foi mantido como histórico.
+**Revisão:** 08/12/2026 · código de referência: branch `dev`, pacote `0.26.8`. O inventário principal é [ESTADO_ATUAL_2026-12-08.md](ESTADO_ATUAL_2026-12-08.md). Ele separa recursos presentes no código, diferenças entre adaptadores e pendências de validação externa. A documentação não confirma deploy, credenciais nem configuração de serviços de terceiros.
 
-| Documento | Conteúdo |
+## Comece por aqui
+
+| Documento | Quando consultar |
 | --- | --- |
-| [ACESSO_LOCAL_COMPARTILHADO.md](ACESSO_LOCAL_COMPARTILHADO.md) | Acesso local entre navegadores no mesmo servidor de desenvolvimento. |
-| [ATENDIMENTO_CLIENTES_CORRETORA.md](ATENDIMENTO_CLIENTES_CORRETORA.md) | WhatsApp manual, histórico e anexos do CRM imobiliário. |
-| [BACKUP_RESTAURACAO.md](BACKUP_RESTAURACAO.md) | Backup e restauração locais, escopo e limites. |
-| [CARDAPIOS_PUBLICOS.md](CARDAPIOS_PUBLICOS.md) | Cardápios, agenda, imagens e publicação local/Firebase. |
-| [ESTADO_ATUAL_E_ROTEIRO_EXECUCAO_2026-11-30.md](ESTADO_ATUAL_E_ROTEIRO_EXECUCAO_2026-11-30.md) | Inventário vigente, mudanças recentes e comandos locais. |
-| [ESTADO_ATUAL_E_ROTEIRO_EXECUCAO_2026-11-23.md](ESTADO_ATUAL_E_ROTEIRO_EXECUCAO_2026-11-23.md) | Retrato histórico de 23/11/2026; não usar como estado atual. |
-| [EXPORTACAO_TEMPORARIA.md](EXPORTACAO_TEMPORARIA.md) | Exportação de leitura pelo navegador do sistema legado. |
-| [FIREBASE_INSTAGRAM_E_CONSUMO.md](FIREBASE_INSTAGRAM_E_CONSUMO.md) | Configuração de Instagram/Firebase e medição de consumo. |
-| [FLUXO_CAPTACAO_IMOVEIS.md](FLUXO_CAPTACAO_IMOVEIS.md) | Jornada de captação e documentos privados do imóvel. |
-| [GUIA_PASSO_A_PASSO.md](GUIA_PASSO_A_PASSO.md) | Ajuda contextual da aplicação. |
-| [INSTAGRAM_POR_LOJA.md](INSTAGRAM_POR_LOJA.md) | Conexão Instagram, diferenças entre execução local e Firebase, limites. |
-| [LOGO_DA_EMPRESA.md](LOGO_DA_EMPRESA.md) | Logo no modo local e no Firebase Storage. |
-| [MIGRACAO_LEGADO.md](MIGRACAO_LEGADO.md) | Exportação/importação do legado e formatos aceitos. |
-| [OPERACAO_COMERCIAL_LOCAL.md](OPERACAO_COMERCIAL_LOCAL.md) | Fluxos comerciais específicos do adaptador local. |
-| [PRODUCAO_HOMOLOGACAO_MIGRACAO.md](PRODUCAO_HOMOLOGACAO_MIGRACAO.md) | Precauções e sequência para homologação de migração no Firebase. |
-| [ROADMAP_CONFIGURACAO_OFFLINE_SEGMENTOS.md](ROADMAP_CONFIGURACAO_OFFLINE_SEGMENTOS.md) | Políticas de operação, PWA e propostas de operação offline. |
-| [SEGMENTO_IMOBILIARIA_CORRETOR.md](SEGMENTO_IMOBILIARIA_CORRETOR.md) | Módulos imobiliários, permissões e catálogo público. |
-| [SITE_PUBLICO_DA_LOJA.md](SITE_PUBLICO_DA_LOJA.md) | Site, identidade, Instagram e experiência pública da loja. |
-| [parceiros-entrada-relatorios.md](parceiros-entrada-relatorios.md) | Entrada, catálogo, patrocínio, comissões e limites de pagamento. |
-| [storage-cors.md](storage-cors.md) | Configuração CORS do bucket Firebase Storage. |
+| [Estado atual e pendências](ESTADO_ATUAL_2026-12-08.md) | Visão geral do produto, módulos, ambientes, testes conhecidos e itens em aberto. |
+| [Autenticação e segurança](AUTENTICACAO_E_SEGURANCA.md) | Login, credenciais, sessão, tokens, autorização de administrador e limites dos modos local/Firebase. |
+| [README do projeto](../README.md) | Instalação rápida, seleção de modo e comandos de qualidade. |
+| [Changelog](../CHANGELOG.md) | Alterações agrupadas por versão. |
+| [Qualidade de código e relatórios](QUALITY_CHECKS.md) | ESLint, testes, Functions, build, Sonar e coleta de logs. |
 
-Os guias locais continuam descrevendo especificamente o adaptador local; isso não significa que o sistema inteiro seja apenas local. Leia o inventário atual quando o procedimento depender de um recurso Firebase, de pagamento ou de dados de produção.
+## Guias por fluxo
+
+| Documento | Escopo |
+| --- | --- |
+| [Acesso local compartilhado](ACESSO_LOCAL_COMPARTILHADO.md) | Sessão e dados no servidor local Vite. |
+| [Backup e restauração](BACKUP_RESTAURACAO.md) | Formatos, limites, exportação e recuperação. |
+| [Migração do legado](MIGRACAO_LEGADO.md) | Formato e preparação de dados legados. |
+| [Homologação da migração Firebase](PRODUCAO_HOMOLOGACAO_MIGRACAO.md) | Procedimento legado e riscos de usar uma base real; leia o aviso no próprio guia antes de seguir. |
+| [Firebase, Instagram e consumo](FIREBASE_INSTAGRAM_E_CONSUMO.md) | Configuração e validação do adaptador Firebase e da integração Meta. |
+| [Instagram por loja](INSTAGRAM_POR_LOJA.md) | Fluxo local legado e diferenças em relação a Firebase/Meta. |
+| [Site público da loja](SITE_PUBLICO_DA_LOJA.md) | Identidade, site, notícias e conteúdo público. |
+| [Cardápios públicos](CARDAPIOS_PUBLICOS.md) | Vitrines, publicação, imagens e permissões. |
+| [Logo da empresa](LOGO_DA_EMPRESA.md) | Upload e exibição da logo. |
+| [Programa de parceiros](parceiros-entrada-relatorios.md) | Catálogo, comissões, patrocínio, pagamentos e limites. |
+| [Integração GitHub para desenvolvedores](INTEGRACAO_GITHUB_DESENVOLVEDORES.md) | Solicitações, convites, tokens e restrições de branch. |
+| [Diretrizes de módulos e offline](ROADMAP_CONFIGURACAO_OFFLINE_SEGMENTOS.md) | Propostas e limites de operação offline; não é promessa de recurso já implantado. |
+| [Segmentos imobiliários](SEGMENTO_IMOBILIARIA_CORRETOR.md) | Módulos de imóveis e perfis imobiliários. |
+| [Fluxo de captação de imóveis](FLUXO_CAPTACAO_IMOVEIS.md) | Captação, avaliação, documentos e contato. |
+| [Atendimento de clientes de corretora](ATENDIMENTO_CLIENTES_CORRETORA.md) | Histórico de relacionamento e atendimento. |
+| [Ajuda passo a passo](GUIA_PASSO_A_PASSO.md) | Tour contextual da interface. |
+| [Exportação temporária](EXPORTACAO_TEMPORARIA.md) | Exportação local de leitura do Firebase legado. |
+| [CORS do Storage](storage-cors.md) | Origens permitidas no Firebase Storage. |
+
+## Inventários anteriores
+
+- [Inventário de 30/11/2026](ESTADO_ATUAL_E_ROTEIRO_EXECUCAO_2026-11-30.md): arquivado; foi baseado em `main` de novembro e não representa `dev` atual.
+- [Inventário de 23/11/2026](ESTADO_ATUAL_E_ROTEIRO_EXECUCAO_2026-11-23.md): histórico arquivado.
+
+Guias especializados descrevem apenas seu fluxo e podem conter comandos históricos. Quando um guia divergir do inventário de 08/12 ou do código de `dev`, não use instruções de branch, projeto Firebase ou deploy sem antes confirmar o ambiente e revisar o guia.
