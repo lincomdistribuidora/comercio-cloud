@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
 import { repository } from "../application/repository";
@@ -68,6 +68,7 @@ export function PartnerPortal() {
   const [selectedIndustry, setSelectedIndustry] = useState("distributor");
   const [quoteSelection, setQuoteSelection] = useState(() => createQuoteSelection("distributor"));
   const [user, setUser] = useState(undefined);
+  const userUid = user?.uid;
   const [profileLoading, setProfileLoading] = useState(true);
   const [hasClientWorkspace, setHasClientWorkspace] = useState(false);
   const [clientProfileStatus, setClientProfileStatus] = useState("loading");
@@ -104,7 +105,7 @@ export function PartnerPortal() {
   },[contrast]);
   useEffect(() => {
     setCode(""); setContact({name:"",phone:""}); setNotice(""); setError("");
-    if (!user) { setProfileLoading(false); setHasClientWorkspace(false); setClientProfileStatus("ready"); return; }
+    if (!userUid) { setProfileLoading(false); setHasClientWorkspace(false); setClientProfileStatus("ready"); return; }
     let active = true;
     setBusy(true); setProfileLoading(true);
     httpsCallable(firebase.functions,"partnerEnrollment")({action:"lookup"})
@@ -128,9 +129,9 @@ export function PartnerPortal() {
       .catch(e => { if(active) setError(e.message); })
       .finally(() => { if(active) { setBusy(false); setProfileLoading(false); } });
     return () => { active = false; };
-  },[user?.uid]);
+  },[userUid]);
   useEffect(() => {
-    if (!user) { setHasClientWorkspace(false); setClientProfileStatus("ready"); return; }
+    if (!userUid) { setHasClientWorkspace(false); setClientProfileStatus("ready"); return; }
     let active = true;
     setClientProfileStatus("loading");
     repository.memberships()
@@ -142,16 +143,16 @@ export function PartnerPortal() {
       })
       .catch(() => { if (active) setClientProfileStatus("unavailable"); });
     return () => { active = false; };
-  }, [user?.uid]);
+  }, [userUid]);
   useEffect(() => {
     setReport(null); setReportError("");
-    if (!user || !code) return;
+    if (!userUid || !code) return;
     let active = true;
     httpsCallable(firebase.functions,"partnerReport")({})
       .then(({data}) => { if(active) setReport(data); })
       .catch(e => { if(active) setReportError(e.message); });
     return () => { active = false; };
-  },[user?.uid,code]);
+  },[userUid,code]);
 
   async function enroll(update=false) {
     setBusy(true); setError(""); setNotice("");
@@ -204,8 +205,8 @@ export function PartnerPortal() {
     } catch(e) { setError(e.message); } finally { setBusy(false); }
   }
 
-  async function refreshDeveloperProfile() {
-    if (!user || !code) return;
+  const refreshDeveloperProfile = useCallback(async () => {
+    if (!userUid || !code) return;
     setDevLoading(true);
     try {
       const { data } = await httpsCallable(firebase.functions, "developerContributions")({ action: "status" });
@@ -225,8 +226,8 @@ export function PartnerPortal() {
     } finally {
       setDevLoading(false);
     }
-  }
-  useEffect(() => { void refreshDeveloperProfile(); }, [user?.uid, code]);
+  }, [userUid, code]);
+  useEffect(() => { void refreshDeveloperProfile(); }, [refreshDeveloperProfile]);
   async function connectDeveloperGithub() {
     setDevBusy(true); setError(""); setNotice("");
     try {

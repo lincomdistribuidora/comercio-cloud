@@ -20,8 +20,11 @@ export function BarbershopLoyalty({ data, member, run, busy, tenantId }) {
   const canRegister = canManage || member?.permissions?.includes("customers.manage");
 
   useEffect(() => {
-    setVisitsGoal(Number(barber.loyaltyVisitsGoal) || 10);
-    setReward(barber.loyaltyReward || "Recompensa definida pela barbearia");
+    const timer = window.setTimeout(() => {
+      setVisitsGoal(Number(barber.loyaltyVisitsGoal) || 10);
+      setReward(barber.loyaltyReward || "Recompensa definida pela barbearia");
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [tenantId, barber.loyaltyVisitsGoal, barber.loyaltyReward]);
 
   async function saveSettings(event) {

@@ -1,6 +1,7 @@
 import { ManageItem } from "../components/ManageItem";
 import { usePanelBack } from "../application/usePanelBack";
 import { useMemo, useState } from "react";
+import { useClock } from "../application/useClock";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell } from "../components/ui";
 import { can } from "../domain/policy";
@@ -53,7 +54,7 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantId
   const isBrokerWorkspace = industries.some((sector) => ["real_estate", "real_estate_agent"].includes(sector));
   const selectedCustomer = customerList.find((customer) => customer.id === selected);
   const customers = customerList.filter((customer) => !customer.archived);
-  const now = Date.now();
+  const now = useClock();
   const staleCustomers = customers.filter((customer) => {
     if (["converted", "inactive"].includes(customer.stage)) return false;
     const last = lastCustomerActivity(customer);

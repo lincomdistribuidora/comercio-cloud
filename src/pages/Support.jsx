@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { firebase } from "../infrastructure/firebase";
@@ -39,7 +39,7 @@ export function Support() {
   const [adminNote,setAdminNote] = useState({});
   const [statusDraft,setStatusDraft] = useState({});
   useEffect(()=>repository.observe(setUser),[]);
-  async function load() {
+  const load = useCallback(async () => {
     if (!user) return;
     setLoading(true); setError("");
     try {
@@ -48,8 +48,11 @@ export function Support() {
       setTickets(Array.isArray(data?.tickets) ? data.tickets : (Array.isArray(data) ? data : []));
     } catch(e) { setError(e.message); }
     finally { setLoading(false); }
-  }
-  useEffect(()=>{load();},[user?.uid]);
+  }, [user]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
   async function create(event) {
     event.preventDefault();
     const form=event.currentTarget;

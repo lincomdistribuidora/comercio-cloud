@@ -14,7 +14,6 @@ export function Files({ tenantId, member }) {
   }
   useEffect(() => {
     let active = true;
-    setRows([]);
     fileService
       .list(tenantId)
       .then((rows) => {

@@ -35,7 +35,10 @@ export function PublicSponsorCarousel() {
     }
   }
 
-  useEffect(() => { loadPage(0, false); }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => loadPage(0, false), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (items.length <= 1) return undefined;

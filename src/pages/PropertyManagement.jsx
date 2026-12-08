@@ -24,7 +24,6 @@ function PropertyCover({ tenantId, property }) {
   useEffect(() => {
     let active = true;
     let url = "";
-    setSrc("");
     if (image?.id) propertyAttachmentStore.url(tenantId, image.id).then((value) => {
       url = value;
       if (active) setSrc(value);
@@ -35,12 +34,12 @@ function PropertyCover({ tenantId, property }) {
       if (url.startsWith("blob:")) URL.revokeObjectURL(url);
     };
   }, [tenantId, image?.id]);
-  return src ? <img src={src} alt={image?.name || "Foto do imóvel"} className="mb-4 h-44 w-full rounded-xl object-cover" /> : null;
+  return src && image?.id ? <img src={src} alt={image?.name || "Foto do imóvel"} className="mb-4 h-44 w-full rounded-xl object-cover" /> : null;
 }
 
 /** Jornada guiada de captação, avaliação, documentação e gestão da carteira imobiliária. */
 export function PropertyManagement({ data, member, run, busy, user, tenantId }) {
-  const rows = data.properties || [];
+  const rows = useMemo(() => data.properties || [], [data.properties]);
   const isOwner = member.role === "owner";
   const [editing, setEditing] = useState(null);
   const [creating, setCreating] = useState(false);
@@ -58,11 +57,16 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   const [fileError, setFileError] = useState("");
   const [geo, setGeo] = useState({});
   const [submitError, setSubmitError] = useState("");
-  const [photoUrls, setPhotoUrls] = useState({});
+  const [photoUrlState, setPhotoUrlState] = useState(null);
+  const photoUrls = photoUrlState?.tenantId === tenantId &&
+    photoUrlState?.propertyId === editing?.id &&
+    photoUrlState?.attachments === editing?.attachments
+    ? photoUrlState.urls
+    : {};
   const acquisitionFormRef = useRef(null);
 
   useEffect(() => {
-    if (!creating && !editing) return;
+    if (!creating && !editing?.id) return;
     const frame = requestAnimationFrame(() => {
       acquisitionFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       acquisitionFormRef.current?.querySelector("input:not([type=hidden]), select, textarea")?.focus({ preventScroll: true });
@@ -73,12 +77,16 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   useEffect(() => {
     let active = true;
     let generatedUrls = [];
-    setPhotoUrls({});
     const images = (editing?.attachments || []).filter((file) => file.type?.startsWith("image/"));
     Promise.all(images.map(async (file) => [file.id, await propertyAttachmentStore.url(tenantId, file.id).catch(() => "")]))
       .then((entries) => {
         generatedUrls = entries.map(([, url]) => url).filter(Boolean);
-        if (active) setPhotoUrls(Object.fromEntries(entries.filter(([, url]) => url)));
+        if (active) setPhotoUrlState({
+          tenantId,
+          propertyId: editing?.id,
+          attachments: editing?.attachments,
+          urls: Object.fromEntries(entries.filter(([, url]) => url)),
+        });
       });
     return () => {
       active = false;

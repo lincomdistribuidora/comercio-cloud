@@ -1,21 +1,14 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { MenuImage } from "./MenuImage";
 import { companyAppearance } from "../domain/companyAppearance.js";
 export function PublicMenus({ store }) {
-  const menus = store.menus || [];
+  const menus = useMemo(() => store.menus || [], [store.menus]);
   const [selected, setSelected] = useState(menus[0]?.id || ""),
     [search, setSearch] = useState(""),
     [category, setCategory] = useState(""),
     [page, setPage] = useState(1);
-  useEffect(() => {
-    if (!menus.some((m) => m.id === selected)) {
-      setSelected(menus[0]?.id || "");
-      setPage(1);
-      setSearch("");
-      setCategory("");
-    }
-  }, [menus, selected]);
-  const menu = menus.find((m) => m.id === selected) || menus[0];
+  const selectedId = menus.some((m) => m.id === selected) ? selected : menus[0]?.id || "";
+  const menu = menus.find((m) => m.id === selectedId) || menus[0];
   if (!menu) return null;
   const options = [
     ...new Set(menu.items.map((i) => i.category).filter(Boolean)),

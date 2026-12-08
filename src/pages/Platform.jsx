@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
@@ -57,7 +57,7 @@ export function Platform({ user, section = "overview" }) {
   const [transportApplicationLoading, setTransportApplicationLoading] = useState(false);
   const [transportApplicationBusyUid, setTransportApplicationBusyUid] = useState("");
 
-  async function reload() {
+  const reload = useCallback(async () => {
     setLoading(true);
     try {
       const result = await repository.platform();
@@ -68,9 +68,9 @@ export function Platform({ user, section = "overview" }) {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
-  async function loadQuotePricing() {
+  const loadQuotePricing = useCallback(async () => {
     setPricingLoading(true);
     setPricingError("");
     try {
@@ -80,7 +80,7 @@ export function Platform({ user, section = "overview" }) {
       setPricingDraft({ page: (loaded.pagePriceCents / 100).toFixed(2), item: (loaded.itemPriceCents / 100).toFixed(2) });
     } catch (e) { setPricingError(e.message || "Não foi possível carregar os valores do orçamento."); }
     finally { setPricingLoading(false); }
-  }
+  }, []);
 
   async function saveQuotePricing(event) {
     event.preventDefault();
@@ -101,7 +101,7 @@ export function Platform({ user, section = "overview" }) {
     finally { setPricingSaving(false); }
   }
 
-  async function reloadSuggestions() {
+  const reloadSuggestions = useCallback(async () => {
     setSuggestionsLoading(true);
     try {
       const result = await repository.industrySuggestions("list");
@@ -109,20 +109,22 @@ export function Platform({ user, section = "overview" }) {
       setSuggestionsError("");
     } catch (e) { setSuggestionsError(e.message); }
     finally { setSuggestionsLoading(false); }
-  }
+  }, []);
 
   useEffect(() => {
-    if (user.platformAdmin) { reload(); reloadSuggestions(); }
-  }, [user.uid]);
+    if (!user.platformAdmin) return;
+    const timer = window.setTimeout(() => { void reload(); void reloadSuggestions(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [user, reload, reloadSuggestions]);
 
-  async function reloadTransportApplications() {
+  const reloadTransportApplications = useCallback(async () => {
     setTransportApplicationLoading(true); setTransportApplicationError("");
     try {
       const result = await httpsCallable(firebase.functions, "transportEnrollment")({ action: "list" });
       setTransportApplications(result.data?.applications || []);
     } catch (cause) { setTransportApplicationError(cause.message || "Não foi possível carregar as solicitações de transporte."); }
     finally { setTransportApplicationLoading(false); }
-  }
+  }, []);
   async function decideTransportApplication(uid, decision) {
     setTransportApplicationBusyUid(uid); setTransportApplicationError("");
     try {
@@ -131,8 +133,12 @@ export function Platform({ user, section = "overview" }) {
     } catch (cause) { setTransportApplicationError(cause.message || "Não foi possível atualizar a solicitação."); }
     finally { setTransportApplicationBusyUid(""); }
   }
-  useEffect(() => { if (section === "transport") reloadTransportApplications(); }, [section]);
-  async function reloadDevelopers() {
+  useEffect(() => {
+    if (section !== "transport") return;
+    const timer = window.setTimeout(() => { void reloadTransportApplications(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [section, reloadTransportApplications]);
+  const reloadDevelopers = useCallback(async () => {
     setDeveloperLoading(true); setDeveloperError("");
     try {
       const call = httpsCallable(firebase.functions, "developerContributions");
@@ -143,7 +149,7 @@ export function Platform({ user, section = "overview" }) {
       setDeveloperRows({ pending: pending.data?.developers || [], active: active.data?.developers || [] });
     } catch (cause) { setDeveloperError(cause.message || "Não foi possível carregar os perfis DEV."); }
     finally { setDeveloperLoading(false); }
-  }
+  }, []);
   function developerAccessFor(item) { return developerAccessDrafts[item.id] || { branchOnly: item.accessSettings?.branchOnly !== false, repositoryWrite: item.accessSettings?.repositoryWrite === true }; }
   function updateDeveloperAccess(uid, key, checked) {
     setDeveloperAccessDrafts(current => {
@@ -172,11 +178,17 @@ export function Platform({ user, section = "overview" }) {
     finally { setDeveloperBusyUid(""); }
   }
 
-  useEffect(() => { if (section === "developers" && user.platformAdmin) void reloadDevelopers(); }, [section, user.uid]);
+  useEffect(() => {
+    if (section !== "developers" || !user.platformAdmin) return;
+    const timer = window.setTimeout(() => { void reloadDevelopers(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [section, user, reloadDevelopers]);
 
   useEffect(() => {
-    if (section === "plans" && user.platformAdmin) loadQuotePricing();
-  }, [section, user.uid]);
+    if (section !== "plans" || !user.platformAdmin) return;
+    const timer = window.setTimeout(() => { void loadQuotePricing(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [section, user, loadQuotePricing]);
 
   const counts = useMemo(() => rows.reduce((acc, row) => {
     const status = row.billingStatus || (row.plan === "free" ? "free" : "unconfigured");
