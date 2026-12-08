@@ -6,18 +6,19 @@ import { Card, Button, Field, Table, Cell } from "../components/ui";
 /** Arquivos de desenvolvimento: blobs no IndexedDB, separados por estabelecimento. */
 export function Files({ tenantId, member }) {
   const { t } = useTranslation();
-  const [rows, setRows] = useState([]),
+  const [rowsState, setRowsState] = useState({ tenantId, rows: [] }),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const rows = rowsState.tenantId === tenantId ? rowsState.rows : [];
   async function refresh() {
-    setRows(await fileService.list(tenantId));
+    setRowsState({ tenantId, rows: await fileService.list(tenantId) });
   }
   useEffect(() => {
     let active = true;
     fileService
       .list(tenantId)
       .then((rows) => {
-        if (active) setRows(rows);
+        if (active) setRowsState({ tenantId, rows });
       })
       .catch((e) => {
         if (active) setError(e.message);

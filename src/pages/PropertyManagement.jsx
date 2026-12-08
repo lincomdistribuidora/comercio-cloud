@@ -19,14 +19,14 @@ const ACQUISITION_STAGES = [
 const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
 
 function PropertyCover({ tenantId, property }) {
-  const [src, setSrc] = useState("");
+  const [srcState, setSrcState] = useState(null);
   const image = (property.attachments || []).find((file) => file.type?.startsWith("image/"));
   useEffect(() => {
     let active = true;
     let url = "";
     if (image?.id) propertyAttachmentStore.url(tenantId, image.id).then((value) => {
       url = value;
-      if (active) setSrc(value);
+      if (active) setSrcState({ tenantId, imageId: image.id, url: value });
       else if (value.startsWith("blob:")) URL.revokeObjectURL(value);
     }).catch(() => {});
     return () => {
@@ -34,7 +34,8 @@ function PropertyCover({ tenantId, property }) {
       if (url.startsWith("blob:")) URL.revokeObjectURL(url);
     };
   }, [tenantId, image?.id]);
-  return src && image?.id ? <img src={src} alt={image?.name || "Foto do imóvel"} className="mb-4 h-44 w-full rounded-xl object-cover" /> : null;
+  const src = srcState?.tenantId === tenantId && srcState.imageId === image?.id ? srcState.url : "";
+  return src ? <img src={src} alt={image?.name || "Foto do imóvel"} className="mb-4 h-44 w-full rounded-xl object-cover" /> : null;
 }
 
 /** Jornada guiada de captação, avaliação, documentação e gestão da carteira imobiliária. */
