@@ -124,7 +124,7 @@ export default function App() {
   }, [page]);
   const { theme, toggleTheme } = useTheme();
   const [partnerAccessState, setPartnerAccessState] = useState(null);
-  const partnerAccess = partnerAccessState?.uid === w.user?.uid
+  const partnerAccess = partnerAccessState && partnerAccessState.uid === w.user?.uid
     ? partnerAccessState.value
     : { status: w.user?.uid && isFirebase ? "loading" : "ready", enrolled: false };
   const [transportApplicationState, setTransportApplicationState] = useState(null);
@@ -214,7 +214,7 @@ export default function App() {
   const [mobile, setMobile] = useState(false),
     [platformState, setPlatformState] = useState(null),
     [showBusinesses, setShowBusinesses] = useState(false);
-  const platform = platformState?.uid === w.user?.uid ? platformState.value : null;
+  const platform = platformState && platformState.uid === w.user?.uid ? platformState.value : null;
   const currentUserUid = w.user?.uid;
   const isPlatformAdmin = w.user?.platformAdmin === true;
   useEffect(() => {
