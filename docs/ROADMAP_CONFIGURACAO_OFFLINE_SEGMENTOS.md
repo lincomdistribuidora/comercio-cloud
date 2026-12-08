@@ -1,6 +1,6 @@
 # Diretrizes de produto — configurações, módulos e operação offline
 
-> Documento de diretrizes de produto e operação offline. Distingue recursos implementados, comportamento específico da branch `homologacao` e propostas ainda não homologadas (revisão de 30/11/2026).
+> Documento de diretrizes de produto e operação offline. Atualizado em 08/12/2026 para separar comportamento presente no código de propostas ainda não homologadas. O estado atual de cada adaptador está em [ESTADO_ATUAL_2026-12-08.md](ESTADO_ATUAL_2026-12-08.md).
 
 ## 1. Princípio de configuração por estabelecimento
 
@@ -39,7 +39,7 @@ A escolha de forma de pagamento precisa determinar o lançamento correspondente.
 
 ## 2. PWA e instalação em dispositivos
 
-Na versão atual do repositório, há manifesto PWA, service worker no build de produção e botão de instalação na home pública. O manifesto declara ícones PNG de 192×192 e 512×512 para cumprir os critérios de instalação do Chrome. Na branch `homologacao`, o evento de instalação é capturado desde a entrada da aplicação; o botão usa o prompt nativo quando disponível, oferece instruções nos demais navegadores e, quando aberto em modo instalado, informa isso e leva à tela inicial. A detecção em uma aba comum depende do suporte do navegador; o service worker guarda somente o shell e recursos estáticos.
+No código de `dev` (pacote `0.26.8`), há manifesto PWA, service worker no build e botão de instalação na Home pública. O manifesto declara ícones PNG de 192×192 e 512×512. O evento de instalação é capturado desde a entrada da aplicação; o botão usa o prompt nativo quando disponível, oferece instruções nos demais navegadores e, quando aberto em modo instalado, informa isso e leva à tela inicial. A detecção em uma aba comum depende do suporte do navegador; o service worker guarda somente o shell e recursos estáticos.
 
 Compatibilidade esperada:
 - **Android:** instalar pelo prompt de navegador compatível ou menu do navegador.

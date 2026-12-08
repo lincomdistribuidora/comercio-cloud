@@ -1,11 +1,12 @@
-# Órbita — estado atual e roteiro de validação
+# Órbita — inventário arquivado de 30/11/2026
 
-**Revisado em:** 30/11/2026  
+**Arquivado em:** 30/11/2026  
 **Código auditado:** `main` em `873ae1d` (25/11/2026)  
-**Branch de homologação:** `homologacao`, originalmente em `23100e9` (25/11/2026), com uma alteração própria do botão de instalação do PWA. A atualização desta entrega preserva essa alteração e inclui a base atual de `main`.  
-**Versão do pacote:** 0.15.8
+**Código de referência:** `main` em novembro de 2026 · versão do pacote à época: `0.15.8`
 
 > Este inventário descreve o código e a documentação. Não confirma que credenciais, Functions, Storage, OAuth, webhooks, publicação ou dados de produção estejam configurados ou validados.
+
+> **Documento histórico:** não representa a branch `dev` de 08/12/2026. Consulte o [inventário atual](ESTADO_ATUAL_2026-12-08.md) e o [índice atualizado](README.md) antes de executar comandos, testar integrações ou implantar.
 
 ## Resumo
 
@@ -36,7 +37,7 @@ Desde o inventário de 23/11, os commits de 24 e 25/11 ampliaram principalmente 
 
 ### PWA e instalação
 
-A aplicação usa manifesto e service worker para o shell estático; o manifesto inclui ícones PNG nos tamanhos 192×192 e 512×512 exigidos pelos critérios de instalação do Chrome. O cache não inclui dados de negócio ou chamadas autenticadas, portanto não caracteriza operação offline. A branch `homologacao` captura o evento de instalação antes da montagem da interface, oferece instruções manuais quando o navegador não apresenta prompt e mostra o estado instalado quando aberta em modo standalone. Os formulários de entrada agora têm navegação visível para a página inicial e para os benefícios do programa de sócios. O cabeçalho público também fica fixo; as rotas técnicas existentes foram preservadas.
+A aplicação usa manifesto e service worker para o shell estático; o manifesto inclui ícones PNG nos tamanhos 192×192 e 512×512 exigidos pelos critérios de instalação do Chrome. O cache não inclui dados de negócio ou chamadas autenticadas, portanto não caracteriza operação offline. O estado deste documento descrevia a então branch `homologacao`, que capturava o evento de instalação antes da montagem da interface, oferece instruções manuais quando o navegador não apresenta prompt e mostra o estado instalado quando aberta em modo standalone. Os formulários de entrada agora têm navegação visível para a página inicial e para os benefícios do programa de sócios. O cabeçalho público também fica fixo; as rotas técnicas existentes foram preservadas.
 
 ### Notificações push
 
