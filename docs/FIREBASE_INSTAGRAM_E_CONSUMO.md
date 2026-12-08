@@ -162,14 +162,7 @@ No menu **Consumo**, consultar o mês e informar tarifas em reais por milhão de
 
 ### Operador da plataforma
 
-Ser proprietário de uma loja não concede acesso global. **Pendência de alinhamento:** scripts administrativos definem a custom claim `platformAdmin`, mas `functions/src/domain/platformOperator.js` (também usado pelo backend) atualmente autoriza por e-mail verificado em lista fixa e não lê essa claim. Logo, a claim isolada não concede acesso segundo o helper atual. Consulte `AUTENTICACAO_E_SEGURANCA.md`; não documentar nem tratar o fluxo abaixo como solução até o código e os testes serem alinhados. Com Application Default Credentials configuradas para seu projeto pessoal:
-
-```bash
-cd functions
-node scripts/platform-admin.mjs ID_PROJETO UID_DO_SEU_USUARIO
-```
-
-Preserva outras claims. Sair e entrar novamente no Órbita para atualizar o token. Não colocar chave de service account no frontend ou no Git. Em **Consumo**, clicar **Carregar empresas da plataforma**, escolher empresa e consultar o mês. A lista é limitada a 100 empresas nesta etapa.
+Ser proprietário de uma loja não concede acesso global. **Pendência de alinhamento:** scripts administrativos definem a custom claim `platformAdmin`, mas `functions/src/domain/platformOperator.js` (também usado pelo backend) atualmente autoriza por e-mail verificado em lista fixa e não lê essa claim. A claim isolada não concede acesso segundo o helper atual. Para a tela de Consumo listar outras empresas, a conta precisa atender à política que o helper verifica; não use o script de custom claim abaixo como concessão de acesso. A decisão sobre a política administrativa, sua implementação e seus testes está pendente. Consulte [autenticação e segurança](AUTENTICACAO_E_SEGURANCA.md).
 
 ## 7. Verificações locais sem dados reais
 
@@ -177,7 +170,7 @@ Preserva outras claims. Sair e entrar novamente no Órbita para atualizar o toke
 npm test
 npm --prefix functions test
 npm --prefix functions run check
-npm run build
+npm run build -- --mode emulator
 ```
 
 Integração de Firestore e regras com emulador (JDK exigido pelo Firebase CLI instalado; versões atuais exigem Java 21+):
