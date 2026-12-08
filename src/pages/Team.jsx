@@ -1,18 +1,17 @@
 import { usePanelBack } from "../application/usePanelBack";
 import { filterPermissionsForModules } from "../domain/industryCatalog";
-import { LOGIN_METHODS } from "../domain/access.js";
+
 import { isFirebase } from "../infrastructure/firebase";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
+import { Button, Field, Card, Table, Cell } from "../components/ui";
 import {
   can,
   PERMISSIONS,
   rolePermissions,
   cents,
-  forecast,
 } from "../domain/policy";
-import { money, form, Badge, Packaging } from "./shared";
+import { money, form } from "./shared";
 /** Funcionário com salário administrativo e capacidades independentes do perfil inicial. */
 export function Team({ data: d, member, run, busy }) {
   const { t } = useTranslation();

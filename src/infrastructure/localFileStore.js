@@ -73,7 +73,7 @@ async function transaction(mode, task) {
   });
 }
 /** Remove o blob do resultado para que tabelas não carreguem dados binários. */
-const metadata = ({ blob, ...data }) => data;
+const metadata = ({ blob: _blob, ...data }) => data;
 export const localFileStore = {
   /** Lê blobs exclusivamente da unidade para o ZIP ou compensação de restauração. */
   async snapshot(tenantId) {
@@ -104,7 +104,7 @@ export const localFileStore = {
       req.onsuccess = () => {
         for (const key of req.result) store.delete(key);
         for (const r of records) {
-          const { path, ...record } = r;
+          const { path: _path, ...record } = r;
           store.put({ ...record, tenantId });
         }
         done(true);

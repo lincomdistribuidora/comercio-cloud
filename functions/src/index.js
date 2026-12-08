@@ -222,7 +222,7 @@ function quantity(payload, product) {
 /** Lista empresas somente pelo índice do usuário; cadastro de funcionário atualiza esse índice. */
 export const memberships = onCall(async (req) => {
   const uid = uidOf(req);
-  const sponsorPromotion = await findActiveSponsorPromotion(db, uid);
+  
   const refs = await db.collection(`users/${uid}/tenants`).limit(10000).get();
   const rows = await Promise.all(
     refs.docs.map(async (ref) => {
@@ -339,7 +339,7 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
     catch (error) { fail(error.message); }
     let encrypted;
     try { encrypted = encryptPixKey(pixKey, partnerDataEncryptionKey.value()); }
-    catch (error) { fail("A proteção dos dados de recebimento ainda não foi configurada pela administração.", "failed-precondition"); }
+    catch { fail("A proteção dos dados de recebimento ainda não foi configurada pela administração.", "failed-precondition"); }
     const masked = maskPixKey(pixKeyType, pixKey);
     await ref.set({
       payout: {
@@ -1099,7 +1099,7 @@ async function handleCommand(req, meter) {
       if (employee.voucherEnabled && employee.voucherLimit <= 0)
         fail("Defina um limite maior que zero para habilitar vales.");
       set(employeeRef, employee);
-      const { salary, notes, voucherBalance, ...access } = employee;
+      const { salary: _salary, notes: _notes, voucherBalance: _voucherBalance, ...access } = employee;
       set(ref("members", employeeUid), access);
       set(db.doc(`users/${employeeUid}/tenants/${tid}`), {
         name: settings.name,

@@ -18,7 +18,7 @@ const COLLECTIONS = [
   ["migrationState", "Estado da migração antiga"],
 ];
 const initialSelection = () => Object.fromEntries(COLLECTIONS.map(([key]) => [key, { mode: "all", ids: [] }]));
-const labelFor = (key) => COLLECTIONS.find(([name]) => name === key)?.[1] || key;
+
 
 /** Limpeza real no Firestore. A conta e o vínculo do proprietário são protegidos no backend. */
 export function DataCleanup({ tenantId, tenantName, run, onComplete }) {
@@ -136,7 +136,7 @@ export function DataCleanup({ tenantId, tenantName, run, onComplete }) {
           {COLLECTIONS.map(([name, label]) => {
             const selected = selectedCounts[name] || 0;
             const total = counts?.[name] || 0;
-            const mode = selection[name]?.mode || "all";
+            
             return (
               <section key={name} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
                 <div className="flex flex-wrap items-center justify-between gap-3">

@@ -60,5 +60,5 @@ export function distributeAnnualBonusPool(partners, reserveCents) {
   );
   for (let index = 0; remaining > 0; index++, remaining--)
     byRemainder[index % byRemainder.length].bonusCents++;
-  return rows.map(({ remainder, ...partner }) => partner);
+  return rows.map(({ remainder: _remainder, ...partner }) => partner);
 }

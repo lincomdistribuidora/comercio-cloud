@@ -2,15 +2,8 @@ import { FirebaseUsage } from "../components/FirebaseUsage";
 import { isFirebase } from "../infrastructure/firebase";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
-import {
-  can,
-  PERMISSIONS,
-  rolePermissions,
-  cents,
-  forecast,
-} from "../domain/policy";
-import { money, form, Badge, Packaging } from "./shared";
+import { Button, Field, Card, Table, Cell } from "../components/ui";
+import { money } from "./shared";
 /** Mostra contadores instrumentados, nunca apresenta estimativa como fatura real. */
 export function Usage({ data: d, platform, loadPlatform, user, tenantId }) {
   const { t } = useTranslation();

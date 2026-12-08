@@ -8,15 +8,8 @@ import { useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
-import {
-  can,
-  PERMISSIONS,
-  rolePermissions,
-  cents,
-  forecast,
-} from "../domain/policy";
-import { money, form, Badge, Packaging } from "./shared";
+import { Button, Field, Card } from "../components/ui";
+import {  form } from "./shared";
 /** Configurações iniciais: plano Free é informativo, plano não é editável pelo cliente. */
 export function Settings({ data: d, member, run, busy, tenantId }) {
   const { t } = useTranslation();

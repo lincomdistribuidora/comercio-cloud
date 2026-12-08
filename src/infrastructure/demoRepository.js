@@ -192,7 +192,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
       (e) => e.uid === s.user.uid && e.active !== false,
     );
     if (!employee) return null;
-    const { salary, notes, ...member } = employee;
+    const { salary: _salary, notes: _notes, ...member } = employee;
     return { ...tenant, member };
   }
   /** Lista identidades de teste sem senhas; a troca é uma simulação explícita. */
@@ -744,7 +744,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         );
         // Novas identidades locais não herdam credenciais nem privilégios de outra conta.
         restored.employees = restored.employees.map(
-          ({ uid, password, credential, hasLocalPassword, ...e }) => {
+          ({ uid: _uid, password: _password, credential: _credential, hasLocalPassword: _hasLocalPassword, ...e }) => {
             const newUid = id();
             return { ...e, id: newUid, uid: newUid };
           },
@@ -1576,7 +1576,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             t.accountSlug = accountSlug;
           tenant.storeSlug = storeSlug;
         }
-        const { accountSlug, storeSlug, clearBackground, modules, ...settingsPayload } =
+        const { accountSlug: _accountSlug, storeSlug: _storeSlug, clearBackground, modules, ...settingsPayload } =
           payload;
         if (clearBackground) settingsPayload.backgroundColor = "";
         if (modules) {

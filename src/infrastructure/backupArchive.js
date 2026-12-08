@@ -94,7 +94,7 @@ export async function createArchive(
         throw Error("ID de mídia inválido.");
       const path = mediaPath(record);
       files[path] = new Uint8Array(await record.blob.arrayBuffer());
-      const { blob, tenantId, ...metadata } = record;
+      const { blob: _blob, tenantId: _tenantId, ...metadata } = record;
       manifest.media.push({ ...metadata, path });
     }
   manifest.hashes = {};

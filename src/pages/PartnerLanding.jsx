@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, BadgeCheck, TrendingUp, Gift, Handshake, Link2, ShieldCheck, Users, Wallet } from "lucide-react";
+import { ArrowRight, BadgeCheck, TrendingUp, Gift, Handshake, ShieldCheck, Users, Wallet } from "lucide-react";
 
 const money = value => Number(value || 0).toLocaleString("pt-BR", {
   style: "currency", currency: "BRL", maximumFractionDigits: 2,

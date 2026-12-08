@@ -217,7 +217,7 @@ export function makeBackup(data, source) {
   for (const key of BACKUP_COLLECTIONS)
     clean[key] = structuredClone(data[key] || []);
   clean.employees = clean.employees.map(
-    ({ password, credential, hasLocalPassword, uid, ...e }) => e,
+    ({ password: _password, credential: _credential, hasLocalPassword: _hasLocalPassword, uid: _uid, ...e }) => e,
   );
   return {
     format: "orbita-backup-v1",

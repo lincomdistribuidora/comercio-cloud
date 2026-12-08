@@ -21,7 +21,7 @@ const empty = {
   settings: { dispatcherReminderMinutes: 15, terminalReminderMinutes: 10, attendanceEnabled: true, driverPortalEnabled: true, whatsappMessage: "Olá, {nome}. Você está escalado para a linha {linha} às {hora}, em {local}. A equipe aguarda sua apresentação." },
 };
 const employeeRoles = [["driver","Motorista"],["collector","Cobrador"],["inspector","Fiscal de terminal"],["dispatcher","Soltador de veículos"],["maintenance","Manutenção"],["planner","Planejamento"],["manager","Administrador"],["seller","Colaborador"]];
-const roleLabels = Object.fromEntries(employeeRoles);
+
 const typeLabels = { authority: "Órgão gestor · CETURB", union: "Sindicato · GVBUS", operator: "Empresa de ônibus" };
 
 function Records({ rows, emptyText, onEdit, onDelete, onReuse, onWhatsApp, canWhatsApp, canEdit = true, canDelete = true }) {

@@ -25,7 +25,7 @@ const lastCustomerActivity = (customer) => {
 };
 
 /** Lista, cadastro e conta do cliente nunca exibem formulários simultaneamente. */
-export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantName, tenantId }) {
+export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantId }) {
   const [showArchived, setShowArchived] = useState(false);
   const { t } = useTranslation();
   const [selected, setSelected] = useState("");

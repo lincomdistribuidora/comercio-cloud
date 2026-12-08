@@ -81,7 +81,6 @@ export function PartnerPortal() {
   const [fontScale,setFontScale] = useState(() => Math.max(100,Math.min(150,Number(localStorage.getItem("orbita-partner-font-scale")) || 100)));
   const [contrast,setContrast] = useState(() => localStorage.getItem("orbita-partner-contrast") || "standard");
   const [orbitOpen,setOrbitOpen] = useState(() => localStorage.getItem("orbita-partner-orbit-dismissed") !== "true");
-  const [copied,setCopied] = useState(false);
   const [devProfile, setDevProfile] = useState({ status: "not_requested", githubUsername: "", branchName: "" });
   const [devUsername, setDevUsername] = useState("");
   const [devLoading, setDevLoading] = useState(false);

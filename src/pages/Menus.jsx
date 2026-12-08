@@ -152,7 +152,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
         return;
       try {
         await menuMedia.sync(tenantId, clean);
-      } catch (e) {
+      } catch {
         setEdit({ ...clean, version: (edit.version || 0) + 1 });
         setError(
           "Cardápio salvo. Não foi possível sincronizar as imagens; tente salvar novamente.",

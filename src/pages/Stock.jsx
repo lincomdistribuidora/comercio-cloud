@@ -4,15 +4,11 @@ import { StockHistory } from "../components/StockHistory";
 import { stockStatus } from "../domain/inventoryReports";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
+import { Button, Field, Card } from "../components/ui";
 import {
   can,
-  PERMISSIONS,
-  rolePermissions,
-  cents,
-  forecast,
 } from "../domain/policy";
-import { money, form, Badge, Packaging } from "./shared";
+import {  form, Packaging } from "./shared";
 /** Registra entrada com conversão explícita de embalagem em unidades. */
 export function Stock({ data: d, member, run, busy }) {
   const { t } = useTranslation();

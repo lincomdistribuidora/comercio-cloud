@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
-import { Card, Button, Field, Table, Cell } from "../components/ui";
+import { Card, Button, Table, Cell } from "../components/ui";
 import { firebase } from "../infrastructure/firebase";
 import { QuoteSimulator } from "../components/QuoteSimulator";
 import { createQuoteSelection, DEFAULT_QUOTE_PRICING } from "../domain/quoteCatalog";
@@ -29,7 +29,7 @@ const statusStyles = {
 };
 
 /** Painel global do operador: visão administrativa não confunde propriedade da loja com administração da plataforma. */
-export function Platform({ user, run, busy, section = "overview" }) {
+export function Platform({ user, section = "overview" }) {
   const { t } = useTranslation();
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");

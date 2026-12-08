@@ -1,5 +1,5 @@
 /** Exportação do legado habilitada por configuração; a interface também exige operador da plataforma. */
-export function legacyExportEnabled(env, hostname) {
+export function legacyExportEnabled(env) {
   return env?.VITE_ENABLE_LEGACY_EXPORT === "true";
 }
 /** O App só apresenta o item a usuários reconhecidos como operadores da plataforma. */
