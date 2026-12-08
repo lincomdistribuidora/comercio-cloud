@@ -16,8 +16,15 @@ export function Button({ children, secondary = false, ...props }) {
 export function Field({ label, children, ...props }) {
   const generatedId = useId();
   const childList = Children.toArray(children);
-  const firstChild = childList.find(isValidElement);
-  const controlId = props.id || firstChild?.props.id || generatedId;
+  const isNativeControl = (child) =>
+    isValidElement(child) &&
+    ["input", "select", "textarea"].includes(child.type);
+  const firstControl =
+    childList.find(isNativeControl) ||
+    (childList.length === 1 && isValidElement(childList[0])
+      ? childList[0]
+      : null);
+  const controlId = props.id || firstControl?.props.id || generatedId;
   const labelId = controlId + "-label";
   return (
     <div className="block space-y-1.5 text-sm font-medium">
@@ -29,7 +36,7 @@ export function Field({ label, children, ...props }) {
           if (!isValidElement(child)) return child;
           if (["input", "select", "textarea"].includes(child.type)) {
             return cloneElement(child, {
-              id: child.props.id || (index === 0 ? controlId : controlId + "-" + index),
+              id: child.props.id || (child === firstControl ? controlId : controlId + "-" + index),
               name: child.props.name || props.name,
               autoComplete: child.props.autoComplete || props.autoComplete,
               "aria-labelledby": child.props["aria-labelledby"] || labelId,

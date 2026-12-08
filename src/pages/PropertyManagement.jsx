@@ -283,9 +283,9 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
           </div>
           <form data-property-form="true" key={editing?.id || (creating ? "new-property" : "closed")} onSubmit={submit} className="space-y-5">
             <section className={step === 0 ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "hidden"}>
-              <Field label="Nome do proprietário"><input name="ownerName" defaultValue={editing?.ownerName || ""} maxLength={120} placeholder="Nome completo" /></Field>
-              <Field label="Telefone do proprietário"><input name="ownerPhone" defaultValue={editing?.ownerPhone || ""} maxLength={50} placeholder="DDD + telefone" /></Field>
-              <Field label="E-mail do proprietário"><input name="ownerEmail" type="email" defaultValue={editing?.ownerEmail || ""} maxLength={254} /></Field>
+              <Field label="Nome do proprietário"><input name="ownerName" autoComplete="name" defaultValue={editing?.ownerName || ""} maxLength={120} placeholder="Nome completo" /></Field>
+              <Field label="Telefone do proprietário"><input name="ownerPhone" autoComplete="tel" defaultValue={editing?.ownerPhone || ""} maxLength={50} placeholder="DDD + telefone" /></Field>
+              <Field label="E-mail do proprietário"><input name="ownerEmail" autoComplete="email" type="email" defaultValue={editing?.ownerEmail || ""} maxLength={254} /></Field>
               <Field label="Título / identificação do imóvel"><input name="title" defaultValue={editing?.title || ""} placeholder="Ex.: Apartamento de 3 quartos no Centro" maxLength={120} /></Field>
               <Field label="Código interno"><input name="code" defaultValue={editing?.code || ""} placeholder="Ex.: CAP-001" maxLength={30} /></Field>
               <Field label="Tipo de imóvel"><select name="propertyType" defaultValue={editing?.propertyType || "apartment"}><option value="house">Casa</option><option value="apartment">Apartamento</option><option value="land">Terreno</option><option value="lot">Lote</option><option value="commercial">Comercial</option><option value="rural">Rural / sítio / fazenda</option><option value="other">Outro</option></select></Field>
