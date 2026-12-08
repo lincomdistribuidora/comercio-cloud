@@ -66,12 +66,14 @@ export function Team({ data: d, member, run, busy }) {
             <Field
               label={t("name")}
               name="name"
+              autoComplete="name"
               defaultValue={edit?.name}
               required
             />
             <Field
               label={t("email")}
               name="email"
+              autoComplete="email"
               type="email"
               defaultValue={edit?.email}
               required={isFirebase}
@@ -90,6 +92,7 @@ export function Team({ data: d, member, run, busy }) {
                 <Field
                   label={t("loginMethods.phone")}
                   name="phone"
+                  autoComplete="tel"
                   defaultValue={edit?.phone || ""}
                   type="tel"
                   placeholder="+5527999999999"
@@ -140,6 +143,8 @@ export function Team({ data: d, member, run, busy }) {
             </>}
             <Field label={t("team.role")}>
               <select
+                name="role"
+                autoComplete="off"
                 value={role}
                 onChange={(e) => {
                   setRole(e.target.value);
@@ -178,6 +183,8 @@ export function Team({ data: d, member, run, busy }) {
               >
                 <input
                   className="w-auto"
+                  name="permissions"
+                  value={p}
                   type="checkbox"
                   checked={permissions.includes(p)}
                   onChange={(e) =>

@@ -281,6 +281,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         <label className="flex items-center gap-3 text-sm">
           <input
             className="h-4 w-4"
+            name="showArchived"
             type="checkbox"
             checked={showArchived}
             onChange={(e) => setShowArchived(e.target.checked)}
@@ -293,6 +294,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
           <Field
             label={u("productSearch")}
             type="search"
+            name="productSearch"
+            autoComplete="off"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -313,6 +316,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
           <label className="flex items-center gap-2 text-sm">
             <input
               className="w-auto"
+              name="lowOnly"
               type="checkbox"
               checked={lowOnly}
               onChange={(e) => {

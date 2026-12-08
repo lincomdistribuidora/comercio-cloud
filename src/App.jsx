@@ -540,6 +540,8 @@ export default function App() {
               {w.user.platformAdmin ? "Administrador da plataforma" : t("workspace")}
             </p>
             <select
+              id="workspace-selector"
+              name="workspace"
               aria-label={t("workspace")}
               disabled={w.busy}
               value={w.tenantId}
