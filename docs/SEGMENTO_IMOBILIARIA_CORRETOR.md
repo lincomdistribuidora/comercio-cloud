@@ -42,12 +42,12 @@ Esses itens devem permanecer fora do fluxo ativo até serem implementados e test
 Executar localmente:
 ```powershell
 npm test
-npm run build
+npm run build -- --mode emulator
 cd functions
 npm test
 ```
 
-Não executar deploy Firebase para validar esta branch. O projeto Firebase `comercio-cloud` é o ambiente de produção.
+Validar a branch `dev` localmente com emuladores ou projeto Firebase isolado. Não executar deploy nem apontar o app local para o projeto de produção `comercio-cloud` durante os testes.
 
 ## Catálogo público, notícias e captação
 
