@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getApp } from "firebase/app";
 import { httpsCallable } from "firebase/functions";
 import { firebase, isFirebase } from "../infrastructure/firebase";
@@ -37,7 +37,7 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
   const [error, setError] = useState("");
   const visibleOptions = supportOnly ? OPTIONS.filter(([key]) => key === "support") : OPTIONS;
 
-  async function readDeviceToken() {
+  const readDeviceToken = useCallback(async () => {
     if (USE_EMULATORS || !VAPID_KEY || typeof Notification === "undefined" || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return "";
     try {
       const messagingSdk = await import("firebase/messaging");
@@ -49,9 +49,9 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
         serviceWorkerRegistration: registration,
       });
     } catch { return ""; }
-  }
+  }, []);
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     if (!isFirebase || typeof Notification === "undefined") return;
     try {
       const token = USE_EMULATORS ? "" : await readDeviceToken();
@@ -64,7 +64,7 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
     } catch (e) {
       setError(e.message || "Não foi possível carregar suas preferências.");
     }
-  }
+  }, [readDeviceToken]);
 
   useEffect(() => {
     let active = true;
@@ -88,7 +88,7 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
       await refresh();
     })();
     return () => { active = false; };
-  }, []);
+  }, [refresh]);
 
   useEffect(() => {
     if (USE_EMULATORS || !currentDeviceEnabled || !supported) return undefined;

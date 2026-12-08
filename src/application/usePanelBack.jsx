@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -11,7 +12,9 @@ export const PanelBackContext = createContext(null);
 export function usePanelBack(callback, enabled = true, priority = 10) {
   const register = useContext(PanelBackContext),
     latest = useRef(callback);
-  latest.current = callback;
+  useLayoutEffect(() => {
+    latest.current = callback;
+  }, [callback]);
   useEffect(() => {
     if (!enabled || !register) return;
     return register(() => latest.current(), priority);

@@ -11,7 +11,7 @@ export function DemoSessionSwitch({ user, onError, busy }) {
       .demoAccounts()
       .then(setAccounts)
       .catch((e) => onError(e.message));
-  }, [user.uid]);
+  }, [user.uid, onError]);
   async function change(e) {
     setSwitching(true);
     try {

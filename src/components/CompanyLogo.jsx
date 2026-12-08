@@ -13,7 +13,6 @@ export function CompanyLogo({ tenantId, settings, preview = false, loading = fal
   useEffect(() => {
     let active = true,
       url = "";
-    setImage(null);
     if (id)
       companyLogo
         .read(tenantId, id)

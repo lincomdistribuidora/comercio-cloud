@@ -23,7 +23,10 @@ export function NotificationAdministration() {
     finally { setLoading(false); }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(load, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const visibleUsers = useMemo(() => users.filter((user) =>
     audienceFilter === "all" || user.roles?.includes(audienceFilter),

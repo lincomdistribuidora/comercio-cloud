@@ -26,7 +26,8 @@ export function Autocomplete({
   const input = useRef(null),
     emitted = useRef(null);
   const selectedId = value === undefined ? internal : value,
-    selected = options.find((o) => o.value === selectedId);
+    selected = options.find((o) => o.value === selectedId),
+    hasSelected = Boolean(selected);
   const matches = autocompleteMatches(
       options,
       selected && query === selected.label ? "" : query,
@@ -38,11 +39,11 @@ export function Autocomplete({
   }, [selectedId, selected?.label]);
   useEffect(() => {
     input.current?.setCustomValidity(
-      (required && !selected) || (query && query !== selected?.label)
+      (required && !hasSelected) || (query && query !== selected?.label)
         ? t("stockUX.chooseOption")
         : "",
     );
-  }, [required, selectedId, !!selected, query, t]);
+  }, [required, selectedId, selected, hasSelected, query, t]);
   useEffect(() => {
     onPendingChange?.(!!query && query !== selected?.label);
   }, [query, selected?.label, onPendingChange]);
@@ -51,7 +52,7 @@ export function Autocomplete({
       document
         .getElementById(listId + "-" + active)
         ?.scrollIntoView({ block: "nearest" });
-  }, [active, open]);
+  }, [active, listId, open]);
   function emit(next) {
     emitted.current = next;
     if (value === undefined) setInternal(next);

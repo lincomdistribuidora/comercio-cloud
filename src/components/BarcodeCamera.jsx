@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "./ui";
 /** Leitura no dispositivo: câmera só abre por ação explícita, sem envio de vídeo. */
@@ -7,6 +7,8 @@ export function BarcodeCamera({ onRead }) {
     [open, setOpen] = useState(false),
     [error, setError] = useState("");
   const video = useRef(null);
+  const onReadRef = useRef(onRead);
+  useLayoutEffect(() => { onReadRef.current = onRead; }, [onRead]);
   useEffect(() => {
     if (!open) return;
     let stream,
@@ -34,7 +36,7 @@ export function BarcodeCamera({ onRead }) {
           try {
             const codes = await detector.detect(video.current);
             if (codes[0]?.rawValue) {
-              onRead(codes[0].rawValue);
+              onReadRef.current(codes[0].rawValue);
               setOpen(false);
               return;
             }
@@ -57,7 +59,7 @@ export function BarcodeCamera({ onRead }) {
       clearTimeout(timer);
       stream?.getTracks().forEach((track) => track.stop());
     };
-  }, [open]);
+  }, [open, t]);
   return (
     <div>
       <Button

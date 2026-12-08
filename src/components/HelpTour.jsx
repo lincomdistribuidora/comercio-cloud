@@ -1,26 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CircleHelp, X } from "lucide-react";
 import { OrbiAvatar } from "./OrbiAvatar";
 import { helpCandidates } from "../domain/helpTour.js";
 
 /** Guia de leitura: nunca navega, aciona botões de negócio ou grava dados. */
-export function HelpTour({ page, tenantId, disabled, onStart }) {
+export function HelpTour({ page, disabled, onStart }) {
   const [steps, setSteps] = useState([]),
     [index, setIndex] = useState(0),
     [rect, setRect] = useState(null);
   const dialog = useRef(null),
     trigger = useRef(null);
   const active = steps.length > 0;
-  const close = () => {
+  const close = useCallback(() => {
     setSteps([]);
     setRect(null);
     trigger.current?.focus();
-  };
-  useEffect(() => {
-    setSteps([]);
-    setRect(null);
-  }, [page, tenantId]);
+  }, []);
   useEffect(() => {
     if (!active) return;
     const container = document.querySelector("[data-help-app]");
@@ -58,13 +54,13 @@ export function HelpTour({ page, tenantId, disabled, onStart }) {
       document.removeEventListener("keydown", keydown);
       previous?.focus();
     };
-  }, [active]);
+  }, [active, close]);
   useEffect(() => {
     if (!active) return;
     const target = steps[index]?.element;
     if (!target?.isConnected) {
-      close();
-      return;
+      const frame = window.requestAnimationFrame(close);
+      return () => window.cancelAnimationFrame(frame);
     }
     target.scrollIntoView({
       block: "center",
@@ -87,7 +83,7 @@ export function HelpTour({ page, tenantId, disabled, onStart }) {
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
-  }, [steps, index]);
+  }, [active, steps, index, close]);
   function start() {
     const items = helpCandidates(page)
       .filter(

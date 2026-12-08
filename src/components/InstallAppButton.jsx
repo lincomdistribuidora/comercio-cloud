@@ -9,6 +9,7 @@ export function InstallAppButton() {
   const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
     setInstalled(window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true);
     const ua = window.navigator.userAgent || "";
     const appleMobile = /iPad|iPhone|iPod/.test(ua) || (ua.includes("Macintosh") && window.navigator.maxTouchPoints > 1);
@@ -23,11 +24,13 @@ export function InstallAppButton() {
     else if (/Firefox|FxiOS/i.test(ua)) setBrowser("firefox");
 
     setInstallPrompt(window.__orbitaInstallPrompt || null);
+    }, 0);
     const onPromptReady = () => setInstallPrompt(window.__orbitaInstallPrompt || null);
     const onInstalled = () => { setInstalled(true); setInstallPrompt(null); setShowGuide(false); };
     window.addEventListener("orbita-install-prompt-ready", onPromptReady);
     window.addEventListener("orbita-app-installed", onInstalled);
     return () => {
+      window.clearTimeout(timer);
       window.removeEventListener("orbita-install-prompt-ready", onPromptReady);
       window.removeEventListener("orbita-app-installed", onInstalled);
     };

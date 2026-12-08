@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
 const Menus = lazy(() => import("./pages/Menus.jsx").then((m) => ({ default: m.Menus })));
 const TransportWorkspace = lazy(() => import("./pages/TransportWorkspace.jsx").then((m) => ({ default: m.TransportWorkspace })));
@@ -93,12 +93,13 @@ export default function App() {
   const [pageSnapshots, setPageSnapshots] = useState({});
   const pageScrollPositions = useRef({});
   const workspaceScope = useRef("");
-  const workspaceContext = useRef(null);
   const w = useWorkspace(page);
   const workspaceContextKey = `${w.user?.uid || ""}:${w.tenantId || ""}`;
-  const retainedWorkspaceData = workspaceContext.current?.scope === workspaceContextKey
-    ? workspaceContext.current.data
-    : null;
+  const retainedWorkspaceData = useMemo(() => {
+    const prefix = `${workspaceContextKey}:`;
+    const latestKey = Object.keys(pageSnapshots).filter((key) => key.startsWith(prefix)).at(-1);
+    return latestKey ? pageSnapshots[latestKey] : null;
+  }, [pageSnapshots, workspaceContextKey]);
   const appData = w.data
     ? {
         ...(retainedWorkspaceData || {}),
@@ -111,26 +112,10 @@ export default function App() {
     if (workspaceScope.current !== nextScope) {
       workspaceScope.current = nextScope;
       setPageSnapshots({});
-      workspaceContext.current = null;
       setVisitedPages([w.user?.platformAdmin ? "platform" : "overview"]);
       pageScrollPositions.current = {};
     }
   }, [w.user?.uid, w.user?.platformAdmin, w.tenantId]);
-  useEffect(() => {
-    if (!w.data || !w.user?.uid || !w.tenantId) return;
-    const key = `${w.user.uid}:${w.tenantId}:${page}`;
-    const previous = workspaceContext.current?.scope === workspaceContextKey
-      ? workspaceContext.current.data
-      : {};
-    workspaceContext.current = {
-      scope: workspaceContextKey,
-      data: { ...previous, ...w.data, settings: w.data.settings || previous.settings },
-    };
-    setPageSnapshots((current) => ({ ...current, [key]: w.data }));
-  }, [w.data, w.user?.uid, w.tenantId, page, workspaceContextKey]);
-  useEffect(() => {
-    setVisitedPages((current) => current.includes(page) ? current : [...current, page]);
-  }, [page]);
   useLayoutEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       window.scrollTo({ top: pageScrollPositions.current[page] || 0, left: 0 });
@@ -138,8 +123,15 @@ export default function App() {
     return () => window.cancelAnimationFrame(frame);
   }, [page]);
   const { theme, toggleTheme } = useTheme();
-  const [partnerAccess, setPartnerAccess] = useState({ status: "loading", enrolled: false });
-  const [splashMinimumVisible, setSplashMinimumVisible] = useState(false);
+  const [partnerAccessState, setPartnerAccessState] = useState(null);
+  const partnerAccess = partnerAccessState?.uid === w.user?.uid
+    ? partnerAccessState.value
+    : { status: w.user?.uid && isFirebase ? "loading" : "ready", enrolled: false };
+  const [transportApplicationState, setTransportApplicationState] = useState(null);
+  const transportApplication = w.user?.uid && !w.tenant && transportApplicationState?.uid === w.user.uid
+    ? transportApplicationState.value
+    : null;
+  const [splashMinimumVisible, setSplashMinimumVisible] = useState(true);
   const lastPageUserUid = useRef("");
   // Contexto em cache mantém o shell e o menu visíveis enquanto as associações são atualizadas.
   const workspaceLoading = w.user === undefined ||
@@ -147,46 +139,42 @@ export default function App() {
     Boolean(w.user && w.tenant && !appData && w.pageLoading);
   useEffect(() => {
     let active = true;
-    if (!w.user?.uid || !isFirebase || w.tenant) { setTransportApplication(null); return () => { active = false; }; }
+    if (!w.user?.uid || !isFirebase || w.tenant) return () => { active = false; };
     httpsCallable(firebase.functions, "transportEnrollment")({ action: "status" })
-      .then(({ data }) => { if (active && data?.status && data.status !== "none") setTransportApplication(data); })
+      .then(({ data }) => {
+        if (active) setTransportApplicationState({
+          uid: w.user.uid,
+          value: data?.status && data.status !== "none" ? data : null,
+        });
+      })
       .catch((error) => {
         if (active) recordClientError(error, { kind: "firebase-call", page: "#/onboarding", source: "transportEnrollment.status" });
       });
     return () => { active = false; };
-  }, [w.user?.uid, w.tenantId, w.tenant]);
+  }, [w.user, w.tenantId, w.tenant]);
   useEffect(() => {
     let active = true;
-    if (!w.user?.uid || !isFirebase) {
-      setPartnerAccess({ status: "ready", enrolled: false });
-      return () => { active = false; };
-    }
-    setPartnerAccess({ status: "loading", enrolled: false });
+    if (!w.user?.uid || !isFirebase) return () => { active = false; };
     httpsCallable(firebase.functions, "partnerEnrollment")({ action: "lookup" })
       .then(({ data }) => {
-        if (active) setPartnerAccess({ status: "ready", enrolled: data?.enrolled === true });
+        if (active) setPartnerAccessState({
+          uid: w.user.uid,
+          value: { status: "ready", enrolled: data?.enrolled === true },
+        });
       })
       .catch((error) => {
         if (active) {
           recordClientError(error, { kind: "firebase-call", page: window.location.hash, source: "partnerEnrollment.lookup" });
-          setPartnerAccess({ status: "unavailable", enrolled: false });
+          setPartnerAccessState({ uid: w.user.uid, value: { status: "unavailable", enrolled: false } });
         }
       });
     return () => { active = false; };
-  }, [w.user?.uid]);
+  }, [w.user]);
   useEffect(() => {
-    if (!w.user) {
-      setSplashMinimumVisible(false);
-      return;
-    }
-    if (workspaceLoading) {
-      setSplashMinimumVisible(true);
-      return;
-    }
-    if (!splashMinimumVisible) return;
+    if (!w.user || workspaceLoading || !splashMinimumVisible) return;
     const timer = window.setTimeout(() => setSplashMinimumVisible(false), 500);
     return () => window.clearTimeout(timer);
-  }, [workspaceLoading, w.user?.uid, splashMinimumVisible]);
+  }, [workspaceLoading, w.user, splashMinimumVisible]);
   useEffect(() => {
     if (storefrontRoute(window.location)) return;
     const profile = appData?.settings?.accessibilityProfile || "standard";
@@ -202,23 +190,35 @@ export default function App() {
   const [showAdminCompanySetup, setShowAdminCompanySetup] = useState(false);
   const [businessName, setBusinessName] = useState("");
   const [transportProfile, setTransportProfile] = useState({ customerType: "", country: "Brasil", state: "Espírito Santo", city: "", organizationName: "" });
-  const [transportApplication, setTransportApplication] = useState(null);
   const [transportApplicationBusy, setTransportApplicationBusy] = useState(false);
   const transportProfileValid = ["authority", "union", "operator"].includes(transportProfile.customerType)
     && (transportProfile.customerType === "operator" || String(transportProfile.organizationName || "").trim().length >= 2);
-  const [showOrbitWelcome, setShowOrbitWelcome] = useState(false);
-  useEffect(() => { if (!appData?.settings?.onboardingComplete || !w.tenantId || !w.user?.uid) { setShowOrbitWelcome(false); return; } const key = `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`; setShowOrbitWelcome(localStorage.getItem(key) !== "dismissed"); }, [appData?.settings?.onboardingComplete, w.tenantId, w.user?.uid]);
-  function dismissOrbitWelcome() { localStorage.setItem(`orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`, "dismissed"); setShowOrbitWelcome(false); }
-  const [saleContext, setSaleContext] = useState(null);
-  useEffect(() => {
-    setSaleContext(null);
-  }, [w.user?.uid, w.tenantId]);
+  const [dismissedOrbitWelcomeKeys, setDismissedOrbitWelcomeKeys] = useState({});
+  const orbitWelcomeKey = w.user?.uid && w.tenantId
+    ? `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`
+    : "";
+  const showOrbitWelcome = Boolean(
+    appData?.settings?.onboardingComplete && orbitWelcomeKey &&
+    dismissedOrbitWelcomeKeys[orbitWelcomeKey] !== true &&
+    localStorage.getItem(orbitWelcomeKey) !== "dismissed",
+  );
+  function dismissOrbitWelcome() {
+    localStorage.setItem(orbitWelcomeKey, "dismissed");
+    setDismissedOrbitWelcomeKeys((current) => ({ ...current, [orbitWelcomeKey]: true }));
+  }
+  const [saleContextState, setSaleContextState] = useState(null);
+  const saleContext = saleContextState?.scope === workspaceContextKey ? saleContextState.value : null;
+  function setSaleContext(value) {
+    setSaleContextState(value === null ? null : { scope: workspaceContextKey, value });
+  }
   const [mobile, setMobile] = useState(false),
-    [platform, setPlatform] = useState(null),
+    [platformState, setPlatformState] = useState(null),
     [showBusinesses, setShowBusinesses] = useState(false);
+  const platform = platformState?.uid === w.user?.uid ? platformState.value : null;
+  const currentUserUid = w.user?.uid;
+  const isPlatformAdmin = w.user?.platformAdmin === true;
   useEffect(() => {
-    if (!w.user || storefrontRoute(window.location)) return;
-    setPlatform(null);
+    if (!currentUserUid || storefrontRoute(window.location)) return;
     const params = new URLSearchParams(window.location.search);
     const openBusinesses = params.get("orbitaAfterLogin") === "businesses";
     params.delete("orbitaAfterLogin");
@@ -228,34 +228,32 @@ export default function App() {
       "",
       `${window.location.pathname}${query ? `?${query}` : ""}#/app`,
     );
-    const sameSessionUser = lastPageUserUid.current === w.user.uid;
-    lastPageUserUid.current = w.user.uid;
+    const sameSessionUser = lastPageUserUid.current === currentUserUid;
+    lastPageUserUid.current = currentUserUid;
+    let frame = 0;
+    const schedulePage = (next) => {
+      frame = window.requestAnimationFrame(() => setPage(next));
+    };
     if (openBusinesses) {
-      setPage("businesses");
-      return;
+      schedulePage("businesses");
+      return () => window.cancelAnimationFrame(frame);
     }
-    if (w.user.platformAdmin) {
-      setPage("platform");
-      return;
+    if (isPlatformAdmin) {
+      schedulePage("platform");
+      return () => window.cancelAnimationFrame(frame);
     }
     if (!sameSessionUser) {
-      setPage(localStorage.getItem(`orbita:last-page:${w.user.uid}`) || "overview");
+      schedulePage(localStorage.getItem(`orbita:last-page:${currentUserUid}`) || "overview");
     }
-  }, [w.user?.uid]);
+    return () => { if (frame) window.cancelAnimationFrame(frame); };
+  }, [currentUserUid, isPlatformAdmin]);
   function navigate(next) {
     pageScrollPositions.current[page] = window.scrollY;
     if (w.data && w.user?.uid && w.tenantId) {
       const key = `${w.user.uid}:${w.tenantId}:${page}`;
-      const previous = workspaceContext.current?.scope === workspaceContextKey
-        ? workspaceContext.current.data
-        : {};
-      workspaceContext.current = {
-        scope: workspaceContextKey,
-        data: { ...previous, ...w.data, settings: w.data.settings || previous.settings },
-      };
       setPageSnapshots((current) => ({ ...current, [key]: w.data }));
     }
-    setVisitedPages((current) => current.includes(next) ? current : [...current, next]);
+    setVisitedPages((current) => [...new Set([...current, page, next])]);
     setPage(next);
     if (w.user?.uid) localStorage.setItem(`orbita:last-page:${w.user.uid}`, next);
     setMobile(false);
@@ -291,7 +289,7 @@ export default function App() {
       setTransportApplicationBusy(true);
       try {
         const { data } = await httpsCallable(firebase.functions, "transportEnrollment")({ action: "submit", name: businessName, profile: transportProfile, modules: onboardModules });
-        setTransportApplication(data || { status: "pending" });
+        setTransportApplicationState({ uid: w.user.uid, value: data || { status: "pending" } });
       } catch (cause) { w.setError(cause.message || "Não foi possível enviar a solicitação."); }
       finally { setTransportApplicationBusy(false); }
       return;
@@ -456,7 +454,7 @@ export default function App() {
   };
   async function loadPlatform() {
     try {
-      setPlatform(await repository.platform());
+      setPlatformState({ uid: w.user.uid, value: await repository.platform() });
     } catch (e) {
       w.setError(e.message);
     }
@@ -601,6 +599,7 @@ export default function App() {
                 />
               )}
             <HelpTour
+              key={effectivePage + ":" + w.tenantId}
               page={effectivePage}
               tenantId={w.tenantId}
               disabled={!appData || w.busy}
