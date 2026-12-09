@@ -1586,6 +1586,19 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         d.settings = { ...d.settings, ...settingsPayload };
         s.memberships.find((x) => x.id === tenantId).name = d.settings.name;
       }
+      if (action === "productIcons") {
+        need("products.write");
+        if (member.role !== "owner") throw new Error("Apenas o administrador da empresa pode gerenciar ícones.");
+        const allowedGlyphs = ["drink", "candy", "cigarette", "package", "cart", "wine"];
+        if (!Array.isArray(payload.icons) || payload.icons.length > 30) throw new Error("Lista de ícones inválida.");
+        const icons = payload.icons.map((item) => {
+          if (!/^custom-[a-z0-9-]{1,40}$/.test(item?.id || "") || !item.label || item.label.length > 40 || !allowedGlyphs.includes(item.glyph))
+            throw new Error("Ícone inválido.");
+          return { id: item.id, label: item.label.trim(), glyph: item.glyph };
+        });
+        if (new Set(icons.map((item) => item.id)).size !== icons.length) throw new Error("Existem ícones repetidos.");
+        d.settings.productIcons = icons;
+      }
       if (action === "customer" || action === "supplier") {
         need("sales.create");
         d[action === "customer" ? "customers" : "suppliers"].push({
