@@ -8,7 +8,6 @@ import { ManageItem } from "../components/ManageItem";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef } from "react";
-import { Package, Wine, Coffee, Milk, Tag, Box, ShoppingCart } from "lucide-react";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
@@ -19,6 +18,16 @@ import {
   cents,
 } from "../domain/policy";
 import { money, form } from "./shared";
+const DEFAULT_PRODUCT_ICONS = [
+  { id: "drink", label: "Bebidas / drinks", glyph: "drink" },
+  { id: "candy", label: "Balas e doces", glyph: "candy" },
+  { id: "cigarette", label: "Cigarros", glyph: "cigarette" },
+  { id: "package", label: "Embalagem", glyph: "package" },
+  { id: "cart", label: "Outros produtos", glyph: "cart" },
+  { id: "wine", label: "Vinho", glyph: "wine" },
+];
+const ICON_GLYPHS = { drink: "🥤", candy: "🍬", cigarette: "🚬", package: "📦", cart: "🛒", wine: "🍷", coffee: "☕", milk: "🥛", tag: "🏷️", box: "🧰" };
+const normalizedVoice = (value) => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
 /** Cadastro de produto; embalagem tem fator fixo e preço é sempre por unidade-base. */
 export function Products({ data: d, member, run, busy, tenantId }) {
   const { t } = useTranslation();
@@ -40,14 +49,24 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [voiceListening, setVoiceListening] = useState(false),
     [voiceSessionKey, setVoiceSessionKey] = useState(0),
     [stagedImageId, setStagedImageId] = useState(""),
-    [descriptionForImageSearch, setDescriptionForImageSearch] = useState(""),
-    [voiceSearchProposal, setVoiceSearchProposal] = useState("");
+    [stagedImageSource, setStagedImageSource] = useState(""),
+    [voiceSearchProposal, setVoiceSearchProposal] = useState(""),
+    [imageSearch, setImageSearch] = useState({ query: "", page: 1, results: [], index: 0, total: 0 }),
+    [imageSearchLoading, setImageSearchLoading] = useState(false),
+    [imageSearchError, setImageSearchError] = useState(""),
+    [imageQueryInput, setImageQueryInput] = useState(""),
+    [showIconManager, setShowIconManager] = useState(false),
+    [customIconLabel, setCustomIconLabel] = useState(""),
+    [customIconGlyph, setCustomIconGlyph] = useState("package"),
+    [iconManagerError, setIconManagerError] = useState(""),
+    [iconManagerBusy, setIconManagerBusy] = useState(false);
   const u = (key) => t("upgrade." + key);
   const categories = [
     ...new Set([
       "Bebidas",
       "Comidas",
       "Cigarros",
+      "Balas",
       ...d.products.map((p) => p.category).filter(Boolean),
     ]),
   ].sort();
@@ -65,6 +84,146 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       sort.direction,
       d.settings.locale,
     ).slice((currentPage - 1) * 20, currentPage * 20);
+  const customProductIcons = Array.isArray(d.settings.productIcons) ? d.settings.productIcons : [];
+  const productIconOptions = [...DEFAULT_PRODUCT_ICONS, ...customProductIcons];
+  function clearProductImageSearch() {
+    setImageSearch({ query: "", page: 1, results: [], index: 0, total: 0 });
+    setImageQueryInput("");
+    setImageSearchError("");
+  }
+  function productImageSearchQuery() {
+    const description = formRef.current?.elements.namedItem("description")?.value?.trim();
+    if (description) return description;
+    const enteredQuery = imageQueryInput.trim();
+    if (enteredQuery) return enteredQuery;
+    return [
+      formRef.current?.elements.namedItem("name")?.value?.trim(),
+      formRef.current?.elements.namedItem("variant")?.value?.trim(),
+      formRef.current?.elements.namedItem("productFamily")?.value?.trim(),
+    ].filter(Boolean).join(" ");
+  }
+  async function loadProductImageResults(query, page = 1, index = 0) {
+    setImageSearchLoading(true);
+    setImageSearchError("");
+    try {
+      const result = await productImages.searchPublic(tenantId, query, page);
+      setImageSearch({ query, page, results: result.results || [], index: Math.min(index, Math.max(0, (result.results || []).length - 1)), total: result.total || 0 });
+      if (!result.results?.length) setImageSearchError("Não encontrei imagens para essa pesquisa. Tente incluir marca e apresentação no nome.");
+    } catch (error) {
+      setImageSearchError(error.message || "Não foi possível pesquisar imagens agora.");
+    } finally {
+      setImageSearchLoading(false);
+    }
+  }
+  async function searchProductImage() {
+    const query = productImageSearchQuery();
+    if (query.length < 3) {
+      setImageSearchError("Preencha nome e apresentação ou a descrição completa do produto para pesquisar.");
+      return;
+    }
+    await loadProductImageResults(query, 1, 0);
+  }
+  async function moveImageResult(direction) {
+    const nextIndex = imageSearch.index + direction;
+    if (nextIndex >= 0 && nextIndex < imageSearch.results.length) {
+      setImageSearch({ ...imageSearch, index: nextIndex });
+      return;
+    }
+    const nextPage = imageSearch.page + direction;
+    if (nextPage < 1 || (imageSearch.total && (nextPage - 1) * 8 >= imageSearch.total)) return;
+    await loadProductImageResults(imageSearch.query, nextPage, direction > 0 ? 0 : 7);
+  }
+  function proposeFromPublicProduct(item) {
+    const text = normalizedVoice([item.name, item.brand, item.quantity, ...(item.categories || [])].join(" "));
+    const isDrink = /beverage|drink|soda|soft-drink|water|juice|beer|wine|bebida|refrigerante|cerveja|agua|suco/.test(text);
+    const isCandy = /candy|sweet|chocolate|gum|balas|doces|chiclete/.test(text);
+    const isCigarette = /cigarette|tobacco|cigarro|tabaco/.test(text);
+    const fields = {};
+    const putIfEmpty = (name, value, acceptDefault = false) => {
+      if (value == null || value === "") return;
+      const field = formRef.current?.elements.namedItem(name);
+      const current = String(field?.value || "").trim();
+      const untouchedDefault = acceptDefault && current === acceptDefault;
+      if (!current || untouchedDefault) fields[name] = value;
+    };
+    const brandAlreadyInName = item.brand && normalizedVoice(item.name).includes(normalizedVoice(item.brand));
+    const displayName = [brandAlreadyInName ? "" : item.brand, item.name, item.quantity].filter(Boolean).join(" ").replace(/\\s+/g, " ").trim();
+    putIfEmpty("name", item.name);
+    putIfEmpty("productFamily", item.brand);
+    putIfEmpty("description", displayName);
+    putIfEmpty("invoiceName", displayName);
+    putIfEmpty("barcode", item.barcode);
+    if (item.quantity) {
+      const size = item.quantity.match(/\\d+(?:[.,]\\d+)?\\s*(?:ml|l|kg|g|un)/i)?.[0];
+      if (size) putIfEmpty("variant", size);
+    }
+    const category = isDrink ? "Bebidas" : isCandy ? "Balas" : isCigarette ? "Cigarros" : "";
+    if (category) putIfEmpty("category", category);
+    const icon = isDrink ? "drink" : isCandy ? "candy" : isCigarette ? "cigarette" : "";
+    if (icon) {
+      putIfEmpty("productIcon", icon, "package");
+      putIfEmpty("productColor", isDrink ? "#0ea5e9" : isCandy ? "#f59e0b" : "#64748b", "#0f766e");
+    }
+    const proposals = Object.entries(fields).map(([name, value]) => ({ name, value: String(value) }));
+    mergeVoiceSuggestions(proposals, {
+      heard: `Imagem/cadastro encontrado: ${displayName || item.name}`,
+      message: proposals.length
+        ? "O Orbit preparou sugestões usando os dados públicos do produto. Confira e aceite cada campo; nada foi preenchido automaticamente."
+        : "Os campos já têm valores. A imagem selecionada ficará como sugestão; confira antes de usar.",
+      notes: ["A imagem e os dados vêm do Open Food Facts; confira a identificação e a licença antes de cadastrar."],
+    });
+  }
+  async function importPublicProductImage(item) {
+    setImageSearchLoading(true);
+    setImageSearchError("");
+    try {
+      const media = await productImages.importPublicImage(tenantId, item.imageUrl);
+      if (stagedImageId) await productImages.remove(tenantId, stagedImageId);
+      setStagedImageId(media.id);
+      setStagedImageSource(item.productUrl || "https://world.openfoodfacts.org");
+      proposeFromPublicProduct(item);
+    } catch (error) {
+      setImageSearchError(error.message || "Não foi possível importar essa imagem.");
+    } finally {
+      setImageSearchLoading(false);
+    }
+  }
+  function iconIdFor(label) {
+    const suffix = normalizedVoice(label).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 36);
+    return suffix ? `custom-${suffix}` : "";
+  }
+  async function saveCustomProductIcons(icons) {
+    setIconManagerBusy(true);
+    setIconManagerError("");
+    try {
+      return await run("productIcons", { icons });
+    } catch (error) {
+      setIconManagerError(error.message || "Não foi possível salvar os ícones.");
+      return false;
+    } finally {
+      setIconManagerBusy(false);
+    }
+  }
+  async function createCustomProductIcon() {
+    const label = customIconLabel.trim();
+    const id = iconIdFor(label);
+    if (!label || !id) {
+      setIconManagerError("Informe o nome do novo ícone.");
+      return;
+    }
+    if (productIconOptions.some((item) => item.id === id)) {
+      setIconManagerError("Já existe um ícone com esse nome.");
+      return;
+    }
+    const saved = await saveCustomProductIcons([...customProductIcons, { id, label: label.slice(0, 40), glyph: customIconGlyph }]);
+    if (saved) {
+      setCustomIconLabel("");
+      setCustomIconGlyph("package");
+    }
+  }
+  async function removeCustomProductIcon(id) {
+    await saveCustomProductIcons(customProductIcons.filter((item) => item.id !== id));
+  }
   async function upload(file) {
     if (!file) return;
     setUploading(true);
@@ -74,6 +233,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       media = await productImages.upload(tenantId, file);
       if (stagedImageId) await productImages.remove(tenantId, stagedImageId);
       setStagedImageId(media.id);
+      setStagedImageSource("");
     } catch (e) {
       setImageError(e.message);
     } finally {
@@ -84,42 +244,43 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (stagedImageId) {
       try { await productImages.remove(tenantId, stagedImageId); } catch { /* limpeza pode ser repetida */ }
       setStagedImageId("");
+      setStagedImageSource("");
     }
   }
   const allowed = can(member, "products.write");
   const voiceFieldLabels = {
     name: "Nome do produto",
     sku: "Código / SKU",
-    category: "Categoria",
+    category: "Categoria / grupo",
     variant: "Tamanho / apresentação",
-    productFamily: "Família do produto",
+    productFamily: "Família / marca do produto",
     productColor: "Cor de identificação",
+    productIcon: "Ícone do cartão",
     description: "Descrição do produto",
     invoiceName: "Nome do produto na nota",
     barcode: "Código de barras",
     unit: "Unidade-base",
-    packName: "Embalagem",
+    packName: "Tipo de embalagem",
     packSize: "Unidades por embalagem",
     price: "Preço de venda",
     cost: "Custo de compra",
     minStock: "Estoque mínimo",
   };
   const voiceMissingTips = {
-    "nome do produto": "Diga, por exemplo, “nome do produto Coca-Cola lata 350 ml”.",
-    "preço de venda": "Diga “preço de venda 6 reais”.",
-    "custo de compra": "Diga “custo de compra 5 reais”.",
-    "tipo de embalagem": "Diga o tipo, por exemplo, “tipo de embalagem caixa”, “caixa” ou “fardo”.",
-    "quantidade por embalagem": "Diga quantas unidades vêm em cada uma, por exemplo, “12 unidades por embalagem”.",
-    "estoque mínimo": "Diga a quantidade e a unidade, por exemplo, “estoque mínimo 3 fardos”.",
+    "Nome do produto": "Diga, por exemplo, “nome do produto Coca-Cola lata 350 ml”.",
+    "Código / SKU": "Diga “código SKU” e depois o código interno.",
+    "Categoria / grupo": "Diga uma categoria ampla, por exemplo “categoria bebidas”, “categoria balas” ou “categoria cigarros”.",
+    "Tamanho / apresentação": "Diga, por exemplo, “lata 350 ml”.",
+    "Família / marca do produto": "Diga uma marca ou linha, por exemplo “família do produto Coca-Cola”. Categoria é o grupo amplo; família é a marca ou linha.",
     "Descrição do produto": "Diga “descrição do produto: Refrigerante Coca-Cola Lata 350 ml Original”.",
     "Nome do produto na nota": "Diga “nome do produto na nota Coca-Cola lata 350 ml”.",
     "Código de barras": "Diga “código de barras” e depois os números.",
-    "Categoria": "Diga “categoria bebidas”.",
-    "Tamanho / apresentação": "Diga, por exemplo, “lata 350 ml”.",
-    "Código / SKU": "Diga “código SKU” e o código.",
-    "Unidades por embalagem": "Diga quantas unidades vêm em cada embalagem.",
-    "Embalagem": "Diga “tipo de embalagem caixa” ou “fardo”.",
-    "Família do produto": "Diga “família do produto Coca-Cola”.",
+    "Unidade-base": "Diga a unidade usada no estoque e nas vendas, por exemplo “unidade”.",
+    "Tipo de embalagem": "Diga “tipo de embalagem caixa”, “fardo” ou “pacote”.",
+    "Unidades por embalagem": "Diga quantas unidades vêm em cada embalagem, por exemplo “12 unidades por embalagem”.",
+    "Preço de venda": "Diga “preço de venda 6 reais”.",
+    "Custo de compra": "Diga “custo de compra 5 reais”.",
+    "Estoque mínimo": "Diga uma quantidade e a unidade, por exemplo “estoque mínimo 3 fardos”.",
   };
   function focusedVoiceField() {
     const field = document.activeElement;
@@ -130,16 +291,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       ? field
       : null;
   }
-  function suggestedFieldText(name, value) {
-    const clean = value.trim().replace(/\s+/g, " ");
-    const sentence = clean.charAt(0).toLocaleUpperCase("pt-BR") + clean.slice(1);
-    if (name === "description") return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
-    if (["name", "invoiceName", "category", "variant", "productFamily"].includes(name)) return sentence;
-    return clean;
-  }
   const trackedVoiceFields = [
-    ["name", "Nome do produto"], ["sku", "Código / SKU"], ["category", "Categoria"],
-    ["variant", "Tamanho / apresentação"], ["productFamily", "Família do produto"],
+    ["name", "Nome do produto"], ["sku", "Código / SKU"], ["category", "Categoria / grupo"],
+    ["variant", "Tamanho / apresentação"], ["productFamily", "Família / marca do produto"],
     ["description", "Descrição do produto"], ["invoiceName", "Nome do produto na nota"],
     ["barcode", "Código de barras"], ["unit", "Unidade-base"], ["packName", "Tipo de embalagem"],
     ["packSize", "Unidades por embalagem"], ["price", "Preço de venda"], ["cost", "Custo de compra"],
@@ -155,7 +309,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       })
       .map(([, label]) => label);
   }
-  const voiceFieldOrder = ["name", "category", "variant", "invoiceName", "description", "barcode", "unit", "packName", "packSize", "price", "cost", "minStock", "sku", "productFamily"];
+  const voiceFieldOrder = ["name", "category", "variant", "productFamily", "description", "invoiceName", "barcode", "unit", "packName", "packSize", "price", "cost", "minStock", "sku", "productIcon", "productColor"];
   function setVoiceFieldValue(field, value) {
     if (field.name === "barcode") setBarcode(value);
     else field.value = value;
@@ -292,6 +446,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       barcode,
       id: edit?.id || "",
       imageId: nextImageId,
+      imageSource: stagedImageId ? stagedImageSource : (edit?.imageSource || ""),
       minStock: Number(f.minStock),
       packSize: Number(f.packSize),
       price: cents(f.price),
@@ -301,7 +456,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       if (stagedImageId && previousImageId && previousImageId !== stagedImageId)
         await productImages.remove(tenantId, previousImageId).catch(() => {});
       setStagedImageId("");
-      setDescriptionForImageSearch("");
+      setStagedImageSource("");
+      clearProductImageSearch();
       el.reset();
       setEdit(null);
       setCreating(false);
@@ -315,8 +471,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       setCreating(false);
       setVoiceResult(null);
       setVoiceListening(false);
-      setDescriptionForImageSearch("");
       discardStagedImage();
+      clearProductImageSearch();
     },
     !!edit || creating,
     10,
@@ -328,10 +484,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         <Button
           onClick={() => {
             setCreating(true);
+            clearProductImageSearch();
             setVoiceResult(null);
             setVoiceListening(false);
             setBarcode("");
-            setDescriptionForImageSearch("");
             setImageError("");
           }}
         >
@@ -353,7 +509,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <h3 className="font-semibold">Converse com o Orbit para cadastrar</h3>
                   <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Ative a escuta para ditar o cadastro ou os valores que faltam. Para direcionar uma fala, clique primeiro no campo desejado. O Orbit cria uma sugestão e só altera o formulário após seu aceite. Pausar e reativar mantém as sugestões; recuse as indesejadas ou use “Nova tentativa de fala”.</p>
                   <div className="mt-3">
-                    <VoiceDictation key={voiceSessionKey} onTranscript={applyVoiceProduct} onUtterance={applySpokenTextToFocusedField} onListeningChange={setVoiceListening} label="Ativar Orbit" activeLabel="Parar Orbit" />
+                    <VoiceDictation key={voiceSessionKey} onTranscript={applyVoiceProduct} onUtterance={applySpokenTextToFocusedField} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => current ? { ...current, transcript: "", heard: "", message: "Nova fala iniciada. As sugestões anteriores foram mantidas." } : current)} label="Ativar Orbit" activeLabel="Parar Orbit" />
                   </div>
                 </div>
               </div>
@@ -438,10 +594,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               maxLength={50}
             />
             <Field
-              label={u("category")}
+              label="Categoria / grupo"
               name="category"
               list="product-categories"
               defaultValue={edit?.category || ""}
+              placeholder="Ex.: Bebidas, Balas, Cigarros ou Comidas"
               maxLength={60}
             />
             <datalist id="product-categories">
@@ -450,21 +607,48 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               ))}
             </datalist>
             <Field label={u("productSize")} name="variant" defaultValue={edit?.variant || ""} placeholder="Ex.: 330 ml, 600 ml, 1 L" maxLength={60} />
-            <Field label={u("productFamily")} name="productFamily" defaultValue={edit?.productFamily || ""} placeholder="Ex.: Cerveja Corona" maxLength={80} />
+            <Field label="Família / marca do produto" name="productFamily" defaultValue={edit?.productFamily || ""} placeholder="Ex.: Coca-Cola ou linha Original" maxLength={80} />
             <Field label={u("productIcon")}>
-              <select name="productIcon" defaultValue={edit?.productIcon || "package"}>
-                <option value="package">📦 {u("iconPackage")}</option><option value="wine">🍷 {u("iconWine")}</option>
-                <option value="coffee">☕ {u("iconCoffee")}</option><option value="milk">🥛 {u("iconMilk")}</option>
-                <option value="tag">🏷️ {u("iconTag")}</option><option value="box">🧰 {u("iconBox")}</option><option value="cart">🛒 {u("iconCart")}</option>
+              <select name="productIcon" defaultValue={productIconOptions.some((item) => item.id === edit?.productIcon) ? edit.productIcon : "package"}>
+                {productIconOptions.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.glyph] || ICON_GLYPHS.package} {item.label}</option>)}
               </select>
             </Field>
+            {member.role === "owner" && (
+              <div className="sm:col-span-3">
+                <Button type="button" secondary onClick={() => setShowIconManager((open) => !open)}>
+                  {showIconManager ? "Fechar gerenciamento de ícones" : "Gerenciar ou criar ícones"}
+                </Button>
+                {showIconManager && (
+                  <div className="mt-3 space-y-3 rounded-lg border p-3">
+                    <p className="text-sm">Ícones padrão do Órbita: bebidas/drinks, balas e doces, cigarros, embalagem, outros produtos e vinho. Você pode adicionar atalhos personalizados para esta empresa.</p>
+                    <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+                      <Field label="Nome do novo ícone" name="customIconLabel" value={customIconLabel} onChange={(e) => setCustomIconLabel(e.target.value)} maxLength={40} />
+                      <Field label="Símbolo" name="customIconGlyph">
+                        <select name="customIconGlyph" value={customIconGlyph} onChange={(e) => setCustomIconGlyph(e.target.value)}>
+                          {DEFAULT_PRODUCT_ICONS.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.id]} {item.label}</option>)}
+                        </select>
+                      </Field>
+                      <div className="flex items-end"><Button type="button" disabled={iconManagerBusy} onClick={createCustomProductIcon}>Criar ícone</Button></div>
+                    </div>
+                    {customProductIcons.length > 0 ? (
+                      <ul className="space-y-2 text-sm">
+                        {customProductIcons.map((item) => <li key={item.id} className="flex items-center justify-between gap-3">
+                          <span>{ICON_GLYPHS[item.glyph] || ICON_GLYPHS.package} {item.label}</span>
+                          <Button type="button" secondary disabled={iconManagerBusy} onClick={() => removeCustomProductIcon(item.id)}>Remover</Button>
+                        </li>)}
+                      </ul>
+                    ) : <p className="text-xs text-slate-500">Nenhum ícone personalizado cadastrado ainda.</p>}
+                    {iconManagerError && <p role="alert" className="text-sm text-red-600">{iconManagerError}</p>}
+                  </div>
+                )}
+              </div>
+            )}
             <Field label={u("productColor")} name="productColor" type="color" defaultValue={edit?.productColor || "#0f766e"} />
             <Field
               label={u("description")}
               name="description"
               defaultValue={edit?.description || ""}
               maxLength={1000}
-              onChange={(e) => setDescriptionForImageSearch(e.target.value)}
             />
             <div className="sm:col-span-3 rounded-lg border p-3">
               <p className="font-medium">Imagem do produto</p>
@@ -478,14 +662,40 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   disabled={uploading}
                   onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }}
                 />
-                {(descriptionForImageSearch.trim() || edit?.description?.trim()) && <Button type="button" secondary onClick={() => {
-                  const query = (formRef.current?.elements.namedItem("description")?.value || edit?.description || "").trim();
-                  if (!query) return;
-                  const url = new URL("https://www.google.com/search");
-                  url.searchParams.set("tbm", "isch");
-                  url.searchParams.set("q", query);
-                  window.open(url.toString(), "_blank", "noopener,noreferrer");
-                }}>Pesquisar imagem online</Button>}
+                <div className="w-full">
+                  <Field
+                    label="Buscar imagem pelo nome completo do produto"
+                    name="productImageSearch"
+                    value={imageQueryInput}
+                    onChange={(e) => setImageQueryInput(e.target.value)}
+                    placeholder="Ex.: Refrigerante Coca-Cola Lata 350 ml Original"
+                    autoComplete="off"
+                  />
+                  <Button type="button" secondary className="mt-2" disabled={imageSearchLoading} onClick={searchProductImage}>
+                    {imageSearchLoading ? "Pesquisando..." : "Buscar imagens"}
+                  </Button>
+                </div>
+                {imageSearch.results.length > 0 && imageSearch.results[imageSearch.index] && (
+                  <div className="w-full rounded-lg border p-3">
+                    <div className="flex items-center gap-3">
+                      <img src={imageSearch.results[imageSearch.index].imageUrl} alt={imageSearch.results[imageSearch.index].name || "Imagem do produto"} className="h-16 w-16 shrink-0 rounded bg-white object-contain" width="64" height="64" loading="lazy" />
+                      <div className="min-w-0 flex-1 text-sm">
+                        <p className="font-semibold">{imageSearch.results[imageSearch.index].name || "Produto sem nome"}</p>
+                        <p>{[imageSearch.results[imageSearch.index].brand, imageSearch.results[imageSearch.index].quantity].filter(Boolean).join(" • ")}</p>
+                        {imageSearch.results[imageSearch.index].barcode && <p className="text-xs text-slate-500">EAN: {imageSearch.results[imageSearch.index].barcode}</p>}
+                        {imageSearch.results[imageSearch.index].productUrl && <a className="text-xs underline" href={imageSearch.results[imageSearch.index].productUrl} target="_blank" rel="noreferrer">Fonte: Open Food Facts (CC BY-SA)</a>}
+                        {!imageSearch.results[imageSearch.index].productUrl && <p className="text-xs text-slate-500">Fonte: Open Food Facts (CC BY-SA)</p>}
+                      </div>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <Button type="button" secondary disabled={imageSearchLoading || (imageSearch.page === 1 && imageSearch.index === 0)} onClick={() => moveImageResult(-1)}>Imagem anterior</Button>
+                      <span className="text-xs text-slate-500">{(imageSearch.page - 1) * 8 + imageSearch.index + 1} de {imageSearch.total || "?"}</span>
+                      <Button type="button" secondary disabled={imageSearchLoading || (imageSearch.total > 0 && (imageSearch.page - 1) * 8 + imageSearch.index + 1 >= imageSearch.total)} onClick={() => moveImageResult(1)}>Próxima imagem</Button>
+                      <Button type="button" disabled={imageSearchLoading} onClick={() => importPublicProductImage(imageSearch.results[imageSearch.index])}>Usar esta imagem e sugerir campos</Button>
+                    </div>
+                  </div>
+                )}
+                {imageSearchError && <p role="alert" className="w-full text-sm text-amber-700">{imageSearchError}</p>}
                 {stagedImageId && <Button type="button" secondary disabled={uploading} onClick={discardStagedImage}>Remover imagem selecionada</Button>}
                 {edit?.imageId && !stagedImageId && <Button type="button" secondary disabled={busy || uploading} onClick={async () => {
                   if (await run("productImage", { id: edit.id, imageId: "" })) {
@@ -579,8 +789,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     setCreating(false);
                     setVoiceResult(null);
                     setVoiceListening(false);
-                    setDescriptionForImageSearch("");
                     discardStagedImage();
+                    clearProductImageSearch();
                   }}
                 >
                   {t("cancel")}
@@ -613,7 +823,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         <div className="mb-4 rounded-lg border border-cyan-300/50 p-3">
           <p className="font-medium">Encontrar produto com o Orbit</p>
           <p className="mt-1 text-xs text-slate-500">Fale o nome ou apresentação. O Orbit sugere uma busca; ela só é aplicada após sua confirmação.</p>
-          <div className="mt-2"><VoiceDictation key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" /></div>
+          <div className="mt-2"><VoiceDictation key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} /></div>
           {voiceSearchProposal && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             <span>Buscar: <b>{voiceSearchProposal}</b></span>
             <Button type="button" secondary onClick={() => { setSearch(voiceSearchProposal); setVoiceSearchProposal(""); setPage(1); }}>Usar na busca</Button>
@@ -675,12 +885,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             {rows.map((display) => {
               const p = d.products.find((item) => item.id === display.id);
               const color = /^#[0-9a-f]{6}$/i.test(p.productColor || "") ? p.productColor : "#0f766e";
-              const glyphs = { package: Package, wine: Wine, coffee: Coffee, milk: Milk, tag: Tag, box: Box, cart: ShoppingCart };
-              const Glyph = glyphs[p.productIcon] || Package;
+              const customGlyph = productIconOptions.find((item) => item.id === p.productIcon)?.glyph;
+              const cardGlyph = ICON_GLYPHS[customGlyph] || ICON_GLYPHS[p.productIcon] || ICON_GLYPHS.package;
               return <article key={p.id} className="rounded-xl border bg-surface p-4 shadow-sm" style={{ borderLeft: `5px solid ${color}` }}>
                 <div className="flex items-start gap-3">
-                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl" style={{ color, backgroundColor: `${color}20` }} aria-hidden="true"><Glyph size={24} /></div>
-                  {p.imageId && <ProductImage tenantId={tenantId} product={p} />}
+                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl" style={{ color, backgroundColor: `${color}20` }} aria-hidden="true"><span className="text-2xl">{cardGlyph}</span></div>
+                  {p.imageId && <div className="space-y-1"><ProductImage tenantId={tenantId} product={p} />{p.imageSource && <a className="block text-[10px] text-slate-500 underline" href={p.imageSource.startsWith("https://world.openfoodfacts.org/") ? p.imageSource : "https://world.openfoodfacts.org"} target="_blank" rel="noreferrer">Fonte: Open Food Facts (CC BY-SA)</a>}</div>}
                   <div className="min-w-0 flex-1">
                     <b className="block">{p.namingMode === "invoice" && p.invoiceName ? p.invoiceName : p.name}</b>
                     <p className="text-sm font-semibold" style={{ color }}>{p.variant || `${p.packName} × ${p.packSize}`}</p>
@@ -689,7 +899,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 </div>
                 <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
                   <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
-                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); setDescriptionForImageSearch(p.description || ""); setVoiceResult(null); setVoiceListening(false);
+                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); clearProductImageSearch(); setVoiceResult(null); setVoiceListening(false);
       setCreating(false); setBarcode(p.barcode || ""); setImageError(""); window.scrollTo({ top: 0 }); }}>{t("edit")}</Button>}
                 </div>
               </article>;
@@ -761,7 +971,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       secondary
                       onClick={() => {
                         setEdit(p);
-                        setDescriptionForImageSearch(p.description || "");
+                        clearProductImageSearch();
                         setVoiceResult(null);
                         setVoiceListening(false);
                         setCreating(false);
