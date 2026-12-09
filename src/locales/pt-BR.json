@@ -797,7 +797,7 @@
     "viewCards": "Cartões",
     "viewTable": "Tabela",
     "voiceProduct": "Ativar Orbit para preencher o produto",
-    "voiceProductHint": "Com o Orbit ativo, clique em um campo para identificá-lo e fale. O Orbit apresentará uma sugestão para esse campo ou avisará se a fala parecer corresponder a outro; nada será alterado sem seu aceite. Fora de um campo, fale o cadastro completo e aceite cada valor sugerido. Para embalagem, diga “tipo de embalagem caixa” e “12 unidades por embalagem”. A transcrição usa o navegador e não autentica o vendedor.",
+    "voiceProductHint": "Com o Orbit ativo, clique em um campo para identificá-lo e fale. Ele apresenta uma sugestão por campo, que você pode aceitar ou recusar; nada muda sem seu aceite. Pausar e reativar mantém as sugestões. Os campos que faltam ficam destacados para você falar apenas esses valores; use “Nova fala” para tentar novamente. Para embalagem, diga “tipo de embalagem caixa” e “12 unidades por embalagem”. A transcrição usa o navegador e não autentica o vendedor.",
     "iconPackage": "Embalagem",
     "iconWine": "Bebida",
     "iconCoffee": "Café",
