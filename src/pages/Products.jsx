@@ -38,7 +38,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [uploading, setUploading] = useState(false),
     [voiceResult, setVoiceResult] = useState(null),
     [voiceListening, setVoiceListening] = useState(false),
-    [voiceSuggestion, setVoiceSuggestion] = useState(null);
+    [voiceSessionKey, setVoiceSessionKey] = useState(0);
   const u = (key) => t("upgrade." + key);
   const categories = [
     ...new Set([
@@ -112,15 +112,54 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (["name", "invoiceName", "category", "variant", "productFamily"].includes(name)) return sentence;
     return clean;
   }
+  const requiredVoiceFields = [
+    ["name", "nome do produto"],
+    ["price", "preço de venda"],
+    ["cost", "custo de compra"],
+    ["packName", "tipo de embalagem"],
+    ["packSize", "quantidade por embalagem"],
+    ["minStock", "estoque mínimo"],
+  ];
+  const voiceFieldOrder = ["name", "category", "variant", "invoiceName", "description", "barcode", "unit", "packName", "packSize", "price", "cost", "minStock", "sku", "productFamily"];
   function setVoiceFieldValue(field, value) {
     if (field.name === "barcode") setBarcode(value);
     else field.value = value;
   }
-  function acceptProductFieldSuggestion(name, value, callback) {
-    const field = formRef.current?.elements.namedItem(name);
-    if (!field) return;
-    setVoiceFieldValue(field, String(value));
-    callback?.();
+  function mergeVoiceSuggestions(newProposals, details = {}) {
+    setVoiceResult((current) => {
+      const accepted = current?.accepted || [];
+      const dismissed = current?.dismissed || [];
+      const proposalMap = new Map((current?.proposals || []).map((proposal) => [proposal.name, proposal]));
+      for (const proposal of newProposals) {
+        if (dismissed.includes(proposal.name) || accepted.includes(proposal.name)) continue;
+        proposalMap.set(proposal.name, {
+          ...proposal,
+          value: String(proposal.value),
+        });
+      }
+      const proposals = [...proposalMap.values()].sort(
+        (left, right) => voiceFieldOrder.indexOf(left.name) - voiceFieldOrder.indexOf(right.name),
+      );
+      const missing = requiredVoiceFields
+        .filter(([name]) => {
+          if (proposalMap.has(name)) return false;
+          const field = formRef.current?.elements.namedItem(name);
+          return !String(field?.value || "").trim();
+        })
+        .map(([, label]) => label);
+      return {
+        ...(current || {}),
+        heard: details.heard ?? details.transcript ?? current?.heard ?? "",
+        transcript: details.transcript ?? current?.transcript ?? "",
+        focusedName: details.focusedName ?? current?.focusedName ?? "",
+        message: details.message ?? current?.message ?? "",
+        notes: details.notes ?? current?.notes ?? [],
+        proposals,
+        accepted,
+        dismissed,
+        missing,
+      };
+    });
   }
   function applySpokenTextToFocusedField(utterance) {
     const field = focusedVoiceField();
@@ -137,61 +176,92 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       const number = text.match(/-?\d+(?:[.,]\d+)?/);
       if (number && (!parsedFields.length || field.name === "packSize")) proposals = [{ name: field.name, value: number[0].replace(",", ".") }];
     }
-    if (!proposals.length) {
-      setVoiceResult(null);
-      setVoiceSuggestion({
-        heard: text,
-        focusedLabel: voiceFieldLabels[field.name] || "Campo selecionado",
-        focusedName: field.name,
-        message: "Não entendi o que devo sugerir para este campo. Diga o valor diretamente, por exemplo: “a embalagem é caixa” ou “12 unidades por embalagem”.",
-        proposals: [],
-        accepted: [],
-      });
-      return;
-    }
-    setVoiceResult(null);
-    setVoiceSuggestion({
+    const recognizedInOtherField = !proposals.some((proposal) => proposal.name === field.name);
+    const message = proposals.length
+      ? recognizedInOtherField
+        ? "A fala parece corresponder a outro campo. Confira a identificação antes de aceitar."
+        : "Confira a sugestão. O formulário só muda quando você aceitar."
+      : "Não entendi o valor para este campo. Nenhuma alteração foi feita. Veja os campos que faltam e fale somente o valor.";
+    mergeVoiceSuggestions(proposals, {
       heard: text,
-      focusedLabel: voiceFieldLabels[field.name] || "Campo selecionado",
       focusedName: field.name,
-      differentField: !proposals.some((proposal) => proposal.name === field.name),
-      message: !proposals.some((proposal) => proposal.name === field.name)
-        ? "A fala parece corresponder a outro campo. Confira e aceite somente as sugestões desejadas."
-        : "Confira a sugestão. O formulário só será alterado se você aceitar.",
-      proposals,
-      accepted: [],
+      message,
+      notes: parsed.notes,
     });
   }
-  function acceptFocusedVoiceProposal(name) {
-    const proposal = voiceSuggestion?.proposals?.find((item) => item.name === name);
+  function acceptVoiceProposal(name) {
+    const proposal = voiceResult?.proposals?.find((item) => item.name === name);
     if (!proposal) return;
-    acceptProductFieldSuggestion(name, proposal.value, () => {
-      setVoiceSuggestion((current) => current ? ({
+    const field = formRef.current?.elements.namedItem(name);
+    if (!field) return;
+    setVoiceFieldValue(field, proposal.value);
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const accepted = [...new Set([...current.accepted, name])];
+      const missing = requiredVoiceFields
+        .filter(([requiredName]) => {
+          if (accepted.includes(requiredName)) return false;
+          const requiredField = formRef.current?.elements.namedItem(requiredName);
+          return !String(requiredField?.value || "").trim();
+        })
+        .map(([, label]) => label);
+      return { ...current, accepted, missing };
+    });
+  }
+  function rejectVoiceProposal(name) {
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const dismissed = [...new Set([...current.dismissed, name])];
+      const proposals = current.proposals.filter((proposal) => proposal.name !== name);
+      const missing = requiredVoiceFields
+        .filter(([requiredName]) => {
+          if (proposals.some((proposal) => proposal.name === requiredName)) return false;
+          const field = formRef.current?.elements.namedItem(requiredName);
+          return !String(field?.value || "").trim();
+        })
+        .map(([, label]) => label);
+      return { ...current, proposals, dismissed, missing };
+    });
+  }
+  function startNewVoiceAttempt() {
+    setVoiceListening(false);
+    setVoiceSessionKey((key) => key + 1);
+    setVoiceResult((current) => current ? ({ ...current, dismissed: [], transcript: "", heard: "", message: "Sugestões preservadas. Ative o Orbit novamente e fale os valores destacados." }) : current);
+  }
+  function clearVoiceSuggestions() {
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const missing = requiredVoiceFields
+        .filter(([name]) => {
+          const field = formRef.current?.elements.namedItem(name);
+          return !String(field?.value || "").trim();
+        })
+        .map(([, label]) => label);
+      return {
         ...current,
-        accepted: [...new Set([...(current.accepted || []), name])],
-      }) : current);
+        proposals: [],
+        accepted: [],
+        dismissed: [...new Set([...current.dismissed, ...current.proposals.map((proposal) => proposal.name)])],
+        missing,
+        message: "Sugestões apagadas. Os campos que faltam continuam destacados.",
+      };
     });
   }
   function applyVoiceProduct(transcript) {
-    if (focusedVoiceField()) return;
-    if (!transcript.trim()) {
-      setVoiceResult(null);
-      setVoiceSuggestion(null);
-      return;
-    }
+    if (focusedVoiceField() || !transcript.trim()) return;
     const result = parseProductVoice(transcript);
-    const summary = [
-      result.fields.name,
-      result.fields.variant,
-      result.fields.category,
-      result.fields.packSize && `${result.fields.packName || "Embalagem"} com ${result.fields.packSize} unidades`,
-      result.fields.price !== undefined && `venda ${money(cents(result.fields.price), d.settings.currency)}`,
-      result.fields.cost !== undefined && `custo ${money(cents(result.fields.cost), d.settings.currency)}`,
-      result.fields.minStock !== undefined && `mínimo ${result.fields.minStock} unidades-base`,
-    ].filter(Boolean).join(" • ");
-    const proposals = Object.entries(result.fields).map(([name, value]) => ({ name, value: String(value) }));
-    setVoiceSuggestion(null);
-    setVoiceResult({ ...result, summary, proposals, accepted: [] });
+    const proposals = Object.entries(result.fields)
+      .filter(([, value]) => value !== undefined)
+      .map(([name, value]) => ({ name, value }));
+    const message = proposals.length
+      ? "Revise as sugestões e aceite somente os campos que deseja aplicar."
+      : "Ainda não entendi novos campos. Fale um dos valores destacados abaixo. Suas sugestões anteriores foram mantidas.";
+    mergeVoiceSuggestions(proposals, {
+      transcript,
+      heard: transcript,
+      message,
+      notes: result.notes,
+    });
   }
   async function submit(e) {
     e.preventDefault();
@@ -212,8 +282,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       setCreating(false);
       setVoiceResult(null);
       setVoiceListening(false);
-      setVoiceSuggestion(null);
-      setVoiceSuggestion(null);
     }
   }
   usePanelBack(
@@ -222,7 +290,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       setCreating(false);
       setVoiceResult(null);
       setVoiceListening(false);
-      setVoiceSuggestion(null);
     },
     !!edit || creating,
     10,
@@ -236,7 +303,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             setCreating(true);
             setVoiceResult(null);
             setVoiceListening(false);
-      setVoiceSuggestion(null);
             setBarcode("");
           }}
         >
@@ -291,59 +357,66 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-cyan-700 text-2xl text-white" aria-hidden="true">🤖</div>
                 <div className="min-w-0 flex-1">
                   <h3 className="font-semibold">Converse com o Orbit para cadastrar</h3>
-                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Com o foco no botão do Orbit, dite o cadastro completo. Mantenha a escuta ativa e clique no campo desejado. O Orbit identifica o campo e propõe um valor; o formulário só muda depois que você aceitar.</p>
+                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Ative a escuta para ditar o cadastro ou os valores que faltam. Para direcionar uma fala, clique primeiro no campo desejado. O Orbit cria uma sugestão e só altera o formulário após seu aceite. Pausar e reativar mantém as sugestões; recuse as indesejadas ou use “Nova tentativa de fala”.</p>
                   <div className="mt-3">
-                    <VoiceDictation onTranscript={applyVoiceProduct} onUtterance={applySpokenTextToFocusedField} onListeningChange={setVoiceListening} label="Ativar Orbit" activeLabel="Parar Orbit" />
+                    <VoiceDictation key={voiceSessionKey} onTranscript={applyVoiceProduct} onUtterance={applySpokenTextToFocusedField} onListeningChange={setVoiceListening} label="Ativar Orbit" activeLabel="Parar Orbit" />
                   </div>
                 </div>
               </div>
               <p className="mt-3 text-xs text-slate-600 dark:text-slate-300">Exemplo: “Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”</p>
-              {voiceSuggestion && (
-                <div className="mt-3 rounded-lg border border-violet-200 bg-white/80 p-3 text-sm dark:border-violet-800 dark:bg-slate-900/70" aria-live="polite">
-                  <p className="font-semibold">Sugestão do Orbit para {voiceSuggestion.focusedLabel}</p>
-                  <p className="mt-1">{voiceSuggestion.message}</p>
-                  <p className="mt-1 break-words text-slate-500">Você falou: “{voiceSuggestion.heard}”</p>
-                  {voiceSuggestion.proposals?.length > 0 && (
+              {voiceResult && (
+                <div className="mt-3 rounded-lg border border-cyan-200 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/70" aria-live="polite">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-semibold">Sugestões do Orbit</p>
+                      <p className="mt-1 text-xs text-slate-500">{voiceResult.proposals.length} campo(s) com sugestão. Aceite, recuse ou peça uma nova fala.</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" secondary onClick={clearVoiceSuggestions}>Apagar sugestões</Button>
+                      <Button type="button" secondary onClick={startNewVoiceAttempt}>Nova tentativa de fala</Button>
+                    </div>
+                  </div>
+                  {voiceResult.message && <p className="mt-2">{voiceResult.message}</p>}
+                  <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 dark:border-amber-600 dark:bg-amber-950/30">
+                    <p className="font-semibold text-amber-900 dark:text-amber-100">
+                      {voiceResult.missing.length ? "Ainda falta informar" : "Campos obrigatórios reconhecidos"}
+                    </p>
+                    {voiceResult.missing.length ? (
+                      <>
+                        <ul className="mt-1 list-inside list-disc text-amber-900 dark:text-amber-100">
+                          {voiceResult.missing.map((field) => <li key={field}>{field}</li>)}
+                        </ul>
+                        <p className="mt-2 text-sm text-amber-900 dark:text-amber-100">Fale somente os valores desses campos. Exemplos: “tipo de embalagem caixa”, “12 unidades por embalagem” ou “estoque mínimo 3 fardos”.</p>
+                      </>
+                    ) : (
+                      <p className="mt-1 text-emerald-700 dark:text-emerald-300">Não faltam campos obrigatórios. Confira as sugestões aceitas e os dados antes de salvar.</p>
+                    )}
+                  </div>
+                  {voiceResult.proposals.length > 0 && (
                     <div className="mt-3 space-y-2">
-                      {voiceSuggestion.proposals.map((proposal) => {
-                        const label = voiceFieldLabels[proposal.name] || proposal.name;
-                        const accepted = voiceSuggestion.accepted?.includes(proposal.name);
+                      {voiceResult.proposals.map((proposal) => {
+                        const accepted = voiceResult.accepted.includes(proposal.name);
+                        const fromOtherField = voiceResult.focusedName && proposal.name !== voiceResult.focusedName;
                         return (
-                          <div key={proposal.name} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-                            <p><b>{label}{proposal.name !== voiceSuggestion.focusedName ? " (outro campo)" : ""}:</b> {proposal.value}</p>
-                            {accepted
-                              ? <p className="mt-2 text-emerald-700 dark:text-emerald-300">Aceito e aplicado. Confira antes de salvar.</p>
-                              : <Button type="button" secondary className="mt-2" onClick={() => acceptFocusedVoiceProposal(proposal.name)}>Aceitar sugestão para {label}</Button>}
+                          <div key={proposal.name} className="rounded-lg border border-cyan-200 p-3 dark:border-cyan-800">
+                            <p className="font-semibold">{voiceFieldLabels[proposal.name] || proposal.name}{fromOtherField ? " • a fala corresponde a outro campo" : ""}</p>
+                            <p className="mt-1 break-words">{proposal.value}</p>
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {accepted
+                                ? <span className="text-emerald-700 dark:text-emerald-300">Aceito e aplicado. Confira antes de salvar.</span>
+                                : <Button type="button" secondary onClick={() => acceptVoiceProposal(proposal.name)}>Aceitar sugestão</Button>}
+                              {!accepted && <Button type="button" secondary onClick={() => rejectVoiceProposal(proposal.name)}>Recusar</Button>}
+                            </div>
                           </div>
                         );
                       })}
                     </div>
                   )}
-                </div>
-              )}
-              {voiceResult && (
-                <div className="mt-3 rounded-lg border border-cyan-200 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/70" aria-live="polite">
-                  <p className="font-semibold">Sugestões de cadastro do Orbit</p>
-                  <p className="mt-1">{voiceResult.summary || "Ainda não reconheci campos. Continue falando ou confira os campos manualmente."}</p>
-                  <p className="mt-1 text-xs text-slate-500">Nada foi alterado. Aceite cada campo que deseja aplicar.</p>
-                  {voiceResult.proposals.map((proposal) => {
-                    const accepted = voiceResult.accepted.includes(proposal.name);
-                    return (
-                      <div key={proposal.name} className="mt-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-                        <p><b>{voiceFieldLabels[proposal.name] || proposal.name}:</b> {proposal.value}</p>
-                        {accepted
-                          ? <p className="mt-2 text-emerald-700 dark:text-emerald-300">Sugestão aceita.</p>
-                          : <Button type="button" secondary className="mt-2" onClick={() => {
-                              acceptProductFieldSuggestion(proposal.name, proposal.value);
-                              setVoiceResult((current) => current ? ({ ...current, accepted: [...new Set([...current.accepted, proposal.name])] }) : current);
-                            }}>Aceitar sugestão</Button>}
-                      </div>
-                    );
-                  })}
-                  {voiceResult.missing.length > 0
-                    ? <p className="mt-2 text-amber-700 dark:text-amber-300">Ainda falta informar: {voiceResult.missing.join(", ")}. Para responder, diga, por exemplo, “tipo de embalagem caixa” ou “12 unidades por embalagem”.</p>
-                    : <p className="mt-2 text-emerald-700 dark:text-emerald-300">Confira as sugestões aceitas e complete o cadastro.</p>}
+
                   {voiceResult.notes.map((note) => <p key={note} className="mt-2 text-cyan-800 dark:text-cyan-200">{note}</p>)}
+                  {voiceResult.dismissed.length > 0 && (
+                    <p className="mt-2 text-xs text-slate-500">Sugestão recusada removida. Use “Nova tentativa de fala” para gerar outra proposta; depois ative o Orbit novamente.</p>
+                  )}
                   {voiceResult.missing.length === 0 && voiceResult.accepted.length === voiceResult.proposals.length && voiceResult.proposals.length > 0 && (
                     <div className="mt-3">
                       <Button type="button" disabled={busy || voiceListening} onClick={() => formRef.current?.requestSubmit()}>
@@ -445,7 +518,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     setCreating(false);
                     setVoiceResult(null);
                     setVoiceListening(false);
-      setVoiceSuggestion(null);
                   }}
                 >
                   {t("cancel")}
@@ -581,7 +653,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
                   <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
                   {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); setVoiceResult(null); setVoiceListening(false);
-      setVoiceSuggestion(null); setCreating(false); setBarcode(p.barcode || ""); setImageError(""); window.scrollTo({ top: 0 }); }}>{t("edit")}</Button>}
+      setCreating(false); setBarcode(p.barcode || ""); setImageError(""); window.scrollTo({ top: 0 }); }}>{t("edit")}</Button>}
                 </div>
               </article>;
             })}
@@ -654,7 +726,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                         setEdit(p);
                         setVoiceResult(null);
                         setVoiceListening(false);
-      setVoiceSuggestion(null);
                         setCreating(false);
                         setBarcode(p.barcode || "");
                         setImageError("");
