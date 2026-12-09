@@ -31,6 +31,22 @@
   input[type="color"]::-webkit-color-swatch-wrapper { padding: 0.15rem; }
   input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 0.55rem; }
   input[type="color"]::-moz-color-swatch { border: 0; border-radius: 0.55rem; }
+  .orbita-color-picker:focus-within {
+    outline: 3px solid #0ea5e9;
+    outline-offset: 2px;
+  }
+  .orbita-color-control {
+    display: block;
+    width: 100%;
+    min-height: 3rem;
+    height: 3rem;
+    padding: 0.25rem;
+    border-radius: 0.75rem;
+    cursor: pointer;
+  }
+  .orbita-color-control::-webkit-color-swatch-wrapper { padding: 0.15rem; }
+  .orbita-color-control::-webkit-color-swatch { border: 0; border-radius: 0.55rem; }
+  .orbita-color-control::-moz-color-swatch { border: 0; border-radius: 0.55rem; }
   /* Controles binários não devem herdar largura, padding e borda dos campos de texto. */
   input[type="checkbox"],
   input[type="radio"] {
