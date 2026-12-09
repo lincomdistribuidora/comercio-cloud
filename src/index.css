@@ -19,11 +19,18 @@
   body {
     @apply bg-mist text-ink antialiased;
   }
-  input:not([type="checkbox"]):not([type="radio"]),
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
   select,
   textarea {
     @apply w-full rounded-xl border border-slate-200 bg-surface px-3 py-2.5 text-sm text-ink outline-none focus:ring-2 focus:ring-emerald-400 dark:border-slate-700;
   }
+  input[type="color"] {
+    @apply block h-12 w-full rounded-xl border border-slate-200 bg-surface p-1 dark:border-slate-700;
+    cursor: pointer;
+  }
+  input[type="color"]::-webkit-color-swatch-wrapper { padding: 0.15rem; }
+  input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 0.55rem; }
+  input[type="color"]::-moz-color-swatch { border: 0; border-radius: 0.55rem; }
   /* Controles binários não devem herdar largura, padding e borda dos campos de texto. */
   input[type="checkbox"],
   input[type="radio"] {
