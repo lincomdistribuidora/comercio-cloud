@@ -331,6 +331,57 @@ export const partnerReport = onCall(async req => {
 export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] }, async (req) => {
   const uid = uidOf(req);
   const ref = db.collection("partners").doc(uid);
+  if (req.data?.action === "collaboration") {
+    const existing = await ref.get();
+    if (!existing.exists) fail("Conclua o cadastro de sócio antes de configurar a colaboração.", "failed-precondition");
+    const profiles = req.data?.profiles || {};
+    if (profiles.commercial !== true && profiles.developer !== true) fail("Selecione ao menos um perfil de colaboração.");
+    const wantsFinancialContribution = req.data?.contribution?.wantsFinancialContribution !== false;
+    const contribution = {
+      wantsFinancialContribution,
+      model: wantsFinancialContribution ? "orbita_standard" : "independent",
+      annualBonusEligible: wantsFinancialContribution,
+      standardCommissionsEligible: wantsFinancialContribution,
+      customTermsAllowed: !wantsFinancialContribution,
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    const savedProfiles = { commercial: profiles.commercial === true, developer: profiles.developer === true };
+    await ref.set({
+      profiles: savedProfiles,
+      contribution,
+      financialContributionOptOut: !wantsFinancialContribution,
+      financialContributionUpdatedAt: FieldValue.serverTimestamp(),
+      email: String(req.auth.token.email || ""),
+    }, { merge: true });
+    await db.collection("developerContributions").doc(uid).set({
+      profiles: savedProfiles,
+      financialContribution: {
+        wantsFinancialContribution,
+        model: contribution.model,
+        annualBonusEligible: contribution.annualBonusEligible,
+        standardCommissionsEligible: contribution.standardCommissionsEligible,
+        customTermsAllowed: contribution.customTermsAllowed,
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+    }, { merge: true });
+    return { saved:true, profiles:savedProfiles, contribution };
+  }
+  if (req.data?.action === "contributionAudit") {
+    if (!isPlatformOperator(req.auth.token)) fail("Acesso exclusivo da administração da plataforma.", "permission-denied");
+    const snapshot = await db.collection("partners").where("financialContributionOptOut", "==", true).limit(500).get();
+    return { optOuts:snapshot.docs.map(doc => {
+      const data = doc.data();
+      return {
+        uid:doc.id,
+        email:String(data.email || ""),
+        name:String(data.contact?.name || ""),
+        profiles:data.profiles || {commercial:true,developer:false},
+        contributionModel:data.contribution?.model || "independent",
+        updatedAt:data.contributionUpdatedAt?.toDate?.().toISOString() || null,
+      };
+    }).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")) };
+  }
+
   if (req.data?.action === "payout") {
     if (!(await ref.get()).exists) fail("Cadastre-se como parceiro antes de informar os dados de recebimento.", "failed-precondition");
     const payout = req.data.payout || {};
@@ -378,7 +429,7 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
   if (req.data?.action === "lookup") {
     const existing = await ref.get();
     return existing.exists
-      ? { enrolled: true, appearance:existing.get("appearance") || null, catalog:existing.get("catalog") ? {headline:existing.get("catalog.headline"), description:existing.get("catalog.description"), items:existing.get("catalog.items") || [], published:existing.get("catalog.published") === true, showPhone:existing.get("catalog.showPhone") === true} : null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""}, payout: existing.get("payout") ? {pixKeyType:existing.get("payout.pixKeyType"), pixKeyMasked:existing.get("payout.pixKeyMasked"), verificationStatus:existing.get("payout.verificationStatus") || "pending"} : null }
+      ? { enrolled: true, appearance:existing.get("appearance") || null, catalog:existing.get("catalog") ? {headline:existing.get("catalog.headline"), description:existing.get("catalog.description"), items:existing.get("catalog.items") || [], published:existing.get("catalog.published") === true, showPhone:existing.get("catalog.showPhone") === true} : null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""}, profiles:existing.get("profiles") || {commercial:true,developer:false}, contribution:existing.get("contribution") || {wantsFinancialContribution:true,model:"orbita_standard",annualBonusEligible:true,standardCommissionsEligible:true,customTermsAllowed:false}, payout: existing.get("payout") ? {pixKeyType:existing.get("payout.pixKeyType"), pixKeyMasked:existing.get("payout.pixKeyMasked"), verificationStatus:existing.get("payout.verificationStatus") || "pending"} : null }
       : { enrolled: false };
   }
   return db.runTransaction(async tx => {
@@ -392,17 +443,33 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
           typeof phone !== "string" || (phone && !/^\+?[0-9]{10,15}$/.test(phone)))
         fail("Informe um nome e um telefone válido com DDD, ou deixe o telefone vazio.");
       const updated = {name:name.trim(), phone};
-      tx.update(ref, {contact:updated});
+      const changes = {contact:updated,email:String(req.auth.token.email || "")};
+      if (req.data?.profiles !== undefined) {
+        const profiles = req.data.profiles || {};
+        if (profiles.commercial !== true && profiles.developer !== true) fail("Selecione ao menos um perfil de colaboração.");
+        changes.profiles = {commercial:profiles.commercial===true,developer:profiles.developer===true};
+      }
+      if (req.data?.contribution !== undefined) {
+        const wants = req.data.contribution?.wantsFinancialContribution !== false;
+        changes.financialContributionOptOut = !wants;
+        changes.contribution = {wantsFinancialContribution:wants,model:wants?"orbita_standard":"independent",annualBonusEligible:wants,standardCommissionsEligible:wants,customTermsAllowed:!wants,updatedAt:FieldValue.serverTimestamp()};
+        changes.financialContributionUpdatedAt = FieldValue.serverTimestamp();
+      }
+      tx.update(ref, changes);
       tx.update(db.collection("partnerInvites").doc(code), {contact:updated});
-      return {code, contact:updated};
+      return {code, contact:updated, profiles:changes.profiles || existing.get("profiles") || {commercial:true,developer:false}, contribution:changes.contribution || existing.get("contribution") || {wantsFinancialContribution:true,model:"orbita_standard",annualBonusEligible:true,standardCommissionsEligible:true,customTermsAllowed:false}};
     }
     const invite = db.collection("partnerInvites").doc();
     const submitted = req.data?.contact || {};
     const name = text(submitted.name, 80);
     const phone = text(submitted.phone, 20);
-    if (!/^\+?[0-9]{10,15}$/.test(phone)) fail("Informe um telefone válido com DDD.");
+    if (phone && !/^\+?[0-9]{10,15}$/.test(phone)) fail("Informe um telefone válido com DDD.");
     const contact = {name, phone};
-    tx.create(ref, {code: invite.id, contact, createdAt: FieldValue.serverTimestamp()});
+    const profiles = req.data?.profiles || {commercial:true,developer:false};
+    if (profiles.commercial !== true && profiles.developer !== true) fail("Selecione ao menos um perfil de colaboração.");
+    const wants = req.data?.contribution?.wantsFinancialContribution !== false;
+    const contribution = {wantsFinancialContribution:wants,model:wants?"orbita_standard":"independent",annualBonusEligible:wants,standardCommissionsEligible:wants,customTermsAllowed:!wants,updatedAt:FieldValue.serverTimestamp()};
+    tx.create(ref, {code: invite.id, contact, email:String(req.auth.token.email || ""), profiles:{commercial:profiles.commercial===true,developer:profiles.developer===true}, contribution, financialContributionOptOut:!wants, financialContributionUpdatedAt:FieldValue.serverTimestamp(), createdAt: FieldValue.serverTimestamp()});
     tx.create(invite, {uid, contact});
     return {code: invite.id, contact};
   });

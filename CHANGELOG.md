@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.28.0] - 2026-12-09
+
+### Adicionado
+- Inclui seleção de perfis de representante comercial e desenvolvedor no cadastro de sócios, com link direto para cada perfil a partir da consulta de planos.
+- Registra por padrão a adesão ao modelo financeiro Órbita; permite optar por colaboração independente e exibe a lista de opt-outs na administração da plataforma.
+- Permite atualizar os perfis e a preferência financeira depois do cadastro.
+
+### Corrigido
+- Mantém a mesma ordem de Hooks do React no PartnerPortal durante login e carregamento do perfil.
+
+### Observações
+- O opt-out registra a preferência, não altera cobrança automaticamente. O custo de consumo depende da configuração de uso da plataforma.
+- A bonificação anual, comissões e repasses ainda não são calculados ou enviados automaticamente.
+
 ## [0.27.0] - 2026-12-09
 
 ### Adicionado

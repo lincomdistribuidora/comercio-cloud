@@ -52,6 +52,7 @@ export function Platform({ user, section = "overview" }) {
   const [developerError, setDeveloperError] = useState("");
   const [developerBusyUid, setDeveloperBusyUid] = useState("");
   const [developerAccessDrafts, setDeveloperAccessDrafts] = useState({});
+  const [contributionOptOuts, setContributionOptOuts] = useState([]);
   const [transportApplications, setTransportApplications] = useState([]);
   const [transportApplicationError, setTransportApplicationError] = useState("");
   const [transportApplicationLoading, setTransportApplicationLoading] = useState(false);
@@ -142,11 +143,13 @@ export function Platform({ user, section = "overview" }) {
     setDeveloperLoading(true); setDeveloperError("");
     try {
       const call = httpsCallable(firebase.functions, "developerContributions");
-      const [pending, active] = await Promise.all([
+      const [pending, active, optOuts] = await Promise.all([
         call({ action: "list", status: "pending" }),
         call({ action: "list", status: "active" }),
+        httpsCallable(firebase.functions,"partnerEnrollment")({ action:"contributionAudit" }),
       ]);
       setDeveloperRows({ pending: pending.data?.developers || [], active: active.data?.developers || [] });
+      setContributionOptOuts(optOuts.data?.optOuts || []);
     } catch (cause) { setDeveloperError(cause.message || "Não foi possível carregar os perfis DEV."); }
     finally { setDeveloperLoading(false); }
   }, []);
@@ -314,6 +317,11 @@ export function Platform({ user, section = "overview" }) {
             </fieldset>
           </article>;
         })}</div>
+
+        <h3 className="mt-8 text-lg font-semibold">Colaboradores fora do modelo financeiro padrão ({contributionOptOuts.length})</h3>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">Sócios que optaram por contribuir com código/serviços sem aderir à sociedade, às comissões padrão ou à bonificação. Custos de consumo podem continuar sendo cobrados conforme o uso.</p>
+        {!developerLoading && !contributionOptOuts.length && <p className="mt-2 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">Nenhum opt-out registrado.</p>}
+        <div className="mt-3 space-y-2">{contributionOptOuts.map(item=><div key={item.uid} className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/30"><b>{item.name || "Sócio sem nome público"}</b><span className="ml-2 text-slate-500">{item.email || item.uid}</span><p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Perfis: {[item.profiles?.commercial&&"Representante comercial",item.profiles?.developer&&"Desenvolvedor"].filter(Boolean).join(", ") || "Não informado"} · Modelo: {item.contributionModel}{item.updatedAt ? " · Atualizado em "+new Date(item.updatedAt).toLocaleString("pt-BR") : ""}</p></div>)}</div>
         <p className="mt-5 rounded-xl bg-amber-50 p-4 text-xs leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">A integração cria a branch pessoal, aplica rulesets e só então envia o convite. A opção limitada impede gravação em outras branches. A main exige PR, uma aprovação de code owner e aprovação após o último push. Repositórios privados precisam de GitHub Pro ou superior e o token precisa de Administration: write e Contents: write. O convidado precisa aceitar o convite.</p>
       </Card>}
       {section === "billing" && <PlatformBillingAdministration />}
