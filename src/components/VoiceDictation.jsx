@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff } from "lucide-react";
 import { Button } from "./ui";
 
-/** Escuta contínua usando a API de voz do navegador, sem gravar amostras no sistema. */
+/** Escuta contínua sem armazenar gravações; encerra a captura também quando o navegador não dispara onend. */
 export function VoiceDictation({
   onTranscript,
   onUtterance,
@@ -15,27 +15,50 @@ export function VoiceDictation({
   const recognitionRef = useRef(null);
   const activeRef = useRef(false);
   const transcriptRef = useRef("");
+  const restartTimerRef = useRef(null);
+  const stopTimerRef = useRef(null);
   const SpeechRecognition =
     globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
 
-  useEffect(
-    () => () => {
-      activeRef.current = false;
-      recognitionRef.current?.abort();
-      recognitionRef.current = null;
-    },
-    [],
-  );
+  function finish() {
+    activeRef.current = false;
+    globalThis.clearTimeout(restartTimerRef.current);
+    globalThis.clearTimeout(stopTimerRef.current);
+    restartTimerRef.current = null;
+    stopTimerRef.current = null;
+    recognitionRef.current = null;
+    setListening(false);
+    onListeningChange?.(false);
+  }
+
+  useEffect(() => () => {
+    activeRef.current = false;
+    globalThis.clearTimeout(restartTimerRef.current);
+    globalThis.clearTimeout(stopTimerRef.current);
+    try { recognitionRef.current?.abort(); } catch { /* já encerrado */ }
+    recognitionRef.current = null;
+  }, []);
 
   function stop() {
     activeRef.current = false;
+    globalThis.clearTimeout(restartTimerRef.current);
+    restartTimerRef.current = null;
     setMessage("Orbit está encerrando a escuta...");
+    stopTimerRef.current = globalThis.setTimeout(() => {
+      try { recognitionRef.current?.abort(); } catch { /* já encerrado */ }
+      finish();
+      setMessage("Orbit parou de escutar. O microfone foi liberado.");
+    }, 1500);
     try {
-      recognitionRef.current?.stop();
+      if (recognitionRef.current) recognitionRef.current.stop();
+      else {
+        finish();
+        setMessage("Orbit parou de escutar. O microfone foi liberado.");
+      }
     } catch {
-      setListening(false);
-      onListeningChange?.(false);
-      setMessage("Orbit parou de escutar.");
+      try { recognitionRef.current?.abort(); } catch { /* já encerrado */ }
+      finish();
+      setMessage("Orbit parou de escutar. O microfone foi liberado.");
     }
   }
 
@@ -74,15 +97,11 @@ export function VoiceDictation({
               reportedFinalIndexes.add(index);
               onUtterance?.(part);
             }
-          } else {
-            interimParts.push(part);
-          }
+          } else interimParts.push(part);
         }
         sessionFinal = finalParts.join(" ");
         const heard = [transcriptRef.current, sessionFinal, interimParts.join(" ")]
-          .filter(Boolean)
-          .join(" ")
-          .trim();
+          .filter(Boolean).join(" ").trim();
         if (heard) {
           onTranscript?.(heard);
           setMessage(`Orbit está interpretando a fala e preparando sugestões: “${heard}”`);
@@ -91,38 +110,34 @@ export function VoiceDictation({
       recognition.onerror = (event) => {
         if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
           activeRef.current = false;
-          setListening(false);
-          onListeningChange?.(false);
+          try { recognition.stop(); } catch { /* evento pode já ter parado */ }
+          finish();
           setMessage("Não consegui acessar o microfone. Confira a permissão do navegador.");
         } else if (event.error !== "no-speech" && event.error !== "aborted") {
           setMessage("A escuta foi interrompida. Toque em Ativar Orbit para continuar.");
         }
       };
       recognition.onend = () => {
-        if (sessionFinal) {
-          transcriptRef.current = [transcriptRef.current, sessionFinal]
-            .filter(Boolean)
-            .join(" ")
-            .trim();
-        }
+        if (sessionFinal) transcriptRef.current = [transcriptRef.current, sessionFinal].filter(Boolean).join(" ").trim();
+        if (recognitionRef.current === recognition) recognitionRef.current = null;
         if (activeRef.current) {
-          globalThis.setTimeout(startRecognition, 250);
+          restartTimerRef.current = globalThis.setTimeout(startRecognition, 250);
         } else {
+          globalThis.clearTimeout(stopTimerRef.current);
+          stopTimerRef.current = null;
           setListening(false);
           onListeningChange?.(false);
-          setMessage("Orbit parou de escutar.");
+          setMessage("Orbit parou de escutar. O microfone foi liberado.");
         }
       };
-      try {
-        recognition.start();
-      } catch {
+      try { recognition.start(); }
+      catch {
         activeRef.current = false;
-        setListening(false);
-        onListeningChange?.(false);
+        try { recognition.abort(); } catch { /* já encerrado */ }
+        finish();
         setMessage("Não foi possível iniciar o microfone. Confira se outra aba já está usando-o.");
       }
     }
-
     startRecognition();
   }
 
