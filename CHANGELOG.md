@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.34.1] - 2026-12-09
+
+### Corrigido
+- Mantém o aviso de campos pendentes visível até que o valor seja aplicado ou digitado no formulário; uma sugestão aguardando confirmação não oculta mais a pendência.
+- Separa os campos obrigatórios dos opcionais, oferece acesso direto para preenchimento manual e mantém a orientação junto ao botão do microfone.
+- Preserva o campo selecionado ao clicar em Ativar Orbit, para que a fala continue vinculada ao campo pretendido.
+- Distingue sugestões iguais ao valor atual, divergentes, novas, salvas e alteradas durante a edição com cores e rótulos próprios.
+- Evita repetir uma sugestão por campo e reavalia uma sugestão aceita quando a nova fala traz outro valor.
+
+### Adicionado
+- Permite editar o texto de uma sugestão antes de aceitá-la e limpar o valor do campo diretamente no card para falar ou preencher novamente.
+- Ao editar um produto existente, identifica o valor salvo e sinaliza separadamente as alterações ainda não salvas.
+
 ## [0.34.0] - 2026-12-09
 
 ### Corrigido
