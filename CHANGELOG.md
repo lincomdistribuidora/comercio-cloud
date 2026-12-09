@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.32.1] - 2026-12-09
+
+### Corrigido
+- Mantém as sugestões e a transcrição ao pausar e reativar o Orbit; adiciona uma ação “Nova fala” para reiniciar a escuta sem apagar as propostas existentes.
+- Consolida as propostas em uma única sugestão por campo, com ações para aceitar ou recusar.
+- Destaca os campos obrigatórios ainda ausentes para orientar a próxima fala.
+- Remove a expressão “nome do produto” do conteúdo sugerido e evita sugerir a família do produto como duplicata automática do nome.
+
 ## [0.32.0] - 2026-12-09
 
 ### Corrigido
