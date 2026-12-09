@@ -31,7 +31,7 @@ export function parseProductVoice(transcript = "") {
     const value = packageTypeMatch[1] || packageTypeMatch[2];
     fields.packName = packageName(value);
   }
-  const directPackage = text.match(/^\\s*(?:a|o)?\\s*(caixas?|fardos?|pacotes?|garrafas?|latas?|pets?|vidros?)\\s*[.!]?\\s*$/i);
+  const directPackage = text.match(/^\s*(?:a|o)?\s*(caixas?|fardos?|pacotes?|garrafas?|latas?|pets?|vidros?)\s*[.!]?\s*$/i);
   if (directPackage && !fields.packName) fields.packName = packageName(directPackage[1]);
 
   const packageCount =
