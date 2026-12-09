@@ -38,7 +38,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [uploading, setUploading] = useState(false),
     [voiceResult, setVoiceResult] = useState(null),
     [voiceListening, setVoiceListening] = useState(false),
-    [voiceSessionKey, setVoiceSessionKey] = useState(0);
+    [voiceSessionKey, setVoiceSessionKey] = useState(0),
+    [stagedImageId, setStagedImageId] = useState(""),
+    [descriptionForImageSearch, setDescriptionForImageSearch] = useState(""),
+    [voiceSearchProposal, setVoiceSearchProposal] = useState("");
   const u = (key) => t("upgrade." + key);
   const categories = [
     ...new Set([
@@ -63,19 +66,24 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       d.settings.locale,
     ).slice((currentPage - 1) * 20, currentPage * 20);
   async function upload(file) {
-    if (!file || !edit) return;
+    if (!file) return;
     setUploading(true);
     setImageError("");
     let media;
     try {
       media = await productImages.upload(tenantId, file);
-      if (await run("productImage", { id: edit.id, imageId: media.id }))
-        setEdit({ ...edit, imageId: media.id });
-      else await productImages.remove(tenantId, media.id);
+      if (stagedImageId) await productImages.remove(tenantId, stagedImageId);
+      setStagedImageId(media.id);
     } catch (e) {
       setImageError(e.message);
     } finally {
       setUploading(false);
+    }
+  }
+  async function discardStagedImage() {
+    if (stagedImageId) {
+      try { await productImages.remove(tenantId, stagedImageId); } catch { /* limpeza pode ser repetida */ }
+      setStagedImageId("");
     }
   }
   const allowed = can(member, "products.write");
@@ -103,6 +111,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     "tipo de embalagem": "Diga o tipo, por exemplo, “tipo de embalagem caixa”, “caixa” ou “fardo”.",
     "quantidade por embalagem": "Diga quantas unidades vêm em cada uma, por exemplo, “12 unidades por embalagem”.",
     "estoque mínimo": "Diga a quantidade e a unidade, por exemplo, “estoque mínimo 3 fardos”.",
+    "Descrição do produto": "Diga “descrição do produto: Refrigerante Coca-Cola Lata 350 ml Original”.",
+    "Nome do produto na nota": "Diga “nome do produto na nota Coca-Cola lata 350 ml”.",
+    "Código de barras": "Diga “código de barras” e depois os números.",
+    "Categoria": "Diga “categoria bebidas”.",
+    "Tamanho / apresentação": "Diga, por exemplo, “lata 350 ml”.",
+    "Código / SKU": "Diga “código SKU” e o código.",
+    "Unidades por embalagem": "Diga quantas unidades vêm em cada embalagem.",
+    "Embalagem": "Diga “tipo de embalagem caixa” ou “fardo”.",
+    "Família do produto": "Diga “família do produto Coca-Cola”.",
   };
   function focusedVoiceField() {
     const field = document.activeElement;
@@ -120,14 +137,24 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (["name", "invoiceName", "category", "variant", "productFamily"].includes(name)) return sentence;
     return clean;
   }
-  const requiredVoiceFields = [
-    ["name", "nome do produto"],
-    ["price", "preço de venda"],
-    ["cost", "custo de compra"],
-    ["packName", "tipo de embalagem"],
-    ["packSize", "quantidade por embalagem"],
-    ["minStock", "estoque mínimo"],
+  const trackedVoiceFields = [
+    ["name", "Nome do produto"], ["sku", "Código / SKU"], ["category", "Categoria"],
+    ["variant", "Tamanho / apresentação"], ["productFamily", "Família do produto"],
+    ["description", "Descrição do produto"], ["invoiceName", "Nome do produto na nota"],
+    ["barcode", "Código de barras"], ["unit", "Unidade-base"], ["packName", "Tipo de embalagem"],
+    ["packSize", "Unidades por embalagem"], ["price", "Preço de venda"], ["cost", "Custo de compra"],
+    ["minStock", "Estoque mínimo"],
   ];
+  function missingVoiceFields(proposals = []) {
+    const suggested = new Set(proposals.map((proposal) => proposal.name));
+    return trackedVoiceFields
+      .filter(([name]) => {
+        if (suggested.has(name)) return false;
+        const field = formRef.current?.elements.namedItem(name);
+        return !String(field?.value || "").trim();
+      })
+      .map(([, label]) => label);
+  }
   const voiceFieldOrder = ["name", "category", "variant", "invoiceName", "description", "barcode", "unit", "packName", "packSize", "price", "cost", "minStock", "sku", "productFamily"];
   function setVoiceFieldValue(field, value) {
     if (field.name === "barcode") setBarcode(value);
@@ -148,13 +175,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       const proposals = [...proposalMap.values()].sort(
         (left, right) => voiceFieldOrder.indexOf(left.name) - voiceFieldOrder.indexOf(right.name),
       );
-      const missing = requiredVoiceFields
-        .filter(([name]) => {
-          if (proposalMap.has(name)) return false;
-          const field = formRef.current?.elements.namedItem(name);
-          return !String(field?.value || "").trim();
-        })
-        .map(([, label]) => label);
+      const missing = missingVoiceFields([...proposalMap.values()]);
       return {
         ...(current || {}),
         heard: details.heard ?? details.transcript ?? current?.heard ?? "",
@@ -212,13 +233,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setVoiceResult((current) => {
       if (!current) return current;
       const accepted = [...new Set([...current.accepted, name])];
-      const missing = requiredVoiceFields
-        .filter(([requiredName]) => {
-          if (accepted.includes(requiredName)) return false;
-          const requiredField = formRef.current?.elements.namedItem(requiredName);
-          return !String(requiredField?.value || "").trim();
-        })
-        .map(([, label]) => label);
+      const missing = missingVoiceFields(current.proposals);
       return { ...current, accepted, missing };
     });
   }
@@ -227,13 +242,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       if (!current) return current;
       const dismissed = [...new Set([...current.dismissed, name])];
       const proposals = current.proposals.filter((proposal) => proposal.name !== name);
-      const missing = requiredVoiceFields
-        .filter(([requiredName]) => {
-          if (proposals.some((proposal) => proposal.name === requiredName)) return false;
-          const field = formRef.current?.elements.namedItem(requiredName);
-          return !String(field?.value || "").trim();
-        })
-        .map(([, label]) => label);
+      const missing = missingVoiceFields(proposals);
       return { ...current, proposals, dismissed, missing };
     });
   }
@@ -245,12 +254,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   function clearVoiceSuggestions() {
     setVoiceResult((current) => {
       if (!current) return current;
-      const missing = requiredVoiceFields
-        .filter(([name]) => {
-          const field = formRef.current?.elements.namedItem(name);
-          return !String(field?.value || "").trim();
-        })
-        .map(([, label]) => label);
+      const missing = missingVoiceFields([]);
       return {
         ...current,
         proposals: [],
@@ -281,16 +285,23 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     e.preventDefault();
     const el = e.currentTarget,
       f = form(e);
+    const previousImageId = edit?.imageId || "";
+    const nextImageId = stagedImageId || previousImageId;
     const ok = await run("product", {
       ...f,
       barcode,
       id: edit?.id || "",
+      imageId: nextImageId,
       minStock: Number(f.minStock),
       packSize: Number(f.packSize),
       price: cents(f.price),
       cost: cents(f.cost),
     });
     if (ok) {
+      if (stagedImageId && previousImageId && previousImageId !== stagedImageId)
+        await productImages.remove(tenantId, previousImageId).catch(() => {});
+      setStagedImageId("");
+      setDescriptionForImageSearch("");
       el.reset();
       setEdit(null);
       setCreating(false);
@@ -304,6 +315,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       setCreating(false);
       setVoiceResult(null);
       setVoiceListening(false);
+      setDescriptionForImageSearch("");
+      discardStagedImage();
     },
     !!edit || creating,
     10,
@@ -318,6 +331,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             setVoiceResult(null);
             setVoiceListening(false);
             setBarcode("");
+            setDescriptionForImageSearch("");
+            setImageError("");
           }}
         >
           {t("products.new")}
@@ -331,41 +346,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             onSubmit={submit}
             className="grid gap-4 sm:grid-cols-3"
           >
-            <Field
-              label={t("name")}
-              name="name"
-              defaultValue={edit?.name}
-              required
-              maxLength={120}
-            />
-            <Field
-              label={t("products.sku")}
-              name="sku"
-              defaultValue={edit?.sku}
-              maxLength={50}
-            />
-            <Field
-              label={u("category")}
-              name="category"
-              list="product-categories"
-              defaultValue={edit?.category || ""}
-              maxLength={60}
-            />
-            <datalist id="product-categories">
-              {categories.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-            <Field label={u("productSize")} name="variant" defaultValue={edit?.variant || ""} placeholder="Ex.: 330 ml, 600 ml, 1 L" maxLength={60} />
-            <Field label={u("productFamily")} name="productFamily" defaultValue={edit?.productFamily || ""} placeholder="Ex.: Cerveja Corona" maxLength={80} />
-            <Field label={u("productIcon")}>
-              <select name="productIcon" defaultValue={edit?.productIcon || "package"}>
-                <option value="package">📦 {u("iconPackage")}</option><option value="wine">🍷 {u("iconWine")}</option>
-                <option value="coffee">☕ {u("iconCoffee")}</option><option value="milk">🥛 {u("iconMilk")}</option>
-                <option value="tag">🏷️ {u("iconTag")}</option><option value="box">🧰 {u("iconBox")}</option><option value="cart">🛒 {u("iconCart")}</option>
-              </select>
-            </Field>
-            <Field label={u("productColor")} name="productColor" type="color" defaultValue={edit?.productColor || "#0f766e"} />
             <div className="sm:col-span-3 rounded-xl border border-cyan-300/50 bg-cyan-50 p-4 dark:border-cyan-800/60 dark:bg-cyan-950/20">
               <div className="flex items-start gap-3">
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-cyan-700 text-2xl text-white" aria-hidden="true">🤖</div>
@@ -393,17 +373,17 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   {voiceResult.message && <p className="mt-2">{voiceResult.message}</p>}
                   <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 dark:border-amber-600 dark:bg-amber-950/30">
                     <p className="font-semibold text-amber-900 dark:text-amber-100">
-                      {voiceResult.missing.length ? "Ainda falta informar" : "Campos obrigatórios reconhecidos"}
+                      {voiceResult.missing.length ? "Ainda falta informar" : "Campos reconhecidos"}
                     </p>
                     {voiceResult.missing.length ? (
                       <>
-                        <p className="mt-1 text-sm text-amber-900 dark:text-amber-100">Fale somente um dos itens destacados:</p>
+                        <p className="mt-1 text-sm text-amber-900 dark:text-amber-100">Fale somente um dos campos destacados. Campos opcionais também aparecem aqui para você decidir se quer preenchê-los:</p>
                         <ul className="mt-2 list-inside list-disc text-amber-900 dark:text-amber-100">
                           {voiceResult.missing.map((field) => <li key={field}><b>{field}:</b> {voiceMissingTips[field] || "Diga o valor deste campo."}</li>)}
                         </ul>
                       </>
                     ) : (
-                      <p className="mt-1 text-emerald-700 dark:text-emerald-300">Não faltam campos obrigatórios. Confira as sugestões aceitas e os dados antes de salvar.</p>
+                      <p className="mt-1 text-emerald-700 dark:text-emerald-300">Não há outros campos vazios no formulário. Confira as sugestões aceitas e os dados antes de salvar.</p>
                     )}
                   </div>
                   {voiceResult.proposals.length > 0 && (
@@ -443,12 +423,73 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               )}
               <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{u("voiceProductHint")}</p>
             </div>
+
+            <Field
+              label={t("name")}
+              name="name"
+              defaultValue={edit?.name}
+              required
+              maxLength={120}
+            />
+            <Field
+              label={t("products.sku")}
+              name="sku"
+              defaultValue={edit?.sku}
+              maxLength={50}
+            />
+            <Field
+              label={u("category")}
+              name="category"
+              list="product-categories"
+              defaultValue={edit?.category || ""}
+              maxLength={60}
+            />
+            <datalist id="product-categories">
+              {categories.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+            <Field label={u("productSize")} name="variant" defaultValue={edit?.variant || ""} placeholder="Ex.: 330 ml, 600 ml, 1 L" maxLength={60} />
+            <Field label={u("productFamily")} name="productFamily" defaultValue={edit?.productFamily || ""} placeholder="Ex.: Cerveja Corona" maxLength={80} />
+            <Field label={u("productIcon")}>
+              <select name="productIcon" defaultValue={edit?.productIcon || "package"}>
+                <option value="package">📦 {u("iconPackage")}</option><option value="wine">🍷 {u("iconWine")}</option>
+                <option value="coffee">☕ {u("iconCoffee")}</option><option value="milk">🥛 {u("iconMilk")}</option>
+                <option value="tag">🏷️ {u("iconTag")}</option><option value="box">🧰 {u("iconBox")}</option><option value="cart">🛒 {u("iconCart")}</option>
+              </select>
+            </Field>
+            <Field label={u("productColor")} name="productColor" type="color" defaultValue={edit?.productColor || "#0f766e"} />
             <Field
               label={u("description")}
               name="description"
               defaultValue={edit?.description || ""}
               maxLength={1000}
+              onChange={(e) => setDescriptionForImageSearch(e.target.value)}
             />
+            <div className="sm:col-span-3 rounded-lg border p-3">
+              <p className="font-medium">Imagem do produto</p>
+              <p className="mt-1 text-xs text-slate-500">Você pode pesquisar uma imagem online e baixá-la, ou anexar JPG, PNG ou WebP. O arquivo será associado ao produto ao salvar.</p>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                {(stagedImageId || edit?.imageId) && <ProductImage tenantId={tenantId} product={{ id: edit?.id || "", imageId: stagedImageId || edit?.imageId }} />}
+                <Field
+                  label="Anexar imagem"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={uploading}
+                  onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }}
+                />
+                {(descriptionForImageSearch.trim() || edit?.description?.trim()) && <Button type="button" secondary onClick={() => {
+                  const query = (formRef.current?.elements.namedItem("description")?.value || edit?.description || "").trim();
+                  if (!query) return;
+                  const url = new URL("https://www.google.com/search");
+                  url.searchParams.set("tbm", "isch");
+                  url.searchParams.set("q", query);
+                  window.open(url.toString(), "_blank", "noopener,noreferrer");
+                }}>Pesquisar imagem online</Button>}
+                {stagedImageId && <Button type="button" secondary disabled={uploading} onClick={discardStagedImage}>Remover imagem selecionada</Button>}
+              </div>
+              {imageError && <p role="alert" className="mt-2 text-sm text-red-600">{imageError}</p>}
+            </div>
             <Field
               label={u("invoiceName")}
               name="invoiceName"
@@ -532,6 +573,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     setCreating(false);
                     setVoiceResult(null);
                     setVoiceListening(false);
+                    setDescriptionForImageSearch("");
+                    discardStagedImage();
                   }}
                 >
                   {t("cancel")}
@@ -539,49 +582,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               )}
             </div>
           </form>
-          {edit && (
-            <div className="mt-5 space-y-3 border-t pt-4">
-              <ProductImage tenantId={tenantId} product={edit} />
-              <Field
-                label={u("productPhoto")}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                disabled={uploading}
-                onChange={(e) => upload(e.target.files[0])}
-              />
-              {edit.imageId && (
-                <Button
-                  secondary
-                  disabled={busy || uploading}
-                  onClick={async () => {
-                    if (await run("productImage", { id: edit.id, imageId: "" }))
-                      setEdit({ ...edit, imageId: "" });
-                  }}
-                >
-                  {u("removePhoto")}
-                </Button>
-              )}
-              <Button
-                secondary
-                disabled
-                title={u("aiHint")}
-              >
-                {u("aiPhoto")}
-              </Button>
-              <p className="text-xs text-slate-500 dark:text-slate-300">
-                {u("aiHint")}
-              </p>
-              {imageError && (
-                <p role="alert" className="text-red-600">
-                  {imageError}
-                </p>
-              )}
-            </div>
-          )}
-          {!edit && <p className="mt-3 text-sm">{u("savePhotoFirst")}</p>}
-          <p className="mt-4 text-xs text-slate-500 dark:text-slate-300">
-            {t("products.hint")}
-          </p>
+
         </Card>
       )}
       {member.role === "owner" && (
@@ -597,6 +598,22 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         </label>
       )}
       <Card title={t("nav.products")}>
+        {d.products.length === 0 ? (
+          <div className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">
+            Quando seus produtos forem carregados, eles serão exibidos aqui.
+          </div>
+        ) : (
+          <>
+        <div className="mb-4 rounded-lg border border-cyan-300/50 p-3">
+          <p className="font-medium">Encontrar produto com o Orbit</p>
+          <p className="mt-1 text-xs text-slate-500">Fale o nome ou apresentação. O Orbit sugere uma busca; ela só é aplicada após sua confirmação.</p>
+          <div className="mt-2"><VoiceDictation key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" /></div>
+          {voiceSearchProposal && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <span>Buscar: <b>{voiceSearchProposal}</b></span>
+            <Button type="button" secondary onClick={() => { setSearch(voiceSearchProposal); setVoiceSearchProposal(""); setPage(1); }}>Usar na busca</Button>
+            <Button type="button" secondary onClick={() => setVoiceSearchProposal("")}>Recusar</Button>
+          </div>}
+        </div>
         <div className="mb-4 grid gap-4 sm:grid-cols-4">
           <Field
             label={u("productSearch")}
@@ -666,7 +683,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 </div>
                 <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
                   <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
-                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); setVoiceResult(null); setVoiceListening(false);
+                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); setDescriptionForImageSearch(p.description || ""); setVoiceResult(null); setVoiceListening(false);
       setCreating(false); setBarcode(p.barcode || ""); setImageError(""); window.scrollTo({ top: 0 }); }}>{t("edit")}</Button>}
                 </div>
               </article>;
@@ -738,6 +755,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       secondary
                       onClick={() => {
                         setEdit(p);
+                        setDescriptionForImageSearch(p.description || "");
                         setVoiceResult(null);
                         setVoiceListening(false);
                         setCreating(false);
@@ -774,6 +792,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             {u("next")}
           </Button>
         </div>
+          </>
+        )}
       </Card>
     </div>
   );
