@@ -52,7 +52,7 @@ export function parseProductVoice(transcript = "") {
   }
 
   const commandText = text.slice(commandStart?.[0].length || 0);
-  const detailsIndex = commandText.search(/\b(?:categoria|pre[cç]o|valor|custo|compra|estoque\s*m[ií]nimo|na\s+nota|tipo\s+de\s+embalagem|nome\s+da\s+embalagem|embalagem\s+(?:com|de|contendo)|unidades?\s+por\s+embalagem|\d+\s+unidades?\s+por)\b/i);
+  const detailsIndex = commandText.search(/\b(?:categoria|fam[ií]lia|marca|descri[cç][aã]o|pre[cç]o|valor|vendas?|custo|compras?|estoque\s*m[ií]nimo|na\s+nota|c[oó]digo\s+de\s+barras|sku|tipo\s+de\s+embalagem|nome\s+da\s+embalagem|embalagem\s+(?:com|de|contendo)|unidades?\s+por\s+embalagem|\d+\s+unidades?\s+por)\b/i);
   let nameSource = detailsIndex >= 0 ? commandText.slice(0, detailsIndex) : commandText;
   if (sizeMatch?.index !== undefined) {
     const relativeSizeIndex = sizeMatch.index - (commandStart?.[0].length || 0);
@@ -71,7 +71,7 @@ export function parseProductVoice(transcript = "") {
   }
   if (sizeLabel) fields.variant = `${packWord ? packageName(packWord) + " " : ""}${sizeLabel}`;
 
-  const explicitCategory = text.match(/\bcategoria\s*(?:de|:)?\s*([^,.;]+?)(?=\s+(?:tamanho|volume|pre[cç]o|valor|vendas?|custos?|compras?|estoque|descri[cç][aã]o|na nota|c[oó]digo de barras|tipo de embalagem)\b|[,.;]|$)/i)?.[1]?.trim();
+  const explicitCategory = text.match(/\bcategoria\s*(?:de|:)?\s*([^,.;]+?)(?=\s+(?:tamanho|volume|pre[cç]o|valor|vendas?|custos?|compras?|estoque|descri[cç][aã]o|na nota|c[oó]digo de barras|tipo de embalagem|fam[ií]lia|categorias?|nome do produto|sku|c[oó]digo)\b|[,.;]|$)/i)?.[1]?.trim();
   if (explicitCategory) fields.category = explicitCategory;
   const explicitDescription = text.match(/\bdescri[cç][aã]o\s+(?:do\s+produto\s*)?(?:e|é|:)?\s*([^,.;]+)/i)?.[1]?.trim();
   if (explicitDescription) fields.description = explicitDescription;
@@ -79,10 +79,34 @@ export function parseProductVoice(transcript = "") {
   if (explicitInvoiceName) fields.invoiceName = explicitInvoiceName;
   const explicitBarcode = text.match(/\b(?:c[oó]digo\s+de\s+barras|c[oó]digo\s+de\s+barra|barcode|ean)\s*(?:e|é|:)?\s*([0-9][0-9\s-]{5,20})/i)?.[1]?.replace(/[\s-]/g, "");
   if (explicitBarcode) fields.barcode = explicitBarcode;
-  const explicitFamily = text.match(/\bfam[ií]lia\s+(?:do\s+produto\s*)?(?:e|é|:)?\s*([^,.;]+)/i)?.[1]?.trim();
-  if (explicitFamily) fields.productFamily = explicitFamily;
-  else if (/\b(coca\s*cola|refrigerante|cerveja|bebida|agua|suco|energetico|leite)\b/.test(clean)) fields.category = "Bebidas";
-  else if (/\b(arroz|feijao|macarrao|farinha|acucar|comida|alimento)\b/.test(clean)) fields.category = "Comidas";
+  const explicitFamily = text.match(/\b(?:fam[ií]lia\s+(?:do\s+produto\s*)?|marca\s+do\s+produto\s*)(?:e|é|:)?\s*([^,.;]+?)(?=\s+(?:categoria|pre[cç]o|valor|vendas?|custos?|compras?|estoque|descri[cç][aã]o|na nota|c[oó]digo de barras|tipo de embalagem|fam[ií]lia|marca)\b|[,.;]|$)/i)?.[1]?.trim();
+  if (explicitFamily) {
+    if (/^(bebidas?|comidas?|cigarros?|balas|drinks?)$/i.test(normalized(explicitFamily))) {
+      notes.push("“Bebidas”, “Balas” e “Cigarros” são categorias. Para família do produto, informe uma marca ou linha, como “Coca-Cola”.");
+    } else {
+      fields.productFamily = explicitFamily;
+    }
+  }
+  const beverage = /\b(coca\s*cola|refrigerante|cerveja|bebida|bebidas|agua|suco|energetico|leite|drink|drinks)\b/.test(clean);
+  const candy = /\b(bala|balas|doce|doces|chiclete|guloseima)\b/.test(clean);
+  const tobacco = /\b(cigarro|cigarros|tabaco)\b/.test(clean);
+  const food = /\b(arroz|feijao|macarrao|farinha|acucar|comida|alimento)\b/.test(clean);
+  if (!fields.category) {
+    if (beverage) fields.category = "Bebidas";
+    else if (candy) fields.category = "Balas";
+    else if (tobacco) fields.category = "Cigarros";
+    else if (food) fields.category = "Comidas";
+  }
+  if (beverage) {
+    fields.productIcon = "drink";
+    fields.productColor = "#0ea5e9";
+  } else if (candy) {
+    fields.productIcon = "candy";
+    fields.productColor = "#f59e0b";
+  } else if (tobacco) {
+    fields.productIcon = "cigarette";
+    fields.productColor = "#64748b";
+  }
 
   const amountPattern = /(?:r\$\s*(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s*reais?)\b/gi;
   const amounts = [...text.matchAll(amountPattern)].map((match) => match[1] || match[2]);
