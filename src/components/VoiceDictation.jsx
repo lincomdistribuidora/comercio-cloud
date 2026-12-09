@@ -9,6 +9,7 @@ export function VoiceDictation({
   label = "Ativar Orbit",
   activeLabel = "Parar Orbit",
   onListeningChange,
+  onNewSession,
 }) {
   const [listening, setListening] = useState(false);
   const [message, setMessage] = useState("");
@@ -69,6 +70,8 @@ export function VoiceDictation({
       return;
     }
     activeRef.current = true;
+    transcriptRef.current = "";
+    onNewSession?.();
     setListening(true);
     onListeningChange?.(true);
     setMessage("Orbit está escutando; suas sugestões permanecem salvas ao pausar.");
