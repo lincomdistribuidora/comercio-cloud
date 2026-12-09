@@ -499,11 +499,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       message,
       notes: parsed.notes,
     });
-    if (proposals.length) {
-      voiceTargetFieldRef.current = "";
-      voiceFocusedFieldRef.current = null;
-      setSelectedPendingField("");
-    }
   }
   function acceptVoiceProposal(name) {
     const proposal = voiceResult?.proposals?.find((item) => item.name === name);
@@ -530,6 +525,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   function startNewVoiceAttempt() {
     setVoiceListening(false);
+    voiceTargetFieldRef.current = "";
+    voiceFocusedFieldRef.current = null;
+    setSelectedPendingField("");
     setVoiceSessionKey((key) => key + 1);
     setVoiceResult((current) => current ? ({ ...current, dismissed: [], transcript: "", heard: "", message: "Sugestões preservadas. Ative o Orbit novamente e fale os valores destacados." }) : current);
   }
