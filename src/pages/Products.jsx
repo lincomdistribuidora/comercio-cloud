@@ -430,6 +430,33 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       </button>
     );
   }
+  function normalizeProductFieldCommandValue(name, value) {
+    const spoken = String(value || "").trim();
+    const normalized = normalizedVoice(spoken).replace(/\\s+/g, " ").trim();
+    if (name === "productColor") {
+      if (/^#[0-9a-f]{6}$/i.test(spoken)) return spoken;
+      const colorValues = {
+        azul: "#0ea5e9", verde: "#10b981", vermelho: "#ef4444",
+        amarelo: "#facc15", roxo: "#8b5cf6", laranja: "#f97316",
+        preto: "#111827", branco: "#ffffff", cinza: "#64748b",
+      };
+      return colorValues[normalized] || "";
+    }
+    if (name === "productIcon") {
+      const aliases = {
+        bebida: "drink", bebidas: "drink", drink: "drink", drinks: "drink",
+        bala: "candy", balas: "candy", doce: "candy", doces: "candy",
+        cigarro: "cigarette", cigarros: "cigarette", embalagem: "package",
+        pacotes: "package", outros: "cart", outro: "cart", vinho: "wine",
+      };
+      const match = productIconOptions.find((item) =>
+        normalizedVoice(item.id) === normalized
+        || normalizedVoice(item.label) === normalized
+      );
+      return match?.id || aliases[normalized] || "";
+    }
+    return spoken;
+  }
   function productCardPreview() {
     const read = (name, fallback = "") => String(formRef.current?.elements.namedItem(name)?.value ?? fallback).trim();
     const name = read("name", edit?.name || "");
@@ -596,8 +623,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         explicitCommandValue = remainder.replace(fieldPattern, "").replace(/^(?:para|como|e|é|:|-)\s*/i, "").trim();
       }
     }
-    const proposals = explicitCommandValue
-      ? [{ name: targetNames[0], value: explicitCommandValue }]
+    const commandValue = explicitCommandValue
+      ? normalizeProductFieldCommandValue(targetNames[0], explicitCommandValue)
+      : "";
+    const proposals = commandValue
+      ? [{ name: targetNames[0], value: commandValue }]
       : parsedFields
           .filter(([name]) => targetNames.includes(name))
           .map(([name, value]) => ({ name, value: String(value) }));
@@ -629,7 +659,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               ? "Não reconheci a quantidade por embalagem. Diga, por exemplo, “12 unidades por embalagem”. Nada foi alterado."
               : targetNames[0] === "minStock"
                 ? "Não reconheci o estoque mínimo. Diga uma quantidade e sua unidade, como “3 fardos”. Nada foi alterado."
-                : "Não entendi o valor para os campos selecionados. Nada foi alterado. Tente novamente ou ajuste a seleção.";
+                : targetNames[0] === "productColor"
+                  ? "Não reconheci a cor. Diga uma cor simples, como azul, verde ou vermelho, ou fale o código hexadecimal."
+                  : targetNames[0] === "productIcon"
+                    ? "Não reconheci o ícone. Diga bebidas, balas, cigarros, embalagem, outros ou vinho."
+                    : "Não entendi o valor para os campos selecionados. Nada foi alterado. Tente novamente ou ajuste a seleção.";
     mergeVoiceSuggestions(proposals, {
       heard: text,
       focusedName: targetNames.length === 1 ? targetNames[0] : "",
