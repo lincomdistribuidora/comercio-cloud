@@ -36,7 +36,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   const [viewMode, setViewMode] = useState("cards");
   const formRef = useRef(null);
   const voiceFocusedFieldRef = useRef(null);
-  const voiceTargetFieldRef = useRef("");
+  const voiceTargetFieldRef = useRef([]);
   const [edit, setEdit] = useState(null),
     [creating, setCreating] = useState(false),
     [search, setSearch] = useState(""),
@@ -50,7 +50,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [voiceResult, setVoiceResult] = useState(null),
     [voiceListening, setVoiceListening] = useState(false),
     [voiceEditingField, setVoiceEditingField] = useState(""),
-    [selectedPendingField, setSelectedPendingField] = useState(""),
+    [selectedPendingField, setSelectedPendingField] = useState([]),
     [submitError, setSubmitError] = useState(""),
     [voiceSessionKey, setVoiceSessionKey] = useState(0),
     [stagedImageId, setStagedImageId] = useState(""),
@@ -67,9 +67,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [iconManagerBusy, setIconManagerBusy] = useState(false);
   const u = (key) => t("upgrade." + key);
   useEffect(() => {
-    voiceTargetFieldRef.current = "";
+    voiceTargetFieldRef.current = [];
     voiceFocusedFieldRef.current = null;
-    setSelectedPendingField("");
+    setSelectedPendingField([]);
     setSubmitError("");
     if (!creating && !edit) return;
     setVoiceResult((current) => current || {
@@ -300,8 +300,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     "Estoque mínimo": "Diga uma quantidade e a unidade, por exemplo “estoque mínimo 3 fardos”.",
   };
   function focusedVoiceField() {
-    const targeted = formRef.current?.elements.namedItem(voiceTargetFieldRef.current);
-    if (targeted?.name) return targeted;
+    const selectedNames = Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [];
+    for (const name of selectedNames) {
+      const targeted = formRef.current?.elements.namedItem(name);
+      if (targeted?.name) return targeted;
+    }
     const active = document.activeElement;
     const isVoiceInput = (field) => {
       if (!formRef.current?.contains(field) || !trackedVoiceFieldNames.has(field?.name)) return false;
@@ -336,12 +339,27 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       .map(([, label]) => label);
   }
   function selectVoiceTarget(name) {
-    voiceTargetFieldRef.current = name;
-    setSelectedPendingField(name);
-    setVoiceResult((current) => current ? {
-      ...current,
-      message: `Campo selecionado: ${voiceFieldLabels[name] || name}. Fale o valor e o Orbit mostrará uma sugestão para confirmar.`,
-    } : current);
+    const current = Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [];
+    const next = current.includes(name) ? current : [...current, name];
+    voiceTargetFieldRef.current = next;
+    setSelectedPendingField(next);
+    setVoiceResult((result) => result ? {
+      ...result,
+      message: `Campos selecionados: ${next.map((fieldName) => voiceFieldLabels[fieldName] || fieldName).join(", ")}. O Orbit só sugerirá valores para os campos selecionados. Clique novamente no campo para removê-lo da seleção.`,
+    } : result);
+  }
+  function toggleVoiceTarget(name) {
+    const current = Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [];
+    const next = current.includes(name) ? current.filter((fieldName) => fieldName !== name) : [...current, name];
+    voiceTargetFieldRef.current = next;
+    setSelectedPendingField(next);
+    if (voiceFocusedFieldRef.current?.name === name && !next.includes(name)) voiceFocusedFieldRef.current = null;
+    setVoiceResult((result) => result ? {
+      ...result,
+      message: next.length
+        ? `Campos selecionados: ${next.map((fieldName) => voiceFieldLabels[fieldName] || fieldName).join(", ")}. Só eles receberão sugestões.`
+        : "Nenhum campo selecionado. Selecione um ou mais campos pendentes para limitar as sugestões, ou fale livremente para o Orbit identificar os campos.",
+    } : result);
   }
   function focusVoiceField(name) {
     selectVoiceTarget(name);
@@ -356,7 +374,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   function voiceFieldVisible(name) {
     const field = formRef.current?.elements.namedItem(name);
     const hasValue = field && String(field.value ?? "").trim() !== "";
-    return Boolean(hasValue || selectedPendingField === name);
+    return Boolean(hasValue || selectedPendingField.includes(name));
   }
   function missingRequiredVoiceFieldNames() {
     return [...requiredVoiceFieldNames].filter((name) => {
@@ -470,39 +488,44 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const field = focusedVoiceField();
     if (!field) return;
     const text = utterance.trim();
-    const targetName = voiceTargetFieldRef.current || field.name;
+    const selectedNames = (Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [])
+      .filter((name) => trackedVoiceFieldNames.has(name));
+    const targetNames = selectedNames.length ? selectedNames : [field.name];
     const parsed = parseProductVoiceForForm(text);
     const parsedFields = Object.entries(parsed.fields).filter(([, value]) => value !== undefined);
-    const targetProposal = parsedFields.find(([name]) => name === targetName);
-    const otherProposals = parsedFields.filter(([name]) => name !== targetName);
-    let proposals = targetProposal
-      ? [{ name: targetName, value: String(targetProposal[1]) }]
-      : [];
-    const ignoredInstruction = /\b(?:ainda\\s+falta|falta\\s+informar|não entendi|nao entendi)\b/i.test(text);
-    const canUseLiteral = !["packName", "packSize", "price", "cost", "minStock", "productIcon"].includes(targetName)
-      && field.type !== "number" && field.tagName !== "SELECT";
-    if (!proposals.length && !parsedFields.length && !ignoredInstruction && canUseLiteral) {
-      proposals = [{ name: targetName, value: text }];
+    const proposals = parsedFields
+      .filter(([name]) => targetNames.includes(name))
+      .map(([name, value]) => ({ name, value: String(value) }));
+    const otherProposals = parsedFields.filter(([name]) => !targetNames.includes(name));
+    const normalizedText = normalizedVoice(text);
+    const ignoredInstruction = ["ainda falta", "falta informar", "nao entendi"].some((phrase) => normalizedText.includes(phrase));
+    if (!proposals.length && !parsedFields.length && !ignoredInstruction && targetNames.length === 1
+      && !["packName", "packSize", "price", "cost", "minStock", "productIcon"].includes(targetNames[0])
+      && field.type !== "number" && field.tagName !== "SELECT") {
+      proposals.push({ name: targetNames[0], value: text });
     }
-    if (!proposals.length && field.type === "number" && !parsedFields.length) {
-      const number = text.match(/-?\d+(?:[.,]\d+)?/);
-      if (number) proposals = [{ name: targetName, value: number[0].replace(",", ".") }];
+    if (!proposals.length && !parsedFields.length && targetNames.length === 1 && field.type === "number") {
+      const number = text.match(/-?[0-9]+(?:[.,][0-9]+)?/);
+      if (number) proposals.push({ name: targetNames[0], value: number[0].replace(",", ".") });
     }
     const otherFieldNames = [...new Set(otherProposals.map(([name]) => voiceFieldLabels[name] || name))];
+    const targetLabel = targetNames.map((name) => voiceFieldLabels[name] || name).join(", ");
     const message = proposals.length
-      ? "Confira a sugestão para o campo selecionado. Esta fala não gerou sugestões para outros campos."
+      ? `Confira as sugestões. Elas foram limitadas aos campos selecionados: ${targetLabel}.`
       : otherFieldNames.length
-        ? `A fala parece corresponder a ${otherFieldNames.join(", ")}, mas o campo selecionado é ${voiceFieldLabels[targetName] || targetName}. Fale somente o valor de ${voiceFieldLabels[targetName] || targetName} ou selecione o campo correspondente.`
-        : targetName === "packName"
-          ? "Não reconheci o tipo da embalagem. Diga, por exemplo, “caixa”, “fardo” ou “pacote”. Nada foi alterado."
-          : targetName === "packSize"
-            ? "Não reconheci a quantidade por embalagem. Diga, por exemplo, “12 unidades por embalagem”. Nada foi alterado."
-            : targetName === "minStock"
-              ? "Não reconheci o estoque mínimo. Diga uma quantidade e sua unidade, como “3 fardos”. Nada foi alterado."
-              : "Não entendi o valor para este campo. Nada foi alterado. Tente novamente ou selecione outro campo.";
+        ? `A fala parece corresponder a ${otherFieldNames.join(", ")}, que não está na seleção atual (${targetLabel}). Selecione esse campo ou fale somente os campos selecionados.`
+        : targetNames.length > 1
+          ? "Não identifiquei um valor para os campos selecionados. Fale o nome do campo junto com o valor, ou selecione apenas um campo."
+          : targetNames[0] === "packName"
+            ? "Não reconheci o tipo da embalagem. Diga, por exemplo, “caixa”, “fardo” ou “pacote”. Nada foi alterado."
+            : targetNames[0] === "packSize"
+              ? "Não reconheci a quantidade por embalagem. Diga, por exemplo, “12 unidades por embalagem”. Nada foi alterado."
+              : targetNames[0] === "minStock"
+                ? "Não reconheci o estoque mínimo. Diga uma quantidade e sua unidade, como “3 fardos”. Nada foi alterado."
+                : "Não entendi o valor para os campos selecionados. Nada foi alterado. Tente novamente ou ajuste a seleção.";
     mergeVoiceSuggestions(proposals, {
       heard: text,
-      focusedName: targetName,
+      focusedName: targetNames.length === 1 ? targetNames[0] : "",
       message,
       notes: parsed.notes,
     });
@@ -516,23 +539,19 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (name === "barcode") field.value = String(proposal.value);
     syncSubmitError();
     const missing = missingVoiceFields();
-    voiceTargetFieldRef.current = "";
-    voiceFocusedFieldRef.current = null;
-    setSelectedPendingField("");
     setVoiceListening(false);
     setVoiceSessionKey((key) => key + 1);
-    setVoiceResult({
-      proposals: [],
-      accepted: [],
-      dismissed: [],
-      notes: [],
-      missing,
-      transcript: "",
-      heard: "",
-      focusedName: "",
-      message: missing.length
-        ? "Sugestão aceita e aplicada. A fala e as sugestões desta tentativa foram limpas; selecione outro campo pendente para continuar."
-        : "Sugestão aceita e aplicada. A fala e as sugestões desta tentativa foram limpas; confira o cadastro antes de salvar.",
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const accepted = [...new Set([...current.accepted, name])];
+      return {
+        ...current,
+        accepted,
+        missing,
+        transcript: "",
+        heard: "",
+        message: "Sugestão aceita e aplicada. A conversa foi limpa para a próxima fala; as demais sugestões foram mantidas.",
+      };
     });
   }
   function rejectVoiceProposal(name) {
@@ -546,11 +565,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   function startNewVoiceAttempt() {
     setVoiceListening(false);
-    voiceTargetFieldRef.current = "";
     voiceFocusedFieldRef.current = null;
-    setSelectedPendingField("");
     setVoiceSessionKey((key) => key + 1);
-    setVoiceResult((current) => current ? ({ ...current, dismissed: [], transcript: "", heard: "", message: "Sugestões preservadas. Ative o Orbit novamente e fale os valores destacados." }) : current);
+    setVoiceResult((current) => current ? ({
+      ...current,
+      transcript: "",
+      heard: "",
+      message: "Conversa limpa. As sugestões e os campos selecionados foram mantidos; ative o Orbit para continuar.",
+    }) : current);
   }
   function clearVoiceSuggestions() {
     setVoiceResult((current) => {
@@ -663,16 +685,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
              onSubmit={submit}
             onFocusCapture={(event) => {
                const target = event.target;
-               if (target?.name && formRef.current?.contains(target)) {
-                 if (trackedVoiceFieldNames.has(target.name)) {
-                   voiceFocusedFieldRef.current = target;
-                   voiceTargetFieldRef.current = target.name;
-                   setSelectedPendingField(target.name);
-                 } else {
-                   voiceFocusedFieldRef.current = null;
-                   voiceTargetFieldRef.current = "";
-                   setSelectedPendingField("");
-                 }
+               if (target?.name && formRef.current?.contains(target) && trackedVoiceFieldNames.has(target.name)) {
+                 voiceFocusedFieldRef.current = target;
+                 selectVoiceTarget(target.name);
                }
              }}
              onInput={refreshVoiceMissing}
@@ -684,35 +699,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-cyan-700 text-2xl text-white" aria-hidden="true">🤖</div>
                 <div className="min-w-0 flex-1">
                   <h3 className="font-semibold">Converse com o Orbit para cadastrar</h3>
-                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Ative a escuta e selecione “Falar este campo” em uma pendência, ou use “Preencher manualmente”. Campos vazios ficam ocultos até você selecioná-los. O Orbit sugere valores e só altera o formulário após seu aceite.</p>
-                  {voiceResult && (
-                    <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm dark:border-amber-600 dark:bg-amber-950/30" aria-live="polite">
-                      <p className="font-semibold text-amber-950 dark:text-amber-100">{voiceResult.missing.length ? "Campos que ainda precisam de atenção" : "Campos do formulário conferidos"}</p>
-                      <p className="mt-1 text-amber-900 dark:text-amber-100">{voiceResult.missing.length ? "Os campos obrigatórios abaixo precisam ser preenchidos para salvar. Uma sugestão pendente não conta como preenchimento; aceite-a ou digite o valor." : "Não há campos vazios acompanhados pelo Orbit."}</p>
-                      {submitError && <p role="alert" className="mt-2 rounded border border-red-500 bg-red-50 p-2 font-medium text-red-800 dark:bg-red-950/30 dark:text-red-200">{submitError}</p>}
-                      {voiceResult.missing.length > 0 && (
-                        <>
-                          <ul className="mt-2 space-y-2">
-                            {voiceResult.missing.filter((label) => requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
-                              const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
-                              return <li key={label} className={`flex flex-wrap items-center justify-between gap-2 rounded-md p-2 ${selectedPendingField === name ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}><span><b>{label}:</b> {voiceMissingTips[label] || "Informe este campo."}{selectedPendingField === name && <span className="ml-2 font-semibold text-cyan-800 dark:text-cyan-200">Selecionado para áudio</span>}</span><Button type="button" secondary onClick={() => selectVoiceTarget(name)}>Falar este campo</Button><Button type="button" secondary onClick={() => focusVoiceField(name)}>Preencher manualmente</Button></li>;
-                            })}
-                          </ul>
-                          {voiceResult.missing.some((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])) && (
-                            <details className="mt-2">
-                              <summary className="cursor-pointer font-medium">Ver campos opcionais ou complementares ({voiceResult.missing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).length})</summary>
-                              <ul className="mt-2 space-y-2">
-                                {voiceResult.missing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
-                                  const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
-                                  return <li key={label} className={`flex flex-wrap items-center justify-between gap-2 rounded-md p-2 ${selectedPendingField === name ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}><span><b>{label}:</b> {voiceMissingTips[label] || "Informe este campo."}{selectedPendingField === name && <span className="ml-2 font-semibold text-cyan-800 dark:text-cyan-200">Selecionado para áudio</span>}</span><Button type="button" secondary onClick={() => selectVoiceTarget(name)}>Falar este campo</Button><Button type="button" secondary onClick={() => focusVoiceField(name)}>Preencher manualmente</Button></li>;
-                                })}
-                              </ul>
-                            </details>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  )}
+                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Selecione um ou mais campos pendentes; somente eles receberão sugestões. Clique novamente em um campo selecionado para removê-lo. Use “Preencher manualmente” se preferir digitar. Campos vazios ficam ocultos até você selecioná-los, e o formulário só muda depois que você aceitar cada sugestão.</p>
                   <div className="mt-3">
                     <VoiceDictation key={voiceSessionKey} onTranscript={applyVoiceProduct} onUtterance={applySpokenTextToFocusedField} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
                       ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
@@ -724,7 +711,38 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   </div>
                 </div>
               </div>
-              <p className="mt-3 text-xs text-slate-600 dark:text-slate-300">Exemplo: “Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”</p>
+                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Selecione um ou mais campos pendentes; somente eles receberão sugestões. Clique novamente em um campo selecionado para removê-lo. Use “Preencher manualmente” se preferir digitar. O formulário só muda depois que você aceitar cada sugestão.</p>
+                  {voiceResult?.heard && <p className="mt-2 rounded-md bg-cyan-100 p-2 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
+<p className="mt-3 text-xs text-slate-600 dark:text-slate-300">Exemplo: “Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”</p>
+{voiceResult && (
+                    <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm dark:border-amber-600 dark:bg-amber-950/30" aria-live="polite">
+                      <p className="font-semibold text-amber-950 dark:text-amber-100">{voiceResult.missing.length ? "Campos que ainda precisam de atenção" : "Campos do formulário conferidos"}</p>
+                      <p className="mt-1 text-amber-900 dark:text-amber-100">{voiceResult.missing.length ? "Os campos obrigatórios abaixo precisam ser preenchidos para salvar. Uma sugestão pendente não conta como preenchimento; aceite-a ou digite o valor." : "Não há campos vazios acompanhados pelo Orbit."}</p>
+                      {submitError && <p role="alert" className="mt-2 rounded border border-red-500 bg-red-50 p-2 font-medium text-red-800 dark:bg-red-950/30 dark:text-red-200">{submitError}</p>}
+                      {voiceResult.missing.length > 0 && (
+                        <>
+                          <ul className="mt-2 space-y-2">
+                            {voiceResult.missing.filter((label) => requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
+                              const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
+                              return <li key={label} className={`flex flex-wrap items-center justify-between gap-2 rounded-md p-2 ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}><span><b>{label}:</b> {voiceMissingTips[label] || "Informe este campo."}{selectedPendingField.includes(name) && <span className="ml-2 font-semibold text-cyan-800 dark:text-cyan-200">Selecionado para áudio</span>}</span><Button type="button" secondary onClick={() => toggleVoiceTarget(name)}>{selectedPendingField.includes(name) ? "Parar de escutar este campo" : "Falar este campo"}</Button><Button type="button" secondary onClick={() => focusVoiceField(name)}>Preencher manualmente</Button></li>;
+                            })}
+                          </ul>
+                          {voiceResult.missing.some((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])) && (
+                            <details className="mt-2">
+                              <summary className="cursor-pointer font-medium">Ver campos opcionais ou complementares ({voiceResult.missing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).length})</summary>
+                              <ul className="mt-2 space-y-2">
+                                {voiceResult.missing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
+                                  const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
+                                  return <li key={label} className={`flex flex-wrap items-center justify-between gap-2 rounded-md p-2 ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}><span><b>{label}:</b> {voiceMissingTips[label] || "Informe este campo."}{selectedPendingField.includes(name) && <span className="ml-2 font-semibold text-cyan-800 dark:text-cyan-200">Selecionado para áudio</span>}</span><Button type="button" secondary onClick={() => toggleVoiceTarget(name)}>{selectedPendingField.includes(name) ? "Parar de escutar este campo" : "Falar este campo"}</Button><Button type="button" secondary onClick={() => focusVoiceField(name)}>Preencher manualmente</Button></li>;
+                                })}
+                              </ul>
+                            </details>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+
               {voiceResult && (
                 <div className="mt-3 rounded-lg border border-cyan-200 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/70" aria-live="polite">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1038,7 +1056,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 
         </Card>
       )}
-      {member.role === "owner" && (
+      {member.role === "owner" && d.products.length > 0 && (
         <label className="flex items-center gap-3 text-sm">
           <input
             className="h-4 w-4"
