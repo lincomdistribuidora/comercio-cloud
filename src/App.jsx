@@ -657,10 +657,10 @@ export default function App() {
                 <b className="font-medium text-ink">{t("nav." + page)}</b>
               </span>
             </div>
-            <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:gap-3 xl:w-auto xl:flex-nowrap">
+            <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
               <ConnectionStatus sync={w.syncStatus} contextLabel={t("nav." + effectivePage)} />
               <StorageStatus userId={w.user?.uid} />
-              <div className="min-w-0 max-w-[42vw] xl:max-w-none">
+              <div className="w-[42vw] max-w-[16rem] shrink-0 xl:w-56 xl:max-w-none xl:flex-none">
                 <SessionGreeting user={w.user} member={member} />
               </div>
               <NotificationControls user={w.user} tenantId={w.tenantId} />
