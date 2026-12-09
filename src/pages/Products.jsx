@@ -164,7 +164,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       if (!current || untouchedDefault) fields[name] = value;
     };
     const brandAlreadyInName = item.brand && normalizedVoice(item.name).includes(normalizedVoice(item.brand));
-    const displayName = [brandAlreadyInName ? "" : item.brand, item.name, item.quantity].filter(Boolean).join(" ").replace(/\\s+/g, " ").trim();
+    const displayName = [brandAlreadyInName ? "" : item.brand, item.name, item.quantity].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
     putIfEmpty("name", item.name);
     putIfEmpty("productFamily", item.brand);
     putIfEmpty("description", displayName);
@@ -631,7 +631,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       : parsedFields
           .filter(([name]) => targetNames.includes(name))
           .map(([name, value]) => ({ name, value: String(value) }));
-    const otherProposals = explicitCommandValue
+    const otherProposals = commandValue
       ? []
       : parsedFields.filter(([name]) => !targetNames.includes(name));
     const normalizedText = normalizedVoice(text);
