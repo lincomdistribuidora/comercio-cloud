@@ -60,6 +60,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [imageSearchLoading, setImageSearchLoading] = useState(false),
     [imageSearchError, setImageSearchError] = useState(""),
     [imageQueryInput, setImageQueryInput] = useState(""),
+    [productPreviewRevision, setProductPreviewRevision] = useState(0),
     [showIconManager, setShowIconManager] = useState(false),
     [customIconLabel, setCustomIconLabel] = useState(""),
     [customIconGlyph, setCustomIconGlyph] = useState("package"),
@@ -432,7 +433,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   function normalizeProductFieldCommandValue(name, value) {
     const spoken = String(value || "").trim();
-    const normalized = normalizedVoice(spoken).replace(/\\s+/g, " ").trim();
+    const normalized = normalizedVoice(spoken).replace(/\s+/g, " ").trim();
     if (name === "productColor") {
       if (/^#[0-9a-f]{6}$/i.test(spoken)) return spoken;
       const colorValues = {
@@ -509,6 +510,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setSubmitError(missing.length ? `Não é possível salvar ainda. Preencha os campos obrigatórios: ${missing.join(", ")}.` : "");
   }
   function refreshVoiceMissing() {
+    setProductPreviewRevision((revision) => revision + 1);
     syncSubmitError();
     setVoiceResult((current) => {
       if (!current) return current;
@@ -1094,10 +1096,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               const previewGroup = [preview.family, preview.category || "Categoria", preview.sku].filter(Boolean).join(" • ");
               const previewPrice = preview.price ? money(cents(preview.price), d.settings.currency) : "Preço de venda";
               return (
-                <div className="sm:col-span-3 rounded-xl border border-slate-300 p-4 dark:border-slate-600">
+                <div data-preview-revision={productPreviewRevision} className="sm:col-span-3 rounded-xl border border-slate-300 p-4 dark:border-slate-600">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="font-semibold">Prévia do cartão nas listas</p>
+                      <p className="font-semibold">Prévia: assim o cartão aparece na lista</p>
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">Esta prévia usa o nome, apresentação, categoria, ícone e cor preenchidos no produto.</p>
                     </div>
                     <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold" style={{ borderColor: preview.color }}>
@@ -1105,7 +1107,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       {preview.color.toUpperCase()}
                     </span>
                   </div>
-                  <article className="mt-3 max-w-xl rounded-xl border bg-surface p-4 shadow-sm" style={{ borderLeft: "6px solid " + preview.color }}>
+                  <article className="mt-3 max-w-xl rounded-xl border bg-surface p-4 shadow-sm transition-colors" style={{ borderLeft: "6px solid " + preview.color, boxShadow: "0 1px 8px " + preview.color + "22" }}>
                     <div className="flex items-start gap-3">
                       {preview.imageId
                         ? <ProductImage tenantId={tenantId} product={{ id: edit?.id || "", imageId: preview.imageId }} />
