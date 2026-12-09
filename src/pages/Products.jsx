@@ -699,7 +699,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-cyan-700 text-2xl text-white" aria-hidden="true">🤖</div>
                 <div className="min-w-0 flex-1">
                   <h3 className="font-semibold">Converse com o Orbit para cadastrar</h3>
-                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Selecione um ou mais campos pendentes; somente eles receberão sugestões. Clique novamente em um campo selecionado para removê-lo. Use “Preencher manualmente” se preferir digitar. Campos vazios ficam ocultos até você selecioná-los, e o formulário só muda depois que você aceitar cada sugestão.</p>
+                  
                   <div className="mt-3">
                     <VoiceDictation key={voiceSessionKey} onTranscript={applyVoiceProduct} onUtterance={applySpokenTextToFocusedField} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
                       ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
