@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
@@ -39,9 +38,6 @@ function validPhone(value) {
 }
 function validUid(value) {
   return typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
-}
-function tokenId(token) {
-  return createHash("sha256").update(token).digest("hex");
 }
 function isInvalidTokenError(code) {
   return code === "messaging/registration-token-not-registered" ||
