@@ -773,6 +773,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
           })}
         </Table>
         )}
+        {filtered.length > 0 && (
         <div className="mt-4 flex items-center gap-3">
           <Button
             secondary
@@ -792,6 +793,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             {u("next")}
           </Button>
         </div>
+        )}
           </>
         )}
       </Card>
