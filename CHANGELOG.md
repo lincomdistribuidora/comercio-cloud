@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.34.3] - 2026-12-09
+
+### Corrigido
+- Ao aceitar uma sugestão de voz, aplica somente o campo escolhido e limpa a transcrição e as sugestões daquela tentativa, preparando o Orbit para uma nova fala.
+- Quando o usuário seleciona um campo para falar, limita o resultado àquele campo; se a fala corresponder a outro, explica a divergência sem criar sugestões para os demais campos.
+
 ## [0.34.2] - 2026-12-09
 
 ### Corrigido
