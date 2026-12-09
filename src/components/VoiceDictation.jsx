@@ -45,12 +45,10 @@ export function VoiceDictation({
       setMessage("Reconhecimento contínuo indisponível neste navegador. Use Chrome ou Edge atualizado.");
       return;
     }
-    transcriptRef.current = "";
-    onTranscript?.("");
     activeRef.current = true;
     setListening(true);
     onListeningChange?.(true);
-    setMessage("Orbit está escutando. Fale uma informação ou operação; você pode parar a qualquer momento.");
+    setMessage("Orbit está escutando; suas sugestões permanecem salvas ao pausar.");
 
     function startRecognition() {
       if (!activeRef.current) return;
