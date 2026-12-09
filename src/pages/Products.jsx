@@ -487,6 +487,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   window.open(url.toString(), "_blank", "noopener,noreferrer");
                 }}>Pesquisar imagem online</Button>}
                 {stagedImageId && <Button type="button" secondary disabled={uploading} onClick={discardStagedImage}>Remover imagem selecionada</Button>}
+                {edit?.imageId && !stagedImageId && <Button type="button" secondary disabled={busy || uploading} onClick={async () => {
+                  if (await run("productImage", { id: edit.id, imageId: "" })) {
+                    await productImages.remove(tenantId, edit.imageId).catch(() => {});
+                    setEdit({ ...edit, imageId: "" });
+                  }
+                }}>{u("removePhoto")}</Button>}
               </div>
               {imageError && <p role="alert" className="mt-2 text-sm text-red-600">{imageError}</p>}
             </div>
