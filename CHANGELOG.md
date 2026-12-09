@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.33.0] - 2026-12-09
+
+### Corrigido
+- Mantém o Orbit no topo do formulário e destaca todos os campos ainda vazios, sem repetir nomes, com uma orientação curta para cada campo.
+- Corrige a separação por voz entre categoria, preço de venda, custo de compra, descrição, nome na nota e código de barras.
+- Garante que o botão de parar encerre a captura do microfone mesmo se o navegador não disparar o evento de finalização.
+- Exibe uma única mensagem quando a lista de produtos estiver vazia e adiciona busca por voz com confirmação antes de aplicar o filtro.
+
+### Adicionado
+- Permite anexar uma imagem antes de salvar o produto e pesquisar imagens online usando a descrição preenchida.
+- Salva o identificador da imagem junto com os dados do produto. A geração por IA continua aguardando a configuração de provedor e chave no servidor.
+
 ## [0.32.2] - 2026-12-09
 
 ### Corrigido
