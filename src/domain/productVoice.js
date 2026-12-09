@@ -22,7 +22,7 @@ export function parseProductVoice(transcript = "", context = {}) {
   const notes = [];
   const sizeMatch = text.match(/\b(\d+(?:[.,]\d+)?)\s*(ml|l|kg|g)\b/i);
   const sizeLabel = sizeMatch ? `${sizeMatch[1].replace(",", ".")} ${sizeMatch[2].toLowerCase()}` : "";
-  const commandStart = text.match(/^\s*(?:cadastrar|cadastre|criar|adicionar|novo\s+produto|produto)\s*/i);
+    const commandStart = text.match(/^\s*(?:cadastrar|cadastre|criar|crie|adicionar|adiciona|alterar|altere|editar|edite|atualizar|atualize|preencher|preencha|novo\s+produto|produto)\s*(?:campo\s*)?/i);
   const packageTypeMatch =
     text.match(/\b(?:tipo|nome)\s+(?:(?:de|da)\s+)?embalagem\s*(?:e|é|:|chamada?)\s*(caixas?|fardos?|pacotes?|garrafas?|latas?|pets?|vidros?)\b/i) ||
     text.match(/\bembalagem\s+(?:e|é|:)?\s*(caixas?|fardos?|pacotes?|garrafas?|latas?|pets?|vidros?)\b/i) ||
@@ -58,7 +58,7 @@ export function parseProductVoice(transcript = "", context = {}) {
     const relativeSizeIndex = sizeMatch.index - (commandStart?.[0].length || 0);
     if (relativeSizeIndex >= 0) nameSource = nameSource.slice(0, relativeSizeIndex);
   }
-  nameSource = nameSource.replace(/^\s*(?:(?:o\s+)?nome\s+(?:do\s+)?produto|produto)\s*(?:é|:)?\s*/i, "");
+    nameSource = nameSource.replace(/^\s*(?:(?:campo\s+)?(?:o\s+)?nome\s+(?:do\s+)?produto|produto)\s*(?:é|:|para|como)?\s*/i, "");
   const packWord = nameSource.match(/\b(lata|garrafa|pet|vidro|caixa|fardo|pacote)\s*$/i)?.[1] || "";
   const inferredName = nameSource
     .replace(/\b(lata|garrafa|pet|vidro|caixa|fardo|pacote)\s*$/i, "")
@@ -73,7 +73,7 @@ export function parseProductVoice(transcript = "", context = {}) {
 
   const explicitCategory = text.match(/\bcategoria\s*(?:de|:)?\s*([^,.;]+?)(?=\s+(?:tamanho|volume|pre[cç]o|valor|vendas?|custos?|compras?|estoque|descri[cç][aã]o|na nota|c[oó]digo de barras|tipo de embalagem|fam[ií]lia|categorias?|nome do produto|sku|c[oó]digo)\b|[,.;]|$)/i)?.[1]?.trim();
   if (explicitCategory) fields.category = explicitCategory;
-  const explicitDescription = text.match(/\bdescri[cç][aã]o\s+(?:do\s+produto\s*)?(?:e|é|:)?\s*([^,.;]+)/i)?.[1]?.trim();
+    const explicitDescription = text.match(/\bdescri[cç][aã]o\s+(?:do\s+produto\s*)?(?:e|é|:|para|como)?\s*([^,.;]+)/i)?.[1]?.trim();
   if (explicitDescription) fields.description = explicitDescription;
   const explicitInvoiceName = text.match(/\b(?:nome\s+do\s+produto\s+na\s+nota|nome\s+na\s+nota)\s*(?:e|é|:)?\s*([^,.;]+)/i)?.[1]?.trim();
   if (explicitInvoiceName) fields.invoiceName = explicitInvoiceName;
