@@ -39,7 +39,29 @@ export function Field({ label, children, action, ...props }) {
       ) : (
         <label id={labelId} htmlFor={controlId}>{label}</label>
       )}
-      {children ? (
+      {isColor ? (
+        <div
+          className="orbita-color-picker relative flex h-12 w-full items-center overflow-hidden rounded-xl border border-slate-300 dark:border-slate-600"
+          style={{ backgroundColor: displayedColor }}
+        >
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center rounded-md bg-black/45 px-2 text-xs font-bold tracking-wide text-white">
+            {String(displayedColor).toUpperCase()}
+          </span>
+          <input
+            {...props}
+            type="color"
+            id={controlId}
+            aria-labelledby={labelId}
+            value={displayedColor}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            style={{ width: "100%", height: "100%", minHeight: "3rem" }}
+            onChange={(event) => {
+              setColorValue(event.target.value);
+              props.onChange?.(event);
+            }}
+          />
+        </div>
+      ) : children ? (
         Children.map(children, (child, index) => {
           if (!isValidElement(child)) return child;
           if (["input", "select", "textarea"].includes(child.type)) {
@@ -48,6 +70,9 @@ export function Field({ label, children, action, ...props }) {
               name: child.props.name || props.name,
               autoComplete: child.props.autoComplete || props.autoComplete,
               "aria-labelledby": child.props["aria-labelledby"] || labelId,
+              className: child.props.type === "color"
+                ? "orbita-color-control " + (child.props.className || "")
+                : child.props.className,
             });
           }
           if (childList.length === 1) {
@@ -65,10 +90,7 @@ export function Field({ label, children, action, ...props }) {
           {...props}
           id={controlId}
           aria-labelledby={labelId}
-          onChange={isColor ? (event) => {
-            setColorValue(event.target.value);
-            props.onChange?.(event);
-          } : props.onChange}
+          onChange={props.onChange}
         />
       )}
       {isColor && <output className="block text-xs font-semibold tracking-wide text-slate-600 dark:text-slate-300">{String(displayedColor).toUpperCase()}</output>}
