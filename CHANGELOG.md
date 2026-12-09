@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.32.0] - 2026-12-09
+
+### Corrigido
+- O Orbit agora propõe valores para cada campo do cadastro de produtos; a pessoa aceita cada sugestão antes de qualquer alteração no formulário.
+- A fala dirigida a outro campo é identificada e apresentada com o campo correspondente. Falas não compreendidas geram orientação sem preencher o campo Nome.
+- Reconhece tipo/nome de embalagem e quantidade por embalagem em frases como “tipo de embalagem caixa”, “unidade por embalagem 12” e “12 unidades por embalagem”.
+- Calcula estoque mínimo em unidades-base quando a embalagem e seu fator foram identificados, mantendo a confirmação manual.
+
+### Observação
+- Esta rodada cobre o cadastro de produtos do segmento Distribuidora. A ação de voz já existente em Vendas continua exigindo clique explícito em “Aplicar ao rascunho”; os demais módulos serão adaptados após validar este padrão.
+
 ## [0.31.0] - 2026-12-09
 
 ### Adicionado
