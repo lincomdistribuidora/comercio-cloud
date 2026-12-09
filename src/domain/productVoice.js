@@ -71,8 +71,14 @@ export function parseProductVoice(transcript = "") {
   }
   if (sizeLabel) fields.variant = `${packWord ? packageName(packWord) + " " : ""}${sizeLabel}`;
 
-  const explicitCategory = text.match(/\bcategoria\s*(?:de|:)?\s*([^,.;]+?)(?=\s+(?:tamanho|volume|pre[cç]o|valor|custo|compra|estoque|tipo de embalagem)\b|[,.;]|$)/i)?.[1]?.trim();
+  const explicitCategory = text.match(/\bcategoria\s*(?:de|:)?\s*([^,.;]+?)(?=\s+(?:tamanho|volume|pre[cç]o|valor|vendas?|custos?|compras?|estoque|descri[cç][aã]o|na nota|c[oó]digo de barras|tipo de embalagem)\b|[,.;]|$)/i)?.[1]?.trim();
   if (explicitCategory) fields.category = explicitCategory;
+  const explicitDescription = text.match(/\bdescri[cç][aã]o\s+(?:do\s+produto\s*)?(?:e|é|:)?\s*([^,.;]+)/i)?.[1]?.trim();
+  if (explicitDescription) fields.description = explicitDescription;
+  const explicitInvoiceName = text.match(/\b(?:nome\s+do\s+produto\s+na\s+nota|nome\s+na\s+nota)\s*(?:e|é|:)?\s*([^,.;]+)/i)?.[1]?.trim();
+  if (explicitInvoiceName) fields.invoiceName = explicitInvoiceName;
+  const explicitBarcode = text.match(/\b(?:c[oó]digo\s+de\s+barras|c[oó]digo\s+de\s+barra|barcode|ean)\s*(?:e|é|:)?\s*([0-9][0-9\s-]{5,20})/i)?.[1]?.replace(/[\s-]/g, "");
+  if (explicitBarcode) fields.barcode = explicitBarcode;
   const explicitFamily = text.match(/\bfam[ií]lia\s+(?:do\s+produto\s*)?(?:e|é|:)?\s*([^,.;]+)/i)?.[1]?.trim();
   if (explicitFamily) fields.productFamily = explicitFamily;
   else if (/\b(coca\s*cola|refrigerante|cerveja|bebida|agua|suco|energetico|leite)\b/.test(clean)) fields.category = "Bebidas";
@@ -80,8 +86,8 @@ export function parseProductVoice(transcript = "") {
 
   const amountPattern = /(?:r\$\s*(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s*reais?)\b/gi;
   const amounts = [...text.matchAll(amountPattern)].map((match) => match[1] || match[2]);
-  const explicitSale = text.match(/\b(?:pre[cç]o|valor)\s*(?:de\s*)?(?:venda)?\s*(?:de|por|:)?\s*r?\$?\s*(\d+(?:[.,]\d{1,2})?)/i)?.[1];
-  const explicitCost = text.match(/\b(?:custo|compra)\s*(?:de|por|:)?\s*r?\$?\s*(\d+(?:[.,]\d{1,2})?)/i)?.[1]
+  const explicitSale = text.match(/\b(?:pre[cç]o|valor)\s*(?:de\s*)?vendas?\s*(?:de|por|:)?\s*r?\$?\s*(\d+(?:[.,]\d{1,2})?)/i)?.[1];
+  const explicitCost = text.match(/\b(?:custos?|compras?)\s*(?:de|por|:)?\s*r?\$?\s*(\d+(?:[.,]\d{1,2})?)/i)?.[1]
     || text.match(/\bvalor\s+de\s+custo\s*(?:de|:)?\s*r?\$?\s*(\d+(?:[.,]\d{1,2})?)/i)?.[1];
   if (explicitSale || amounts.length) fields.price = numberValue(explicitSale || amounts[0]);
   if (explicitCost) fields.cost = numberValue(explicitCost);
