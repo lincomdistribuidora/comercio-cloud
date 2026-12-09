@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.34.2] - 2026-12-09
+
+### Corrigido
+- Converte “estoque mínimo de 3 x fardo/caixa” em unidades-base, usando o fator confirmado do formulário ou uma sugestão pendente de quantidade por embalagem; quando usa uma sugestão pendente, informa a dependência para revisão.
+- O bloqueio de salvamento explica quais campos obrigatórios ainda faltam e direciona o usuário ao primeiro deles.
+
+### Melhorado
+- Mantém campos vazios ocultos até o cliente selecioná-los na lista de pendências; campos preenchidos voltam a aparecer normalmente.
+- Adiciona “Falar este campo” para direcionar o Orbit por áudio e mantém “Preencher manualmente” para abrir e focar o campo escolhido.
+- Mostra as pendências obrigatórias primeiro e recolhe campos opcionais/complementares, sem esconder a possibilidade de preenchê-los.
+
 ## [0.34.1] - 2026-12-09
 
 ### Corrigido
