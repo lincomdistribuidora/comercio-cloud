@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.6] - 2026-12-09
+
+### Melhorado
+- Exibe os seletores de cor como amostras amplas com valor hexadecimal, incluindo os controles compartilhados de aparência e acessibilidade.
+- Atualiza a prévia do cartão de produto em tempo real conforme nome, categoria, apresentação, ícone, cor, preço e demais campos são editados.
+- Mantém “Editar com Órbita” focado no campo escolhido, encerra e limpa a fala anterior e apresenta um exemplo diferente para produto novo ou existente.
+
 ## [0.34.5] - 2026-12-09
 
 ### Melhorado
