@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.34.4] - 2026-12-09
+
+### Corrigido
+- Ao aceitar uma sugestão, mantém as demais e limpa apenas a transcrição/conversa; “Nova tentativa de fala” também preserva sugestões e campos selecionados.
+- Permite selecionar vários campos para voz, alternar a seleção individual e restringir as sugestões aos campos selecionados.
+- Reposiciona o controle do microfone, orientações e exemplo antes da lista de campos pendentes e explica como usar a seleção.
+- Exibe “Incluir arquivados na lista” somente quando já existem produtos.
+
 ## [0.34.3] - 2026-12-09
 
 ### Corrigido
