@@ -96,6 +96,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     cost: "Custo de compra",
     minStock: "Estoque mínimo",
   };
+  const voiceMissingTips = {
+    "nome do produto": "Diga, por exemplo, “nome do produto Coca-Cola lata 350 ml”.",
+    "preço de venda": "Diga “preço de venda 6 reais”.",
+    "custo de compra": "Diga “custo de compra 5 reais”.",
+    "tipo de embalagem": "Diga o tipo, por exemplo, “tipo de embalagem caixa”, “caixa” ou “fardo”.",
+    "quantidade por embalagem": "Diga quantas unidades vêm em cada uma, por exemplo, “12 unidades por embalagem”.",
+    "estoque mínimo": "Diga a quantidade e a unidade, por exemplo, “estoque mínimo 3 fardos”.",
+  };
   function focusedVoiceField() {
     const field = document.activeElement;
     if (!formRef.current?.contains(field) || !field?.name) return null;
@@ -181,7 +189,13 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       ? recognizedInOtherField
         ? "A fala parece corresponder a outro campo. Confira a identificação antes de aceitar."
         : "Confira a sugestão. O formulário só muda quando você aceitar."
-      : "Não entendi o valor para este campo. Nenhuma alteração foi feita. Veja os campos que faltam e fale somente o valor.";
+      : field.name === "packName"
+        ? "Não reconheci o tipo da embalagem. Diga, por exemplo, “caixa”, “fardo” ou “pacote”. Nada foi alterado."
+        : field.name === "packSize"
+          ? "Não reconheci a quantidade por embalagem. Diga, por exemplo, “12 unidades por embalagem”. Nada foi alterado."
+          : field.name === "minStock"
+            ? "Não reconheci o estoque mínimo. Diga uma quantidade e sua unidade, como “3 fardos”. Nada foi alterado."
+            : "Não entendi o valor para este campo. Nada foi alterado. Consulte os campos destacados e fale somente um deles.";
     mergeVoiceSuggestions(proposals, {
       heard: text,
       focusedName: field.name,
@@ -383,10 +397,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     </p>
                     {voiceResult.missing.length ? (
                       <>
-                        <ul className="mt-1 list-inside list-disc text-amber-900 dark:text-amber-100">
-                          {voiceResult.missing.map((field) => <li key={field}>{field}</li>)}
+                        <p className="mt-1 text-sm text-amber-900 dark:text-amber-100">Fale somente um dos itens destacados:</p>
+                        <ul className="mt-2 list-inside list-disc text-amber-900 dark:text-amber-100">
+                          {voiceResult.missing.map((field) => <li key={field}><b>{field}:</b> {voiceMissingTips[field] || "Diga o valor deste campo."}</li>)}
                         </ul>
-                        <p className="mt-2 text-sm text-amber-900 dark:text-amber-100">Fale somente os valores desses campos. Exemplos: “tipo de embalagem caixa”, “12 unidades por embalagem” ou “estoque mínimo 3 fardos”.</p>
                       </>
                     ) : (
                       <p className="mt-1 text-emerald-700 dark:text-emerald-300">Não faltam campos obrigatórios. Confira as sugestões aceitas e os dados antes de salvar.</p>
