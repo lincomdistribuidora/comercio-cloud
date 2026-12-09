@@ -353,12 +353,13 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const unchangedSinceSaved = hasSaved && normalizedFieldValue(proposal.name, current) === normalizedFieldValue(proposal.name, saved);
     const changedDuringEdit = !!edit && hasSaved && !unchangedSinceSaved;
     const recordLabel = !edit || !hasSaved ? "" : unchangedSinceSaved ? "Valor salvo" : "Valor editado; ainda não salvo";
-    if (hasCurrent && !matches) return { label: accepted ? "Aplicado; confira a alteração" : "Diferente do formulário", className: "border-red-500 bg-red-50 dark:bg-red-950/30", recordLabel };
-    if (matches) return { label: accepted ? "Aceito e igual ao formulário" : "Igual ao valor já preenchido", className: "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30", recordLabel };
-    if (changedDuringEdit) return { label: "Alterado nesta edição; ainda não foi salvo", className: "border-sky-500 bg-sky-50 dark:bg-sky-950/30", recordLabel };
-    if (hasSaved && unchangedSinceSaved) return { label: "Valor salvo no produto", className: "border-violet-500 bg-violet-50 dark:bg-violet-950/30", recordLabel };
-    if (hasCurrent) return { label: "Campo já preenchido; compare antes de aceitar", className: "border-amber-500 bg-amber-50 dark:bg-amber-950/30", recordLabel };
-    return { label: "Nova sugestão; aguarda sua confirmação", className: "border-cyan-400 bg-white/80 dark:bg-slate-900/70", recordLabel };
+    const formLabel = hasCurrent ? "Já preenchido no formulário" : "";
+    if (hasCurrent && !matches) return { label: accepted ? "Aplicado; confira a alteração" : "Diferente do formulário", className: "border-red-500 bg-red-50 dark:bg-red-950/30", recordLabel, formLabel };
+    if (matches) return { label: accepted ? "Aceito e igual ao formulário" : "Igual ao valor já preenchido", className: "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30", recordLabel, formLabel };
+    if (changedDuringEdit) return { label: "Alterado nesta edição; ainda não foi salvo", className: "border-sky-500 bg-sky-50 dark:bg-sky-950/30", recordLabel, formLabel };
+    if (hasSaved && unchangedSinceSaved) return { label: "Valor salvo no produto", className: "border-violet-500 bg-violet-50 dark:bg-violet-950/30", recordLabel, formLabel };
+    if (hasCurrent) return { label: "Campo já preenchido; compare antes de aceitar", className: "border-amber-500 bg-amber-50 dark:bg-amber-950/30", recordLabel, formLabel };
+    return { label: "Nova sugestão; aguarda sua confirmação", className: "border-cyan-400 bg-white/80 dark:bg-slate-900/70", recordLabel, formLabel };
   }
   function updateVoiceProposal(name, value) {
     setVoiceResult((current) => current ? { ...current, proposals: current.proposals.map((proposal) => proposal.name === name ? { ...proposal, value } : proposal) } : current);
@@ -636,7 +637,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   {voiceResult.message && <p className="mt-2">{voiceResult.message}</p>}
                   {voiceResult.proposals.length > 0 && (
                     <div className="mt-3 space-y-2">
-{voiceResult.proposals.map((proposal) => {
+                       {voiceResult.proposals.map((proposal) => {
                          const accepted = voiceResult.accepted.includes(proposal.name);
                          const fromOtherField = voiceResult.focusedName && proposal.name !== voiceResult.focusedName;
                          const state = proposalState(proposal, accepted);
@@ -647,6 +648,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                <p className="font-semibold">{voiceFieldLabels[proposal.name] || proposal.name}{fromOtherField ? " • a fala corresponde a outro campo" : ""}</p>
                                <span className="rounded-full bg-white/70 px-2 py-1 text-xs font-medium dark:bg-slate-950/50">{state.label}</span>
                                {state.recordLabel && <span className="rounded-full bg-violet-100 px-2 py-1 text-xs font-medium text-violet-900 dark:bg-violet-950/70 dark:text-violet-200">{state.recordLabel}</span>}
+                               {state.formLabel && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-950 dark:bg-amber-950/70 dark:text-amber-200">{state.formLabel}</span>}
                              </div>
                              {editingSuggestion ? <label className="mt-2 block text-sm font-medium">Editar sugestão do Orbit<input className="mt-1" type="text" aria-label={`Editar sugestão: ${voiceFieldLabels[proposal.name] || proposal.name}`} value={proposal.value} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} autoComplete="off" /></label> : <p className="mt-1 break-words">{proposal.value}</p>}
                              {edit && state.label === "Valor salvo no produto" && <p className="mt-1 text-xs text-violet-800 dark:text-violet-200">Este é o valor atualmente salvo; qualquer alteração só será gravada quando você salvar o produto.</p>}
