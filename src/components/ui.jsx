@@ -1,4 +1,4 @@
-import { Children, cloneElement, isValidElement, useId } from "react";
+import { Children, cloneElement, isValidElement, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 /** Ação principal compartilhada, com bloqueio durante requisições. */
@@ -13,8 +13,9 @@ export function Button({ children, secondary = false, ...props }) {
   );
 }
 /** Campo acessível; name e validação seguem o formulário nativo. */
-export function Field({ label, children, ...props }) {
+export function Field({ label, children, action, ...props }) {
   const generatedId = useId();
+  const [colorValue, setColorValue] = useState(props.value || props.defaultValue || "#000000");
   const childList = Children.toArray(children);
   const isNativeControl = (child) =>
     isValidElement(child) &&
@@ -26,11 +27,18 @@ export function Field({ label, children, ...props }) {
       : null);
   const controlId = props.id || firstControl?.props.id || generatedId;
   const labelId = controlId + "-label";
+  const isColor = props.type === "color";
+  const displayedColor = props.value || colorValue;
   return (
     <div className="block space-y-1.5 text-sm font-medium">
-      <label id={labelId} htmlFor={controlId}>
-        {label}
-      </label>
+      {action ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label id={labelId} htmlFor={controlId}>{label}</label>
+          {action}
+        </div>
+      ) : (
+        <label id={labelId} htmlFor={controlId}>{label}</label>
+      )}
       {children ? (
         Children.map(children, (child, index) => {
           if (!isValidElement(child)) return child;
@@ -53,8 +61,17 @@ export function Field({ label, children, ...props }) {
           return child;
         })
       ) : (
-        <input {...props} id={controlId} aria-labelledby={labelId} />
+        <input
+          {...props}
+          id={controlId}
+          aria-labelledby={labelId}
+          onChange={isColor ? (event) => {
+            setColorValue(event.target.value);
+            props.onChange?.(event);
+          } : props.onChange}
+        />
       )}
+      {isColor && <output className="block text-xs font-semibold tracking-wide text-slate-600 dark:text-slate-300">{String(displayedColor).toUpperCase()}</output>}
     </div>
   );
 }
