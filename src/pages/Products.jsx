@@ -171,7 +171,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     putIfEmpty("invoiceName", displayName);
     putIfEmpty("barcode", item.barcode);
     if (item.quantity) {
-      const size = item.quantity.match(/\\d+(?:[.,]\\d+)?\\s*(?:ml|l|kg|g|un)/i)?.[0];
+      const size = item.quantity.match(/\d+(?:[.,]\d+)?\\s*(?:ml|l|kg|g|un)/i)?.[0];
       if (size) putIfEmpty("variant", size);
     }
     const category = isDrink ? "Bebidas" : isCandy ? "Balas" : isCigarette ? "Cigarros" : "";
@@ -478,14 +478,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     let proposals = targetProposal
       ? [{ name: targetName, value: String(targetProposal[1]) }]
       : [];
-    const ignoredInstruction = /\\b(?:ainda\\s+falta|falta\\s+informar|não entendi|nao entendi)\\b/i.test(text);
+    const ignoredInstruction = /\b(?:ainda\\s+falta|falta\\s+informar|não entendi|nao entendi)\b/i.test(text);
     const canUseLiteral = !["packName", "packSize", "price", "cost", "minStock", "productIcon"].includes(targetName)
       && field.type !== "number" && field.tagName !== "SELECT";
     if (!proposals.length && !parsedFields.length && !ignoredInstruction && canUseLiteral) {
       proposals = [{ name: targetName, value: text }];
     }
     if (!proposals.length && field.type === "number" && !parsedFields.length) {
-      const number = text.match(/-?\\d+(?:[.,]\\d+)?/);
+      const number = text.match(/-?\d+(?:[.,]\d+)?/);
       if (number) proposals = [{ name: targetName, value: number[0].replace(",", ".") }];
     }
     const otherFieldNames = [...new Set(otherProposals.map(([name]) => voiceFieldLabels[name] || name))];
