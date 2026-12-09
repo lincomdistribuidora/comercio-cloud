@@ -370,6 +370,24 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     packSize: "unidades por embalagem", price: "preço de venda", cost: "custo de compra",
     minStock: "estoque mínimo",
   };
+  const voiceFieldCommandPatterns = {
+    name: /^(?:(?:o\\s+)?nome\\s+do\\s+produto|nome)\\s*/i,
+    sku: /^(?:codigo\\s*\\/?\\s*sku|sku)\\s*/i,
+    category: /^(?:categoria(?:\\s*\\/\\s*grupo)?|grupo)\\s*/i,
+    variant: /^(?:tamanho(?:\\s*\\/\\s*apresentacao)?|apresentacao)\\s*/i,
+    productFamily: /^(?:familia(?:\\s+(?:do\\s+produto|\\/\\s*marca))?|marca(?:\\s+do\\s+produto)?)\\s*/i,
+    productColor: /^(?:cor(?:\\s+de\\s+identificacao)?)\\s*/i,
+    productIcon: /^(?:icone(?:\\s+do\\s+cartao)?)\\s*/i,
+    description: /^(?:descricao(?:\\s+do\\s+produto)?)\\s*/i,
+    invoiceName: /^(?:nome\\s+(?:do\\s+produto\\s+)?na\\s+nota|nome\\s+do\\s+produto\\s+na\\s+nota)\\s*/i,
+    barcode: /^(?:codigo\\s+de\\s+barras?|barcode|ean)\\s*/i,
+    unit: /^(?:unidade(?:\\s*[- ]\\s*base)?)\\s*/i,
+    packName: /^(?:(?:tipo|nome)\\s+da?\\s+embalagem|embalagem)\\s*/i,
+    packSize: /^(?:unidades?\\s+por\\s+embalagem|quantidade\\s+por\\s+embalagem)\\s*/i,
+    price: /^(?:preco\\s+de\\s+venda|valor\\s+de\\s+venda)\\s*/i,
+    cost: /^(?:custo\\s+de\\s+compra|valor\\s+de\\s+custo)\\s*/i,
+    minStock: /^(?:estoque\\s+minimo|minimo)\\s*/i,
+  };
   const voiceFieldExamples = {
     name: "Coca-Cola lata 350 ml", sku: "SKU 12345", category: "Bebidas",
     variant: "lata 350 ml", productFamily: "Coca-Cola", productColor: "azul",
@@ -569,10 +587,23 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const targetNames = selectedNames.length ? selectedNames : [field.name];
     const parsed = parseProductVoiceForForm(text);
     const parsedFields = Object.entries(parsed.fields).filter(([, value]) => value !== undefined);
-    const proposals = parsedFields
-      .filter(([name]) => targetNames.includes(name))
-      .map(([name, value]) => ({ name, value: String(value) }));
-    const otherProposals = parsedFields.filter(([name]) => !targetNames.includes(name));
+    const command = text.match(/^\\s*(?:alterar|altere|editar|edite|atualizar|atualize|criar|crie|cadastrar|cadastre|preencher|preencha)(?:\\s+campo)?\\s+/i);
+    let explicitCommandValue = "";
+    if (command && targetNames.length === 1) {
+      const remainder = text.slice(command[0].length);
+      const fieldPattern = voiceFieldCommandPatterns[targetNames[0]];
+      if (fieldPattern?.test(remainder)) {
+        explicitCommandValue = remainder.replace(fieldPattern, "").replace(/^(?:para|como|e|é|:|-)\\s*/i, "").trim();
+      }
+    }
+    const proposals = explicitCommandValue
+      ? [{ name: targetNames[0], value: explicitCommandValue }]
+      : parsedFields
+          .filter(([name]) => targetNames.includes(name))
+          .map(([name, value]) => ({ name, value: String(value) }));
+    const otherProposals = explicitCommandValue
+      ? []
+      : parsedFields.filter(([name]) => !targetNames.includes(name));
     const normalizedText = normalizedVoice(text);
     const ignoredInstruction = ["ainda falta", "falta informar", "nao entendi"].some((phrase) => normalizedText.includes(phrase));
     if (!proposals.length && !parsedFields.length && !ignoredInstruction && targetNames.length === 1
@@ -789,6 +820,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               </div>
                   <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Selecione um ou mais campos pendentes; somente eles receberão sugestões. Clique novamente em um campo selecionado para removê-lo. Use “Preencher manualmente” se preferir digitar. O formulário só muda depois que você aceitar cada sugestão.</p>
                   {voiceResult?.heard && <p className="mt-2 rounded-md bg-cyan-100 p-2 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
+                  {voiceResult?.message && <p role="status" className="mt-2 rounded-md border border-cyan-300 bg-white/80 p-2 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
 <p className="mt-3 text-xs text-slate-600 dark:text-slate-300">Exemplo: “Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”</p>
 {voiceResult && (
                     <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm dark:border-amber-600 dark:bg-amber-950/30" aria-live="polite">
@@ -831,7 +863,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       <Button type="button" secondary onClick={startNewVoiceAttempt}>Nova tentativa de fala</Button>
                     </div>
                   </div>
-                  {voiceResult.message && <p className="mt-2">{voiceResult.message}</p>}
                   {voiceResult.proposals.length > 0 && (
                     <div className="mt-3 space-y-2">
                        {voiceResult.proposals.map((proposal) => {
