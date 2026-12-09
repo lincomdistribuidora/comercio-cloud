@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.29.1] - 2026-12-09
+
+### Corrigido
+- Corrige a estrutura JSX do fluxo de ditado e inclusão de itens no rascunho de venda.
+
 ## [0.29.0] - 2026-12-09
 
 ### Adicionado
