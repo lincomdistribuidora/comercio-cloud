@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.34.0] - 2026-12-09
+
+### Corrigido
+- Reiniciar a escuta inicia uma transcrição nova e limpa o texto anterior, mantendo as sugestões ainda pendentes.
+- Distingue a categoria ampla do produto da família/marca; impede que “Bebidas” seja sugerido como família e mostra orientação para cada campo vazio.
+
+### Adicionado
+- Sugere ícone e cor de cartão conforme a categoria reconhecida ou os dados de um produto encontrado.
+- Inclui ícones padrão para bebidas/drinks, balas/doces, cigarros, embalagem, outros e vinho; o proprietário pode criar e remover ícones personalizados.
+- Pesquisa produtos e imagens do Open Food Facts por descrição ou nome completo, com miniatura 64×64 e navegação anterior/próxima. Ao escolher um resultado, o Orbit propõe dados vazios para revisão antes de aceitar.
+- Importa a imagem selecionada para o armazenamento do estabelecimento e mantém a atribuição à fonte no card do produto.
+
+### Observação
+- A pesquisa programática do Google não aceita novos clientes; a alternativa implementada usa o catálogo Open Food Facts, sujeito a limites de consulta e licença CC BY-SA. A geração de imagens por IA continua aguardando a configuração de provedor e chave no servidor.
+
 ## [0.33.0] - 2026-12-09
 
 ### Corrigido
