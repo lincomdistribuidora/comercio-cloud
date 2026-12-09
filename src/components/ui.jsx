@@ -53,6 +53,7 @@ export function Field({ label, children, action, ...props }) {
             id={controlId}
             aria-labelledby={labelId}
             value={displayedColor}
+            defaultValue={undefined}
             className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             style={{ width: "100%", height: "100%", minHeight: "3rem" }}
             onChange={(event) => {
