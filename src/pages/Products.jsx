@@ -361,6 +361,82 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         : "Nenhum campo selecionado. Selecione um ou mais campos pendentes para limitar as sugestões, ou fale livremente para o Orbit identificar os campos.",
     } : result);
   }
+  const voiceFieldPhrases = {
+    name: "nome do produto", sku: "código SKU", category: "categoria",
+    variant: "tamanho ou apresentação", productFamily: "família do produto",
+    productColor: "cor de identificação", productIcon: "ícone do cartão",
+    description: "descrição do produto", invoiceName: "nome do produto na nota",
+    barcode: "código de barras", unit: "unidade-base", packName: "tipo de embalagem",
+    packSize: "unidades por embalagem", price: "preço de venda", cost: "custo de compra",
+    minStock: "estoque mínimo",
+  };
+  const voiceFieldExamples = {
+    name: "Coca-Cola lata 350 ml", sku: "SKU 12345", category: "Bebidas",
+    variant: "lata 350 ml", productFamily: "Coca-Cola", productColor: "azul",
+    productIcon: "bebidas", description: "Refrigerante Coca-Cola Lata 350 ml Original",
+    invoiceName: "Coca-Cola lata 350 ml", barcode: "7891234567890",
+    unit: "unidade", packName: "caixa", packSize: "12 unidades por embalagem",
+    price: "6 reais", cost: "5 reais", minStock: "3 fardos",
+  };
+  function editProductFieldWithVoice(name) {
+    const field = formRef.current?.elements.namedItem(name);
+    const currentValue = String(field?.value ?? "").trim();
+    const phrase = voiceFieldPhrases[name] || voiceFieldLabels[name] || name;
+    const exampleValue = voiceFieldExamples[name] || "o valor desejado";
+    const command = edit
+      ? "Alterar " + phrase + " para " + exampleValue
+      : "Criar campo " + phrase + " " + exampleValue;
+    voiceTargetFieldRef.current = [name];
+    setSelectedPendingField([name]);
+    voiceFocusedFieldRef.current = null;
+    setVoiceListening(false);
+    setVoiceSessionKey((key) => key + 1);
+    setVoiceResult((current) => ({
+      ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
+      transcript: "",
+      heard: "",
+      focusedName: name,
+      missing: missingVoiceFields(),
+      message: (edit ? "Produto existente: fale para alterar este campo. " : "Produto novo: fale para criar/preencher este campo. ")
+        + (currentValue ? "Valor atual: " + currentValue + ". " : "")
+        + "Exemplo: “" + command + "”. A escuta anterior foi encerrada e limpa.",
+    }));
+    setTimeout(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
+  }
+  function voiceFieldAction(name) {
+    const field = formRef.current?.elements.namedItem(name);
+    if (!field || !String(field.value ?? "").trim()) return null;
+    return (
+      <button type="button" className="rounded-lg border border-cyan-700/40 bg-cyan-50 px-2.5 py-1 text-xs font-semibold text-cyan-900 hover:bg-cyan-100 dark:bg-cyan-950/30 dark:text-cyan-100 dark:hover:bg-cyan-900/50" onClick={() => editProductFieldWithVoice(name)}>
+        Editar com Órbita
+      </button>
+    );
+  }
+  function productCardPreview() {
+    const read = (name, fallback = "") => String(formRef.current?.elements.namedItem(name)?.value ?? fallback).trim();
+    const name = read("name", edit?.name || "");
+    const invoiceName = read("invoiceName", edit?.invoiceName || "");
+    const namingMode = read("namingMode", edit?.namingMode || "friendly");
+    const enteredColor = read("productColor", edit?.productColor || "#0f766e");
+    const color = /^#[0-9a-f]{6}$/i.test(enteredColor) ? enteredColor : "#0f766e";
+    const iconId = read("productIcon", edit?.productIcon || "package");
+    const iconDef = productIconOptions.find((item) => item.id === iconId);
+    return {
+      name: namingMode === "invoice" && invoiceName ? invoiceName : name,
+      category: read("category", edit?.category || ""),
+      variant: read("variant", edit?.variant || ""),
+      family: read("productFamily", edit?.productFamily || ""),
+      sku: read("sku", edit?.sku || ""),
+      packName: read("packName", edit?.packName || ""),
+      packSize: read("packSize", edit?.packSize ? String(edit.packSize) : ""),
+      unit: read("unit", edit?.unit || "un"),
+      stock: edit?.stock ?? 0,
+      price: read("price", edit ? String(edit.price / 100) : ""),
+      color,
+      glyph: ICON_GLYPHS[iconDef?.glyph] || ICON_GLYPHS[iconId] || ICON_GLYPHS.package,
+      imageId: stagedImageId || edit?.imageId || "",
+    };
+  }
   function focusVoiceField(name) {
     selectVoiceTarget(name);
     setTimeout(() => {
@@ -694,7 +770,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
              onChange={refreshVoiceMissing}
              className="grid gap-4 sm:grid-cols-3"
           >
-            <div className="sm:col-span-3 rounded-xl border border-cyan-300/50 bg-cyan-50 p-4 dark:border-cyan-800/60 dark:bg-cyan-950/20">
+            <div id="orbit-product-assistant" className="sm:col-span-3 rounded-xl border border-cyan-300/50 bg-cyan-50 p-4 dark:border-cyan-800/60 dark:bg-cyan-950/20">
               <div className="flex items-start gap-3">
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-cyan-700 text-2xl text-white" aria-hidden="true">🤖</div>
                 <div className="min-w-0 flex-1">
@@ -806,7 +882,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             <div hidden={!voiceFieldVisible("name")}>
               <Field
               label={t("name")}
-              name="name"
+              name="name" action={voiceFieldAction("name")}
               defaultValue={edit?.name}
 
               maxLength={120}
@@ -815,7 +891,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             <div hidden={!voiceFieldVisible("sku")}>
               <Field
               label={t("products.sku")}
-              name="sku"
+              name="sku" action={voiceFieldAction("sku")}
               defaultValue={edit?.sku}
               maxLength={50}
             />
@@ -823,7 +899,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             <div hidden={!voiceFieldVisible("category")}>
               <Field
               label="Categoria / grupo"
-              name="category"
+              name="category" action={voiceFieldAction("category")}
               list="product-categories"
               defaultValue={edit?.category || ""}
               placeholder="Ex.: Bebidas, Balas, Cigarros ou Comidas"
@@ -836,13 +912,13 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               ))}
             </datalist>
             <div hidden={!voiceFieldVisible("variant")}>
-              <Field label={u("productSize")} name="variant" defaultValue={edit?.variant || ""} placeholder="Ex.: 330 ml, 600 ml, 1 L" maxLength={60} />
+              <Field label={u("productSize")} name="variant" action={voiceFieldAction("variant")} defaultValue={edit?.variant || ""} placeholder="Ex.: 330 ml, 600 ml, 1 L" maxLength={60} />
             </div>
             <div hidden={!voiceFieldVisible("productFamily")}>
-              <Field label="Família / marca do produto" name="productFamily" defaultValue={edit?.productFamily || ""} placeholder="Ex.: Coca-Cola ou linha Original" maxLength={80} />
+              <Field label="Família / marca do produto" name="productFamily" action={voiceFieldAction("productFamily")} defaultValue={edit?.productFamily || ""} placeholder="Ex.: Coca-Cola ou linha Original" maxLength={80} />
             </div>
             <div hidden={!voiceFieldVisible("productIcon")}>
-              <Field label={u("productIcon")}>
+              <Field label={u("productIcon")} action={voiceFieldAction("productIcon")}>
               <select name="productIcon" defaultValue={productIconOptions.some((item) => item.id === edit?.productIcon) ? edit.productIcon : "package"}>
                 {productIconOptions.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.glyph] || ICON_GLYPHS.package} {item.label}</option>)}
               </select>
@@ -879,12 +955,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               </div>
             )}
             <div hidden={!voiceFieldVisible("productColor")}>
-              <Field label={u("productColor")} name="productColor" type="color" defaultValue={edit?.productColor || "#0f766e"} />
+              <Field label={u("productColor")} name="productColor" action={voiceFieldAction("productColor")} type="color" defaultValue={edit?.productColor || "#0f766e"} />
             </div>
             <div hidden={!voiceFieldVisible("description")}>
               <Field
               label={u("description")}
-              name="description"
+              name="description" action={voiceFieldAction("description")}
               defaultValue={edit?.description || ""}
               maxLength={1000}
             />
@@ -945,10 +1021,47 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               </div>
               {imageError && <p role="alert" className="mt-2 text-sm text-red-600">{imageError}</p>}
             </div>
+            {(() => {
+              const preview = productCardPreview();
+              const previewName = preview.name || "Nome do produto";
+              const previewVariant = preview.variant || (preview.packName && preview.packSize ? preview.packName + " × " + preview.packSize : "Tamanho / apresentação");
+              const previewGroup = [preview.family, preview.category || "Categoria", preview.sku].filter(Boolean).join(" • ");
+              const previewPrice = preview.price ? money(cents(preview.price), d.settings.currency) : "Preço de venda";
+              return (
+                <div className="sm:col-span-3 rounded-xl border border-slate-300 p-4 dark:border-slate-600">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-semibold">Prévia do cartão nas listas</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">Esta prévia usa o nome, apresentação, categoria, ícone e cor preenchidos no produto.</p>
+                    </div>
+                    <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold" style={{ borderColor: preview.color }}>
+                      <span className="h-4 w-4 rounded-full border border-black/10" style={{ backgroundColor: preview.color }} aria-hidden="true" />
+                      {preview.color.toUpperCase()}
+                    </span>
+                  </div>
+                  <article className="mt-3 max-w-xl rounded-xl border bg-surface p-4 shadow-sm" style={{ borderLeft: "6px solid " + preview.color }}>
+                    <div className="flex items-start gap-3">
+                      {preview.imageId
+                        ? <ProductImage tenantId={tenantId} product={{ id: edit?.id || "", imageId: preview.imageId }} />
+                        : <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-2xl" style={{ color: preview.color, backgroundColor: preview.color + "20" }} aria-hidden="true">{preview.glyph}</div>}
+                      <div className="min-w-0 flex-1">
+                        <b className="block">{previewName}</b>
+                        <p className="text-sm font-semibold" style={{ color: preview.color }}>{previewVariant}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-300">{previewGroup}</p>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
+                      <span>{preview.stock} {preview.unit}</span>
+                      <span className="font-semibold">{previewPrice}</span>
+                    </div>
+                  </article>
+                </div>
+              );
+            })()}
             <div hidden={!voiceFieldVisible("invoiceName")}>
               <Field
               label={u("invoiceName")}
-              name="invoiceName"
+              name="invoiceName" action={voiceFieldAction("invoiceName")}
               defaultValue={edit?.invoiceName || ""}
               maxLength={200}
             />
@@ -965,7 +1078,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             <div hidden={!voiceFieldVisible("barcode")}>
               <Field
               label={u("barcode")}
-              name="barcode"
+              name="barcode" action={voiceFieldAction("barcode")}
               value={barcode}
               onChange={(e) => setBarcode(e.target.value)}
               maxLength={60}
@@ -975,7 +1088,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             <div hidden={!voiceFieldVisible("unit")}>
               <Field
               label={t("products.unit")}
-              name="unit"
+              name="unit" action={voiceFieldAction("unit")}
               defaultValue={edit?.unit || "un"}
 
             />
@@ -983,7 +1096,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             <div hidden={!voiceFieldVisible("packName")}>
               <Field
               label={t("products.pack")}
-              name="packName"
+              name="packName" action={voiceFieldAction("packName")}
               defaultValue={edit?.packName || ""}
 
             />
@@ -991,7 +1104,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             <div hidden={!voiceFieldVisible("packSize")}>
               <Field
               label={t("products.factor")}
-              name="packSize"
+              name="packSize" action={voiceFieldAction("packSize")}
               type="number"
               min="1"
               max="100000"
@@ -1003,7 +1116,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             <div hidden={!voiceFieldVisible("price")}>
               <Field
               label={t("products.price")}
-              name="price"
+              name="price" action={voiceFieldAction("price")}
               type="number"
               min="0"
               step="0.01"
@@ -1014,7 +1127,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             <div hidden={!voiceFieldVisible("cost")}>
               <Field
               label={t("products.cost")}
-              name="cost"
+              name="cost" action={voiceFieldAction("cost")}
               type="number"
               min="0"
               step="0.01"
@@ -1024,7 +1137,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             </div>
             <div hidden={!voiceFieldVisible("minStock")}>
               <Field
-              name="minStock"
+              name="minStock" action={voiceFieldAction("minStock")}
               label={t("reports.minStock")}
               type="number"
               min="0"
