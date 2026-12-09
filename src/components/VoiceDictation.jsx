@@ -1,46 +1,120 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff } from "lucide-react";
 import { Button } from "./ui";
 
-/** Ditado pelo serviço de reconhecimento do navegador; nenhum áudio é enviado pelo app. */
-export function VoiceDictation({ onTranscript, label = "Preencher por voz" }) {
+/** Escuta contínua usando a API de voz do navegador, sem gravar amostras no sistema. */
+export function VoiceDictation({
+  onTranscript,
+  label = "Ativar Orbit",
+  activeLabel = "Parar Orbit",
+}) {
   const [listening, setListening] = useState(false);
   const [message, setMessage] = useState("");
+  const recognitionRef = useRef(null);
+  const activeRef = useRef(false);
+  const transcriptRef = useRef("");
   const SpeechRecognition =
     globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+
+  useEffect(
+    () => () => {
+      activeRef.current = false;
+      recognitionRef.current?.abort();
+      recognitionRef.current = null;
+    },
+    [],
+  );
+
+  function stop() {
+    activeRef.current = false;
+    setListening(false);
+    setMessage("Orbit parou de escutar.");
+    recognitionRef.current?.stop();
+  }
+
   function start() {
+    if (activeRef.current) return;
     if (!SpeechRecognition) {
-      setMessage("Reconhecimento de voz indisponível neste navegador. Use Chrome ou Edge atualizado.");
+      setMessage("Reconhecimento contínuo indisponível neste navegador. Use Chrome ou Edge atualizado.");
       return;
     }
-    const recognition = new SpeechRecognition();
-    recognition.lang = "pt-BR";
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    recognition.onstart = () => {
-      setListening(true);
-      setMessage("Pode falar. Revise os campos antes de salvar.");
-    };
-    recognition.onresult = (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript?.trim() || "";
-      if (transcript) onTranscript?.(transcript);
-      setMessage(transcript ? `Reconhecido: “${transcript}”` : "Não foi possível reconhecer a fala. Tente novamente.");
-    };
-    recognition.onerror = () => setMessage("O navegador não conseguiu reconhecer a fala. Confira a permissão do microfone.");
-    recognition.onend = () => setListening(false);
-    try {
-      recognition.start();
-    } catch {
-      setListening(false);
-      setMessage("Não foi possível iniciar o microfone.");
+    transcriptRef.current = "";
+    onTranscript?.("");
+    activeRef.current = true;
+    setListening(true);
+    setMessage("Orbit está escutando. Fale os dados do produto; você pode parar a qualquer momento.");
+
+    function startRecognition() {
+      if (!activeRef.current) return;
+      const recognition = new SpeechRecognition();
+      let sessionFinal = "";
+      recognitionRef.current = recognition;
+      recognition.lang = "pt-BR";
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+      recognition.onresult = (event) => {
+        const finalParts = [];
+        const interimParts = [];
+        for (const result of Array.from(event.results || [])) {
+          const part = result[0]?.transcript?.trim();
+          if (!part) continue;
+          if (result.isFinal) finalParts.push(part);
+          else interimParts.push(part);
+        }
+        sessionFinal = finalParts.join(" ");
+        const heard = [transcriptRef.current, sessionFinal, interimParts.join(" ")]
+          .filter(Boolean)
+          .join(" ")
+          .trim();
+        if (heard) {
+          onTranscript?.(heard);
+          setMessage(`Orbit está ouvindo e preenchendo os campos: “${heard}”`);
+        }
+      };
+      recognition.onerror = (event) => {
+        if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
+          activeRef.current = false;
+          setListening(false);
+          setMessage("Não consegui acessar o microfone. Confira a permissão do navegador.");
+        } else if (event.error !== "no-speech" && event.error !== "aborted") {
+          setMessage("A escuta foi interrompida. Toque em Ativar Orbit para continuar.");
+        }
+      };
+      recognition.onend = () => {
+        if (sessionFinal) {
+          transcriptRef.current = [transcriptRef.current, sessionFinal]
+            .filter(Boolean)
+            .join(" ")
+            .trim();
+        }
+        if (activeRef.current) {
+          globalThis.setTimeout(startRecognition, 250);
+        } else {
+          setListening(false);
+        }
+      };
+      try {
+        recognition.start();
+      } catch {
+        activeRef.current = false;
+        setListening(false);
+        setMessage("Não foi possível iniciar o microfone. Confira se outra aba já está usando-o.");
+      }
     }
+
+    startRecognition();
   }
+
   return (
-    <div>
-      <Button type="button" secondary onClick={start} disabled={listening}>
-        {listening ? <MicOff size={16} /> : <Mic size={16} />} {listening ? "Ouvindo…" : label}
+    <div className="flex flex-wrap items-center gap-3">
+      <Button type="button" secondary={!listening} onClick={listening ? stop : start} aria-pressed={listening}>
+        {listening ? <MicOff size={17} /> : <Mic size={17} />}
+        {listening ? activeLabel : label}
       </Button>
-      {message && <p className="mt-2 text-xs text-slate-500" aria-live="polite">{message}</p>}
+      <p className={`text-sm ${listening ? "font-semibold text-emerald-700 dark:text-emerald-300" : "text-slate-500"}`} role="status" aria-live="polite">
+        {message}
+      </p>
     </div>
   );
 }

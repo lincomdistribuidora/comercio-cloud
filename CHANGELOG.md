@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.30.0] - 2026-12-09
+
+### Adicionado
+- Mantém a escuta do Orbit ativa até o usuário parar, transcreve a fala continuamente e preenche os campos identificados no cadastro de produtos.
+- Interpreta nome, categoria, apresentação, unidade-base, preço, custo, quantidade por embalagem e estoque mínimo; converte estoque de pacotes para unidades-base e mostra campos ausentes e interpretações para revisão.
+
+### Segurança e limites
+- O ditado usa a API de reconhecimento do navegador; não autentica o vendedor, não grava perfil de voz e não salva o produto sem confirmação.
+- O reconhecimento contínuo e o preenchimento são uma prévia por regras. A conversa com IA e a validação segura de identidade permanecem sinalizadas como em implementação.
+
 ## [0.29.1] - 2026-12-09
 
 ### Corrigido

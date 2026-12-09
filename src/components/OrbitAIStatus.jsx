@@ -14,7 +14,7 @@ export function OrbitAIStatus() {
         <li className="flex items-start gap-2"><Mic size={16} className="mt-0.5 shrink-0" aria-hidden="true" />Reconhecimento seguro do vendedor e proteção contra reprodução de voz.</li>
       </ul>
       <p className="mt-3 text-xs">
-        O ditado por voz desta prévia apenas transcreve e prepara rascunhos revisáveis. Não autentica a pessoa, não grava nem conclui vendas automaticamente. A configuração do provedor de IA será feita em etapa posterior.
+        Nesta prévia, o ditado do navegador e as regras do Orbit preenchem rascunhos revisáveis. Isso não autentica a pessoa, não grava perfil de voz nem salva operações. O provedor de IA será configurado em etapa posterior.
       </p>
     </aside>
   );

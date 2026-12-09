@@ -320,7 +320,7 @@ export function NewSale({
             {(availableProducts.length > 0 || pricedServices.length > 0) && (
               <>
               <div className="my-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-                <VoiceDictation label="Ditado de venda" onTranscript={setVoiceText} />
+                <VoiceDictation label="Ativar Orbit" activeLabel="Parar Orbit" onTranscript={setVoiceText} />
                 <p className="mt-2 text-xs text-slate-500">Fale o produto, a quantidade, o cliente e/ou o pagamento. O Orbit só preenche este rascunho; confira e confirme a venda manualmente.</p>
                 {voiceText && <div className="mt-3 flex flex-wrap items-end gap-3"><Field label="Comando reconhecido" value={voiceText} onChange={(e) => setVoiceText(e.target.value)} /><Button type="button" secondary onClick={applyVoiceCommand}>Aplicar ao rascunho</Button></div>}
               </div>

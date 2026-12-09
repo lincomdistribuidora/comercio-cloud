@@ -35,7 +35,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [page, setPage] = useState(1),
     [barcode, setBarcode] = useState(""),
     [imageError, setImageError] = useState(""),
-    [uploading, setUploading] = useState(false);
+    [uploading, setUploading] = useState(false),
+    [voiceResult, setVoiceResult] = useState(null);
   const u = (key) => t("upgrade." + key);
   const categories = [
     ...new Set([
@@ -77,11 +78,25 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   const allowed = can(member, "products.write");
   function applyVoiceProduct(transcript) {
-    const fields = parseProductVoice(transcript);
-    for (const [name, value] of Object.entries(fields)) {
-      const input = formRef.current?.elements.namedItem(name);
-      if (input && value !== undefined) input.value = value;
+    if (!transcript.trim()) {
+      setVoiceResult(null);
+      return;
     }
+    const result = parseProductVoice(transcript);
+    for (const [name, value] of Object.entries(result.fields)) {
+      const input = formRef.current?.elements.namedItem(name);
+      if (input && value !== undefined) input.value = String(value);
+    }
+    const summary = [
+      result.fields.name,
+      result.fields.variant,
+      result.fields.category,
+      result.fields.packSize && `${result.fields.packName || "Embalagem"} com ${result.fields.packSize} unidades`,
+      result.fields.price !== undefined && `venda ${money(cents(result.fields.price), d.settings.currency)}`,
+      result.fields.cost !== undefined && `custo ${money(cents(result.fields.cost), d.settings.currency)}`,
+      result.fields.minStock !== undefined && `mínimo ${result.fields.minStock} unidades-base`,
+    ].filter(Boolean).join(" • ");
+    setVoiceResult({ ...result, summary });
   }
   async function submit(e) {
     e.preventDefault();
@@ -166,9 +181,29 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               </select>
             </Field>
             <Field label={u("productColor")} name="productColor" type="color" defaultValue={edit?.productColor || "#0f766e"} />
-            <div className="sm:col-span-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-              <VoiceDictation onTranscript={applyVoiceProduct} label={u("voiceProduct")} />
-              <p className="mt-2 text-xs text-slate-500">{u("voiceProductHint")}</p>
+            <div className="sm:col-span-3 rounded-xl border border-cyan-300/50 bg-cyan-50 p-4 dark:border-cyan-800/60 dark:bg-cyan-950/20">
+              <div className="flex items-start gap-3">
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-cyan-700 text-2xl text-white" aria-hidden="true">🤖</div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold">Converse com o Orbit para cadastrar</h3>
+                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Ative a escuta e fale naturalmente. O Orbit vai preenchendo os campos que reconhecer enquanto você fala.</p>
+                  <div className="mt-3">
+                    <VoiceDictation onTranscript={applyVoiceProduct} label="Ativar Orbit" activeLabel="Parar Orbit" />
+                  </div>
+                </div>
+              </div>
+              <p className="mt-3 text-xs text-slate-600 dark:text-slate-300">Exemplo: “Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”</p>
+              {voiceResult && (
+                <div className="mt-3 rounded-lg border border-cyan-200 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/70" aria-live="polite">
+                  <p className="font-semibold">O Orbit entendeu:</p>
+                  <p className="mt-1">{voiceResult.summary || "Ainda não reconheci campos. Continue falando ou confira os campos manualmente."}</p>
+                  {voiceResult.missing.length > 0
+                    ? <p className="mt-2 text-amber-700 dark:text-amber-300">Ainda falta informar: {voiceResult.missing.join(", ")}.</p>
+                    : <p className="mt-2 text-emerald-700 dark:text-emerald-300">Os campos essenciais foram identificados. Confira os valores antes de confirmar o cadastro.</p>}
+                  {voiceResult.notes.map((note) => <p key={note} className="mt-2 text-cyan-800 dark:text-cyan-200">{note}</p>)}
+                </div>
+              )}
+              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{u("voiceProductHint")}</p>
             </div>
             <Field
               label={u("description")}
@@ -207,7 +242,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             <Field
               label={t("products.pack")}
               name="packName"
-              defaultValue={edit?.packName || "Fardo"}
+              defaultValue={edit?.packName || ""}
               required
             />
             <Field
@@ -217,7 +252,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               min="1"
               max="100000"
               step="1"
-              defaultValue={edit?.packSize || 12}
+              defaultValue={edit?.packSize || ""}
               required
             />
             <Field
@@ -244,7 +279,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               type="number"
               min="0"
               step="1"
-              defaultValue={edit?.minStock || 0}
+              defaultValue={edit?.minStock ?? ""}
               required
             />
             <div className="flex items-end gap-3">
