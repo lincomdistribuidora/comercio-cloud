@@ -7,6 +7,7 @@ export { developerContributions } from "./developerContributions.js";
 export { githubDeveloperOAuthStart, githubDeveloperOAuthCallback } from "./developerGithubOAuth.js";
 export { transportEnrollment, transportManagement } from "./transportCollective.js";
 export { transportCommunications } from "./transportCommunications.js";
+export { partnerMarketplace } from "./partnerMarketplace.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { findActiveSponsorPromotion } from "./domain/sponsorPromotion.js";
 import { subscriptionBillingStatus } from "./domain/subscriptionBillingStatus.js";

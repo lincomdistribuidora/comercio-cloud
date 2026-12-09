@@ -1,6 +1,17 @@
 # Changelog
 
-## [Unreleased] - 2026-12-08
+## [0.27.0] - 2026-12-09
+
+### Adicionado
+- Permite que sócios publiquem perfil de vendedor, escolham atendimento por WhatsApp, mensagens no Órbita e notificações push, e acompanhem consultas comerciais numa caixa de entrada.
+- Acrescenta a consulta de valor na página de planos e mantém a simulação atual como estimativa; o representante pode registrar uma proposta mensal personalizada e conversar com o cliente no sistema.
+- Registra a divisão comercial padrão de 50% para parceiros, 20% de reserva para bonificação e 30% de operação, com partilha configurável da parcela do parceiro; oferece também o modelo direto para desenvolvedor, sujeito a perfil ativo e custos de uso pagos pelo cliente.
+
+### Observações
+- O painel registra propostas e percentuais, mas não calcula comissão de forma financeira nem efetua pagamentos.
+- A consulta interna exige uma conta Órbita autenticada. O WhatsApp pode ser usado sem entrar na conta.
+
+## [Unreleased] - 2026-12-09
 
 ### Qualidade
 - Corrige avisos no-unused-vars e diagnósticos React Hooks no código do frontend.

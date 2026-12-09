@@ -5,9 +5,9 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { classifyAccountRoles } from "./domain/accountRoles.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 
-const categories = ["platform", "products", "support", "billing"];
+const categories = ["platform", "products", "support", "billing", "sales"];
 const audiences = ["all", "cliente", "socio"];
-const defaults = Object.freeze({ platform: true, products: true, support: true, billing: true });
+const defaults = Object.freeze({ platform: true, products: true, support: true, billing: true, sales: true });
 
 function fail(message, code = "invalid-argument") {
   throw new HttpsError(code, message);
