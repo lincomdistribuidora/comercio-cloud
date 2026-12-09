@@ -5,6 +5,7 @@ import { Button } from "./ui";
 /** Escuta contínua usando a API de voz do navegador, sem gravar amostras no sistema. */
 export function VoiceDictation({
   onTranscript,
+  onUtterance,
   label = "Ativar Orbit",
   activeLabel = "Parar Orbit",
   onListeningChange,
@@ -55,6 +56,7 @@ export function VoiceDictation({
       if (!activeRef.current) return;
       const recognition = new SpeechRecognition();
       let sessionFinal = "";
+      const reportedFinalIndexes = new Set();
       recognitionRef.current = recognition;
       recognition.lang = "pt-BR";
       recognition.continuous = true;
@@ -63,11 +65,20 @@ export function VoiceDictation({
       recognition.onresult = (event) => {
         const finalParts = [];
         const interimParts = [];
-        for (const result of Array.from(event.results || [])) {
+        const results = Array.from(event.results || []);
+        for (let index = 0; index < results.length; index += 1) {
+          const result = results[index];
           const part = result[0]?.transcript?.trim();
           if (!part) continue;
-          if (result.isFinal) finalParts.push(part);
-          else interimParts.push(part);
+          if (result.isFinal) {
+            finalParts.push(part);
+            if (!reportedFinalIndexes.has(index)) {
+              reportedFinalIndexes.add(index);
+              onUtterance?.(part);
+            }
+          } else {
+            interimParts.push(part);
+          }
         }
         sessionFinal = finalParts.join(" ");
         const heard = [transcriptRef.current, sessionFinal, interimParts.join(" ")]

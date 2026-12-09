@@ -797,7 +797,7 @@
     "viewCards": "Cartões",
     "viewTable": "Tabela",
     "voiceProduct": "Ativar Orbit para preencher o produto",
-    "voiceProductHint": "O Orbit ouve continuamente até você tocar em Parar. A transcrição do navegador preenche campos revisáveis; não autentica o vendedor.",
+    "voiceProductHint": "Com o Orbit ativo, clique em qualquer campo de texto para ditar nele; fora de um campo, fale os dados completos do produto. O Orbit insere sua fala e pode sugerir formatação, que você escolhe se quer aplicar. A transcrição usa o navegador e não autentica o vendedor.",
     "iconPackage": "Embalagem",
     "iconWine": "Bebida",
     "iconCoffee": "Café",

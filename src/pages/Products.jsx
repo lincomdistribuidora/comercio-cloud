@@ -37,7 +37,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [imageError, setImageError] = useState(""),
     [uploading, setUploading] = useState(false),
     [voiceResult, setVoiceResult] = useState(null),
-    [voiceListening, setVoiceListening] = useState(false);
+    [voiceListening, setVoiceListening] = useState(false),
+    [voiceSuggestion, setVoiceSuggestion] = useState(null);
   const u = (key) => t("upgrade." + key);
   const categories = [
     ...new Set([
@@ -78,9 +79,115 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }
   }
   const allowed = can(member, "products.write");
+  const voiceFieldLabels = {
+    name: "Nome do produto",
+    sku: "Código / SKU",
+    category: "Categoria",
+    variant: "Tamanho / apresentação",
+    productFamily: "Família do produto",
+    productColor: "Cor de identificação",
+    description: "Descrição do produto",
+    invoiceName: "Nome do produto na nota",
+    barcode: "Código de barras",
+    unit: "Unidade-base",
+    packName: "Embalagem",
+    packSize: "Unidades por embalagem",
+    price: "Preço de venda",
+    cost: "Custo de compra",
+    minStock: "Estoque mínimo",
+  };
+  function focusedVoiceField() {
+    const field = document.activeElement;
+    if (!formRef.current?.contains(field) || !field?.name) return null;
+    if (field.tagName === "TEXTAREA") return field;
+    if (field.tagName !== "INPUT") return null;
+    return ["text", "search", "number", "tel", "url", "email"].includes(field.type)
+      ? field
+      : null;
+  }
+  function suggestedFieldText(name, value) {
+    const clean = value.trim().replace(/\s+/g, " ");
+    const sentence = clean.charAt(0).toLocaleUpperCase("pt-BR") + clean.slice(1);
+    if (name === "description") return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
+    if (["name", "invoiceName", "category", "variant", "productFamily"].includes(name)) return sentence;
+    return clean;
+  }
+  function setVoiceFieldValue(field, value) {
+    if (field.name === "barcode") setBarcode(value);
+    else field.value = value;
+  }
+  function applySpokenTextToFocusedField(utterance) {
+    const field = focusedVoiceField();
+    if (!field) return;
+    let insertion = utterance.trim();
+    if (field.type === "number") {
+      const number = insertion.match(/-?\d+(?:[.,]\d+)?/);
+      if (!number) {
+        setVoiceSuggestion({ fieldLabel: voiceFieldLabels[field.name] || "Campo", error: "Não reconheci um número para este campo. Diga, por exemplo, “6” ou “6 reais”." });
+        return;
+      }
+      insertion = number[0].replace(",", ".");
+    }
+    const original = String(field.value || "");
+    const replaceWholeValue = field.type === "number" || field.name === "barcode";
+    const start = replaceWholeValue
+      ? 0
+      : Number.isInteger(field.selectionStart) ? field.selectionStart : original.length;
+    const end = replaceWholeValue
+      ? original.length
+      : Number.isInteger(field.selectionEnd) ? field.selectionEnd : start;
+    const prefix = original.slice(0, start);
+    const suffix = original.slice(end);
+    const beforeSpace = prefix && !/\s$/.test(prefix) ? " " : "";
+    const afterSpace = suffix && !/^\s/.test(suffix) ? " " : "";
+    const inserted = `${beforeSpace}${insertion}${afterSpace}`;
+    if (field.maxLength > 0 && original.length - (end - start) + inserted.length > field.maxLength) {
+      setVoiceSuggestion({ fieldLabel: voiceFieldLabels[field.name] || "Campo", error: `O texto excede o limite de ${field.maxLength} caracteres deste campo.` });
+      return;
+    }
+    const nextValue = `${prefix}${inserted}${suffix}`;
+    const insertStart = prefix.length;
+    const insertEnd = insertStart + inserted.length;
+    setVoiceFieldValue(field, nextValue);
+    if (field.type !== "number" && field.name !== "barcode") {
+      field.focus();
+      field.setSelectionRange?.(insertEnd, insertEnd);
+    }
+    const suggestionText = field.type === "number"
+      ? insertion
+      : suggestedFieldText(field.name, insertion);
+    const hasSuggestion = suggestionText !== insertion;
+    setVoiceResult(null);
+    setVoiceSuggestion({
+      fieldName: field.name,
+      fieldLabel: voiceFieldLabels[field.name] || "Campo selecionado",
+      heard: utterance.trim(),
+      inserted,
+      converted: insertion !== utterance.trim(),
+      suggestion: hasSuggestion ? suggestionText : "",
+      suggestedInserted: hasSuggestion ? `${beforeSpace}${suggestionText}${afterSpace}` : "",
+      value: nextValue,
+      insertStart,
+      insertEnd,
+      applied: false,
+    });
+  }
+  function applyVoiceSuggestion() {
+    if (!voiceSuggestion?.fieldName || !voiceSuggestion.suggestion) return;
+    const field = formRef.current?.elements.namedItem(voiceSuggestion.fieldName);
+    if (!field || String(field.value || "") !== voiceSuggestion.value) {
+      setVoiceSuggestion({ ...voiceSuggestion, error: "O campo foi alterado desde a sugestão. Fale novamente para atualizar." });
+      return;
+    }
+    const nextValue = `${voiceSuggestion.value.slice(0, voiceSuggestion.insertStart)}${voiceSuggestion.suggestedInserted}${voiceSuggestion.value.slice(voiceSuggestion.insertEnd)}`;
+    setVoiceFieldValue(field, nextValue);
+    setVoiceSuggestion({ ...voiceSuggestion, value: nextValue, applied: true });
+  }
   function applyVoiceProduct(transcript) {
+    if (focusedVoiceField()) return;
     if (!transcript.trim()) {
       setVoiceResult(null);
+      setVoiceSuggestion(null);
       return;
     }
     const result = parseProductVoice(transcript);
@@ -97,6 +204,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       result.fields.cost !== undefined && `custo ${money(cents(result.fields.cost), d.settings.currency)}`,
       result.fields.minStock !== undefined && `mínimo ${result.fields.minStock} unidades-base`,
     ].filter(Boolean).join(" • ");
+    setVoiceSuggestion(null);
     setVoiceResult({ ...result, summary });
   }
   async function submit(e) {
@@ -118,6 +226,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       setCreating(false);
       setVoiceResult(null);
       setVoiceListening(false);
+      setVoiceSuggestion(null);
+      setVoiceSuggestion(null);
     }
   }
   usePanelBack(
@@ -126,6 +236,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       setCreating(false);
       setVoiceResult(null);
       setVoiceListening(false);
+      setVoiceSuggestion(null);
     },
     !!edit || creating,
     10,
@@ -139,6 +250,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             setCreating(true);
             setVoiceResult(null);
             setVoiceListening(false);
+      setVoiceSuggestion(null);
             setBarcode("");
           }}
         >
@@ -193,13 +305,33 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-cyan-700 text-2xl text-white" aria-hidden="true">🤖</div>
                 <div className="min-w-0 flex-1">
                   <h3 className="font-semibold">Converse com o Orbit para cadastrar</h3>
-                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Ative a escuta e fale naturalmente. O Orbit vai preenchendo os campos que reconhecer enquanto você fala.</p>
+                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Com o foco no botão do Orbit, dite o cadastro completo. Para escrever um texto específico, mantenha a escuta ativa, clique no campo desejado e fale; o Orbit insere a fala nele.</p>
                   <div className="mt-3">
-                    <VoiceDictation onTranscript={applyVoiceProduct} onListeningChange={setVoiceListening} label="Ativar Orbit" activeLabel="Parar Orbit" />
+                    <VoiceDictation onTranscript={applyVoiceProduct} onUtterance={applySpokenTextToFocusedField} onListeningChange={setVoiceListening} label="Ativar Orbit" activeLabel="Parar Orbit" />
                   </div>
                 </div>
               </div>
               <p className="mt-3 text-xs text-slate-600 dark:text-slate-300">Exemplo: “Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”</p>
+              {voiceSuggestion && (
+                <div className="mt-3 rounded-lg border border-violet-200 bg-white/80 p-3 text-sm dark:border-violet-800 dark:bg-slate-900/70" aria-live="polite">
+                  {voiceSuggestion.error ? (
+                    <p className="text-amber-700 dark:text-amber-300">{voiceSuggestion.error}</p>
+                  ) : (
+                    <>
+                      <p><b>Campo atualizado: {voiceSuggestion.fieldLabel}.</b> {voiceSuggestion.converted ? "O Orbit converteu a fala para o formato deste campo:" : "O Orbit inseriu exatamente o texto reconhecido:"}</p>
+                      <p className="mt-1 break-words">“{voiceSuggestion.converted ? voiceSuggestion.inserted.trim() : voiceSuggestion.heard}”</p>
+                      {voiceSuggestion.suggestion && !voiceSuggestion.applied && (
+                        <div className="mt-3">
+                          <p className="text-xs text-slate-500">Sugestão de formatação do Orbit:</p>
+                          <p className="mt-1 break-words">{voiceSuggestion.suggestion}</p>
+                          <Button type="button" secondary className="mt-2" onClick={applyVoiceSuggestion}>Aplicar sugestão</Button>
+                        </div>
+                      )}
+                      {voiceSuggestion.applied && <p className="mt-2 text-emerald-700 dark:text-emerald-300">Sugestão aplicada. Confira o campo antes de salvar.</p>}
+                    </>
+                  )}
+                </div>
+              )}
               {voiceResult && (
                 <div className="mt-3 rounded-lg border border-cyan-200 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/70" aria-live="polite">
                   <p className="font-semibold">O Orbit entendeu:</p>
@@ -243,6 +375,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             </Field>
             <Field
               label={u("barcode")}
+              name="barcode"
               value={barcode}
               onChange={(e) => setBarcode(e.target.value)}
               maxLength={60}
@@ -308,6 +441,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     setCreating(false);
                     setVoiceResult(null);
                     setVoiceListening(false);
+      setVoiceSuggestion(null);
                   }}
                 >
                   {t("cancel")}
@@ -442,7 +576,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 </div>
                 <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
                   <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
-                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); setVoiceResult(null); setVoiceListening(false); setCreating(false); setBarcode(p.barcode || ""); setImageError(""); window.scrollTo({ top: 0 }); }}>{t("edit")}</Button>}
+                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); setVoiceResult(null); setVoiceListening(false);
+      setVoiceSuggestion(null); setCreating(false); setBarcode(p.barcode || ""); setImageError(""); window.scrollTo({ top: 0 }); }}>{t("edit")}</Button>}
                 </div>
               </article>;
             })}
@@ -515,6 +650,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                         setEdit(p);
                         setVoiceResult(null);
                         setVoiceListening(false);
+      setVoiceSuggestion(null);
                         setCreating(false);
                         setBarcode(p.barcode || "");
                         setImageError("");

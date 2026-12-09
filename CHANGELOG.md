@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.31.0] - 2026-12-09
+
+### Adicionado
+- Direciona fala para o campo de texto selecionado enquanto o Orbit escuta, preserva a transcrição reconhecida e oferece uma sugestão opcional de formatação.
+- Insere texto no ponto do cursor, converte fala em valores numéricos quando o campo exige e respeita os limites de caracteres.
+
+# Changelog
+
 ## [0.30.1] - 2026-12-09
 
 ### Ajustado
