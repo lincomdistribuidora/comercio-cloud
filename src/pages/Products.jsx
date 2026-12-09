@@ -36,7 +36,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [barcode, setBarcode] = useState(""),
     [imageError, setImageError] = useState(""),
     [uploading, setUploading] = useState(false),
-    [voiceResult, setVoiceResult] = useState(null);
+    [voiceResult, setVoiceResult] = useState(null),
+    [voiceListening, setVoiceListening] = useState(false);
   const u = (key) => t("upgrade." + key);
   const categories = [
     ...new Set([
@@ -115,12 +116,16 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       el.reset();
       setEdit(null);
       setCreating(false);
+      setVoiceResult(null);
+      setVoiceListening(false);
     }
   }
   usePanelBack(
     () => {
       setEdit(null);
       setCreating(false);
+      setVoiceResult(null);
+      setVoiceListening(false);
     },
     !!edit || creating,
     10,
@@ -132,6 +137,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         <Button
           onClick={() => {
             setCreating(true);
+            setVoiceResult(null);
+            setVoiceListening(false);
             setBarcode("");
           }}
         >
@@ -188,7 +195,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <h3 className="font-semibold">Converse com o Orbit para cadastrar</h3>
                   <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Ative a escuta e fale naturalmente. O Orbit vai preenchendo os campos que reconhecer enquanto você fala.</p>
                   <div className="mt-3">
-                    <VoiceDictation onTranscript={applyVoiceProduct} label="Ativar Orbit" activeLabel="Parar Orbit" />
+                    <VoiceDictation onTranscript={applyVoiceProduct} onListeningChange={setVoiceListening} label="Ativar Orbit" activeLabel="Parar Orbit" />
                   </div>
                 </div>
               </div>
@@ -201,6 +208,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     ? <p className="mt-2 text-amber-700 dark:text-amber-300">Ainda falta informar: {voiceResult.missing.join(", ")}.</p>
                     : <p className="mt-2 text-emerald-700 dark:text-emerald-300">Os campos essenciais foram identificados. Confira os valores antes de confirmar o cadastro.</p>}
                   {voiceResult.notes.map((note) => <p key={note} className="mt-2 text-cyan-800 dark:text-cyan-200">{note}</p>)}
+                  {voiceResult.missing.length === 0 && (
+                    <div className="mt-3">
+                      <Button type="button" disabled={busy || voiceListening} onClick={() => formRef.current?.requestSubmit()}>
+                        Confirmar cadastro entendido
+                      </Button>
+                      {voiceListening && <p className="mt-2 text-xs">Pare a escuta do Orbit para habilitar a confirmação.</p>}
+                    </div>
+                  )}
                 </div>
               )}
               <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{u("voiceProductHint")}</p>
@@ -291,6 +306,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   onClick={() => {
                     setEdit(null);
                     setCreating(false);
+                    setVoiceResult(null);
+                    setVoiceListening(false);
                   }}
                 >
                   {t("cancel")}
@@ -425,7 +442,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 </div>
                 <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
                   <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
-                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); setCreating(false); setBarcode(p.barcode || ""); setImageError(""); window.scrollTo({ top: 0 }); }}>{t("edit")}</Button>}
+                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); setVoiceResult(null); setVoiceListening(false); setCreating(false); setBarcode(p.barcode || ""); setImageError(""); window.scrollTo({ top: 0 }); }}>{t("edit")}</Button>}
                 </div>
               </article>;
             })}
@@ -496,6 +513,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       secondary
                       onClick={() => {
                         setEdit(p);
+                        setVoiceResult(null);
+                        setVoiceListening(false);
                         setCreating(false);
                         setBarcode(p.barcode || "");
                         setImageError("");

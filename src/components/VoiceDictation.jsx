@@ -7,6 +7,7 @@ export function VoiceDictation({
   onTranscript,
   label = "Ativar Orbit",
   activeLabel = "Parar Orbit",
+  onListeningChange,
 }) {
   const [listening, setListening] = useState(false);
   const [message, setMessage] = useState("");
@@ -27,9 +28,14 @@ export function VoiceDictation({
 
   function stop() {
     activeRef.current = false;
-    setListening(false);
-    setMessage("Orbit parou de escutar.");
-    recognitionRef.current?.stop();
+    setMessage("Orbit está encerrando a escuta...");
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      setListening(false);
+      onListeningChange?.(false);
+      setMessage("Orbit parou de escutar.");
+    }
   }
 
   function start() {
@@ -42,6 +48,7 @@ export function VoiceDictation({
     onTranscript?.("");
     activeRef.current = true;
     setListening(true);
+    onListeningChange?.(true);
     setMessage("Orbit está escutando. Fale os dados do produto; você pode parar a qualquer momento.");
 
     function startRecognition() {
@@ -76,6 +83,7 @@ export function VoiceDictation({
         if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
           activeRef.current = false;
           setListening(false);
+          onListeningChange?.(false);
           setMessage("Não consegui acessar o microfone. Confira a permissão do navegador.");
         } else if (event.error !== "no-speech" && event.error !== "aborted") {
           setMessage("A escuta foi interrompida. Toque em Ativar Orbit para continuar.");
@@ -92,6 +100,8 @@ export function VoiceDictation({
           globalThis.setTimeout(startRecognition, 250);
         } else {
           setListening(false);
+          onListeningChange?.(false);
+          setMessage("Orbit parou de escutar.");
         }
       };
       try {
@@ -99,6 +109,7 @@ export function VoiceDictation({
       } catch {
         activeRef.current = false;
         setListening(false);
+        onListeningChange?.(false);
         setMessage("Não foi possível iniciar o microfone. Confira se outra aba já está usando-o.");
       }
     }
