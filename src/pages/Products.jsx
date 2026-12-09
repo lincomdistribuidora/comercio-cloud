@@ -470,32 +470,39 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const field = focusedVoiceField();
     if (!field) return;
     const text = utterance.trim();
+    const targetName = voiceTargetFieldRef.current || field.name;
     const parsed = parseProductVoiceForForm(text);
     const parsedFields = Object.entries(parsed.fields).filter(([, value]) => value !== undefined);
-    let proposals = parsedFields.map(([name, value]) => ({ name, value: String(value) }));
-    const ignoredInstruction = /\b(?:ainda\s+falta|falta\s+informar|não entendi|nao entendi)\b/i.test(text);
-    if (!proposals.some((proposal) => proposal.name === field.name) && !parsedFields.length && !ignoredInstruction && !["packName", "packSize", "price", "cost", "minStock"].includes(field.name) && field.type !== "number") {
-      proposals = [{ name: field.name, value: text }];
+    const targetProposal = parsedFields.find(([name]) => name === targetName);
+    const otherProposals = parsedFields.filter(([name]) => name !== targetName);
+    let proposals = targetProposal
+      ? [{ name: targetName, value: String(targetProposal[1]) }]
+      : [];
+    const ignoredInstruction = /\\b(?:ainda\\s+falta|falta\\s+informar|não entendi|nao entendi)\\b/i.test(text);
+    const canUseLiteral = !["packName", "packSize", "price", "cost", "minStock", "productIcon"].includes(targetName)
+      && field.type !== "number" && field.tagName !== "SELECT";
+    if (!proposals.length && !parsedFields.length && !ignoredInstruction && canUseLiteral) {
+      proposals = [{ name: targetName, value: text }];
     }
-    if (field.type === "number" && !proposals.some((proposal) => proposal.name === field.name)) {
-      const number = text.match(/-?\d+(?:[.,]\d+)?/);
-      if (number && (!parsedFields.length || field.name === "packSize")) proposals = [{ name: field.name, value: number[0].replace(",", ".") }];
+    if (!proposals.length && field.type === "number" && !parsedFields.length) {
+      const number = text.match(/-?\\d+(?:[.,]\\d+)?/);
+      if (number) proposals = [{ name: targetName, value: number[0].replace(",", ".") }];
     }
-    const recognizedInOtherField = !proposals.some((proposal) => proposal.name === field.name);
+    const otherFieldNames = [...new Set(otherProposals.map(([name]) => voiceFieldLabels[name] || name))];
     const message = proposals.length
-      ? recognizedInOtherField
-        ? "A fala parece corresponder a outro campo. Confira a identificação antes de aceitar."
-        : "Confira a sugestão. O formulário só muda quando você aceitar."
-      : field.name === "packName"
-        ? "Não reconheci o tipo da embalagem. Diga, por exemplo, “caixa”, “fardo” ou “pacote”. Nada foi alterado."
-        : field.name === "packSize"
-          ? "Não reconheci a quantidade por embalagem. Diga, por exemplo, “12 unidades por embalagem”. Nada foi alterado."
-          : field.name === "minStock"
-            ? "Não reconheci o estoque mínimo. Diga uma quantidade e sua unidade, como “3 fardos”. Nada foi alterado."
-            : "Não entendi o valor para este campo. Nada foi alterado. Consulte os campos destacados e fale somente um deles.";
+      ? "Confira a sugestão para o campo selecionado. Esta fala não gerou sugestões para outros campos."
+      : otherFieldNames.length
+        ? `A fala parece corresponder a ${otherFieldNames.join(", ")}, mas o campo selecionado é ${voiceFieldLabels[targetName] || targetName}. Fale somente o valor de ${voiceFieldLabels[targetName] || targetName} ou selecione o campo correspondente.`
+        : targetName === "packName"
+          ? "Não reconheci o tipo da embalagem. Diga, por exemplo, “caixa”, “fardo” ou “pacote”. Nada foi alterado."
+          : targetName === "packSize"
+            ? "Não reconheci a quantidade por embalagem. Diga, por exemplo, “12 unidades por embalagem”. Nada foi alterado."
+            : targetName === "minStock"
+              ? "Não reconheci o estoque mínimo. Diga uma quantidade e sua unidade, como “3 fardos”. Nada foi alterado."
+              : "Não entendi o valor para este campo. Nada foi alterado. Tente novamente ou selecione outro campo.";
     mergeVoiceSuggestions(proposals, {
       heard: text,
-      focusedName: field.name,
+      focusedName: targetName,
       message,
       notes: parsed.notes,
     });
@@ -506,12 +513,26 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const field = formRef.current?.elements.namedItem(name);
     if (!field) return;
     setVoiceFieldValue(field, proposal.value);
+    if (name === "barcode") field.value = String(proposal.value);
     syncSubmitError();
-    setVoiceResult((current) => {
-      if (!current) return current;
-      const accepted = [...new Set([...current.accepted, name])];
-      const missing = missingVoiceFields();
-      return { ...current, accepted, missing };
+    const missing = missingVoiceFields();
+    voiceTargetFieldRef.current = "";
+    voiceFocusedFieldRef.current = null;
+    setSelectedPendingField("");
+    setVoiceListening(false);
+    setVoiceSessionKey((key) => key + 1);
+    setVoiceResult({
+      proposals: [],
+      accepted: [],
+      dismissed: [],
+      notes: [],
+      missing,
+      transcript: "",
+      heard: "",
+      focusedName: "",
+      message: missing.length
+        ? "Sugestão aceita e aplicada. A fala e as sugestões desta tentativa foram limpas; selecione outro campo pendente para continuar."
+        : "Sugestão aceita e aplicada. A fala e as sugestões desta tentativa foram limpas; confira o cadastro antes de salvar.",
     });
   }
   function rejectVoiceProposal(name) {
