@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.34.5] - 2026-12-09
+
+### Melhorado
+- Exibe uma prévia do cartão de produto com nome, apresentação, categoria, ícone, cor, estoque, preço e imagem selecionados.
+- Adiciona “Editar com Órbita” aos campos já preenchidos; a ação encerra e limpa a fala anterior, seleciona somente o campo e apresenta um exemplo de comando de criação ou alteração conforme o produto.
+- Melhora a amostra de cor em todos os formulários: o seletor fica visível, mostra a cor em uma área ampla e exibe seu código hexadecimal.
+- Permite que a fala de edição reconheça comandos como “Alterar nome do produto...” e “Criar campo nome do produto...”.
+
 ## [0.34.4] - 2026-12-09
 
 ### Corrigido
