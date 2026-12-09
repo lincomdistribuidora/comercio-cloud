@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { defineSecret } from "firebase-functions/params";
 import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayout.js";
 export { commercialPlans } from "./planCatalog.js";
@@ -790,7 +790,7 @@ async function handleCommand(req, meter) {
     const compatibleModuleIds = compatibleModulesForSectors(sectors);
     const enabledModules = new Set((Array.isArray(settings.enabledModules) ? settings.enabledModules : modulesForSectors(sectors)).filter((module) => compatibleModuleIds.includes(module)));
     const actionModules = {
-      product: "products", productImage: "products",
+      product: "products", productImage: "products", productIcons: "products",
       sale: "sales", approve: "sales",
       movement: "stock", stockReceipt: "stock",
       menuSave: "menus", menuDelete: "menus",
@@ -810,7 +810,9 @@ async function handleCommand(req, meter) {
       need("products.write");
       const r = ref("products", p.id ? identifier(p.id) : undefined);
       const old = await meteredGet(tx, r);
-      const productIcon = ["package", "wine", "coffee", "milk", "tag", "box", "cart"].includes(p.productIcon) ? p.productIcon : "package";
+      const builtInProductIcons = ["package", "drink", "candy", "cigarette", "cart", "wine", "coffee", "milk", "tag", "box"];
+      const customProductIconIds = Array.isArray(settings.productIcons) ? settings.productIcons.map((icon) => icon.id) : [];
+      const productIcon = [...builtInProductIcons, ...customProductIconIds].includes(p.productIcon) ? p.productIcon : "package";
       const productColor = typeof p.productColor === "string" && /^#[0-9a-f]{6}$/i.test(p.productColor) ? p.productColor : "#0f766e";
       const imageId = p.imageId ? identifier(p.imageId) : (old.data()?.imageId || "");
       if (imageId && !/^[a-f0-9-]{36}$/i.test(imageId)) fail("Imagem inválida.");
@@ -834,10 +836,26 @@ async function handleCommand(req, meter) {
         minStock: integer(p.minStock ?? 0),
         stock: old.data()?.stock || 0,
         imageId,
+        imageSource: imageId ? (p.imageSource !== undefined ? (p.imageSource ? validateProductImageSource(p.imageSource) : "") : (old.data()?.imageSource || "")) : "",
         supplierOffers: old.data()?.supplierOffers || [],
         createdAt: old.data()?.createdAt || stamp(),
         updatedAt: stamp(),
       });
+    } else if (action === "productIcons") {
+      need("products.write");
+      if (member.role !== "owner") fail("Apenas o administrador da empresa pode gerenciar ícones.", "permission-denied");
+      if (!Array.isArray(p.icons) || p.icons.length > 30) fail("Lista de ícones inválida.");
+      const allowedGlyphs = ["drink", "candy", "cigarette", "package", "cart"];
+      const icons = p.icons.map((item) => {
+        if (!item || typeof item !== "object") fail("Ícone inválido.");
+        const id = text(item.id, 48);
+        const label = text(item.label, 40);
+        const glyph = one(item.glyph, allowedGlyphs);
+        if (!/^custom-[a-z0-9-]{1,40}$/.test(id)) fail("Identificador de ícone inválido.");
+        return { id, label, glyph };
+      });
+      if (new Set(icons.map((item) => item.id)).size !== icons.length) fail("Existem ícones repetidos.");
+      set(tenant, { productIcons: icons }, true);
     } else if (action === "productImage") {
       need("products.write");
       const productRef = ref("products", identifier(p.id));
@@ -845,7 +863,7 @@ async function handleCommand(req, meter) {
       if (!productSnap.exists) fail("Produto não encontrado.");
       const imageId = p.imageId ? identifier(p.imageId) : "";
       if (imageId && !/^[a-f0-9-]{36}$/i.test(imageId)) fail("Imagem inválida.");
-      set(productRef, { imageId, updatedAt: stamp() }, true);
+      set(productRef, { imageId, imageSource: imageId ? (productSnap.get("imageSource") || "") : "", updatedAt: stamp() }, true);
     } else if (action === "menuDelete") {
       need("website.manage");
       const menuRef = ref("menus", identifier(p.id));
@@ -1645,6 +1663,106 @@ async function handleCommand(req, meter) {
     return { ok: true, employeeCreated, ...(createdSupplierId ? { supplierId: createdSupplierId } : {}) };
   });
 }
+const publicImageHosts = new Set(["images.openfoodfacts.org", "static.openfoodfacts.org"]);
+async function checkProductImageAccess(req) {
+  const uid = uidOf(req);
+  const tenantId = identifier(req.data?.tenantId);
+  const [tenantSnapshot, memberSnapshot] = await Promise.all([
+    db.doc(`tenants/${tenantId}`).get(),
+    db.doc(`tenants/${tenantId}/members/${uid}`).get(),
+  ]);
+  const member = memberSnapshot.data();
+  if (!tenantSnapshot.exists || !allowed(member, "products.write"))
+    fail("Sem permissão para pesquisar ou importar imagens.", "permission-denied");
+  const settings = tenantSnapshot.data();
+  if (Array.isArray(settings.enabledModules) && !settings.enabledModules.includes("products"))
+    fail("O módulo de produtos não está habilitado.", "failed-precondition");
+  return { tenantId, uid };
+}
+function validateProductImageSource(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && url.hostname === "world.openfoodfacts.org") return url.toString();
+  } catch { /* trata como origem inválida */ }
+  fail("Origem da imagem inválida.");
+}
+function publicProductImageUrl(value) {
+  try {
+    const url = new URL(String(value || ""));
+    return url.protocol === "https:" && publicImageHosts.has(url.hostname) ? url : null;
+  } catch { return null; }
+}
+export const searchProductImages = onCall({ timeoutSeconds: 15 }, async (req) => {
+  await checkProductImageAccess(req);
+  const query = String(req.data?.query || "").trim().slice(0, 180);
+  const page = Math.min(12, Math.max(1, Number(req.data?.page) || 1));
+  if (query.length < 3) fail("Informe o nome completo do produto para pesquisar.");
+  const url = new URL("https://world.openfoodfacts.org/cgi/search.pl");
+  url.searchParams.set("search_terms", query);
+  url.searchParams.set("search_simple", "1");
+  url.searchParams.set("action", "process");
+  url.searchParams.set("json", "1");
+  url.searchParams.set("page_size", "8");
+  url.searchParams.set("page", String(page));
+  url.searchParams.set("fields", "product_name,product_name_pt,brands,quantity,code,categories_tags,image_front_small_url,image_front_url");
+  try {
+    const response = await fetch(url, {
+      headers: { "User-Agent": "Orbita/0.34.0 (comercio-cloud; product-image-search)" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error("upstream");
+    const body = await response.json();
+    const results = (Array.isArray(body.products) ? body.products : [])
+      .map((item) => {
+        const image = publicProductImageUrl(item.image_front_small_url || item.image_front_url);
+        if (!image) return null;
+        return {
+          name: text(item.product_name_pt || item.product_name || "Produto sem nome", 180, false),
+          brand: text(item.brands || "", 100, false),
+          quantity: text(item.quantity || "", 80, false),
+          barcode: text(item.code || "", 40, false),
+          categories: Array.isArray(item.categories_tags) ? item.categories_tags.slice(0, 20).map((tag) => text(tag, 80, false)) : [],
+          imageUrl: image.toString(),
+          productUrl: /^\d{6,20}$/.test(String(item.code || "")) ? `https://world.openfoodfacts.org/product/${encodeURIComponent(item.code)}` : "",
+          source: "Open Food Facts",
+        };
+      })
+      .filter(Boolean);
+    return { page, total: Math.max(0, Number(body.count) || 0), results };
+  } catch {
+    fail("A busca pública de produtos está indisponível agora. Tente novamente mais tarde.", "unavailable");
+  }
+});
+export const importProductImage = onCall({ timeoutSeconds: 20, memory: "256MiB" }, async (req) => {
+  const { tenantId } = await checkProductImageAccess(req);
+  const url = publicProductImageUrl(req.data?.url);
+  if (!url) fail("A imagem selecionada não pertence a uma fonte permitida.");
+  let response;
+  try {
+    response = await fetch(url, {
+      headers: { "User-Agent": "Orbita/0.34.0 (comercio-cloud; product-image-import)" },
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch { fail("Não foi possível baixar a imagem selecionada.", "unavailable"); }
+  const finalUrl = publicProductImageUrl(response.url);
+  const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (!response.ok || !finalUrl || !["image/jpeg", "image/png", "image/webp"].includes(type))
+    fail("A fonte não retornou uma imagem PNG, JPEG ou WebP válida.");
+  const length = Number(response.headers.get("content-length") || 0);
+  if (length > 5 * 1024 * 1024) fail("A imagem selecionada excede 5 MB.");
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > 5 * 1024 * 1024) fail("A imagem selecionada excede 5 MB.");
+  const id = randomUUID();
+  const path = `tenants/${tenantId}/private/products/${id}`;
+  await getStorage().bucket().file(path).save(bytes, {
+    resumable: false,
+    metadata: {
+      contentType: type,
+      metadata: { tenantId, id, category: "products", name: "open-food-facts" },
+    },
+  });
+  return { id, type, size: bytes.length };
+});
 export const command = onCall((req) => observed(db, handleCommand, req));
 export const workspace = onCall((req) =>
   observed(db, (req, meter) => workspaceSnapshot(db, req, meter), req),
