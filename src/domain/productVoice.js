@@ -58,6 +58,7 @@ export function parseProductVoice(transcript = "") {
     const relativeSizeIndex = sizeMatch.index - (commandStart?.[0].length || 0);
     if (relativeSizeIndex >= 0) nameSource = nameSource.slice(0, relativeSizeIndex);
   }
+  nameSource = nameSource.replace(/^\s*(?:(?:o\s+)?nome\s+(?:do\s+)?produto|produto)\s*(?:é|:)?\s*/i, "");
   const packWord = nameSource.match(/\b(lata|garrafa|pet|vidro|caixa|fardo|pacote)\s*$/i)?.[1] || "";
   const inferredName = nameSource
     .replace(/\b(lata|garrafa|pet|vidro|caixa|fardo|pacote)\s*$/i, "")
@@ -67,12 +68,13 @@ export function parseProductVoice(transcript = "") {
   const hasProductContext = !!commandStart || (!!sizeMatch && !looksLikePackagingFollowup) || /\b(?:cadastrar|produto)\b/i.test(text);
   if (inferredName && hasProductContext) {
     fields.name = inferredName.replace(/\b\w/g, (letter) => letter.toLocaleUpperCase("pt-BR"));
-    fields.productFamily = fields.name;
   }
   if (sizeLabel) fields.variant = `${packWord ? packageName(packWord) + " " : ""}${sizeLabel}`;
 
   const explicitCategory = text.match(/\bcategoria\s*(?:de|:)?\s*([^,.;]+?)(?=\s+(?:tamanho|volume|pre[cç]o|valor|custo|compra|estoque|tipo de embalagem)\b|[,.;]|$)/i)?.[1]?.trim();
   if (explicitCategory) fields.category = explicitCategory;
+  const explicitFamily = text.match(/\bfam[ií]lia\s+(?:do\s+produto\s*)?(?:e|é|:)?\s*([^,.;]+)/i)?.[1]?.trim();
+  if (explicitFamily) fields.productFamily = explicitFamily;
   else if (/\b(coca\s*cola|refrigerante|cerveja|bebida|agua|suco|energetico|leite)\b/.test(clean)) fields.category = "Bebidas";
   else if (/\b(arroz|feijao|macarrao|farinha|acucar|comida|alimento)\b/.test(clean)) fields.category = "Comidas";
 
