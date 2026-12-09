@@ -7,7 +7,11 @@ import { searchProducts } from "../domain/productDiscovery";
 import { ManageItem } from "../components/ManageItem";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
-import { useState } from "react";
+import { useState, useRef } from "react";
+import { Package, Wine, Coffee, Milk, Tag, Box, ShoppingCart } from "lucide-react";
+import { VoiceDictation } from "../components/VoiceDictation";
+import { parseProductVoice } from "../domain/productVoice";
+import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell } from "../components/ui";
 import {
@@ -19,6 +23,9 @@ import { money, form } from "./shared";
 export function Products({ data: d, member, run, busy, tenantId }) {
   const { t } = useTranslation();
   const [showArchived, setShowArchived] = useState(false);
+  const [variantFilter, setVariantFilter] = useState("");
+  const [viewMode, setViewMode] = useState("cards");
+  const formRef = useRef(null);
   const [edit, setEdit] = useState(null),
     [creating, setCreating] = useState(false),
     [search, setSearch] = useState(""),
@@ -42,7 +49,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     d.products.map((p) => (showArchived ? { ...p, archived: false } : p)),
     search,
     category,
-  ).filter((p) => !lowOnly || stockStatus(p) !== "normal");
+  ).filter((p) => (!variantFilter || p.variant === variantFilter) && (!lowOnly || stockStatus(p) !== "normal"));
+  const variants = [...new Set(d.products.map((p) => p.variant).filter(Boolean))].sort();
   const pages = Math.max(1, Math.ceil(filtered.length / 20)),
     currentPage = Math.min(page, pages),
     rows = sortTableRows(
@@ -68,6 +76,13 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }
   }
   const allowed = can(member, "products.write");
+  function applyVoiceProduct(transcript) {
+    const fields = parseProductVoice(transcript);
+    for (const [name, value] of Object.entries(fields)) {
+      const input = formRef.current?.elements.namedItem(name);
+      if (input && value !== undefined) input.value = value;
+    }
+  }
   async function submit(e) {
     e.preventDefault();
     const el = e.currentTarget,
@@ -97,6 +112,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   );
   return (
     <div className="space-y-6">
+      <OrbitAIStatus />
       {allowed && !edit && !creating && (
         <Button
           onClick={() => {
@@ -110,6 +126,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       {allowed && (edit || creating) && (
         <Card title={t(edit ? "products.edit" : "products.new")} collapsible defaultOpen={!!edit} description="Abra para cadastrar ou editar um produto.">
           <form
+            ref={formRef}
             key={edit?.id || "new"}
             onSubmit={submit}
             className="grid gap-4 sm:grid-cols-3"
@@ -139,6 +156,20 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <option key={c} value={c} />
               ))}
             </datalist>
+            <Field label={u("productSize")} name="variant" defaultValue={edit?.variant || ""} placeholder="Ex.: 330 ml, 600 ml, 1 L" maxLength={60} />
+            <Field label={u("productFamily")} name="productFamily" defaultValue={edit?.productFamily || ""} placeholder="Ex.: Cerveja Corona" maxLength={80} />
+            <Field label={u("productIcon")}>
+              <select name="productIcon" defaultValue={edit?.productIcon || "package"}>
+                <option value="package">📦 {u("iconPackage")}</option><option value="wine">🍷 {u("iconWine")}</option>
+                <option value="coffee">☕ {u("iconCoffee")}</option><option value="milk">🥛 {u("iconMilk")}</option>
+                <option value="tag">🏷️ {u("iconTag")}</option><option value="box">🧰 {u("iconBox")}</option><option value="cart">🛒 {u("iconCart")}</option>
+              </select>
+            </Field>
+            <Field label={u("productColor")} name="productColor" type="color" defaultValue={edit?.productColor || "#0f766e"} />
+            <div className="sm:col-span-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+              <VoiceDictation onTranscript={applyVoiceProduct} label={u("voiceProduct")} />
+              <p className="mt-2 text-xs text-slate-500">{u("voiceProductHint")}</p>
+            </div>
             <Field
               label={u("description")}
               name="description"
@@ -256,8 +287,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               )}
               <Button
                 secondary
-                disabled={busy || uploading}
-                onClick={() => run("generateProductImage", { id: edit.id })}
+                disabled
+                title={u("aiHint")}
               >
                 {u("aiPhoto")}
               </Button>
@@ -290,7 +321,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         </label>
       )}
       <Card title={t("nav.products")}>
-        <div className="mb-4 grid gap-4 sm:grid-cols-3">
+        <div className="mb-4 grid gap-4 sm:grid-cols-4">
           <Field
             label={u("productSearch")}
             type="search"
@@ -313,6 +344,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               options={categories.map((c) => ({ value: c, label: c }))}
             />
           </Field>
+          <Field label={u("allSizes")}>
+            <select name="variantFilter" value={variantFilter} onChange={(e) => { setVariantFilter(e.target.value); setPage(1); }}>
+              <option value="">{u("allSizes")}</option>
+              {variants.map((variant) => <option key={variant} value={variant}>{variant}</option>)}
+            </select>
+          </Field>
           <label className="flex items-center gap-2 text-sm">
             <input
               className="w-auto"
@@ -327,13 +364,42 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             {u("onlyRestock")}
           </label>
         </div>
-        <p className="mb-3 text-sm">
-          {filtered.length} {u("productsFound")}
-        </p>
-        <Table
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">{filtered.length} {u("productsFound")}</p>
+          <div className="flex gap-2">
+            <Button type="button" secondary onClick={() => setViewMode("cards")} aria-pressed={viewMode === "cards"}>{u("viewCards")}</Button>
+            <Button type="button" secondary onClick={() => setViewMode("table")} aria-pressed={viewMode === "table"}>{u("viewTable")}</Button>
+          </div>
+        </div>
+        {viewMode === "cards" ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {rows.map((display) => {
+              const p = d.products.find((item) => item.id === display.id);
+              const color = /^#[0-9a-f]{6}$/i.test(p.productColor || "") ? p.productColor : "#0f766e";
+              const glyphs = { package: Package, wine: Wine, coffee: Coffee, milk: Milk, tag: Tag, box: Box, cart: ShoppingCart };
+              const Glyph = glyphs[p.productIcon] || Package;
+              return <article key={p.id} className="rounded-xl border bg-surface p-4 shadow-sm" style={{ borderLeft: `5px solid ${color}` }}>
+                <div className="flex items-start gap-3">
+                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl" style={{ color, backgroundColor: `${color}20` }} aria-hidden="true"><Glyph size={24} /></div>
+                  {p.imageId && <ProductImage tenantId={tenantId} product={p} />}
+                  <div className="min-w-0 flex-1">
+                    <b className="block">{p.namingMode === "invoice" && p.invoiceName ? p.invoiceName : p.name}</b>
+                    <p className="text-sm font-semibold" style={{ color }}>{p.variant || `${p.packName} × ${p.packSize}`}</p>
+                    <p className="text-xs text-slate-500">{p.productFamily ? `${p.productFamily} • ` : ""}{p.category || u("uncategorized")} {p.sku ? `• ${p.sku}` : ""}</p>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
+                  <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
+                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); setCreating(false); setBarcode(p.barcode || ""); setImageError(""); window.scrollTo({ top: 0 }); }}>{t("edit")}</Button>}
+                </div>
+              </article>;
+            })}
+          </div>
+        ) : (
+          <Table
           headers={[
             { key: "name", label: t("product") },
-            { key: "packSize", label: t("products.pack") },
+            { key: "variant", label: u("productSize") },
             { key: "stock", label: t("nav.stock") },
             { key: "price", label: t("products.price") },
             t("actions"),
@@ -372,7 +438,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   </p>
                 </Cell>
                 <Cell>
-                  {p.packName} × {p.packSize}
+                  {p.variant || `${p.packName} × ${p.packSize}`}
                 </Cell>
                 <Cell>
                   {p.stock} {p.unit}
@@ -409,6 +475,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             );
           })}
         </Table>
+        )}
         <div className="mt-4 flex items-center gap-3">
           <Button
             secondary

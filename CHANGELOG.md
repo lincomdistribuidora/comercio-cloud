@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.29.0] - 2026-12-09
+
+### Adicionado
+- Identidade visual de produto com ícone, cor, família e tamanho; catálogo em cartões com filtro por categoria e apresentação para diferenciar SKUs e estoques.
+- Ditado opcional em português para preencher dados de produto e rascunhos de venda, sempre com revisão e confirmação manual.
+
+### Corrigido
+- Persiste os metadados do produto no backend Firebase em vez de descartar categoria, descrição, código de barras e identificação visual.
+
+### Pendente
+- Geração de fotos e conversa com IA ficam anotadas na interface como recursos em implementação para teste; o provedor será configurado depois, sem chamadas ou cobrança nesta versão.
+- Reconhecimento seguro do vendedor, com proteção contra imitação/reprodução, está em implementação; a prévia de voz apenas dita e preenche rascunhos revisáveis.
+
 ## [0.28.0] - 2026-12-09
 
 ### Adicionado

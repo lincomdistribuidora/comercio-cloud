@@ -19,6 +19,8 @@ export function searchProducts(products, query = "", category = "") {
             p.sku,
             p.barcode,
             p.category,
+            p.variant,
+            p.productFamily,
           ].join(" "),
         ).includes(term),
       ),

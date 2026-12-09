@@ -1,6 +1,9 @@
 import { readSaleDraft } from "../domain/saleDraft";
 import { Autocomplete } from "../components/Autocomplete";
 import { ProductPicker } from "../components/ProductPicker";
+import { VoiceDictation } from "../components/VoiceDictation";
+import { matchProductVoice } from "../domain/productVoice";
+import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -67,7 +70,8 @@ export function NewSale({
     [amount, setAmount] = useState(""),
     [error, setError] = useState(""),
     [accepted, setAccepted] = useState(false),
-    [discard, setDiscard] = useState(false);
+    [discard, setDiscard] = useState(false),
+    [voiceText, setVoiceText] = useState("");
   const completed = useRef(false),
     submitting = useRef(false);
   useEffect(() => {
@@ -87,7 +91,7 @@ export function NewSale({
     const unitPrice = service ? Number(service.priceCents) || 0 : Number(product?.price) || 0;
     return {
       ...i,
-      product: service?.name || product?.name || u("missingProduct"),
+      product: service?.name || [product?.name, product?.variant].filter(Boolean).join(" • ") || u("missingProduct"),
       units,
       total: units * unitPrice,
     };
@@ -142,6 +146,34 @@ export function NewSale({
     }
     setError("");
     setQuantity(1);
+  }
+  function applyVoiceCommand() {
+    const phrase = voiceText.trim();
+    if (!phrase) return;
+    const product = matchProductVoice(phrase, availableProducts);
+    const quantityMatch = phrase.match(/\b(?:vender|adicionar|quero|quantidade)\s+(\d+)\b|^\s*(\d+)\s+(?:unidades?|garrafas?|latas?)\b/i);
+    const count = quantityMatch ? Math.max(1, Number(quantityMatch[1] || quantityMatch[2])) : 1;
+    const customer = customers.find((item) => {
+      const label = String(item.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const normalizedPhrase = phrase.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      return label.length > 2 && normalizedPhrase.includes(label);
+    });
+    const paymentMatch = phrase.match(/(?:r\$\s*(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s*reais?)/i);
+    const hasPayment = /\b(paguei|recebi|pagamento|pix|dinheiro|cart[aã]o)\b/i.test(phrase) && paymentMatch;
+    if (!product && !customer && !hasPayment) {
+      setError("Não identifiquei produto, cliente ou pagamento. Revise a fala e selecione os dados manualmente.");
+      return;
+    }
+    const next = { ...draft };
+    if (customer) next.customerId = customer.id;
+    if (product) next.items = [...draft.items, { key: crypto.randomUUID(), productId: product.id, quantity: count, pack: "unit" }];
+    if (hasPayment) {
+      const methodName = /pix/i.test(phrase) ? "pix" : /cr[eé]dito/i.test(phrase) ? "credit_card" : /d[eé]bito/i.test(phrase) ? "debit_card" : /dinheiro/i.test(phrase) ? "cash" : method;
+      next.payments = [...draft.payments, { key: crypto.randomUUID(), method: methodName, amount: cents(paymentMatch[1] || paymentMatch[2]) }];
+    }
+    setDraft(next);
+    setVoiceText("");
+    setError("Comando incluído no rascunho. Confira produto, cliente, quantidade e pagamento antes de confirmar a venda.");
   }
   function addPayment(e) {
     e.preventDefault();
@@ -228,6 +260,7 @@ export function NewSale({
     );
   return (
     <div className="space-y-5">
+      <OrbitAIStatus />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">{u("new")}</h2>
@@ -285,6 +318,11 @@ export function NewSale({
               </div>
             )}
             {(availableProducts.length > 0 || pricedServices.length > 0) && (
+              <div className="my-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                <VoiceDictation label="Ditado de venda" onTranscript={setVoiceText} />
+                <p className="mt-2 text-xs text-slate-500">Fale o produto, a quantidade, o cliente e/ou o pagamento. O Orbit só preenche este rascunho; confira e confirme a venda manualmente.</p>
+                {voiceText && <div className="mt-3 flex flex-wrap items-end gap-3"><Field label="Comando reconhecido" value={voiceText} onChange={(e) => setVoiceText(e.target.value)} /><Button type="button" secondary onClick={applyVoiceCommand}>Aplicar ao rascunho</Button></div>}
+              </div>
               <form onSubmit={add} className="my-6 grid gap-4 sm:grid-cols-3">
                 {itemType === "product" && availableProducts.length > 0 && <ProductPicker
                   data={{ ...d, products: availableProducts, sales: Array.isArray(d?.sales) ? d.sales : [] }}
