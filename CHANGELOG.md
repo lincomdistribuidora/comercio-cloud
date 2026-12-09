@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.2] - 2026-12-09
+
+### Corrigido
+- Reconhece o tipo de embalagem quando o usuário responde com o nome do campo e seu valor, como “ainda falta informar tipo de embalagem: caixa”.
+- Aceita também respostas diretas como “caixa” para sugerir o campo de embalagem.
+- Dá uma orientação específica quando a fala não informa o valor, incluindo exemplos para tipo e quantidade por embalagem.
+
 ## [0.32.1] - 2026-12-09
 
 ### Corrigido
