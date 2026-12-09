@@ -50,7 +50,7 @@ export function VoiceDictation({
     activeRef.current = true;
     setListening(true);
     onListeningChange?.(true);
-    setMessage("Orbit está escutando. Fale os dados do produto; você pode parar a qualquer momento.");
+    setMessage("Orbit está escutando. Fale uma informação ou operação; você pode parar a qualquer momento.");
 
     function startRecognition() {
       if (!activeRef.current) return;
@@ -87,7 +87,7 @@ export function VoiceDictation({
           .trim();
         if (heard) {
           onTranscript?.(heard);
-          setMessage(`Orbit está ouvindo e preenchendo os campos: “${heard}”`);
+          setMessage(`Orbit está interpretando a fala e preparando sugestões: “${heard}”`);
         }
       };
       recognition.onerror = (event) => {
