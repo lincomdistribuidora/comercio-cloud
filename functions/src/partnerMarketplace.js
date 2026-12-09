@@ -161,6 +161,13 @@ export const partnerMarketplace = onCall(
             developerPercent < 0 || sellerPercent < 0 || developerPercent + sellerPercent !== 50) {
           fail("A divisão do Time deve totalizar os 50% de participação do parceiro Órbita.");
         }
+        const devProfile = await db.collection("developerContributions").doc(uid).get();
+        if (!devProfile.exists || devProfile.get("status") !== "active") {
+          fail("Ative primeiro um perfil de desenvolvedor Órbita para configurar a participação do desenvolvedor.", "failed-precondition");
+        }
+        if (sellerPercent > 0 && partner.get("sellerProfile.enabled") !== true) {
+          fail("Habilite o perfil de vendedor Órbita antes de atribuir a participação do vendedor.", "failed-precondition");
+        }
         const majoritaryRole = ["developer", "seller"].includes(submitted.majoritaryRole)
           ? submitted.majoritaryRole : "developer";
         if ((majoritaryRole === "seller" && sellerPercent < developerPercent) ||
