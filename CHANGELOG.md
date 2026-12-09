@@ -5,7 +5,7 @@
 ### Ajustado
 - Inclui confirmação explícita do produto interpretado e bloqueia a confirmação enquanto o Orbit ainda está escutando.
 
-# Changelog
+
 
 ## [0.30.0] - 2026-12-09
 
