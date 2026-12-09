@@ -628,9 +628,9 @@ export default function App() {
         <main className="min-w-0 flex-1">
           <header
             data-help-header
-            className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10"
+            className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"
           >
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
+            <div className="flex min-w-0 w-full flex-1 basis-full items-center gap-1.5 sm:gap-3 xl:basis-auto">
               {backRegistry.back && (
                 <button
                   type="button"
@@ -657,10 +657,10 @@ export default function App() {
                 <b className="font-medium text-ink">{t("nav." + page)}</b>
               </span>
             </div>
-            <div className="flex shrink-0 items-center gap-3">
+            <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:gap-3 xl:w-auto xl:flex-nowrap">
               <ConnectionStatus sync={w.syncStatus} contextLabel={t("nav." + effectivePage)} />
               <StorageStatus userId={w.user?.uid} />
-              <div className="min-w-0 max-w-[42vw] sm:max-w-none">
+              <div className="min-w-0 max-w-[42vw] xl:max-w-none">
                 <SessionGreeting user={w.user} member={member} />
               </div>
               <NotificationControls user={w.user} tenantId={w.tenantId} />
