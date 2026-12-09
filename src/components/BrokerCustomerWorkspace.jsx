@@ -7,7 +7,7 @@ import { buildWhatsAppUrl, FIRST_CONTACT_TEMPLATE } from "../domain/customerRela
 const STAGES = ["new", "contacted", "qualified", "visit_scheduled", "proposal", "converted", "inactive"];
 const CHANNELS = ["whatsapp", "phone", "in_person", "email", "note"];
 
-export function BrokerCustomerWorkspace({ customer, tenantId, run, busy, member }) {
+export function BrokerCustomerWorkspace({ customer, tenantId, run, busy }) {
   const { t } = useTranslation();
   const [channel, setChannel] = useState("whatsapp");
   const [note, setNote] = useState("");

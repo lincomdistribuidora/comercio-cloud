@@ -1,7 +1,7 @@
 import { PublicInstagram } from "../components/PublicInstagram";
 import { PublicMenus } from "../components/PublicMenus";
 import { MenuImage } from "../components/MenuImage";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { repository } from "../application/repository";
 import { sharedLocal } from "../infrastructure/localServerRepository";
 import { localFileStore } from "../infrastructure/localFileStore";
@@ -10,24 +10,19 @@ import { firebaseMediaStore } from "../infrastructure/firebaseMediaStore";
 import { companyAppearance } from "../domain/companyAppearance.js";
 import { propertyInterestMessage, storefrontLinks, storefrontSectionUrl } from "../domain/storefront.js";
 function PublicLogo({ store }) {
-  const [url, setUrl] = useState("");
+  const [image, setImage] = useState(null);
   useEffect(() => {
     let active = true,
       temp = "";
-    setUrl("");
     if (store.logoId) {
-      if (isFirebase) firebaseMediaStore.read(store.tenantId,store.logoId,"logo",true).then(blob => { if (active && blob) { temp = URL.createObjectURL(blob); setUrl(temp); } }).catch(() => {});
-      else if (sharedLocal)
-        setUrl(
-          `/__orbita-media/${encodeURIComponent(store.tenantId)}/${encodeURIComponent(store.logoId)}`,
-        );
+      if (isFirebase) firebaseMediaStore.read(store.tenantId,store.logoId,"logo",true).then(blob => { if (active && blob) { temp = URL.createObjectURL(blob); setImage({ tenantId: store.tenantId, id: store.logoId, url: temp }); } }).catch(() => {});
       else
         localFileStore
           .download(store.tenantId, store.logoId)
           .then((blob) => {
             if (active && blob) {
               temp = URL.createObjectURL(blob);
-              setUrl(temp);
+              setImage({ tenantId: store.tenantId, id: store.logoId, url: temp });
             }
           })
           .catch(() => {});
@@ -37,11 +32,16 @@ function PublicLogo({ store }) {
       if (temp) URL.revokeObjectURL(temp);
     };
   }, [store.tenantId, store.logoId]);
+  const url = image?.tenantId === store.tenantId && image?.id === store.logoId
+    ? image.url
+    : !isFirebase && sharedLocal && store.logoId
+      ? `/__orbita-media/${encodeURIComponent(store.tenantId)}/${encodeURIComponent(store.logoId)}`
+      : "";
   return url ? (
     <img
       src={url}
       alt={`Logo de ${store.name}`}
-      onError={() => setUrl("")}
+      onError={() => setImage(null)}
       className="h-24 max-w-[220px] object-contain"
     />
   ) : (
@@ -49,15 +49,18 @@ function PublicLogo({ store }) {
   );
 }
 function News({ posts }) {
-  const [index, setIndex] = useState(0),
-    [playing, setPlaying] = useState(
+  const postsKey = posts.map((post) => post.url).join("|");
+  const [indexState, setIndexState] = useState({ key: "", index: 0 });
+  const index = indexState.key === postsKey ? indexState.index : 0;
+  const setIndex = useCallback((next) => setIndexState((current) => ({
+    key: postsKey,
+    index: typeof next === "function" ? next(current.key === postsKey ? current.index : 0) : next,
+  })), [postsKey]);
+  const [playing, setPlaying] = useState(
       () =>
         !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
     ),
     [hover, setHover] = useState(false);
-  useEffect(() => {
-    setIndex(0);
-  }, [posts.map((p) => p.url).join("|")]);
   useEffect(() => {
     if (!playing || hover || posts.length < 2) return;
     const timer = setInterval(
@@ -65,7 +68,7 @@ function News({ posts }) {
       6500,
     );
     return () => clearInterval(timer);
-  }, [playing, hover, posts.length]);
+  }, [playing, hover, posts.length, setIndex]);
   if (!posts.length) return null;
   const post = posts[index % posts.length];
   return (
@@ -193,26 +196,25 @@ function BarberServiceCatalog({ services, phone, storeName }) {
   );
 }
 export function Storefront({ path }) {
-  const [store, setStore] = useState(undefined),
-    [error, setError] = useState(""),
-    [locationHash, setLocationHash] = useState(() => window.location.hash);
+  const [storeState, setStoreState] = useState({ path: "", value: undefined });
+  const store = storeState.path === path ? storeState.value : undefined;
+  const [errorState, setErrorState] = useState({ path: "", message: "" });
+  const error = errorState.path === path ? errorState.message : "";
+  const [locationHash, setLocationHash] = useState(() => window.location.hash);
   useEffect(() => {
     let active = true;
-    setStore(undefined);
     const refresh = () =>
       repository
         .publicStore(path)
         .then((s) => {
           if (active) {
-            setStore(s);
-            setError("");
+            setStoreState({ path, value: s });
+            setErrorState({ path, message: "" });
           }
         })
         .catch(() => {
           if (active)
-            setError(
-              "Não foi possível atualizar o site. Tente novamente mais tarde.",
-            );
+            setErrorState({ path, message: "Não foi possível atualizar o site. Tente novamente mais tarde." });
         });
     refresh();
     const timer = setInterval(refresh, 30000);
@@ -242,13 +244,14 @@ export function Storefront({ path }) {
     else document.documentElement.dataset.colorVision = profile;
     return () => { delete document.documentElement.dataset.colorVision; };
   }, [store?.appearance?.accessibilityProfile]);
+  const storeName = store?.name;
   useEffect(() => {
     const previous = document.title;
-    if (store) document.title = store.name + " · Sua loja";
+    if (storeName) document.title = storeName + " · Sua loja";
     return () => {
       document.title = previous;
     };
-  }, [store?.name]);
+  }, [storeName]);
   if (store === undefined)
     return (
       <main className="p-8" role="status">

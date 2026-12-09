@@ -19,15 +19,14 @@ const ACQUISITION_STAGES = [
 const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
 
 function PropertyCover({ tenantId, property }) {
-  const [src, setSrc] = useState("");
+  const [srcState, setSrcState] = useState(null);
   const image = (property.attachments || []).find((file) => file.type?.startsWith("image/"));
   useEffect(() => {
     let active = true;
     let url = "";
-    setSrc("");
     if (image?.id) propertyAttachmentStore.url(tenantId, image.id).then((value) => {
       url = value;
-      if (active) setSrc(value);
+      if (active) setSrcState({ tenantId, imageId: image.id, url: value });
       else if (value.startsWith("blob:")) URL.revokeObjectURL(value);
     }).catch(() => {});
     return () => {
@@ -35,12 +34,13 @@ function PropertyCover({ tenantId, property }) {
       if (url.startsWith("blob:")) URL.revokeObjectURL(url);
     };
   }, [tenantId, image?.id]);
+  const src = srcState?.tenantId === tenantId && srcState.imageId === image?.id ? srcState.url : "";
   return src ? <img src={src} alt={image?.name || "Foto do imóvel"} className="mb-4 h-44 w-full rounded-xl object-cover" /> : null;
 }
 
 /** Jornada guiada de captação, avaliação, documentação e gestão da carteira imobiliária. */
 export function PropertyManagement({ data, member, run, busy, user, tenantId }) {
-  const rows = data.properties || [];
+  const rows = useMemo(() => data.properties || [], [data.properties]);
   const isOwner = member.role === "owner";
   const [editing, setEditing] = useState(null);
   const [creating, setCreating] = useState(false);
@@ -58,11 +58,16 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   const [fileError, setFileError] = useState("");
   const [geo, setGeo] = useState({});
   const [submitError, setSubmitError] = useState("");
-  const [photoUrls, setPhotoUrls] = useState({});
+  const [photoUrlState, setPhotoUrlState] = useState(null);
+  const photoUrls = photoUrlState?.tenantId === tenantId &&
+    photoUrlState?.propertyId === editing?.id &&
+    photoUrlState?.attachments === editing?.attachments
+    ? photoUrlState.urls
+    : {};
   const acquisitionFormRef = useRef(null);
 
   useEffect(() => {
-    if (!creating && !editing) return;
+    if (!creating && !editing?.id) return;
     const frame = requestAnimationFrame(() => {
       acquisitionFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       acquisitionFormRef.current?.querySelector("input:not([type=hidden]), select, textarea")?.focus({ preventScroll: true });
@@ -73,12 +78,16 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   useEffect(() => {
     let active = true;
     let generatedUrls = [];
-    setPhotoUrls({});
     const images = (editing?.attachments || []).filter((file) => file.type?.startsWith("image/"));
     Promise.all(images.map(async (file) => [file.id, await propertyAttachmentStore.url(tenantId, file.id).catch(() => "")]))
       .then((entries) => {
         generatedUrls = entries.map(([, url]) => url).filter(Boolean);
-        if (active) setPhotoUrls(Object.fromEntries(entries.filter(([, url]) => url)));
+        if (active) setPhotoUrlState({
+          tenantId,
+          propertyId: editing?.id,
+          attachments: editing?.attachments,
+          urls: Object.fromEntries(entries.filter(([, url]) => url)),
+        });
       });
     return () => {
       active = false;
@@ -274,9 +283,9 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
           </div>
           <form data-property-form="true" key={editing?.id || (creating ? "new-property" : "closed")} onSubmit={submit} className="space-y-5">
             <section className={step === 0 ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "hidden"}>
-              <Field label="Nome do proprietário"><input name="ownerName" defaultValue={editing?.ownerName || ""} maxLength={120} placeholder="Nome completo" /></Field>
-              <Field label="Telefone do proprietário"><input name="ownerPhone" defaultValue={editing?.ownerPhone || ""} maxLength={50} placeholder="DDD + telefone" /></Field>
-              <Field label="E-mail do proprietário"><input name="ownerEmail" type="email" defaultValue={editing?.ownerEmail || ""} maxLength={254} /></Field>
+              <Field label="Nome do proprietário"><input name="ownerName" autoComplete="name" defaultValue={editing?.ownerName || ""} maxLength={120} placeholder="Nome completo" /></Field>
+              <Field label="Telefone do proprietário"><input name="ownerPhone" autoComplete="tel" defaultValue={editing?.ownerPhone || ""} maxLength={50} placeholder="DDD + telefone" /></Field>
+              <Field label="E-mail do proprietário"><input name="ownerEmail" autoComplete="email" type="email" defaultValue={editing?.ownerEmail || ""} maxLength={254} /></Field>
               <Field label="Título / identificação do imóvel"><input name="title" defaultValue={editing?.title || ""} placeholder="Ex.: Apartamento de 3 quartos no Centro" maxLength={120} /></Field>
               <Field label="Código interno"><input name="code" defaultValue={editing?.code || ""} placeholder="Ex.: CAP-001" maxLength={30} /></Field>
               <Field label="Tipo de imóvel"><select name="propertyType" defaultValue={editing?.propertyType || "apartment"}><option value="house">Casa</option><option value="apartment">Apartamento</option><option value="land">Terreno</option><option value="lot">Lote</option><option value="commercial">Comercial</option><option value="rural">Rural / sítio / fazenda</option><option value="other">Outro</option></select></Field>

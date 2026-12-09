@@ -25,7 +25,7 @@ export async function runBillingCycle(db=getFirestore(),now=new Date()){
  const pricedFields=["functionCalls","firestoreReads","firestoreWrites","metaCalls","responseBytes"];
  const pricingComplete=pricedFields.every(field=>Number.isSafeInteger(rates[field])&&rates[field]>=0);
  let evaluated=0,pending=0,canceled=0,cursor=null;const canceledOwners=new Set();
- do{
+ for(;;){
   let query=db.collection("tenants").orderBy("__name__").limit(400);if(cursor)query=query.startAfter(cursor);
   const snapshot=await query.get();if(snapshot.empty)break;const writes=[];
   for(const doc of snapshot.docs){
@@ -51,7 +51,7 @@ export async function runBillingCycle(db=getFirestore(),now=new Date()){
   }
   for(let i=0;i<writes.length;i+=450){const batch=db.batch();for(const item of writes.slice(i,i+450))batch.set(item.ref,item.data,{merge:true});await batch.commit();}
   cursor=snapshot.docs[snapshot.docs.length-1];if(snapshot.size<400)break;
- }while(true);
+ }
  const tests=await db.collection("partners").where("type","==","internal_test").limit(500).get();
  for(const partner of tests.docs){
   const data=partner.data(),trial=data.testTrial||{};if(trial.status!=="active"||!trial.expiresAt)continue;

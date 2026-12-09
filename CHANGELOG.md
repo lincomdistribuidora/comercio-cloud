@@ -1,3 +1,59 @@
+# Changelog
+
+## [Unreleased] - 2026-12-08
+
+### Qualidade
+- Corrige avisos no-unused-vars e diagnósticos React Hooks no código do frontend.
+- Relatório ESLint executado no ambiente local em 08/12: 266 arquivos analisados, 0 erros e 0 avisos. A suíte geral de quality:report e Sonar não são declarados concluídos por esse resultado.
+
+### Documentação
+- Atualiza README, inventário do produto, índice documental e fluxo de autenticação; registra a divergência entre custom claim platformAdmin e o helper de autorização atualmente usado.
+
+## [0.26.8] - 2026-12-07
+
+### Corrigido
+- Corrige os erros bloqueantes do ESLint e sincroniza a versão reportada pelo gerador de relatórios de qualidade.
+
+## [0.26.7] - 2026-12-07
+
+### Corrigido
+- Ajusta o atalho/indicador de suporte para isolar o estado por usuário e manter o acesso ao suporte conforme a sessão.
+
+## [0.26.6] - 2026-12-07
+
+### Corrigido
+- Adiciona inicialização segura dos emuladores no Windows e limpeza de emuladores Firebase órfãos reconhecidos pelo processo.
+- Ajusta a identificação de host usada pelos emuladores locais.
+
+## [0.26.5] - 2026-12-07
+
+### Corrigido
+- Permite que o administrador da plataforma chegue ao painel sem criar uma empresa.
+- Fecha o painel de notificações ao clicar fora dele.
+
+## [0.26.4] - 2026-12-07
+
+### Ajustado
+- Simplifica o primeiro acesso do administrador da plataforma, direcionando-o ao painel administrativo sem exigir cadastro empresarial.
+
+## [0.26.3] - 2026-12-07
+
+### Adicionado
+- Organiza notificações da plataforma e chamados de suporte na navegação e nos controles do usuário.
+- Isola lista/estado de chamados por conta autenticada.
+
+## [0.26.2] - 2026-12-07
+
+### Corrigido
+- Aplica o conjunto de módulos operacionais correspondente ao tipo de organização ao selecionar Transporte coletivo, em vez de usar um conjunto fixo.
+
+## [0.26.1] - 2026-12-07
+
+### Corrigido
+- Aceita a combinação completa de módulos ativos ao cadastrar empresas com vários segmentos.
+- Registra falhas tratadas pelas operações Firebase e mantém um atalho flutuante de suporte, inclusive antes do primeiro estabelecimento.
+- Permite abrir chamado manual com descrição quando nenhum log técnico foi capturado.
+
 ## [0.25.8] - 2026-12-07
 
 ### Segurança
@@ -8,7 +64,6 @@
 ### Corrigido
 - Corrige a execução do ESLint no relatório local em Windows quando o caminho do projeto contém espaços.
 
-# Changelog
 
 ## [0.25.6] - 2026-12-07
 

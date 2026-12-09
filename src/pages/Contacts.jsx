@@ -1,6 +1,7 @@
 import { ManageItem } from "../components/ManageItem";
 import { usePanelBack } from "../application/usePanelBack";
 import { useMemo, useState } from "react";
+import { useClock } from "../application/useClock";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell } from "../components/ui";
 import { can } from "../domain/policy";
@@ -25,7 +26,7 @@ const lastCustomerActivity = (customer) => {
 };
 
 /** Lista, cadastro e conta do cliente nunca exibem formulários simultaneamente. */
-export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantName, tenantId }) {
+export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantId }) {
   const [showArchived, setShowArchived] = useState(false);
   const { t } = useTranslation();
   const [selected, setSelected] = useState("");
@@ -53,7 +54,7 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantNa
   const isBrokerWorkspace = industries.some((sector) => ["real_estate", "real_estate_agent"].includes(sector));
   const selectedCustomer = customerList.find((customer) => customer.id === selected);
   const customers = customerList.filter((customer) => !customer.archived);
-  const now = Date.now();
+  const now = useClock();
   const staleCustomers = customers.filter((customer) => {
     if (["converted", "inactive"].includes(customer.stage)) return false;
     const last = lastCustomerActivity(customer);
@@ -124,7 +125,7 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantNa
           <Card>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div><p className="font-semibold text-amber-700 dark:text-amber-300">Alertas de acompanhamento</p><p className="mt-1 text-sm text-slate-500">{staleCustomers.length ? staleCustomers.length + " cliente(s) sem interação registrada nos últimos " + alertDays + " dias. Revise a carteira para evitar oportunidades esquecidas." : "Nenhum cliente ultrapassou o prazo configurado de " + alertDays + " dias sem interação."}</p></div>
-                <label className="text-sm">Alertar após <select className="ml-2 rounded-lg border p-2" value={alertDays} onChange={(event) => { const value = Number(event.target.value); setAlertDays(value); window.localStorage.setItem(alertPreferenceKey, String(value)); }}><option value={3}>3 dias</option><option value={7}>7 dias</option><option value={14}>14 dias</option><option value={30}>30 dias</option></select></label>
+                <label className="text-sm">Alertar após <select className="ml-2 rounded-lg border p-2" name="alertDays" autoComplete="off" value={alertDays} onChange={(event) => { const value = Number(event.target.value); setAlertDays(value); window.localStorage.setItem(alertPreferenceKey, String(value)); }}><option value={3}>3 dias</option><option value={7}>7 dias</option><option value={14}>14 dias</option><option value={30}>30 dias</option></select></label>
                 <Button secondary onClick={() => setStageFilter("attention")}>Ver oportunidades</Button>
               </div>
               {stageFilter === "attention" && <p className="mt-3 text-sm">A lista abaixo está filtrada para clientes que precisam de atenção.</p>}
@@ -134,17 +135,17 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantNa
 
       {member?.role === "owner" && (
         <label className="flex items-center gap-3 text-sm">
-          <input className="h-4 w-4" type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
+          <input className="h-4 w-4" name="showArchived" type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
           {t("management.showArchived")}
         </label>
       )}
 
       <Card>
         <div className="mb-5 grid gap-3 md:grid-cols-2">
-          <Field label={t("salesUX.searchContact")}><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></Field>
+          <Field label={t("salesUX.searchContact")} name="contactSearch" autoComplete="off"><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></Field>
           {isBrokerWorkspace && type === "customer" && (
             <Field label="Filtrar por etapa">
-              <select value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}>
+              <select name="stageFilter" autoComplete="off" value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}>
                 <option value="all">Todas as etapas</option>
                 <option value="attention">Precisa de atenção (7 dias sem retorno)</option>
                 {BROKER_STAGES.map((stage) => <option key={stage} value={stage}>{t("brokerCustomers.stages." + stage)}</option>)}

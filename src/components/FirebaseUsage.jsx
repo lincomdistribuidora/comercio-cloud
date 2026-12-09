@@ -54,19 +54,26 @@ export function FirebaseUsage({ tenantId, user, platform, loadPlatform }) {
   const [pricingNotice, setPricingNotice] = useState("");
 
   useEffect(() => {
-    setSelected(tenantId);
-    setReport(null);
+    const timer = window.setTimeout(() => {
+      setSelected(tenantId);
+      setReport(null);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [tenantId]);
   useEffect(() => {
-    request.current++;
-    setReport(null);
-    setBusy(false);
+    const timer = window.setTimeout(() => {
+      request.current++;
+      setReport(null);
+      setBusy(false);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [month, selected]);
   useEffect(() => {
     let active = true;
-    setPricing(null);
-    setPricingError("");
-    loadPricing(selected,user?.uid)
+    const timer = window.setTimeout(() => {
+      setPricing(null);
+      setPricingError("");
+      loadPricing(selected,user?.uid)
       .then((data) => {
         if (!active) return;
         setPricing(data);
@@ -74,7 +81,8 @@ export function FirebaseUsage({ tenantId, user, platform, loadPlatform }) {
         setInvoiceFee(data.invoiceFeeCents == null ? "" : String(data.invoiceFeeCents));
       })
       .catch(e => { if (active) setPricingError(e.message); });
-    return () => { active = false; };
+    }, 0);
+    return () => { active = false; window.clearTimeout(timer); };
   }, [selected, user?.uid]);
 
   async function load() {

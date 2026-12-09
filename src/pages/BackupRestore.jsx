@@ -33,7 +33,8 @@ export function BackupRestore({
     [targetTenantId, setTargetTenantId] = useState(tenantId);
   const platformAdmin = user?.platformAdmin === true;
   useEffect(() => {
-    setTargetTenantId(tenantId);
+    const timer = window.setTimeout(() => setTargetTenantId(tenantId), 0);
+    return () => window.clearTimeout(timer);
   }, [tenantId]);
   useEffect(() => {
     if (!platformAdmin) return;

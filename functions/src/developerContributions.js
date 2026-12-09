@@ -31,7 +31,7 @@ async function githubFetch(path, options = {}) {
   try { response = await fetch(githubApiBase + path, { method: options.method || "GET", headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + token, "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" }, ...(options.body ? { body: JSON.stringify(options.body) } : {}) }); }
   catch { throw new HttpsError("unavailable", "Não foi possível conectar à API do GitHub."); }
   const raw = await response.text(); let data = null;
-  try { data = raw ? JSON.parse(raw) : null; } catch {}
+  try { data = raw ? JSON.parse(raw) : null; } catch { /* Invalid response bodies use the safe null fallback. */ }
   return { status: response.status, data };
 }
 

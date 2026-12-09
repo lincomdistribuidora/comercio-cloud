@@ -10,7 +10,7 @@ test("HTTP: OAuth exige gestor, callback vinculado, conteúdo público opt-in e 
   const directory = await mkdtemp(join(tmpdir(), "orbita-ig-server-")),
     handlers = [];
   let calls = 0;
-  const instagramApi = async (c, path, params) => {
+  const instagramApi = async (c, path) => {
     calls++;
     if (path === "oauth/access_token")
       return { access_token: "private-token-ig" };

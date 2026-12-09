@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useClock } from "../application/useClock";
 import { Card, Button } from "../components/ui";
 
 const DEFAULT_SERVICES = [
@@ -30,13 +31,23 @@ function whatsappUrl(phone, name) {
 const inputClass = "mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-base text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white";
 
 export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
+  const now = useClock();
   const barber = data?.settings?.barbershop || {};
   const modules = new Set(data?.settings?.enabledModules || []);
   const customers = Array.isArray(data?.customers) ? data.customers.filter((item) => !item.archived) : [];
   const visits = Array.isArray(data?.serviceVisits) ? data.serviceVisits : [];
   const appointments = Array.isArray(data?.appointments) ? data.appointments : [];
-  const [services, setServices] = useState(Array.isArray(barber.services) ? barber.services : DEFAULT_SERVICES);
-  const [reminderAfterDays, setReminderAfterDays] = useState(barber.reminderAfterDays || 30);
+  const serverServices = Array.isArray(barber.services) ? barber.services : DEFAULT_SERVICES;
+  const serverReminderAfterDays = barber.reminderAfterDays || 30;
+  const [catalogDraftState, setCatalogDraftState] = useState(null);
+  const catalogDraft = catalogDraftState?.tenantId === tenantId &&
+    catalogDraftState.serverServices === barber.services &&
+    catalogDraftState.serverReminderAfterDays === barber.reminderAfterDays
+    ? catalogDraftState
+    : null;
+  const services = catalogDraft?.services || serverServices;
+  const reminderAfterDays = catalogDraft?.reminderAfterDays || serverReminderAfterDays;
+  const catalogDirty = catalogDraft?.dirty === true;
   const [serviceName, setServiceName] = useState("");
   const [serviceCategory, setServiceCategory] = useState("Cabelo");
   const [servicePrice, setServicePrice] = useState("");
@@ -47,7 +58,6 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
   const [appointmentServices, setAppointmentServices] = useState([]);
   const [appointmentDate, setAppointmentDate] = useState("");
   const [appointmentNotes, setAppointmentNotes] = useState("");
-  const [catalogDirty, setCatalogDirty] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const activeServices = services.filter((item) => item.active !== false);
@@ -57,15 +67,38 @@ export function BarbershopWorkspace({ data, member, run, busy, tenantId }) {
   const canManage = member?.role === "owner";
   const catalogSaved = Array.isArray(barber.services) && barber.services.length > 0 && !catalogDirty;
 
-  useEffect(() => {
-    setServices(Array.isArray(barber.services) ? barber.services : DEFAULT_SERVICES);
-    setCatalogDirty(false);
-    setReminderAfterDays(barber.reminderAfterDays || 30);
-  }, [tenantId, barber.services, barber.reminderAfterDays]);
+  function updateCatalogDraft(update) {
+    setCatalogDraftState((current) => {
+      const base = current?.tenantId === tenantId &&
+        current.serverServices === barber.services &&
+        current.serverReminderAfterDays === barber.reminderAfterDays
+        ? current
+        : {
+            tenantId,
+            serverServices: barber.services,
+            serverReminderAfterDays: barber.reminderAfterDays,
+            services: serverServices,
+            reminderAfterDays: serverReminderAfterDays,
+            dirty: false,
+          };
+      return { ...base, ...(typeof update === "function" ? update(base) : update) };
+    });
+  }
+  function setServices(next) {
+    updateCatalogDraft((current) => ({
+      services: typeof next === "function" ? next(current.services) : next,
+    }));
+  }
+  function setReminderAfterDays(value) {
+    updateCatalogDraft({ reminderAfterDays: value });
+  }
+  function setCatalogDirty(value) {
+    updateCatalogDraft({ dirty: value });
+  }
 
   const dueCustomers = customers.filter((customer) => {
     const due = customer.nextReminderAt?.toDate ? customer.nextReminderAt.toDate().getTime() : Date.parse(customer.nextReminderAt || "");
-    return Number.isFinite(due) && due <= Date.now();
+    return Number.isFinite(due) && due <= now;
   }).sort((a, b) => (Date.parse(a.nextReminderAt || "") || 0) - (Date.parse(b.nextReminderAt || "") || 0));
   const today = new Date().toLocaleDateString("pt-BR");
   const visitsToday = visits.filter((visit) => new Date(visit.date || visit.createdAt).toLocaleDateString("pt-BR") === today).length;

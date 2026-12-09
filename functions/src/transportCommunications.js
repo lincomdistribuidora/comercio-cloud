@@ -3,12 +3,12 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 
 const ROLES = new Set(["manager", "seller", "planner", "dispatcher", "inspector", "maintenance", "driver", "collector"]);
 const TYPES = new Set(["authority", "union", "operator"]);
-const LABELS = { authority: "Órgão gestor · CETURB", union: "Sindicato · GVBUS", operator: "Empresa de ônibus" };
+
 
 function fail(message, code = "failed-precondition") { throw new HttpsError(code, message); }
 function clean(value, max = 240) {
   return typeof value === "string"
-    ? value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, max)
+    ? value.replace(/\p{Cc}/gu, (character) => ["\t", "\n", "\r"].includes(character) ? character : "").trim().slice(0, max)
     : "";
 }
 function uniqueStrings(value, max = 30) {
@@ -72,7 +72,7 @@ export const transportCommunications = onCall({ region: "southamerica-east1" }, 
     const messages = internalSnap.docs
       .map((doc) => ({ id: doc.id, channel: "internal", ...doc.data(), createdAt: iso(doc.get("createdAt")) }))
       .filter((message) => audienceMatches(message, uid, roles, departmentIds))
-      .map(({ createdBy, ...message }) => message);
+      .map(({ createdBy: _createdBy, ...message }) => message);
     const regionalMessages = regionalSnap.docs
       .map((doc) => ({ id: doc.id, channel: "regional", ...doc.data(), createdAt: iso(doc.get("createdAt")) }))
       .filter((message) =>
@@ -80,7 +80,7 @@ export const transportCommunications = onCall({ region: "southamerica-east1" }, 
         (!message.country || message.country === profile.country) &&
         (!message.state || message.state === profile.state),
       )
-      .map(({ senderTenantId, targetTenantIds, createdBy, ...message }) => message);
+      .map(({ senderTenantId: _senderTenantId, targetTenantIds: _targetTenantIds, createdBy: _createdBy, ...message }) => message);
     const directory = tenantsSnap.docs
       .filter((doc) => doc.id !== tenantId)
       .map((doc) => ({ id: doc.id, ...doc.data() }))
@@ -146,7 +146,7 @@ export const transportCommunications = onCall({ region: "southamerica-east1" }, 
   if (!targetTypes.every((type) => allowedTypes.has(type))) fail("Este perfil não pode publicar para um dos tipos de organização selecionados.");
   if (targetTypes.length === 0 && targetTenantIds.length === 0) fail("Selecione ao menos uma organização destinatária.");
   if (targetTenantIds.includes(tenantId)) fail("Não é possível enviar uma mensagem para o próprio estabelecimento.");
-  let recipients = [];
+  let recipients;
   if (targetTenantIds.length) {
     const snapshots = await Promise.all(targetTenantIds.map((id) => db.doc(`tenants/${id}`).get()));
     recipients = snapshots.map((snap) => ({ snap, data: snap.data() }));

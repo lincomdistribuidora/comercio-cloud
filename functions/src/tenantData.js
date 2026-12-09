@@ -111,7 +111,6 @@ async function deleteCollection(db, tenant, uid, name, selection, meter) {
     meter.firestoreWrites += deleted * (name === "employees" ? 3 : 1);
   } catch (error) {
     if (!writerClosed) {
-      writerClosed = true;
       await writer.close().catch(() => {});
     }
     await Promise.allSettled(pending);

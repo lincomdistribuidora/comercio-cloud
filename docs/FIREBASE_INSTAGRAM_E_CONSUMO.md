@@ -1,6 +1,6 @@
 # Validar Instagram com Firebase Functions e consumo por empresa
 
-**Revisado em 30/11/2026.** O fluxo documentado deve ser testado a partir da branch `homologacao`, baseada no estado atual de `main` e contendo a orientação manual de instalação do PWA. As credenciais e recursos descritos abaixo dependem do projeto Firebase que você selecionar.
+**Revisado em 08/12/2026 para a branch `dev` (versão 0.26.8).** A branch `dev` contém o código em desenvolvimento; ela não é, por si só, um ambiente Firebase isolado. Use os emuladores ou um projeto Firebase de teste separado. Não aponte os testes para o projeto de produção. Consulte [o estado atual do Órbita](ESTADO_ATUAL_2026-12-08.md) e [autenticação e segurança](AUTENTICACAO_E_SEGURANCA.md).
 
 ## Escopo atual no adaptador Firebase
 
@@ -13,7 +13,7 @@
 - Site público usa uma projeção por lista permitida, sem documentos operacionais. Endereços personalizados são únicos e registrados transacionalmente. Publicar/despublicar controla a disponibilidade.
 - Consumo instrumentado mensal por empresa e UID, com acessos públicos separados, no menu **Consumo**. Operador da plataforma pode escolher outra empresa.
 
-Este adaptador não equivale à migração automática de todos os dados locais. O código atual já usa Cloud Functions para comandos de negócio e Firebase Storage para logos, cardápios, arquivos e anexos que os respectivos módulos suportam. Site público, cardápios e conexão Instagram têm projeções e regras próprias; a importação legada Firebase descrita adiante também está disponível para tenant vazio. Backup/restauração completa, servidor local compartilhado, dados de demonstração e alguns fluxos locais continuam com comportamento/limites próprios. Confira os módulos e restrições de `ESTADO_ATUAL_E_ROTEIRO_EXECUCAO_2026-11-30.md` e teste em projeto/tenant isolado antes de tratar a nuvem como ambiente validado. Dados locais não são copiados automaticamente.
+Este adaptador não equivale à migração automática de todos os dados locais. O código atual já usa Cloud Functions para comandos de negócio e Firebase Storage para logos, cardápios, arquivos e anexos que os respectivos módulos suportam. Site público, cardápios e conexão Instagram têm projeções e regras próprias; a importação legada Firebase descrita adiante também está disponível para tenant vazio. Backup/restauração completa, servidor local compartilhado, dados de demonstração e alguns fluxos locais continuam com comportamento/limites próprios. Confira os módulos e restrições de `ESTADO_ATUAL_2026-12-08.md` e teste em emuladores ou projeto isolado antes de tratar a nuvem como ambiente validado. Dados locais não são copiados automaticamente.
 
 A autenticação Firebase continua sendo do Órbita; a autorização Meta só conecta uma conta social à loja. Não usar projetos ou credenciais corporativos da Macro Ambiental.
 
@@ -23,7 +23,7 @@ Com a árvore de trabalho limpa (confira `git status`; preserve alterações loc
 
 ```bash
 git fetch origin
-git switch --track origin/homologacao
+git switch --track origin/dev
 npm ci
 npm --prefix functions ci
 npm test
@@ -34,8 +34,8 @@ npm --prefix functions run check
 Se a branch já existir localmente:
 
 ```bash
-git switch homologacao
-git pull --ff-only origin homologacao
+git switch dev
+git pull --ff-only origin dev
 ```
 
 ## 2. Preparar o projeto no Console Firebase
@@ -102,7 +102,7 @@ firebase functions:secrets:set INSTAGRAM_ENCRYPTION_KEY --project ID_PROJETO
 
 Cole a chave gerada apenas no prompt do comando de segredo e guarde-a com segurança. Não a envie no chat. Não gere uma chave nova em cada deploy: ela precisa permanecer igual para decifrar os tokens já salvos. Uma rotação futura exige recifrar os tokens ou desconectar/reconectar as lojas; não há rotação automática nesta entrega.
 
-Após revisar a branch `homologacao` e preparar o projeto de teste:
+Após atualizar a branch `dev` e preparar os emuladores ou o projeto Firebase isolado de teste:
 
 ```bash
 firebase deploy --only functions:orbita,firestore --project ID_PROJETO
@@ -116,7 +116,7 @@ TTL: conferir em Firestore → Time-to-live a política `instagramOAuthStates.ex
 
 ## 4. Publicar frontend de teste no Render
 
-Criar/atualizar o **Static Site** do repositório na branch `homologacao` para o teste; não alterar o deploy de produção:
+Se houver um serviço de teste configurado, apontá-lo para a branch `dev` e confirmar as variáveis do projeto isolado; não alterar o deploy de produção. A branch Git não separa Auth, Firestore, Storage nem Functions:
 
 - Build: `npm ci && npm run build`.
 - Publish directory: `dist`.
@@ -162,14 +162,7 @@ No menu **Consumo**, consultar o mês e informar tarifas em reais por milhão de
 
 ### Operador da plataforma
 
-Ser proprietário de uma loja não concede acesso global. Para o painel listar outras empresas, o operador precisa da custom claim `platformAdmin=true`, atribuída por um administrador autorizado via Admin SDK. Com Application Default Credentials configuradas para seu projeto pessoal:
-
-```bash
-cd functions
-node scripts/platform-admin.mjs ID_PROJETO UID_DO_SEU_USUARIO
-```
-
-Preserva outras claims. Sair e entrar novamente no Órbita para atualizar o token. Não colocar chave de service account no frontend ou no Git. Em **Consumo**, clicar **Carregar empresas da plataforma**, escolher empresa e consultar o mês. A lista é limitada a 100 empresas nesta etapa.
+Ser proprietário de uma loja não concede acesso global. **Pendência de alinhamento:** scripts administrativos definem a custom claim `platformAdmin`, mas `functions/src/domain/platformOperator.js` (também usado pelo backend) atualmente autoriza por e-mail verificado em lista fixa e não lê essa claim. A claim isolada não concede acesso segundo o helper atual. Para a tela de Consumo listar outras empresas, a conta precisa atender à política que o helper verifica; não use o script de custom claim abaixo como concessão de acesso. A decisão sobre a política administrativa, sua implementação e seus testes está pendente. Consulte [autenticação e segurança](AUTENTICACAO_E_SEGURANCA.md).
 
 ## 7. Verificações locais sem dados reais
 
@@ -177,7 +170,7 @@ Preserva outras claims. Sair e entrar novamente no Órbita para atualizar o toke
 npm test
 npm --prefix functions test
 npm --prefix functions run check
-npm run build
+npm run build -- --mode emulator
 ```
 
 Integração de Firestore e regras com emulador (JDK exigido pelo Firebase CLI instalado; versões atuais exigem Java 21+):
@@ -220,7 +213,7 @@ VITE_SHOW_LEGACY_EXPORT_MENU=true
 
 Reinicie o Vite. No estabelecimento novo, entre como proprietário → **Exportar sistema antigo** → autentique com a conta antiga → leia as três coleções → baixe o JSON. O arquivo contém dados pessoais/comerciais: preserve uma cópia fora do Git (`exports/` já é ignorado). Leituras do projeto antigo são cobradas nele e não entram na medição do projeto novo. Para um retrato consistente, não registre operações no sistema antigo durante a exportação; depois de migrar para valer, não mantenha vendas simultâneas nos dois sistemas.
 
-No fluxo Firebase de importação do legado, selecione o JSON `orbita-legacy-v1`, confira prévia, empresa de destino, avisos e confirme apenas se o tenant estiver vazio e em BRL. O backend exige autorização de proprietário ativo ou operador de plataforma conforme a tela/ação utilizada. Para o fluxo completo, siga PRODUCAO_HOMOLOGACAO_MIGRACAO.md; não use operações individuais como substituto.
+No fluxo Firebase de importação do legado, selecione o JSON `orbita-legacy-v1`, confira prévia, empresa de destino, avisos e confirme apenas se o tenant estiver vazio e em BRL. O backend exige autorização de proprietário ativo ou operador de plataforma conforme a tela/ação utilizada. Para o fluxo completo, consulte `PRODUCAO_HOMOLOGACAO_MIGRACAO.md`, agora como inventário e checklist seguro de teste; não use operações individuais como substituto.
 
 O servidor valida novamente o arquivo completo. Importa produtos e estoque atual, clientes e saldo atual em centavos, vendas como histórico sem repetir efeitos em caixa, estoque ou dívida. Preserva IDs de origem/aliases e liga itens/clientes quando o vínculo é único. Não transfere usuários, senhas, fotos, cardápios, anexos ou coleções além de produtos/clientes/vendas. Esses recursos não existem no arquivo exportado.
 

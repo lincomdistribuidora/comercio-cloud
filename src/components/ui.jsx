@@ -14,25 +14,43 @@ export function Button({ children, secondary = false, ...props }) {
 }
 /** Campo acessível; name e validação seguem o formulário nativo. */
 export function Field({ label, children, ...props }) {
-  const controlId = useId(),
-    labelId = controlId + "-label";
+  const generatedId = useId();
+  const childList = Children.toArray(children);
+  const isNativeControl = (child) =>
+    isValidElement(child) &&
+    ["input", "select", "textarea"].includes(child.type);
+  const firstControl =
+    childList.find(isNativeControl) ||
+    (childList.length === 1 && isValidElement(childList[0])
+      ? childList[0]
+      : null);
+  const controlId = props.id || firstControl?.props.id || generatedId;
+  const labelId = controlId + "-label";
   return (
     <div className="block space-y-1.5 text-sm font-medium">
       <label id={labelId} htmlFor={controlId}>
         {label}
       </label>
       {children ? (
-        Children.map(children, (child) => {
-          if (
-            !isValidElement(child) ||
-            !["input", "select", "textarea"].includes(child.type)
-          ) {
-            return child;
+        Children.map(children, (child, index) => {
+          if (!isValidElement(child)) return child;
+          if (["input", "select", "textarea"].includes(child.type)) {
+            return cloneElement(child, {
+              id: child.props.id || (child === firstControl ? controlId : controlId + "-" + index),
+              name: child.props.name || props.name,
+              autoComplete: child.props.autoComplete || props.autoComplete,
+              "aria-labelledby": child.props["aria-labelledby"] || labelId,
+            });
           }
-          return cloneElement(child, {
-            id: child.props.id || controlId,
-            "aria-labelledby": child.props["aria-labelledby"] || labelId,
-          });
+          if (childList.length === 1) {
+            return cloneElement(child, {
+              id: child.props.id || controlId,
+              name: child.props.name || props.name,
+              autoComplete: child.props.autoComplete || props.autoComplete,
+              "aria-labelledby": child.props["aria-labelledby"] || labelId,
+            });
+          }
+          return child;
         })
       ) : (
         <input {...props} id={controlId} aria-labelledby={labelId} />

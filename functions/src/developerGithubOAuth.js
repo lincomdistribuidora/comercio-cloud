@@ -15,7 +15,7 @@ function secretValue(secret, name) {
   try {
     const value = String(secret.value() || "").trim();
     if (value) return value;
-  } catch {}
+  } catch { /* Secret Manager may be unavailable; fall back to the environment. */ }
   return String(process.env[name] || "").trim();
 }
 

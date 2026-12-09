@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useMemo, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { usePanelBack } from "../application/usePanelBack";
 import { prepareCompanyImport } from "../domain/legacyImport";
@@ -16,30 +16,23 @@ export function ImportCompany({
 }) {
   const { t } = useTranslation(),
     f = (k) => t("companyMigration." + k),
-    [input, setInput] = useState(null),
-    [preview, setPreview] = useState(null),
+    [input, setInput] = useState(initialInput || null),
     [error, setError] = useState(""),
     [confirmed, setConfirmed] = useState(false),
     [done, setDone] = useState(false),
     [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
-  useEffect(() => {
-    if (!initialInput) return;
-    setInput(initialInput);
-    setConfirmed(false);
-    setDone(false);
+  const { preview, previewError } = useMemo(() => {
+    if (!input) return { preview: null, previewError: "" };
     try {
-      setPreview(prepareCompanyImport(initialInput, data));
-      setError("");
-    } catch (error) {
-      setError(error.message);
-      setPreview(null);
+      return { preview: prepareCompanyImport(input, data), previewError: "" };
+    } catch (cause) {
+      return { preview: null, previewError: cause.message };
     }
-  }, [initialInput]);
+  }, [input, data]);
   usePanelBack(onClose, true, 20);
   async function select(e) {
     setError("");
-    setPreview(null);
     setInput(null);
     setConfirmed(false);
     try {
@@ -47,8 +40,8 @@ export function ImportCompany({
       if (!file) return;
       if (file.size > 10 * 1024 * 1024) throw Error(t("migration.size"));
       const input = JSON.parse(await file.text());
-      setPreview(prepareCompanyImport(input, data));
       setInput(input);
+      setError("");
     } catch (e) {
       setError(e.message);
     }
@@ -79,9 +72,9 @@ export function ImportCompany({
             accept=".json,application/json"
             onChange={select}
           />
-          {error && (
+          {(error || previewError) && (
             <p role="alert" className="my-4 text-red-600">
-              {error}
+              {error || previewError}
             </p>
           )}
           {preview && (

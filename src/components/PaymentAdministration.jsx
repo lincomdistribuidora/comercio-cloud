@@ -24,7 +24,10 @@ export function PaymentAdministration() {
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => {
+    const timer = window.setTimeout(reload, 0);
+    return () => window.clearTimeout(timer);
+  }, [reload]);
 
   async function save(event) {
     event.preventDefault();

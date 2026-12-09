@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { normalizeReverseGeocodeAddress } from "./propertyLocation";
 
 let leafletPromise;
@@ -55,18 +55,23 @@ export function PropertyLocationPicker({ value = {}, onChange, active = true }) 
   const [message, setMessage] = useState("");
   const [working, setWorking] = useState(false);
   const valueRef = useRef(value);
-  valueRef.current = value;
+  const onChangeRef = useRef(onChange);
+  useLayoutEffect(() => {
+    valueRef.current = value;
+    onChangeRef.current = onChange;
+  }, [value, onChange]);
 
-  function updatePoint(latitude, longitude, address = {}) {
-    onChange?.({ ...valueRef.current, ...address, latitude, longitude });
-  }
+  const updatePoint = useCallback((latitude, longitude, address = {}) => {
+    onChangeRef.current?.({ ...valueRef.current, ...address, latitude, longitude });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     loadLeaflet().then((L) => {
       if (cancelled || !mapElement.current || mapRef.current) return;
-      const hasPoint = value.latitude != null && value.latitude !== "" && value.longitude != null && value.longitude !== "" && Number.isFinite(Number(value.latitude)) && Number.isFinite(Number(value.longitude));
-      const center = hasPoint ? [Number(value.latitude), Number(value.longitude)] : [-15.78, -47.93];
+      const currentValue = valueRef.current;
+      const hasPoint = currentValue.latitude != null && currentValue.latitude !== "" && currentValue.longitude != null && currentValue.longitude !== "" && Number.isFinite(Number(currentValue.latitude)) && Number.isFinite(Number(currentValue.longitude));
+      const center = hasPoint ? [Number(currentValue.latitude), Number(currentValue.longitude)] : [-15.78, -47.93];
       const map = L.map(mapElement.current).setView(center, hasPoint ? 16 : 4);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
@@ -98,7 +103,7 @@ export function PropertyLocationPicker({ value = {}, onChange, active = true }) 
         markerRef.current = null;
       }
     };
-  }, []);
+  }, [updatePoint]);
 
   useEffect(() => {
     if (active && mapRef.current) setTimeout(() => mapRef.current?.invalidateSize(), 100);

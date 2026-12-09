@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
 import { Card, Button, Field } from "../components/ui";
@@ -21,8 +21,10 @@ const empty = {
   settings: { dispatcherReminderMinutes: 15, terminalReminderMinutes: 10, attendanceEnabled: true, driverPortalEnabled: true, whatsappMessage: "Olá, {nome}. Você está escalado para a linha {linha} às {hora}, em {local}. A equipe aguarda sua apresentação." },
 };
 const employeeRoles = [["driver","Motorista"],["collector","Cobrador"],["inspector","Fiscal de terminal"],["dispatcher","Soltador de veículos"],["maintenance","Manutenção"],["planner","Planejamento"],["manager","Administrador"],["seller","Colaborador"]];
-const roleLabels = Object.fromEntries(employeeRoles);
+
 const typeLabels = { authority: "Órgão gestor · CETURB", union: "Sindicato · GVBUS", operator: "Empresa de ônibus" };
+const transportManagementApi = httpsCallable(firebase.functions, "transportManagement");
+const transportCommunicationsApi = httpsCallable(firebase.functions, "transportCommunications");
 
 function Records({ rows, emptyText, onEdit, onDelete, onReuse, onWhatsApp, canWhatsApp, canEdit = true, canDelete = true }) {
   if (!rows.length) return <div className="rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-500 dark:border-slate-700">{emptyText}</div>;
@@ -33,7 +35,7 @@ function Records({ rows, emptyText, onEdit, onDelete, onReuse, onWhatsApp, canWh
 }
 
 export function TransportWorkspace({ tenantId, tenantName, data, member }) {
-  const [section, setSection] = useState("lines");
+  const [requestedSection, setRequestedSection] = useState("lines");
   const can = (permission) => member?.role === "owner" || member?.permissions?.includes(permission) || member?.permissions?.includes("transport.manage");
   const enabledTransportModules = new Set(data?.settings?.enabledModules || []);
   const modulesForKind = {
@@ -60,8 +62,17 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     (kind !== "attendance" || rows.settings[0]?.attendanceEnabled !== false) &&
     (!selfServiceRole || ["shifts", "attendance"].includes(kind))
   );
+  const section = requestedSection === "communications" || visibleKinds.includes(requestedSection)
+    ? requestedSection
+    : visibleKinds[0] || (hasCommunicationModule ? "communications" : "lines");
+  function setSection(next) {
+    setRequestedSection(next);
+    setDraft(empty[next] || empty.lines);
+    setEditingId("");
+    setError("");
+    setMessage("");
+  }
   const [sharedLines, setSharedLines] = useState([]);
-  const communicationsApi = httpsCallable(firebase.functions, "transportCommunications");
   const [communications, setCommunications] = useState([]);
   const [communicationDirectory, setCommunicationDirectory] = useState([]);
   const [communicationError, setCommunicationError] = useState("");
@@ -74,25 +85,24 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const api = httpsCallable(firebase.functions, "transportManagement");
   const lineById = useMemo(() => new Map(rows.lines.map(row => [row.id, row])), [rows.lines]);
 
-  async function refresh() {
-    const result = await api({ action: "list", tenantId });
+  const refresh = useCallback(async () => {
+    const result = await transportManagementApi({ action: "list", tenantId });
     const records = result.data?.records && typeof result.data.records === "object" ? result.data.records : {};
     setRows(Object.fromEntries(KINDS.map(kind => [kind, Array.isArray(records[kind]) ? records[kind] : []])));
     setSharedLines(Array.isArray(result.data?.sharedLines) ? result.data.sharedLines : []);
-  }
-  async function refreshCommunications() {
-    const result = await communicationsApi({ action: "list", tenantId });
+  }, [tenantId]);
+  const refreshCommunications = useCallback(async () => {
+    const result = await transportCommunicationsApi({ action: "list", tenantId });
     setCommunications(Array.isArray(result.data?.messages) ? result.data.messages : []);
     setCommunicationDirectory(Array.isArray(result.data?.directory) ? result.data.directory : []);
-  }
+  }, [tenantId]);
   async function sendCommunication(event) {
     event.preventDefault();
     setCommunicationBusy(true); setCommunicationError("");
     try {
-      await communicationsApi({ action: "send", tenantId, ...communicationDraft });
+      await transportCommunicationsApi({ action: "send", tenantId, ...communicationDraft });
       setCommunicationDraft({ channel: communicationDraft.channel, title: "", body: "", departmentIds: [], roles: [], targetTypes: [], targetTenantIds: [] });
       await refreshCommunications();
     } catch (cause) { setCommunicationError(cause.message || "Não foi possível publicar o comunicado."); }
@@ -106,11 +116,17 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     });
   }
   useEffect(() => {
-    refreshCommunications().catch(cause => setCommunicationError(cause.message || "Não foi possível carregar os comunicados."));
-  }, [tenantId]);
-  useEffect(() => { refresh().catch(cause => setError(cause.message || "Não foi possível carregar os dados de transporte.")); }, [tenantId]);
-  useEffect(() => { if (section !== "communications" && !visibleKinds.includes(section)) setSection(visibleKinds[0] || (hasCommunicationModule ? "communications" : "lines")); }, [section, visibleKinds.join(","), canCommunicate, hasCommunicationModule]);
-  useEffect(() => { if (section === "communications") return; setDraft(empty[section]); setEditingId(""); setError(""); setMessage(""); }, [section]);
+    const timer = window.setTimeout(() => {
+      void refreshCommunications().catch(cause => setCommunicationError(cause.message || "Não foi possível carregar os comunicados."));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [refreshCommunications]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void refresh().catch(cause => setError(cause.message || "Não foi possível carregar os dados de transporte."));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [refresh]);
 
   async function save(event) {
     event.preventDefault();
@@ -119,7 +135,7 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     if (section === "dayTypes") value.weekdays = String(draft.weekdays || "").split(",").map(item => item.trim().toUpperCase()).filter(Boolean);
     if (section === "lines") value.dayTypeIds = String(draft.dayTypeIds || "").split(",").map(item => item.trim()).filter(Boolean);
     try {
-      await api({ action: "save", tenantId, kind: section, id: section === "settings" ? "config" : editingId || undefined, record: value });
+      await transportManagementApi({ action: "save", tenantId, kind: section, id: section === "settings" ? "config" : editingId || undefined, record: value });
       await refresh(); setDraft(empty[section]); setEditingId(""); setMessage("Registro salvo.");
     } catch (cause) { setError(cause.message || "Não foi possível salvar."); }
     finally { setBusy(false); }
@@ -127,7 +143,7 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
   function edit(row) { setEditingId(row.id); setDraft({ ...empty[section], ...row, weekdays: Array.isArray(row.weekdays) ? row.weekdays.join(", ") : "", dayTypeIds: Array.isArray(row.dayTypeIds) ? row.dayTypeIds.join(", ") : "" }); setMessage(""); }
   async function remove(row) {
     if (!window.confirm("Excluir este registro?")) return;
-    try { await api({ action: "delete", tenantId, kind: section, id: row.id }); await refresh(); }
+    try { await transportManagementApi({ action: "delete", tenantId, kind: section, id: row.id }); await refresh(); }
     catch (cause) { setError(cause.message || "Não foi possível excluir."); }
   }
   function reuse(row) { setEditingId(""); setDraft({ ...empty.lines, ...row, id: undefined, published: false, sourceLineId: row.lineId || row.id, startDate: new Date().toISOString().slice(0,10), endDate: "", status: "draft" }); setMessage("Cópia preparada. Defina o início da nova vigência e salve."); }

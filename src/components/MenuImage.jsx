@@ -14,11 +14,10 @@ export function MenuImage({
   useEffect(() => {
     let active = true,
       temp = "";
-    setImage(null);
     if (id) {
       const remote = `/__orbita-media/${encodeURIComponent(tenantId)}/${encodeURIComponent(id)}`;
       if (isFirebase) firebaseMediaStore.read(tenantId,id,"menus",true).then(blob => { if (active && blob) { temp = URL.createObjectURL(blob); setImage({id,tenantId,url:temp}); } }).catch(() => {});
-      else if (publicView && sharedLocal) setImage({ id, tenantId, url: remote });
+      else if (publicView && sharedLocal) temp = remote;
       else
         localFileStore
           .download(tenantId, id)
@@ -27,7 +26,7 @@ export function MenuImage({
             if (blob) {
               temp = URL.createObjectURL(blob);
               setImage({ id, tenantId, url: temp });
-            } else if (sharedLocal) setImage({ id, tenantId, url: remote });
+            } else if (sharedLocal) temp = remote;
           })
           .catch(() => {});
     }
@@ -36,6 +35,7 @@ export function MenuImage({
       if (temp) URL.revokeObjectURL(temp);
     };
   }, [tenantId, id, publicView]);
+  const remoteUrl = id && !isFirebase && sharedLocal && publicView ? `/__orbita-media/${encodeURIComponent(tenantId)}/${encodeURIComponent(id)}` : "";
   return image?.id === id && image.tenantId === tenantId ? (
     <img
       className={className}
@@ -44,5 +44,5 @@ export function MenuImage({
       loading="lazy"
       onError={() => setImage(null)}
     />
-  ) : null;
+  ) : remoteUrl ? <img className={className} src={remoteUrl} alt={alt} loading="lazy"/> : null;
 }

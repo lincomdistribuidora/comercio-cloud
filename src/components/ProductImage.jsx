@@ -2,18 +2,17 @@ import { useState, useEffect } from "react";
 import { productImages } from "../application/productImages";
 /** URLs temporárias são revogadas ao trocar imagem, loja ou desmontar a lista. */
 export function ProductImage({ tenantId, product }) {
-  const [url, setUrl] = useState("");
+  const [image, setImage] = useState(null);
   useEffect(() => {
     let active = true,
       objectUrl = "";
-    setUrl("");
     if (product.imageId)
       productImages
         .read(tenantId, product.imageId)
         .then((blob) => {
           if (active && blob) {
             objectUrl = URL.createObjectURL(blob);
-            setUrl(objectUrl);
+            setImage({ tenantId, imageId: product.imageId, url: objectUrl });
           }
         })
         .catch(() => {});
@@ -22,6 +21,7 @@ export function ProductImage({ tenantId, product }) {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [tenantId, product.imageId]);
+  const url = image?.tenantId === tenantId && image.imageId === product.imageId ? image.url : "";
   return url ? (
     <img
       src={url}

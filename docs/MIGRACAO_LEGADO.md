@@ -2,13 +2,13 @@
 
 ## Estado atual
 
-A importação do legado está disponível no modo local e também no adaptador Firebase, com fluxo de plataforma/Cloud Functions para uma empresa de destino nova. O exportador continua sendo somente leitura e não se conecta automaticamente ao projeto antigo. Este documento descreve o formato e o caminho local; para pré-requisitos e homologação Firebase, consulte PRODUCAO_HOMOLOGACAO_MIGRACAO.md. O estado dos dados reais não pode ser inferido apenas pelo código: confirme no ambiente autorizado antes de iniciar nova migração.
+A importação do legado está disponível no modo local e também no adaptador Firebase, com fluxo de plataforma/Cloud Functions para uma empresa de destino nova. O exportador continua sendo somente leitura e não se conecta automaticamente ao projeto antigo. Este documento descreve o formato e o caminho local; para checklist de segurança e validação isolada do fluxo Firebase, consulte [PRODUCAO_HOMOLOGACAO_MIGRACAO.md](PRODUCAO_HOMOLOGACAO_MIGRACAO.md). O estado dos dados reais não pode ser inferido apenas pelo código: confirme no ambiente autorizado antes de iniciar nova migração.
 
 O exportador lê somente as coleções `produtos`, `clientes` e `vendas` do Firestore antigo, que representa uma única empresa. A importação de empresa inclui as três tabelas e remapeia suas relações para a unidade de destino. Não migra usuários/senhas, fornecedores, equipe ou arquivos. O saldo atual do cliente entra como ajuste inicial sem movimentar caixa, não como venda/recebimento duplicado.
 
 ## Fluxo local documentado aqui
 
-As etapas técnicas abaixo exportam e importam no modo local. O fluxo Firebase de plataforma/Functions tem outras pré-condições e deve seguir [PRODUCAO_HOMOLOGACAO_MIGRACAO.md](PRODUCAO_HOMOLOGACAO_MIGRACAO.md).
+As etapas técnicas abaixo exportam e importam no modo local. O fluxo Firebase de plataforma/Functions tem outras pré-condições e deve seguir o checklist de validação isolada em [PRODUCAO_HOMOLOGACAO_MIGRACAO.md](PRODUCAO_HOMOLOGACAO_MIGRACAO.md). Não use produção para ensaios.
 
 ## Opção mais simples: tela temporária local
 

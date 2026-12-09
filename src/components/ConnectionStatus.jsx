@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
+import { useClock } from "../application/useClock";
 import { AlertTriangle, LoaderCircle, Wifi, WifiOff } from "lucide-react";
 
 const WARNING_AFTER_MS = 30_000;
-const CLOCK_REFRESH_MS = 5_000;
 
 function clockLabel(value) {
   if (!value) return "";
@@ -18,16 +18,14 @@ function clockLabel(value) {
 /** Status da conectividade e da última atualização do contexto atualmente aberto. */
 export function ConnectionStatus({ sync, contextLabel = "esta página" }) {
   const [browserOnline, setBrowserOnline] = useState(() => globalThis.navigator?.onLine !== false);
-  const [clock, setClock] = useState(Date.now());
+  const clock = useClock();
 
   useEffect(() => {
     const onOnline = () => setBrowserOnline(true);
     const onOffline = () => setBrowserOnline(false);
-    const timer = window.setInterval(() => setClock(Date.now()), CLOCK_REFRESH_MS);
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
     return () => {
-      window.clearInterval(timer);
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
     };

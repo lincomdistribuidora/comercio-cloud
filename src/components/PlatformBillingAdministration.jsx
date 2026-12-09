@@ -7,7 +7,7 @@ const call=()=>httpsCallable(firebase.functions,"billingAdministration");
 export function PlatformBillingAdministration(){
  const [modules,setModules]=useState({}),[email,setEmail]=useState(""),[partners,setPartners]=useState([]),[maxEstablishments,setMaxEstablishments]=useState(1000),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
  async function reload(){setBusy(true);try{const {data}=await call()({action:"get"});setModules(data.modulePricing?.modules||{});setPartners(data.testPartners||[]);setMaxEstablishments(data.accountLimits?.maxEstablishments||1000);setError("");}catch(e){setError(e.message);}finally{setBusy(false);}}
- useEffect(()=>{reload();},[]);
+ useEffect(()=>{const timer=window.setTimeout(reload,0);return()=>window.clearTimeout(timer);},[]);
  function change(id,key,value){setModules(m=>({...m,[id]:{monthlyCents:m[id]?.monthlyCents??0,enabled:m[id]?.enabled??true,[key]:value}}));}
  async function saveLimits(){setBusy(true);setError("");try{await call()({action:"save_account_limits",maxEstablishments:Number(maxEstablishments)});setMessage("Limite de estabelecimentos atualizado.");}catch(e){setError(e.message);}finally{setBusy(false);}}
  async function save(){setBusy(true);setError("");try{await call()({action:"save_module_pricing",modules});setMessage("Controladores de preço dos módulos salvos. Todos permanecem abertos.");}catch(e){setError(e.message);}finally{setBusy(false);}}

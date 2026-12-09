@@ -53,7 +53,7 @@ async function persistentGet(key) {
   } catch { reportStorageProblem("unavailable"); return null; }
 }
 async function persistentPut(entry) {
-  let bytes = 0;
+  let bytes;
   try { bytes = new TextEncoder().encode(JSON.stringify(entry.data ?? null)).byteLength; } catch { bytes = 0; }
   if (!(await canStoreLocally(bytes))) return false;
   try {

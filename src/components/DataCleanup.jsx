@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Card, Button } from "./ui";
 
 const COLLECTIONS = [
@@ -18,7 +18,7 @@ const COLLECTIONS = [
   ["migrationState", "Estado da migração antiga"],
 ];
 const initialSelection = () => Object.fromEntries(COLLECTIONS.map(([key]) => [key, { mode: "all", ids: [] }]));
-const labelFor = (key) => COLLECTIONS.find(([name]) => name === key)?.[1] || key;
+
 
 /** Limpeza real no Firestore. A conta e o vínculo do proprietário são protegidos no backend. */
 export function DataCleanup({ tenantId, tenantName, run, onComplete }) {
@@ -32,16 +32,28 @@ export function DataCleanup({ tenantId, tenantName, run, onComplete }) {
   const [confirmation, setConfirmation] = useState("");
   const [review, setReview] = useState(false);
   const [result, setResult] = useState(null);
+  const runRef = useRef(run);
+  useLayoutEffect(() => { runRef.current = run; }, [run]);
 
-  async function loadSummary() {
+  const loadSummary = useCallback(async (isActive = () => true) => {
     setBusy(true);
     setError("");
-    const response = await run("tenantData", { action: "summary" });
-    if (response && response.counts) setCounts(response.counts);
-    else setError("Não foi possível carregar as tabelas. Verifique sua autorização e tente novamente.");
-    setBusy(false);
-  }
-  useEffect(() => { loadSummary(); }, [tenantId]);
+    try {
+      const response = await runRef.current("tenantData", { action: "summary" });
+      if (!isActive()) return;
+      if (response && response.counts) setCounts(response.counts);
+      else setError("Não foi possível carregar as tabelas. Verifique sua autorização e tente novamente.");
+    } catch (cause) {
+      if (isActive()) setError(cause.message || "Não foi possível carregar as tabelas.");
+    } finally {
+      if (isActive()) setBusy(false);
+    }
+  }, []);
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => { if (active) void loadSummary(() => active); }, 0);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [loadSummary, tenantId]);
 
   async function openCollection(name) {
     setActive(name);
@@ -136,7 +148,7 @@ export function DataCleanup({ tenantId, tenantName, run, onComplete }) {
           {COLLECTIONS.map(([name, label]) => {
             const selected = selectedCounts[name] || 0;
             const total = counts?.[name] || 0;
-            const mode = selection[name]?.mode || "all";
+            
             return (
               <section key={name} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
                 <div className="flex flex-wrap items-center justify-between gap-3">

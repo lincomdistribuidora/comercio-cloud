@@ -113,7 +113,7 @@ export function normalizeIndustries(values) {
   return [...new Set((Array.isArray(values) ? values : []).filter((id) => allowed.has(id)))];
 }
 
-export const TRANSPORT_BASE_MODULES = Object.freeze(["quality", "suppliers", "finance", "website"]);
+export const TRANSPORT_BASE_MODULES = Object.freeze(["transport", "quality", "suppliers", "finance", "website"]);
 const TRANSPORT_MODULE_DEFAULTS = Object.freeze({
   authority: ["transport_planning", "transport_scheduling", "transport_traffic_admin", "transport_staff", "transport_fleet", "transport_communications"],
   union: ["transport_staff", "transport_communications"],

@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getApp } from "firebase/app";
 import { httpsCallable } from "firebase/functions";
 import { firebase, isFirebase } from "../infrastructure/firebase";
 import { Bell, BellOff, Check, LoaderCircle } from "lucide-react";
 
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY || "";
+const USE_EMULATORS = import.meta.env.VITE_USE_EMULATORS === "true";
+function localDeviceKey() { return `orbita:emulator-notifications:${firebase.auth?.currentUser?.uid || "anonymous"}`; }
+function localDeviceEnabled() { try { return localStorage.getItem(localDeviceKey()) === "true"; } catch { return false; } }
 const DEFAULTS = { platform: true, products: true, support: true, billing: true };
 const OPTIONS = [
   ["platform", "Avisos importantes da plataforma"],
@@ -34,8 +37,8 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
   const [error, setError] = useState("");
   const visibleOptions = supportOnly ? OPTIONS.filter(([key]) => key === "support") : OPTIONS;
 
-  async function readDeviceToken() {
-    if (!VAPID_KEY || typeof Notification === "undefined" || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return "";
+  const readDeviceToken = useCallback(async () => {
+    if (USE_EMULATORS || !VAPID_KEY || typeof Notification === "undefined" || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return "";
     try {
       const messagingSdk = await import("firebase/messaging");
       if (!(await messagingSdk.isSupported())) return "";
@@ -46,27 +49,33 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
         serviceWorkerRegistration: registration,
       });
     } catch { return ""; }
-  }
+  }, []);
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     if (!isFirebase || typeof Notification === "undefined") return;
     try {
-      const token = await readDeviceToken();
+      const token = USE_EMULATORS ? "" : await readDeviceToken();
       setDeviceToken(token);
       const { data } = await notify({ action: "status", token });
+      const localEnabled = USE_EMULATORS && localDeviceEnabled();
       setCategories({ ...DEFAULTS, ...(data.categories || {}) });
-      setEnabledDevices(data.enabledDevices || 0);
-      setCurrentDeviceEnabled(data.currentDeviceEnabled === true);
+      setEnabledDevices(USE_EMULATORS ? Math.max(data.enabledDevices || 0, localEnabled ? 1 : 0) : data.enabledDevices || 0);
+      setCurrentDeviceEnabled(USE_EMULATORS ? localEnabled : data.currentDeviceEnabled === true);
     } catch (e) {
       setError(e.message || "Não foi possível carregar suas preferências.");
     }
-  }
+  }, [readDeviceToken]);
 
   useEffect(() => {
     let active = true;
     (async () => {
       if (!isFirebase || typeof Notification === "undefined" || !("serviceWorker" in navigator)) {
         setSupported(false);
+        return;
+      }
+      if (USE_EMULATORS) {
+        if (active) setSupported(true);
+        await refresh();
         return;
       }
       try {
@@ -79,10 +88,10 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
       await refresh();
     })();
     return () => { active = false; };
-  }, []);
+  }, [refresh]);
 
   useEffect(() => {
-    if (!currentDeviceEnabled || !supported) return undefined;
+    if (USE_EMULATORS || !currentDeviceEnabled || !supported) return undefined;
     let unsubscribe = () => {};
     let active = true;
     (async () => {
@@ -99,7 +108,7 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
             data: { link: link.startsWith("/") && !link.startsWith("//") ? link : "/#/home" },
           }));
         });
-      } catch {}
+      } catch { /* Best-effort local operation; continue with the safe fallback. */ }
     })();
     return () => { active = false; unsubscribe(); };
   }, [currentDeviceEnabled, supported]);
@@ -109,7 +118,7 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
     try {
       if (!isFirebase) throw new Error("Notificações precisam de uma sessão do Firebase.");
       if (!supported) throw new Error("Este navegador não oferece suporte a notificações push.");
-      if (!VAPID_KEY) throw new Error("Configure VITE_FIREBASE_VAPID_KEY com a chave pública Web Push do Firebase.");
+      if (!USE_EMULATORS && !VAPID_KEY) throw new Error("Configure VITE_FIREBASE_VAPID_KEY com a chave pública Web Push do Firebase.");
       if (isAppleMobile() && !isStandalone()) {
         setNotice("No iPhone/iPad, primeiro adicione o Órbita à Tela de Início e abra pelo ícone. Depois volte aqui para permitir os avisos.");
         return;
@@ -119,6 +128,13 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
       if (granted !== "granted") throw new Error(granted === "denied"
         ? "A permissão está bloqueada no navegador. Altere-a nas configurações do site."
         : "Permita as notificações no aviso do navegador para concluir.");
+      if (USE_EMULATORS) {
+        try { localStorage.setItem(localDeviceKey(), "true"); } catch { /* Best-effort local operation; continue with the safe fallback. */ }
+        setCurrentDeviceEnabled(true);
+        setEnabledDevices((count) => Math.max(count, 1));
+        setNotice("Permissão do navegador ativada neste teste local. O envio push real continua disponível no ambiente publicado.");
+        return;
+      }
       const sdk = await import("firebase/messaging");
       const registration = await navigator.serviceWorker.getRegistration("/") || await navigator.serviceWorker.register("/sw.js");
       const token = await sdk.getToken(sdk.getMessaging(getApp()), { vapidKey: VAPID_KEY, serviceWorkerRegistration: registration });
@@ -140,11 +156,15 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
   async function disable() {
     setBusy(true); setError(""); setNotice("");
     try {
-      const token = deviceToken || await readDeviceToken();
-      if (token) {
+      if (USE_EMULATORS) {
+        try { localStorage.setItem(localDeviceKey(), "false"); } catch { /* Best-effort local operation; continue with the safe fallback. */ }
+      } else {
+        const token = deviceToken || await readDeviceToken();
+        if (token) {
         await notify({ action: "unregister", token });
         const sdk = await import("firebase/messaging");
         await sdk.deleteToken(sdk.getMessaging(getApp()));
+        }
       }
       setCurrentDeviceEnabled(false);
       setDeviceToken("");
@@ -185,8 +205,9 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
     {!isFirebase && <p className="text-sm text-amber-700 dark:text-amber-300">Entre em uma conta Órbita conectada ao Firebase para gerenciar alertas.</p>}
     {iosNeedsInstall && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">No iPhone/iPad, adicione o site à Tela de Início e abra o aplicativo pelo ícone antes de permitir notificações.</p>}
     {supported === false && isFirebase && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">Este navegador ou dispositivo não oferece o serviço de notificações push usado pelo Órbita.</p>}
-    {!VAPID_KEY && isFirebase && <p className="text-xs text-slate-500">A ativação ficará disponível depois que a administração configurar a chave Web Push do Firebase.</p>}
-    {supported && VAPID_KEY && <div className="flex flex-wrap gap-2">
+    {!VAPID_KEY && isFirebase && !USE_EMULATORS && <p className="text-xs text-slate-500">A ativação ficará disponível depois que a administração configurar a chave Web Push do Firebase.</p>}
+    {USE_EMULATORS && isFirebase && <p className="text-xs text-slate-500">No emulador local, você pode testar a permissão do navegador; o envio push real continua ativo no ambiente publicado.</p>}
+    {supported && (USE_EMULATORS || VAPID_KEY) && <div className="flex flex-wrap gap-2">
       {currentDeviceEnabled
         ? <button type="button" disabled={busy} onClick={disable} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"><BellOff size={16}/>{busy ? "Salvando…" : "Desativar neste dispositivo"}</button>
         : <button type="button" disabled={busy || iosNeedsInstall} onClick={enable} className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-cyan-200 disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin"/> : <Bell size={16}/>}Permitir notificações neste dispositivo</button>}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useClock } from "../application/useClock";
 import { useTranslation } from "react-i18next";
 import { Card, Field, Button, Table, Cell } from "../components/ui";
 import { can } from "../domain/policy";
@@ -6,6 +7,7 @@ import { inventoryReport, reportCSV } from "../domain/inventoryReports";
 import { money } from "./shared";
 /** Relatório de mercadorias por unidade, com reposição e exportação dos dados filtrados. */
 export function Reports({ data, member, tenantName }) {
+  const now = useClock();
   const { t } = useTranslation(),
     f = (k) => t("reports." + k),
     [filter, setFilter] = useState("all"),
@@ -66,7 +68,7 @@ export function Reports({ data, member, tenantName }) {
     }
     const popularServices = [...serviceTotals.values()].sort((a, b) => b.count - a.count || b.totalCents - a.totalCents);
     const appointmentsEnabled = data.settings?.enabledModules?.includes("appointments");
-    const today = Date.now();
+    const today = now;
     const appointments = (data.appointments || [])
       .filter((item) => item.status === "scheduled" && Date.parse(item.scheduledAt) >= today)
       .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt));

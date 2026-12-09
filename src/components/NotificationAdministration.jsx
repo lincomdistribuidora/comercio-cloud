@@ -4,12 +4,7 @@ import { firebase } from "../infrastructure/firebase";
 import { BellRing, RefreshCw, Send } from "lucide-react";
 
 const roleLabels = { admin: "Administração", socio: "Sócio", cliente: "Cliente" };
-const categoryLabels = {
-  platform: "Avisos da plataforma",
-  products: "Novidades e módulos",
-  support: "Atualizações de chamados",
-  billing: "Planos e pagamentos",
-};
+
 
 export function NotificationAdministration() {
   const [users, setUsers] = useState([]);
@@ -28,7 +23,10 @@ export function NotificationAdministration() {
     finally { setLoading(false); }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(load, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const visibleUsers = useMemo(() => users.filter((user) =>
     audienceFilter === "all" || user.roles?.includes(audienceFilter),

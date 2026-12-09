@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
 const Menus = lazy(() => import("./pages/Menus.jsx").then((m) => ({ default: m.Menus })));
 const TransportWorkspace = lazy(() => import("./pages/TransportWorkspace.jsx").then((m) => ({ default: m.TransportWorkspace })));
@@ -32,6 +32,7 @@ const Files = lazy(() => import("./pages/Files.jsx").then((m) => ({ default: m.F
 
 import { useTheme } from "./application/useTheme";
 import { Preferences } from "./components/Preferences";
+import { NotificationControls } from "./components/NotificationControls";
 import { DemoSessionSwitch } from "./components/DemoSessionSwitch";
 
 import { useTranslation } from "react-i18next";
@@ -84,6 +85,7 @@ const BarbershopLoyalty = lazy(() => import("./pages/BarbershopLoyalty.jsx").the
 import { Button, Field, Card } from "./components/ui";
 import { PageLoadBoundary } from "./components/PageLoadBoundary";
 import { ClientErrorReporter } from "./components/ClientErrorReporter";
+import { recordClientError } from "./observability/clientErrors";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
   const [page, setPage] = useState("overview");
@@ -91,12 +93,13 @@ export default function App() {
   const [pageSnapshots, setPageSnapshots] = useState({});
   const pageScrollPositions = useRef({});
   const workspaceScope = useRef("");
-  const workspaceContext = useRef(null);
   const w = useWorkspace(page);
   const workspaceContextKey = `${w.user?.uid || ""}:${w.tenantId || ""}`;
-  const retainedWorkspaceData = workspaceContext.current?.scope === workspaceContextKey
-    ? workspaceContext.current.data
-    : null;
+  const retainedWorkspaceData = useMemo(() => {
+    const prefix = `${workspaceContextKey}:`;
+    const latestKey = Object.keys(pageSnapshots).filter((key) => key.startsWith(prefix)).at(-1);
+    return latestKey ? pageSnapshots[latestKey] : null;
+  }, [pageSnapshots, workspaceContextKey]);
   const appData = w.data
     ? {
         ...(retainedWorkspaceData || {}),
@@ -109,26 +112,10 @@ export default function App() {
     if (workspaceScope.current !== nextScope) {
       workspaceScope.current = nextScope;
       setPageSnapshots({});
-      workspaceContext.current = null;
       setVisitedPages([w.user?.platformAdmin ? "platform" : "overview"]);
       pageScrollPositions.current = {};
     }
   }, [w.user?.uid, w.user?.platformAdmin, w.tenantId]);
-  useEffect(() => {
-    if (!w.data || !w.user?.uid || !w.tenantId) return;
-    const key = `${w.user.uid}:${w.tenantId}:${page}`;
-    const previous = workspaceContext.current?.scope === workspaceContextKey
-      ? workspaceContext.current.data
-      : {};
-    workspaceContext.current = {
-      scope: workspaceContextKey,
-      data: { ...previous, ...w.data, settings: w.data.settings || previous.settings },
-    };
-    setPageSnapshots((current) => ({ ...current, [key]: w.data }));
-  }, [w.data, w.user?.uid, w.tenantId, page, workspaceContextKey]);
-  useEffect(() => {
-    setVisitedPages((current) => current.includes(page) ? current : [...current, page]);
-  }, [page]);
   useLayoutEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       window.scrollTo({ top: pageScrollPositions.current[page] || 0, left: 0 });
@@ -136,8 +123,15 @@ export default function App() {
     return () => window.cancelAnimationFrame(frame);
   }, [page]);
   const { theme, toggleTheme } = useTheme();
-  const [partnerAccess, setPartnerAccess] = useState({ status: "loading", enrolled: false });
-  const [splashMinimumVisible, setSplashMinimumVisible] = useState(false);
+  const [partnerAccessState, setPartnerAccessState] = useState(null);
+  const partnerAccess = partnerAccessState && partnerAccessState.uid === w.user?.uid
+    ? partnerAccessState.value
+    : { status: w.user?.uid && isFirebase ? "loading" : "ready", enrolled: false };
+  const [transportApplicationState, setTransportApplicationState] = useState(null);
+  const transportApplication = w.user?.uid && !w.tenant && transportApplicationState?.uid === w.user.uid
+    ? transportApplicationState.value
+    : null;
+  const [splashMinimumVisible, setSplashMinimumVisible] = useState(true);
   const lastPageUserUid = useRef("");
   // Contexto em cache mantém o shell e o menu visíveis enquanto as associações são atualizadas.
   const workspaceLoading = w.user === undefined ||
@@ -145,41 +139,42 @@ export default function App() {
     Boolean(w.user && w.tenant && !appData && w.pageLoading);
   useEffect(() => {
     let active = true;
-    if (!w.user?.uid || !isFirebase || w.tenant) { setTransportApplication(null); return () => { active = false; }; }
+    if (!w.user?.uid || !isFirebase || w.tenant) return () => { active = false; };
     httpsCallable(firebase.functions, "transportEnrollment")({ action: "status" })
-      .then(({ data }) => { if (active && data?.status && data.status !== "none") setTransportApplication(data); })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [w.user?.uid, w.tenantId, w.tenant]);
-  useEffect(() => {
-    let active = true;
-    if (!w.user?.uid || !isFirebase) {
-      setPartnerAccess({ status: "ready", enrolled: false });
-      return () => { active = false; };
-    }
-    setPartnerAccess({ status: "loading", enrolled: false });
-    httpsCallable(firebase.functions, "partnerEnrollment")({ action: "lookup" })
       .then(({ data }) => {
-        if (active) setPartnerAccess({ status: "ready", enrolled: data?.enrolled === true });
+        if (active) setTransportApplicationState({
+          uid: w.user.uid,
+          value: data?.status && data.status !== "none" ? data : null,
+        });
       })
-      .catch(() => {
-        if (active) setPartnerAccess({ status: "unavailable", enrolled: false });
+      .catch((error) => {
+        if (active) recordClientError(error, { kind: "firebase-call", page: "#/onboarding", source: "transportEnrollment.status" });
       });
     return () => { active = false; };
-  }, [w.user?.uid]);
+  }, [w.user, w.tenantId, w.tenant]);
   useEffect(() => {
-    if (!w.user) {
-      setSplashMinimumVisible(false);
-      return;
-    }
-    if (workspaceLoading) {
-      setSplashMinimumVisible(true);
-      return;
-    }
-    if (!splashMinimumVisible) return;
+    let active = true;
+    if (!w.user?.uid || !isFirebase) return () => { active = false; };
+    httpsCallable(firebase.functions, "partnerEnrollment")({ action: "lookup" })
+      .then(({ data }) => {
+        if (active) setPartnerAccessState({
+          uid: w.user.uid,
+          value: { status: "ready", enrolled: data?.enrolled === true },
+        });
+      })
+      .catch((error) => {
+        if (active) {
+          recordClientError(error, { kind: "firebase-call", page: window.location.hash, source: "partnerEnrollment.lookup" });
+          setPartnerAccessState({ uid: w.user.uid, value: { status: "unavailable", enrolled: false } });
+        }
+      });
+    return () => { active = false; };
+  }, [w.user]);
+  useEffect(() => {
+    if (!w.user || workspaceLoading || !splashMinimumVisible) return;
     const timer = window.setTimeout(() => setSplashMinimumVisible(false), 500);
     return () => window.clearTimeout(timer);
-  }, [workspaceLoading, w.user?.uid, splashMinimumVisible]);
+  }, [workspaceLoading, w.user, splashMinimumVisible]);
   useEffect(() => {
     if (storefrontRoute(window.location)) return;
     const profile = appData?.settings?.accessibilityProfile || "standard";
@@ -192,25 +187,38 @@ export default function App() {
   const [onboardIndustries, setOnboardIndustries] = useState([]);
   const [onboardModules, setOnboardModules] = useState([]);
   const [onboardStep, setOnboardStep] = useState(0);
+  const [showAdminCompanySetup, setShowAdminCompanySetup] = useState(false);
   const [businessName, setBusinessName] = useState("");
   const [transportProfile, setTransportProfile] = useState({ customerType: "", country: "Brasil", state: "Espírito Santo", city: "", organizationName: "" });
-  const [transportApplication, setTransportApplication] = useState(null);
   const [transportApplicationBusy, setTransportApplicationBusy] = useState(false);
   const transportProfileValid = ["authority", "union", "operator"].includes(transportProfile.customerType)
     && (transportProfile.customerType === "operator" || String(transportProfile.organizationName || "").trim().length >= 2);
-  const [showOrbitWelcome, setShowOrbitWelcome] = useState(false);
-  useEffect(() => { if (!appData?.settings?.onboardingComplete || !w.tenantId || !w.user?.uid) { setShowOrbitWelcome(false); return; } const key = `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`; setShowOrbitWelcome(localStorage.getItem(key) !== "dismissed"); }, [appData?.settings?.onboardingComplete, w.tenantId, w.user?.uid]);
-  function dismissOrbitWelcome() { localStorage.setItem(`orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`, "dismissed"); setShowOrbitWelcome(false); }
-  const [saleContext, setSaleContext] = useState(null);
-  useEffect(() => {
-    setSaleContext(null);
-  }, [w.user?.uid, w.tenantId]);
+  const [dismissedOrbitWelcomeKeys, setDismissedOrbitWelcomeKeys] = useState({});
+  const orbitWelcomeKey = w.user?.uid && w.tenantId
+    ? `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`
+    : "";
+  const showOrbitWelcome = Boolean(
+    appData?.settings?.onboardingComplete && orbitWelcomeKey &&
+    dismissedOrbitWelcomeKeys[orbitWelcomeKey] !== true &&
+    localStorage.getItem(orbitWelcomeKey) !== "dismissed",
+  );
+  function dismissOrbitWelcome() {
+    localStorage.setItem(orbitWelcomeKey, "dismissed");
+    setDismissedOrbitWelcomeKeys((current) => ({ ...current, [orbitWelcomeKey]: true }));
+  }
+  const [saleContextState, setSaleContextState] = useState(null);
+  const saleContext = saleContextState?.scope === workspaceContextKey ? saleContextState.value : null;
+  function setSaleContext(value) {
+    setSaleContextState(value === null ? null : { scope: workspaceContextKey, value });
+  }
   const [mobile, setMobile] = useState(false),
-    [platform, setPlatform] = useState(null),
+    [platformState, setPlatformState] = useState(null),
     [showBusinesses, setShowBusinesses] = useState(false);
+  const platform = platformState && platformState.uid === w.user?.uid ? platformState.value : null;
+  const currentUserUid = w.user?.uid;
+  const isPlatformAdmin = w.user?.platformAdmin === true;
   useEffect(() => {
-    if (!w.user || storefrontRoute(window.location)) return;
-    setPlatform(null);
+    if (!currentUserUid || storefrontRoute(window.location)) return;
     const params = new URLSearchParams(window.location.search);
     const openBusinesses = params.get("orbitaAfterLogin") === "businesses";
     params.delete("orbitaAfterLogin");
@@ -220,34 +228,32 @@ export default function App() {
       "",
       `${window.location.pathname}${query ? `?${query}` : ""}#/app`,
     );
-    const sameSessionUser = lastPageUserUid.current === w.user.uid;
-    lastPageUserUid.current = w.user.uid;
+    const sameSessionUser = lastPageUserUid.current === currentUserUid;
+    lastPageUserUid.current = currentUserUid;
+    let frame = 0;
+    const schedulePage = (next) => {
+      frame = window.requestAnimationFrame(() => setPage(next));
+    };
     if (openBusinesses) {
-      setPage("businesses");
-      return;
+      schedulePage("businesses");
+      return () => window.cancelAnimationFrame(frame);
     }
-    if (w.user.platformAdmin) {
-      setPage("platform");
-      return;
+    if (isPlatformAdmin) {
+      schedulePage("platform");
+      return () => window.cancelAnimationFrame(frame);
     }
     if (!sameSessionUser) {
-      setPage(localStorage.getItem(`orbita:last-page:${w.user.uid}`) || "overview");
+      schedulePage(localStorage.getItem(`orbita:last-page:${currentUserUid}`) || "overview");
     }
-  }, [w.user?.uid]);
+    return () => { if (frame) window.cancelAnimationFrame(frame); };
+  }, [currentUserUid, isPlatformAdmin]);
   function navigate(next) {
     pageScrollPositions.current[page] = window.scrollY;
     if (w.data && w.user?.uid && w.tenantId) {
       const key = `${w.user.uid}:${w.tenantId}:${page}`;
-      const previous = workspaceContext.current?.scope === workspaceContextKey
-        ? workspaceContext.current.data
-        : {};
-      workspaceContext.current = {
-        scope: workspaceContextKey,
-        data: { ...previous, ...w.data, settings: w.data.settings || previous.settings },
-      };
       setPageSnapshots((current) => ({ ...current, [key]: w.data }));
     }
-    setVisitedPages((current) => current.includes(next) ? current : [...current, next]);
+    setVisitedPages((current) => [...new Set([...current, page, next])]);
     setPage(next);
     if (w.user?.uid) localStorage.setItem(`orbita:last-page:${w.user.uid}`, next);
     setMobile(false);
@@ -270,6 +276,7 @@ export default function App() {
       <PublicSite theme={theme} toggleTheme={toggleTheme} />
     </Suspense>
   );
+  const supportReporter = <ClientErrorReporter tenantId={w.tenantId || ""} />;
   async function onboard(e) {
     e.preventDefault();
     if (!onboardIndustries.length) { w.setError("Selecione pelo menos um segmento disponível."); return; }
@@ -282,7 +289,7 @@ export default function App() {
       setTransportApplicationBusy(true);
       try {
         const { data } = await httpsCallable(firebase.functions, "transportEnrollment")({ action: "submit", name: businessName, profile: transportProfile, modules: onboardModules });
-        setTransportApplication(data || { status: "pending" });
+        setTransportApplicationState({ uid: w.user.uid, value: data || { status: "pending" } });
       } catch (cause) { w.setError(cause.message || "Não foi possível enviar a solicitação."); }
       finally { setTransportApplicationBusy(false); }
       return;
@@ -297,13 +304,54 @@ export default function App() {
         <p className="mt-2 text-sm text-slate-500">Após a aprovação, entre novamente ou atualize esta página para abrir o portal.</p>
         <div className="mt-4 flex gap-2"><Button onClick={() => window.location.reload()}>Atualizar situação</Button><Button secondary onClick={() => repository.logout()}>{t("logout")}</Button></div>
       </Card>
+      {supportReporter}
     </main>;
   if (!w.tenant && transportApplication?.status === "approved")
-    return <main className="mx-auto max-w-2xl space-y-5 p-8"><Card title="Acesso aprovado"><p>Seu acesso foi aprovado. Atualize a sessão para carregar o estabelecimento e os módulos.</p><Button className="mt-4" onClick={() => window.location.reload()}>Abrir portal</Button></Card></main>;
+    return <main className="mx-auto max-w-2xl space-y-5 p-8"><Card title="Acesso aprovado"><p>Seu acesso foi aprovado. Atualize a sessão para carregar o estabelecimento e os módulos.</p><Button className="mt-4" onClick={() => window.location.reload()}>Abrir portal</Button></Card>{supportReporter}</main>;
+  if (!w.tenant && w.user.platformAdmin && !showAdminCompanySetup)
+    return (
+      <div className="min-h-screen bg-mist text-ink lg:flex">
+        <aside className="flex w-full shrink-0 flex-col gap-5 border-b border-slate-200 bg-surface p-4 dark:border-slate-700 lg:min-h-screen lg:w-72 lg:border-b-0 lg:border-r">
+          <h1 className="text-2xl font-bold text-brand">◉ {t("brand")}</h1>
+          <div className="rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
+            <p className="text-xs font-semibold text-slate-500">Empresa selecionada</p>
+            <p className="mt-2 rounded-xl bg-mist px-3 py-2 text-sm">Nenhuma empresa cadastrada</p>
+            <Button className="mt-3 w-full" onClick={() => setShowAdminCompanySetup(true)}>Cadastrar empresa</Button>
+          </div>
+          <nav aria-label="Navegação da plataforma" className="space-y-2">
+            <p className="px-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Administração</p>
+            <div className="flex items-center gap-3 rounded-xl bg-brand/10 px-3 py-3 font-semibold text-brand">
+              <ShieldCheck size={18} /> Painel da plataforma
+            </div>
+          </nav>
+          <button type="button" onClick={() => repository.logout()} className="mt-auto rounded-xl border border-red-200 px-3 py-2 text-left text-sm font-semibold text-red-700 dark:border-red-900 dark:text-red-300">{t("logout")}</button>
+        </aside>
+        <div className="min-w-0 flex-1">
+          <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-surface/95 px-4 backdrop-blur dark:border-slate-700 sm:px-6">
+            <div><p className="text-xs text-slate-500">Administração da plataforma</p><h2 className="font-semibold">Painel</h2></div>
+            <div className="flex items-center gap-2">
+              <NotificationControls user={w.user} tenantId="" />
+              <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} title={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700">{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button>
+            </div>
+          </header>
+          <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
+            <Card title="Cadastro de empresas opcional">
+              <p className="text-sm text-slate-600 dark:text-slate-300">Você entrou direto no painel da Órbita. Nenhuma empresa precisa ser criada agora; quando quiser, use o atalho no seletor ao lado.</p>
+              <Button className="mt-4" onClick={() => setShowAdminCompanySetup(true)}>Cadastrar nova empresa para a Órbita</Button>
+            </Card>
+            <Suspense fallback={<p role="status" className="p-4 text-sm text-slate-500">Carregando painel…</p>}>
+              <Platform user={w.user} run={w.run} busy={w.busy} section="overview" />
+            </Suspense>
+          </main>
+        </div>
+        {supportReporter}
+      </div>
+    );
   if (!w.tenant)
     return (
       <main className="mx-auto max-w-xl p-10">
         <h1 className="mb-8 text-3xl font-bold">◉ {t("brand")}</h1>
+        {w.user.platformAdmin && <Button secondary className="mb-5" onClick={() => setShowAdminCompanySetup(false)}>Voltar ao painel da plataforma</Button>}
         {w.error && (
           <p role="alert" className="mb-4 text-red-600 dark:text-red-400">
             {w.error}
@@ -333,6 +381,7 @@ export default function App() {
         <button className="mt-5 block text-sm" onClick={() => repository.logout()}>
           {t("logout")}
         </button>
+        {supportReporter}
       </main>
     );
   const member = w.tenant.member;
@@ -405,7 +454,7 @@ export default function App() {
   };
   async function loadPlatform() {
     try {
-      setPlatform(await repository.platform());
+      setPlatformState({ uid: w.user.uid, value: await repository.platform() });
     } catch (e) {
       w.setError(e.message);
     }
@@ -491,6 +540,8 @@ export default function App() {
               {w.user.platformAdmin ? "Administrador da plataforma" : t("workspace")}
             </p>
             <select
+              id="workspace-selector"
+              name="workspace"
               aria-label={t("workspace")}
               disabled={w.busy}
               value={w.tenantId}
@@ -550,6 +601,7 @@ export default function App() {
                 />
               )}
             <HelpTour
+              key={effectivePage + ":" + w.tenantId}
               page={effectivePage}
               tenantId={w.tenantId}
               disabled={!appData || w.busy}
@@ -576,9 +628,9 @@ export default function App() {
         <main className="min-w-0 flex-1">
           <header
             data-help-header
-            className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10"
+            className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"
           >
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
+            <div className="flex min-w-0 w-full flex-1 basis-full items-center gap-1.5 sm:gap-3 xl:basis-auto">
               {backRegistry.back && (
                 <button
                   type="button"
@@ -605,12 +657,13 @@ export default function App() {
                 <b className="font-medium text-ink">{t("nav." + page)}</b>
               </span>
             </div>
-            <div className="flex shrink-0 items-center gap-3">
+            <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
               <ConnectionStatus sync={w.syncStatus} contextLabel={t("nav." + effectivePage)} />
               <StorageStatus userId={w.user?.uid} />
-              <div className="min-w-0 max-w-[42vw] sm:max-w-none">
+              <div className="w-[42vw] max-w-[16rem] shrink-0 xl:w-56 xl:max-w-none xl:flex-none">
                 <SessionGreeting user={w.user} member={member} />
               </div>
+              <NotificationControls user={w.user} tenantId={w.tenantId} />
               <button
                 type="button"
                 onClick={toggleTheme}
@@ -762,7 +815,7 @@ export default function App() {
                 })}
             </div>
           </div>
-          <ClientErrorReporter tenantId={w.tenantId || ""} />
+          {supportReporter}
           <footer className="border-t border-slate-200 dark:border-slate-700 px-6 py-5 text-center text-xs leading-6 text-slate-500 dark:text-slate-400 lg:px-10">
             <p className="font-medium">Ambiente em fase de desenvolvimento por Yuri Takeo Miyazaki.</p>
             <p>

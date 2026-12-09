@@ -104,7 +104,7 @@ function compatibleModules(value, sectors, fallback) {
 }
 function selectedCatalogValues(value, allowed, fallback = []) {
   if (value === undefined) return fallback;
-  if (!Array.isArray(value) || value.length > 20) fail("Seleção de segmentos ou módulos inválida.");
+  if (!Array.isArray(value) || value.length > allowed.size) fail("Seleção de segmentos ou módulos inválida.");
   const values = [...new Set(value)];
   if (values.some((item) => typeof item !== "string" || !allowed.has(item))) fail("Um dos segmentos ou módulos ainda não está disponível.");
   return values;
@@ -222,7 +222,7 @@ function quantity(payload, product) {
 /** Lista empresas somente pelo índice do usuário; cadastro de funcionário atualiza esse índice. */
 export const memberships = onCall(async (req) => {
   const uid = uidOf(req);
-  const sponsorPromotion = await findActiveSponsorPromotion(db, uid);
+  
   const refs = await db.collection(`users/${uid}/tenants`).limit(10000).get();
   const rows = await Promise.all(
     refs.docs.map(async (ref) => {
@@ -339,7 +339,7 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
     catch (error) { fail(error.message); }
     let encrypted;
     try { encrypted = encryptPixKey(pixKey, partnerDataEncryptionKey.value()); }
-    catch (error) { fail("A proteção dos dados de recebimento ainda não foi configurada pela administração.", "failed-precondition"); }
+    catch { fail("A proteção dos dados de recebimento ainda não foi configurada pela administração.", "failed-precondition"); }
     const masked = maskPixKey(pixKeyType, pixKey);
     await ref.set({
       payout: {
@@ -889,9 +889,8 @@ async function handleCommand(req, meter) {
           })();
       const paid = integer(payments.reduce((sum, payment) => sum + payment.amount, 0), 0, total);
       const customerId = p.customerId ? identifier(p.customerId) : "";
-      let customerSnapshot = null;
       if (customerId) {
-        customerSnapshot = await meteredGet(tx, ref("customers", customerId));
+        const customerSnapshot = await meteredGet(tx, ref("customers", customerId));
         if (!customerSnapshot.exists || customerSnapshot.get("archived") === true) fail("Cliente não encontrado.");
       }
       if (!customerId && paid !== total) fail("Selecione um cliente para deixar saldo pendente.");
@@ -997,9 +996,8 @@ async function handleCommand(req, meter) {
       }
       const customerId = sale.customerId || "";
       const serviceItems = items.filter((item) => item.serviceId);
-      let customerSnapshot = null;
       if (customerId && serviceItems.length) {
-        customerSnapshot = await meteredGet(tx, ref("customers", identifier(customerId)));
+        const customerSnapshot = await meteredGet(tx, ref("customers", identifier(customerId)));
         if (!customerSnapshot.exists) fail("Cliente não encontrado.");
       }
       const payments = Array.isArray(sale.payments)
@@ -1101,7 +1099,7 @@ async function handleCommand(req, meter) {
       if (employee.voucherEnabled && employee.voucherLimit <= 0)
         fail("Defina um limite maior que zero para habilitar vales.");
       set(employeeRef, employee);
-      const { salary, notes, voucherBalance, ...access } = employee;
+      const { salary: _salary, notes: _notes, voucherBalance: _voucherBalance, ...access } = employee;
       set(ref("members", employeeUid), access);
       set(db.doc(`users/${employeeUid}/tenants/${tid}`), {
         name: settings.name,

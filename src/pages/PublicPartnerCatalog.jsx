@@ -26,24 +26,27 @@ const catalogItems = {
 
 export function PublicPartnerCatalog() {
   const code = window.location.hash.split("/").filter(Boolean).at(-1) || "";
-  const [catalog, setCatalog] = useState(null);
-  const [error, setError] = useState("");
+  const [remoteState, setRemoteState] = useState(null);
+  const catalog = remoteState?.code === code ? remoteState.catalog : null;
+  const error = remoteState?.code === code ? remoteState.error : "";
   useEffect(() => {
     let active = true;
+    let localData = null;
     if (import.meta.env.DEV) {
       try {
         const local = localStorage.getItem("orbita-partner-catalog:" + code);
-        if (local) {
-          const data = JSON.parse(local);
-          if (data.published) setCatalog(data);
-          else setError("Este parceiro ainda não publicou seu catálogo.");
-          return () => { active = false; };
-        }
-      } catch {}
+        if (local) localData = JSON.parse(local);
+      } catch { /* Usa a fonte remota se o cache local estiver inválido. */ }
+    }
+    if (localData) {
+      const timer = window.setTimeout(() => {
+        if (active) setRemoteState({ code, catalog: localData.published ? localData : null, error: localData.published ? "" : "Este parceiro ainda não publicou seu catálogo." });
+      }, 0);
+      return () => { active = false; window.clearTimeout(timer); };
     }
     httpsCallable(firebase.functions, "partnerPublicCatalog")({ code })
-      .then(({ data }) => { if (active) setCatalog(data); })
-      .catch((reason) => { if (active) setError(reason.message || "Não foi possível abrir este catálogo."); });
+      .then(({ data }) => { if (active) setRemoteState({ code, catalog: data, error: "" }); })
+      .catch((reason) => { if (active) setRemoteState({ code, catalog: null, error: reason.message || "Não foi possível abrir este catálogo." }); });
     return () => { active = false; };
   }, [code]);
   if (error) return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><Card><h1 className="text-xl font-semibold">Catálogo indisponível</h1><p className="mt-2 text-sm text-slate-600">{error}</p><a className="mt-4 inline-flex text-emerald-700 underline" href="/#/parceiros">Conhecer o programa de parceiros</a></Card></main>;

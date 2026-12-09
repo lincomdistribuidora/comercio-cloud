@@ -13,7 +13,7 @@ const supportOwnerEmail = "yuri.takeo.miyazaki@gmail.com";
 function diagnosticText(value, max) {
   if (typeof value !== "string") return "";
   return value
-    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [redigido]")
+    .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [redigido]")
     .replace(/github_pat_[A-Za-z0-9_]+/gi, "[token redigido]")
     .replace(/gh[pousr]_[A-Za-z0-9_]+/gi, "[token redigido]")
     .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[chave redigida]")
@@ -92,15 +92,17 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
 
   if (action === "report_error") {
     const diagnostics = sanitizeDiagnostics(req.data?.diagnostics);
-    if (!diagnostics.errors.length) fail("Não há erros capturados para enviar.");
+    const userDescription = clean(req.data?.description || "", 1500, false);
+    if (!diagnostics.errors.length && !userDescription) fail("Descreva o problema para enviar o chamado.");
     const tenantId = typeof req.data?.tenantId === "string" ? req.data.tenantId : "";
     if (tenantId) {
       if (tenantId.includes("/") || tenantId.length > 128) fail("Estabelecimento inválido.");
       const member = await db.doc("tenants/" + tenantId + "/members/" + uid).get();
       if (!(member.data()?.active === true)) fail("Você não tem acesso ao estabelecimento informado.", "permission-denied");
     }
-    const userDescription = clean(req.data?.description || "", 1500, false);
-    const title = "Erro reportado: " + (diagnostics.page || "página não identificada");
+    const title = diagnostics.errors.length
+      ? "Erro reportado: " + (diagnostics.page || "página não identificada")
+      : "Problema reportado pelo cliente";
     const description = userDescription || "O cliente enviou um relatório técnico pelo botão de suporte da aplicação."; 
     const requesterRoles = await classifyAccountRoles(db, uid, req.auth.token);
     const ref = db.collection("supportTickets").doc();

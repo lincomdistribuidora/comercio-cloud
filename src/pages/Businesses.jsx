@@ -84,7 +84,7 @@ export function Businesses({ run, busy, tenantId }) {
         ? new FormData(e.currentTarget).get("parentTenantId")
         : null,
       sectors: industries,
-      modules,
+      modules: industries.includes("public_transport") ? [...new Set(["transport", ...modules])] : modules,
       siteSuggestions: websiteSuggestions(businessName, industries),
       promoteOnOrbita,
     });

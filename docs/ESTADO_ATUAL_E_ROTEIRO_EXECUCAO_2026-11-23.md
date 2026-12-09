@@ -1,6 +1,6 @@
 # Órbita — inventário histórico de 23/11/2026
 
-> **Documento arquivado:** este retrato descreve o repositório e as decisões em 23/11/2026 e não deve ser usado como estado atual. Consulte [o inventário revisado em 30/11/2026](ESTADO_ATUAL_E_ROTEIRO_EXECUCAO_2026-11-30.md) antes de testar ou implantar.
+> **Documento arquivado:** este retrato descreve o repositório e as decisões em 23/11/2026 e não deve ser usado como estado atual. Consulte [o inventário atual de 08/12/2026](ESTADO_ATUAL_2026-12-08.md) antes de testar ou implantar.
 
 **Data de referência histórica:** 23/11/2026 (horário de Brasília).  
 **Repositório:** `lincomdistribuidora/comercio-cloud`  

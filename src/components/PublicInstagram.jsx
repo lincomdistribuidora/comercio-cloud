@@ -1,11 +1,13 @@
 import { useRef } from "react";
+import { useClock } from "../application/useClock";
 
 /** Só recebe a projeção pública de conteúdos aprovados para esta loja. */
 export function PublicInstagram({ content }) {
+  const now = useClock();
   const rails = useRef({});
   const posts = (content?.posts || []).slice(0, 20),
     stories = (content?.stories || []).filter(
-      (s) => Date.parse(s.expiresAt) > Date.now(),
+      (s) => Date.parse(s.expiresAt) > now,
     );
   if (!posts.length && !stories.length) return null;
   return (

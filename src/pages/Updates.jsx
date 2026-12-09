@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import packageInfo from "../../package.json";
 import { httpsCallable } from "firebase/functions";
 import { onAuthStateChanged } from "firebase/auth";
@@ -86,7 +86,7 @@ export function Updates() {
   const [detailLoading, setDetailLoading] = useState("");
   const [hasAuthenticatedUser, setHasAuthenticatedUser] = useState(Boolean(firebase.auth?.currentUser));
 
-  async function loadPage(page, kind = view) {
+  const loadPage = useCallback(async (page, kind) => {
     setLoading(current => ({ ...current, [kind]: true }));
     setErrors(current => ({ ...current, [kind]: "" }));
     try {
@@ -111,7 +111,7 @@ export function Updates() {
     } finally {
       setLoading(current => ({ ...current, [kind]: false }));
     }
-  }
+  }, []);
   async function loadPrivateCommit(sha) {
     setDetailLoading(sha);
     setDeveloperError("");
@@ -130,11 +130,11 @@ export function Updates() {
       .then(({ data }) => setDevelopers(Array.isArray(data?.developers) ? data.developers : []))
       .catch(() => setDevelopers([]));
     return unsubscribe;
-  }, []);
+  }, [loadPage]);
 
-  const records = view === "all"
+  const records = useMemo(() => view === "all"
     ? [...pullRequests.map(record => ({ record, kind: "pullRequests" })), ...commits.map(record => ({ record, kind: "commits" }))]
-    : (view === "pullRequests" ? pullRequests : commits).map(record => ({ record, kind: view }));
+    : (view === "pullRequests" ? pullRequests : commits).map(record => ({ record, kind: view })), [view, pullRequests, commits]);
   const busy = view === "all" ? loading.pullRequests || loading.commits : loading[view];
   const error = view === "all" ? errors.pullRequests || errors.commits : errors[view];
   const months = useMemo(() => {

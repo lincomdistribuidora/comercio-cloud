@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useClock } from "../application/useClock";
 import { onAuthStateChanged } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
 import { ArrowLeft, BadgeCheck, Copy, HeartHandshake, QrCode, RefreshCw } from "lucide-react";
@@ -28,13 +29,21 @@ const statusLabel = status => ({
 }[status] || status || "Em processamento");
 
 export function SponsorPage() {
+  const now = useClock();
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [payment, setPayment] = useState(null);
-  const [history, setHistory] = useState([]);
+  const [accountState, setAccountState] = useState(null);
+  const account = accountState?.uid === user?.uid ? accountState : null;
+  const history = account?.history || [];
+  const paymentConfig = account?.paymentConfig || {
+    environment: null,
+    canManage: false,
+    loading: Boolean(user),
+  };
   const [historyFilter, setHistoryFilter] = useState("active");
   const [historyStartDate, setHistoryStartDate] = useState(defaultHistoryStart);
   const [historyEndDate, setHistoryEndDate] = useState(defaultHistoryEnd);
@@ -43,7 +52,18 @@ export function SponsorPage() {
   const [sponsorshipType, setSponsorshipType] = useState("monthly");
   const [sponsorDescription, setSponsorDescription] = useState("");
   const [setupGuide, setSetupGuide] = useState(false);
-  const [paymentConfig, setPaymentConfig] = useState({ environment: null, canManage: false, loading: true });
+  const updateAccount = useCallback((update) => {
+    setAccountState((current) => {
+      const base = current?.uid === user?.uid
+        ? current
+        : { uid: user?.uid, history: [], paymentConfig: { environment: null, canManage: false, loading: true } };
+      return { ...base, ...(typeof update === "function" ? update(base) : update) };
+    });
+  }, [user?.uid]);
+  const setHistory = useCallback((value) => updateAccount({ history: value }), [updateAccount]);
+  const setPaymentConfig = useCallback((value) => updateAccount((current) => ({
+    paymentConfig: typeof value === "function" ? value(current.paymentConfig) : value,
+  })), [updateAccount]);
 
   useEffect(() => onAuthStateChanged(firebase.auth, value => {
     setUser(value);
@@ -57,11 +77,7 @@ export function SponsorPage() {
   }, []);
 
   useEffect(() => {
-    if (!user) {
-      setPaymentConfig({ environment: null, canManage: false, loading: false });
-      setHistory([]);
-      return;
-    }
+    if (!user) return;
     let active = true;
     readPaymentConfig().then(result => {
       if (active) setPaymentConfig({ ...result.data, loading: false });
@@ -74,15 +90,15 @@ export function SponsorPage() {
       if (active) setError(e.message || "Não foi possível carregar seu histórico.");
     });
     return () => { active = false; };
-  }, [user]);
+  }, [user, setHistory, setPaymentConfig]);
 
-  async function loadHistory() {
+  const loadHistory = useCallback(async () => {
     if (!user) return;
     try {
       const result = await readHistory();
       setHistory(result.data.payments || []);
     } catch (e) { setError(e.message || "Não foi possível carregar seu histórico."); }
-  }
+  }, [user, setHistory]);
 
   function openHistory() {
     setView("history");
@@ -130,10 +146,11 @@ export function SponsorPage() {
     } finally { setBusy(false); }
   }
 
-  async function checkPayment(silent = false) {
-    if (!payment?.paymentId) return;
+  const paymentId = payment?.paymentId;
+  const checkPayment = useCallback(async (silent = false) => {
+    if (!paymentId) return;
     try {
-      const result = await readStatus({ paymentId: payment.paymentId });
+      const result = await readStatus({ paymentId });
       setPayment(current => current ? { ...current, ...result.data } : current);
       if (result.data.status === "approved") {
         setNotice("Pagamento confirmado pelo Mercado Pago. Seu patrocínio já está registrado.");
@@ -146,7 +163,7 @@ export function SponsorPage() {
     } catch (e) {
       if (!silent) setError(e.message || "Não foi possível consultar o pagamento.");
     }
-  }
+  }, [paymentId, loadHistory]);
 
   useEffect(() => {
     if (!payment?.paymentId || payment.status === "approved" || ["creation_failed", "expired", "cancelled"].includes(payment.status)) return undefined;
@@ -157,11 +174,11 @@ export function SponsorPage() {
       try { await checkPayment(true); } finally { checking = false; }
     }, 15000);
     return () => window.clearInterval(timer);
-  }, [payment?.paymentId, payment?.status]);
+  }, [checkPayment, payment?.paymentId, payment?.status]);
 
   const isMonthly = sponsorshipType === "monthly";
   const isActiveSponsorship = item => item.status === "approved" &&
-    (item.sponsorshipType !== "monthly" || !(item.gracePeriodEndsAt || item.expiresAt) || new Date(item.gracePeriodEndsAt || item.expiresAt).getTime() > Date.now());
+    (item.sponsorshipType !== "monthly" || !(item.gracePeriodEndsAt || item.expiresAt) || new Date(item.gracePeriodEndsAt || item.expiresAt).getTime() > now);
   const historyGroups = {
     active: history.filter(isActiveSponsorship),
     paid: history.filter(item => Boolean(item.confirmedAt)),
@@ -199,8 +216,8 @@ export function SponsorPage() {
   const monthlyExpiry = latestMonthlySponsorship?.validUntil || latestMonthlySponsorship?.expiresAt;
   const monthlyInGrace = latestMonthlySponsorship?.status === "approved" &&
     (latestMonthlySponsorship.billingStatus === "past_due" ||
-      (monthlyExpiry && monthlyGraceEnd && Date.now() >= new Date(monthlyExpiry).getTime() &&
-        Date.now() < new Date(monthlyGraceEnd).getTime()));
+      (monthlyExpiry && monthlyGraceEnd && now >= new Date(monthlyExpiry).getTime() &&
+        now < new Date(monthlyGraceEnd).getTime()));
 
   return (
     <div className="min-h-screen bg-[#081321] text-slate-100">

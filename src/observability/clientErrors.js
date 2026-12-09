@@ -4,7 +4,7 @@ let captured = [];
 
 function redact(value, max = 5000) {
   return String(value || "")
-    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [redigido]")
+    .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [redigido]")
     .replace(/github_pat_[A-Za-z0-9_]+/gi, "[token redigido]")
     .replace(/gh[pousr]_[A-Za-z0-9_]+/gi, "[token redigido]")
     .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[chave redigida]")
@@ -52,7 +52,7 @@ export function installClientErrorCapture() {
     const resource = target && ["SCRIPT", "LINK"].includes(target.tagName);
     if (resource) {
       const rawUrl = target.getAttribute("src") || target.getAttribute("href") || "";
-      let source = "";
+      let source;
       try { source = new URL(rawUrl, window.location.href).pathname; } catch { source = ""; }
       recordClientError("Falha ao carregar recurso do aplicativo", {
         kind: "resource",

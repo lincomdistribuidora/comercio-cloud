@@ -1,6 +1,6 @@
 import { calculateQuote, ACTIVE_SEGMENTS, QUOTE_DEPARTMENTS, createQuoteSelection, DEFAULT_QUOTE_PRICING } from "../domain/quoteCatalog";
 import { Button } from "./ui";
-import { CheckCircle2, Copy } from "lucide-react";
+import {  Copy } from "lucide-react";
 
 const money = cents => (cents / 100).toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
 

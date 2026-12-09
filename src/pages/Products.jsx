@@ -9,17 +9,14 @@ import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Card, Table, Cell, Empty } from "../components/ui";
+import { Button, Field, Card, Table, Cell } from "../components/ui";
 import {
   can,
-  PERMISSIONS,
-  rolePermissions,
   cents,
-  forecast,
 } from "../domain/policy";
-import { money, form, Badge, Packaging } from "./shared";
+import { money, form } from "./shared";
 /** Cadastro de produto; embalagem tem fator fixo e preço é sempre por unidade-base. */
-export function Products({ data: d, member, run, busy, tenantName, tenantId }) {
+export function Products({ data: d, member, run, busy, tenantId }) {
   const { t } = useTranslation();
   const [showArchived, setShowArchived] = useState(false);
   const [edit, setEdit] = useState(null),
@@ -284,6 +281,7 @@ export function Products({ data: d, member, run, busy, tenantName, tenantId }) {
         <label className="flex items-center gap-3 text-sm">
           <input
             className="h-4 w-4"
+            name="showArchived"
             type="checkbox"
             checked={showArchived}
             onChange={(e) => setShowArchived(e.target.checked)}
@@ -296,6 +294,8 @@ export function Products({ data: d, member, run, busy, tenantName, tenantId }) {
           <Field
             label={u("productSearch")}
             type="search"
+            name="productSearch"
+            autoComplete="off"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -316,6 +316,7 @@ export function Products({ data: d, member, run, busy, tenantName, tenantId }) {
           <label className="flex items-center gap-2 text-sm">
             <input
               className="w-auto"
+              name="lowOnly"
               type="checkbox"
               checked={lowOnly}
               onChange={(e) => {

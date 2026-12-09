@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { INDUSTRIES, MODULES, normalizeIndustries, normalizeModules, modulesForIndustries, modulesAvailableForIndustries, normalizeModulesForIndustries, filterPermissionsForIndustries, filterPermissionsForModules, websiteSuggestions } from "../src/domain/industryCatalog.js";
+import { INDUSTRIES, MODULES, normalizeIndustries, normalizeModules, modulesForIndustries, modulesAvailableForIndustries, normalizeModulesForIndustries, filterPermissionsForIndustries, filterPermissionsForModules, transportModulesForCustomerType, websiteSuggestions } from "../src/domain/industryCatalog.js";
 
 test("catálogo lista os segmentos acordados", () => {
   for (const id of ["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company"])
@@ -83,4 +83,13 @@ test("permissões de funcionários respeitam módulos efetivamente selecionados"
     filterPermissionsForModules(["properties.manage", "finance.manage", "employees.manage"], ["property_management"]),
     ["properties.manage"],
   );
+});
+
+
+test("módulo base de transporte coletivo acompanha cada perfil de cliente", () => {
+  for (const type of ["authority", "union", "operator"]) {
+    assert.ok(transportModulesForCustomerType(type).includes("transport"), `Perfil ${type} deve incluir o módulo obrigatório transport`);
+  }
+  assert.ok(modulesForIndustries(["public_transport"]).includes("transport"));
+  assert.ok(modulesAvailableForIndustries(["public_transport"]).some((item) => item.id === "transport"));
 });

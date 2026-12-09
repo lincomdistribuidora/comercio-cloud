@@ -4,27 +4,13 @@ import {
   randomBytes,
   createCipheriv,
   createDecipheriv,
-  createHmac,
 } from "node:crypto";
 
 const ttl = 10 * 60 * 1000,
   cacheTime = 5 * 60 * 1000;
 const numeric = (v) => /^\d{1,40}$/.test(String(v || ""));
 const text = (v, n = 600) => String(v || "").slice(0, n);
-function httpsUrl(v, hosts) {
-  try {
-    const u = new URL(v);
-    return u.protocol === "https:" &&
-      !u.username &&
-      !u.password &&
-      !u.port &&
-      hosts.some((h) => u.hostname === h || u.hostname.endsWith("." + h))
-      ? u.href
-      : "";
-  } catch {
-    return "";
-  }
-}
+
 export function instagramConfig(input = {}) {
   const c = {
     appId: input.appId || "",
@@ -44,7 +30,7 @@ export function instagramConfig(input = {}) {
       (u.protocol === "https:" ||
         (u.protocol === "http:" &&
           ["localhost", "127.0.0.1"].includes(u.hostname)));
-  } catch {}
+  } catch { /* Invalid URLs leave the integration marked as unavailable. */ }
   return {
     ...c,
     ready:

@@ -80,7 +80,7 @@ function authUid(req) {
   return uid;
 }
 function safeText(value, max = 240) {
-  return typeof value === "string" ? value.replace(/[\u0000-\u001f]/g, "").trim().slice(0, max) : "";
+  return typeof value === "string" ? value.replace(/\p{Cc}/gu, "").trim().slice(0, max) : "";
 }
 function normalizeProfile(value = {}) {
   if (!value || typeof value !== "object" || Array.isArray(value)) value = {};

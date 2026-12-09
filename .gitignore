@@ -42,3 +42,6 @@ functions/node_modules/
 # Relatórios locais de qualidade e análise estática (não versionar)
 .scannerwork/
 temp/quality-reports/
+
+# Logs locales de depuração; nunca enviar ao repositório.
+logs/local/

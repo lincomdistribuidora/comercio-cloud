@@ -30,11 +30,10 @@ export default function DemoAccess({ mode = "login", storeLoginPath = null }) {
   }, []);
   const setup = mode === "setup";
   const store = tenants.find((x) => x.path === storeLoginPath);
+  const selectedMethod = store?.methods?.length && !store.methods.includes(method)
+    ? store.methods[0]
+    : method;
   const employeeLogin = !!storeLoginPath;
-  useEffect(() => {
-    if (store?.methods?.length && !store.methods.includes(method))
-      setMethod(store.methods[0]);
-  }, [store?.id, method]);
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
@@ -49,7 +48,7 @@ export default function DemoAccess({ mode = "login", storeLoginPath = null }) {
         if (employeeLogin && !store)
           throw Error("Loja não encontrada ou arquivada.");
         await repository.login(f.identifier, f.password, {
-          method,
+          method: selectedMethod,
           tenantId: store?.id,
         });
       }
@@ -162,7 +161,7 @@ export default function DemoAccess({ mode = "login", storeLoginPath = null }) {
                     </p>
                     <Field label={t("localAuth.method")}>
                       <select
-                        value={method}
+                        value={selectedMethod}
                         onChange={(e) => setMethod(e.target.value)}
                       >
                         {(store?.methods || LOGIN_METHODS).map((m) => (
@@ -181,9 +180,9 @@ export default function DemoAccess({ mode = "login", storeLoginPath = null }) {
                   type={employeeLogin ? "text" : "email"}
                   autoComplete="username"
                   placeholder={
-                    method === "phone"
+                    selectedMethod === "phone"
                       ? "+5527999999999"
-                      : method === "username"
+                      : selectedMethod === "username"
                         ? "gabriel"
                         : "seu@email.com"
                   }

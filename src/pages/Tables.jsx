@@ -44,13 +44,13 @@ export function Tables({
       canOperate &&
       (data.settings.salePolicy !== "approval" || can(member, "sales.approve"));
   useEffect(() => {
-    const created = data.tables?.find(
-      (item) => item.requestId === createdRequest,
-    );
-    if (created) {
+    const created = data.tables?.find((item) => item.requestId === createdRequest);
+    if (!created) return;
+    const timer = window.setTimeout(() => {
       setSelected(created.id);
       setCreatedRequest("");
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [createdRequest, data.tables]);
   function choose(next) {
     setAction(next);
