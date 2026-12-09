@@ -15,7 +15,7 @@ const packageName = (value = "") => {
 };
 
 /** Interpreta comandos de produto e frases de complemento sem tratar instruções como nome. */
-export function parseProductVoice(transcript = "") {
+export function parseProductVoice(transcript = "", context = {}) {
   const text = String(transcript).trim();
   const clean = normalized(text);
   const fields = {};
@@ -120,15 +120,16 @@ export function parseProductVoice(transcript = "") {
     notes.push("Interpretei o segundo valor falado como custo de compra. Confira antes de aceitar.");
   }
 
-  const minimum = text.match(/\best(?:oque)?\s*m[ií]nimo\s*(?:é\s*)?(?:de\s*)?(\d+)\s*(unidades?|un|caixas?|fardos?|pacotes?)?\b/i)
-    || text.match(/\bm[ií]nimo\s*(?:de\s*)?(\d+)\s*(unidades?|un|caixas?|fardos?|pacotes?)\b/i);
+  const minimum = text.match(/\best(?:oque)?\s*m[ií]nimo\s*(?:é\s*)?(?:de\s*)?(\d+)\s*(?:(?:x|vezes)\s*)?(unidades?|un|caixas?|fardos?|pacotes?)?\b/i)
+    || text.match(/\bm[ií]nimo\s*(?:de\s*)?(\d+)\s*(?:(?:x|vezes)\s*)?(unidades?|un|caixas?|fardos?|pacotes?)\b/i);
   if (minimum) {
     const count = Number(minimum[1]);
     const unitName = normalized(minimum[2] || "");
     const isPackage = /^(caixas?|fardos?|pacotes?)$/.test(unitName);
-    const factor = Number(fields.packSize || 0);
+    const factor = Number(fields.packSize || context.packSize || 0);
     if (isPackage && !factor) notes.push("Ainda falta informar quantas unidades vêm em cada embalagem para calcular o estoque mínimo.");
     else {
+      if (!fields.packSize && context.packSizePending) notes.push(`Usei a sugestão pendente de ${factor} unidades por embalagem para calcular. Confira e aceite a quantidade por embalagem antes de salvar.`);
       fields.minStock = isPackage ? count * factor : count;
       fields.unit = fields.unit || "un";
       if (isPackage) notes.push(`Estoque mínimo convertido: ${count} ${unitName.replace(/s$/, "")} × ${factor} unidades = ${fields.minStock} unidades-base.`);
