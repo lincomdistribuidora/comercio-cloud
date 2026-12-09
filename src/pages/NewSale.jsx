@@ -318,6 +318,7 @@ export function NewSale({
               </div>
             )}
             {(availableProducts.length > 0 || pricedServices.length > 0) && (
+              <>
               <div className="my-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
                 <VoiceDictation label="Ditado de venda" onTranscript={setVoiceText} />
                 <p className="mt-2 text-xs text-slate-500">Fale o produto, a quantidade, o cliente e/ou o pagamento. O Orbit só preenche este rascunho; confira e confirme a venda manualmente.</p>
@@ -358,6 +359,7 @@ export function NewSale({
                 />
                 <Button disabled={itemType === "service" ? !service : !p}>{f("addItem")}</Button>
               </form>
+              </>
             )}
             {isBarbershop && servicesEnabled && pricedServices.length === 0 && member?.role === "owner" && (
               <div className="my-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
