@@ -812,6 +812,8 @@ async function handleCommand(req, meter) {
       const old = await meteredGet(tx, r);
       const productIcon = ["package", "wine", "coffee", "milk", "tag", "box", "cart"].includes(p.productIcon) ? p.productIcon : "package";
       const productColor = typeof p.productColor === "string" && /^#[0-9a-f]{6}$/i.test(p.productColor) ? p.productColor : "#0f766e";
+      const imageId = p.imageId ? identifier(p.imageId) : (old.data()?.imageId || "");
+      if (imageId && !/^[a-f0-9-]{36}$/i.test(imageId)) fail("Imagem inválida.");
       set(r, {
         name: text(p.name),
         sku: text(p.sku || "", 50, false),
@@ -831,7 +833,7 @@ async function handleCommand(req, meter) {
         cost: integer(p.cost, 0, 1e11),
         minStock: integer(p.minStock ?? 0),
         stock: old.data()?.stock || 0,
-        imageId: old.data()?.imageId || "",
+        imageId,
         supplierOffers: old.data()?.supplierOffers || [],
         createdAt: old.data()?.createdAt || stamp(),
         updatedAt: stamp(),
