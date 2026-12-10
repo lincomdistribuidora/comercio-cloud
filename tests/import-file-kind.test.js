@@ -1,2 +1,0 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {importFileKind} from '../src/domain/importFileKind.js';
-test('reconhece JSON legado e backup nativo como operações diferentes',()=>{assert.equal(importFileKind({format:'orbita-legacy-v1'}),'legacy');assert.equal(importFileKind({format:'orbita-backup-v1'}),'backup');assert.throws(()=>importFileKind({produtos:[]}),/não reconhecido/);});

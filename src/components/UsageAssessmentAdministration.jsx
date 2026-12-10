@@ -1,9 +1,0 @@
-import {useState} from "react";
-import {httpsCallable} from "firebase/functions";
-import {firebase} from "../infrastructure/firebase";
-import {Button,Card} from "../components/ui";
-export function UsageAssessmentAdministration(){
- const [tenantId,setTenantId]=useState(""),[month,setMonth]=useState(()=>new Date().toISOString().slice(0,7)),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
- async function assess(){setBusy(true);setError("");setMessage("");try{const {data}=await httpsCallable(firebase.functions,"billingAdministration")({action:"assess_usage",tenantId,month});setMessage("Estimativa registrada para revisão: "+(data.estimatedCostCents/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})+". Nenhuma cobrança foi emitida.");}catch(e){setError(e.message);}finally{setBusy(false);}}
- return <Card title="Apuração de custo operacional pendente"><p className="mb-3 text-sm text-slate-500">Registre a estimativa mensal do consumo medido para sua avaliação. O registro fica como pendente de revisão e não gera cobrança automática.</p><div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">ID do estabelecimento<input className="mt-1 w-full rounded-lg border bg-transparent p-2 dark:border-slate-700" value={tenantId} onChange={e=>setTenantId(e.target.value)} placeholder="ID do tenant"/></label><label className="text-sm">Competência<input type="month" className="mt-1 w-full rounded-lg border bg-transparent p-2 dark:border-slate-700" value={month} onChange={e=>setMonth(e.target.value)}/></label></div><Button className="mt-3" disabled={busy||!tenantId||!month} onClick={assess}>{busy?"Apurando…":"Registrar estimativa para revisão"}</Button>{message&&<p role="status" className="mt-3 text-sm text-emerald-700">{message}</p>}{error&&<p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}</Card>;
-}
