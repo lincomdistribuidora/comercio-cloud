@@ -2192,7 +2192,8 @@
       "allowAttendance": "Allow time records",
       "driverPortal": "Driver / fare collector portal",
       "garageReminder": "Garage reminder (minutes)",
-      "terminalReminder": "Terminal reminder (minutes)"
+      "terminalReminder": "Terminal reminder (minutes)",
+      "email": "Email"
     },
     "values": {
       "circular": "Circular",
@@ -2252,6 +2253,14 @@
     "readOnlyShiftHelp": "You can view the schedule and send reminders; schedule changes are managed by planning / administration.",
     "maintenanceNotice": "Initial reminders: {{garage}} min for garage dispatch and {{terminal}} min for terminal inspectors. WhatsApp opens with a prepared message; the user must send it.",
     "noRecordsFound": "No records found.",
-    "selectedPoints": "{{count}} points imported."
+    "selectedPoints": "{{count}} points imported.",
+    "noticeDescription": "Publish internal notices by department or role, or share news with transport organizations in the region.",
+    "noticeDetails": "The notice will be shown to employees in any selected department or role.",
+    "noticeEveryone": "Without filters, the notice will be shown to all employees in the organization.",
+    "cancel": "Cancel",
+    "communicationsTitle": "Notices and news",
+    "publishedByAuthorities": "Schedules published by managing authorities",
+    "noticePublished": "Notice published.",
+    "selectNetwork": "Select"
   }
 }
