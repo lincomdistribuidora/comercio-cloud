@@ -7,7 +7,10 @@ import { searchProducts } from "../domain/productDiscovery";
 import { ManageItem } from "../components/ManageItem";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import { VoiceDictation } from "../components/VoiceDictation";
+import { parseProductVoice } from "../domain/productVoice";
+import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell } from "../components/ui";
 import {
@@ -15,10 +18,96 @@ import {
   cents,
 } from "../domain/policy";
 import { money, form } from "./shared";
+const DEFAULT_PRODUCT_ICONS = [
+  { id: "drink", label: "Bebidas / drinks", glyph: "drink" },
+  { id: "candy", label: "Balas e doces", glyph: "candy" },
+  { id: "cigarette", label: "Cigarros", glyph: "cigarette" },
+  { id: "package", label: "Embalagem", glyph: "package" },
+  { id: "cart", label: "Outros produtos", glyph: "cart" },
+  { id: "wine", label: "Vinho", glyph: "wine" },
+];
+const ICON_GLYPHS = { drink: "🥤", candy: "🍬", cigarette: "🚬", package: "📦", cart: "🛒", wine: "🍷", coffee: "☕", milk: "🥛", tag: "🏷️", box: "🧰" };
+const normalizedVoice = (value) => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+
+const PRODUCT_ICON_SVG_NS = "http://www.w3.org/2000/svg";
+const PRODUCT_ICON_SVG_TAGS = new Set(["svg", "g", "path", "circle", "rect", "line", "polyline", "polygon", "ellipse"]);
+const PRODUCT_ICON_SVG_METADATA_TAGS = new Set(["title", "desc", "metadata"]);
+const PRODUCT_ICON_SVG_ATTRIBUTES = new Set([
+  "viewBox", "width", "height", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
+  "fill-rule", "clip-rule", "fill-opacity", "stroke-opacity", "opacity", "stroke-dasharray", "stroke-dashoffset",
+  "stroke-miterlimit", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "points",
+]);
+function sanitizeProductIconSvg(source) {
+  const raw = String(source || "").trim();
+  if (!raw || raw.length > 12000 || typeof DOMParser === "undefined") {
+    throw new Error("Cole um SVG válido de até 12 KB.");
+  }
+  const parsed = new DOMParser().parseFromString(raw, "image/svg+xml");
+  const root = parsed.documentElement;
+  if (parsed.querySelector("parsererror") || root?.localName !== "svg") {
+    throw new Error("O arquivo ou código não contém um SVG válido.");
+  }
+  const cleanNumber = (value) => /^-?(?:\d+\.?\d*|\.\d+)(?:px|em|rem|%)?$/i.test(value);
+  const cleanColor = (value) => /^(?:none|currentColor|#[0-9a-f]{3,8}|[a-z]{1,20})$/i.test(value);
+  const copyNode = (node, isRoot = false) => {
+    if (node.nodeType !== 1) {
+      if (node.nodeType === 3 && node.textContent.trim()) throw new Error("O SVG não pode conter texto ou código ativo.");
+      return null;
+    }
+    const tag = node.localName;
+    if (PRODUCT_ICON_SVG_METADATA_TAGS.has(tag)) return null;
+    if (!PRODUCT_ICON_SVG_TAGS.has(tag) || (!isRoot && tag === "svg")) {
+      throw new Error("O SVG contém um elemento não permitido. Use apenas formas e caminhos vetoriais.");
+    }
+    const copy = document.createElementNS(PRODUCT_ICON_SVG_NS, tag);
+    for (const attribute of [...node.attributes]) {
+      const name = attribute.name;
+      const value = attribute.value.trim();
+      if (name === "xmlns" && isRoot && value === PRODUCT_ICON_SVG_NS) continue;
+      if (/^on/i.test(name) || ["href", "xlink:href", "style"].includes(name.toLowerCase())) {
+        throw new Error("O SVG contém referências ou código ativo que não são aceitos.");
+      }
+      if (!PRODUCT_ICON_SVG_ATTRIBUTES.has(name)) continue;
+      let valid = false;
+      if (name === "viewBox") valid = /^-?[\d.]+[ ,]+-?[\d.]+[ ,]+[\d.]+[ ,]+[\d.]+$/.test(value);
+      else if (["fill", "stroke"].includes(name)) valid = cleanColor(value);
+      else if (name === "stroke-linecap") valid = /^(butt|round|square)$/i.test(value);
+      else if (name === "stroke-linejoin") valid = /^(miter|round|bevel)$/i.test(value);
+      else if (["fill-rule", "clip-rule"].includes(name)) valid = /^(nonzero|evenodd)$/i.test(value);
+      else if (name === "d") valid = /^[a-z0-9.,+\-\s]+$/i.test(value);
+      else if (["points", "stroke-dasharray"].includes(name)) valid = /^-?[\d.,+\s]+$/.test(value);
+      else if (["opacity", "fill-opacity", "stroke-opacity"].includes(name)) valid = /^(?:0|1|0?\.\d+)$/.test(value);
+      else if (name === "stroke-miterlimit") valid = cleanNumber(value);
+      else if (["width", "height", "stroke-width", "stroke-dashoffset", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2"].includes(name)) valid = cleanNumber(value);
+      if (!valid) throw new Error("O atributo " + name + " tem um valor inválido no SVG.");
+      copy.setAttribute(name, value);
+    }
+    if (isRoot) {
+      if (!copy.getAttribute("viewBox")) throw new Error("O SVG precisa informar viewBox para manter o ícone proporcional.");
+      copy.setAttribute("xmlns", PRODUCT_ICON_SVG_NS);
+      copy.setAttribute("width", "24");
+      copy.setAttribute("height", "24");
+      if (!copy.hasAttribute("fill")) copy.setAttribute("fill", "currentColor");
+    }
+    for (const child of [...node.children]) copy.appendChild(copyNode(child));
+    return copy;
+  };
+  const safe = copyNode(root, true);
+  if (!safe.querySelector("path, circle, rect, line, polyline, polygon, ellipse")) {
+    throw new Error("O SVG não possui formas ou caminhos para desenhar o ícone.");
+  }
+  return new XMLSerializer().serializeToString(safe);
+}
+
 /** Cadastro de produto; embalagem tem fator fixo e preço é sempre por unidade-base. */
 export function Products({ data: d, member, run, busy, tenantId }) {
   const { t } = useTranslation();
   const [showArchived, setShowArchived] = useState(false);
+  const [variantFilter, setVariantFilter] = useState("");
+  const [viewMode, setViewMode] = useState("cards");
+  const formRef = useRef(null);
+  const voiceFocusedFieldRef = useRef(null);
+  const voiceTargetFieldRef = useRef([]);
   const [edit, setEdit] = useState(null),
     [creating, setCreating] = useState(false),
     [search, setSearch] = useState(""),
@@ -28,13 +117,49 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [page, setPage] = useState(1),
     [barcode, setBarcode] = useState(""),
     [imageError, setImageError] = useState(""),
-    [uploading, setUploading] = useState(false);
+    [uploading, setUploading] = useState(false),
+    [voiceResult, setVoiceResult] = useState(null),
+    [voiceListening, setVoiceListening] = useState(false),
+    [voiceEditingField, setVoiceEditingField] = useState(""),
+    suggestionMicReplaceRef = useRef(""),
+    [selectedPendingField, setSelectedPendingField] = useState([]),
+    [uppercaseSuggestions, setUppercaseSuggestions] = useState(false),
+    [submitError, setSubmitError] = useState(""),
+    [voiceSessionKey, setVoiceSessionKey] = useState(0),
+    [stagedImageId, setStagedImageId] = useState(""),
+    [stagedImageSource, setStagedImageSource] = useState(""),
+    [voiceSearchProposal, setVoiceSearchProposal] = useState(""),
+    [imageSearch, setImageSearch] = useState({ query: "", page: 1, results: [], index: 0, total: 0 }),
+    [imageSearchLoading, setImageSearchLoading] = useState(false),
+    [imageSearchError, setImageSearchError] = useState(""),
+    [imageQueryInput, setImageQueryInput] = useState(""),
+    [productPreviewRevision, setProductPreviewRevision] = useState(0),
+    [showIconManager, setShowIconManager] = useState(false),
+    [customIconLabel, setCustomIconLabel] = useState(""),
+    [customIconSvg, setCustomIconSvg] = useState(""),
+    [iconLabelDrafts, setIconLabelDrafts] = useState({}),
+    [iconManagerError, setIconManagerError] = useState(""),
+    [iconManagerBusy, setIconManagerBusy] = useState(false);
   const u = (key) => t("upgrade." + key);
+  useEffect(() => {
+    voiceTargetFieldRef.current = [];
+    voiceFocusedFieldRef.current = null;
+    setSelectedPendingField([]);
+    setUppercaseSuggestions(false);
+    setSubmitError("");
+    if (!creating && !edit) return;
+    setVoiceResult((current) => current || {
+      proposals: [], accepted: [], dismissed: [], notes: [],
+      missing: missingVoiceFields(), transcript: "", heard: "", message: "",
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [creating, edit?.id]);
   const categories = [
     ...new Set([
       "Bebidas",
       "Comidas",
       "Cigarros",
+      "Balas",
       ...d.products.map((p) => p.category).filter(Boolean),
     ]),
   ].sort();
@@ -42,7 +167,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     d.products.map((p) => (showArchived ? { ...p, archived: false } : p)),
     search,
     category,
-  ).filter((p) => !lowOnly || stockStatus(p) !== "normal");
+  ).filter((p) => (!variantFilter || p.variant === variantFilter) && (!lowOnly || stockStatus(p) !== "normal"));
+  const variants = [...new Set(d.products.map((p) => p.variant).filter(Boolean))].sort();
   const pages = Math.max(1, Math.ceil(filtered.length / 20)),
     currentPage = Math.min(page, pages),
     rows = sortTableRows(
@@ -51,57 +177,955 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       sort.direction,
       d.settings.locale,
     ).slice((currentPage - 1) * 20, currentPage * 20);
+  const customProductIcons = Array.isArray(d.settings.productIcons) ? d.settings.productIcons : [];
+  const defaultProductIconIds = new Set(DEFAULT_PRODUCT_ICONS.map((item) => item.id));
+  const productIconOptions = [
+    ...DEFAULT_PRODUCT_ICONS.map((item) => {
+      const saved = customProductIcons.find((icon) => icon.id === item.id);
+      return saved?.deleted ? null : { ...item, ...saved, deleted: false, label: saved?.label || item.label, glyph: saved?.glyph || item.glyph };
+    }).filter(Boolean),
+    ...customProductIcons.filter((item) => !defaultProductIconIds.has(item.id) && !item.deleted),
+  ];
+  function clearProductImageSearch() {
+    setImageSearch({ query: "", page: 1, results: [], index: 0, total: 0 });
+    setImageQueryInput("");
+    setImageSearchError("");
+  }
+  function productImageSearchQuery() {
+    const description = formRef.current?.elements.namedItem("description")?.value?.trim();
+    if (description) return description;
+    const enteredQuery = imageQueryInput.trim();
+    if (enteredQuery) return enteredQuery;
+    return [
+      formRef.current?.elements.namedItem("name")?.value?.trim(),
+      formRef.current?.elements.namedItem("variant")?.value?.trim(),
+      formRef.current?.elements.namedItem("productFamily")?.value?.trim(),
+    ].filter(Boolean).join(" ");
+  }
+  async function loadProductImageResults(query, page = 1, index = 0) {
+    setImageSearchLoading(true);
+    setImageSearchError("");
+    try {
+      const result = await productImages.searchPublic(tenantId, query, page);
+      setImageSearch({ query: result.searchTerms || query, originalQuery: query, page, results: result.results || [], index: Math.min(index, Math.max(0, (result.results || []).length - 1)), total: result.total || 0 });
+      if (!result.results?.length) setImageSearchError("A busca pública não encontrou uma imagem correspondente no catálogo do Open Food Facts. Alguns produtos não têm foto cadastrada. Anexe uma foto ou tire uma foto pela câmera do dispositivo.");
+    } catch (error) {
+      setImageSearchError(error.message || "Não foi possível pesquisar imagens agora.");
+    } finally {
+      setImageSearchLoading(false);
+    }
+  }
+  async function searchProductImage() {
+    const query = productImageSearchQuery();
+    if (query.length < 3) {
+      setImageSearchError("Preencha nome e apresentação ou a descrição completa do produto para pesquisar.");
+      return;
+    }
+    await loadProductImageResults(query, 1, 0);
+  }
+  async function moveImageResult(direction) {
+    const nextIndex = imageSearch.index + direction;
+    if (nextIndex >= 0 && nextIndex < imageSearch.results.length) {
+      setImageSearch({ ...imageSearch, index: nextIndex });
+      return;
+    }
+    const nextPage = imageSearch.page + direction;
+    if (nextPage < 1 || (imageSearch.total && (nextPage - 1) * 8 >= imageSearch.total)) return;
+    await loadProductImageResults(imageSearch.query, nextPage, direction > 0 ? 0 : 7);
+  }
+  function proposeFromPublicProduct(item) {
+    const text = normalizedVoice([item.name, item.brand, item.quantity, ...(item.categories || [])].join(" "));
+    const isDrink = /beverage|drink|soda|soft-drink|water|juice|beer|wine|bebida|refrigerante|cerveja|agua|suco/.test(text);
+    const isCandy = /candy|sweet|chocolate|gum|balas|doces|chiclete/.test(text);
+    const isCigarette = /cigarette|tobacco|cigarro|tabaco/.test(text);
+    const fields = {};
+    const putIfEmpty = (name, value, acceptDefault = false) => {
+      if (value == null || value === "") return;
+      const field = formRef.current?.elements.namedItem(name);
+      const current = String(field?.value || "").trim();
+      const untouchedDefault = acceptDefault && current === acceptDefault;
+      if (!current || untouchedDefault) fields[name] = value;
+    };
+    const brandAlreadyInName = item.brand && normalizedVoice(item.name).includes(normalizedVoice(item.brand));
+    const displayName = [brandAlreadyInName ? "" : item.brand, item.name, item.quantity].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+    putIfEmpty("name", item.name);
+    putIfEmpty("productFamily", item.brand);
+    putIfEmpty("description", displayName);
+    putIfEmpty("invoiceName", displayName);
+    putIfEmpty("barcode", item.barcode);
+    if (item.quantity) {
+      const size = item.quantity.match(/\d+(?:[.,]\d+)?\\s*(?:ml|l|kg|g|un)/i)?.[0];
+      if (size) putIfEmpty("variant", size);
+    }
+    const category = isDrink ? "Bebidas" : isCandy ? "Balas" : isCigarette ? "Cigarros" : "";
+    if (category) putIfEmpty("category", category);
+    const icon = isDrink ? "drink" : isCandy ? "candy" : isCigarette ? "cigarette" : "";
+    if (icon) {
+      putIfEmpty("productIcon", icon, "package");
+      putIfEmpty("productColor", isDrink ? "#0ea5e9" : isCandy ? "#f59e0b" : "#64748b", "#0f766e");
+    }
+    const proposals = Object.entries(fields).map(([name, value]) => ({ name, value: String(value) }));
+    mergeVoiceSuggestions(proposals, {
+      heard: `Imagem/cadastro encontrado: ${displayName || item.name}`,
+      message: proposals.length
+        ? "O Orbit preparou sugestões usando os dados públicos do produto. Confira e aceite cada campo; nada foi preenchido automaticamente."
+        : "Os campos já têm valores. A imagem selecionada ficará como sugestão; confira antes de usar.",
+      notes: ["A imagem e os dados vêm do Open Food Facts; confira a identificação e a licença antes de cadastrar."],
+    });
+  }
+  async function importPublicProductImage(item) {
+    setImageSearchLoading(true);
+    setImageSearchError("");
+    try {
+      const media = await productImages.importPublicImage(tenantId, item.imageUrl);
+      if (stagedImageId) await productImages.remove(tenantId, stagedImageId);
+      setStagedImageId(media.id);
+      setStagedImageSource(item.productUrl || "https://world.openfoodfacts.org");
+      proposeFromPublicProduct(item);
+    } catch (error) {
+      setImageSearchError(error.message || "Não foi possível importar essa imagem.");
+    } finally {
+      setImageSearchLoading(false);
+    }
+  }
+  function iconIdFor(label) {
+    const suffix = normalizedVoice(label).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 36);
+    return suffix ? `custom-${suffix}` : "";
+  }
+  async function saveCustomProductIcons(icons) {
+    setIconManagerBusy(true);
+    setIconManagerError("");
+    try {
+      const result = await run("productIcons", { icons });
+      return result !== false;
+    } catch (error) {
+      setIconManagerError(error.message || "Não foi possível salvar os ícones.");
+      return false;
+    } finally {
+      setIconManagerBusy(false);
+    }
+  }
+  async function createCustomProductIcon() {
+    const label = customIconLabel.trim();
+    const id = iconIdFor(label);
+    if (!label || !id) {
+      setIconManagerError("Informe um nome para o ícone.");
+      return;
+    }
+    if (productIconOptions.some((item) => item.id === id)) {
+      setIconManagerError("Já existe um ícone com esse nome.");
+      return;
+    }
+    if (!customIconSvg.trim()) {
+      setIconManagerError("Cole o SVG do ícone ou envie um arquivo SVG.");
+      return;
+    }
+    let svg;
+    try { svg = sanitizeProductIconSvg(customIconSvg); } catch (error) {
+      setIconManagerError(error.message || "Não foi possível validar o SVG.");
+      return;
+    }
+    const icon = { id, label: label.slice(0, 40), svg };
+    const saved = await saveCustomProductIcons([...customProductIcons.filter((item) => item.id !== id), icon]);
+    if (saved) {
+      setCustomIconLabel("");
+      setCustomIconSvg("");
+      const fileInput = formRef.current?.elements.namedItem("customIconSvgFile");
+      if (fileInput) fileInput.value = "";
+      setIconManagerError("");
+    }
+  }
+  async function updateProductIconLabel(id) {
+    const item = productIconOptions.find((icon) => icon.id === id);
+    const label = String(iconLabelDrafts[id] ?? item?.label ?? "").trim();
+    if (!item || !label) {
+      setIconManagerError("Informe um nome para o ícone.");
+      return;
+    }
+    const updated = { ...item, label: label.slice(0, 40) };
+    const saved = await saveCustomProductIcons([...customProductIcons.filter((icon) => icon.id !== id), updated]);
+    if (saved) setIconLabelDrafts((current) => ({ ...current, [id]: updated.label }));
+  }
+  async function removeProductIcon(id) {
+    if (productIconOptions.length <= 1) {
+      setIconManagerError("Mantenha pelo menos um ícone ativo na lista.");
+      return;
+    }
+    const builtIn = DEFAULT_PRODUCT_ICONS.find((item) => item.id === id);
+    const next = customProductIcons.filter((item) => item.id !== id);
+    if (builtIn) {
+      const current = customProductIcons.find((item) => item.id === id) || builtIn;
+      next.push({ ...current, deleted: true });
+    }
+    await saveCustomProductIcons(next);
+  }
+  async function readCustomIconFile(file) {
+    if (!file) return;
+    if (!/\.svg$/i.test(file.name) && file.type !== "image/svg+xml") {
+      setIconManagerError("Selecione um arquivo SVG.");
+      return;
+    }
+    try {
+      const safeSvg = sanitizeProductIconSvg(await file.text());
+      setCustomIconSvg(safeSvg);
+      setIconManagerError("");
+    } catch (error) {
+      setIconManagerError(error.message || "Não foi possível ler esse SVG.");
+    }
+  }
   async function upload(file) {
-    if (!file || !edit) return;
+    if (!file) return;
     setUploading(true);
     setImageError("");
     let media;
     try {
       media = await productImages.upload(tenantId, file);
-      if (await run("productImage", { id: edit.id, imageId: media.id }))
-        setEdit({ ...edit, imageId: media.id });
-      else await productImages.remove(tenantId, media.id);
+      if (stagedImageId) await productImages.remove(tenantId, stagedImageId);
+      setStagedImageId(media.id);
+      setStagedImageSource("");
     } catch (e) {
       setImageError(e.message);
     } finally {
       setUploading(false);
     }
   }
+  async function discardStagedImage() {
+    if (stagedImageId) {
+      try { await productImages.remove(tenantId, stagedImageId); } catch { /* limpeza pode ser repetida */ }
+      setStagedImageId("");
+      setStagedImageSource("");
+    }
+  }
   const allowed = can(member, "products.write");
+  const voiceFieldLabels = {
+    name: "Nome do produto",
+    sku: "Código do produto",
+    category: "Categoria / grupo",
+    variant: "Tamanho / apresentação",
+    productFamily: "Família / marca do produto",
+    productColor: "Cor de identificação",
+    productIcon: "Ícone do cartão",
+    description: "Descrição do produto",
+    invoiceName: "Nome do produto na nota",
+    barcode: "Código de barras",
+    unit: "Unidade-base",
+    packName: "Tipo de embalagem",
+    packSize: "Unidades por embalagem",
+    price: "Preço de venda",
+    cost: "Custo de compra",
+    minStock: "Estoque mínimo",
+  };
+  const voiceMissingTips = {
+    "Nome do produto": "Diga, por exemplo, “nome do produto Coca-Cola lata 350 ml”.",
+    "Código do produto": "Diga “código do produto” ou “código interno” e fale o identificador, por exemplo “BEB-COC-ORG-350”.",
+    "Categoria / grupo": "Diga uma categoria ampla, por exemplo “categoria bebidas”, “categoria balas” ou “categoria cigarros”.",
+    "Tamanho / apresentação": "Diga, por exemplo, “lata 350 ml”.",
+    "Família / marca do produto": "Diga uma marca ou linha, por exemplo “família do produto Coca-Cola”. Categoria é o grupo amplo; família é a marca ou linha.",
+    "Descrição do produto": "Diga “descrição do produto: Refrigerante Coca-Cola Lata 350 ml Original”.",
+    "Nome do produto na nota": "Diga “nome do produto na nota Coca-Cola lata 350 ml”.",
+    "Código de barras": "Diga “código de barras” e depois os números.",
+    "Unidade-base": "Diga a unidade usada no estoque e nas vendas, por exemplo “unidade”.",
+    "Tipo de embalagem": "Diga “tipo de embalagem caixa”, “fardo” ou “pacote”.",
+    "Unidades por embalagem": "Diga quantas unidades vêm em cada embalagem, por exemplo “12 unidades por embalagem”.",
+    "Preço de venda": "Diga “preço de venda 6 reais”.",
+    "Custo de compra": "Diga “custo de compra 5 reais”.",
+    "Estoque mínimo": "Diga uma quantidade e a unidade, por exemplo “estoque mínimo 3 fardos”.",
+  };
+  function focusedVoiceField() {
+    const selectedNames = Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [];
+    for (const name of selectedNames) {
+      const targeted = formRef.current?.elements.namedItem(name);
+      if (targeted?.name) return targeted;
+    }
+    const active = document.activeElement;
+    const isVoiceInput = (field) => {
+      if (!formRef.current?.contains(field) || !trackedVoiceFieldNames.has(field?.name)) return false;
+      if (field.tagName === "TEXTAREA" || field.tagName === "SELECT") return true;
+      return field.tagName === "INPUT" && ["text", "search", "number", "tel", "url", "email", "color"].includes(field.type);
+    };
+    if (isVoiceInput(active)) {
+      voiceFocusedFieldRef.current = active;
+      return active;
+    }
+    return isVoiceInput(voiceFocusedFieldRef.current) ? voiceFocusedFieldRef.current : null;
+  }
+  const trackedVoiceFields = [
+    ["name", "Nome do produto"], ["sku", "Código do produto"], ["category", "Categoria / grupo"],
+    ["variant", "Tamanho / apresentação"], ["productFamily", "Família / marca do produto"],
+    ["description", "Descrição do produto"], ["invoiceName", "Nome do produto na nota"],
+    ["barcode", "Código de barras"], ["unit", "Unidade-base"], ["packName", "Tipo de embalagem"],
+    ["packSize", "Unidades por embalagem"], ["price", "Preço de venda"], ["cost", "Custo de compra"],
+    ["minStock", "Estoque mínimo"],
+  ];
+  const trackedVoiceFieldNames = new Set([...trackedVoiceFields.map(([name]) => name), "productIcon", "productColor"]);
+  const requiredVoiceFieldNames = new Set(["name", "unit", "packName", "packSize", "price", "cost", "minStock"]);
+  function activeVoiceTargetNames() {
+    const fromRef = Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [];
+    const fromState = Array.isArray(selectedPendingField) ? selectedPendingField : [];
+    return [...new Set([...fromRef, ...fromState])]
+      .filter((name) => trackedVoiceFieldNames.has(name));
+  }
+  function parseProductVoiceForForm(text) {
+    const enteredPackSize = Number(formRef.current?.elements.namedItem("packSize")?.value || 0);
+    const pendingPackSize = Number(voiceResult?.proposals?.find((proposal) => proposal.name === "packSize")?.value || 0);
+    const packSize = enteredPackSize || pendingPackSize;
+    return parseProductVoice(text, { packSize, packSizePending: !enteredPackSize && pendingPackSize > 0 });
+  }
+  function missingVoiceFields() {
+    return trackedVoiceFields
+      .filter(([name]) => !String(formRef.current?.elements.namedItem(name)?.value ?? "").trim())
+      .map(([, label]) => label);
+  }
+  function resetVoiceCaptureForSelection(message) {
+    if (voiceListening) {
+      setVoiceListening(false);
+      setVoiceSessionKey((key) => key + 1);
+    }
+    setVoiceResult((current) => current ? {
+      ...current,
+      transcript: "",
+      heard: "",
+      message,
+    } : current);
+  }
+  function toggleVoiceTarget(name) {
+    const current = Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [];
+    const next = current.includes(name) ? current.filter((fieldName) => fieldName !== name) : [...current, name];
+    voiceTargetFieldRef.current = next;
+    setSelectedPendingField(next);
+    if (voiceFocusedFieldRef.current?.name === name && !next.includes(name)) voiceFocusedFieldRef.current = null;
+    resetVoiceCaptureForSelection(next.length
+      ? `A fala anterior foi limpa. Agora o Orbit vai sugerir somente: ${next.map((fieldName) => voiceFieldLabels[fieldName] || fieldName).join(", ")}.`
+      : "A fala anterior foi limpa. Modo geral ativo: o Orbit pode identificar qualquer campo.");
+  }
+  function selectAllVoiceFields() {
+    voiceTargetFieldRef.current = [];
+    setSelectedPendingField([]);
+    voiceFocusedFieldRef.current = null;
+    resetVoiceCaptureForSelection("Filtros removidos. Modo geral ativo: fale normalmente e o Orbit vai identificar todos os campos que conseguir.");
+  }
+  function pendingVoiceFieldNames(required) {
+    return (voiceResult?.missing || [])
+      .map((label) => trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])
+      .filter((name) => name && requiredVoiceFieldNames.has(name) === required);
+  }
+  function toggleVoiceFieldGroup(names) {
+    const group = [...new Set(names.filter((name) => trackedVoiceFieldNames.has(name)))];
+    if (!group.length) return;
+    const current = Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [];
+    const removeGroup = group.every((name) => current.includes(name));
+    const next = removeGroup
+      ? current.filter((name) => !group.includes(name))
+      : [...new Set([...current, ...group])];
+    voiceTargetFieldRef.current = next;
+    setSelectedPendingField(next);
+    if (voiceFocusedFieldRef.current && !next.includes(voiceFocusedFieldRef.current.name)) voiceFocusedFieldRef.current = null;
+    resetVoiceCaptureForSelection(next.length
+      ? `A fala anterior foi limpa. ${group.length} campos do grupo foram ${removeGroup ? "desmarcados" : "selecionados"} para áudio.`
+      : "Filtros removidos. Modo geral ativo: fale normalmente e o Orbit vai identificar todos os campos que conseguir.");
+  }
+  const voiceFieldPhrases = {
+    name: "nome do produto", sku: "código do produto", category: "categoria",
+    variant: "tamanho ou apresentação", productFamily: "família do produto",
+    productColor: "cor de identificação", productIcon: "ícone do cartão",
+    description: "descrição do produto", invoiceName: "nome do produto na nota",
+    barcode: "código de barras", unit: "unidade-base", packName: "tipo de embalagem",
+    packSize: "unidades por embalagem", price: "preço de venda", cost: "custo de compra",
+    minStock: "estoque mínimo",
+  };
+  const voiceFieldCommandPatterns = {
+    name: /^(?:(?:o\s+)?nome\s+do\s+produto|nome)\s*/i,
+    sku: /^(?:(?:c[oó]digo\s*(?:\/\s*sku|sku)|sku|c[oó]digo\s+(?:do\s+produto|interno)))\s*/i,
+    category: /^(?:categoria(?:\s*\/\s*grupo)?|grupo)\s*/i,
+    variant: /^(?:tamanho(?:\s*\/\s*apresenta[cç][aã]o)?|apresenta[cç][aã]o)\s*/i,
+    productFamily: /^(?:fam[ií]lia(?:\s+(?:do\s+produto|\/\s*marca))?|marca(?:\s+do\s+produto)?)\s*/i,
+    productColor: /^(?:a\s+)?(?:(?:paleta\s+de\s+)?cor(?:\s+(?:de\s+identifica[cç][aã]o|do\s+cart[aã]o|do\s+produto))?|paleta\s+de\s+cores)\s*/i,
+    productIcon: /^(?:(?:ícone|icone)(?:\s+do\s+cart[aã]o)?)\s*/i,
+    description: /^(?:descri[cç][aã]o(?:\s+do\s+produto)?)\s*/i,
+    invoiceName: /^(?:nome\s+(?:do\s+produto\s+)?na\s+nota|nome\s+do\s+produto\s+na\s+nota)\s*/i,
+    barcode: /^(?:c[oó]digo\s+de\s+barras?|barcode|ean)\s*/i,
+    unit: /^(?:unidade(?:\s*[- ]\s*base)?)\s*/i,
+    packName: /^(?:(?:tipo|nome)\s+da?\s+embalagem|embalagem)\s*/i,
+    packSize: /^(?:unidades?\s+por\s+embalagem|quantidade\s+por\s+embalagem)\s*/i,
+    price: /^(?:pre[cç]o\s+de\s+venda|valor\s+de\s+venda)\s*/i,
+    cost: /^(?:custo\s+de\s+compra|valor\s+de\s+custo)\s*/i,
+    minStock: /^(?:estoque\s+m[ií]nimo|m[ií]nimo)\s*/i,
+  };
+  const voiceFieldExamples = {
+    name: "Coca-Cola lata 350 ml", sku: "código do produto BEB-COC-ORG-350", category: "Bebidas",
+    variant: "lata 350 ml", productFamily: "Coca-Cola", productColor: "Amarelo",
+    productIcon: "bebidas", description: "Refrigerante Coca-Cola Lata 350 ml Original",
+    invoiceName: "Coca-Cola lata 350 ml", barcode: "7891234567890",
+    unit: "unidade", packName: "caixa", packSize: "12 unidades por embalagem",
+    price: "6 reais", cost: "5 reais", minStock: "3 fardos",
+  };
+  function editProductFieldWithVoice(name) {
+    const field = formRef.current?.elements.namedItem(name);
+    const currentValue = String(field?.value ?? "").trim();
+    const phrase = voiceFieldPhrases[name] || voiceFieldLabels[name] || name;
+    const exampleValue = voiceFieldExamples[name] || "o valor desejado";
+    const command = edit
+      ? "Alterar " + phrase + " para " + exampleValue
+      : "Criar campo " + phrase + " " + exampleValue;
+    voiceTargetFieldRef.current = [name];
+    setSelectedPendingField([name]);
+    voiceFocusedFieldRef.current = null;
+    setVoiceListening(false);
+    setVoiceSessionKey((key) => key + 1);
+    setVoiceResult((current) => ({
+      ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
+      transcript: "",
+      heard: "",
+      focusedName: name,
+      missing: missingVoiceFields(),
+      message: (edit ? "Produto existente: fale para alterar este campo. " : "Produto novo: fale para criar/preencher este campo. ")
+        + (currentValue ? "Valor atual: " + currentValue + ". " : "")
+        + "Exemplo: “" + command + "”. A escuta anterior foi encerrada e limpa.",
+    }));
+    setTimeout(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
+  }
+  function voiceFieldAction(name) {
+    const field = formRef.current?.elements.namedItem(name);
+    if (!field || !String(field.value ?? "").trim()) return null;
+    return (
+      <button type="button" className="rounded-lg border border-cyan-700/40 bg-cyan-50 px-2.5 py-1 text-xs font-semibold text-cyan-900 hover:bg-cyan-100 dark:bg-cyan-950/30 dark:text-cyan-100 dark:hover:bg-cyan-900/50" onClick={() => editProductFieldWithVoice(name)}>
+        Editar com Órbita
+      </button>
+    );
+  }
+  function normalizeProductFieldCommandValue(name, value) {
+    const spoken = String(value || "").trim();
+    const normalized = normalizedVoice(spoken).replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+    if (name === "productColor") {
+      if (/^#[0-9a-f]{6}$/i.test(spoken)) return spoken;
+      const colorValues = {
+        amarelo: "#facc15", "amarelo claro": "#fef08a", "amarelo escuro": "#ca8a04",
+        azul: "#0ea5e9", "azul claro": "#7dd3fc", "azul escuro": "#1d4ed8",
+        "azul marinho": "#1e3a8a", "azul ciano": "#00ffff", "azul siames": "#00ffff",
+        "azul royal": "#4169e1", "azul bebe": "#89cff0", "azul petroleo": "#005f69", "azul celeste": "#87ceeb",
+        ciano: "#00ffff", turquesa: "#14b8a6",
+        verde: "#10b981", "verde claro": "#86efac", "verde escuro": "#166534",
+        "verde limao": "#32cd32", "verde musgo": "#556b2f", "verde bandeira": "#009739",
+        oliva: "#808000", vermelho: "#ef4444", "vermelho claro": "#fca5a5",
+        "vermelho escuro": "#991b1b", rosa: "#ec4899", pink: "#ff69b4", "rosa claro": "#f9a8d4",
+        salmao: "#fa8072", roxo: "#8b5cf6", violeta: "#8b5cf6", lilas: "#c084fc", laranja: "#f97316",
+        coral: "#fb7185", magenta: "#d946ef", vinho: "#722f37", terracota: "#e2725b",
+        marrom: "#92400e", castanho: "#92400e", chocolate: "#7b3f00", bege: "#d6c3a1", creme: "#fffdd0",
+        dourado: "#d4af37", prata: "#c0c0c0", preto: "#111827", branco: "#ffffff",
+        "branco gelo": "#f8fafc", cinza: "#64748b", "cinza claro": "#cbd5e1", "cinza escuro": "#334155",
+      };
+      return colorValues[normalized] || "";
+    }
+    if (name === "productIcon") {
+      const aliases = {
+        bebida: "drink", bebidas: "drink", drink: "drink", drinks: "drink",
+        bala: "candy", balas: "candy", doce: "candy", doces: "candy",
+        cigarro: "cigarette", cigarros: "cigarette", embalagem: "package",
+        pacotes: "package", outros: "cart", outro: "cart", vinho: "wine",
+      };
+      const match = productIconOptions.find((item) =>
+        normalizedVoice(item.id) === normalized
+        || normalizedVoice(item.label) === normalized
+      );
+      const alias = aliases[normalized];
+      return match?.id || (productIconOptions.some((item) => item.id === alias) ? alias : "");
+    }
+    return spoken;
+  }
+  function renderProductIcon(icon, fallbackId, sizeClass = "text-xl") {
+    if (icon?.svg) {
+      try {
+        const safeSvg = sanitizeProductIconSvg(icon.svg);
+        return <span className="inline-grid place-items-center [&_svg]:h-6 [&_svg]:w-6" dangerouslySetInnerHTML={{ __html: safeSvg }} />;
+      } catch {
+        // Um SVG inválido nunca interrompe a tela; usa o símbolo de reserva.
+      }
+    }
+    const fallback = productIconOptions.find((item) => item.id === fallbackId);
+    const glyph = ICON_GLYPHS[icon?.glyph] || ICON_GLYPHS[fallback?.glyph] || ICON_GLYPHS[fallbackId] || ICON_GLYPHS.cart;
+    return <span className={sizeClass}>{glyph}</span>;
+  }
+  function productCardPreview() {
+    const read = (name, fallback = "") => String(formRef.current?.elements.namedItem(name)?.value ?? fallback).trim();
+    const name = read("name", edit?.name || "");
+    const invoiceName = read("invoiceName", edit?.invoiceName || "");
+    const namingMode = read("namingMode", edit?.namingMode || "friendly");
+    const enteredColor = read("productColor", edit?.productColor || "#0f766e");
+    const color = /^#[0-9a-f]{6}$/i.test(enteredColor) ? enteredColor : "#0f766e";
+    const iconId = read("productIcon", edit?.productIcon || "package");
+    const iconDef = productIconOptions.find((item) => item.id === iconId);
+    return {
+      name: namingMode === "invoice" && invoiceName ? invoiceName : name,
+      category: read("category", edit?.category || ""),
+      variant: read("variant", edit?.variant || ""),
+      family: read("productFamily", edit?.productFamily || ""),
+      sku: read("sku", edit?.sku || ""),
+      packName: read("packName", edit?.packName || ""),
+      packSize: read("packSize", edit?.packSize ? String(edit.packSize) : ""),
+      unit: read("unit", edit?.unit || "un"),
+      stock: edit?.stock ?? 0,
+      price: read("price", edit ? String(edit.price / 100) : ""),
+      color,
+      glyph: ICON_GLYPHS[iconDef?.glyph] || ICON_GLYPHS[iconId] || ICON_GLYPHS.cart,
+      iconSvg: iconDef?.svg || "",
+      imageId: stagedImageId || edit?.imageId || "",
+    };
+  }
+  function focusVoiceField(name) {
+    setTimeout(() => {
+      const field = formRef.current?.elements.namedItem(name);
+      if (!field) return;
+      voiceFocusedFieldRef.current = field;
+      field.scrollIntoView({ behavior: "smooth", block: "center" });
+      field.focus({ preventScroll: true });
+    }, 0);
+  }
+  function voiceFieldVisible(name) {
+    const field = formRef.current?.elements.namedItem(name);
+    const hasValue = field && String(field.value ?? "").trim() !== "";
+    return Boolean(hasValue || selectedPendingField.includes(name));
+  }
+  function missingRequiredVoiceFieldNames() {
+    return [...requiredVoiceFieldNames].filter((name) => {
+      const field = formRef.current?.elements.namedItem(name);
+      return !String(field?.value ?? "").trim();
+    });
+  }
+  function syncSubmitError() {
+    if (!submitError) return;
+    const missing = missingRequiredVoiceFieldNames().map((name) => voiceFieldLabels[name] || name);
+    setSubmitError(missing.length ? `Não é possível salvar ainda. Preencha os campos obrigatórios: ${missing.join(", ")}.` : "");
+  }
+  function refreshVoiceMissing() {
+    setProductPreviewRevision((revision) => revision + 1);
+    syncSubmitError();
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const accepted = current.accepted.filter((name) => {
+        const proposal = current.proposals.find((item) => item.name === name);
+        const field = formRef.current?.elements.namedItem(name);
+        return proposal && normalizedFieldValue(name, field?.value) === normalizedFieldValue(name, proposal.value);
+      });
+      return { ...current, accepted, missing: missingVoiceFields() };
+    });
+  }
+  function normalizedFieldValue(name, value) {
+    if (["price", "cost", "packSize", "minStock"].includes(name)) {
+      const number = Number(String(value ?? "").replace(",", "."));
+      return Number.isFinite(number) ? String(number) : String(value ?? "").trim();
+    }
+    return String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+  function savedVoiceFieldValue(name) {
+    if (!edit) return undefined;
+    if (name === "price" || name === "cost") return Number(edit[name] || 0) / 100;
+    if (name === "productIcon") return edit.productIcon || "package";
+    if (name === "productColor") return edit.productColor || "#0f766e";
+    return edit[name];
+  }
+  function proposalState(proposal, accepted) {
+    const field = formRef.current?.elements.namedItem(proposal.name);
+    const current = field ? String(field.value ?? "").trim() : "";
+    const hasCurrent = current !== "";
+    const matches = hasCurrent && normalizedFieldValue(proposal.name, current) === normalizedFieldValue(proposal.name, proposal.value);
+    const saved = savedVoiceFieldValue(proposal.name);
+    const hasSaved = !!edit && saved !== undefined && saved !== null && String(saved).trim() !== "";
+    const unchangedSinceSaved = hasSaved && normalizedFieldValue(proposal.name, current) === normalizedFieldValue(proposal.name, saved);
+    const changedDuringEdit = !!edit && hasSaved && !unchangedSinceSaved;
+    const recordLabel = !edit || !hasSaved ? "" : unchangedSinceSaved ? "Valor salvo" : "Valor editado; ainda não salvo";
+    const formLabel = hasCurrent ? "Já preenchido no formulário" : "";
+    if (hasCurrent && !matches) return { label: accepted ? "Aplicado; confira a alteração" : "Diferente do formulário", className: "border-red-500 bg-red-50 dark:bg-red-950/30", recordLabel, formLabel };
+    if (matches) return { label: accepted ? "Aceito e igual ao formulário" : "Igual ao valor já preenchido", className: "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30", recordLabel, formLabel };
+    if (changedDuringEdit) return { label: "Alterado nesta edição; ainda não foi salvo", className: "border-sky-500 bg-sky-50 dark:bg-sky-950/30", recordLabel, formLabel };
+    if (hasSaved && unchangedSinceSaved) return { label: "Valor salvo no produto", className: "border-violet-500 bg-violet-50 dark:bg-violet-950/30", recordLabel, formLabel };
+    if (hasCurrent) return { label: "Campo já preenchido; compare antes de aceitar", className: "border-amber-500 bg-amber-50 dark:bg-amber-950/30", recordLabel, formLabel };
+    return { label: "Nova sugestão; aguarda sua confirmação", className: "border-cyan-400 bg-white/80 dark:bg-slate-900/70", recordLabel, formLabel };
+  }
+  function suggestionValue(value) {
+    const text = String(value ?? "");
+    return uppercaseSuggestions ? text.toLocaleUpperCase("pt-BR") : text;
+  }
+  function setUppercaseSuggestionMode(enabled) {
+    const next = Boolean(enabled);
+    setUppercaseSuggestions(next);
+    setVoiceResult((current) => current ? {
+      ...current,
+      proposals: current.proposals.map((proposal) => ({
+        ...proposal,
+        value: next ? String(proposal.value ?? "").toLocaleUpperCase("pt-BR") : String(proposal.value ?? ""),
+      })),
+    } : current);
+  }
+  function updateVoiceProposal(name, value) {
+    const nextValue = suggestionValue(value);
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const field = formRef.current?.elements.namedItem(name);
+      const nextAccepted = current.accepted.filter((item) => item !== name
+        || normalizedFieldValue(name, field?.value) === normalizedFieldValue(name, nextValue));
+      return {
+        ...current,
+        accepted: nextAccepted,
+        proposals: current.proposals.map((proposal) => proposal.name === name ? { ...proposal, value: nextValue } : proposal),
+      };
+    });
+  }
+  function clearVoiceProposal(name) {
+    suggestionMicReplaceRef.current = name;
+    updateVoiceProposal(name, "");
+    setVoiceResult((current) => current ? ({
+      ...current,
+      accepted: current.accepted.filter((item) => item !== name),
+      transcript: "",
+      heard: "",
+      message: "Sugestão limpa. Digite neste campo ou ative o microfone exclusivo desta sugestão.",
+    }) : current);
+  }
+  function startSuggestionVoice(name) {
+    clearVoiceProposal(name);
+    setVoiceResult((current) => current ? ({
+      ...current,
+      message: "Sugestão limpa. O Orbit está escutando somente " + (voiceFieldLabels[name] || name) + ". A primeira frase substituirá o valor; as seguintes serão acrescentadas.",
+    }) : current);
+  }
+  function applySuggestionVoice(name, utterance) {
+    const text = String(utterance || "").trim();
+    if (!text) return;
+    const parsed = parseProductVoiceForForm(text).fields;
+    let value = parsed[name];
+    if (value === undefined && name === "cost" && parsed.price !== undefined) value = parsed.price;
+    if (name === "productColor") value = normalizeProductFieldCommandValue(name, value ?? text) || String(value ?? text).trim();
+    else if (value === undefined) value = text;
+    const nextPart = suggestionValue(value);
+    const replace = suggestionMicReplaceRef.current === name;
+    if (replace) suggestionMicReplaceRef.current = "";
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const existing = current.proposals.find((proposal) => proposal.name === name)?.value || "";
+      const proposalValue = replace || !String(existing).trim()
+        ? nextPart
+        : String(existing).trim() + " " + nextPart;
+      const field = formRef.current?.elements.namedItem(name);
+      const accepted = current.accepted.filter((item) => item !== name
+        || normalizedFieldValue(name, field?.value) === normalizedFieldValue(name, proposalValue));
+      return {
+        ...current,
+        accepted,
+        heard: text,
+        proposals: current.proposals.map((proposal) => proposal.name === name ? { ...proposal, value: proposalValue } : proposal),
+      };
+    });
+  }
+  function openVoiceSuggestionEditor(name) {
+    setVoiceListening(false);
+    setVoiceSessionKey((key) => key + 1);
+    suggestionMicReplaceRef.current = name;
+    setVoiceEditingField(name);
+  }
+  function clearVoiceField(name) {
+    const field = formRef.current?.elements.namedItem(name);
+    if (!field) return;
+    setVoiceFieldValue(field, "");
+    syncSubmitError();
+    setVoiceResult((current) => current ? {
+      ...current,
+      accepted: current.accepted.filter((item) => item !== name),
+      missing: missingVoiceFields(),
+      message: `${voiceFieldLabels[name] || name} foi limpo no formulário. Fale novamente ou aceite uma sugestão revisada.`,
+    } : current);
+    focusVoiceField(name);
+  }
+  const voiceFieldOrder = ["name", "category", "variant", "productFamily", "description", "invoiceName", "barcode", "unit", "packName", "packSize", "price", "cost", "minStock", "sku", "productIcon", "productColor"];
+  function setVoiceFieldValue(field, value) {
+    if (field.name === "barcode") setBarcode(value);
+    else field.value = value;
+  }
+  function continueWithOrbitSuggestion() {
+    const pending = new Set((voiceResult?.missing || [])
+      .map((label) => trackedVoiceFields.find(([, fieldLabel]) => fieldLabel === label)?.[0])
+      .filter(Boolean));
+    const selected = activeVoiceTargetNames().filter((name) => pending.has(name));
+    if (!selected.length) return;
+    mergeVoiceSuggestions(selected.map((name) => ({ name, value: "" })), {
+      focusedName: selected[0],
+      message: "Sugestões em branco abertas para os campos selecionados. Edite o texto ou use o reconhecimento de voz.",
+    });
+    setVoiceEditingField(selected[0]);
+    setTimeout(() => {
+      document.getElementById("orbit-suggestion-" + selected[0])?.scrollIntoView({ behavior: "smooth", block: "center" });
+      document.getElementById("orbit-suggestion-input-" + selected[0])?.focus();
+    }, 0);
+  }
+  function mergeVoiceSuggestions(newProposals, details = {}) {
+    const selectedNames = activeVoiceTargetNames();
+    const selectedSet = new Set(selectedNames);
+    const scopedProposals = selectedNames.length
+      ? newProposals.filter((proposal) => selectedSet.has(proposal.name))
+      : newProposals;
+    setVoiceResult((current) => {
+      let accepted = current?.accepted || [];
+      let dismissed = current?.dismissed || [];
+      const proposalMap = new Map((current?.proposals || []).map((proposal) => [proposal.name, proposal]));
+      if (selectedNames.length) {
+        for (const name of proposalMap.keys()) {
+          if (!selectedSet.has(name)) proposalMap.delete(name);
+        }
+        accepted = accepted.filter((name) => selectedSet.has(name));
+        dismissed = dismissed.filter((name) => selectedSet.has(name));
+      }
+      for (const proposal of scopedProposals) {
+        dismissed = dismissed.filter((name) => name !== proposal.name);
+        const field = formRef.current?.elements.namedItem(proposal.name);
+        if (accepted.includes(proposal.name)
+          && normalizedFieldValue(proposal.name, field?.value) !== normalizedFieldValue(proposal.name, proposal.value)) {
+          accepted = accepted.filter((name) => name !== proposal.name);
+        }
+        proposalMap.set(proposal.name, { ...proposal, value: suggestionValue(proposal.value) });
+      }
+      const proposals = [...proposalMap.values()].sort(
+        (left, right) => voiceFieldOrder.indexOf(left.name) - voiceFieldOrder.indexOf(right.name),
+      );
+      const missing = missingVoiceFields();
+      return {
+        ...(current || {}),
+        heard: details.heard ?? details.transcript ?? current?.heard ?? "",
+        transcript: details.transcript ?? current?.transcript ?? "",
+        focusedName: details.focusedName ?? current?.focusedName ?? "",
+        message: details.message ?? current?.message ?? "",
+        notes: details.notes ?? current?.notes ?? [],
+        proposals,
+        accepted,
+        dismissed,
+        missing,
+      };
+    });
+  }
+  function applySpokenTextToFocusedField(utterance) {
+    const selectedNames = activeVoiceTargetNames();
+    const field = selectedNames
+      .map((name) => formRef.current?.elements.namedItem(name))
+      .find((candidate) => candidate?.name) || focusedVoiceField();
+    if (!field) return;
+    const text = utterance.trim();
+    const targetNames = selectedNames.length ? selectedNames : [field.name];
+    const parsed = parseProductVoiceForForm(text);
+    const parsedFields = Object.entries(parsed.fields).filter(([, value]) => value !== undefined);
+    const command = text.match(/^\s*(?:ajustar|ajuste|alterar|altere|editar|edite|atualizar|atualize|criar|crie|cadastrar|cadastre|preencher|preencha)(?:\s+campo)?\s+/i);
+    let explicitCommandValue = "";
+    if (command && targetNames.length === 1) {
+      const remainder = text.slice(command[0].length);
+      const fieldPattern = voiceFieldCommandPatterns[targetNames[0]];
+      if (fieldPattern?.test(remainder)) {
+        explicitCommandValue = remainder.replace(fieldPattern, "").replace(/^(?:para|como|e|é|:|-)\s*/i, "").trim();
+      }
+    }
+    const commandValue = explicitCommandValue
+      ? normalizeProductFieldCommandValue(targetNames[0], explicitCommandValue)
+      : "";
+    const proposals = commandValue
+      ? [{ name: targetNames[0], value: commandValue }]
+      : parsedFields
+          .filter(([name]) => targetNames.includes(name))
+          .map(([name, value]) => ({
+            name,
+            value: name === "productColor"
+              ? (normalizeProductFieldCommandValue(name, value) || String(value))
+              : String(value),
+          }));
+    const otherProposals = commandValue
+      ? []
+      : parsedFields.filter(([name]) => !targetNames.includes(name));
+    const normalizedText = normalizedVoice(text);
+    const ignoredInstruction = ["ainda falta", "falta informar", "nao entendi"].some((phrase) => normalizedText.includes(phrase));
+    const containsOtherFieldCue = /\b(?:estoque\s*m[ií]nimo|m[ií]nimo\s*(?:de\s*)?\d+|descri[cç][aã]o|categoria|fam[ií]lia|marca|pre[cç]o|valor|custo|compra|venda|c[oó]digo|sku|embalagem|unidades?\s+por)\b/i.test(text);
+    if (!proposals.length && !parsedFields.length && !ignoredInstruction && !containsOtherFieldCue && targetNames.length === 1
+      && !["packName", "packSize", "price", "cost", "minStock", "productIcon"].includes(targetNames[0])
+      && field.type !== "number" && field.tagName !== "SELECT") {
+      proposals.push({ name: targetNames[0], value: text });
+    }
+    if (!proposals.length && !parsedFields.length && targetNames.length === 1 && field.type === "number") {
+      const number = text.match(/-?[0-9]+(?:[.,][0-9]+)?/);
+      if (number) proposals.push({ name: targetNames[0], value: number[0].replace(",", ".") });
+    }
+    const otherFieldNames = [...new Set(otherProposals.map(([name]) => voiceFieldLabels[name] || name))];
+    const targetLabel = targetNames.map((name) => voiceFieldLabels[name] || name).join(", ");
+    const message = proposals.length
+      ? `Confira as sugestões. Elas foram limitadas aos campos selecionados: ${targetLabel}.`
+      : otherFieldNames.length
+        ? `A fala parece corresponder a ${otherFieldNames.join(", ")}, que não está na seleção atual (${targetLabel}). Selecione esse campo ou fale somente os campos selecionados.`
+        : targetNames.length > 1
+          ? "Não identifiquei um valor para os campos selecionados. Fale o nome do campo junto com o valor, ou selecione apenas um campo."
+          : targetNames[0] === "packName"
+            ? "Não reconheci o tipo da embalagem. Diga, por exemplo, “caixa”, “fardo” ou “pacote”. Nada foi alterado."
+            : targetNames[0] === "packSize"
+              ? "Não reconheci a quantidade por embalagem. Diga, por exemplo, “12 unidades por embalagem”. Nada foi alterado."
+              : targetNames[0] === "minStock"
+                ? "Não reconheci o estoque mínimo. Diga uma quantidade e sua unidade, como “3 fardos”. Nada foi alterado."
+                : targetNames[0] === "productColor"
+                  ? "Não reconheci a cor. Diga uma cor simples, como azul, verde ou vermelho, ou fale o código hexadecimal."
+                  : targetNames[0] === "productIcon"
+                    ? "Não reconheci o ícone. Diga bebidas, balas, cigarros, embalagem, outros ou vinho."
+                    : "Não entendi o valor para os campos selecionados. Nada foi alterado. Tente novamente ou ajuste a seleção.";
+    mergeVoiceSuggestions(proposals, {
+      heard: text,
+      focusedName: targetNames.length === 1 ? targetNames[0] : "",
+      message,
+      notes: parsed.notes,
+    });
+  }
+  function acceptVoiceProposal(name) {
+    const proposal = voiceResult?.proposals?.find((item) => item.name === name);
+    if (!proposal) return;
+    const field = formRef.current?.elements.namedItem(name);
+    if (!field) return;
+    setVoiceFieldValue(field, name === "productColor" ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value) : proposal.value);
+    if (name === "barcode") field.value = String(proposal.value);
+    syncSubmitError();
+    const missing = missingVoiceFields();
+    setVoiceListening(false);
+    setVoiceSessionKey((key) => key + 1);
+    setVoiceEditingField((current) => current === name ? "" : current);
+    suggestionMicReplaceRef.current = "";
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const accepted = [...new Set([...current.accepted, name])];
+      return {
+        ...current,
+        accepted,
+        missing,
+        transcript: "",
+        heard: "",
+        message: "Sugestão aceita e aplicada. A conversa foi limpa para a próxima fala; as demais sugestões foram mantidas.",
+      };
+    });
+  }
+  function rejectVoiceProposal(name) {
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const dismissed = [...new Set([...current.dismissed, name])];
+      const proposals = current.proposals.filter((proposal) => proposal.name !== name);
+      const missing = missingVoiceFields();
+      return { ...current, proposals, dismissed, missing };
+    });
+  }
+  function startNewVoiceAttempt() {
+    setVoiceListening(false);
+    voiceFocusedFieldRef.current = null;
+    setVoiceSessionKey((key) => key + 1);
+    setVoiceResult((current) => current ? ({
+      ...current,
+      transcript: "",
+      heard: "",
+      message: "Conversa limpa. As sugestões e os campos selecionados foram mantidos; ative o Orbit para continuar.",
+    }) : current);
+  }
+  function clearVoiceSuggestions() {
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const missing = missingVoiceFields();
+      return {
+        ...current,
+        proposals: [],
+        accepted: [],
+        dismissed: [],
+        missing,
+        message: "Sugestões apagadas. Os campos que faltam continuam destacados.",
+      };
+    });
+  }
+  function applyVoiceProduct(transcript) {
+    if (!transcript.trim()) return;
+    const selectedNames = activeVoiceTargetNames();
+    if (selectedNames.length) {
+      applySpokenTextToFocusedField(transcript);
+      return;
+    }
+    const result = parseProductVoiceForForm(transcript);
+    const proposals = Object.entries(result.fields)
+      .filter(([, value]) => value !== undefined)
+      .map(([name, value]) => ({
+        name,
+        value: name === "productColor"
+          ? (normalizeProductFieldCommandValue(name, value) || String(value))
+          : String(value),
+      }));
+    const message = proposals.length
+      ? "Modo geral: revise as sugestões de todos os campos identificados e aceite somente o que deseja aplicar."
+      : "Ainda não identifiquei campos nesta fala. Suas sugestões anteriores foram mantidas; diga os dados em frases curtas ou selecione um campo específico.";
+    mergeVoiceSuggestions(proposals, {
+      transcript,
+      heard: transcript,
+      message,
+      notes: result.notes,
+    });
+  }
   async function submit(e) {
     e.preventDefault();
     const el = e.currentTarget,
       f = form(e);
+    const missingRequired = missingRequiredVoiceFieldNames();
+    if (missingRequired.length) {
+      const labels = missingRequired.map((name) => voiceFieldLabels[name] || name);
+      setSubmitError(`Não é possível salvar ainda. Preencha os campos obrigatórios: ${labels.join(", ")}.`);
+      setVoiceResult((current) => ({
+        ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
+        missing: missingVoiceFields(),
+        message: "O cadastro só pode ser salvo depois que todos os campos obrigatórios estiverem preenchidos.",
+      }));
+      focusVoiceField(missingRequired[0]);
+      return;
+    }
+    setSubmitError("");
+    const previousImageId = edit?.imageId || "";
+    const nextImageId = stagedImageId || previousImageId;
     const ok = await run("product", {
       ...f,
       barcode,
       id: edit?.id || "",
+      imageId: nextImageId,
+      imageSource: stagedImageId ? stagedImageSource : (edit?.imageSource || ""),
       minStock: Number(f.minStock),
       packSize: Number(f.packSize),
       price: cents(f.price),
       cost: cents(f.cost),
     });
     if (ok) {
+      if (stagedImageId && previousImageId && previousImageId !== stagedImageId)
+        await productImages.remove(tenantId, previousImageId).catch(() => {});
+      setStagedImageId("");
+      setStagedImageSource("");
+      clearProductImageSearch();
       el.reset();
       setEdit(null);
       setCreating(false);
+      setVoiceResult(null);
+      setVoiceListening(false);
     }
   }
   usePanelBack(
     () => {
       setEdit(null);
       setCreating(false);
+      setVoiceResult(null);
+      setVoiceListening(false);
+      discardStagedImage();
+      clearProductImageSearch();
     },
     !!edit || creating,
     10,
   );
   return (
     <div className="space-y-6">
+      <OrbitAIStatus />
       {allowed && !edit && !creating && (
         <Button
           onClick={() => {
             setCreating(true);
+            clearProductImageSearch();
+            setVoiceResult(null);
+            setVoiceListening(false);
             setBarcode("");
+            setImageError("");
           }}
         >
           {t("products.new")}
@@ -110,47 +1134,402 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       {allowed && (edit || creating) && (
         <Card title={t(edit ? "products.edit" : "products.new")} collapsible defaultOpen={!!edit} description="Abra para cadastrar ou editar um produto.">
           <form
+            ref={formRef}
             key={edit?.id || "new"}
-            onSubmit={submit}
-            className="grid gap-4 sm:grid-cols-3"
+            noValidate
+             onSubmit={submit}
+            onFocusCapture={(event) => {
+               const target = event.target;
+               if (target?.name && formRef.current?.contains(target) && trackedVoiceFieldNames.has(target.name)) {
+                 voiceFocusedFieldRef.current = target;
+               }
+             }}
+             onInput={refreshVoiceMissing}
+             onChange={refreshVoiceMissing}
+             className="grid gap-4 sm:grid-cols-3"
           >
-            <Field
+            <div id="orbit-product-assistant" className="sm:col-span-3 rounded-xl border border-cyan-300/50 bg-cyan-50 p-4 dark:border-cyan-800/60 dark:bg-cyan-950/20">
+              <div className="flex items-start gap-3">
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-cyan-700 text-2xl text-white" aria-hidden="true">🤖</div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold">Converse com o Orbit para cadastrar</h3>
+                  <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-md border border-cyan-300 bg-white/70 p-3 text-sm font-medium dark:border-cyan-800 dark:bg-slate-950/30">
+                    <input
+                      type="checkbox"
+                      checked={uppercaseSuggestions}
+                      onChange={(event) => setUppercaseSuggestionMode(event.target.checked)}
+                    />
+                    <span>Sugestão somente em letras maiúsculas</span>
+                  </label>
+                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Marque os campos abaixo para definir o que o Orbit deve escutar. Com campos selecionados, as sugestões só serão acrescentadas para eles; sem seleção, o modo geral continua ativo.</p>
+                  
+                  <div className="mt-3">
+                    <VoiceDictation key={voiceSessionKey} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
+                      ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
+                      transcript: "",
+                      heard: "",
+                      missing: missingVoiceFields(),
+                      message: selectedPendingField.length
+                        ? "Nova fala iniciada. Modo individual ativo; as sugestões anteriores foram mantidas."
+                        : "Orbit ativo no modo geral. Fale os dados naturalmente; as sugestões anteriores serão mantidas.",
+                    }))} label="Ativar Orbit" activeLabel="Parar Orbit" />
+                  </div>
+                </div>
+              </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Button type="button" secondary onClick={selectAllVoiceFields}>{selectedPendingField.length ? "Limpar filtros e campos selecionados" : "Falar com todos os campos"}</Button>
+                    <span className="text-sm text-slate-600 dark:text-slate-300">
+                      {selectedPendingField.length
+                        ? `Modo individual: ${selectedPendingField.map((name) => voiceFieldLabels[name] || name).join(", ")}. Clique em “Limpar filtros e campos selecionados” para voltar ao modo geral.`
+                        : "Modo geral ativo: o Orbit identifica todos os campos. Marque os checkboxes para limitar as sugestões aos campos selecionados."}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita cada sugestão. Mudar o modo limpa apenas a fala atual e mantém as sugestões já criadas.</p>
+                  {voiceResult?.heard && <p className="mt-2 rounded-md bg-cyan-100 p-2 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
+                  {voiceResult?.message && <p role="status" className="mt-2 rounded-md border border-cyan-300 bg-white/80 p-2 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
+<p className="mt-3 text-xs text-slate-600 dark:text-slate-300">Exemplo: “Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”</p>
+{voiceResult && (
+                    <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm dark:border-amber-600 dark:bg-amber-950/30" aria-live="polite">
+                      <p className="font-semibold text-amber-950 dark:text-amber-100">{voiceResult.missing.length ? "Campos que ainda precisam de atenção" : "Campos do formulário conferidos"}</p>
+                      <p className="mt-1 text-amber-900 dark:text-amber-100">{voiceResult.missing.length ? "Os campos obrigatórios abaixo precisam ser preenchidos para salvar. Uma sugestão pendente não conta como preenchimento; aceite-a ou digite o valor." : "Não há campos vazios acompanhados pelo Orbit."}</p>
+                      {submitError && <p role="alert" className="mt-2 rounded border border-red-500 bg-red-50 p-2 font-medium text-red-800 dark:bg-red-950/30 dark:text-red-200">{submitError}</p>}
+                      {voiceResult.missing.length > 0 && (
+                        <>
+                          <label className="flex cursor-pointer items-center gap-2 rounded-md border border-cyan-300 px-3 py-2 text-sm font-medium dark:border-cyan-800">
+                            <input
+                              id="voice-required-select-all"
+                              type="checkbox"
+                              checked={pendingVoiceFieldNames(true).length > 0 && pendingVoiceFieldNames(true).every((name) => selectedPendingField.includes(name))}
+                              onChange={() => toggleVoiceFieldGroup(pendingVoiceFieldNames(true))}
+                            />
+                            Selecionar todos os campos obrigatórios para falar ({pendingVoiceFieldNames(true).filter((name) => selectedPendingField.includes(name)).length}/{pendingVoiceFieldNames(true).length})
+                          </label>
+                          <ul className="mt-2 space-y-2">
+                            {voiceResult.missing.filter((label) => requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
+                              const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
+                              return <li key={label} className={`flex items-start gap-3 rounded-md p-2 ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" aria-label={`Selecionar ${label} para sugestões do Orbit`} checked={selectedPendingField.includes(name)} onChange={() => toggleVoiceTarget(name)} /><span><b>{label}:</b> {voiceMissingTips[label] || "Informe este campo."}</span></label></li>;
+                            })}
+                          </ul>
+                          {voiceResult.missing.some((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])) && (
+                            <details className="mt-2">
+                              <summary className="cursor-pointer font-medium">Ver campos opcionais ou complementares ({voiceResult.missing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).length})</summary>
+                              <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-md border border-cyan-300 px-3 py-2 text-sm font-medium dark:border-cyan-800">
+                                <input
+                                  id="voice-optional-select-all"
+                                  type="checkbox"
+                                  checked={pendingVoiceFieldNames(false).length > 0 && pendingVoiceFieldNames(false).every((name) => selectedPendingField.includes(name))}
+                                  onChange={() => toggleVoiceFieldGroup(pendingVoiceFieldNames(false))}
+                                />
+                                Selecionar todos os campos opcionais para falar ({pendingVoiceFieldNames(false).filter((name) => selectedPendingField.includes(name)).length}/{pendingVoiceFieldNames(false).length})
+                              </label>
+                              <ul className="mt-2 space-y-2">
+                                {voiceResult.missing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
+                                  const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
+                                  return <li key={label} className={`flex items-start gap-3 rounded-md p-2 ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" aria-label={`Selecionar ${label} para sugestões do Orbit`} checked={selectedPendingField.includes(name)} onChange={() => toggleVoiceTarget(name)} /><span><b>{label}:</b> {voiceMissingTips[label] || "Informe este campo."}</span></label></li>;
+                                })}
+                              </ul>
+                            </details>
+                          )}
+                          <div className="mt-3">
+                            <Button type="button" disabled={!selectedPendingField.some((name) => pendingVoiceFieldNames(true).includes(name) || pendingVoiceFieldNames(false).includes(name))} onClick={continueWithOrbitSuggestion}>Seguir com sugestão do Órbita</Button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+              {voiceResult && (
+                <div className="mt-3 rounded-lg border border-cyan-200 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/70" aria-live="polite">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-semibold">Sugestões do Orbit</p>
+                      <p className="mt-1 text-xs text-slate-500">{voiceResult.proposals.length} campo(s) com sugestão. Aceite, recuse ou peça uma nova fala.</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" secondary onClick={clearVoiceSuggestions}>Apagar sugestões</Button>
+                      <Button type="button" secondary onClick={startNewVoiceAttempt}>Nova tentativa de fala</Button>
+                    </div>
+                  </div>
+                  {voiceResult.proposals.length > 0 && (
+                    <div className="mt-3 space-y-2">
+                       {voiceResult.proposals.map((proposal) => {
+                         const accepted = voiceResult.accepted.includes(proposal.name);
+                         const fromOtherField = voiceResult.focusedName && proposal.name !== voiceResult.focusedName;
+                         const state = proposalState(proposal, accepted);
+                         const editingSuggestion = voiceEditingField === proposal.name;
+                         const beforeFieldValue = String(formRef.current?.elements.namedItem(proposal.name)?.value ?? "").trim();
+                         return (
+                           <div id={`orbit-suggestion-${proposal.name}`} key={proposal.name} className={`rounded-lg border-l-4 border-y border-r p-3 dark:border-y-slate-700 dark:border-r-slate-700 ${state.className}`}>
+                             <div className="flex flex-wrap items-start justify-between gap-2">
+                               <p className="font-semibold">{voiceFieldLabels[proposal.name] || proposal.name}{fromOtherField ? " • a fala corresponde a outro campo" : ""}</p>
+                               <span className="rounded-full bg-white/70 px-2 py-1 text-xs font-medium dark:bg-slate-950/50">{state.label}</span>
+                               {state.recordLabel && <span className="rounded-full bg-violet-100 px-2 py-1 text-xs font-medium text-violet-900 dark:bg-violet-950/70 dark:text-violet-200">{state.recordLabel}</span>}
+                               {state.formLabel && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-950 dark:bg-amber-950/70 dark:text-amber-200">{state.formLabel}</span>}
+                             </div>
+                             {editingSuggestion && (
+                               <div className="mt-2 grid gap-2 rounded-md border border-slate-300 bg-white/60 p-2 text-sm dark:border-slate-700 dark:bg-slate-950/30 sm:grid-cols-2">
+                                 <div><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Antes · formulário</span><p className="mt-1 break-words">{beforeFieldValue || "Campo vazio"}</p></div>
+                                 <div><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Depois · sugestão</span><p className="mt-1 break-words">{String(proposal.value ?? "").trim() || "Sem valor — digite ou fale para sugerir"}</p></div>
+                               </div>
+                             )}
+                             {editingSuggestion ? proposal.name === "productColor" ? (
+                               <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                                 <label className="block text-sm font-medium">Nome da cor ou hexadecimal
+                                   <input className="mt-1" type="text" aria-label="Editar cor como nome ou hexadecimal" placeholder="Ex.: Amarelo ou #FACC15" value={proposal.value} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} autoComplete="off" />
+                                 </label>
+                                 <label className="block text-sm font-medium">Escolher na paleta
+                                   <input className="mt-1 h-11 w-20 cursor-pointer rounded-md border border-slate-300 bg-transparent p-1 dark:border-slate-600" type="color" aria-label="Selecionar cor na paleta" value={normalizeProductFieldCommandValue("productColor", proposal.value) || "#0f766e"} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} />
+                                 </label>
+                               </div>
+                             ) : <label className="mt-2 block text-sm font-medium">Editar sugestão do Orbit<input className="mt-1" type="text" aria-label={`Editar sugestão: ${voiceFieldLabels[proposal.name] || proposal.name}`} id={`orbit-suggestion-input-${proposal.name}`} value={proposal.value} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} autoComplete="off" /></label> : <p className="mt-1 break-words">{proposal.value}</p>}
+                             {editingSuggestion && (
+                               <div className="mt-3 rounded-md border border-cyan-300 p-2 dark:border-cyan-800">
+                                 <div className="flex flex-wrap items-center gap-2">
+                                   <VoiceDictation
+                                     key={`suggestion-mic-${proposal.name}`}
+                                     onUtterance={(text) => applySuggestionVoice(proposal.name, text)}
+                                     onNewSession={() => startSuggestionVoice(proposal.name)}
+                                     label="Limpar e falar"
+                                     activeLabel="Parar áudio"
+                                   />
+                                   <label className="flex cursor-pointer items-center gap-2 rounded-md border border-cyan-300 px-2 py-1 text-xs font-medium dark:border-cyan-800">
+                                     <input type="checkbox" checked={uppercaseSuggestions} onChange={(event) => setUppercaseSuggestionMode(event.target.checked)} />
+                                     Caixa alta
+                                   </label>
+                                 </div>
+                                 <p className="mt-2 text-xs text-slate-500">O botão “Limpar e falar” limpa esta sugestão e inicia a escuta. A primeira frase substitui o valor; as seguintes são acrescentadas. A caixa alta é compartilhada com a configuração geral.</p>
+                               </div>
+                             )}
+                             {edit && state.label === "Valor salvo no produto" && <p className="mt-1 text-xs text-violet-800 dark:text-violet-200">Este é o valor atualmente salvo; qualquer alteração só será gravada quando você salvar o produto.</p>}
+                             {edit && state.label.includes("Alterado nesta edição") && <p className="mt-1 text-xs text-sky-800 dark:text-sky-200">O valor no formulário difere do que está salvo. Revise antes de salvar.</p>}
+                             <div className="mt-2 flex flex-wrap gap-2">
+                               {accepted ? <span className="self-center text-emerald-700 dark:text-emerald-300">Sugestão aceita no formulário. A gravação ainda depende de salvar o produto.</span> : <Button type="button" secondary disabled={!String(proposal.value ?? "").trim()} onClick={() => acceptVoiceProposal(proposal.name)}>Aceitar sugestão</Button>}
+                               {editingSuggestion ? <Button type="button" secondary onClick={() => setVoiceEditingField("")}>Concluir edição</Button> : <Button type="button" secondary onClick={() => openVoiceSuggestionEditor(proposal.name)}>Editar sugestão</Button>}
+                               <Button type="button" secondary onClick={() => clearVoiceField(proposal.name)}>Limpar campo</Button>
+                               {!accepted && <Button type="button" secondary onClick={() => rejectVoiceProposal(proposal.name)}>Recusar</Button>}
+                             </div>
+                           </div>
+                         );
+                       })}
+                     </div>
+                  )}
+
+                  {voiceResult.notes.map((note) => <p key={note} className="mt-2 text-cyan-800 dark:text-cyan-200">{note}</p>)}
+                  {voiceResult.dismissed.length > 0 && (
+                    <p className="mt-2 text-xs text-slate-500">Sugestão recusada removida. Use “Nova tentativa de fala” para gerar outra proposta; depois ative o Orbit novamente.</p>
+                  )}
+                  {voiceResult.missing.length === 0 && voiceResult.accepted.length === voiceResult.proposals.length && voiceResult.proposals.length > 0 && (
+                    <div className="mt-3">
+                      <Button type="button" disabled={busy || voiceListening} onClick={() => formRef.current?.requestSubmit()}>
+                        Confirmar cadastro entendido
+                      </Button>
+                      {voiceListening && <p className="mt-2 text-xs">Pare a escuta do Orbit para habilitar a confirmação.</p>}
+                    </div>
+                  )}
+                </div>
+              )}
+              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{u("voiceProductHint")}</p>
+            </div>
+
+            <div hidden={!voiceFieldVisible("name")}>
+              <Field
               label={t("name")}
-              name="name"
+              name="name" action={voiceFieldAction("name")}
               defaultValue={edit?.name}
-              required
+
               maxLength={120}
             />
-            <Field
-              label={t("products.sku")}
-              name="sku"
+            </div>
+            <div hidden={!voiceFieldVisible("sku")}>
+              <Field
+              label="Código do produto"
+              name="sku" action={voiceFieldAction("sku")}
               defaultValue={edit?.sku}
+              placeholder="Ex.: BEB-COC-ORG-350"
               maxLength={50}
             />
-            <Field
-              label={u("category")}
-              name="category"
+            </div>
+            <div hidden={!voiceFieldVisible("category")}>
+              <Field
+              label="Categoria / grupo"
+              name="category" action={voiceFieldAction("category")}
               list="product-categories"
               defaultValue={edit?.category || ""}
+              placeholder="Ex.: Bebidas, Balas, Cigarros ou Comidas"
               maxLength={60}
             />
+            </div>
             <datalist id="product-categories">
               {categories.map((c) => (
                 <option key={c} value={c} />
               ))}
             </datalist>
-            <Field
+            <div hidden={!voiceFieldVisible("variant")}>
+              <Field label={u("productSize")} name="variant" action={voiceFieldAction("variant")} defaultValue={edit?.variant || ""} placeholder="Ex.: 330 ml, 600 ml, 1 L" maxLength={60} />
+            </div>
+            <div hidden={!voiceFieldVisible("productFamily")}>
+              <Field label="Família / marca do produto" name="productFamily" action={voiceFieldAction("productFamily")} defaultValue={edit?.productFamily || ""} placeholder="Ex.: Coca-Cola ou linha Original" maxLength={80} />
+            </div>
+            <div hidden={!voiceFieldVisible("productIcon")}>
+              <Field label={u("productIcon")} action={voiceFieldAction("productIcon")}>
+              <select name="productIcon" defaultValue={productIconOptions.some((item) => item.id === edit?.productIcon) ? edit.productIcon : productIconOptions[0]?.id}>
+                {productIconOptions.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.glyph] || ICON_GLYPHS.package} {item.label}</option>)}
+              </select>
+            </Field>
+            </div>
+            {member.role === "owner" && (
+              <div className="sm:col-span-3">
+                <Button type="button" secondary onClick={() => setShowIconManager((open) => !open)}>
+                  {showIconManager ? "Fechar gerenciamento de ícones" : "Gerenciar ou criar ícones"}
+                </Button>
+                {showIconManager && (
+                  <div className="mt-3 space-y-3 rounded-lg border p-3">
+                    <p className="text-sm">Os ícones padrão já vêm no Órbita. Você pode renomear ou remover cada um só desta empresa. Para criar um ícone, cole o SVG exportado de uma biblioteca como Bootstrap Icons ou React Icons, ou envie um arquivo .svg. O Órbita guarda uma cópia vetorial no cadastro da empresa; o código da biblioteca não é instalado no projeto.</p>
+                    <div className="grid gap-3">
+                      <Field label="Nome do novo ícone" name="customIconLabel" value={customIconLabel} onChange={(e) => setCustomIconLabel(e.target.value)} maxLength={40} placeholder="Ex.: Carro, Refrigerante, Ferramentas ou Limpeza" />
+                      <label className="block space-y-1.5 text-sm font-medium">
+                        SVG do ícone
+                        <textarea name="customIconSvg" rows={5} value={customIconSvg} onChange={(e) => setCustomIconSvg(e.target.value)} placeholder={'<svg viewBox="0 0 24 24"><path d="..."/></svg>'} />
+                        <span className="block text-xs text-slate-500">Cole o SVG completo ou envie o arquivo. Metadados como &lt;title&gt; e &lt;desc&gt; são removidos automaticamente.</span>
+                      </label>
+                      <label className="block space-y-1.5 text-sm font-medium">
+                        Enviar arquivo SVG
+                        <input name="customIconSvgFile" type="file" accept=".svg,image/svg+xml" onChange={(e) => readCustomIconFile(e.target.files?.[0])} />
+                      </label>
+                      <div><Button type="button" disabled={iconManagerBusy} onClick={createCustomProductIcon}>Criar ícone</Button></div>
+                    </div>
+                    {productIconOptions.length > 0 ? (
+                      <ul className="mt-3 space-y-2 text-sm">
+                        {productIconOptions.map((item) => (
+                          <li key={item.id} className="grid gap-2 rounded-lg border p-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:items-center">
+                            <span className="grid h-10 w-10 place-items-center rounded-md bg-slate-100 text-xl dark:bg-slate-800" aria-hidden="true">{renderProductIcon(item, item.id)}</span>
+                            <Field label={'Nome do ícone: ' + item.label} name={'iconLabel-' + item.id} value={iconLabelDrafts[item.id] ?? item.label} onChange={(e) => setIconLabelDrafts((current) => ({ ...current, [item.id]: e.target.value }))} maxLength={40} />
+                            <Button type="button" secondary disabled={iconManagerBusy || !(iconLabelDrafts[item.id] ?? item.label).trim() || (iconLabelDrafts[item.id] ?? item.label).trim() === item.label} onClick={() => updateProductIconLabel(item.id)}>Salvar nome</Button>
+                            <Button type="button" secondary disabled={iconManagerBusy || productIconOptions.length <= 1} onClick={() => removeProductIcon(item.id)}>Excluir</Button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p className="mt-3 text-xs text-slate-500">Nenhum ícone ativo. Crie um novo SVG para continuar.</p>}
+                    {iconManagerError && <p role="alert" className="text-sm text-red-600">{iconManagerError}</p>}
+                  </div>
+                )}
+              </div>
+            )}
+            <div hidden={!voiceFieldVisible("productColor")}>
+              <Field label={u("productColor")} name="productColor" action={voiceFieldAction("productColor")} type="color" defaultValue={edit?.productColor || "#0f766e"} />
+            </div>
+            <div hidden={!voiceFieldVisible("description")}>
+              <Field
               label={u("description")}
-              name="description"
+              name="description" action={voiceFieldAction("description")}
               defaultValue={edit?.description || ""}
               maxLength={1000}
             />
-            <Field
+            </div>
+            <div className="sm:col-span-3 rounded-lg border p-3">
+              <p className="font-medium">Imagem do produto</p>
+              <p className="mt-1 text-xs text-slate-500">Pesquise uma imagem online ou anexe JPG, PNG ou WebP. Em celulares, use a câmera traseira no seletor de imagem. A foto será associada ao produto ao salvar.</p>
+              <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Se o catálogo público não tiver o produto, anexe ou tire uma foto. A identificação automática da foto por IA ainda não está ativa: será opcional e dependerá de provedor e custo. Consulte a disponibilidade e os valores com um sócio representante do Órbita.</p>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                {(stagedImageId || edit?.imageId) && <ProductImage tenantId={tenantId} product={{ id: edit?.id || "", imageId: stagedImageId || edit?.imageId }} />}
+                <Field
+                  label="Anexar ou tirar foto"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  capture="environment"
+                  disabled={uploading}
+                  onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }}
+                />
+                <div className="w-full">
+                  <Field
+                    label="Buscar imagem pelo nome completo do produto"
+                    name="productImageSearch"
+                    value={imageQueryInput}
+                    onChange={(e) => setImageQueryInput(e.target.value)}
+                    placeholder="Ex.: Refrigerante Coca-Cola Lata 350 ml Original"
+                    autoComplete="off"
+                  />
+                  <Button type="button" secondary className="mt-2" disabled={imageSearchLoading} onClick={searchProductImage}>
+                    {imageSearchLoading ? "Pesquisando..." : "Buscar imagens"}
+                  </Button>
+                </div>
+                {imageSearch.results.length > 0 && imageSearch.results[imageSearch.index] && (
+                  <div className="w-full rounded-lg border p-3">
+                    <div className="flex items-center gap-3">
+                      <img src={imageSearch.results[imageSearch.index].imageUrl} alt={imageSearch.results[imageSearch.index].name || "Imagem do produto"} className="h-16 w-16 shrink-0 rounded bg-white object-contain" width="64" height="64" loading="lazy" />
+                      <div className="min-w-0 flex-1 text-sm">
+                        <p className="font-semibold">{imageSearch.results[imageSearch.index].name || "Produto sem nome"}</p>
+                        <p>{[imageSearch.results[imageSearch.index].brand, imageSearch.results[imageSearch.index].quantity].filter(Boolean).join(" • ")}</p>
+                        {imageSearch.results[imageSearch.index].barcode && <p className="text-xs text-slate-500">EAN: {imageSearch.results[imageSearch.index].barcode}</p>}
+                        {imageSearch.results[imageSearch.index].productUrl && <a className="text-xs underline" href={imageSearch.results[imageSearch.index].productUrl} target="_blank" rel="noreferrer">Fonte: Open Food Facts (CC BY-SA)</a>}
+                        {!imageSearch.results[imageSearch.index].productUrl && <p className="text-xs text-slate-500">Fonte: Open Food Facts (CC BY-SA)</p>}
+                      </div>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <Button type="button" secondary disabled={imageSearchLoading || (imageSearch.page === 1 && imageSearch.index === 0)} onClick={() => moveImageResult(-1)}>Imagem anterior</Button>
+                      <span className="text-xs text-slate-500">{(imageSearch.page - 1) * 8 + imageSearch.index + 1} de {imageSearch.total || "?"}</span>
+                      <Button type="button" secondary disabled={imageSearchLoading || (imageSearch.total > 0 && (imageSearch.page - 1) * 8 + imageSearch.index + 1 >= imageSearch.total)} onClick={() => moveImageResult(1)}>Próxima imagem</Button>
+                      <Button type="button" disabled={imageSearchLoading} onClick={() => importPublicProductImage(imageSearch.results[imageSearch.index])}>Usar esta imagem e sugerir campos</Button>
+                    </div>
+                  </div>
+                )}
+                {imageSearchError && <p role="alert" className="w-full text-sm text-amber-700">{imageSearchError}</p>}
+                {stagedImageId && <Button type="button" secondary disabled={uploading} onClick={discardStagedImage}>Remover imagem selecionada</Button>}
+                {edit?.imageId && !stagedImageId && <Button type="button" secondary disabled={busy || uploading} onClick={async () => {
+                  if (await run("productImage", { id: edit.id, imageId: "" })) {
+                    await productImages.remove(tenantId, edit.imageId).catch(() => {});
+                    setEdit({ ...edit, imageId: "" });
+                  }
+                }}>{u("removePhoto")}</Button>}
+              </div>
+              {imageError && <p role="alert" className="mt-2 text-sm text-red-600">{imageError}</p>}
+            </div>
+            {(() => {
+              const preview = productCardPreview();
+              const previewName = preview.name || "Nome do produto";
+              const previewVariant = preview.variant || (preview.packName && preview.packSize ? preview.packName + " × " + preview.packSize : "Tamanho / apresentação");
+              const previewGroup = [preview.family, preview.category || "Categoria", preview.sku].filter(Boolean).join(" • ");
+              const previewPrice = preview.price ? money(cents(preview.price), d.settings.currency) : "Preço de venda";
+              return (
+                <div data-preview-revision={productPreviewRevision} className="sm:col-span-3 rounded-xl border border-slate-300 p-4 dark:border-slate-600">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-semibold">Prévia: assim o cartão aparece na lista</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">Esta prévia usa o nome, apresentação, categoria e ícone. A cor fica salva no produto, mas não aparece no cartão da lista.</p>
+                    </div>
+                    <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold" style={{ borderColor: preview.color }}>
+                      <span className="h-4 w-4 rounded-full border border-black/10" style={{ backgroundColor: preview.color }} aria-hidden="true" />
+                      {preview.color.toUpperCase()}
+                    </span>
+                  </div>
+                  <article className="mt-3 max-w-xl rounded-xl border bg-surface p-4 shadow-sm">
+                    <div className="flex items-start gap-3">
+                      {preview.imageId && <ProductImage tenantId={tenantId} product={{ id: edit?.id || "", imageId: preview.imageId }} />}
+                      <div className="min-w-0 flex-1">
+                        <b className="block">{previewName}</b>
+                        <p className="text-sm font-semibold">{previewVariant}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-300">{previewGroup}</p>
+                      </div>
+                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-100" aria-hidden="true">
+                        {renderProductIcon(productIconOptions.find((item) => item.id === formRef.current?.elements.namedItem("productIcon")?.value), formRef.current?.elements.namedItem("productIcon")?.value, "text-xl")}
+                      </div>
+                    </div>
+                    <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
+                      <span>{preview.stock} {preview.unit}</span>
+                      <span className="font-semibold">{previewPrice}</span>
+                    </div>
+                  </article>
+                </div>
+              );
+            })()}
+            <div hidden={!voiceFieldVisible("invoiceName")}>
+              <Field
               label={u("invoiceName")}
-              name="invoiceName"
+              name="invoiceName" action={voiceFieldAction("invoiceName")}
               defaultValue={edit?.invoiceName || ""}
               maxLength={200}
             />
+            </div>
             <Field label={u("namingMode")}>
               <select
                 name="namingMode"
@@ -160,62 +1539,77 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <option value="invoice">{u("invoiceLabel")}</option>
               </select>
             </Field>
-            <Field
+            <div hidden={!voiceFieldVisible("barcode")}>
+              <Field
               label={u("barcode")}
+              name="barcode" action={voiceFieldAction("barcode")}
               value={barcode}
               onChange={(e) => setBarcode(e.target.value)}
               maxLength={60}
             />
             <BarcodeCamera onRead={setBarcode} />
-            <Field
+            </div>
+            <div hidden={!voiceFieldVisible("unit")}>
+              <Field
               label={t("products.unit")}
-              name="unit"
+              name="unit" action={voiceFieldAction("unit")}
               defaultValue={edit?.unit || "un"}
-              required
+
             />
-            <Field
+            </div>
+            <div hidden={!voiceFieldVisible("packName")}>
+              <Field
               label={t("products.pack")}
-              name="packName"
-              defaultValue={edit?.packName || "Fardo"}
-              required
+              name="packName" action={voiceFieldAction("packName")}
+              defaultValue={edit?.packName || ""}
+
             />
-            <Field
+            </div>
+            <div hidden={!voiceFieldVisible("packSize")}>
+              <Field
               label={t("products.factor")}
-              name="packSize"
+              name="packSize" action={voiceFieldAction("packSize")}
               type="number"
               min="1"
               max="100000"
               step="1"
-              defaultValue={edit?.packSize || 12}
-              required
+              defaultValue={edit?.packSize || ""}
+
             />
-            <Field
+            </div>
+            <div hidden={!voiceFieldVisible("price")}>
+              <Field
               label={t("products.price")}
-              name="price"
+              name="price" action={voiceFieldAction("price")}
               type="number"
               min="0"
               step="0.01"
               defaultValue={edit ? edit.price / 100 : ""}
-              required
+
             />
-            <Field
+            </div>
+            <div hidden={!voiceFieldVisible("cost")}>
+              <Field
               label={t("products.cost")}
-              name="cost"
+              name="cost" action={voiceFieldAction("cost")}
               type="number"
               min="0"
               step="0.01"
               defaultValue={edit ? edit.cost / 100 : ""}
-              required
+
             />
-            <Field
-              name="minStock"
+            </div>
+            <div hidden={!voiceFieldVisible("minStock")}>
+              <Field
+              name="minStock" action={voiceFieldAction("minStock")}
               label={t("reports.minStock")}
               type="number"
               min="0"
               step="1"
-              defaultValue={edit?.minStock || 0}
-              required
+              defaultValue={edit?.minStock ?? ""}
+
             />
+            </div>
             <div className="flex items-end gap-3">
               <Button disabled={busy}>{t("save")}</Button>
               {(edit || creating) && (
@@ -225,6 +1619,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   onClick={() => {
                     setEdit(null);
                     setCreating(false);
+                    setVoiceResult(null);
+                    setVoiceListening(false);
+                    discardStagedImage();
+                    clearProductImageSearch();
                   }}
                 >
                   {t("cancel")}
@@ -232,52 +1630,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               )}
             </div>
           </form>
-          {edit && (
-            <div className="mt-5 space-y-3 border-t pt-4">
-              <ProductImage tenantId={tenantId} product={edit} />
-              <Field
-                label={u("productPhoto")}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                disabled={uploading}
-                onChange={(e) => upload(e.target.files[0])}
-              />
-              {edit.imageId && (
-                <Button
-                  secondary
-                  disabled={busy || uploading}
-                  onClick={async () => {
-                    if (await run("productImage", { id: edit.id, imageId: "" }))
-                      setEdit({ ...edit, imageId: "" });
-                  }}
-                >
-                  {u("removePhoto")}
-                </Button>
-              )}
-              <Button
-                secondary
-                disabled={busy || uploading}
-                onClick={() => run("generateProductImage", { id: edit.id })}
-              >
-                {u("aiPhoto")}
-              </Button>
-              <p className="text-xs text-slate-500 dark:text-slate-300">
-                {u("aiHint")}
-              </p>
-              {imageError && (
-                <p role="alert" className="text-red-600">
-                  {imageError}
-                </p>
-              )}
-            </div>
-          )}
-          {!edit && <p className="mt-3 text-sm">{u("savePhotoFirst")}</p>}
-          <p className="mt-4 text-xs text-slate-500 dark:text-slate-300">
-            {t("products.hint")}
-          </p>
+
         </Card>
       )}
-      {member.role === "owner" && (
+      {member.role === "owner" && d.products.length > 0 && (
         <label className="flex items-center gap-3 text-sm">
           <input
             className="h-4 w-4"
@@ -290,18 +1646,36 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         </label>
       )}
       <Card title={t("nav.products")}>
+        {d.products.length === 0 ? (
+          <div className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">
+            Quando seus produtos forem carregados, eles serão exibidos aqui.
+          </div>
+        ) : (
+          <>
+        <div className="mb-4 rounded-lg border border-cyan-300/50 p-3">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <Field
+              label="Buscar em todos os dados do produto"
+              type="search"
+              name="productSearch"
+              autoComplete="off"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras"
+            />
+            <VoiceDictation key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Fale o que você lembra do produto. O Órbit prepara uma pesquisa geral e só aplica depois que você confirmar.</p>
+          {voiceSearchProposal && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-cyan-300/40 p-2 text-sm">
+            <span>Busca sugerida pelo Órbit: <b>{voiceSearchProposal}</b></span>
+            <Button type="button" onClick={() => { setSearch(voiceSearchProposal); setVoiceSearchProposal(""); setPage(1); }}>Pesquisar</Button>
+            <Button type="button" secondary onClick={() => setVoiceSearchProposal("")}>Descartar</Button>
+          </div>}
+        </div>
         <div className="mb-4 grid gap-4 sm:grid-cols-3">
-          <Field
-            label={u("productSearch")}
-            type="search"
-            name="productSearch"
-            autoComplete="off"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-          />
           <Field label={u("category")}>
             <Autocomplete
               value={category}
@@ -312,6 +1686,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               placeholder={u("allCategories")}
               options={categories.map((c) => ({ value: c, label: c }))}
             />
+          </Field>
+          <Field label={u("allSizes")}>
+            <select name="variantFilter" value={variantFilter} onChange={(e) => { setVariantFilter(e.target.value); setPage(1); }}>
+              <option value="">{u("allSizes")}</option>
+              {variants.map((variant) => <option key={variant} value={variant}>{variant}</option>)}
+            </select>
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -327,13 +1707,43 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             {u("onlyRestock")}
           </label>
         </div>
-        <p className="mb-3 text-sm">
-          {filtered.length} {u("productsFound")}
-        </p>
-        <Table
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">{filtered.length} {u("productsFound")}</p>
+          <div className="flex gap-2">
+            <Button type="button" secondary={viewMode !== "cards"} onClick={() => setViewMode("cards")} aria-pressed={viewMode === "cards"}>{u("viewCards")}</Button>
+            <Button type="button" secondary={viewMode !== "table"} onClick={() => setViewMode("table")} aria-pressed={viewMode === "table"}>{u("viewTable")}</Button>
+          </div>
+        </div>
+        {viewMode === "cards" ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {rows.map((display) => {
+              const p = d.products.find((item) => item.id === display.id);
+              const cardIcon = productIconOptions.find((item) => item.id === p.productIcon) || productIconOptions.find((item) => item.id === "cart");
+              return <article key={p.id} className="rounded-xl border bg-surface p-4 shadow-sm">
+                <div className="flex items-start gap-3">
+                  {p.imageId && <div className="space-y-1"><ProductImage tenantId={tenantId} product={p} />{p.imageSource && <a className="block text-[10px] text-slate-500 underline" href={p.imageSource.startsWith("https://world.openfoodfacts.org/") ? p.imageSource : "https://world.openfoodfacts.org"} target="_blank" rel="noreferrer">Fonte: Open Food Facts (CC BY-SA)</a>}</div>}
+                  <div className="min-w-0 flex-1">
+                    <b className="block">{p.namingMode === "invoice" && p.invoiceName ? p.invoiceName : p.name}</b>
+                    <p className="text-sm font-semibold">{p.variant || `${p.packName} × ${p.packSize}`}</p>
+                    <p className="text-xs text-slate-500">{p.productFamily ? `${p.productFamily} • ` : ""}{p.category || u("uncategorized")} {p.sku ? `• ${p.sku}` : ""}</p>
+                  </div>
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-100" aria-label={`Ícone: ${cardIcon?.label || "produto"}`}>
+                    {renderProductIcon(cardIcon, cardIcon?.id, "text-xl")}
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
+                  <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
+                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); clearProductImageSearch(); setVoiceResult(null); setVoiceListening(false);
+      setCreating(false); setBarcode(p.barcode || ""); setImageError(""); window.scrollTo({ top: 0 }); }}>{t("edit")}</Button>}
+                </div>
+              </article>;
+            })}
+          </div>
+        ) : (
+          <Table
           headers={[
             { key: "name", label: t("product") },
-            { key: "packSize", label: t("products.pack") },
+            { key: "variant", label: u("productSize") },
             { key: "stock", label: t("nav.stock") },
             { key: "price", label: t("products.price") },
             t("actions"),
@@ -372,7 +1782,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   </p>
                 </Cell>
                 <Cell>
-                  {p.packName} × {p.packSize}
+                  {p.variant || `${p.packName} × ${p.packSize}`}
                 </Cell>
                 <Cell>
                   {p.stock} {p.unit}
@@ -395,6 +1805,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       secondary
                       onClick={() => {
                         setEdit(p);
+                        clearProductImageSearch();
+                        setVoiceResult(null);
+                        setVoiceListening(false);
                         setCreating(false);
                         setBarcode(p.barcode || "");
                         setImageError("");
@@ -409,6 +1822,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             );
           })}
         </Table>
+        )}
+        {filtered.length > 0 && (
         <div className="mt-4 flex items-center gap-3">
           <Button
             secondary
@@ -428,6 +1843,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             {u("next")}
           </Button>
         </div>
+        )}
+          </>
+        )}
       </Card>
     </div>
   );

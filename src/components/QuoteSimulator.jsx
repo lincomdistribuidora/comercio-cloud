@@ -1,10 +1,10 @@
 import { calculateQuote, ACTIVE_SEGMENTS, QUOTE_DEPARTMENTS, createQuoteSelection, DEFAULT_QUOTE_PRICING } from "../domain/quoteCatalog";
 import { Button } from "./ui";
-import {  Copy } from "lucide-react";
+import { Copy, MessageSquareText } from "lucide-react";
 
 const money = cents => (cents / 100).toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
 
-export function QuoteSimulator({ selectedIndustry, setSelectedIndustry, selection, setSelection, contactName = "", onCopied, pricing = DEFAULT_QUOTE_PRICING }) {
+export function QuoteSimulator({ selectedIndustry, setSelectedIndustry, selection, setSelection, contactName = "", onCopied, onInquiry, pricing = DEFAULT_QUOTE_PRICING }) {
   const quote = calculateQuote(selection, pricing);
   const pageRate = money(quote.pagePriceCents);
   const itemRate = money(quote.itemPriceCents);
@@ -27,6 +27,7 @@ export function QuoteSimulator({ selectedIndustry, setSelectedIndustry, selectio
     "",
     "Cálculo: " + pageRate + " por página/mês + " + itemRate + " por componente selecionado. Itens obrigatórios permanecem incluídos. Estimativa inicial sujeita à validação comercial; não cria contrato ou cobrança.",
   ].join("\n");
+  const inquiry = { summary:proposal, monthlyCents:quote.monthlyCents, industry:segmentLabel, pageCount:quote.pageCount, itemCount:quote.itemCount };
 
   function toggleModule(moduleId, included) {
     const module = QUOTE_DEPARTMENTS.flatMap(department => department.modules).find(item => item.id === moduleId);
@@ -59,7 +60,7 @@ export function QuoteSimulator({ selectedIndustry, setSelectedIndustry, selectio
   }
 
   return <section className="space-y-5">
-    <div><h2 className="text-xl font-semibold">Orçamento mensal por segmento</h2><p className="mt-1 max-w-4xl text-sm leading-6 text-slate-500">Escolha um segmento para carregar uma composição inicial de módulos. Depois personalize departamentos, módulos, páginas e componentes. Cada página e componente têm valores mensais definidos pela administração da Órbita. Os itens obrigatórios ficam marcados e bloqueados.</p></div>
+    <div><h2 className="text-xl font-semibold">Orçamento mensal por segmento</h2><p className="mt-1 max-w-4xl text-sm leading-6 text-slate-500">Escolha um segmento para carregar uma composição inicial de módulos. Depois personalize departamentos, módulos, páginas e componentes. A simulação mantém os valores de referência atuais. Um representante comercial pode personalizar a proposta conforme a necessidade do negócio. Os itens obrigatórios ficam marcados e bloqueados.</p></div>
     <label className="block max-w-xl text-sm font-semibold">Segmento predefinido<select className="mt-1 block w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2.5 text-sm text-slate-100" value={selectedIndustry} onChange={event=>{const next=event.target.value;setSelectedIndustry(next);setSelection(createQuoteSelection(next));}}>{ACTIVE_SEGMENTS.map(segment=><option key={segment.id} value={segment.id}>{segment.label}</option>)}</select><span className="mt-1 block text-xs font-normal text-slate-500">A seleção carrega os módulos padrão existentes para esse segmento. Você pode ajustar a simulação abaixo.</span></label>
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700"><p className="text-xs text-slate-500">Páginas selecionadas</p><p className="mt-1 text-2xl font-bold">{quote.pageCount}</p><p className="text-xs text-slate-500">{pageRate} por página/mês</p></div>
@@ -83,8 +84,8 @@ export function QuoteSimulator({ selectedIndustry, setSelectedIndustry, selectio
       </details>)}
     </div>
     <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">Resumo do orçamento para {segmentLabel}</h3><p className="text-xs text-slate-500">{quote.pageCount} página(s) + {quote.itemCount} componente(s) · {money(quote.monthlyCents)}/mês</p></div><Button type="button" disabled={!quote.pageCount} onClick={copyQuote}><Copy size={16}/> Copiar orçamento</Button></div>
-      <p className="mt-3 text-xs leading-5 text-slate-500">Estimativa calculada pelo catálogo padrão de módulos, páginas e componentes da Órbita. Confirme a composição e as condições comerciais antes da contratação. Nenhum valor ou compromisso é cobrado por esta simulação.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">Resumo do orçamento para {segmentLabel}</h3><p className="text-xs text-slate-500">{quote.pageCount} página(s) + {quote.itemCount} componente(s) · {money(quote.monthlyCents)}/mês</p></div><div className="flex flex-wrap gap-2">{onInquiry && <Button type="button" secondary disabled={!quote.pageCount} onClick={()=>onInquiry(inquiry)}><MessageSquareText size={16}/> Consultar valor</Button>}<Button type="button" disabled={!quote.pageCount} onClick={copyQuote}><Copy size={16}/> Copiar orçamento</Button></div></div>
+      <p className="mt-3 text-xs leading-5 text-slate-500">Estimativa baseada no catálogo padrão atual. O representante de vendas pode personalizar o valor e a composição. A simulação não cria contrato nem cobrança.</p>
     </div>
   </section>;
 }

@@ -10,12 +10,14 @@ import { Field } from "../components/ui";
 import { Chrome } from "lucide-react";
 
 /** Entrada por e-mail com decisão explícita entre entrar e cadastrar. */
-export default function Auth({ initialRegister = false, partner = false, onPartnerEnrolled }) {
+export default function Auth({ initialRegister = false, partner = false, defaultRole = "commercial", onPartnerEnrolled }) {
   const { t } = useTranslation();
   const [step, setStep] = useState("email");
   const [email, setEmail] = useState("");
   const [partnerName, setPartnerName] = useState("");
   const [partnerPhone, setPartnerPhone] = useState("");
+  const [partnerProfiles, setPartnerProfiles] = useState(() => ({commercial:defaultRole !== "developer",developer:defaultRole === "developer" || defaultRole === "both"}));
+  const [wantsFinancialContribution, setWantsFinancialContribution] = useState(true);
   const [notice, setNotice] = useState("");
   const [register, setRegister] = useState(initialRegister);
   const [error, setError] = useState("");
@@ -48,6 +50,8 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
         if (partner && register) {
           const { data } = await httpsCallable(firebase.functions, "partnerEnrollment")({
             contact: { name: partnerName.trim(), phone: partnerPhone.replace(/[^0-9+]/g, "") },
+            profiles: partnerProfiles,
+            contribution: { wantsFinancialContribution },
           });
           onPartnerEnrolled?.(data);
         }
@@ -80,9 +84,14 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
     try {
       const user = await repository.loginWithGoogle();
       if (partner) {
-        const { data } = await httpsCallable(firebase.functions, "partnerEnrollment")({
-          contact: { name: user.displayName || user.email || "Parceiro", phone: "" },
-        });
+        const enroll = httpsCallable(firebase.functions, "partnerEnrollment");
+        const lookup = await enroll({action:"lookup"});
+        const payload = { contact:{name:user.displayName || user.email || "Parceiro",phone:""} };
+        if (!lookup.data?.enrolled) {
+          payload.profiles = partnerProfiles;
+          payload.contribution = {wantsFinancialContribution};
+        }
+        const {data} = await enroll(payload);
         onPartnerEnrolled?.(data);
       }
     } catch (e) {
@@ -163,7 +172,17 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
             <h2 className="text-3xl font-semibold">{step === "email" ? (partner ? "Entre na área de sócios" : "Entre ou crie sua conta Órbita") : partner ? (register ? "Criar cadastro de sócio" : "Entrar na área do sócio") : t(register ? "auth.register" : "auth.login")}</h2>
             {step === "email" && <p className="text-sm leading-5 text-slate-400">Informe seu e-mail. Vamos identificar se você já tem cadastro e mostrar o próximo passo.</p>}
             <ReferralNotice />
-            <button type="button" onClick={continueWithGoogle} disabled={busy} className={`flex w-full items-center justify-center gap-3 rounded-xl border bg-white/[.03] px-4 py-3 font-semibold transition hover:bg-white/[.07] disabled:opacity-50 ${partner ? "border-emerald-300/40 text-emerald-100" : "border-cyan-300/40 text-cyan-100"}`}><Chrome size={19} /> {partner ? "Continuar como sócio com Google" : "Entrar ou cadastrar como cliente com Google"}</button>
+
+            {partner && register && <fieldset className="space-y-3 rounded-2xl border border-emerald-300/25 bg-emerald-950/20 p-4">
+              <legend className="px-1 text-sm font-semibold text-emerald-100">Perfis de colaboração (selecione um ou os dois)</legend>
+              <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={partnerProfiles.commercial} onChange={e=>setPartnerProfiles(current=>({...current,commercial:e.target.checked}))}/><span><b className="block">Representante comercial Órbita</b><span className="mt-1 block text-xs leading-5 text-slate-400">Atenda empresas, apresente planos e receba consultas comerciais no portal.</span></span></label>
+              <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={partnerProfiles.developer} onChange={e=>setPartnerProfiles(current=>({...current,developer:e.target.checked}))}/><span><b className="block">Desenvolvedor colaborador</b><span className="mt-1 block text-xs leading-5 text-slate-400">Contribua com código e soluções. O acesso GitHub exige conexão e aprovação da administração.</span></span></label>
+              <label className="flex items-start gap-3 border-t border-white/10 pt-3 text-sm"><input type="checkbox" checked={wantsFinancialContribution} onChange={e=>setWantsFinancialContribution(e.target.checked)}/><span><b className="block">Quero contribuir financeiramente com o Órbita</b><span className="mt-1 block text-xs leading-5 text-slate-400">Marcado por padrão e recomendado. Mantém a elegibilidade às comissões do modelo Órbita e à bonificação anual de 20%, conforme regras do programa.</span></span></label>
+              {!wantsFinancialContribution && <p className="rounded-lg bg-slate-900/70 p-3 text-xs leading-5 text-amber-100">Você seguirá como colaborador independente, fora da sociedade, bonificação e comissões padrão. Custos de consumo da plataforma ainda podem ser cobrados conforme o uso; condições próprias podem ser registradas.</p>}
+              <p className="text-xs leading-5 text-slate-500">A escolha fica registrada para a administração. Bonificações e comissões ainda não são calculadas nem transferidas automaticamente.</p>
+            </fieldset>}
+
+            <button type="button" onClick={continueWithGoogle} disabled={busy || (partner && register && !partnerProfiles.commercial && !partnerProfiles.developer)} className={`flex w-full items-center justify-center gap-3 rounded-xl border bg-white/[.03] px-4 py-3 font-semibold transition hover:bg-white/[.07] disabled:opacity-50 ${partner ? "border-emerald-300/40 text-emerald-100" : "border-cyan-300/40 text-cyan-100"}`}><Chrome size={19} /> {partner ? "Continuar como sócio com Google" : "Entrar ou cadastrar como cliente com Google"}</button>
             <div className="flex items-center gap-3 text-xs text-slate-500"><span className="h-px flex-1 bg-white/10"/><span>ou use seu e-mail</span><span className="h-px flex-1 bg-white/10"/></div>
             <Field label={t("email")} name="email" type="email" autoComplete="email" value={email} readOnly={step !== "email"} autoFocus={step === "email"} onChange={e => setEmail(e.target.value)} required/>
             {step === "password" && partner && register && <>
@@ -173,7 +192,7 @@ export default function Auth({ initialRegister = false, partner = false, onPartn
             {step === "password" && <Field label={t("password")} name="password" type="password" minLength={register ? 8 : undefined} autoComplete={register ? "new-password" : "current-password"} autoFocus required/>}
             {notice && <p role="status" className="text-sm text-slate-300">{notice}</p>}
             {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-            <button type="submit" disabled={busy || (step === "password" && partner && register && (!partnerName.trim() || partnerPhone.replace(/\D/g, "").length < 10))} className={primaryAction}>{busy ? "Aguarde…" : actionLabel}</button>
+            <button type="submit" disabled={busy || (step === "password" && partner && register && ((!partnerProfiles.commercial && !partnerProfiles.developer) || !partnerName.trim() || partnerPhone.replace(/\D/g, "").length < 10))} className={primaryAction}>{busy ? "Aguarde…" : actionLabel}</button>
             {step === "password" && <button type="button" className={`block text-sm ${accentText}`} onClick={backToEmail}>Voltar e informar outro e-mail</button>}
             <button type="button" className="block text-sm text-slate-400 hover:text-white" onClick={async () => {
               if (!email) { setError(t("auth.emailFirst")); return; }

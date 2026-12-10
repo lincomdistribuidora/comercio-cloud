@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { defineSecret } from "firebase-functions/params";
 import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayout.js";
 export { commercialPlans } from "./planCatalog.js";
@@ -7,6 +7,7 @@ export { developerContributions } from "./developerContributions.js";
 export { githubDeveloperOAuthStart, githubDeveloperOAuthCallback } from "./developerGithubOAuth.js";
 export { transportEnrollment, transportManagement } from "./transportCollective.js";
 export { transportCommunications } from "./transportCommunications.js";
+export { partnerMarketplace } from "./partnerMarketplace.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { findActiveSponsorPromotion } from "./domain/sponsorPromotion.js";
 import { subscriptionBillingStatus } from "./domain/subscriptionBillingStatus.js";
@@ -46,6 +47,77 @@ export {
   instagramDisconnect,
   instagramOAuth,
 } from "./instagram/endpoints.js";
+function validateProductIconSvg(value) {
+  const reject = () => { throw new Error("SVG inválido ou contém recursos não permitidos."); };
+  if (typeof value !== "string" || !value.trim() || value.length > 12000) reject();
+  const source = value.trim();
+  if (/<!|<!--|<\s*(?:script|foreignObject|image|iframe|audio|video)\b|\bon[a-z]+\s*=|\b(?:href|style)\s*=|url\s*\(/i.test(source)) reject();
+  const allowedTags = new Set(["svg", "g", "path", "circle", "rect", "line", "polyline", "polygon", "ellipse"]);
+  const allowedAttributes = new Set([
+    "xmlns", "viewBox", "width", "height", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
+    "fill-rule", "clip-rule", "fill-opacity", "stroke-opacity", "opacity", "stroke-dasharray", "stroke-dashoffset",
+    "stroke-miterlimit", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "points",
+  ]);
+  const numeric = (input) => /^-?(?:\d+\.?\d*|\.\d+)(?:px|em|rem|%)?$/i.test(input);
+  const color = (input) => /^(?:none|currentColor|#[0-9a-f]{3,8}|[a-z]{1,20})$/i.test(input);
+  const tokens = [...source.matchAll(/<(\/?)([a-z][a-z0-9]*)([^>]*)>/gi)];
+  if (!tokens.length || /[<>]/.test(source.replace(/<(\/?)([a-z][a-z0-9]*)([^>]*)>/gi, ""))) reject();
+  const stack = [];
+  let rootSeen = false;
+  let viewBoxSeen = false;
+  let drawingSeen = false;
+  for (const token of tokens) {
+    const closing = token[1] === "/";
+    const tag = token[2].toLowerCase();
+    const tail = token[3];
+    if (!allowedTags.has(tag)) reject();
+    if (!rootSeen && (closing || tag !== "svg")) reject();
+    if (rootSeen && tag === "svg") reject();
+    if (!rootSeen) rootSeen = true;
+    if (closing) {
+      if (tail.trim() || stack.pop() !== tag) reject();
+      continue;
+    }
+    const selfClosing = /\/\s*$/.test(tail);
+    const attributesText = tail.replace(/\/\s*$/, "");
+    const attributePattern = /([a-z][a-z0-9:-]*)\s*=\s*("([^"]*)"|'([^']*)')/gi;
+    let remaining = attributesText;
+    let attribute;
+    while ((attribute = attributePattern.exec(attributesText))) {
+      remaining = remaining.replace(attribute[0], "");
+      const name = attribute[1];
+      const valueText = attribute[3] ?? attribute[4] ?? "";
+      if (!allowedAttributes.has(name)) reject();
+      if (name === "xmlns") {
+        if (tag !== "svg" || valueText !== "http://www.w3.org/2000/svg") reject();
+      } else if (name === "viewBox") {
+        if (tag !== "svg" || !/^-?[\d.]+[ ,]+-?[\d.]+[ ,]+[\d.]+[ ,]+[\d.]+$/.test(valueText)) reject();
+        viewBoxSeen = true;
+      } else if (name === "d") {
+        if (tag !== "path" || !/^[a-z0-9.,+\-\s]+$/i.test(valueText)) reject();
+        drawingSeen = true;
+      } else if (name === "points" || name === "stroke-dasharray") {
+        if (!/^-?[\d.,+\s]+$/.test(valueText)) reject();
+      } else if (name === "fill" || name === "stroke") {
+        if (!color(valueText)) reject();
+      } else if (name === "stroke-linecap") {
+        if (!/^(butt|round|square)$/i.test(valueText)) reject();
+      } else if (name === "stroke-linejoin") {
+        if (!/^(miter|round|bevel)$/i.test(valueText)) reject();
+      } else if (name === "fill-rule" || name === "clip-rule") {
+        if (!/^(nonzero|evenodd)$/i.test(valueText)) reject();
+      } else if (name === "opacity" || name === "fill-opacity" || name === "stroke-opacity") {
+        if (!/^(?:0|1|0?\.\d+)$/.test(valueText)) reject();
+      } else if (name !== "xmlns" && !numeric(valueText)) reject();
+    }
+    if (remaining.trim()) reject();
+    if (["path", "circle", "rect", "line", "polyline", "polygon", "ellipse"].includes(tag)) drawingSeen = true;
+    if (!selfClosing) stack.push(tag);
+  }
+  if (!rootSeen || !viewBoxSeen || !drawingSeen || stack.length) reject();
+  return source;
+}
+
 initializeApp();
 setGlobalOptions({
   region: "southamerica-east1",
@@ -330,6 +402,57 @@ export const partnerReport = onCall(async req => {
 export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] }, async (req) => {
   const uid = uidOf(req);
   const ref = db.collection("partners").doc(uid);
+  if (req.data?.action === "collaboration") {
+    const existing = await ref.get();
+    if (!existing.exists) fail("Conclua o cadastro de sócio antes de configurar a colaboração.", "failed-precondition");
+    const profiles = req.data?.profiles || {};
+    if (profiles.commercial !== true && profiles.developer !== true) fail("Selecione ao menos um perfil de colaboração.");
+    const wantsFinancialContribution = req.data?.contribution?.wantsFinancialContribution !== false;
+    const contribution = {
+      wantsFinancialContribution,
+      model: wantsFinancialContribution ? "orbita_standard" : "independent",
+      annualBonusEligible: wantsFinancialContribution,
+      standardCommissionsEligible: wantsFinancialContribution,
+      customTermsAllowed: !wantsFinancialContribution,
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    const savedProfiles = { commercial: profiles.commercial === true, developer: profiles.developer === true };
+    await ref.set({
+      profiles: savedProfiles,
+      contribution,
+      financialContributionOptOut: !wantsFinancialContribution,
+      financialContributionUpdatedAt: FieldValue.serverTimestamp(),
+      email: String(req.auth.token.email || ""),
+    }, { merge: true });
+    await db.collection("developerContributions").doc(uid).set({
+      profiles: savedProfiles,
+      financialContribution: {
+        wantsFinancialContribution,
+        model: contribution.model,
+        annualBonusEligible: contribution.annualBonusEligible,
+        standardCommissionsEligible: contribution.standardCommissionsEligible,
+        customTermsAllowed: contribution.customTermsAllowed,
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+    }, { merge: true });
+    return { saved:true, profiles:savedProfiles, contribution };
+  }
+  if (req.data?.action === "contributionAudit") {
+    if (!isPlatformOperator(req.auth.token)) fail("Acesso exclusivo da administração da plataforma.", "permission-denied");
+    const snapshot = await db.collection("partners").where("financialContributionOptOut", "==", true).limit(500).get();
+    return { optOuts:snapshot.docs.map(doc => {
+      const data = doc.data();
+      return {
+        uid:doc.id,
+        email:String(data.email || ""),
+        name:String(data.contact?.name || ""),
+        profiles:data.profiles || {commercial:true,developer:false},
+        contributionModel:data.contribution?.model || "independent",
+        updatedAt:data.contributionUpdatedAt?.toDate?.().toISOString() || null,
+      };
+    }).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")) };
+  }
+
   if (req.data?.action === "payout") {
     if (!(await ref.get()).exists) fail("Cadastre-se como parceiro antes de informar os dados de recebimento.", "failed-precondition");
     const payout = req.data.payout || {};
@@ -377,7 +500,7 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
   if (req.data?.action === "lookup") {
     const existing = await ref.get();
     return existing.exists
-      ? { enrolled: true, appearance:existing.get("appearance") || null, catalog:existing.get("catalog") ? {headline:existing.get("catalog.headline"), description:existing.get("catalog.description"), items:existing.get("catalog.items") || [], published:existing.get("catalog.published") === true, showPhone:existing.get("catalog.showPhone") === true} : null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""}, payout: existing.get("payout") ? {pixKeyType:existing.get("payout.pixKeyType"), pixKeyMasked:existing.get("payout.pixKeyMasked"), verificationStatus:existing.get("payout.verificationStatus") || "pending"} : null }
+      ? { enrolled: true, appearance:existing.get("appearance") || null, catalog:existing.get("catalog") ? {headline:existing.get("catalog.headline"), description:existing.get("catalog.description"), items:existing.get("catalog.items") || [], published:existing.get("catalog.published") === true, showPhone:existing.get("catalog.showPhone") === true} : null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""}, profiles:existing.get("profiles") || {commercial:true,developer:false}, contribution:existing.get("contribution") || {wantsFinancialContribution:true,model:"orbita_standard",annualBonusEligible:true,standardCommissionsEligible:true,customTermsAllowed:false}, payout: existing.get("payout") ? {pixKeyType:existing.get("payout.pixKeyType"), pixKeyMasked:existing.get("payout.pixKeyMasked"), verificationStatus:existing.get("payout.verificationStatus") || "pending"} : null }
       : { enrolled: false };
   }
   return db.runTransaction(async tx => {
@@ -391,17 +514,33 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
           typeof phone !== "string" || (phone && !/^\+?[0-9]{10,15}$/.test(phone)))
         fail("Informe um nome e um telefone válido com DDD, ou deixe o telefone vazio.");
       const updated = {name:name.trim(), phone};
-      tx.update(ref, {contact:updated});
+      const changes = {contact:updated,email:String(req.auth.token.email || "")};
+      if (req.data?.profiles !== undefined) {
+        const profiles = req.data.profiles || {};
+        if (profiles.commercial !== true && profiles.developer !== true) fail("Selecione ao menos um perfil de colaboração.");
+        changes.profiles = {commercial:profiles.commercial===true,developer:profiles.developer===true};
+      }
+      if (req.data?.contribution !== undefined) {
+        const wants = req.data.contribution?.wantsFinancialContribution !== false;
+        changes.financialContributionOptOut = !wants;
+        changes.contribution = {wantsFinancialContribution:wants,model:wants?"orbita_standard":"independent",annualBonusEligible:wants,standardCommissionsEligible:wants,customTermsAllowed:!wants,updatedAt:FieldValue.serverTimestamp()};
+        changes.financialContributionUpdatedAt = FieldValue.serverTimestamp();
+      }
+      tx.update(ref, changes);
       tx.update(db.collection("partnerInvites").doc(code), {contact:updated});
-      return {code, contact:updated};
+      return {code, contact:updated, profiles:changes.profiles || existing.get("profiles") || {commercial:true,developer:false}, contribution:changes.contribution || existing.get("contribution") || {wantsFinancialContribution:true,model:"orbita_standard",annualBonusEligible:true,standardCommissionsEligible:true,customTermsAllowed:false}};
     }
     const invite = db.collection("partnerInvites").doc();
     const submitted = req.data?.contact || {};
     const name = text(submitted.name, 80);
     const phone = text(submitted.phone, 20);
-    if (!/^\+?[0-9]{10,15}$/.test(phone)) fail("Informe um telefone válido com DDD.");
+    if (phone && !/^\+?[0-9]{10,15}$/.test(phone)) fail("Informe um telefone válido com DDD.");
     const contact = {name, phone};
-    tx.create(ref, {code: invite.id, contact, createdAt: FieldValue.serverTimestamp()});
+    const profiles = req.data?.profiles || {commercial:true,developer:false};
+    if (profiles.commercial !== true && profiles.developer !== true) fail("Selecione ao menos um perfil de colaboração.");
+    const wants = req.data?.contribution?.wantsFinancialContribution !== false;
+    const contribution = {wantsFinancialContribution:wants,model:wants?"orbita_standard":"independent",annualBonusEligible:wants,standardCommissionsEligible:wants,customTermsAllowed:!wants,updatedAt:FieldValue.serverTimestamp()};
+    tx.create(ref, {code: invite.id, contact, email:String(req.auth.token.email || ""), profiles:{commercial:profiles.commercial===true,developer:profiles.developer===true}, contribution, financialContributionOptOut:!wants, financialContributionUpdatedAt:FieldValue.serverTimestamp(), createdAt: FieldValue.serverTimestamp()});
     tx.create(invite, {uid, contact});
     return {code: invite.id, contact};
   });
@@ -722,7 +861,7 @@ async function handleCommand(req, meter) {
     const compatibleModuleIds = compatibleModulesForSectors(sectors);
     const enabledModules = new Set((Array.isArray(settings.enabledModules) ? settings.enabledModules : modulesForSectors(sectors)).filter((module) => compatibleModuleIds.includes(module)));
     const actionModules = {
-      product: "products", productImage: "products",
+      product: "products", productImage: "products", productIcons: "products",
       sale: "sales", approve: "sales",
       movement: "stock", stockReceipt: "stock",
       menuSave: "menus", menuDelete: "menus",
@@ -742,9 +881,29 @@ async function handleCommand(req, meter) {
       need("products.write");
       const r = ref("products", p.id ? identifier(p.id) : undefined);
       const old = await meteredGet(tx, r);
+      const builtInProductIcons = ["package", "drink", "candy", "cigarette", "cart", "wine", "coffee", "milk", "tag", "box"];
+      const iconSettings = Array.isArray(settings.productIcons) ? settings.productIcons : [];
+      const deletedProductIconIds = new Set(iconSettings.filter((icon) => icon.deleted).map((icon) => icon.id));
+      const activeBuiltInProductIcons = builtInProductIcons.filter((iconId) => !deletedProductIconIds.has(iconId));
+      const customProductIconIds = iconSettings.filter((icon) => !icon.deleted).map((icon) => icon.id);
+      const productIcon = [...activeBuiltInProductIcons, ...customProductIconIds].includes(p.productIcon)
+        ? p.productIcon
+        : activeBuiltInProductIcons[0] || "cart";
+      const productColor = typeof p.productColor === "string" && /^#[0-9a-f]{6}$/i.test(p.productColor) ? p.productColor : "#0f766e";
+      const imageId = p.imageId ? identifier(p.imageId) : (old.data()?.imageId || "");
+      if (imageId && !/^[a-f0-9-]{36}$/i.test(imageId)) fail("Imagem inválida.");
       set(r, {
         name: text(p.name),
         sku: text(p.sku || "", 50, false),
+        category: text(p.category || "", 60, false),
+        description: text(p.description || "", 1000, false),
+        invoiceName: text(p.invoiceName || "", 200, false),
+        namingMode: ["friendly", "invoice"].includes(p.namingMode) ? p.namingMode : "friendly",
+        barcode: text(p.barcode || "", 60, false),
+        variant: text(p.variant || "", 60, false),
+        productFamily: text(p.productFamily || "", 80, false),
+        productIcon,
+        productColor,
         unit: text(p.unit, 20),
         packName: text(p.packName, 30),
         packSize: integer(p.packSize, 1, 100000),
@@ -752,9 +911,43 @@ async function handleCommand(req, meter) {
         cost: integer(p.cost, 0, 1e11),
         minStock: integer(p.minStock ?? 0),
         stock: old.data()?.stock || 0,
+        imageId,
+        imageSource: imageId ? (p.imageSource !== undefined ? (p.imageSource ? validateProductImageSource(p.imageSource) : "") : (old.data()?.imageSource || "")) : "",
+        supplierOffers: old.data()?.supplierOffers || [],
         createdAt: old.data()?.createdAt || stamp(),
         updatedAt: stamp(),
       });
+    } else if (action === "productIcons") {
+      need("products.write");
+      if (member.role !== "owner") fail("Apenas o administrador da empresa pode gerenciar ícones.", "permission-denied");
+      if (!Array.isArray(p.icons) || p.icons.length > 30) fail("Lista de ícones inválida.");
+      const builtInProductIcons = ["drink", "candy", "cigarette", "package", "cart", "wine", "coffee", "milk", "tag", "box"];
+      const allowedGlyphs = builtInProductIcons;
+      const icons = p.icons.map((item) => {
+        if (!item || typeof item !== "object" || Array.isArray(item)) fail("Ícone inválido.");
+        const id = text(item.id, 48);
+        const label = text(item.label, 40);
+        const isBuiltIn = builtInProductIcons.includes(id);
+        if (!isBuiltIn && !/^custom-[a-z0-9-]{1,40}$/.test(id)) fail("Identificador de ícone inválido.");
+        if (item.deleted !== undefined && typeof item.deleted !== "boolean") fail("Estado de ícone inválido.");
+        const deleted = item.deleted === true;
+        if (deleted && !isBuiltIn) fail("Somente ícones padrão podem ser marcados como removidos.");
+        const glyph = item.glyph ? one(item.glyph, allowedGlyphs) : "";
+        let svg = "";
+        if (item.svg !== undefined && item.svg !== "") {
+          try { svg = validateProductIconSvg(item.svg); } catch (error) { fail(error.message); }
+        }
+        if (!deleted && !glyph && !svg) fail("O ícone precisa ter um símbolo padrão ou um SVG válido.");
+        return {
+          id,
+          label,
+          ...(glyph ? { glyph } : {}),
+          ...(svg ? { svg } : {}),
+          ...(deleted ? { deleted: true } : {}),
+        };
+      });
+      if (new Set(icons.map((item) => item.id)).size !== icons.length) fail("Existem ícones repetidos.");
+      set(tenant, { productIcons: icons }, true);
     } else if (action === "productImage") {
       need("products.write");
       const productRef = ref("products", identifier(p.id));
@@ -762,7 +955,7 @@ async function handleCommand(req, meter) {
       if (!productSnap.exists) fail("Produto não encontrado.");
       const imageId = p.imageId ? identifier(p.imageId) : "";
       if (imageId && !/^[a-f0-9-]{36}$/i.test(imageId)) fail("Imagem inválida.");
-      set(productRef, { imageId, updatedAt: stamp() }, true);
+      set(productRef, { imageId, imageSource: imageId ? (productSnap.get("imageSource") || "") : "", updatedAt: stamp() }, true);
     } else if (action === "menuDelete") {
       need("website.manage");
       const menuRef = ref("menus", identifier(p.id));
@@ -1562,6 +1755,138 @@ async function handleCommand(req, meter) {
     return { ok: true, employeeCreated, ...(createdSupplierId ? { supplierId: createdSupplierId } : {}) };
   });
 }
+const publicImageHosts = new Set(["images.openfoodfacts.org", "static.openfoodfacts.org"]);
+const productImageSearchCache = new Map();
+const productImageSearchCacheTtlMs = 5 * 60 * 1000;
+function relaxedProductImageSearchTerms(query) {
+  return String(query || "")
+    .replace(/\b\d+(?:[.,]\d+)?\s*(?:ml|l|kg|g|unidades?|un)\b/gi, " ")
+    .replace(/\b(?:refrigerante|bebida|bebidas|original|tradicional|lata|garrafa|garrafas|pet|vidro|produto)\b/gi, " ")
+    .replace(/[,:;]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+async function requestOpenFoodFactsProducts(searchTerms, page, headers) {
+  const url = new URL("https://world.openfoodfacts.org/cgi/search.pl");
+  url.searchParams.set("search_terms", searchTerms);
+  url.searchParams.set("search_simple", "1");
+  url.searchParams.set("action", "process");
+  url.searchParams.set("json", "1");
+  url.searchParams.set("page_size", "8");
+  url.searchParams.set("page", String(page));
+  url.searchParams.set("fields", "product_name,product_name_pt,brands,quantity,code,categories_tags,image_front_small_url,image_front_url");
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(12000) });
+  if (!response.ok) {
+    const error = new Error("Open Food Facts HTTP " + response.status);
+    error.status = response.status;
+    error.retryAfter = response.headers.get("retry-after") || "";
+    throw error;
+  }
+  try {
+    return await response.json();
+  } catch (cause) {
+    const error = new Error("Open Food Facts returned invalid JSON");
+    error.code = "INVALID_JSON";
+    error.cause = cause;
+    throw error;
+  }
+}
+function mapOpenFoodFactsProducts(body) {
+  return (Array.isArray(body.products) ? body.products : [])
+    .map((item) => {
+      const image = publicProductImageUrl(item.image_front_small_url || item.image_front_url);
+      if (!image) return null;
+      return {
+        name: text(item.product_name_pt || item.product_name || "Produto sem nome", 180, false),
+        brand: text(item.brands || "", 100, false),
+        quantity: text(item.quantity || "", 80, false),
+        barcode: text(item.code || "", 40, false),
+        categories: Array.isArray(item.categories_tags) ? item.categories_tags.slice(0, 20).map((tag) => text(tag, 80, false)) : [],
+        imageUrl: image.toString(),
+        productUrl: /^\d{6,20}$/.test(String(item.code || "")) ? `https://world.openfoodfacts.org/product/${encodeURIComponent(item.code)}` : "",
+        source: "Open Food Facts",
+      };
+    })
+    .filter(Boolean);
+}
+export const searchProductImages = onCall({ timeoutSeconds: 30 }, async (req) => {
+  await checkProductImageAccess(req);
+  const query = String(req.data?.query || "").trim().slice(0, 180);
+  const page = Math.min(12, Math.max(1, Number(req.data?.page) || 1));
+  if (query.length < 3) fail("Informe o nome completo do produto para pesquisar.");
+  const cacheKey = query.toLocaleLowerCase("pt-BR") + "|" + page;
+  const cached = productImageSearchCache.get(cacheKey);
+  if (cached && Date.now() - cached.savedAt < productImageSearchCacheTtlMs) return cached.value;
+  const headers = {
+    "Accept": "application/json",
+    "User-Agent": "Orbita/0.34.8 (https://github.com/lincomdistribuidora/comercio-cloud)",
+  };
+  const relaxed = page === 1 ? relaxedProductImageSearchTerms(query) : "";
+  const searchTerms = [query];
+  if (relaxed && relaxed.length >= 3 && relaxed.toLocaleLowerCase("pt-BR") !== query.toLocaleLowerCase("pt-BR"))
+    searchTerms.push(relaxed);
+  for (let index = 0; index < searchTerms.length; index += 1) {
+    const terms = searchTerms[index];
+    let body;
+    try {
+      body = await requestOpenFoodFactsProducts(terms, page, headers);
+    } catch (error) {
+      console.warn("searchProductImages: upstream request failed", {
+        name: error?.name || "Error",
+        code: error?.code || error?.cause?.code || "",
+        status: error?.status || 0,
+        retryAfter: error?.retryAfter || "",
+        message: error?.message || String(error),
+      });
+      if (error?.status === 429 || error?.status === 503)
+        fail("O Open Food Facts está limitando ou indisponível temporariamente. Aguarde alguns minutos ou anexe a imagem manualmente.", "unavailable");
+      if (error?.code === "INVALID_JSON")
+        fail("A fonte pública de imagens retornou uma resposta inválida. Tente novamente mais tarde.", "unavailable");
+      fail("Não foi possível conectar à fonte pública de imagens. Confira a conexão do emulador e tente novamente.", "unavailable");
+    }
+    const results = mapOpenFoodFactsProducts(body);
+    if (results.length || index === searchTerms.length - 1) {
+      const value = { page, total: Math.max(0, Number(body.count) || 0), results, searchTerms: terms };
+      productImageSearchCache.set(cacheKey, { savedAt: Date.now(), value });
+      if (productImageSearchCache.size > 200) {
+        const oldestKey = productImageSearchCache.keys().next().value;
+        productImageSearchCache.delete(oldestKey);
+      }
+      return value;
+    }
+  }
+  return { page, total: 0, results: [], searchTerms: query };
+});
+export const importProductImage = onCall({ timeoutSeconds: 20, memory: "256MiB" }, async (req) => {
+  const { tenantId } = await checkProductImageAccess(req);
+  const url = publicProductImageUrl(req.data?.url);
+  if (!url) fail("A imagem selecionada não pertence a uma fonte permitida.");
+  let response;
+  try {
+    response = await fetch(url, {
+      headers: { "User-Agent": "Orbita/0.34.8 (https://github.com/lincomdistribuidora/comercio-cloud)" },
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch { fail("Não foi possível baixar a imagem selecionada.", "unavailable"); }
+  const finalUrl = publicProductImageUrl(response.url);
+  const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (!response.ok || !finalUrl || !["image/jpeg", "image/png", "image/webp"].includes(type))
+    fail("A fonte não retornou uma imagem PNG, JPEG ou WebP válida.");
+  const length = Number(response.headers.get("content-length") || 0);
+  if (length > 5 * 1024 * 1024) fail("A imagem selecionada excede 5 MB.");
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > 5 * 1024 * 1024) fail("A imagem selecionada excede 5 MB.");
+  const id = randomUUID();
+  const path = `tenants/${tenantId}/private/products/${id}`;
+  await getStorage().bucket().file(path).save(bytes, {
+    resumable: false,
+    metadata: {
+      contentType: type,
+      metadata: { tenantId, id, category: "products", name: "open-food-facts" },
+    },
+  });
+  return { id, type, size: bytes.length };
+});
 export const command = onCall((req) => observed(db, handleCommand, req));
 export const workspace = onCall((req) =>
   observed(db, (req, meter) => workspaceSnapshot(db, req, meter), req),

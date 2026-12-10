@@ -56,6 +56,7 @@ const DEFAULT_CATALOG = {
 const money = cents => (cents / 100).toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
 
 export function PartnerPortal() {
+  const requestedProfile = new URLSearchParams(window.location.hash.split("?")[1] || "").get("perfil");
   const [page, setPage] = useState("overview");
   const [report, setReport] = useState(null);
   const [reportError, setReportError] = useState("");
@@ -86,6 +87,8 @@ export function PartnerPortal() {
   const [devUsername, setDevUsername] = useState("");
   const [devLoading, setDevLoading] = useState(false);
   const [devBusy, setDevBusy] = useState(false);
+  const [collaboration, setCollaboration] = useState(() => ({profiles:{commercial:requestedProfile !== "desenvolvedor",developer:requestedProfile === "desenvolvedor"},contribution:{wantsFinancialContribution:true,model:"orbita_standard",annualBonusEligible:true}}));
+  const [collaborationBusy, setCollaborationBusy] = useState(false);
   const emulatorGithubLink = import.meta.env.MODE === "emulator" || import.meta.env.VITE_USE_EMULATORS === "true";
 
   useEffect(() => repository.observe((nextUser) => {
@@ -125,6 +128,7 @@ export function PartnerPortal() {
         setCatalog(nextCatalog); setDraftCatalog(nextCatalog);
         setCode(data.code); setContact(data.contact || {name:"",phone:""});
         setPayout({pixKeyType:data.payout?.pixKeyType || "cpf",pixKey:"",pixKeyMasked:data.payout?.pixKeyMasked || "",verificationStatus:data.payout?.verificationStatus || "not-provided"});
+        setCollaboration({profiles:data.profiles || {commercial:true,developer:false},contribution:data.contribution || {wantsFinancialContribution:true,model:"orbita_standard",annualBonusEligible:true}});
       })
       .catch(e => { if(active) setError(e.message); })
       .finally(() => { if(active) { setBusy(false); setProfileLoading(false); } });
@@ -157,7 +161,7 @@ export function PartnerPortal() {
   async function enroll(update=false) {
     setBusy(true); setError(""); setNotice("");
     try {
-      const response = await httpsCallable(firebase.functions,"partnerEnrollment")({contact});
+      const response = await httpsCallable(firebase.functions,"partnerEnrollment")({contact,profiles:collaboration.profiles,contribution:collaboration.contribution});
       setContact(response.data.contact || {name:"",phone:""}); setCode(response.data.code);
       setNotice(update ? "Dados de contato atualizados." : "Cadastro de sócio concluído.");
     } catch(e) { setError(e.message); } finally { setBusy(false); }
@@ -270,14 +274,75 @@ export function PartnerPortal() {
     finally { setDevBusy(false); }
   }
 
+  const [sellerProfile, setSellerProfile] = useState({enabled:false,displayName:"",bio:"",whatsappEnabled:false,inAppEnabled:true,pushEnabled:false});
+  const [salesTerms, setSalesTerms] = useState({model:"orbita_standard",majoritaryRole:"developer",developerPercent:50,sellerPercent:0,bonusReservePercent:20,operationPercent:30,customerPaysUsageCosts:false});
+  const [salesInbox, setSalesInbox] = useState([]);
+  const [salesMessages, setSalesMessages] = useState({});
+  const [salesReply, setSalesReply] = useState({});
+  const [salesOffer, setSalesOffer] = useState({});
+  const [salesLoading, setSalesLoading] = useState(false);
+  const marketplace = useCallback(action => httpsCallable(firebase.functions,"partnerMarketplace")(action), []);
+  const loadSalesWorkspace = useCallback(async () => {
+    setSalesLoading(true);
+    try {
+      const [profileResult,inboxResult] = await Promise.all([marketplace({action:"profile"}),marketplace({action:"inbox"})]);
+      setSellerProfile(current=>({...current,...profileResult.data.seller}));
+      setSalesTerms(current=>({...current,...profileResult.data.terms}));
+      setSalesInbox(inboxResult.data.conversations||[]);
+    } catch(e) { setError(e.message||"Não foi possível carregar a área de vendas."); }
+    finally { setSalesLoading(false); }
+  }, [marketplace]);
+  async function saveSellerProfile(event) {
+    event.preventDefault();setBusy(true);setError("");setNotice("");
+    try { const {data}=await marketplace({action:"configure-seller",seller:sellerProfile});setSellerProfile({...sellerProfile,...data.seller});setNotice("Perfil de vendedor salvo."); }
+    catch(e) { setError(e.message||"Não foi possível salvar o perfil de vendedor."); }
+    finally { setBusy(false); }
+  }
+  async function saveSalesTerms(event) {
+    event.preventDefault();setBusy(true);setError("");setNotice("");
+    try { const {data}=await marketplace({action:"configure-terms",terms:salesTerms});setSalesTerms({...salesTerms,...data.terms});setNotice("Composição comercial salva."); }
+    catch(e) { setError(e.message||"Não foi possível salvar a composição."); }
+    finally { setBusy(false); }
+  }
+  async function openSalesConversation(conversationId) {
+    try {
+      const {data}=await marketplace({action:"messages",conversationId});
+      setSalesMessages(current=>({...current,[conversationId]:data.messages||[]}));
+      await marketplace({action:"mark-read",conversationId});
+      setSalesInbox(current=>current.map(item=>item.id===conversationId?{...item,unreadBySeller:false}:item));
+    } catch(e) { setError(e.message||"Não foi possível abrir as mensagens."); }
+  }
+  async function sendSalesReply(conversationId) {
+    const message=salesReply[conversationId]||"";
+    if(!message.trim()) return;
+    try {
+      await marketplace({action:"reply",conversationId,message,offerMonthlyCents:salesOffer[conversationId]!==undefined&&salesOffer[conversationId]!==""?Math.round(Number(salesOffer[conversationId])*100):undefined});
+      setSalesReply(current=>({...current,[conversationId]:""}));
+      await openSalesConversation(conversationId);
+      setNotice("Resposta registrada na conversa.");
+    } catch(e) { setError(e.message||"Não foi possível responder."); }
+  }
+  useEffect(()=>{if(page==="sales"&&code) loadSalesWorkspace();},[page,code,loadSalesWorkspace]);
+  async function saveCollaboration(event) {
+    event.preventDefault(); setCollaborationBusy(true); setError(""); setNotice("");
+    try {
+      const {data} = await httpsCallable(firebase.functions,"partnerEnrollment")({action:"collaboration",profiles:collaboration.profiles,contribution:collaboration.contribution});
+      setCollaboration({profiles:data.profiles,contribution:data.contribution});
+      setNotice("Perfis e opção de contribuição atualizados.");
+    } catch(e) { setError(e.message || "Não foi possível salvar suas opções de colaboração."); }
+    finally { setCollaborationBusy(false); }
+  }
+
+
   if (user === undefined) return <LoadingSplash message="Carregando área de sócio…" />;
-  if (!user) return <Auth partner initialRegister onPartnerEnrolled={({code,contact:savedContact}) => {setCode(code);setContact(savedContact || {name:"",phone:""});}} />;
+  if (!user) return <Auth partner initialRegister defaultRole={requestedProfile === "desenvolvedor" ? "developer" : "commercial"} onPartnerEnrolled={({code,contact:savedContact}) => {setCode(code);setContact(savedContact || {name:"",phone:""});}} />;
   if (profileLoading) return <LoadingSplash message="Carregando área de sócio…" />;
   const activeStores = report?.referrals.filter(r => r.status === "active").length || 0;
   const referrals = report?.referrals.filter(r => (!from || r.createdAt?.slice(0,10) >= from) && (!to || r.createdAt?.slice(0,10) <= to)) || [];
   const invalidRange = from && to && from > to;
   const catalogUrl = code ? new URL("/#/parceiros/catalogo/" + code,window.location.origin).href : "";
   const whatsapp = contact.phone ? "https://wa.me/" + contact.phone.replace(/\D/g,"") + "?text=" + encodeURIComponent("Olá! Gostaria de conversar sobre uma solução Órbita.") : "";
+
   const pages = [
     ["overview","Visão geral",LayoutDashboard],
     ["referrals","Clientes indicados",Users],
@@ -290,6 +355,8 @@ export function PartnerPortal() {
     ["payout","Recebimento",Wallet],
     ["appearance","Aparência e acessibilidade",Palette],
     ["developer","Desenvolvimento Órbita",Code2],
+    ["collaboration","Perfis e colaboração",Users],
+    ["sales","Vendas Órbita",ShoppingBag],
   ];
   const nav = (compact=false) => <nav aria-label="Navegação do sócio" className={compact ? "flex min-w-max gap-2 overflow-x-auto px-4 pb-3" : "grid gap-1"}>
     {pages.map(([id,label,Icon]) => <button key={id} type="button" aria-current={page===id ? "page" : undefined} onClick={() => {setPage(id);setNotice("");setError("");}} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${page===id ? "bg-emerald-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"} ${compact ? "whitespace-nowrap" : ""}`}><Icon size={18}/>{label}</button>)}
@@ -331,7 +398,7 @@ export function PartnerPortal() {
           <span className="rounded-full border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200">Sócio · acesso comercial</span>
         </div>
         {(notice || error) && <div className={`mb-5 rounded-xl border p-4 text-sm ${error ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200" : "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"}`} role={error ? "alert" : "status"}>{error || notice}</div>}
-        {!code && <section className={panel}><h2 className="text-xl font-semibold">Conclua seu cadastro de sócio</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Informe como os clientes poderão identificar você e como a equipe Órbita poderá entrar em contato.</p><form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={event => {event.preventDefault();enroll(false);}}><label className="text-sm font-medium">Nome público<input className={inputClass} name="publicName" autoComplete="name" required maxLength={80} value={contact.name} onChange={e=>setContact({...contact,name:e.target.value})}/></label><label className="text-sm font-medium">Telefone com DDD<input className={inputClass} name="phone" autoComplete="tel" type="tel" required placeholder="27999999999" value={contact.phone} onChange={e=>setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label><div className="sm:col-span-2"><Button disabled={busy}>{busy ? "Salvando…" : "Concluir cadastro"}</Button></div></form></section>}
+        {!code && <section className={panel}><h2 className="text-xl font-semibold">Conclua seu cadastro de sócio</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Informe como os clientes poderão identificar você e como a equipe Órbita poderá entrar em contato.</p><form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={event => {event.preventDefault();enroll(false);}}><label className="text-sm font-medium">Nome público<input className={inputClass} name="publicName" autoComplete="name" required maxLength={80} value={contact.name} onChange={e=>setContact({...contact,name:e.target.value})}/></label><label className="text-sm font-medium">Telefone com DDD<input className={inputClass} name="phone" autoComplete="tel" type="tel" required placeholder="27999999999" value={contact.phone} onChange={e=>setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label><fieldset className="sm:col-span-2 flex flex-wrap gap-4"><legend className="mb-2 text-sm font-semibold">Perfis para colaborar</legend><label className="flex gap-2 text-sm"><input type="checkbox" checked={collaboration.profiles.commercial} onChange={e=>setCollaboration(current=>({...current,profiles:{...current.profiles,commercial:e.target.checked}}))}/>Representante comercial</label><label className="flex gap-2 text-sm"><input type="checkbox" checked={collaboration.profiles.developer} onChange={e=>setCollaboration(current=>({...current,profiles:{...current.profiles,developer:e.target.checked}}))}/>Desenvolvedor colaborador</label></fieldset><label className="sm:col-span-2 flex items-start gap-2 text-sm"><input type="checkbox" checked={collaboration.contribution.wantsFinancialContribution} onChange={e=>setCollaboration(current=>({...current,contribution:{...current.contribution,wantsFinancialContribution:e.target.checked,model:e.target.checked?"orbita_standard":"independent",annualBonusEligible:e.target.checked}}))}/><span>Quero contribuir financeiramente com a Órbita (recomendado). Marcado por padrão para manter elegibilidade ao modelo de sociedade, às comissões padrão e à bonificação anual de 20% conforme regras. Se desmarcar, custos de consumo ainda poderão ser cobrados.</span></label><div className="sm:col-span-2"><Button disabled={busy || (!collaboration.profiles.commercial && !collaboration.profiles.developer)}>{busy ? "Salvando…" : "Concluir cadastro"}</Button></div></form></section>}
         {code && <div data-help-workspace className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-950 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-100"><span className="font-semibold">Você está no ambiente de sócio — sem empresa operacional vinculada.</span><span className="text-xs">Demonstrações e propostas não criam contas nem cobranças.</span></div>}
         {code && orbitOpen && <section className="mb-6 rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-white p-5 dark:border-cyan-900 dark:from-cyan-950/60 dark:to-slate-900"><div className="flex items-start gap-4"><div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-cyan-800 p-1"><OrbiAvatar/></div><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-widest text-cyan-800 dark:text-cyan-300">Orbit · seu guia</p><h2 className="mt-1 text-xl font-semibold">Olá! Vamos preparar suas apresentações?</h2><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">Explore o catálogo, monte pacotes de acordo com o perfil de cada negócio e use o guia passo a passo para conhecer este painel. Os recursos comerciais ficam em modo de demonstração.</p></div><button type="button" onClick={()=>{setOrbitOpen(false);localStorage.setItem("orbita-partner-orbit-dismissed","true");}} aria-label="Fechar apresentação do Orbit" className="rounded-lg p-2 text-slate-500 hover:bg-black/5 dark:hover:bg-white/10">×</button></div><div className="mt-4 flex flex-wrap gap-2"><Button type="button" onClick={()=>setPage("catalog")}>Montar meu catálogo</Button><Button type="button" secondary onClick={()=>document.querySelector("[data-help-tour-trigger]")?.click()}>Iniciar tour guiado</Button></div></section>}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900"><div className="text-sm"><b>Ajuda passo a passo</b><p className="text-xs text-slate-500 dark:text-slate-400">O Orbit explica os elementos desta tela sem alterar dados.</p></div><div className="w-52"><HelpTour page={page} tenantId="partner-portal" disabled={busy} /></div></div>
@@ -354,7 +421,52 @@ export function PartnerPortal() {
               {devProfile.status === "active" && <DeveloperSetupGuide profile={devProfile} />}
             </div>}
           </section>}
-          {code && page==="overview" && <div className="space-y-5">
+
+          {code && page==="sales" && <div className="space-y-5">
+            <section className={panel}><h2 className="text-xl font-semibold">Perfil de vendedor Órbita</h2><p className="mt-2 text-sm text-slate-500">Habilite o perfil comercial além do perfil de desenvolvedor. Os clientes poderão consultar valores, conversar pelo sistema ou pelo WhatsApp.</p>
+              <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={saveSellerProfile}>
+                <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={sellerProfile.enabled} onChange={e=>setSellerProfile({...sellerProfile,enabled:e.target.checked})}/> Publicar perfil de vendedor</label>
+                <label className="text-sm">Nome público<input className={inputClass} name="sellerDisplayName" autoComplete="name" maxLength={80} value={sellerProfile.displayName} onChange={e=>setSellerProfile({...sellerProfile,displayName:e.target.value})}/></label>
+                <label className="text-sm sm:col-span-2">Apresentação<textarea className={inputClass} name="sellerBio" autoComplete="off" maxLength={500} value={sellerProfile.bio} onChange={e=>setSellerProfile({...sellerProfile,bio:e.target.value})}/></label>
+                <fieldset className="sm:col-span-2 flex flex-wrap gap-4"><legend className="mb-2 text-sm font-semibold">Canais de atendimento</legend>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sellerProfile.inAppEnabled} onChange={e=>setSellerProfile({...sellerProfile,inAppEnabled:e.target.checked})}/> Mensagens no Órbita</label>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sellerProfile.whatsappEnabled} onChange={e=>setSellerProfile({...sellerProfile,whatsappEnabled:e.target.checked})}/> WhatsApp (telefone em Link e contato)</label>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sellerProfile.pushEnabled} onChange={e=>setSellerProfile({...sellerProfile,pushEnabled:e.target.checked})}/> Push para novas consultas</label>
+                </fieldset><p className="sm:col-span-2 text-xs text-slate-500">O push depende de notificações habilitadas neste dispositivo e da categoria “Consultas comerciais”.</p>
+                <div className="sm:col-span-2"><Button disabled={busy}>{busy?"Salvando…":"Salvar perfil comercial"}</Button></div>
+              </form>
+            </section>
+            <section className={panel}><h2 className="text-xl font-semibold">Regras de participação do Time</h2><p className="mt-2 text-sm leading-6 text-slate-500">No modelo padrão, o parceiro recebe 50% da receita elegível, 20% é reservado para bonificação e 30% para operação. A parcela do parceiro pode ser dividida entre desenvolvedor e vendedor. No modelo direto, o Time divide 100% da receita do projeto e o cliente paga separadamente os custos de uso do Órbita. Estas regras registram uma proposta; não movimentam dinheiro.</p>
+              <form className="mt-4 space-y-3" onSubmit={saveSalesTerms}><label className="block text-sm font-semibold">Modelo<select className={inputClass} value={salesTerms.model} onChange={e=>setSalesTerms({...salesTerms,model:e.target.value})}><option value="orbita_standard">Padrão Órbita · parceiro 50% + 20% bonificação</option><option value="developer_direct">Direto · divisão de 100% entre os integrantes</option></select></label>
+              <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Desenvolvedor (%)<input className={inputClass} type="number" min="0" max={salesTerms.model==="orbita_standard"?50:100} step="1" value={salesTerms.developerPercent} onChange={e=>setSalesTerms({...salesTerms,developerPercent:Number(e.target.value)})}/></label><label className="text-sm">Vendedor (%)<input className={inputClass} type="number" min="0" max={salesTerms.model==="orbita_standard"?50:100} step="1" value={salesTerms.sellerPercent} onChange={e=>setSalesTerms({...salesTerms,sellerPercent:Number(e.target.value)})}/></label><label className="text-sm">Majoritário<select className={inputClass} value={salesTerms.majoritaryRole} onChange={e=>setSalesTerms({...salesTerms,majoritaryRole:e.target.value})}><option value="developer">Desenvolvedor</option><option value="seller">Vendedor</option></select></label></div><p className="text-xs text-slate-500">A soma deve totalizar {salesTerms.model==="orbita_standard"?"50%":"100%"} e o majoritário deve ter a maior participação. O desenvolvedor precisa ter perfil ativo; para dividir a parcela com o vendedor, habilite também o perfil comercial.</p><Button disabled={busy}>{busy?"Salvando…":"Salvar regras do Time"}</Button></form>
+            </section>
+            <section className={panel}><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold">Consultas recebidas</h2><p className="mt-1 text-sm text-slate-500">Leads enviados pela página Planos. Consulte a simulação e responda com uma condição comercial.</p></div><Button type="button" secondary disabled={salesLoading} onClick={loadSalesWorkspace}>{salesLoading?"Atualizando…":"Atualizar"}</Button></div>
+              {salesLoading?<p className="mt-4 text-sm">Carregando consultas…</p>:!salesInbox.length?<p className="mt-4 rounded-xl border border-dashed border-slate-300 p-5 text-center text-sm text-slate-500">Nenhuma consulta recebida.</p>:<div className="mt-4 space-y-3">{salesInbox.map(item=><article key={item.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold">{item.customerName||"Cliente"}{item.unreadBySeller&&<span className="ml-2 rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-900">Nova</span>}</h3><p className="text-xs text-slate-500">{item.customerEmail} · {item.customerPhone||"Sem telefone"}</p></div><Button type="button" secondary onClick={()=>openSalesConversation(item.id)}>Ver mensagens</Button></div>
+                <p className="mt-2 text-sm">{item.industry||"Plano personalizado"} · Simulação {item.estimatedMonthlyCents!=null?money(item.estimatedMonthlyCents):"—"}/mês{item.offeredMonthlyCents!=null?" · Sua proposta "+money(item.offeredMonthlyCents)+"/mês":""}</p>
+                {item.quoteSummary&&<details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold">Ver configuração simulada</summary><pre className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 dark:bg-slate-800">{item.quoteSummary}</pre></details>}
+                <p className="mt-2 whitespace-pre-wrap text-sm">{item.lastMessage}</p>{salesMessages[item.id]&&<div className="mt-3 space-y-2 border-t border-slate-200 pt-3 dark:border-slate-700">{salesMessages[item.id].map(msg=><p key={msg.id} className="rounded-lg bg-slate-50 p-2 text-sm dark:bg-slate-800"><b>{msg.senderName}: </b>{msg.body}</p>)}</div>}
+                <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_180px_auto]"><input className={inputClass} aria-label="Resposta ao cliente" maxLength={2000} name={"sellerReply_"+item.id} autoComplete="off" value={salesReply[item.id]||""} onChange={e=>setSalesReply({...salesReply,[item.id]:e.target.value})} placeholder="Escreva uma resposta"/><input className={inputClass} aria-label="Proposta em reais por mês" name={"sellerOffer_"+item.id} type="number" min="0" step="0.01" value={salesOffer[item.id]??(item.offeredMonthlyCents!=null?item.offeredMonthlyCents/100:"")} onChange={e=>setSalesOffer({...salesOffer,[item.id]:e.target.value})} placeholder="Proposta R$/mês"/><Button type="button" disabled={!salesReply[item.id]?.trim()} onClick={()=>sendSalesReply(item.id)}>Responder</Button></div>
+              </article>)}</div>}
+            </section>
+          </div>}
+          {code && page==="collaboration" && <section className={panel}>
+            <h2 className="text-xl font-semibold">Perfis de colaboração Órbita</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">Escolha como deseja participar. Você pode atuar com vendas, desenvolvimento ou nos dois perfis. O perfil de desenvolvedor continua dependendo de conexão GitHub e aprovação para acesso ao repositório.</p>
+            <form className="mt-5 space-y-5" onSubmit={saveCollaboration}>
+              <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="mb-2 text-sm font-semibold">Meus perfis</legend>
+                <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700"><input type="checkbox" checked={collaboration.profiles.commercial} onChange={e=>setCollaboration(current=>({...current,profiles:{...current.profiles,commercial:e.target.checked}}))}/><span><b className="block">Representante comercial</b><span className="mt-1 block text-xs text-slate-500">Apresente planos, atenda consultas e conecte negócios à Órbita.</span></span></label>
+                <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700"><input type="checkbox" checked={collaboration.profiles.developer} onChange={e=>setCollaboration(current=>({...current,profiles:{...current.profiles,developer:e.target.checked}}))}/><span><b className="block">Desenvolvedor colaborador</b><span className="mt-1 block text-xs text-slate-500">Contribua com código, modelos e soluções. Conecte o GitHub e solicite acesso na tela Desenvolvimento Órbita.</span></span></label>
+              </fieldset>
+              <fieldset className="rounded-xl border border-emerald-300/50 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/30"><legend className="px-1 text-sm font-semibold">Participação financeira no Órbita</legend>
+                <label className="flex items-start gap-3"><input type="checkbox" checked={collaboration.contribution.wantsFinancialContribution} onChange={e=>setCollaboration(current=>({...current,contribution:{...current.contribution,wantsFinancialContribution:e.target.checked,model:e.target.checked?"orbita_standard":"independent",annualBonusEligible:e.target.checked}}))}/><span><b>Quero contribuir para a sustentabilidade do Órbita e participar do modelo padrão</b><span className="mt-1 block text-sm leading-5 text-slate-600 dark:text-slate-300">Recomendado: mantém sua elegibilidade à sociedade, às comissões padrão e à bonificação anual prevista de 20%, conforme regras do programa.</span></span></label>
+                {!collaboration.contribution.wantsFinancialContribution && <p className="mt-3 rounded-lg bg-white/70 p-3 text-sm text-slate-700 dark:bg-slate-900/60 dark:text-slate-200">Você escolheu contribuir somente com código/serviços sem participar do modelo financeiro padrão. Custos de consumo da plataforma ainda podem ser cobrados conforme o uso. Você poderá registrar condições comerciais próprias.</p>}
+                <p className="mt-3 text-xs leading-5 text-slate-500">Esta opção registra sua preferência; o Órbita ainda não calcula nem transfere bonificações ou comissões automaticamente.</p>
+              </fieldset>
+              <Button disabled={collaborationBusy || (!collaboration.profiles.commercial && !collaboration.profiles.developer)}>{collaborationBusy?"Salvando…":"Salvar perfis e participação"}</Button>
+            </form>
+          </section>}
+        {code && page==="overview" && <div className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><div className={panel}><p className="text-sm text-slate-500 dark:text-slate-400">Clientes ativos indicados</p><p className="mt-3 text-3xl font-bold tabular-nums">{activeStores}</p></div><div className={panel}><p className="text-sm text-slate-500 dark:text-slate-400">Total de indicações</p><p className="mt-3 text-3xl font-bold tabular-nums">{report?.referrals.length ?? "—"}</p></div><div className={panel}><p className="text-sm text-slate-500 dark:text-slate-400">Participação prevista</p><p className="mt-3 text-3xl font-bold">50%</p><p className="mt-1 text-xs text-slate-500">Da receita líquida elegível</p></div><div className={panel}><p className="text-sm text-slate-500 dark:text-slate-400">Catálogo público</p><p className="mt-3 text-lg font-bold">{catalog.published ? "Publicado" : "Rascunho"}</p><p className="mt-1 text-xs text-slate-500">Configure em Meu catálogo</p></div></div>
             {reportError && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800">{reportError}</p>}{!report && !reportError && <p role="status" className="text-sm text-slate-500">Carregando indicadores…</p>}
             <div className={panel}><div className="flex items-center gap-2"><Sparkles className="text-emerald-700"/><h2 className="text-lg font-semibold">Seu papel como sócio</h2></div><p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">Apresente a plataforma, entenda a operação do cliente e monte uma sugestão de pacote. A contratação, a criação da empresa e a ativação dos módulos acontecem somente no fluxo oficial do cliente com a Órbita.</p><div className="mt-5 grid gap-3 sm:grid-cols-3"><button onClick={()=>setPage("catalog")} className="rounded-xl border border-slate-200 p-4 text-left hover:border-emerald-500 dark:border-slate-700"><Globe className="mb-3 text-emerald-700"/><b className="block">Divulgar soluções</b><span className="mt-1 block text-xs text-slate-500">Publique seu catálogo comercial.</span></button><button onClick={()=>setPage("package")} className="rounded-xl border border-slate-200 p-4 text-left hover:border-emerald-500 dark:border-slate-700"><Package className="mb-3 text-emerald-700"/><b className="block">Montar pacote</b><span className="mt-1 block text-xs text-slate-500">Simule uma proposta personalizada.</span></button><button onClick={()=>setPage("referrals")} className="rounded-xl border border-slate-200 p-4 text-left hover:border-emerald-500 dark:border-slate-700"><Users className="mb-3 text-emerald-700"/><b className="block">Acompanhar indicações</b><span className="mt-1 block text-xs text-slate-500">Consulte seus clientes indicados.</span></button><button onClick={()=>setPage("modules")} className="rounded-xl border border-slate-200 p-4 text-left hover:border-emerald-500 dark:border-slate-700"><Package className="mb-3 text-emerald-700"/><b className="block">Conhecer os módulos</b><span className="mt-1 block text-xs text-slate-500">Explore o catálogo Órbita e solicite novas soluções.</span></button></div></div>

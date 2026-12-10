@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Package, Wine, Coffee, Milk, Tag, Box, ShoppingCart } from "lucide-react";
 import { Autocomplete } from "./Autocomplete";
 import { ProductImage } from "./ProductImage";
 import { productRecommendations } from "../domain/productDiscovery";
@@ -50,10 +51,7 @@ export function ProductPicker({ data, customerId, tenantId, value, onChange }) {
             .filter((p) => !p.archived)
             .map((p) => ({
               value: p.id,
-              label:
-                p.namingMode === "invoice" && p.invoiceName
-                  ? p.invoiceName
-                  : p.name,
+              label: `${p.namingMode === "invoice" && p.invoiceName ? p.invoiceName : p.name}${p.variant ? ` • ${p.variant}` : ""}`,
               searchText: [
                 p.name,
                 p.description,
@@ -61,17 +59,19 @@ export function ProductPicker({ data, customerId, tenantId, value, onChange }) {
                 p.sku,
                 p.barcode,
                 p.category,
+                p.variant,
+                p.productFamily,
               ].join(" "),
-              description: `${p.stock} ${p.unit} • ${money(p.price, settings.currency)}`,
+              description: `${p.variant ? `${p.variant} • ` : ""}${p.category || ""} • ${p.stock} ${p.unit} • ${money(p.price, settings.currency)}`,
             }))}
         />
       </Field>
       {selected && (
-        <div className="mt-3 flex items-center gap-3">
-          <ProductImage tenantId={tenantId} product={selected} />
+        <div className="mt-3 flex items-center gap-3 rounded-lg border p-3" style={{ borderColor: /^#[0-9a-f]{6}$/i.test(selected.productColor || "") ? selected.productColor : undefined }}>
+          {(() => { const Glyph = glyphs[selected.productIcon] || Package; const color = /^#[0-9a-f]{6}$/i.test(selected.productColor || "") ? selected.productColor : "#0f766e"; return <div className="grid h-10 w-10 place-items-center rounded-lg" style={{ color, backgroundColor: `${color}20` }}><Glyph size={21} /></div>; })()}
+          {selected.imageId && <ProductImage tenantId={tenantId} product={selected} />}
           <p className="font-semibold">
-            {selected.name} • {selected.stock} {selected.unit} •{" "}
-            {money(selected.price, settings.currency)}
+            {selected.name} {selected.variant ? `• ${selected.variant}` : ""} • {selected.stock} {selected.unit} • {money(selected.price, settings.currency)}
           </p>
         </div>
       )}

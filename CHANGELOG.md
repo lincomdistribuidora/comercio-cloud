@@ -1,6 +1,255 @@
 # Changelog
 
-## [Unreleased] - 2026-12-08
+## [0.34.17] - 2026-12-10
+
+### Melhorado
+- Exibe nos cartões de produtos apenas o ícone no canto superior direito; mantém a cor cadastrada sem aplicá-la ao cartão.
+- Destaca visualmente a opção ativa entre Cartões e Tabela.
+- Reúne a busca digitada e a busca por voz em um único campo, com confirmação da frase sugerida pelo Órbit e pesquisa por todos os dados do produto.
+
+## [0.34.16] - 2026-12-10
+
+### Corrigido
+- Aceita SVGs copiados de bibliotecas como Bootstrap Icons, removendo metadados como `<title>` e `<desc>` antes de validar e salvar.
+- Remove a opção de ícone reserva e exige um SVG para criar ícones personalizados.
+
+## [0.34.15] - 2026-12-10
+
+### Corrigido
+- Restringe as sugestões de voz aos campos realmente selecionados e remove da lista os campos fora do escopo ativo.
+- Evita interpretar instruções de estoque mínimo e quantidade como nome do produto; mantém a quantidade falada em unidades, como 36, no campo de estoque mínimo.
+
+## [0.34.14] - 2026-12-10
+
+### Melhorado
+- Exibe o valor atual do formulário e a sugestão como comparação “Antes/Depois” durante a edição.
+- Adiciona microfone exclusivo por sugestão e controles para limpar, digitar ou ditar somente no campo editado, sem aplicar mudanças ao formulário antes da confirmação.
+- A primeira fala substitui o valor proposto e as falas seguintes são acrescentadas; aceitar uma sugestão encerra a edição ativa.
+
+## [0.34.13] - 2026-12-10
+
+### Corrigido
+- Corrige a seleção em lote de campos de voz, usando a consulta correta para o conjunto de campos rastreados.
+
+## [0.34.12] - 2026-12-10
+
+### Melhorado
+- Permite criar ícones SVG por estabelecimento com colagem de marcação SVG ou envio de arquivo vetorial, aceitando exportações de bibliotecas como Bootstrap Icons e React Icons sem instalar dependências adicionais.
+- Permite renomear ou remover cada ícone, inclusive os padrões do Órbita, com as alterações isoladas ao estabelecimento; mantém ao menos um ícone ativo.
+- Valida SVGs no frontend e nas Functions, limitando elementos e atributos vetoriais seguros antes de salvá-los nas configurações do estabelecimento.
+- Exibe os SVGs nos cartões de prévia e na lista de produtos.
+
+## [0.34.11] - 2026-12-10
+
+### Melhorado
+- Adiciona caixas de seleção para marcar ou desmarcar em lote os campos obrigatórios e os opcionais/complementares para fala do Orbit.
+- Ao alternar um grupo, limpa a fala atual, preserva as sugestões já feitas e mantém seleções de outros grupos.
+
+## [0.34.10] - 2026-12-10
+
+### Melhorado
+- Permite editar uma sugestão de cor pelo nome ou hexadecimal e escolher diretamente na paleta.
+- Renomeia SKU para “Código do produto”, adiciona exemplo de preenchimento e reconhece falas como “código SKU 10203” e “código do produto BEB-COC-ORG-350”.
+- Mostra uma única mensagem de estado do Orbit e identifica no modo geral as cores faladas explicitamente.
+- Altera o botão do modo individual para “Limpar filtros e campos selecionados”.
+
+## [0.34.9] - 2026-12-10
+
+### Corrigido
+- Deixa o modo de voz geral como padrão; focar um campo não aplica mais um filtro silencioso.
+- Adiciona controles explícitos para falar com todos os campos ou selecionar campos individualmente, limpando a fala atual ao trocar o modo sem apagar sugestões.
+- Permite criar novamente sugestões de campos recusados ou apagados.
+- Interpreta categorias no plural e quantidades faladas por extenso no estoque mínimo, incluindo a conversão de três pacotes para unidades-base.
+
+## [0.34.8] - 2026-12-10
+
+### Melhorado
+- Interpreta comandos como “ajustar cor para amarelo” e converte cores populares, incluindo tons claros/escuros e azul ciano (inclusive a variação falada “azul siamês”), em hexadecimal.
+- Amplia uma busca de imagem sem resultados para uma consulta mais simples por marca/nome e mantém os resultados por cinco minutos para reduzir chamadas repetidas.
+- Permite abrir a câmera traseira em dispositivos móveis para fotografar o produto.
+- Explica quando o produto não está no catálogo público e informa que a leitura da foto por IA continua opcional e ainda não está habilitada.
+
+## [0.34.7] - 2026-12-10
+
+### Corrigido
+- Identifica a aplicação corretamente nas consultas ao Open Food Facts, reduzindo recusas da fonte pública.
+- Diferencia falhas de conexão, limitação temporária (HTTP 429/503) e resposta inválida, com diagnóstico no log local sem registrar o termo pesquisado.
+
+## [0.34.6] - 2026-12-09
+
+### Melhorado
+- Exibe os seletores de cor como amostras amplas com valor hexadecimal, incluindo os controles compartilhados de aparência e acessibilidade.
+- Atualiza a prévia do cartão de produto em tempo real conforme nome, categoria, apresentação, ícone, cor, preço e demais campos são editados.
+- Mantém “Editar com Órbita” focado no campo escolhido, encerra e limpa a fala anterior e apresenta um exemplo diferente para produto novo ou existente.
+
+## [0.34.5] - 2026-12-09
+
+### Melhorado
+- Exibe uma prévia do cartão de produto com nome, apresentação, categoria, ícone, cor, estoque, preço e imagem selecionados.
+- Adiciona “Editar com Órbita” aos campos já preenchidos; a ação encerra e limpa a fala anterior, seleciona somente o campo e apresenta um exemplo de comando de criação ou alteração conforme o produto.
+- Melhora a amostra de cor em todos os formulários: o seletor fica visível, mostra a cor em uma área ampla e exibe seu código hexadecimal.
+- Permite que a fala de edição reconheça comandos como “Alterar nome do produto...” e “Criar campo nome do produto...”.
+
+## [0.34.4] - 2026-12-09
+
+### Corrigido
+- Ao aceitar uma sugestão, mantém as demais e limpa apenas a transcrição/conversa; “Nova tentativa de fala” também preserva sugestões e campos selecionados.
+- Permite selecionar vários campos para voz, alternar a seleção individual e restringir as sugestões aos campos selecionados.
+- Reposiciona o controle do microfone, orientações e exemplo antes da lista de campos pendentes e explica como usar a seleção.
+- Exibe “Incluir arquivados na lista” somente quando já existem produtos.
+
+## [0.34.3] - 2026-12-09
+
+### Corrigido
+- Ao aceitar uma sugestão de voz, aplica somente o campo escolhido e limpa a transcrição e as sugestões daquela tentativa, preparando o Orbit para uma nova fala.
+- Quando o usuário seleciona um campo para falar, limita o resultado àquele campo; se a fala corresponder a outro, explica a divergência sem criar sugestões para os demais campos.
+
+## [0.34.2] - 2026-12-09
+
+### Corrigido
+- Converte “estoque mínimo de 3 x fardo/caixa” em unidades-base, usando o fator confirmado do formulário ou uma sugestão pendente de quantidade por embalagem; quando usa uma sugestão pendente, informa a dependência para revisão.
+- O bloqueio de salvamento explica quais campos obrigatórios ainda faltam e direciona o usuário ao primeiro deles.
+
+### Melhorado
+- Mantém campos vazios ocultos até o cliente selecioná-los na lista de pendências; campos preenchidos voltam a aparecer normalmente.
+- Adiciona “Falar este campo” para direcionar o Orbit por áudio e mantém “Preencher manualmente” para abrir e focar o campo escolhido.
+- Mostra as pendências obrigatórias primeiro e recolhe campos opcionais/complementares, sem esconder a possibilidade de preenchê-los.
+
+## [0.34.1] - 2026-12-09
+
+### Corrigido
+- Mantém o aviso de campos pendentes visível até que o valor seja aplicado ou digitado no formulário; uma sugestão aguardando confirmação não oculta mais a pendência.
+- Separa os campos obrigatórios dos opcionais, oferece acesso direto para preenchimento manual e mantém a orientação junto ao botão do microfone.
+- Preserva o campo selecionado ao clicar em Ativar Orbit, para que a fala continue vinculada ao campo pretendido.
+- Distingue sugestões iguais ao valor atual, divergentes, novas, salvas e alteradas durante a edição com cores e rótulos próprios.
+- Evita repetir uma sugestão por campo e reavalia uma sugestão aceita quando a nova fala traz outro valor.
+
+### Adicionado
+- Permite editar o texto de uma sugestão antes de aceitá-la e limpar o valor do campo diretamente no card para falar ou preencher novamente.
+- Ao editar um produto existente, identifica o valor salvo e sinaliza separadamente as alterações ainda não salvas.
+
+## [0.34.0] - 2026-12-09
+
+### Corrigido
+- Reiniciar a escuta inicia uma transcrição nova e limpa o texto anterior, mantendo as sugestões ainda pendentes.
+- Distingue a categoria ampla do produto da família/marca; impede que “Bebidas” seja sugerido como família e mostra orientação para cada campo vazio.
+
+### Adicionado
+- Sugere ícone e cor de cartão conforme a categoria reconhecida ou os dados de um produto encontrado.
+- Inclui ícones padrão para bebidas/drinks, balas/doces, cigarros, embalagem, outros e vinho; o proprietário pode criar e remover ícones personalizados.
+- Pesquisa produtos e imagens do Open Food Facts por descrição ou nome completo, com miniatura 64×64 e navegação anterior/próxima. Ao escolher um resultado, o Orbit propõe dados vazios para revisão antes de aceitar.
+- Importa a imagem selecionada para o armazenamento do estabelecimento e mantém a atribuição à fonte no card do produto.
+
+### Observação
+- A pesquisa programática do Google não aceita novos clientes; a alternativa implementada usa o catálogo Open Food Facts, sujeito a limites de consulta e licença CC BY-SA. A geração de imagens por IA continua aguardando a configuração de provedor e chave no servidor.
+
+## [0.33.0] - 2026-12-09
+
+### Corrigido
+- Mantém o Orbit no topo do formulário e destaca todos os campos ainda vazios, sem repetir nomes, com uma orientação curta para cada campo.
+- Corrige a separação por voz entre categoria, preço de venda, custo de compra, descrição, nome na nota e código de barras.
+- Garante que o botão de parar encerre a captura do microfone mesmo se o navegador não disparar o evento de finalização.
+- Exibe uma única mensagem quando a lista de produtos estiver vazia e adiciona busca por voz com confirmação antes de aplicar o filtro.
+
+### Adicionado
+- Permite anexar uma imagem antes de salvar o produto e pesquisar imagens online usando a descrição preenchida.
+- Salva o identificador da imagem junto com os dados do produto. A geração por IA continua aguardando a configuração de provedor e chave no servidor.
+
+## [0.32.2] - 2026-12-09
+
+### Corrigido
+- Reconhece o tipo de embalagem quando o usuário responde com o nome do campo e seu valor, como “ainda falta informar tipo de embalagem: caixa”.
+- Aceita também respostas diretas como “caixa” para sugerir o campo de embalagem.
+- Dá uma orientação específica quando a fala não informa o valor, incluindo exemplos para tipo e quantidade por embalagem.
+
+## [0.32.1] - 2026-12-09
+
+### Corrigido
+- Mantém as sugestões e a transcrição ao pausar e reativar o Orbit; adiciona uma ação “Nova fala” para reiniciar a escuta sem apagar as propostas existentes.
+- Consolida as propostas em uma única sugestão por campo, com ações para aceitar ou recusar.
+- Destaca os campos obrigatórios ainda ausentes para orientar a próxima fala.
+- Remove a expressão “nome do produto” do conteúdo sugerido e evita sugerir a família do produto como duplicata automática do nome.
+
+## [0.32.0] - 2026-12-09
+
+### Corrigido
+- O Orbit agora propõe valores para cada campo do cadastro de produtos; a pessoa aceita cada sugestão antes de qualquer alteração no formulário.
+- A fala dirigida a outro campo é identificada e apresentada com o campo correspondente. Falas não compreendidas geram orientação sem preencher o campo Nome.
+- Reconhece tipo/nome de embalagem e quantidade por embalagem em frases como “tipo de embalagem caixa”, “unidade por embalagem 12” e “12 unidades por embalagem”.
+- Calcula estoque mínimo em unidades-base quando a embalagem e seu fator foram identificados, mantendo a confirmação manual.
+
+### Observação
+- Esta rodada cobre o cadastro de produtos do segmento Distribuidora. A ação de voz já existente em Vendas continua exigindo clique explícito em “Aplicar ao rascunho”; os demais módulos serão adaptados após validar este padrão.
+
+## [0.31.0] - 2026-12-09
+
+### Adicionado
+- Direciona fala para o campo de texto selecionado enquanto o Orbit escuta, preserva a transcrição reconhecida e oferece uma sugestão opcional de formatação.
+- Insere texto no ponto do cursor, converte fala em valores numéricos quando o campo exige e respeita os limites de caracteres.
+
+
+
+## [0.30.1] - 2026-12-09
+
+### Ajustado
+- Inclui confirmação explícita do produto interpretado e bloqueia a confirmação enquanto o Orbit ainda está escutando.
+
+
+
+## [0.30.0] - 2026-12-09
+
+### Adicionado
+- Mantém a escuta do Orbit ativa até o usuário parar, transcreve a fala continuamente e preenche os campos identificados no cadastro de produtos.
+- Interpreta nome, categoria, apresentação, unidade-base, preço, custo, quantidade por embalagem e estoque mínimo; converte estoque de pacotes para unidades-base e mostra campos ausentes e interpretações para revisão.
+
+### Segurança e limites
+- O ditado usa a API de reconhecimento do navegador; não autentica o vendedor, não grava perfil de voz e não salva o produto sem confirmação.
+- O reconhecimento contínuo e o preenchimento são uma prévia por regras. A conversa com IA e a validação segura de identidade permanecem sinalizadas como em implementação.
+
+## [0.29.1] - 2026-12-09
+
+### Corrigido
+- Corrige a estrutura JSX do fluxo de ditado e inclusão de itens no rascunho de venda.
+
+## [0.29.0] - 2026-12-09
+
+### Adicionado
+- Identidade visual de produto com ícone, cor, família e tamanho; catálogo em cartões com filtro por categoria e apresentação para diferenciar SKUs e estoques.
+- Ditado opcional em português para preencher dados de produto e rascunhos de venda, sempre com revisão e confirmação manual.
+
+### Corrigido
+- Persiste os metadados do produto no backend Firebase em vez de descartar categoria, descrição, código de barras e identificação visual.
+
+### Pendente
+- Geração de fotos e conversa com IA ficam anotadas na interface como recursos em implementação para teste; o provedor será configurado depois, sem chamadas ou cobrança nesta versão.
+- Reconhecimento seguro do vendedor, com proteção contra imitação/reprodução, está em implementação; a prévia de voz apenas dita e preenche rascunhos revisáveis.
+
+## [0.28.0] - 2026-12-09
+
+### Adicionado
+- Inclui seleção de perfis de representante comercial e desenvolvedor no cadastro de sócios, com link direto para cada perfil a partir da consulta de planos.
+- Registra por padrão a adesão ao modelo financeiro Órbita; permite optar por colaboração independente e exibe a lista de opt-outs na administração da plataforma.
+- Permite atualizar os perfis e a preferência financeira depois do cadastro.
+
+### Corrigido
+- Mantém a mesma ordem de Hooks do React no PartnerPortal durante login e carregamento do perfil.
+
+### Observações
+- O opt-out registra a preferência, não altera cobrança automaticamente. O custo de consumo depende da configuração de uso da plataforma.
+- A bonificação anual, comissões e repasses ainda não são calculados ou enviados automaticamente.
+
+## [0.27.0] - 2026-12-09
+
+### Adicionado
+- Permite que sócios publiquem perfil de vendedor, escolham atendimento por WhatsApp, mensagens no Órbita e notificações push, e acompanhem consultas comerciais numa caixa de entrada.
+- Acrescenta a consulta de valor na página de planos e mantém a simulação atual como estimativa; o representante pode registrar uma proposta mensal personalizada e conversar com o cliente no sistema.
+- Registra a divisão comercial padrão de 50% para parceiros, 20% de reserva para bonificação e 30% de operação, com partilha configurável da parcela do parceiro; oferece também o modelo direto para desenvolvedor, sujeito a perfil ativo e custos de uso pagos pelo cliente.
+
+### Observações
+- O painel registra propostas e percentuais, mas não calcula comissão de forma financeira nem efetua pagamentos.
+- A consulta interna exige uma conta Órbita autenticada. O WhatsApp pode ser usado sem entrar na conta.
+
+## [Unreleased] - 2026-12-09
 
 ### Qualidade
 - Corrige avisos no-unused-vars e diagnósticos React Hooks no código do frontend.

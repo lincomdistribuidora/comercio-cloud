@@ -1,4 +1,4 @@
-import { Children, cloneElement, isValidElement, useId } from "react";
+import { Children, cloneElement, isValidElement, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 /** Ação principal compartilhada, com bloqueio durante requisições. */
@@ -13,8 +13,9 @@ export function Button({ children, secondary = false, ...props }) {
   );
 }
 /** Campo acessível; name e validação seguem o formulário nativo. */
-export function Field({ label, children, ...props }) {
+export function Field({ label, children, action, ...props }) {
   const generatedId = useId();
+  const [colorValue, setColorValue] = useState(props.value || props.defaultValue || "#000000");
   const childList = Children.toArray(children);
   const isNativeControl = (child) =>
     isValidElement(child) &&
@@ -26,12 +27,42 @@ export function Field({ label, children, ...props }) {
       : null);
   const controlId = props.id || firstControl?.props.id || generatedId;
   const labelId = controlId + "-label";
+  const isColor = props.type === "color";
+  const displayedColor = props.value || colorValue;
   return (
     <div className="block space-y-1.5 text-sm font-medium">
-      <label id={labelId} htmlFor={controlId}>
-        {label}
-      </label>
-      {children ? (
+      {action ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label id={labelId} htmlFor={controlId}>{label}</label>
+          {action}
+        </div>
+      ) : (
+        <label id={labelId} htmlFor={controlId}>{label}</label>
+      )}
+      {isColor ? (
+        <div
+          className="orbita-color-picker relative flex h-12 w-full items-center overflow-hidden rounded-xl border border-slate-300 dark:border-slate-600"
+          style={{ backgroundColor: displayedColor }}
+        >
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center rounded-md bg-black/45 px-2 text-xs font-bold tracking-wide text-white">
+            {String(displayedColor).toUpperCase()}
+          </span>
+          <input
+            {...props}
+            type="color"
+            id={controlId}
+            aria-labelledby={labelId}
+            value={displayedColor}
+            defaultValue={undefined}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            style={{ width: "100%", height: "100%", minHeight: "3rem" }}
+            onChange={(event) => {
+              setColorValue(event.target.value);
+              props.onChange?.(event);
+            }}
+          />
+        </div>
+      ) : children ? (
         Children.map(children, (child, index) => {
           if (!isValidElement(child)) return child;
           if (["input", "select", "textarea"].includes(child.type)) {
@@ -40,6 +71,9 @@ export function Field({ label, children, ...props }) {
               name: child.props.name || props.name,
               autoComplete: child.props.autoComplete || props.autoComplete,
               "aria-labelledby": child.props["aria-labelledby"] || labelId,
+              className: child.props.type === "color"
+                ? "orbita-color-control " + (child.props.className || "")
+                : child.props.className,
             });
           }
           if (childList.length === 1) {
@@ -53,8 +87,14 @@ export function Field({ label, children, ...props }) {
           return child;
         })
       ) : (
-        <input {...props} id={controlId} aria-labelledby={labelId} />
+        <input
+          {...props}
+          id={controlId}
+          aria-labelledby={labelId}
+          onChange={props.onChange}
+        />
       )}
+      {isColor && <output className="block text-xs font-semibold tracking-wide text-slate-600 dark:text-slate-300">{String(displayedColor).toUpperCase()}</output>}
     </div>
   );
 }

@@ -8,12 +8,13 @@ const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY || "";
 const USE_EMULATORS = import.meta.env.VITE_USE_EMULATORS === "true";
 function localDeviceKey() { return `orbita:emulator-notifications:${firebase.auth?.currentUser?.uid || "anonymous"}`; }
 function localDeviceEnabled() { try { return localStorage.getItem(localDeviceKey()) === "true"; } catch { return false; } }
-const DEFAULTS = { platform: true, products: true, support: true, billing: true };
+const DEFAULTS = { platform: true, products: true, support: true, billing: true, sales: true };
 const OPTIONS = [
   ["platform", "Avisos importantes da plataforma"],
   ["products", "Novidades e novos módulos"],
   ["support", "Atualizações dos meus chamados"],
   ["billing", "Planos e pagamentos"],
+  ["sales", "Consultas comerciais"],
 ];
 const notify = (action) => httpsCallable(firebase.functions, "notificationCenter")(action);
 
