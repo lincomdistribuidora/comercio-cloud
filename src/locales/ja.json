@@ -1702,5 +1702,37 @@
     "contactAndSocial": "連絡先とソーシャルメディア",
     "madeWithOrbita": "Órbitaで作成",
     "teamAccess": "スタッフ用アクセス"
+  },
+  "publicMenus": {
+    "storeMenus": "店舗のメニュー",
+    "selectedByStore": "店舗おすすめ",
+    "title": "メニュー",
+    "description": "ご利用可能な内容をご覧いただき、詳しくはスタッフにお問い合わせください。",
+    "chooseMenu": "メニューを選択",
+    "menuImageAlt": "{{name}}のイメージ画像",
+    "search": "メニューを検索",
+    "searchPlaceholder": "名前または説明",
+    "category": "カテゴリ",
+    "allCategories": "すべてのカテゴリ",
+    "itemImageAlt": "{{name}}のイメージ画像",
+    "priceOnRequest": "価格はお問い合わせください",
+    "unavailable": "利用不可",
+    "availabilityOnRequest": "在庫状況をお問い合わせください",
+    "stockAvailable": "{{count}} 個利用可能",
+    "available": "利用可能",
+    "noItems": "条件に一致する項目はありません。",
+    "previous": "前へ",
+    "pageOf": "{{total}} ページ中 {{page}} ページ",
+    "next": "次へ",
+    "imageDisclaimer": "画像はイメージです。内容と在庫状況はスタッフにご確認ください。"
+  },
+  "publicInstagram": {
+    "followStore": "店舗をフォロー",
+    "title": "Instagram",
+    "stories": "ストーリーズ",
+    "posts": "投稿",
+    "previous": "前へ",
+    "next": "次へ",
+    "viewInstagram": "Instagramで見る"
   }
 }
