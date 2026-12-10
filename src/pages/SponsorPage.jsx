@@ -93,7 +93,7 @@ export function SponsorPage() {
       if (active) setError(e.message || t("sponsorPage.notPossibleHistory"));
     });
     return () => { active = false; };
-  }, [user, setHistory, setPaymentConfig]);
+  }, [user, setHistory, setPaymentConfig, t]);
 
   const loadHistory = useCallback(async () => {
     if (!user) return;
@@ -101,7 +101,7 @@ export function SponsorPage() {
       const result = await readHistory();
       setHistory(result.data.payments || []);
     } catch (e) { setError(e.message || t("sponsorPage.notPossibleHistory")); }
-  }, [user, setHistory]);
+  }, [user, setHistory, t]);
 
   function openHistory() {
     setView("history");
@@ -166,7 +166,7 @@ export function SponsorPage() {
     } catch (e) {
       if (!silent) setError(e.message || t("sponsorPage.notPossibleStatus"));
     }
-  }, [paymentId, loadHistory]);
+  }, [paymentId, loadHistory, t]);
 
   useEffect(() => {
     if (!payment?.paymentId || payment.status === "approved" || ["creation_failed", "expired", "cancelled"].includes(payment.status)) return undefined;
