@@ -285,11 +285,18 @@ export function PartnerPortal() {
   const marketplace = useCallback(action => httpsCallable(firebase.functions,"partnerMarketplace")(action), []);
   const loadSalesWorkspace = useCallback(async () => {
     setSalesLoading(true);
+    setError("");
     try {
-      const [profileResult,inboxResult] = await Promise.all([marketplace({action:"profile"}),marketplace({action:"inbox"})]);
-      setSellerProfile(current=>({...current,...profileResult.data.seller}));
-      setSalesTerms(current=>({...current,...profileResult.data.terms}));
-      setSalesInbox(inboxResult.data.conversations||[]);
+      const { data: profileData } = await marketplace({action:"profile"});
+      const seller = profileData?.seller || {};
+      setSellerProfile(current=>({...current,...seller}));
+      setSalesTerms(current=>({...current,...profileData?.terms}));
+      if (seller.enabled !== true || seller.inAppEnabled !== true) {
+        setSalesInbox([]);
+        return;
+      }
+      const { data: inboxData } = await marketplace({action:"inbox"});
+      setSalesInbox(inboxData?.conversations || []);
     } catch(e) { setError(e.message||"Não foi possível carregar a área de vendas."); }
     finally { setSalesLoading(false); }
   }, [marketplace]);
