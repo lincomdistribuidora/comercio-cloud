@@ -32,7 +32,7 @@ export function QualityManagement({tenantId,tenantName,user}) {
  const [profile,setProfile]=useState({organization:tenantName||"",scope:"",qualityPolicy:"",vision:"",mission:"",values:[],processes:[],customFields:[]});
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
  const call=()=>httpsCallable(firebase.functions,"qualityManagement");
- useEffect(()=>{let alive=true;loadQualityProfile(tenantId,user?.uid).then(data=>{if(alive&&data.profile)setProfile(p=>({...p,...data.profile}));}).catch(e=>{if(alive)setError(t("qualityManagement.loadError"));}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[tenantId,user?.uid,t]);
+ useEffect(()=>{let alive=true;loadQualityProfile(tenantId,user?.uid).then(data=>{if(alive&&data.profile)setProfile(p=>({...p,...data.profile}));}).catch(()=>{if(alive)setError(t("qualityManagement.loadError"));}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[tenantId,user?.uid,t]);
  const update=(key,value)=>setProfile(p=>({...p,[key]:value}));
  async function save(){setBusy(true);setError("");setMessage("");try{const {data}=await call()({action:"save",tenantId,profile});qualityCache.set(`${user?.uid || "anonymous"}:${tenantId}`,{value:{...data,profile:data.profile||profile},expiresAt:Date.now()+QUALITY_CACHE_TTL_MS});setMessage(t("qualityManagement.saved"));}catch{setError(t("qualityManagement.saveError"));}finally{setBusy(false);}}
  function addProcess(){update("processes",[...profile.processes,{id:crypto.randomUUID(),name:"",owner:"",inputs:"",activities:"",outputs:"",indicators:"",risks:"",records:"",status:"draft"}]);}
