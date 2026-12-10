@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.36.1] - 2026-12-10
+
+### Documentado
+- Esclarece que o projeto exige Node.js 22, não fixa uma versão própria do npm e usa o lockfile para instalar dependências reproduzíveis.
+
+
 ## [0.36.0] - 2026-12-10
 
 ### Adicionado

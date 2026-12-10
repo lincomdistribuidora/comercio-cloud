@@ -68,7 +68,7 @@ export function DeveloperSetupGuide({ profile }) {
 
     <ol className="mt-4 space-y-3">
       <li className="flex gap-2 text-sm"><span className="mt-0.5 text-emerald-600">{access === "granted" ? <CheckCircle2 size={17}/> : <Circle size={17}/>}</span><span><b>1. Confirme o acesso.</b> Se o convite estiver pendente, aceite-o no GitHub. A branch privada só pode ser clonada depois da liberação.</span></li>
-      <li className="flex gap-2 text-sm"><span className="mt-0.5 text-slate-400"><Circle size={17}/></span><span><b>2. Instale as ferramentas.</b> Node.js 22 ou superior, Git, GitHub CLI e JDK 21 ou superior. O projeto requer Node 22+ e os emuladores Firebase atuais usam Java 21+.</span></li>
+      <li className="flex gap-2 text-sm"><span className="mt-0.5 text-slate-400"><Circle size={17}/></span><span><b>2. Instale as ferramentas.</b> Node.js 22 (o runtime das Functions é Node 22), npm incluído nessa instalação, Git, GitHub CLI e JDK 21 ou superior. O repositório não fixa uma versão própria do npm; use a que acompanha o Node 22 e confira com <code>npm --version</code>. O <code>npm ci</code> instala as versões travadas no package-lock.json.</span></li>
       <li className="flex gap-2 text-sm"><span className="mt-0.5 text-slate-400"><Circle size={17}/></span><span><b>3. Clone sua branch e instale as dependências.</b> Os comandos usam a branch vinculada ao seu usuário.</span></li>
       <li className="flex gap-2 text-sm"><span className="mt-0.5 text-slate-400"><Circle size={17}/></span><span><b>4. Inicie os emuladores e o site.</b> Mantenha cada comando em um terminal separado.</span></li>
     </ol>
