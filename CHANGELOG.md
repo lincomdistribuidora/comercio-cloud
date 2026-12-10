@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.37.7] - 2026-12-10
+
+### Corrigido
+- Evita consultar a caixa de entrada comercial antes de o sócio habilitar mensagens no Órbita.
+- Permite concluir o cadastro de sócio iniciado pelo Google quando o provedor não informa telefone; o campo pode ser preenchido depois no perfil.
+- Usa o telefone fornecido pelo Google quando estiver disponível.
+
+
 ## [0.37.6] - 2026-12-10
 
 ### Corrigido
