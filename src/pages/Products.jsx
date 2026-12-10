@@ -391,7 +391,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   };
   const voiceFieldExamples = {
     name: "Coca-Cola lata 350 ml", sku: "SKU 12345", category: "Bebidas",
-    variant: "lata 350 ml", productFamily: "Coca-Cola", productColor: "azul",
+    variant: "lata 350 ml", productFamily: "Coca-Cola", productColor: "Amarelo",
     productIcon: "bebidas", description: "Refrigerante Coca-Cola Lata 350 ml Original",
     invoiceName: "Coca-Cola lata 350 ml", barcode: "7891234567890",
     unit: "unidade", packName: "caixa", packSize: "12 unidades por embalagem",
