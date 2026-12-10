@@ -1,10 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { Package, Wine, Coffee, Milk, Tag, Box, ShoppingCart } from "lucide-react";
+
 import { Autocomplete } from "./Autocomplete";
 import { ProductImage } from "./ProductImage";
 import { productRecommendations } from "../domain/productDiscovery";
 import { Field } from "./ui";
 import { money } from "../pages/shared";
+
+const glyphs = { wine: Wine, coffee: Coffee, milk: Milk, tag: Tag, box: Box, cart: ShoppingCart, package: Package };
 /** Autocomplete compartilhado e sugestões sem duplicar produtos; nenhuma seleção grava a venda. */
 export function ProductPicker({ data, customerId, tenantId, value, onChange }) {
   const products = Array.isArray(data?.products) ? data.products : [];
