@@ -192,6 +192,7 @@ export const developerContributions = onCall({
     if (!profile.exists || profile.get("status") !== "active") {
       throw new HttpsError("permission-denied", "O histórico de desenvolvimento está disponível apenas para perfis DEV ativos.");
     }
+    if (process.env.FUNCTIONS_EMULATOR === "true" && !getGithubToken()) return { configured: false, reports: [] };
     const response = await githubFetch("/repos/" + githubRepository + "/contents/reports/history.json?ref=quality-history");
     if (response.status === 404) return { configured: false, reports: [] };
     if (response.status < 200 || response.status >= 300) {

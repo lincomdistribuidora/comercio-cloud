@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.37.1] - 2026-12-10
+
+### Corrigido
+- Faz a nova linha do tempo responder com histórico vazio no emulador quando não há token GitHub local, sem exibir erro durante a validação offline.
+
+
 ## [0.37.0] - 2026-12-10
 
 ### Adicionado
