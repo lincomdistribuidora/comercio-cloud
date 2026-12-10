@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T21:01:23.245Z",
+  "updatedAt": "2026-12-10T21:02:20.034Z",
   "reports": [
     {
       "id": "48561960255-1",
@@ -3888,6 +3888,56 @@
       "commit": "bd9bc9609700ebcddb63ce8faad68a4b3a0aeea9",
       "runId": "48646240078",
       "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48646240078",
+      "lint": {
+        "status": "failure",
+        "errors": 1,
+        "warnings": 1,
+        "findings": [
+          {
+            "file": "src/components/QuoteSimulator.jsx",
+            "line": 81,
+            "rule": "parser",
+            "severity": 2,
+            "message": "Parsing error: Unexpected token quote"
+          },
+          {
+            "file": "src/pages/PublicPartnerCatalog.jsx",
+            "line": 54,
+            "rule": "react-hooks/exhaustive-deps",
+            "severity": 1,
+            "message": "React Hook useEffect has a missing dependency: 't'. Either include it or remove the dependency array."
+          }
+        ]
+      },
+      "buildMetrics": null,
+      "checks": {
+        "buildMetrics": "skipped",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "failure",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "48646475251-1",
+      "createdAt": "2026-12-10T21:02:19.359Z",
+      "version": "0.37.9",
+      "branch": "dev",
+      "commit": "2efa93948a9dba4484e170165cb29d902a7a70ac",
+      "runId": "48646475251",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48646475251",
       "lint": {
         "status": "failure",
         "errors": 1,
