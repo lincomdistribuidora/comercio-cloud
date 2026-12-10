@@ -2192,7 +2192,8 @@
       "allowAttendance": "勤怠記録を許可",
       "driverPortal": "運転士 / 車掌ポータル",
       "garageReminder": "車庫通知（分）",
-      "terminalReminder": "ターミナル通知（分）"
+      "terminalReminder": "ターミナル通知（分）",
+      "email": "メール"
     },
     "values": {
       "circular": "循環",
@@ -2252,6 +2253,14 @@
     "readOnlyShiftHelp": "シフトの確認とリマインダー送信ができます。変更は計画担当 / 管理者が行います。",
     "maintenanceNotice": "初回通知：車庫の配車まで{{garage}}分、ターミナル点検員への通知まで{{terminal}}分。WhatsAppにメッセージが入力されます。送信は利用者が行ってください。",
     "noRecordsFound": "登録が見つかりません。",
-    "selectedPoints": "{{count}}地点を読み込みました。"
+    "selectedPoints": "{{count}}地点を読み込みました。",
+    "noticeDescription": "部門や役割ごとに組織内のお知らせを発信したり、地域の交通事業者とニュースを共有したりできます。",
+    "noticeDetails": "選択した部門または役割に該当する従業員に表示されます。",
+    "noticeEveryone": "絞り込みがない場合、組織内の全従業員に表示されます。",
+    "cancel": "キャンセル",
+    "communicationsTitle": "お知らせとニュース",
+    "publishedByAuthorities": "管理機関が公開したスケジュール",
+    "noticePublished": "お知らせを公開しました。",
+    "selectNetwork": "選択"
   }
 }
