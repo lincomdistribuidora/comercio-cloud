@@ -22,7 +22,7 @@ export function parseProductVoice(transcript = "", context = {}) {
   const notes = [];
   const sizeMatch = text.match(/\b(\d+(?:[.,]\d+)?)\s*(ml|l|kg|g)\b/i);
   const sizeLabel = sizeMatch ? `${sizeMatch[1].replace(",", ".")} ${sizeMatch[2].toLowerCase()}` : "";
-    const commandStart = text.match(/^\s*(?:cadastrar|cadastre|criar|crie|adicionar|adiciona|alterar|altere|editar|edite|atualizar|atualize|preencher|preencha|novo\s+produto|produto)\s*(?:campo\s*)?/i);
+    const commandStart = text.match(/^\s*(?:ajustar|ajuste|cadastrar|cadastre|criar|crie|adicionar|adiciona|alterar|altere|editar|edite|atualizar|atualize|preencher|preencha|novo\s+produto|produto)\s*(?:campo\s*)?/i);
   const packageTypeMatch =
     text.match(/\b(?:tipo|nome)\s+(?:(?:de|da)\s+)?embalagem\s*(?:e|é|:|chamada?)\s*(caixas?|fardos?|pacotes?|garrafas?|latas?|pets?|vidros?)\b/i) ||
     text.match(/\bembalagem\s+(?:e|é|:)?\s*(caixas?|fardos?|pacotes?|garrafas?|latas?|pets?|vidros?)\b/i) ||
