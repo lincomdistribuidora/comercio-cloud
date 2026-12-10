@@ -123,6 +123,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [voiceEditingField, setVoiceEditingField] = useState(""),
     suggestionMicReplaceRef = useRef(""),
     [selectedPendingField, setSelectedPendingField] = useState([]),
+    [uppercaseSuggestions, setUppercaseSuggestions] = useState(false),
     [submitError, setSubmitError] = useState(""),
     [voiceSessionKey, setVoiceSessionKey] = useState(0),
     [stagedImageId, setStagedImageId] = useState(""),
@@ -144,6 +145,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     voiceTargetFieldRef.current = [];
     voiceFocusedFieldRef.current = null;
     setSelectedPendingField([]);
+    setUppercaseSuggestions(false);
     setSubmitError("");
     if (!creating && !edit) return;
     setVoiceResult((current) => current || {
@@ -739,16 +741,21 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (hasCurrent) return { label: "Campo já preenchido; compare antes de aceitar", className: "border-amber-500 bg-amber-50 dark:bg-amber-950/30", recordLabel, formLabel };
     return { label: "Nova sugestão; aguarda sua confirmação", className: "border-cyan-400 bg-white/80 dark:bg-slate-900/70", recordLabel, formLabel };
   }
+  function suggestionValue(value) {
+    const text = String(value ?? "");
+    return uppercaseSuggestions ? text.toLocaleUpperCase("pt-BR") : text;
+  }
   function updateVoiceProposal(name, value) {
+    const nextValue = suggestionValue(value);
     setVoiceResult((current) => {
       if (!current) return current;
       const field = formRef.current?.elements.namedItem(name);
       const nextAccepted = current.accepted.filter((item) => item !== name
-        || normalizedFieldValue(name, field?.value) === normalizedFieldValue(name, value));
+        || normalizedFieldValue(name, field?.value) === normalizedFieldValue(name, nextValue));
       return {
         ...current,
         accepted: nextAccepted,
-        proposals: current.proposals.map((proposal) => proposal.name === name ? { ...proposal, value } : proposal),
+        proposals: current.proposals.map((proposal) => proposal.name === name ? { ...proposal, value: nextValue } : proposal),
       };
     });
   }
@@ -782,7 +789,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (value === undefined && name === "cost" && parsed.price !== undefined) value = parsed.price;
     if (name === "productColor") value = normalizeProductFieldCommandValue(name, value ?? text) || String(value ?? text).trim();
     else if (value === undefined) value = text;
-    const nextPart = String(value);
+    const nextPart = suggestionValue(value);
     const replace = suggestionMicReplaceRef.current === name;
     if (replace) suggestionMicReplaceRef.current = "";
     setVoiceResult((current) => {
@@ -826,6 +833,22 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (field.name === "barcode") setBarcode(value);
     else field.value = value;
   }
+  function continueWithOrbitSuggestion() {
+    const pending = new Set((voiceResult?.missing || [])
+      .map((label) => trackedVoiceFields.find(([, fieldLabel]) => fieldLabel === label)?.[0])
+      .filter(Boolean));
+    const selected = activeVoiceTargetNames().filter((name) => pending.has(name));
+    if (!selected.length) return;
+    mergeVoiceSuggestions(selected.map((name) => ({ name, value: "" })), {
+      focusedName: selected[0],
+      message: "Sugestões em branco abertas para os campos selecionados. Edite o texto ou use o reconhecimento de voz.",
+    });
+    setVoiceEditingField(selected[0]);
+    setTimeout(() => {
+      document.getElementById("orbit-suggestion-" + selected[0])?.scrollIntoView({ behavior: "smooth", block: "center" });
+      document.getElementById("orbit-suggestion-input-" + selected[0])?.focus();
+    }, 0);
+  }
   function mergeVoiceSuggestions(newProposals, details = {}) {
     const selectedNames = activeVoiceTargetNames();
     const selectedSet = new Set(selectedNames);
@@ -850,7 +873,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
           && normalizedFieldValue(proposal.name, field?.value) !== normalizedFieldValue(proposal.name, proposal.value)) {
           accepted = accepted.filter((name) => name !== proposal.name);
         }
-        proposalMap.set(proposal.name, { ...proposal, value: String(proposal.value) });
+        proposalMap.set(proposal.name, { ...proposal, value: suggestionValue(proposal.value) });
       }
       const proposals = [...proposalMap.values()].sort(
         (left, right) => voiceFieldOrder.indexOf(left.name) - voiceFieldOrder.indexOf(right.name),
@@ -1123,6 +1146,25 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-cyan-700 text-2xl text-white" aria-hidden="true">🤖</div>
                 <div className="min-w-0 flex-1">
                   <h3 className="font-semibold">Converse com o Orbit para cadastrar</h3>
+                  <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-md border border-cyan-300 bg-white/70 p-3 text-sm font-medium dark:border-cyan-800 dark:bg-slate-950/30">
+                    <input
+                      type="checkbox"
+                      checked={uppercaseSuggestions}
+                      onChange={(event) => {
+                        const enabled = event.target.checked;
+                        setUppercaseSuggestions(enabled);
+                        setVoiceResult((current) => current ? {
+                          ...current,
+                          proposals: current.proposals.map((proposal) => ({
+                            ...proposal,
+                            value: enabled ? String(proposal.value ?? "").toLocaleUpperCase("pt-BR") : String(proposal.value ?? ""),
+                          })),
+                        } : current);
+                      }}
+                    />
+                    <span>Sugestão somente em letras maiúsculas</span>
+                  </label>
+                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Marque os campos abaixo para definir o que o Orbit deve escutar. Com campos selecionados, as sugestões só serão acrescentadas para eles; sem seleção, o modo geral continua ativo.</p>
                   
                   <div className="mt-3">
                     <VoiceDictation key={voiceSessionKey} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
@@ -1142,7 +1184,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     <span className="text-sm text-slate-600 dark:text-slate-300">
                       {selectedPendingField.length
                         ? `Modo individual: ${selectedPendingField.map((name) => voiceFieldLabels[name] || name).join(", ")}. Clique em “Limpar filtros e campos selecionados” para voltar ao modo geral.`
-                        : "Modo geral ativo: o Orbit identifica todos os campos. Para limitar a fala, clique em “Falar este campo” na lista de pendências."}
+                        : "Modo geral ativo: o Orbit identifica todos os campos. Marque os checkboxes para limitar as sugestões aos campos selecionados."}
                     </span>
                   </div>
                   <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita cada sugestão. Mudar o modo limpa apenas a fala atual e mantém as sugestões já criadas.</p>
@@ -1168,7 +1210,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                           <ul className="mt-2 space-y-2">
                             {voiceResult.missing.filter((label) => requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
                               const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
-                              return <li key={label} className={`flex flex-wrap items-center justify-between gap-2 rounded-md p-2 ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}><span><b>{label}:</b> {voiceMissingTips[label] || "Informe este campo."}{selectedPendingField.includes(name) && <span className="ml-2 font-semibold text-cyan-800 dark:text-cyan-200">Selecionado para áudio</span>}</span><Button type="button" secondary onClick={() => toggleVoiceTarget(name)}>{selectedPendingField.includes(name) ? "Parar de escutar este campo" : "Falar este campo"}</Button><Button type="button" secondary onClick={() => focusVoiceField(name)}>Preencher manualmente</Button></li>;
+                              return <li key={label} className={`flex items-start gap-3 rounded-md p-2 ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" aria-label={`Selecionar ${label} para sugestões do Orbit`} checked={selectedPendingField.includes(name)} onChange={() => toggleVoiceTarget(name)} /><span><b>{label}:</b> {voiceMissingTips[label] || "Informe este campo."}</span></label></li>;
                             })}
                           </ul>
                           {voiceResult.missing.some((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])) && (
@@ -1186,11 +1228,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                               <ul className="mt-2 space-y-2">
                                 {voiceResult.missing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
                                   const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
-                                  return <li key={label} className={`flex flex-wrap items-center justify-between gap-2 rounded-md p-2 ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}><span><b>{label}:</b> {voiceMissingTips[label] || "Informe este campo."}{selectedPendingField.includes(name) && <span className="ml-2 font-semibold text-cyan-800 dark:text-cyan-200">Selecionado para áudio</span>}</span><Button type="button" secondary onClick={() => toggleVoiceTarget(name)}>{selectedPendingField.includes(name) ? "Parar de escutar este campo" : "Falar este campo"}</Button><Button type="button" secondary onClick={() => focusVoiceField(name)}>Preencher manualmente</Button></li>;
+                                  return <li key={label} className={`flex items-start gap-3 rounded-md p-2 ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" aria-label={`Selecionar ${label} para sugestões do Orbit`} checked={selectedPendingField.includes(name)} onChange={() => toggleVoiceTarget(name)} /><span><b>{label}:</b> {voiceMissingTips[label] || "Informe este campo."}</span></label></li>;
                                 })}
                               </ul>
                             </details>
                           )}
+                          <div className="mt-3">
+                            <Button type="button" disabled={!selectedPendingField.some((name) => pendingVoiceFieldNames(true).includes(name) || pendingVoiceFieldNames(false).includes(name))} onClick={continueWithOrbitSuggestion}>Seguir com sugestão do Órbita</Button>
+                          </div>
                         </>
                       )}
                     </div>
@@ -1217,7 +1262,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                          const editingSuggestion = voiceEditingField === proposal.name;
                          const beforeFieldValue = String(formRef.current?.elements.namedItem(proposal.name)?.value ?? "").trim();
                          return (
-                           <div key={proposal.name} className={`rounded-lg border-l-4 border-y border-r p-3 dark:border-y-slate-700 dark:border-r-slate-700 ${state.className}`}>
+                           <div id={`orbit-suggestion-${proposal.name}`} key={proposal.name} className={`rounded-lg border-l-4 border-y border-r p-3 dark:border-y-slate-700 dark:border-r-slate-700 ${state.className}`}>
                              <div className="flex flex-wrap items-start justify-between gap-2">
                                <p className="font-semibold">{voiceFieldLabels[proposal.name] || proposal.name}{fromOtherField ? " • a fala corresponde a outro campo" : ""}</p>
                                <span className="rounded-full bg-white/70 px-2 py-1 text-xs font-medium dark:bg-slate-950/50">{state.label}</span>
@@ -1239,7 +1284,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                    <input className="mt-1 h-11 w-20 cursor-pointer rounded-md border border-slate-300 bg-transparent p-1 dark:border-slate-600" type="color" aria-label="Selecionar cor na paleta" value={normalizeProductFieldCommandValue("productColor", proposal.value) || "#0f766e"} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} />
                                  </label>
                                </div>
-                             ) : <label className="mt-2 block text-sm font-medium">Editar sugestão do Orbit<input className="mt-1" type="text" aria-label={`Editar sugestão: ${voiceFieldLabels[proposal.name] || proposal.name}`} value={proposal.value} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} autoComplete="off" /></label> : <p className="mt-1 break-words">{proposal.value}</p>}
+                             ) : <label className="mt-2 block text-sm font-medium">Editar sugestão do Orbit<input className="mt-1" type="text" aria-label={`Editar sugestão: ${voiceFieldLabels[proposal.name] || proposal.name}`} id={`orbit-suggestion-input-${proposal.name}`} value={proposal.value} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} autoComplete="off" /></label> : <p className="mt-1 break-words">{proposal.value}</p>}
                              {editingSuggestion && (
                                <div className="mt-3 rounded-md border border-cyan-300 p-2 dark:border-cyan-800">
                                  <div className="flex flex-wrap items-center gap-2">
