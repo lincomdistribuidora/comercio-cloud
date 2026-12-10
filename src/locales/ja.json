@@ -1848,6 +1848,19 @@
     "saved": "ウェブサイト設定を保存しました。",
     "saving": "保存中…",
     "save": "店舗ウェブサイトを保存",
-    "savedError": "ウェブサイト設定を保存できませんでした。もう一度お試しください。"
+    "savedError": "ウェブサイト設定を保存できませんでした。もう一度お試しください。",
+    "publicAddressHelp": "公開後、このURLを共有できます。このページには本モジュールで入力した情報のみが表示されます。",
+    "publishStore": "店舗ウェブサイトを公開",
+    "socialHelp": "公開リンクを登録します。形式とドメインは確認しますが、閲覧権限や所有者は自動確認されません。公開前にログアウト状態でリンクを確認してください。",
+    "siteName": "サイトに表示する名前",
+    "openCheck": "リンクを確認 ↗",
+    "confirmedLink": "公開リンクを確認し、サイトに表示する",
+    "addSocial": "SNSまたはリンクを追加",
+    "publicationDate": "投稿日",
+    "publicationLink": "投稿URL",
+    "carouselDisplay": "カルーセルに表示",
+    "removePublication": "投稿を削除",
+    "addPublication": "投稿を追加",
+    "carouselHelp": "リンク、日付、タイトル、任意の画像で投稿を選択します。新しい投稿から表示されます。有効なSNSのみ利用します。Instagramの自動取得は上のInstagram接続で設定します。このフォームではリンクを手動登録できます。"
   }
 }
