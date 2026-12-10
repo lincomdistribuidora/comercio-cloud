@@ -5,6 +5,24 @@ const normalized = (value) =>
     .toLowerCase();
 
 const numberValue = (value) => Number(String(value).replace(",", "."));
+const spokenNumbers = {
+  zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5,
+  seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
+  treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16,
+  dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30,
+  quarenta: 40, cinquenta: 50, cem: 100,
+};
+const parseSpokenNumber = (value) => {
+  const input = normalized(value).trim();
+  if (/^\d+$/.test(input)) return Number(input);
+  if (spokenNumbers[input] !== undefined) return spokenNumbers[input];
+  if (input.includes(" e ")) {
+    const parts = input.split(/\s+e\s+/);
+    const values = parts.map((part) => spokenNumbers[part]);
+    if (values.every((part) => part !== undefined)) return values.reduce((sum, part) => sum + part, 0);
+  }
+  return null;
+};
 const packageName = (value = "") => {
   const word = normalized(value).replace(/s$/, "");
   const names = {
@@ -22,6 +40,7 @@ export function parseProductVoice(transcript = "", context = {}) {
   const notes = [];
   const sizeMatch = text.match(/\b(\d+(?:[.,]\d+)?)\s*(ml|l|kg|g)\b/i);
   const sizeLabel = sizeMatch ? `${sizeMatch[1].replace(",", ".")} ${sizeMatch[2].toLowerCase()}` : "";
+  const quantityText = text.replace(/(?:vinte|trinta|quarenta|cinquenta)\s+e\s+(?:um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove)|zero|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|cem/gi, (spoken) => String(parseSpokenNumber(spoken)));
     const commandStart = text.match(/^\s*(?:ajustar|ajuste|cadastrar|cadastre|criar|crie|adicionar|adiciona|alterar|altere|editar|edite|atualizar|atualize|preencher|preencha|novo\s+produto|produto)\s*(?:campo\s*)?/i);
   const packageTypeMatch =
     text.match(/\b(?:tipo|nome)\s+(?:(?:de|da)\s+)?embalagem\s*(?:e|é|:|chamada?)\s*(caixas?|fardos?|pacotes?|garrafas?|latas?|pets?|vidros?)\b/i) ||
@@ -35,11 +54,11 @@ export function parseProductVoice(transcript = "", context = {}) {
   if (directPackage && !fields.packName) fields.packName = packageName(directPackage[1]);
 
   const packageCount =
-    text.match(/\b(\d+)\s*(?:unidades?|itens?)\s*(?:por|em cada|na|em)\s+(?:tipo de )?embalagem\b/i) ||
-    text.match(/\b(?:unidades?|itens?)\s+por\s+embalagem\s*(?:e|é|:|de)?\s*(\d+)\b/i) ||
-    text.match(/\bembalagem\s+(?:com|de|contendo)\s*(\d+)\s*(?:unidades?|itens?)\b/i) ||
-    text.match(/\b(caixas?|fardos?|pacotes?|garrafas?)\s*(?:com|de|contendo)\s*(\d+)\s*(?:unidades?|itens?)?\b/i) ||
-    text.match(/\b(\d+)\s*(?:unidades?|itens?)\s*(?:na|em|por)\s+(caixas?|fardos?|pacotes?|garrafas?)\b/i);
+    quantityText.match(/\b(\d+)\s*(?:unidades?|itens?)\s*(?:por|em cada|na|em)\s+(?:tipo de )?embalagem\b/i) ||
+    quantityText.match(/\b(?:unidades?|itens?)\s+por\s+embalagem\s*(?:e|é|:|de)?\s*(\d+)\b/i) ||
+    quantityText.match(/\bembalagem\s+(?:com|de|contendo)\s*(\d+)\s*(?:unidades?|itens?)\b/i) ||
+    quantityText.match(/\b(caixas?|fardos?|pacotes?|garrafas?)\s*(?:com|de|contendo)\s*(\d+)\s*(?:unidades?|itens?)?\b/i) ||
+    quantityText.match(/\b(\d+)\s*(?:unidades?|itens?)\s*(?:na|em|por)\s+(caixas?|fardos?|pacotes?|garrafas?)\b/i);
   if (packageCount) {
     const captures = [packageCount[1], packageCount[2]].filter(Boolean);
     const typeCapture = captures.find((value) => /^(caixas?|fardos?|pacotes?|garrafas?)$/i.test(value));
@@ -71,7 +90,7 @@ export function parseProductVoice(transcript = "", context = {}) {
   }
   if (sizeLabel) fields.variant = `${packWord ? packageName(packWord) + " " : ""}${sizeLabel}`;
 
-  const explicitCategory = text.match(/\bcategoria\s*(?:de|:)?\s*([^,.;]+?)(?=\s+(?:tamanho|volume|pre[cç]o|valor|vendas?|custos?|compras?|estoque|descri[cç][aã]o|na nota|c[oó]digo de barras|tipo de embalagem|fam[ií]lia|categorias?|nome do produto|sku|c[oó]digo)\b|[,.;]|$)/i)?.[1]?.trim();
+  const explicitCategory = text.match(/\bcategorias?\s*(?:de|:)?\s*([^,.;]+?)(?=\s+(?:tamanho|volume|pre[cç]o|valor|vendas?|custos?|compras?|estoque|descri[cç][aã]o|na nota|c[oó]digo de barras|tipo de embalagem|fam[ií]lia|categorias?|nome do produto|sku|c[oó]digo)\b|[,.;]|$)/i)?.[1]?.trim();
   if (explicitCategory) fields.category = explicitCategory;
     const explicitDescription = text.match(/\bdescri[cç][aã]o\s+(?:do\s+produto\s*)?(?:e|é|:|para|como)?\s*([^,.;]+)/i)?.[1]?.trim();
   if (explicitDescription) fields.description = explicitDescription;
@@ -120,12 +139,12 @@ export function parseProductVoice(transcript = "", context = {}) {
     notes.push("Interpretei o segundo valor falado como custo de compra. Confira antes de aceitar.");
   }
 
-  const minimum = text.match(/\best(?:oque)?\s*m[ií]nimo\s*(?:é\s*)?(?:de\s*)?(\d+)\s*(?:(?:x|vezes)\s*)?(unidades?|un|caixas?|fardos?|pacotes?)?\b/i)
-    || text.match(/\bm[ií]nimo\s*(?:de\s*)?(\d+)\s*(?:(?:x|vezes)\s*)?(unidades?|un|caixas?|fardos?|pacotes?)\b/i);
+  const minimum = quantityText.match(/\best(?:oque)?\s*m[ií]nimo\s*(?:é\s*)?(?:de\s*)?(\d+)\s*(?:(?:x|vezes)\s*)?(unidades?|un|caixas?|fardos?|pacotes?|partes?)?\b/i)
+    || quantityText.match(/\bm[ií]nimo\s*(?:de\s*)?(\d+)\s*(?:(?:x|vezes)\s*)?(unidades?|un|caixas?|fardos?|pacotes?|partes?)\b/i);
   if (minimum) {
     const count = Number(minimum[1]);
     const unitName = normalized(minimum[2] || "");
-    const isPackage = /^(caixas?|fardos?|pacotes?)$/.test(unitName);
+    const isPackage = /^(caixas?|fardos?|pacotes?|partes?)$/.test(unitName);
     const factor = Number(fields.packSize || context.packSize || 0);
     if (isPackage && !factor) notes.push("Ainda falta informar quantas unidades vêm em cada embalagem para calcular o estoque mínimo.");
     else {
