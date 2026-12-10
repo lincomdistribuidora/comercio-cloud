@@ -2050,6 +2050,18 @@
     "invalidFile": "PNG/JPEG/WebP画像、PDF、TXT、DOC、DOCX（各20 MB以下）を使用してください。",
     "uploadFailed": "ファイルを添付できませんでした。",
     "confirmRemoveAttachment": "この物件からファイルを削除しますか？",
-    "closedListing": "登録を終了"
+    "closedListing": "登録を終了",
+    "newListingTitle": "新規物件登録",
+    "wizardIntro": "ステップに沿って入力すれば、一度にすべてを記入する必要はありません。",
+    "noneArchived": "アーカイブ済みの物件はありません",
+    "noneFound": "物件が見つかりません",
+    "restoreHelp": "アーカイブした物件はここから復元できます。",
+    "filterHelp": "条件を変更するか、新しい物件登録を開始してください。",
+    "titleMissing": "タイトルなしの物件",
+    "locationUnknown": "所在地未入力",
+    "notInformed": "未入力",
+    "draft": "下書き",
+    "fileCount": "{{count}} ファイル",
+    "areaUnknown": "面積未入力"
   }
 }
