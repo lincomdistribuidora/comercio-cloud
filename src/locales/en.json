@@ -1702,5 +1702,37 @@
     "contactAndSocial": "Contact and social media",
     "madeWithOrbita": "Made with Orbita",
     "teamAccess": "Team access"
+  },
+  "publicMenus": {
+    "storeMenus": "Store menus",
+    "selectedByStore": "Selected by our store",
+    "title": "Our menus",
+    "description": "Explore the available options and contact our team to learn more.",
+    "chooseMenu": "Choose a menu",
+    "menuImageAlt": "Illustrative image of {{name}}",
+    "search": "Search the menu",
+    "searchPlaceholder": "Name or description",
+    "category": "Category",
+    "allCategories": "All categories",
+    "itemImageAlt": "Illustrative image of {{name}}",
+    "priceOnRequest": "Price on request",
+    "unavailable": "Unavailable",
+    "availabilityOnRequest": "Check availability",
+    "stockAvailable": "{{count}} available",
+    "available": "Available",
+    "noItems": "No items match this filter.",
+    "previous": "Previous",
+    "pageOf": "Page {{page}} of {{total}}",
+    "next": "Next",
+    "imageDisclaimer": "Images are for illustration. Contact the team to confirm options and availability."
+  },
+  "publicInstagram": {
+    "followStore": "Follow our store",
+    "title": "On Instagram",
+    "stories": "Stories",
+    "posts": "Posts",
+    "previous": "Previous",
+    "next": "Next",
+    "viewInstagram": "View on Instagram"
   }
 }
