@@ -121,13 +121,13 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
       void refreshCommunications().catch(cause => setCommunicationError(cause.message || t("transportWorkspace.loadCommunicationsError")));
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [refreshCommunications]);
+  }, [refreshCommunications, t]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void refresh().catch(cause => setError(cause.message || t("transportWorkspace.loadDataError")));
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [refresh]);
+  }, [refresh, t]);
 
   async function save(event) {
     event.preventDefault();
