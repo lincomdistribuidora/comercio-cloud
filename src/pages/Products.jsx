@@ -745,6 +745,17 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const text = String(value ?? "");
     return uppercaseSuggestions ? text.toLocaleUpperCase("pt-BR") : text;
   }
+  function setUppercaseSuggestionMode(enabled) {
+    const next = Boolean(enabled);
+    setUppercaseSuggestions(next);
+    setVoiceResult((current) => current ? {
+      ...current,
+      proposals: current.proposals.map((proposal) => ({
+        ...proposal,
+        value: next ? String(proposal.value ?? "").toLocaleUpperCase("pt-BR") : String(proposal.value ?? ""),
+      })),
+    } : current);
+  }
   function updateVoiceProposal(name, value) {
     const nextValue = suggestionValue(value);
     setVoiceResult((current) => {
@@ -771,14 +782,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }) : current);
   }
   function startSuggestionVoice(name) {
-    setVoiceListening(false);
-    setVoiceSessionKey((key) => key + 1);
-    suggestionMicReplaceRef.current = name;
+    clearVoiceProposal(name);
     setVoiceResult((current) => current ? ({
       ...current,
-      transcript: "",
-      heard: "",
-      message: "Microfone da sugestão ativo. A fala será aplicada somente a " + (voiceFieldLabels[name] || name) + ".",
+      message: "Sugestão limpa. O Orbit está escutando somente " + (voiceFieldLabels[name] || name) + ". A primeira frase substituirá o valor; as seguintes serão acrescentadas.",
     }) : current);
   }
   function applySuggestionVoice(name, utterance) {
@@ -1150,17 +1157,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     <input
                       type="checkbox"
                       checked={uppercaseSuggestions}
-                      onChange={(event) => {
-                        const enabled = event.target.checked;
-                        setUppercaseSuggestions(enabled);
-                        setVoiceResult((current) => current ? {
-                          ...current,
-                          proposals: current.proposals.map((proposal) => ({
-                            ...proposal,
-                            value: enabled ? String(proposal.value ?? "").toLocaleUpperCase("pt-BR") : String(proposal.value ?? ""),
-                          })),
-                        } : current);
-                      }}
+                      onChange={(event) => setUppercaseSuggestionMode(event.target.checked)}
                     />
                     <span>Sugestão somente em letras maiúsculas</span>
                   </label>
@@ -1288,16 +1285,19 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                              {editingSuggestion && (
                                <div className="mt-3 rounded-md border border-cyan-300 p-2 dark:border-cyan-800">
                                  <div className="flex flex-wrap items-center gap-2">
-                                   <Button type="button" secondary onClick={() => clearVoiceProposal(proposal.name)}>Limpar sugestão</Button>
                                    <VoiceDictation
                                      key={`suggestion-mic-${proposal.name}`}
                                      onUtterance={(text) => applySuggestionVoice(proposal.name, text)}
                                      onNewSession={() => startSuggestionVoice(proposal.name)}
-                                     label={`Falar só: ${voiceFieldLabels[proposal.name] || proposal.name}`}
-                                     activeLabel="Parar este campo"
+                                     label="Limpar e falar"
+                                     activeLabel="Parar áudio"
                                    />
+                                   <label className="flex cursor-pointer items-center gap-2 rounded-md border border-cyan-300 px-2 py-1 text-xs font-medium dark:border-cyan-800">
+                                     <input type="checkbox" checked={uppercaseSuggestions} onChange={(event) => setUppercaseSuggestionMode(event.target.checked)} />
+                                     Caixa alta
+                                   </label>
                                  </div>
-                                 <p className="mt-2 text-xs text-slate-500">A fala altera somente esta sugestão; o formulário continua igual até você aceitar. A primeira frase substitui a proposta. As seguintes são acrescentadas. Use “Limpar sugestão” para começar vazia.</p>
+                                 <p className="mt-2 text-xs text-slate-500">O botão “Limpar e falar” limpa esta sugestão e inicia a escuta. A primeira frase substitui o valor; as seguintes são acrescentadas. A caixa alta é compartilhada com a configuração geral.</p>
                                </div>
                              )}
                              {edit && state.label === "Valor salvo no produto" && <p className="mt-1 text-xs text-violet-800 dark:text-violet-200">Este é o valor atualmente salvo; qualquer alteração só será gravada quando você salvar o produto.</p>}

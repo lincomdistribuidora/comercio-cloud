@@ -94,7 +94,7 @@ export function parseProductVoice(transcript = "", context = {}) {
 
   const explicitCategory = text.match(/\bcategorias?\s*(?:de|:)?\s*([^,.;]+?)(?=\s+(?:tamanho|volume|pre[cç]o|valor|vendas?|custos?|compras?|estoque|descri[cç][aã]o|na nota|c[oó]digo de barras|tipo de embalagem|fam[ií]lia|categorias?|nome do produto|sku|c[oó]digo)\b|[,.;]|$)/i)?.[1]?.trim();
   if (explicitCategory) fields.category = explicitCategory;
-    const explicitDescription = text.match(/\bdescri[cç][aã]o\s+(?:do\s+produto\s*)?(?:e|é|:|para|como)?\s*([^,.;]+)/i)?.[1]?.trim();
+    const explicitDescription = text.match(/\bdescri[cç][aã]o\s+(?:do\s+produto\s*)?(?:e|é|:|para|como)?\s*([^,.;]+?)(?=\s+(?:nome\s+(?:do\s+produto\s+)?na\s+nota|fam[ií]lia|marca|categoria|c[oó]digo\s+de\s+barras?|c[oó]digo\s+(?:do\s+produto|interno)|sku|pre[cç]o|valor|vendas?|custos?|compras?|estoque\s*m[ií]nimo|tipo\s+de\s+embalagem|embalagem\s+(?:com|de|contendo)|unidades?\s+por\s+embalagem)\b|[,.;]|$)/i)?.[1]?.trim();
   if (explicitDescription) fields.description = explicitDescription;
   const explicitInvoiceName = text.match(/\b(?:nome\s+do\s+produto\s+na\s+nota|nome\s+na\s+nota)\s*(?:e|é|:)?\s*([^,.;]+)/i)?.[1]?.trim();
   if (explicitInvoiceName) fields.invoiceName = explicitInvoiceName;
