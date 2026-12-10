@@ -339,15 +339,17 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       .filter(([name]) => !String(formRef.current?.elements.namedItem(name)?.value ?? "").trim())
       .map(([, label]) => label);
   }
-  function selectVoiceTarget(name) {
-    const current = Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [];
-    const next = current.includes(name) ? current : [...current, name];
-    voiceTargetFieldRef.current = next;
-    setSelectedPendingField(next);
-    setVoiceResult((result) => result ? {
-      ...result,
-      message: `Campos selecionados: ${next.map((fieldName) => voiceFieldLabels[fieldName] || fieldName).join(", ")}. O Orbit só sugerirá valores para os campos selecionados. Clique novamente no campo para removê-lo da seleção.`,
-    } : result);
+  function resetVoiceCaptureForSelection(message) {
+    if (voiceListening) {
+      setVoiceListening(false);
+      setVoiceSessionKey((key) => key + 1);
+    }
+    setVoiceResult((current) => current ? {
+      ...current,
+      transcript: "",
+      heard: "",
+      message,
+    } : current);
   }
   function toggleVoiceTarget(name) {
     const current = Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [];
@@ -355,12 +357,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     voiceTargetFieldRef.current = next;
     setSelectedPendingField(next);
     if (voiceFocusedFieldRef.current?.name === name && !next.includes(name)) voiceFocusedFieldRef.current = null;
-    setVoiceResult((result) => result ? {
-      ...result,
-      message: next.length
-        ? `Campos selecionados: ${next.map((fieldName) => voiceFieldLabels[fieldName] || fieldName).join(", ")}. Só eles receberão sugestões.`
-        : "Nenhum campo selecionado. Selecione um ou mais campos pendentes para limitar as sugestões, ou fale livremente para o Orbit identificar os campos.",
-    } : result);
+    resetVoiceCaptureForSelection(next.length
+      ? `A fala anterior foi limpa. Agora o Orbit vai sugerir somente: ${next.map((fieldName) => voiceFieldLabels[fieldName] || fieldName).join(", ")}.`
+      : "A fala anterior foi limpa. Modo geral ativo: o Orbit pode identificar qualquer campo.");
+  }
+  function selectAllVoiceFields() {
+    voiceTargetFieldRef.current = [];
+    setSelectedPendingField([]);
+    voiceFocusedFieldRef.current = null;
+    resetVoiceCaptureForSelection("Filtros removidos. Modo geral ativo: fale normalmente e o Orbit vai identificar todos os campos que conseguir.");
   }
   const voiceFieldPhrases = {
     name: "nome do produto", sku: "código SKU", category: "categoria",
@@ -495,7 +500,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     };
   }
   function focusVoiceField(name) {
-    selectVoiceTarget(name);
     setTimeout(() => {
       const field = formRef.current?.elements.namedItem(name);
       if (!field) return;
@@ -589,10 +593,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   function mergeVoiceSuggestions(newProposals, details = {}) {
     setVoiceResult((current) => {
       let accepted = current?.accepted || [];
-      const dismissed = current?.dismissed || [];
+      let dismissed = current?.dismissed || [];
       const proposalMap = new Map((current?.proposals || []).map((proposal) => [proposal.name, proposal]));
       for (const proposal of newProposals) {
-        if (dismissed.includes(proposal.name)) continue;
+        dismissed = dismissed.filter((name) => name !== proposal.name);
         const field = formRef.current?.elements.namedItem(proposal.name);
         if (accepted.includes(proposal.name)
           && normalizedFieldValue(proposal.name, field?.value) !== normalizedFieldValue(proposal.name, proposal.value)) {
@@ -619,11 +623,13 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     });
   }
   function applySpokenTextToFocusedField(utterance) {
-    const field = focusedVoiceField();
-    if (!field) return;
-    const text = utterance.trim();
     const selectedNames = (Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [])
       .filter((name) => trackedVoiceFieldNames.has(name));
+    const field = selectedNames
+      .map((name) => formRef.current?.elements.namedItem(name))
+      .find((candidate) => candidate?.name) || focusedVoiceField();
+    if (!field) return;
+    const text = utterance.trim();
     const targetNames = selectedNames.length ? selectedNames : [field.name];
     const parsed = parseProductVoiceForForm(text);
     const parsedFields = Object.entries(parsed.fields).filter(([, value]) => value !== undefined);
@@ -736,21 +742,27 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         ...current,
         proposals: [],
         accepted: [],
-        dismissed: [...new Set([...current.dismissed, ...current.proposals.map((proposal) => proposal.name)])],
+        dismissed: [],
         missing,
         message: "Sugestões apagadas. Os campos que faltam continuam destacados.",
       };
     });
   }
   function applyVoiceProduct(transcript) {
-    if (focusedVoiceField() || !transcript.trim()) return;
+    if (!transcript.trim()) return;
+    const selectedNames = (Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [])
+      .filter((name) => trackedVoiceFieldNames.has(name));
+    if (selectedNames.length) {
+      applySpokenTextToFocusedField(transcript);
+      return;
+    }
     const result = parseProductVoiceForForm(transcript);
     const proposals = Object.entries(result.fields)
       .filter(([, value]) => value !== undefined)
       .map(([name, value]) => ({ name, value }));
     const message = proposals.length
-      ? "Revise as sugestões e aceite somente os campos que deseja aplicar."
-      : "Ainda não entendi novos campos. Fale um dos valores destacados abaixo. Suas sugestões anteriores foram mantidas.";
+      ? "Modo geral: revise as sugestões de todos os campos identificados e aceite somente o que deseja aplicar."
+      : "Ainda não identifiquei campos nesta fala. Suas sugestões anteriores foram mantidas; diga os dados em frases curtas ou selecione um campo específico.";
     mergeVoiceSuggestions(proposals, {
       transcript,
       heard: transcript,
@@ -841,7 +853,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                const target = event.target;
                if (target?.name && formRef.current?.contains(target) && trackedVoiceFieldNames.has(target.name)) {
                  voiceFocusedFieldRef.current = target;
-                 selectVoiceTarget(target.name);
                }
              }}
              onInput={refreshVoiceMissing}
@@ -855,7 +866,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <h3 className="font-semibold">Converse com o Orbit para cadastrar</h3>
                   
                   <div className="mt-3">
-                    <VoiceDictation key={voiceSessionKey} onTranscript={applyVoiceProduct} onUtterance={applySpokenTextToFocusedField} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
+                    <VoiceDictation key={voiceSessionKey} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
                       ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
                       transcript: "",
                       heard: "",
@@ -865,7 +876,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   </div>
                 </div>
               </div>
-                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Selecione um ou mais campos pendentes; somente eles receberão sugestões. Clique novamente em um campo selecionado para removê-lo. Use “Preencher manualmente” se preferir digitar. O formulário só muda depois que você aceitar cada sugestão.</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Button type="button" secondary onClick={selectAllVoiceFields}>Falar com todos os campos</Button>
+                    <span className="text-sm text-slate-600 dark:text-slate-300">
+                      {selectedPendingField.length
+                        ? `Modo individual: ${selectedPendingField.map((name) => voiceFieldLabels[name] || name).join(", ")}. Clique em “Falar com todos os campos” para remover os filtros.`
+                        : "Modo geral ativo: o Orbit identifica todos os campos. Para limitar a fala, clique em “Falar este campo” na lista de pendências."}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita cada sugestão. Mudar o modo limpa apenas a fala atual e mantém as sugestões já criadas.</p>
                   {voiceResult?.heard && <p className="mt-2 rounded-md bg-cyan-100 p-2 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
                   {voiceResult?.message && <p role="status" className="mt-2 rounded-md border border-cyan-300 bg-white/80 p-2 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
                   {voiceResult?.message && <p role="status" className="mt-2 rounded-md border border-cyan-300 bg-white/80 p-2 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
