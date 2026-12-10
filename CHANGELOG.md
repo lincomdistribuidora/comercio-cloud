@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.37.5] - 2026-12-10
+
+### Corrigido
+- Corrige as validações de acesso e origem das imagens de produtos nas funções do Firebase.
+- Registra os ícones do seletor de produtos e elimina referências ausentes.
+- Remove atualizações de estado em efeitos e leituras de referências durante a renderização da tela de produtos para manter o ESLint sem erros e avisos.
+
+
 ## [0.37.4] - 2026-12-10
 
 ### Adicionado
