@@ -63,6 +63,7 @@ const report = {
     largestAssets: Array.isArray(buildMetrics.largestAssets) ? buildMetrics.largestAssets.slice(0, 8) : [],
   } : null,
   checks: {
+    buildMetrics: outcome("BUILD_METRICS_OUTCOME"),
     tests: outcome("TESTS_OUTCOME"),
     functionsTests: outcome("FUNCTIONS_TESTS_OUTCOME"),
     functionsCheck: outcome("FUNCTIONS_CHECK_OUTCOME"),
