@@ -253,7 +253,8 @@
     "collaborationProfiles": "Ways to contribute",
     "commercialRepresentative": "Commercial representative",
     "developerContributor": "Developer contributor",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "moduleAdded": "{{name}} added to the catalog draft. Save to keep the change."
   },
   "authPage": {
     "nav": {
@@ -1107,6 +1108,18 @@
       "quality": {
         "title": "Quality and processes",
         "description": "Quality management and ISO 9001:2015 processes."
+      },
+      "services": {
+        "title": "Services",
+        "description": "Service catalog, prices, and service visits."
+      },
+      "appointments": {
+        "title": "Appointments",
+        "description": "Appointment scheduling and service queue."
+      },
+      "loyalty": {
+        "title": "Loyalty program",
+        "description": "Visit cards, rewards, and redemptions."
       }
     },
     "notPublished": "This partner has not published a catalog yet.",
