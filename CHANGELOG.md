@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.38.0] - 2026-12-10
+
+### Added
+- English and Japanese localization across public pages, customer-facing flows, partner profiles, and the supported business segments.
+- Localized partner portal sections for developer access, sales, referrals, module catalog, proposals, alerts, earnings, payouts, and accessibility preferences.
+- Language selection remains available throughout the interface; the browser language is used when no saved preference exists, with Portuguese as the development source language.
+
+### Changed
+- Expanded translation dictionaries while retaining Brazilian real (BRL) values and existing technical CLI/developer commands.
+- Kept Portuguese copy as the fallback for newly localized partner portal content.
+
 ## [0.37.9] - 2026-12-10
 
 ### Fixed
