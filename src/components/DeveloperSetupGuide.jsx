@@ -39,9 +39,56 @@ function CommandBlock({ command, label }) {
   </div>;
 }
 
+function DeveloperGuideCard({ id, title, number, done, onDone, isCurrent, onCurrent, children }) {
+  return <details className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+    <summary className="cursor-pointer list-none px-4 py-3 font-semibold">
+      <span className="mr-2 inline-grid h-7 w-7 place-items-center rounded-full bg-emerald-100 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{number}</span>{title}
+      <span className="ml-2 text-xs font-normal text-slate-500">· {done ? "Etapa concluída" : isCurrent ? "Você está aqui" : "Abrir etapa"}</span>
+    </summary>
+    <div className="border-t border-slate-200 p-4 dark:border-slate-700">
+      <div className="mb-3 flex flex-wrap items-center gap-4 text-xs">
+        <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" checked={done} onChange={event => onDone(id, event.target.checked)} />Marcar etapa como concluída</label>
+        <label className="inline-flex cursor-pointer items-center gap-2"><input type="radio" name="developer-guide-current-step" checked={isCurrent} onChange={() => onCurrent(id)} />Estou nesta etapa</label>
+      </div>
+      {children}
+    </div>
+  </details>;
+}
+
+const PREDEPLOY_CHECKS = [
+  ["branch", "Confirmei que estou na branch correta e atualizada"],
+  ["dependencies", "Instalei as dependências com npm ci (raiz e functions)"],
+  ["lint", "Rodei npm run quality:report e revisei ESLint sem erros ou avisos"],
+  ["tests", "Os testes do frontend e das Functions passaram"],
+  ["functions", "npm --prefix functions run check passou"],
+  ["build", "O build do emulador passou e conferi o tamanho registrado"],
+  ["environment", "Confirmei o projeto Firebase e o ambiente de destino"],
+  ["deploy-scope", "Escolhi somente a Function necessária ou revisei a lista do deploy sequencial"],
+  ["secrets", "Confirmei que os secrets exigidos estão configurados no ambiente de destino"],
+  ["verification", "Após o deploy, vou conferir functions:list e os logs da Function"],
+];
 export function DeveloperSetupGuide({ profile }) {
   const [os, setOs] = useState("windows");
   const [selectedFunction, setSelectedFunction] = useState("workspace");
+  const progressKey = "orbita-developer-guide:" + String(profile?.githubUsername || "developer").toLowerCase();
+  const [guideProgress, setGuideProgress] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(progressKey) || "{}"); } catch { return {}; }
+  });
+  const [currentStep, setCurrentStep] = useState(() => {
+    try { return localStorage.getItem(progressKey + ":current") || "tools"; } catch { return "tools"; }
+  });
+  const saveGuideProgress = (key, value) => {
+    setGuideProgress(current => {
+      const next = { ...current, [key]: value };
+      try { localStorage.setItem(progressKey, JSON.stringify(next)); } catch { /* Progresso permanece nesta sessão. */ }
+      return next;
+    });
+  };
+  const setGuideStep = step => {
+    setCurrentStep(step);
+    try { localStorage.setItem(progressKey + ":current", step); } catch { /* Etapa permanece nesta sessão. */ }
+  };
+  const completedChecks = PREDEPLOY_CHECKS.filter(([id]) => guideProgress["predeploy:" + id] === true).length;
   const branch = profile?.branchName || ("dev-orbita-" + String(profile?.githubUsername || "seu-usuario").toLowerCase());
   const access = profile?.githubAccessStatus || "not_configured";
   const cloneCommand = "gh --version\ngh auth login\ngh auth setup-git\ngit clone --single-branch --branch " + branch + " https://github.com/lincomdistribuidora/comercio-cloud.git comercio-cloud\ncd comercio-cloud";
@@ -73,6 +120,18 @@ export function DeveloperSetupGuide({ profile }) {
       <li className="flex gap-2 text-sm"><span className="mt-0.5 text-slate-400"><Circle size={17}/></span><span><b>4. Inicie os emuladores e o site.</b> Mantenha cada comando em um terminal separado.</span></li>
     </ol>
 
+    <section className="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200">Antes de publicar</p><h3 className="mt-1 text-lg font-semibold">Checklist pré-deploy</h3><p className="mt-1 text-sm">{completedChecks} de {PREDEPLOY_CHECKS.length} verificações marcadas. O progresso fica salvo neste navegador para este perfil de desenvolvedor.</p></div>
+        <span className="rounded-full border border-amber-400 px-3 py-1 text-sm font-semibold">{Math.round(completedChecks / PREDEPLOY_CHECKS.length * 100)}%</span>
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        {PREDEPLOY_CHECKS.map(([id, label]) => <label key={id} className="flex cursor-pointer items-start gap-2 rounded-lg border border-amber-200 bg-white/70 p-2 text-sm dark:border-amber-900 dark:bg-slate-900/50"><input type="checkbox" checked={guideProgress["predeploy:" + id] === true} onChange={event => saveGuideProgress("predeploy:" + id, event.target.checked)} /><span>{label}</span></label>)}
+      </div>
+      <p className="mt-3 text-xs text-amber-900 dark:text-amber-200">A lista registra a conferência do desenvolvedor. Ela não executa deploy nem confirma permissões automaticamente; teste primeiro nos emuladores e confira o projeto remoto antes de publicar.</p>
+    </section>
+
+<DeveloperGuideCard id="tools" number="1" title="Instalar ferramentas" done={guideProgress["tools"] === true} onDone={saveGuideProgress} isCurrent={currentStep === "tools"} onCurrent={setGuideStep}>
     <div className="mt-5">
       <p className="text-sm font-semibold">Instalação para seu sistema</p>
       <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Sistema operacional">
@@ -84,6 +143,9 @@ export function DeveloperSetupGuide({ profile }) {
       <CommandBlock label={"Instalar ferramentas · " + operatingSystems.find(item => item.id === os)?.label} command={installCommands[os].command}/>
     </div>
 
+
+</DeveloperGuideCard>
+<DeveloperGuideCard id="oauth" number="2" title="Vincular GitHub no emulador (opcional)" done={guideProgress["oauth"] === true} onDone={saveGuideProgress} isCurrent={currentStep === "oauth"} onCurrent={setGuideStep}>
     <div className="mt-5 rounded-xl border border-emerald-300/40 bg-emerald-50 p-4 text-sm dark:border-emerald-900 dark:bg-emerald-950/30">
       <p className="font-semibold">Opcional · validar o vínculo GitHub real no emulador</p>
       <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">Para testar a confirmação real da identidade no ambiente local, crie um OAuth App de desenvolvimento em <a className="underline" href="https://github.com/settings/developers" target="_blank" rel="noreferrer">GitHub Developer Settings</a>. Use Homepage URL <code>http://localhost:5173</code> e Redirect URI <code>http://localhost:5001/demo-orbita-local/southamerica-east1/githubDeveloperOAuthCallback</code>. Este app só valida a identidade no seu emulador; ele não concede acesso ao repositório privado.</p>
@@ -91,6 +153,9 @@ export function DeveloperSetupGuide({ profile }) {
       <p className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-300">Não compartilhe esse arquivo nem o token administrativo do repositório. O arquivo local é ignorado pelo Git. Para a simulação simples, continue usando “Vincular conta de teste” sem criar OAuth App.</p>
     </div>
 
+
+</DeveloperGuideCard>
+<DeveloperGuideCard id="environment" number="3" title="Configurar arquivos de ambiente local" done={guideProgress["environment"] === true} onDone={saveGuideProgress} isCurrent={currentStep === "environment"} onCurrent={setGuideStep}>
     <div className="mt-5 rounded-xl border border-sky-300 bg-sky-50 p-4 text-sm dark:border-sky-900 dark:bg-sky-950/30">
       <h4 className="font-semibold">Arquivos de ambiente e dados locais</h4>
       <p className="mt-1 text-xs leading-5">Para rodar com Firebase Emulator, copie <code>.env.emulator.example</code> para <code>.env.emulator</code> na raiz. Esse arquivo faz o frontend apontar para o projeto fictício <code>demo-orbita-local</code> e para os emuladores locais. No Git Bash:</p>
@@ -100,6 +165,9 @@ export function DeveloperSetupGuide({ profile }) {
       <p className="mt-2 text-xs leading-5">Use <code>.env.example</code> para o modo demo sem Firebase e <code>.env.emulator</code> para o modo emulador. Não use credenciais nem dados de produção no ambiente local.</p>
     </div>
 
+
+</DeveloperGuideCard>
+<DeveloperGuideCard id="deployment" number="4" title="Preparar deploy de Functions" done={guideProgress["deployment"] === true} onDone={saveGuideProgress} isCurrent={currentStep === "deployment"} onCurrent={setGuideStep}>
     <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-900 dark:bg-amber-950/30">
       <h4 className="font-semibold">Publicar uma Function por vez</h4>
       <p className="mt-1 text-xs leading-5">O comando <code>functions:orbita</code> publica o codebase inteiro. Para preparar um deploy individual, selecione a Function abaixo. O comando gerado publica apenas essa Function, mas aponta para o projeto de produção <code>comercio-cloud</code> e exige autorização Firebase/IAM concedida pela administração. Para desenvolver e testar, use sempre os emuladores acima.</p>
@@ -114,6 +182,9 @@ export function DeveloperSetupGuide({ profile }) {
       <CommandBlock label="Consultar Functions publicadas" command="firebase functions:list --project comercio-cloud"/>
     </div>
 
+
+</DeveloperGuideCard>
+<DeveloperGuideCard id="local-run" number="5" title="Clonar, testar e executar localmente" done={guideProgress["local-run"] === true} onDone={saveGuideProgress} isCurrent={currentStep === "local-run"} onCurrent={setGuideStep}>
     <div className="mt-5 space-y-4">
       <div><p className="text-sm font-semibold">Clonar a branch com GitHub CLI (<code>gh</code>)</p><p className="mt-1 text-xs text-slate-500"><code>gh</code> é o GitHub CLI, um programa separado do Git. Ele é instalado na etapa anterior. No Windows, feche e abra o terminal após instalar. Rode <code>gh auth login</code> antes de <code>gh auth setup-git</code>; o primeiro autentica e o segundo configura o Git para usar essa autenticação.</p><CommandBlock label="Verificar CLI, autenticar e clonar" command={cloneCommand}/><details className="mt-3 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700"><summary className="cursor-pointer font-semibold">Alternativa: usar Git Credential Manager no lugar de gh</summary><p className="mt-2 text-xs leading-5 text-slate-500">O Git Credential Manager é outra ferramenta de autenticação. No Windows ele costuma vir com o Git for Windows; no macOS pode ser instalado com Homebrew; no Linux siga o guia oficial. Depois de instalado e configurado, clone com Git:</p><p className="mt-2 text-xs"><a className="text-blue-700 underline dark:text-blue-300" href="https://github.com/git-ecosystem/git-credential-manager/blob/main/docs/install.md" target="_blank" rel="noreferrer">Instalar Git Credential Manager</a></p><CommandBlock label="GCM configurado" command={"git-credential-manager configure\ngit clone --single-branch --branch " + branch + " https://github.com/lincomdistribuidora/comercio-cloud.git comercio-cloud\ncd comercio-cloud"}/></details><p className="mt-2 text-xs text-slate-500">A autenticação é feita na conta GitHub do desenvolvedor. Nenhum segredo do administrador ou credencial de produção é necessário.</p></div>
       <div><p className="text-sm font-semibold">Instalar dependências do projeto</p><CommandBlock label="Na pasta comercio-cloud" command={workspaceCommand}/></div>
@@ -123,6 +194,8 @@ export function DeveloperSetupGuide({ profile }) {
       <div><p className="text-sm font-semibold">Terminal 1 · Firebase Emulator Suite</p><CommandBlock label="Na raiz do repositório" command="firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage"/></div>
       <div><p className="text-sm font-semibold">Terminal 2 · aplicação em modo emulador</p><CommandBlock label="Na raiz do repositório" command="npm run dev -- --mode emulator"/></div>
     </div>
+
+</DeveloperGuideCard>
     <p className="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">Ao iniciar, abra o endereço local exibido no terminal (normalmente http://localhost:5173). Use somente contas/dados de teste nos emuladores. {ready ? "" : "Os comandos estão disponíveis para consulta, mas o clone privado depende da liberação real indicada acima."}</p>
 
     <details className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-900 dark:bg-amber-950/30">
