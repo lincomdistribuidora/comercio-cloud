@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.34.11] - 2026-12-10
+
+### Melhorado
+- Adiciona caixas de seleção para marcar ou desmarcar em lote os campos obrigatórios e os opcionais/complementares para fala do Orbit.
+- Ao alternar um grupo, limpa a fala atual, preserva as sugestões já feitas e mantém seleções de outros grupos.
+
 ## [0.34.10] - 2026-12-10
 
 ### Melhorado
