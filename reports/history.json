@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T23:11:36.061Z",
+  "updatedAt": "2026-12-10T23:13:42.689Z",
   "reports": [
     {
       "id": "48561960255-1",
@@ -7421,6 +7421,113 @@
         "functionsTests": "success",
         "functionsCheck": "success",
         "build": "failure",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "48670120840-1",
+      "createdAt": "2026-12-10T23:13:42.086Z",
+      "version": "0.38.0",
+      "branch": "dev",
+      "commit": "572fb0fc0a62ebe9a7816db237708a871f4969b6",
+      "runId": "48670120840",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48670120840",
+      "lint": {
+        "status": "failure",
+        "errors": 0,
+        "warnings": 2,
+        "findings": [
+          {
+            "file": "src/pages/PartnerPortal.jsx",
+            "line": 233,
+            "rule": "react-hooks/exhaustive-deps",
+            "severity": 1,
+            "message": "React Hook useCallback has a missing dependency: 't'. Either include it or remove the dependency array."
+          },
+          {
+            "file": "src/pages/PartnerPortal.jsx",
+            "line": 301,
+            "rule": "react-hooks/exhaustive-deps",
+            "severity": 1,
+            "message": "React Hook useCallback has a missing dependency: 't'. Either include it or remove the dependency array."
+          }
+        ]
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-10T23:13:41.383Z",
+        "assetCount": 78,
+        "totalBytes": 2425144,
+        "totalGzipBytes": 731482,
+        "javascript": {
+          "assetCount": 72,
+          "bytes": 2295330,
+          "gzipBytes": 668894
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 78208,
+          "gzipBytes": 13319
+        },
+        "largestAssets": [
+          {
+            "name": "assets/main-DEfILpZW.js",
+            "bytes": 379859,
+            "gzipBytes": 127680
+          },
+          {
+            "name": "assets/firebase-firestore-DJASYxUd.js",
+            "bytes": 340228,
+            "gzipBytes": 80604
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/WorkspacePages-DXlrBk8O.js",
+            "bytes": 205314,
+            "gzipBytes": 58294
+          },
+          {
+            "name": "assets/firebase-core-5V6_Zwd3.js",
+            "bytes": 163887,
+            "gzipBytes": 42411
+          },
+          {
+            "name": "assets/firebase-auth-CD7dprbp.js",
+            "bytes": 125860,
+            "gzipBytes": 25690
+          },
+          {
+            "name": "assets/PartnerPortal-BGiWdBlU.js",
+            "bytes": 99088,
+            "gzipBytes": 24216
+          },
+          {
+            "name": "assets/repository-BS8mzqmP.js",
+            "bytes": 88153,
+            "gzipBytes": 28075
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
         "securityAudit": "passed"
       },
       "vulnerabilities": {
