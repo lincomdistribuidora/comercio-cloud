@@ -8,6 +8,7 @@ import { HelpTour } from "../components/HelpTour";
 import { OrbiAvatar } from "../components/OrbiAvatar";
 import { NotificationPreferences } from "../components/NotificationPreferences";
 import { DeveloperSetupGuide } from "../components/DeveloperSetupGuide";
+import { DeveloperQualityTimeline } from "../components/DeveloperQualityTimeline";
 import { LoadingSplash } from "../components/LoadingSplash";
 import { AppVersion } from "../components/AppVersion";
 import { QUOTE_DEPARTMENTS, createQuoteSelection } from "../domain/quoteCatalog";
@@ -418,7 +419,7 @@ export function PartnerPortal() {
                 {devProfile.status === "active" && <><p className="mt-2 text-sm">Branch individual de referência: <code className="rounded bg-slate-100 px-2 py-1 dark:bg-slate-800">{devProfile.branchName || "dev-orbita-" + devProfile.githubUsername.toLowerCase()}</code></p><p className="mt-2 text-sm">{devProfile.githubAccessStatus === "granted" ? "Acesso GitHub concedido." : devProfile.githubAccessStatus === "invited" ? "Convite enviado pelo GitHub; aceite-o para acessar o repositório." : devProfile.githubAccessStatus === "simulated" ? "Aprovação simulada no emulador; nenhum acesso real ao GitHub foi concedido." : devProfile.githubAccessStatus === "revoked" ? "O acesso ao repositório foi revogado." : "Acesso GitHub ainda não configurado."}</p>{devProfile.githubInvitationUrl && <a className="mt-2 inline-block text-sm text-blue-700 underline dark:text-blue-300" href={devProfile.githubInvitationUrl} target="_blank" rel="noreferrer">Abrir convite GitHub</a>}<p className="mt-2 text-xs text-slate-500">A branch pessoal é criada durante a aprovação. O escopo de branch exige regras compatíveis no GitHub.</p><Button type="button" secondary disabled={devBusy} onClick={deactivateDeveloperAccess}>Desativar meu perfil DEV</Button></>}
                 {!["pending","active"].includes(devProfile.status) && <div className="mt-4"><Button type="button" disabled={devBusy || !devProfile.githubUsername} onClick={requestDeveloperAccess}>{devBusy ? "Enviando…" : "Solicitar acesso DEV"}</Button>{!devProfile.githubUsername && <p className="mt-2 text-xs text-slate-500">Vincule sua conta GitHub antes de solicitar.</p>}</div>}
               </div>
-              {devProfile.status === "active" && <DeveloperSetupGuide profile={devProfile} />}
+              {devProfile.status === "active" && <><DeveloperQualityTimeline /><DeveloperSetupGuide profile={devProfile} /></>}
             </div>}
           </section>}
 

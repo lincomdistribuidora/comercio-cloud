@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0] - 2026-12-10
+
+### Adicionado
+- Cria publicação sequencial das Cloud Functions, validando os nomes exportados, parando no primeiro erro e permitindo deploy individual ou completo sem iniciar dezenas de revisões ao mesmo tempo.
+- Adiciona histórico de ESLint, testes, build e vulnerabilidades do npm no GitHub Actions, com consulta restrita a perfis DEV ativos; prepara os campos de Sonar para ativação futura.
+
+
 ## [0.36.1] - 2026-12-10
 
 ### Documentado

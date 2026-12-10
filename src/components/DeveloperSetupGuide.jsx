@@ -47,7 +47,7 @@ export function DeveloperSetupGuide({ profile }) {
   const cloneCommand = "gh --version\ngh auth login\ngh auth setup-git\ngit clone --single-branch --branch " + branch + " https://github.com/lincomdistribuidora/comercio-cloud.git comercio-cloud\ncd comercio-cloud";
   const updateCommand = "git switch " + branch + "\ngit pull --ff-only origin " + branch;
   const workspaceCommand = "npm ci\nnpm ci --prefix functions";
-  const singleFunctionDeploy = "firebase deploy --only functions:orbita:" + selectedFunction + " --project comercio-cloud";
+  const singleFunctionDeploy = "npm run deploy:function -- --name " + selectedFunction + " --project comercio-cloud";
   const status = {
     granted: { title: "Acesso GitHub confirmado", detail: "Você pode clonar a branch depois de autenticar sua conta GitHub nesta máquina.", className: "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200" },
     invited: { title: "Pendente: aceitar o convite do GitHub", detail: "Aceite o convite para liberar o acesso ao repositório privado. O status pode continuar como convite enviado até o administrador sincronizar novamente; após aceitar, você já pode tentar clonar.", className: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" },
@@ -108,7 +108,9 @@ export function DeveloperSetupGuide({ profile }) {
           {functionNames.map(name => <option key={name} value={name}>{name}</option>)}
         </select>
       </label>
-      <CommandBlock label="Deploy individual · somente usuário autorizado" command={singleFunctionDeploy}/>
+      <CommandBlock label="Deploy individual · execução controlada" command={singleFunctionDeploy}/>
+      <p className="mt-3 text-xs leading-5">Para publicar o codebase completo sem iniciar dezenas de revisões ao mesmo tempo, rode o script sequencial na raiz do projeto. Ele valida os nomes exportados, executa uma Function por vez e para na primeira falha; se houver erro de cota, ajuste a cota antes de continuar.</p>
+      <CommandBlock label="Deploy em sequência · todas as Functions · somente usuário autorizado" command="npm run deploy:functions -- --project comercio-cloud"/>
       <CommandBlock label="Consultar Functions publicadas" command="firebase functions:list --project comercio-cloud"/>
     </div>
 
