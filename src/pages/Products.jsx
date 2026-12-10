@@ -377,7 +377,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     category: /^(?:categoria(?:\s*\/\s*grupo)?|grupo)\s*/i,
     variant: /^(?:tamanho(?:\s*\/\s*apresenta[cç][aã]o)?|apresenta[cç][aã]o)\s*/i,
     productFamily: /^(?:fam[ií]lia(?:\s+(?:do\s+produto|\/\s*marca))?|marca(?:\s+do\s+produto)?)\s*/i,
-    productColor: /^(?:cor(?:\s+de\s+identifica[cç][aã]o)?)\s*/i,
+    productColor: /^(?:a\s+)?(?:(?:paleta\s+de\s+)?cor(?:\s+(?:de\s+identifica[cç][aã]o|do\s+cart[aã]o|do\s+produto))?|paleta\s+de\s+cores)\s*/i,
     productIcon: /^(?:(?:ícone|icone)(?:\s+do\s+cart[aã]o)?)\s*/i,
     description: /^(?:descri[cç][aã]o(?:\s+do\s+produto)?)\s*/i,
     invoiceName: /^(?:nome\s+(?:do\s+produto\s+)?na\s+nota|nome\s+do\s+produto\s+na\s+nota)\s*/i,
@@ -437,9 +437,18 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (name === "productColor") {
       if (/^#[0-9a-f]{6}$/i.test(spoken)) return spoken;
       const colorValues = {
-        azul: "#0ea5e9", verde: "#10b981", vermelho: "#ef4444",
-        amarelo: "#facc15", roxo: "#8b5cf6", laranja: "#f97316",
-        preto: "#111827", branco: "#ffffff", cinza: "#64748b",
+        amarelo: "#facc15", "amarelo claro": "#fef08a", "amarelo escuro": "#ca8a04",
+        azul: "#0ea5e9", "azul claro": "#7dd3fc", "azul escuro": "#1d4ed8",
+        "azul marinho": "#1e3a8a", "azul ciano": "#00ffff", "azul siames": "#00ffff",
+        ciano: "#00ffff", turquesa: "#14b8a6",
+        verde: "#10b981", "verde claro": "#86efac", "verde escuro": "#166534",
+        oliva: "#808000", vermelho: "#ef4444", "vermelho claro": "#fca5a5",
+        "vermelho escuro": "#991b1b", rosa: "#ec4899", "rosa claro": "#f9a8d4",
+        roxo: "#8b5cf6", violeta: "#8b5cf6", lilas: "#c084fc", laranja: "#f97316",
+        coral: "#fb7185", magenta: "#d946ef", vinho: "#722f37",
+        marrom: "#92400e", castanho: "#92400e", bege: "#d6c3a1", creme: "#fffdd0",
+        dourado: "#d4af37", prata: "#c0c0c0", preto: "#111827", branco: "#ffffff",
+        cinza: "#64748b", "cinza claro": "#cbd5e1", "cinza escuro": "#334155",
       };
       return colorValues[normalized] || "";
     }
@@ -616,7 +625,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const targetNames = selectedNames.length ? selectedNames : [field.name];
     const parsed = parseProductVoiceForForm(text);
     const parsedFields = Object.entries(parsed.fields).filter(([, value]) => value !== undefined);
-    const command = text.match(/^\s*(?:alterar|altere|editar|edite|atualizar|atualize|criar|crie|cadastrar|cadastre|preencher|preencha)(?:\s+campo)?\s+/i);
+    const command = text.match(/^\s*(?:ajustar|ajuste|alterar|altere|editar|edite|atualizar|atualize|criar|crie|cadastrar|cadastre|preencher|preencha)(?:\s+campo)?\s+/i);
     let explicitCommandValue = "";
     if (command && targetNames.length === 1) {
       const remainder = text.slice(command[0].length);
