@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { CheckCircle2, Circle, Copy, ExternalLink } from "lucide-react";
 
+const functionNames = ["commercialPlans","updatesHistory","developerContributions","githubDeveloperOAuthStart","githubDeveloperOAuthCallback","transportEnrollment","transportManagement","transportCommunications","partnerMarketplace","instagramStatus","instagramStart","instagramSelect","instagramSync","instagramPreferences","instagramDisconnect","instagramOAuth","memberships","ownedEstablishments","accountEntry","partnerReport","partnerEnrollment","referralPreview","searchProductImages","importProductImage","command","workspace","publicStore","tenantUsage","platformUsage","tenantData","usagePricingConfig","supportTickets","notificationCenter","industrySuggestions","paymentAdministration","billingAdministration","billingCycle","partnerTestTrialCycle","qualityManagement","getPublicSponsorCarousel","createSponsorPix","createSponsorPixTest","getSponsorPaymentStatus","getSponsorPayments","sponsorPaymentWebhook","getSponsorPaymentConfig","setSponsorPaymentEnvironment","expireMonthlySponsorships","partnerPublicCatalog"];
+
 const operatingSystems = [
   { id: "windows", label: "Windows" },
   { id: "macos", label: "macOS" },
@@ -10,7 +12,7 @@ const operatingSystems = [
 const installCommands = {
   windows: {
     note: "Abra o PowerShell. O winget está disponível nas versões atuais do Windows 10/11. Depois da instalação, feche e abra o terminal novamente.",
-    command: "winget install --id OpenJS.NodeJS.LTS -e\nwinget install --id Git.Git -e\nwinget install --id EclipseAdoptium.Temurin.21.JDK -e\nwinget install --id GitHub.cli -e\nnpm install --global firebase-tools",
+    command: "winget install --id OpenJS.NodeJS.22 -e\nwinget install --id Git.Git -e\nwinget install --id EclipseAdoptium.Temurin.21.JDK -e\nwinget install --id GitHub.cli -e\nnpm install --global firebase-tools",
   },
   macos: {
     note: "No Terminal, instale o Homebrew se ainda não tiver. O Node 22 atende à versão exigida pelo projeto.",
@@ -39,11 +41,13 @@ function CommandBlock({ command, label }) {
 
 export function DeveloperSetupGuide({ profile }) {
   const [os, setOs] = useState("windows");
+  const [selectedFunction, setSelectedFunction] = useState("workspace");
   const branch = profile?.branchName || ("dev-orbita-" + String(profile?.githubUsername || "seu-usuario").toLowerCase());
   const access = profile?.githubAccessStatus || "not_configured";
   const cloneCommand = "gh --version\ngh auth login\ngh auth setup-git\ngit clone --single-branch --branch " + branch + " https://github.com/lincomdistribuidora/comercio-cloud.git comercio-cloud\ncd comercio-cloud";
   const updateCommand = "git switch " + branch + "\ngit pull --ff-only origin " + branch;
   const workspaceCommand = "npm ci\nnpm ci --prefix functions";
+  const singleFunctionDeploy = "firebase deploy --only functions:orbita:" + selectedFunction + " --project comercio-cloud";
   const status = {
     granted: { title: "Acesso GitHub confirmado", detail: "Você pode clonar a branch depois de autenticar sua conta GitHub nesta máquina.", className: "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200" },
     invited: { title: "Pendente: aceitar o convite do GitHub", detail: "Aceite o convite para liberar o acesso ao repositório privado. O status pode continuar como convite enviado até o administrador sincronizar novamente; após aceitar, você já pode tentar clonar.", className: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" },
@@ -87,9 +91,32 @@ export function DeveloperSetupGuide({ profile }) {
       <p className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-300">Não compartilhe esse arquivo nem o token administrativo do repositório. O arquivo local é ignorado pelo Git. Para a simulação simples, continue usando “Vincular conta de teste” sem criar OAuth App.</p>
     </div>
 
+    <div className="mt-5 rounded-xl border border-sky-300 bg-sky-50 p-4 text-sm dark:border-sky-900 dark:bg-sky-950/30">
+      <h4 className="font-semibold">Arquivos de ambiente e dados locais</h4>
+      <p className="mt-1 text-xs leading-5">Para rodar com Firebase Emulator, copie <code>.env.emulator.example</code> para <code>.env.emulator</code> na raiz. Esse arquivo faz o frontend apontar para o projeto fictício <code>demo-orbita-local</code> e para os emuladores locais. No Git Bash:</p>
+      <CommandBlock label="Na raiz do repositório · Git Bash" command="cp .env.emulator.example .env.emulator\ncp functions/.env.example functions/.env.demo-orbita-local"/>
+      <p className="mt-2 text-xs leading-5">No PowerShell, use <code>Copy-Item .env.emulator.example .env.emulator</code> e <code>Copy-Item functions/.env.example functions/.env.demo-orbita-local</code>. O segundo arquivo guarda parâmetros do backend para o projeto de emulador. Revise <code>META_REDIRECT_URI</code> somente se for testar a integração local do Instagram. A aplicação básica pode rodar sem credenciais reais.</p>
+      <p className="mt-2 text-xs leading-5">Integrações que exigem secrets de teste podem usar <code>functions/.secret.local</code> quando a Function estiver configurada para esse mecanismo. Crie esse arquivo manualmente apenas para um teste específico e com credenciais descartáveis; consulte o código/documentação da integração para saber os nomes exigidos. Os arquivos locais são ignorados pelo Git: não os envie em commits ou PRs. Nunca coloque senha, token administrativo ou segredo em variáveis <code>VITE_*</code>; elas são incorporadas ao frontend.</p>
+      <p className="mt-2 text-xs leading-5">Use <code>.env.example</code> para o modo demo sem Firebase e <code>.env.emulator</code> para o modo emulador. Não use credenciais nem dados de produção no ambiente local.</p>
+    </div>
+
+    <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-900 dark:bg-amber-950/30">
+      <h4 className="font-semibold">Publicar uma Function por vez</h4>
+      <p className="mt-1 text-xs leading-5">O comando <code>functions:orbita</code> publica o codebase inteiro. Para preparar um deploy individual, selecione a Function abaixo. O comando gerado publica apenas essa Function, mas aponta para o projeto de produção <code>comercio-cloud</code> e exige autorização Firebase/IAM concedida pela administração. Para desenvolver e testar, use sempre os emuladores acima.</p>
+      <label className="mt-3 block text-xs font-semibold">Function
+        <select className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={selectedFunction} onChange={event => setSelectedFunction(event.target.value)}>
+          {functionNames.map(name => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>
+      <CommandBlock label="Deploy individual · somente usuário autorizado" command={singleFunctionDeploy}/>
+      <CommandBlock label="Consultar Functions publicadas" command="firebase functions:list --project comercio-cloud"/>
+    </div>
+
     <div className="mt-5 space-y-4">
       <div><p className="text-sm font-semibold">Clonar a branch com GitHub CLI (<code>gh</code>)</p><p className="mt-1 text-xs text-slate-500"><code>gh</code> é o GitHub CLI, um programa separado do Git. Ele é instalado na etapa anterior. No Windows, feche e abra o terminal após instalar. Rode <code>gh auth login</code> antes de <code>gh auth setup-git</code>; o primeiro autentica e o segundo configura o Git para usar essa autenticação.</p><CommandBlock label="Verificar CLI, autenticar e clonar" command={cloneCommand}/><details className="mt-3 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700"><summary className="cursor-pointer font-semibold">Alternativa: usar Git Credential Manager no lugar de gh</summary><p className="mt-2 text-xs leading-5 text-slate-500">O Git Credential Manager é outra ferramenta de autenticação. No Windows ele costuma vir com o Git for Windows; no macOS pode ser instalado com Homebrew; no Linux siga o guia oficial. Depois de instalado e configurado, clone com Git:</p><p className="mt-2 text-xs"><a className="text-blue-700 underline dark:text-blue-300" href="https://github.com/git-ecosystem/git-credential-manager/blob/main/docs/install.md" target="_blank" rel="noreferrer">Instalar Git Credential Manager</a></p><CommandBlock label="GCM configurado" command={"git-credential-manager configure\ngit clone --single-branch --branch " + branch + " https://github.com/lincomdistribuidora/comercio-cloud.git comercio-cloud\ncd comercio-cloud"}/></details><p className="mt-2 text-xs text-slate-500">A autenticação é feita na conta GitHub do desenvolvedor. Nenhum segredo do administrador ou credencial de produção é necessário.</p></div>
       <div><p className="text-sm font-semibold">Instalar dependências do projeto</p><CommandBlock label="Na pasta comercio-cloud" command={workspaceCommand}/></div>
+      <div><p className="text-sm font-semibold">Conferir versões instaladas</p><CommandBlock label="Git Bash ou terminal do VS Code" command="node --version\nnpm --version\ngit --version\ngh --version\nfirebase --version"/></div>
+      <div><p className="text-sm font-semibold">Validar o código antes de enviar alterações</p><CommandBlock label="Na raiz do repositório" command="npm test\nnpm --prefix functions test\nnpm --prefix functions run check\nnpm run build -- --mode emulator"/></div>
       <div><p className="text-sm font-semibold">Atualizar sua branch depois</p><CommandBlock label="Puxar alterações da sua branch remota" command={updateCommand}/></div>
       <div><p className="text-sm font-semibold">Terminal 1 · Firebase Emulator Suite</p><CommandBlock label="Na raiz do repositório" command="firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage"/></div>
       <div><p className="text-sm font-semibold">Terminal 2 · aplicação em modo emulador</p><CommandBlock label="Na raiz do repositório" command="npm run dev -- --mode emulator"/></div>

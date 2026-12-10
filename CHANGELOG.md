@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0] - 2026-12-10
+
+### Adicionado
+- Completa a documentação para sócios desenvolvedores aprovados com instalação local, configuração de arquivos de ambiente, uso dos emuladores e comandos de validação.
+- Permite selecionar uma Cloud Function e gerar o comando de deploy individual; inclui consulta da lista publicada e destaca que produção exige autorização Firebase.
+
+
 ## [0.34.17] - 2026-12-10
 
 ### Melhorado
