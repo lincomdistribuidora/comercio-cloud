@@ -2399,6 +2399,26 @@
     "profileSeparation": "The partner profile is separate from the customer’s operational workspace. The demo does not create businesses, enable modules, or charge fees.",
     "plans": "Explore plans",
     "support": "Support center",
-    "program": "Partner program"
+    "program": "Partner program",
+    "salesTotalRule": "The total must be {{total}} and the majority member must have the larger share. The developer must be active. To share the partner portion with sales, enable the sales profile too.",
+    "update": "Refresh",
+    "customer": "Customer",
+    "noPhone": "No phone number",
+    "customPlan": "Custom plan",
+    "simulation": "Simulation",
+    "monthly": "/month",
+    "yourOffer": "Your offer",
+    "replyAria": "Reply to customer",
+    "offerAria": "Monthly offer in reais",
+    "writeReply": "Write a reply",
+    "offerBRL": "Offer (R$/month)",
+    "respond": "Reply",
+    "saveProfiles": "Save profiles and contribution",
+    "saving": "Saving…",
+    "salesSaving": "Save sales profile",
+    "saveTeamRules": "Save team rules",
+    "teamTermsRule": "The total must be {{total}} and the majority member must have the larger share. The developer must have an active profile; to split the partner share with sales, enable the sales profile too.",
+    "customerGreeting": "Hello,",
+    "savingCatalog": "Saving…"
   }
 }
