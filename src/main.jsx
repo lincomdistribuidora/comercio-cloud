@@ -1,7 +1,12 @@
 import React, { lazy, Suspense, useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import "./index.css";
+import "./i18n";
 import { isFirebase } from "./infrastructure/firebase";
 import { PartnerLab } from "./pages/PartnerLab";
 import { BillingLab } from "./pages/BillingLab";
+import { installClientErrorCapture } from "./observability/clientErrors";
+
 const PartnerEntryGate = lazy(() => import("./components/PartnerEntryGate").then(module => ({ default: module.PartnerEntryGate })));
 const CommercialPlans = lazy(() => import("./pages/CommercialPlans").then(module => ({ default: module.CommercialPlans })));
 const PartnerPortal = lazy(() => import("./pages/PartnerPortal").then(module => ({ default: module.PartnerPortal })));
@@ -10,11 +15,7 @@ const PartnerLanding = lazy(() => import("./pages/PartnerLanding").then(module =
 const SponsorPage = lazy(() => import("./pages/SponsorPage").then(module => ({ default: module.SponsorPage })));
 const Support = lazy(() => import("./pages/Support").then(module => ({ default: module.Support })));
 const Updates = lazy(() => import("./pages/Updates").then(module => ({ default: module.Updates })));
-import { createRoot } from "react-dom/client";
-import "./index.css";
-import "./i18n";
 const App = lazy(() => import("./App"));
-import { installClientErrorCapture } from "./observability/clientErrors";
 
 installClientErrorCapture();
 
@@ -24,7 +25,8 @@ function currentRoute() {
 }
 
 /** Mantém as rotas da aplicação sincronizadas com navegação por hash e histórico. */
-function Root() {\n  const loadingScreen = <div className="grid min-h-screen place-items-center text-sm text-slate-500" role="status">Carregando Órbita…</div>;
+function Root() {
+  const loadingScreen = <div className="grid min-h-screen place-items-center text-sm text-slate-500" role="status">Carregando Órbita…</div>;
   const [route, setRoute] = useState(currentRoute);
   useEffect(() => {
     const update = () => {
