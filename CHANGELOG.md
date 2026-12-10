@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.34.9] - 2026-12-10
+
+### Corrigido
+- Deixa o modo de voz geral como padrão; focar um campo não aplica mais um filtro silencioso.
+- Adiciona controles explícitos para falar com todos os campos ou selecionar campos individualmente, limpando a fala atual ao trocar o modo sem apagar sugestões.
+- Permite criar novamente sugestões de campos recusados ou apagados.
+- Interpreta categorias no plural e quantidades faladas por extenso no estoque mínimo, incluindo a conversão de três pacotes para unidades-base.
+
 ## [0.34.8] - 2026-12-10
 
 ### Melhorado
