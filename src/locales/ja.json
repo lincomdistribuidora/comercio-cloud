@@ -1438,6 +1438,8 @@
       "inactive": "無効",
       "cancelled": "キャンセル済み",
       "pending": "処理中"
-    }
+    },
+    "statusLabel": "状態",
+    "webhookLabel": "Orders webhook:"
   }
 }
