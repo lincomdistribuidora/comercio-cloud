@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.37.4] - 2026-12-10
+
+### Adicionado
+- Registra tamanho total e gzip do build, quantidade de arquivos, JavaScript, CSS e maiores assets na linha do tempo de qualidade DEV.
+- Organiza a documentação do desenvolvedor em cards expansíveis, salva o progresso por perfil no navegador e inclui checklist pré-deploy.
+
+### Alterado
+- Divide o carregamento do aplicativo e das páginas públicas/parceiro em pacotes sob demanda e separa os SDKs Firebase em chunks menores.
+
+
 ## [0.37.3] - 2026-12-10
 
 ### Corrigido
