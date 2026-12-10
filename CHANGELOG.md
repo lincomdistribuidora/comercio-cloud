@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.34.12] - 2026-12-10
+
+### Melhorado
+- Permite criar ícones SVG por estabelecimento com colagem de marcação SVG ou envio de arquivo vetorial, aceitando exportações de bibliotecas como Bootstrap Icons e React Icons sem instalar dependências adicionais.
+- Permite renomear ou remover cada ícone, inclusive os padrões do Órbita, com as alterações isoladas ao estabelecimento; mantém ao menos um ícone ativo.
+- Valida SVGs no frontend e nas Functions, limitando elementos e atributos vetoriais seguros antes de salvá-los nas configurações do estabelecimento.
+- Exibe os SVGs nos cartões de prévia e na lista de produtos.
+
 ## [0.34.11] - 2026-12-10
 
 ### Melhorado
