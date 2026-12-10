@@ -1916,6 +1916,7 @@
     "visitSaved": "Visit recorded. The next reminder date was updated.",
     "appointmentRequired": "Enter the customer, service, and date/time.",
     "appointmentSaved": "Appointment saved.",
-    "whatsappMessage": "Hi {{name}}! It’s been a little while since your last barbershop visit. Would you like to book your next haircut? Reply here if you prefer."
+    "whatsappMessage": "Hi {{name}}! It’s been a little while since your last barbershop visit. Would you like to book your next haircut? Reply here if you prefer.",
+    "categoryHair": "Hair"
   }
 }
