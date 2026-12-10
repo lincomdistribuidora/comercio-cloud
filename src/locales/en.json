@@ -2454,7 +2454,7 @@
     "dateClear": "Clear",
     "dateOrder": "The end date must be the same as or later than the start date.",
     "catalogSiteTitle": "Your Orbita catalog site",
-    "saveCatalog": "Orbita module catalog",
+    "saveCatalog": "Save catalog",
     "catalogCopied": "Copy link",
     "monthlyQuoteCopied": "Discuss the proposal",
     "alertDescription": "Manage your alerts",
@@ -2525,6 +2525,7 @@
     "financialContribution": "I want to contribute financially to Orbita (recommended). This is enabled by default for eligibility for the partnership model, standard commissions, and the annual 20% bonus. Usage costs may still apply if unchecked.",
     "payoutEnablement": "Statements, reconciliation, and payout requests will be enabled after payment and webhook integration. Estimated balances are not available funds.",
     "annualBonusDescription": "20% of net revenue is reserved for the annual bonus. Distribution depends on annual closing, reconciled payments and refunds, verified costs, and program eligibility. Final amounts require an auditable calculation.",
-    "pixDisclaimer": "The Pix key does not replace the authorized Mercado Pago account connection. Split payments and payouts require provider OAuth and approval. Real transfers are not enabled yet."
+    "pixDisclaimer": "The Pix key does not replace the authorized Mercado Pago account connection. Split payments and payouts require provider OAuth and approval. Real transfers are not enabled yet.",
+    "catalogDraft": "Draft"
   }
 }
