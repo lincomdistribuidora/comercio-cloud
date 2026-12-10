@@ -32,8 +32,7 @@ function PropertyCover({ tenantId, property }) {
 
 /** Jornada guiada de captação, avaliação, documentação e gestão da carteira imobiliária. */
 export function PropertyManagement({ data, member, run, busy, user, tenantId }) {
-  const { t, i18n } = useTranslation();
-  const locale = i18n.language === "ja" ? "ja-JP" : i18n.language === "en" ? "en-US" : "pt-BR";
+  const { t } = useTranslation();
   const steps = [t("propertyManagement.stepOwner"), t("propertyManagement.stepPurpose"), t("propertyManagement.stepFeatures"), t("propertyManagement.stepReview")];
   const rows = useMemo(() => data.properties || [], [data.properties]);
   const isOwner = member.role === "owner";
