@@ -125,8 +125,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setImageSearchError("");
     try {
       const result = await productImages.searchPublic(tenantId, query, page);
-      setImageSearch({ query, page, results: result.results || [], index: Math.min(index, Math.max(0, (result.results || []).length - 1)), total: result.total || 0 });
-      if (!result.results?.length) setImageSearchError("Não encontrei imagens para essa pesquisa. Tente incluir marca e apresentação no nome.");
+      setImageSearch({ query: result.searchTerms || query, originalQuery: query, page, results: result.results || [], index: Math.min(index, Math.max(0, (result.results || []).length - 1)), total: result.total || 0 });
+      if (!result.results?.length) setImageSearchError("A busca pública não encontrou esse produto no catálogo do Open Food Facts. O catálogo é colaborativo e pode não ter todos os produtos. Anexe uma foto ou tire uma foto pela câmera do dispositivo.");
     } catch (error) {
       setImageSearchError(error.message || "Não foi possível pesquisar imagens agora.");
     } finally {
@@ -1044,13 +1044,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             </div>
             <div className="sm:col-span-3 rounded-lg border p-3">
               <p className="font-medium">Imagem do produto</p>
-              <p className="mt-1 text-xs text-slate-500">Você pode pesquisar uma imagem online e baixá-la, ou anexar JPG, PNG ou WebP. O arquivo será associado ao produto ao salvar.</p>
+              <p className="mt-1 text-xs text-slate-500">Pesquise uma imagem online ou anexe JPG, PNG ou WebP. Em celulares, use a câmera traseira no seletor de imagem. A foto será associada ao produto ao salvar.</p>
+              <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Se o catálogo público não tiver o produto, anexe ou tire uma foto. A identificação automática da foto por IA ainda não está ativa: será opcional e dependerá de provedor e custo. Consulte a disponibilidade e os valores com um sócio representante do Órbita.</p>
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 {(stagedImageId || edit?.imageId) && <ProductImage tenantId={tenantId} product={{ id: edit?.id || "", imageId: stagedImageId || edit?.imageId }} />}
                 <Field
-                  label="Anexar imagem"
+                  label="Anexar ou tirar foto"
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
+                  capture="environment"
                   disabled={uploading}
                   onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }}
                 />
