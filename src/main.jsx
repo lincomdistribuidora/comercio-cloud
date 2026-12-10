@@ -1,19 +1,19 @@
-import { PartnerEntryGate } from "./components/PartnerEntryGate";
-import { CommercialPlans } from "./pages/CommercialPlans";
-import { PartnerPortal } from "./pages/PartnerPortal";
-import { PublicPartnerCatalog } from "./pages/PublicPartnerCatalog";
-import { PartnerLanding } from "./pages/PartnerLanding";
-import { SponsorPage } from "./pages/SponsorPage";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { isFirebase } from "./infrastructure/firebase";
 import { PartnerLab } from "./pages/PartnerLab";
 import { BillingLab } from "./pages/BillingLab";
-import { Support } from "./pages/Support";
-import { Updates } from "./pages/Updates";
-import React, { useEffect, useState } from "react";
+const PartnerEntryGate = lazy(() => import("./components/PartnerEntryGate").then(module => ({ default: module.PartnerEntryGate })));
+const CommercialPlans = lazy(() => import("./pages/CommercialPlans").then(module => ({ default: module.CommercialPlans })));
+const PartnerPortal = lazy(() => import("./pages/PartnerPortal").then(module => ({ default: module.PartnerPortal })));
+const PublicPartnerCatalog = lazy(() => import("./pages/PublicPartnerCatalog").then(module => ({ default: module.PublicPartnerCatalog })));
+const PartnerLanding = lazy(() => import("./pages/PartnerLanding").then(module => ({ default: module.PartnerLanding })));
+const SponsorPage = lazy(() => import("./pages/SponsorPage").then(module => ({ default: module.SponsorPage })));
+const Support = lazy(() => import("./pages/Support").then(module => ({ default: module.Support })));
+const Updates = lazy(() => import("./pages/Updates").then(module => ({ default: module.Updates })));
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import "./i18n";
-import App from "./App";
+const App = lazy(() => import("./App"));
 import { installClientErrorCapture } from "./observability/clientErrors";
 
 installClientErrorCapture();
@@ -24,7 +24,7 @@ function currentRoute() {
 }
 
 /** Mantém as rotas da aplicação sincronizadas com navegação por hash e histórico. */
-function Root() {
+function Root() {\n  const loadingScreen = <div className="grid min-h-screen place-items-center text-sm text-slate-500" role="status">Carregando Órbita…</div>;
   const [route, setRoute] = useState(currentRoute);
   useEffect(() => {
     const update = () => {
@@ -45,14 +45,14 @@ function Root() {
   const partnerPath = route === "parceiros" || route.startsWith("parceiros/");
   if (import.meta.env.DEV && window.location.pathname === "/teste-comissoes") return <PartnerLab />;
   if (import.meta.env.DEV && window.location.pathname === "/teste-cobrancas") return <BillingLab />;
-  if (route === "atualizacoes") return <Updates />;
-  if (isFirebase && route === "suporte") return <Support />;
-  if (isFirebase && route === "parceiros") return <PartnerLanding />;
-  if (isFirebase && route.startsWith("parceiros/catalogo/")) return <PublicPartnerCatalog />;
-  if (isFirebase && (route === "patrocinador" || route.startsWith("patrocinador/"))) return <SponsorPage />;
-  if (isFirebase && partnerPath) return <PartnerPortal />;
-  if (isFirebase && route === "planos") return <CommercialPlans />;
-  return <PartnerEntryGate><App /></PartnerEntryGate>;
+  if (route === "atualizacoes") return <Suspense fallback={loadingScreen}><Updates /></Suspense>;
+  if (isFirebase && route === "suporte") return <Suspense fallback={loadingScreen}><Support /></Suspense>;
+  if (isFirebase && route === "parceiros") return <Suspense fallback={loadingScreen}><PartnerLanding /></Suspense>;
+  if (isFirebase && route.startsWith("parceiros/catalogo/")) return <Suspense fallback={loadingScreen}><PublicPartnerCatalog /></Suspense>;
+  if (isFirebase && (route === "patrocinador" || route.startsWith("patrocinador/"))) return <Suspense fallback={loadingScreen}><SponsorPage /></Suspense>;
+  if (isFirebase && partnerPath) return <Suspense fallback={loadingScreen}><PartnerPortal /></Suspense>;
+  if (isFirebase && route === "planos") return <Suspense fallback={loadingScreen}><CommercialPlans /></Suspense>;
+  return <Suspense fallback={loadingScreen}><PartnerEntryGate><App /></PartnerEntryGate></Suspense>;
 }
 
 
