@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.34.13] - 2026-12-10
+
+### Corrigido
+- Corrige a seleção em lote de campos de voz, usando a consulta correta para o conjunto de campos rastreados.
+
 ## [0.34.12] - 2026-12-10
 
 ### Melhorado
