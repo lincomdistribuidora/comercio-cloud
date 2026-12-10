@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.34.7] - 2026-12-10
+
+### Corrigido
+- Identifica a aplicação corretamente nas consultas ao Open Food Facts, reduzindo recusas da fonte pública.
+- Diferencia falhas de conexão, limitação temporária (HTTP 429/503) e resposta inválida, com diagnóstico no log local sem registrar o termo pesquisado.
+
 ## [0.34.6] - 2026-12-09
 
 ### Melhorado
