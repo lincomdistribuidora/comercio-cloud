@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.14] - 2026-12-10
+
+### Melhorado
+- Exibe o valor atual do formulário e a sugestão como comparação “Antes/Depois” durante a edição.
+- Adiciona microfone exclusivo por sugestão e controles para limpar, digitar ou ditar somente no campo editado, sem aplicar mudanças ao formulário antes da confirmação.
+- A primeira fala substitui o valor proposto e as falas seguintes são acrescentadas; aceitar uma sugestão encerra a edição ativa.
+
 ## [0.34.13] - 2026-12-10
 
 ### Corrigido
