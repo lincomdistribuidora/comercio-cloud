@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T21:43:57.098Z",
+  "updatedAt": "2026-12-10T21:45:22.876Z",
   "reports": [
     {
       "id": "48561960255-1",
@@ -5639,6 +5639,49 @@
       "commit": "384e4eaf715b23a4dbde9e977d557b59793f885c",
       "runId": "48654509996",
       "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48654509996",
+      "lint": {
+        "status": "failure",
+        "errors": 1,
+        "warnings": 0,
+        "findings": [
+          {
+            "file": "src/pages/Menus.jsx",
+            "line": 552,
+            "rule": "parser",
+            "severity": 2,
+            "message": "Parsing error: Unexpected token \"menusPage.itemsCount\""
+          }
+        ]
+      },
+      "buildMetrics": null,
+      "checks": {
+        "buildMetrics": "skipped",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "failure",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "48654702092-1",
+      "createdAt": "2026-12-10T21:45:21.945Z",
+      "version": "0.37.9",
+      "branch": "dev",
+      "commit": "d4d2d5c3b4479735d6872a70ae9f1db75241aa8b",
+      "runId": "48654702092",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48654702092",
       "lint": {
         "status": "failure",
         "errors": 1,
