@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.34.16] - 2026-12-10
+
+### Corrigido
+- Aceita SVGs copiados de bibliotecas como Bootstrap Icons, removendo metadados como `<title>` e `<desc>` antes de validar e salvar.
+- Remove a opção de ícone reserva e exige um SVG para criar ícones personalizados.
+
 ## [0.34.15] - 2026-12-10
 
 ### Corrigido

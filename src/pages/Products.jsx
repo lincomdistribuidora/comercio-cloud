@@ -31,6 +31,7 @@ const normalizedVoice = (value) => String(value || "").normalize("NFD").replace(
 
 const PRODUCT_ICON_SVG_NS = "http://www.w3.org/2000/svg";
 const PRODUCT_ICON_SVG_TAGS = new Set(["svg", "g", "path", "circle", "rect", "line", "polyline", "polygon", "ellipse"]);
+const PRODUCT_ICON_SVG_METADATA_TAGS = new Set(["title", "desc", "metadata"]);
 const PRODUCT_ICON_SVG_ATTRIBUTES = new Set([
   "viewBox", "width", "height", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
   "fill-rule", "clip-rule", "fill-opacity", "stroke-opacity", "opacity", "stroke-dasharray", "stroke-dashoffset",
@@ -54,6 +55,7 @@ function sanitizeProductIconSvg(source) {
       return null;
     }
     const tag = node.localName;
+    if (PRODUCT_ICON_SVG_METADATA_TAGS.has(tag)) return null;
     if (!PRODUCT_ICON_SVG_TAGS.has(tag) || (!isRoot && tag === "svg")) {
       throw new Error("O SVG contém um elemento não permitido. Use apenas formas e caminhos vetoriais.");
     }
@@ -133,7 +135,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [productPreviewRevision, setProductPreviewRevision] = useState(0),
     [showIconManager, setShowIconManager] = useState(false),
     [customIconLabel, setCustomIconLabel] = useState(""),
-    [customIconGlyph, setCustomIconGlyph] = useState("package"),
     [customIconSvg, setCustomIconSvg] = useState(""),
     [iconLabelDrafts, setIconLabelDrafts] = useState({}),
     [iconManagerError, setIconManagerError] = useState(""),
@@ -313,19 +314,20 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       setIconManagerError("Já existe um ícone com esse nome.");
       return;
     }
-    let svg = "";
-    if (customIconSvg.trim()) {
-      try { svg = sanitizeProductIconSvg(customIconSvg); } catch (error) {
-        setIconManagerError(error.message || "Não foi possível validar o SVG.");
-        return;
-      }
+    if (!customIconSvg.trim()) {
+      setIconManagerError("Cole o SVG do ícone ou envie um arquivo SVG.");
+      return;
     }
-    const icon = { id, label: label.slice(0, 40), glyph: customIconGlyph, ...(svg ? { svg } : {}) };
+    let svg;
+    try { svg = sanitizeProductIconSvg(customIconSvg); } catch (error) {
+      setIconManagerError(error.message || "Não foi possível validar o SVG.");
+      return;
+    }
+    const icon = { id, label: label.slice(0, 40), svg };
     const saved = await saveCustomProductIcons([...customProductIcons.filter((item) => item.id !== id), icon]);
     if (saved) {
       setCustomIconLabel("");
       setCustomIconSvg("");
-      setCustomIconGlyph("package");
       const fileInput = formRef.current?.elements.namedItem("customIconSvgFile");
       if (fileInput) fileInput.value = "";
       setIconManagerError("");
@@ -1339,20 +1341,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <div className="mt-3 space-y-3 rounded-lg border p-3">
                     <p className="text-sm">Os ícones padrão já vêm no Órbita. Você pode renomear ou remover cada um só desta empresa. Para criar um ícone, cole o SVG exportado de uma biblioteca como Bootstrap Icons ou React Icons, ou envie um arquivo .svg. O Órbita guarda uma cópia vetorial no cadastro da empresa; o código da biblioteca não é instalado no projeto.</p>
                     <div className="grid gap-3">
-                      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                        <Field label="Nome do novo ícone" name="customIconLabel" value={customIconLabel} onChange={(e) => setCustomIconLabel(e.target.value)} maxLength={40} placeholder="Ex.: Refrigerante, Ferramentas ou Limpeza" />
-                        <Field label="Ícone reserva se não usar SVG" name="customIconGlyph">
-                          <select name="customIconGlyph" value={customIconGlyph} onChange={(e) => setCustomIconGlyph(e.target.value)}>
-                            {DEFAULT_PRODUCT_ICONS.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.id] || "◇"} {item.label}</option>)}
-                          </select>
-                        </Field>
-                      </div>
+                      <Field label="Nome do novo ícone" name="customIconLabel" value={customIconLabel} onChange={(e) => setCustomIconLabel(e.target.value)} maxLength={40} placeholder="Ex.: Carro, Refrigerante, Ferramentas ou Limpeza" />
                       <label className="block space-y-1.5 text-sm font-medium">
-                        SVG do ícone (opcional se usar o ícone reserva)
-                        <textarea name="customIconSvg" rows={4} value={customIconSvg} onChange={(e) => setCustomIconSvg(e.target.value)} placeholder={'<svg viewBox="0 0 24 24"><path d="..."/></svg>'} />
+                        SVG do ícone
+                        <textarea name="customIconSvg" rows={5} value={customIconSvg} onChange={(e) => setCustomIconSvg(e.target.value)} placeholder={'<svg viewBox="0 0 24 24"><path d="..."/></svg>'} />
+                        <span className="block text-xs text-slate-500">Cole o SVG completo ou envie o arquivo. Metadados como &lt;title&gt; e &lt;desc&gt; são removidos automaticamente.</span>
                       </label>
                       <label className="block space-y-1.5 text-sm font-medium">
-                        Ou enviar arquivo SVG
+                        Enviar arquivo SVG
                         <input name="customIconSvgFile" type="file" accept=".svg,image/svg+xml" onChange={(e) => readCustomIconFile(e.target.files?.[0])} />
                       </label>
                       <div><Button type="button" disabled={iconManagerBusy} onClick={createCustomProductIcon}>Criar ícone</Button></div>
