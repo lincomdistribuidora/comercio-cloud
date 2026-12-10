@@ -1,30 +1,33 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { LanguageSelector } from "../components/LanguageSelector";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
 import { Card } from "../components/ui";
 import { ArrowUpRight, LayoutDashboard, Users, Package, Wallet, Globe, Home, LifeBuoy } from "lucide-react";
 
 const catalogItems = {
-  overview: ["Visão geral", "Indicadores para acompanhar a operação.", LayoutDashboard],
-  sales: ["Vendas e atendimento", "Organização de vendas, pedidos e atendimento.", Package],
-  inventory: ["Estoque e produtos", "Cadastro de produtos, movimentações e reposição.", Package],
-  finance: ["Gestão financeira", "Contas, despesas e visão financeira.", Wallet],
-  customers: ["Clientes e equipe", "Relacionamento, cadastros e gestão de equipe.", Users],
-  website: ["Site e presença digital", "Site próprio, conteúdo e divulgação.", Globe],
-  "real-estate": ["Gestão imobiliária", "Imóveis, captação e relacionamento com interessados.", Home],
-  support: ["Acompanhamento Órbita", "Implantação e suporte para a jornada.", LifeBuoy],
-  products: ["Produtos e catálogo", "Cadastro, organização e apresentação de produtos.", Package],
-  stock: ["Estoque e compras", "Saldos, movimentações, compras e reposição.", Package],
-  suppliers: ["Fornecedores", "Cadastro e consulta de fornecedores.", Users],
-  team: ["Equipe e funcionários", "Convites, equipe e perfis de acesso.", Users],
-  reports: ["Relatórios", "Indicadores e exportação de consultas.", LayoutDashboard],
-  menus: ["Cardápios e vitrines", "Cardápios, vitrines e itens publicados.", Package],
-  employee_vouchers: ["Vales de funcionários", "Cadastro e acompanhamento de vales.", Wallet],
-  property_management: ["Gestão imobiliária", "Captação, carteira, venda e locação de imóveis.", Home],
-  quality: ["Qualidade e processos", "Gestão da qualidade e processos ISO 9001:2015.", LayoutDashboard],
+  "overview": ["publicCatalog.modules.overview.title", "publicCatalog.modules.overview.description", LayoutDashboard],
+  "sales": ["publicCatalog.modules.sales.title", "publicCatalog.modules.sales.description", Package],
+  "inventory": ["publicCatalog.modules.inventory.title", "publicCatalog.modules.inventory.description", Package],
+  "finance": ["publicCatalog.modules.finance.title", "publicCatalog.modules.finance.description", Wallet],
+  "customers": ["publicCatalog.modules.customers.title", "publicCatalog.modules.customers.description", Users],
+  "website": ["publicCatalog.modules.website.title", "publicCatalog.modules.website.description", Globe],
+  "real-estate": ["publicCatalog.modules.realEstate.title", "publicCatalog.modules.realEstate.description", Home],
+  "support": ["publicCatalog.modules.support.title", "publicCatalog.modules.support.description", LifeBuoy],
+  "products": ["publicCatalog.modules.products.title", "publicCatalog.modules.products.description", Package],
+  "stock": ["publicCatalog.modules.stock.title", "publicCatalog.modules.stock.description", Package],
+  "suppliers": ["publicCatalog.modules.suppliers.title", "publicCatalog.modules.suppliers.description", Users],
+  "team": ["publicCatalog.modules.team.title", "publicCatalog.modules.team.description", Users],
+  "reports": ["publicCatalog.modules.reports.title", "publicCatalog.modules.reports.description", LayoutDashboard],
+  "menus": ["publicCatalog.modules.menus.title", "publicCatalog.modules.menus.description", Package],
+  "employee_vouchers": ["publicCatalog.modules.employeeVouchers.title", "publicCatalog.modules.employeeVouchers.description", Wallet],
+  "property_management": ["publicCatalog.modules.propertyManagement.title", "publicCatalog.modules.propertyManagement.description", Home],
+  "quality": ["publicCatalog.modules.quality.title", "publicCatalog.modules.quality.description", LayoutDashboard],
 };
 
 export function PublicPartnerCatalog() {
+  const { t } = useTranslation();
   const code = window.location.hash.split("/").filter(Boolean).at(-1) || "";
   const [remoteState, setRemoteState] = useState(null);
   const catalog = remoteState?.code === code ? remoteState.catalog : null;
@@ -40,7 +43,7 @@ export function PublicPartnerCatalog() {
     }
     if (localData) {
       const timer = window.setTimeout(() => {
-        if (active) setRemoteState({ code, catalog: localData.published ? localData : null, error: localData.published ? "" : "Este parceiro ainda não publicou seu catálogo." });
+        if (active) setRemoteState({ code, catalog: localData.published ? localData : null, error: localData.published ? "" : t("publicCatalog.notPublished") });
       }, 0);
       return () => { active = false; window.clearTimeout(timer); };
     }
@@ -49,13 +52,13 @@ export function PublicPartnerCatalog() {
       .catch((reason) => { if (active) setRemoteState({ code, catalog: null, error: reason.message || "Não foi possível abrir este catálogo." }); });
     return () => { active = false; };
   }, [code]);
-  if (error) return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><Card><h1 className="text-xl font-semibold">Catálogo indisponível</h1><p className="mt-2 text-sm text-slate-600">{error}</p><a className="mt-4 inline-flex text-emerald-700 underline" href="/#/parceiros">Conhecer o programa de parceiros</a></Card></main>;
-  if (!catalog) return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><p role="status">Carregando catálogo…</p></main>;
-  const whatsapp = catalog.phone ? "https://wa.me/" + catalog.phone.replace(/\D/g, "") + "?text=" + encodeURIComponent("Olá! Vi seu catálogo da Órbita e gostaria de conhecer uma solução para minha empresa.") : "";
+  if (error) return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><Card><h1 className="text-xl font-semibold">{t("publicCatalog.unavailable")}</h1><p className="mt-2 text-sm text-slate-600">{error}</p><a className="mt-4 inline-flex text-emerald-700 underline" href="/#/parceiros">{t("publicCatalog.knowProgram")}</a></Card></main>;
+  if (!catalog) return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><p role="status">{t("publicCatalog.loading")}</p></main>;
+  const whatsapp = catalog.phone ? "https://wa.me/" + catalog.phone.replace(/\D/g, "") + "?text=" + encodeURIComponent(t("publicCatalog.whatsappMessage")) : "";
   return <main className="min-h-screen bg-slate-50 text-slate-900">
-    <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5"><a href="/#/" className="text-xl font-bold tracking-tight text-emerald-800">◉ Órbita</a><span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">Parceiro autorizado</span></div></header>
-    <section className="bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white"><div className="mx-auto max-w-6xl px-5 py-16 sm:py-24"><p className="text-sm font-semibold uppercase tracking-[.2em] text-emerald-300">{catalog.name} · parceiro Órbita</p><h1 className="mt-5 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">{catalog.headline}</h1><p className="mt-5 max-w-2xl text-base leading-7 text-slate-300">{catalog.description}</p>{whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer" className="mt-8 inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 font-semibold text-slate-950 hover:bg-emerald-300">Falar com {catalog.name} <ArrowUpRight size={18}/></a>}</div></section>
-    <section className="mx-auto max-w-6xl px-5 py-14"><div className="max-w-2xl"><p className="text-xs font-bold uppercase tracking-widest text-emerald-700">Soluções Órbita</p><h2 className="mt-2 text-3xl font-bold">Uma plataforma que acompanha o negócio</h2><p className="mt-3 text-slate-600">Conheça algumas das possibilidades que podem ser organizadas em um pacote de acordo com a realidade de cada empresa.</p></div><div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{catalog.items.map((id) => { const item = catalogItems[id]; if (!item) return null; const Icon = item[2]; return <article key={id} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><div className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-emerald-800"><Icon size={22}/></div><h3 className="mt-4 font-semibold">{item[0]}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{item[1]}</p></article>; })}</div></section>
-    <footer className="border-t border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500">Apresentação independente de parceiro Órbita. Planos e recursos são definidos conforme a necessidade de cada empresa.</footer>
+    <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5"><a href="/#/" className="text-xl font-bold tracking-tight text-emerald-800">◉ Órbita</a><LanguageSelector compact /><span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">{t("publicCatalog.authorizedPartner")}</span></div></header>
+    <section className="bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white"><div className="mx-auto max-w-6xl px-5 py-16 sm:py-24"><p className="text-sm font-semibold uppercase tracking-[.2em] text-emerald-300">{catalog.name} · {t("publicCatalog.partnerSuffix")}</p><h1 className="mt-5 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">{catalog.headline}</h1><p className="mt-5 max-w-2xl text-base leading-7 text-slate-300">{catalog.description}</p>{whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer" className="mt-8 inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 font-semibold text-slate-950 hover:bg-emerald-300">{t("publicCatalog.contactPartner", { name: catalog.name })} <ArrowUpRight size={18}/></a>}</div></section>
+    <section className="mx-auto max-w-6xl px-5 py-14"><div className="max-w-2xl"><p className="text-xs font-bold uppercase tracking-widest text-emerald-700">{t("publicCatalog.eyebrow")}</p><h2 className="mt-2 text-3xl font-bold">{t("publicCatalog.heading")}</h2><p className="mt-3 text-slate-600">{t("publicCatalog.description")}</p></div><div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{catalog.items.map((id) => { const item = catalogItems[id]; if (!item) return null; const Icon = item[2]; return <article key={id} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><div className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-emerald-800"><Icon size={22}/></div><h3 className="mt-4 font-semibold">{t(`publicCatalog.modules.${id}.title`)}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{t(`publicCatalog.modules.${id}.description`)}</p></article>; })}</div></section>
+    <footer className="border-t border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500">{t("publicCatalog.footer")}</footer>
   </main>;
 }

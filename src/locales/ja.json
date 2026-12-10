@@ -1028,5 +1028,148 @@
     },
     "enable": "この従業員の立替を有効にする",
     "inactive": "無効"
+  },
+  "publicCatalog": {
+    "unavailable": "カタログを利用できません",
+    "loading": "カタログを読み込み中…",
+    "authorizedPartner": "認定パートナー",
+    "eyebrow": "Orbitaのソリューション",
+    "heading": "ビジネスとともに成長するプラットフォーム",
+    "description": "各事業者に合わせて組み合わせられるソリューションをご覧ください。",
+    "footer": "Orbitaパートナーによる独立した紹介です。プランと機能は各事業者のニーズに合わせて設定されます。",
+    "whatsappMessage": "こんにちは。Orbitaのカタログを拝見しました。自社向けのソリューションについて詳しく知りたいです。",
+    "contactPartner": "{{name}}に連絡",
+    "modules": {
+      "overview": {
+        "title": "概要",
+        "description": "業務指標をひと目で確認します。"
+      },
+      "sales": {
+        "title": "売上と接客",
+        "description": "売上、注文、顧客対応を管理します。"
+      },
+      "inventory": {
+        "title": "在庫と商品",
+        "description": "商品を登録し、在庫移動と補充を管理します。"
+      },
+      "finance": {
+        "title": "財務管理",
+        "description": "口座、経費、財務レポートを管理します。"
+      },
+      "customers": {
+        "title": "顧客とチーム",
+        "description": "顧客関係、顧客情報、従業員を管理します。"
+      },
+      "website": {
+        "title": "ウェブサイトとオンライン展開",
+        "description": "自社サイト、コンテンツ、情報発信。"
+      },
+      "realEstate": {
+        "title": "不動産管理",
+        "description": "物件、見込み客、顧客対応を管理します。"
+      },
+      "support": {
+        "title": "Orbitaのサポート",
+        "description": "導入から運用まで支援します。"
+      },
+      "products": {
+        "title": "商品とカタログ",
+        "description": "商品を登録・整理し、紹介します。"
+      },
+      "stock": {
+        "title": "在庫と仕入れ",
+        "description": "在庫残高、移動、仕入れ、補充を管理します。"
+      },
+      "suppliers": {
+        "title": "仕入先",
+        "description": "仕入先を登録・管理します。"
+      },
+      "team": {
+        "title": "チームと従業員",
+        "description": "招待、チーム管理、アクセス権を設定します。"
+      },
+      "reports": {
+        "title": "レポート",
+        "description": "指標を確認し、データをエクスポートします。"
+      },
+      "menus": {
+        "title": "メニューとショーケース",
+        "description": "メニュー、ショーケース、公開商品を管理します。"
+      },
+      "employeeVouchers": {
+        "title": "従業員立替",
+        "description": "従業員の立替を登録・管理します。"
+      },
+      "propertyManagement": {
+        "title": "不動産管理",
+        "description": "見込み客、物件情報、売買、賃貸を管理します。"
+      },
+      "quality": {
+        "title": "品質とプロセス",
+        "description": "品質管理とISO 9001:2015のプロセス。"
+      }
+    },
+    "notPublished": "このパートナーはまだカタログを公開していません。",
+    "knowProgram": "パートナープログラムを見る",
+    "partnerSuffix": "Orbitaパートナー"
+  },
+  "partnerLanding": {
+    "navHome": "ホーム",
+    "navPlans": "プラン",
+    "navLogin": "Orbitaの顧客としてログイン",
+    "navJoin": "パートナーになる",
+    "program": "Orbitaパートナープログラム",
+    "headline": "企業を紹介して、純収益の50%を受け取る。",
+    "description": "新しい事業者にOrbitaを紹介し、プログラムの対象である間、紹介した顧客から実際に受領した純収益の半分を受け取れます。",
+    "join": "パートナーになる",
+    "howItWorks": "仕組みを見る",
+    "individualNotice": "個人登録です。Orbita内で企業や店舗を作成する必要はありません。",
+    "participation": "あなたの分配",
+    "participationTitle": "純収益の50%で成長",
+    "partnerShare": "純収益のうちパートナー分",
+    "bonusReserve": "年間ボーナス準備金",
+    "recurringCommission": "確定入金に対する継続コミッション",
+    "referralLink": "専用リンクと紹介状況の確認",
+    "ranking": "実績ランキングと年間ボーナス",
+    "transparent": "透明な収益分配",
+    "splitTitle": "手数料を差し引いた残額を分配します。",
+    "splitDescription": "決済手数料を差し引いた純額を、パートナー50%、ボーナス準備金20%、Orbita運営30%に分配します。",
+    "partner": "パートナー",
+    "partnerDescription": "紹介した顧客から受領した純収益に対するコミッション。",
+    "bonus": "ボーナス準備金",
+    "bonusDescription": "プログラムのランキングと配分比率に基づいて支給する年間ボーナス基金。",
+    "operations": "Orbita運営",
+    "operationsDescription": "プラットフォームの運営、改善、サポートに充てる分。",
+    "calculator": "収益シミュレーション",
+    "calculatorTitle": "企業紹介でどれくらい受け取れるでしょうか？",
+    "calculatorDescription": "平均月額と紹介を見込む顧客数でシミュレーションします。",
+    "averageMonthlyPrice": "顧客あたりの平均月額",
+    "activeCustomers": "紹介した有効顧客数",
+    "partnersExample": "シミュレーション内のパートナー数",
+    "monthlyEstimate": "月間分配の予想",
+    "monthlyEstimateDescription": "月額{{amount}}を支払う紹介顧客が{{count}}件の場合。",
+    "annualBonusEstimate": "年間ボーナスの予想",
+    "annualBonusHint": "12か月後の12月1日に支給される場合の目安",
+    "partnersInRanking": "ランキングのパートナー{{count}}名",
+    "topHalf": "上位の場合 · 重み2",
+    "largerShare": "準備金の分配が多い",
+    "bottomHalf": "下位の場合 · 重み1",
+    "smallerShare": "準備金の分配が少ない",
+    "estimateDisclaimer": "全{{count}}名のパートナーが同じ顧客数と月額を持つと仮定した参考値です。年間準備金は純収益合計の20%とし、ランキング上位半分に重み2、下位半分に重み1で分配します。ボーナスには別計算の月次50%分配を含まず、保証額ではありません。",
+    "paymentDisclaimer": "このシミュレーションでは参考として決済費用4%を使用します。実際の費用は決済方法とプロバイダー条件により異なります。支給計算は確定入金、返金、資格、年間締め処理によります。",
+    "annualRecognition": "年間評価",
+    "annualTitle": "成果が大きいほど分配比率が上がります。",
+    "annualDetails": "純収益20%を年間パートナーボーナスに充てます。ランキングは紹介した顧客の支払い実績に基づきます。上位半分は重み2、下位半分は重み1です。資格のある重みに比例して分配し、年間締め、財務照合、現行規則に従います。",
+    "annualCaveat": "ボーナスは月次コミッションへの追加保証ではありません。確定入金、返金、照合済み費用、資格、年間締めの承認によって決まります。",
+    "stepsTitle": "参加方法",
+    "stepRegister": "登録を完了",
+    "stepRegisterDescription": "情報を入力し、確認手順に沿って受取方法を設定します。",
+    "stepRefer": "企業を紹介",
+    "stepReferDescription": "プラットフォームを役立てられる事業者に専用リンクを共有します。",
+    "stepTrack": "実績を確認",
+    "stepTrackDescription": "顧客、確定入金、コミッション、ランキングを確認します。",
+    "closingTitle": "Orbitaとともに成長しましょう。",
+    "closingDescription": "企業を紹介し、紹介顧客の純収益の50%を受け取ります。",
+    "footer": "Orbita · パートナープログラム · 現行のパートナー規約が適用されます。"
   }
 }

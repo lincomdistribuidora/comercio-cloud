@@ -1028,5 +1028,148 @@
     },
     "enable": "Enable vouchers for this employee",
     "inactive": "inactive"
+  },
+  "publicCatalog": {
+    "unavailable": "Catalog unavailable",
+    "loading": "Loading catalog…",
+    "authorizedPartner": "Authorized partner",
+    "eyebrow": "Orbita solutions",
+    "heading": "A platform that grows with your business",
+    "description": "Explore solutions that can be combined into a package for each business.",
+    "footer": "Independent presentation by an Orbita partner. Plans and features are tailored to each business.",
+    "whatsappMessage": "Hello! I saw your Orbita catalog and would like to learn about a solution for my business.",
+    "contactPartner": "Contact {{name}}",
+    "modules": {
+      "overview": {
+        "title": "Overview",
+        "description": "Operational metrics at a glance."
+      },
+      "sales": {
+        "title": "Sales and service",
+        "description": "Manage sales, orders, and customer service."
+      },
+      "inventory": {
+        "title": "Inventory and products",
+        "description": "Register products, track movements, and replenish stock."
+      },
+      "finance": {
+        "title": "Financial management",
+        "description": "Manage accounts, expenses, and financial reporting."
+      },
+      "customers": {
+        "title": "Customers and team",
+        "description": "Manage relationships, customer records, and employees."
+      },
+      "website": {
+        "title": "Website and digital presence",
+        "description": "Your own website, content, and outreach."
+      },
+      "realEstate": {
+        "title": "Real estate management",
+        "description": "Properties, leads, and customer relationships."
+      },
+      "support": {
+        "title": "Orbita guidance",
+        "description": "Implementation and support throughout the journey."
+      },
+      "products": {
+        "title": "Products and catalog",
+        "description": "Register, organize, and present products."
+      },
+      "stock": {
+        "title": "Inventory and purchasing",
+        "description": "Balances, movements, purchases, and replenishment."
+      },
+      "suppliers": {
+        "title": "Suppliers",
+        "description": "Register and manage suppliers."
+      },
+      "team": {
+        "title": "Team and employees",
+        "description": "Invitations, team management, and access profiles."
+      },
+      "reports": {
+        "title": "Reports",
+        "description": "Metrics and exportable reports."
+      },
+      "menus": {
+        "title": "Menus and storefronts",
+        "description": "Menus, storefronts, and published items."
+      },
+      "employeeVouchers": {
+        "title": "Employee vouchers",
+        "description": "Register and track employee vouchers."
+      },
+      "propertyManagement": {
+        "title": "Real estate management",
+        "description": "Leads, listings, property sales, and rentals."
+      },
+      "quality": {
+        "title": "Quality and processes",
+        "description": "Quality management and ISO 9001:2015 processes."
+      }
+    },
+    "notPublished": "This partner has not published a catalog yet.",
+    "knowProgram": "Explore the partner program",
+    "partnerSuffix": "Orbita partner"
+  },
+  "partnerLanding": {
+    "navHome": "Home",
+    "navPlans": "Plans",
+    "navLogin": "Sign in as an Orbita customer",
+    "navJoin": "Become a partner",
+    "program": "Orbita Partner Program",
+    "headline": "Refer businesses. Earn 50% of net revenue.",
+    "description": "Introduce Orbita to new businesses and receive half of the net revenue actually collected from customers you refer while you remain eligible for the program.",
+    "join": "Become a partner",
+    "howItWorks": "How it works",
+    "individualNotice": "Individual registration: you do not need to create a business or store in Orbita.",
+    "participation": "Your share",
+    "participationTitle": "Grow with 50% of net revenue",
+    "partnerShare": "Of net revenue to the partner",
+    "bonusReserve": "Annual bonus reserve",
+    "recurringCommission": "Recurring commission on confirmed payments",
+    "referralLink": "Your personal link and referral tracking",
+    "ranking": "Performance ranking and annual bonus",
+    "transparent": "Transparent revenue split",
+    "splitTitle": "Fees are deducted first. The remainder is split.",
+    "splitDescription": "Payment fees are deducted first. The remaining net amount is split 50% to the partner, 20% to the bonus reserve, and 30% to Orbita operations.",
+    "partner": "Partner",
+    "partnerDescription": "Your commission from net revenue paid by referred customers.",
+    "bonus": "Bonus reserve",
+    "bonusDescription": "Internal annual bonus fund distributed according to the program ranking and weights.",
+    "operations": "Orbita operations",
+    "operationsDescription": "Share allocated to operating, improving, and supporting the platform.",
+    "calculator": "Earnings calculator",
+    "calculatorTitle": "How much could you earn by referring businesses?",
+    "calculatorDescription": "Estimate using the average monthly price and the number of customers you expect to refer.",
+    "averageMonthlyPrice": "Average monthly price per customer",
+    "activeCustomers": "Active customers you refer",
+    "partnersExample": "Partners in this example",
+    "monthlyEstimate": "Estimated monthly share",
+    "monthlyEstimateDescription": "With {{count}} active referred customers, paying {{amount}} per month.",
+    "annualBonusEstimate": "Estimated annual bonus",
+    "annualBonusHint": "Potential payout on December 1 after 12 months",
+    "partnersInRanking": "{{count}} partners in ranking",
+    "topHalf": "If ranked among the top · weight 2",
+    "largerShare": "Larger share of the reserve",
+    "bottomHalf": "If ranked among the bottom · weight 1",
+    "smallerShare": "Smaller share of the reserve",
+    "estimateDisclaimer": "Illustrative estimate assuming all {{count}} partners have the same number of customers and monthly price. The simulated annual reserve is 20% of the partners' total net revenue, distributed by weight: 2 for the top half and 1 for the bottom half. The bonus excludes your separate monthly 50% share and is not guaranteed.",
+    "paymentDisclaimer": "This simulation uses an illustrative 4% payment cost. Actual costs vary by payment method and provider terms. Program calculations depend on confirmed payments, refunds, eligibility, and the annual close.",
+    "annualRecognition": "Annual recognition",
+    "annualTitle": "Greater results carry more weight.",
+    "annualDetails": "The 20% reserve funds annual partner bonuses. Ranking is based on results from paying referred customers. The top half has weight 2 and the bottom half weight 1. Distribution is proportional to eligible weights and depends on the annual close, financial reconciliation, and current program rules.",
+    "annualCaveat": "The bonus is not an additional monthly commission or a guaranteed amount. It depends on confirmed payments, refunds, reconciled costs, eligibility, and approval of the annual close.",
+    "stepsTitle": "How to participate",
+    "stepRegister": "Complete your registration",
+    "stepRegisterDescription": "Enter your details and set up payouts through the verification steps.",
+    "stepRefer": "Refer businesses",
+    "stepReferDescription": "Share your personal link with businesses that could benefit from the platform.",
+    "stepTrack": "Track your results",
+    "stepTrackDescription": "Review customers, confirmed payments, commissions, and your ranking.",
+    "closingTitle": "Grow together with Orbita.",
+    "closingDescription": "Refer businesses and earn 50% of the net revenue from customers you bring to the platform.",
+    "footer": "Orbita · Partner Program · Terms are subject to the current partner rules."
   }
 }
