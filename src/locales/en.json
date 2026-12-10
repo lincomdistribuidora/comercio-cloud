@@ -1246,5 +1246,25 @@
     "requestQuote": "Ask about this price",
     "copyQuote": "Copy quote",
     "disclaimer": "Estimate based on the current default catalog. A sales representative can tailor the price and setup. The simulation does not create a contract or charge."
+  },
+  "barbershopLoyalty": {
+    "eyebrow": "Barbershop loyalty",
+    "title": "Loyalty card",
+    "description": "Manage the card rules, visits, and redemptions here. Record a visit after serving the customer.",
+    "rulesTitle": "Card rules",
+    "visitsGoal": "Visits required for a reward",
+    "reward": "Reward",
+    "rewardDefined": "Reward set by the barbershop",
+    "saveRules": "Save card rules",
+    "settingsSaved": "Card settings saved.",
+    "customerCards": "Customer cards",
+    "noCustomers": "Add customers to start their loyalty cards.",
+    "visitsProgress": "{{stamps}} of {{goal}} visits · {{count}} reward(s) available",
+    "lastVisit": "Last visit recorded: {{date}}",
+    "registerVisit": "Record visit",
+    "registerRedemption": "Record redemption",
+    "visitRegistered": "Visit recorded on {{name}}’s card.",
+    "rewardRedeemed": "Reward marked as redeemed for {{name}}.",
+    "nextReward": "Next reward: {{reward}}"
   }
 }
