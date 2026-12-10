@@ -202,7 +202,7 @@ function BarberServiceCatalog({ services, phone, storeName }) {
   );
 }
 export function Storefront({ path }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [storeState, setStoreState] = useState({ path: "", value: undefined });
   const store = storeState.path === path ? storeState.value : undefined;
   const [errorState, setErrorState] = useState({ path: "", message: "" });
