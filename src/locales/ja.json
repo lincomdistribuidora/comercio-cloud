@@ -1246,5 +1246,25 @@
     "requestQuote": "価格を問い合わせる",
     "copyQuote": "見積もりをコピー",
     "disclaimer": "現在の既定カタログに基づく概算です。営業担当者が価格と構成を調整できます。このシミュレーションで契約や請求は発生しません。"
+  },
+  "barbershopLoyalty": {
+    "eyebrow": "理髪店のロイヤルティ",
+    "title": "ロイヤルティカード",
+    "description": "カードのルール、来店記録、特典の引き換えを管理します。接客後にここで来店を記録してください。",
+    "rulesTitle": "カードのルール",
+    "visitsGoal": "特典に必要な来店回数",
+    "reward": "特典",
+    "rewardDefined": "特典は店舗が設定",
+    "saveRules": "カードのルールを保存",
+    "settingsSaved": "カード設定を保存しました。",
+    "customerCards": "お客様のカード",
+    "noCustomers": "ロイヤルティカードを開始するには、お客様を登録してください。",
+    "visitsProgress": "{{goal}} 回中 {{stamps}} 回 · 利用可能な特典 {{count}} 件",
+    "lastVisit": "最終来店記録: {{date}}",
+    "registerVisit": "来店を記録",
+    "registerRedemption": "特典の引き換えを記録",
+    "visitRegistered": "{{name}} さんのカードに来店を記録しました。",
+    "rewardRedeemed": "{{name}} さんの特典を引き換え済みにしました。",
+    "nextReward": "次の特典: {{reward}}"
   }
 }
