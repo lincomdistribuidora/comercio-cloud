@@ -86,7 +86,7 @@ export default function Auth({ initialRegister = false, partner = false, default
       if (partner) {
         const enroll = httpsCallable(firebase.functions, "partnerEnrollment");
         const lookup = await enroll({action:"lookup"});
-        const payload = { contact:{name:user.displayName || user.email || "Parceiro",phone:""} };
+        const payload = { contact:{name:user.displayName || user.email || "Parceiro",phone:user.phoneNumber || ""} };
         if (!lookup.data?.enrolled) {
           payload.profiles = partnerProfiles;
           payload.contribution = {wantsFinancialContribution};
