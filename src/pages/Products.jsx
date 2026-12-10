@@ -126,7 +126,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     try {
       const result = await productImages.searchPublic(tenantId, query, page);
       setImageSearch({ query: result.searchTerms || query, originalQuery: query, page, results: result.results || [], index: Math.min(index, Math.max(0, (result.results || []).length - 1)), total: result.total || 0 });
-      if (!result.results?.length) setImageSearchError("A busca pública não encontrou esse produto no catálogo do Open Food Facts. O catálogo é colaborativo e pode não ter todos os produtos. Anexe uma foto ou tire uma foto pela câmera do dispositivo.");
+      if (!result.results?.length) setImageSearchError("A busca pública não encontrou uma imagem correspondente no catálogo do Open Food Facts. Alguns produtos não têm foto cadastrada. Anexe uma foto ou tire uma foto pela câmera do dispositivo.");
     } catch (error) {
       setImageSearchError(error.message || "Não foi possível pesquisar imagens agora.");
     } finally {
@@ -433,22 +433,24 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   function normalizeProductFieldCommandValue(name, value) {
     const spoken = String(value || "").trim();
-    const normalized = normalizedVoice(spoken).replace(/\s+/g, " ").trim();
+    const normalized = normalizedVoice(spoken).replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
     if (name === "productColor") {
       if (/^#[0-9a-f]{6}$/i.test(spoken)) return spoken;
       const colorValues = {
         amarelo: "#facc15", "amarelo claro": "#fef08a", "amarelo escuro": "#ca8a04",
         azul: "#0ea5e9", "azul claro": "#7dd3fc", "azul escuro": "#1d4ed8",
         "azul marinho": "#1e3a8a", "azul ciano": "#00ffff", "azul siames": "#00ffff",
+        "azul royal": "#4169e1", "azul bebe": "#89cff0", "azul petroleo": "#005f69", "azul celeste": "#87ceeb",
         ciano: "#00ffff", turquesa: "#14b8a6",
         verde: "#10b981", "verde claro": "#86efac", "verde escuro": "#166534",
+        "verde limao": "#32cd32", "verde musgo": "#556b2f", "verde bandeira": "#009739",
         oliva: "#808000", vermelho: "#ef4444", "vermelho claro": "#fca5a5",
-        "vermelho escuro": "#991b1b", rosa: "#ec4899", "rosa claro": "#f9a8d4",
-        roxo: "#8b5cf6", violeta: "#8b5cf6", lilas: "#c084fc", laranja: "#f97316",
-        coral: "#fb7185", magenta: "#d946ef", vinho: "#722f37",
-        marrom: "#92400e", castanho: "#92400e", bege: "#d6c3a1", creme: "#fffdd0",
+        "vermelho escuro": "#991b1b", rosa: "#ec4899", pink: "#ff69b4", "rosa claro": "#f9a8d4",
+        salmao: "#fa8072", roxo: "#8b5cf6", violeta: "#8b5cf6", lilas: "#c084fc", laranja: "#f97316",
+        coral: "#fb7185", magenta: "#d946ef", vinho: "#722f37", terracota: "#e2725b",
+        marrom: "#92400e", castanho: "#92400e", chocolate: "#7b3f00", bege: "#d6c3a1", creme: "#fffdd0",
         dourado: "#d4af37", prata: "#c0c0c0", preto: "#111827", branco: "#ffffff",
-        cinza: "#64748b", "cinza claro": "#cbd5e1", "cinza escuro": "#334155",
+        "branco gelo": "#f8fafc", cinza: "#64748b", "cinza claro": "#cbd5e1", "cinza escuro": "#334155",
       };
       return colorValues[normalized] || "";
     }
