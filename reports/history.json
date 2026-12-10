@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T22:09:35.064Z",
+  "updatedAt": "2026-12-10T22:16:10.702Z",
   "reports": [
     {
       "id": "48561960255-1",
@@ -7163,6 +7163,49 @@
         "functionsTests": "success",
         "functionsCheck": "success",
         "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "48660379672-1",
+      "createdAt": "2026-12-10T22:16:10.156Z",
+      "version": "0.37.9",
+      "branch": "dev",
+      "commit": "703eb31981778b51e174cdb1b2c7761842c3dbf8",
+      "runId": "48660379672",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48660379672",
+      "lint": {
+        "status": "failure",
+        "errors": 1,
+        "warnings": 0,
+        "findings": [
+          {
+            "file": "src/pages/PartnerPortal.jsx",
+            "line": 344,
+            "rule": "parser",
+            "severity": 2,
+            "message": "Parsing error: JSX value should be either an expression or a quoted JSX text"
+          }
+        ]
+      },
+      "buildMetrics": null,
+      "checks": {
+        "buildMetrics": "skipped",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "failure",
         "securityAudit": "passed"
       },
       "vulnerabilities": {
