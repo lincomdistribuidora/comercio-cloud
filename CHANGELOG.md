@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.37.3] - 2026-12-10
+
+### Corrigido
+- Carrega o histórico DEV diretamente da requisição assíncrona, evitando que o lint sinalize atualização síncrona de estado dentro do efeito.
+
+
 ## [0.37.2] - 2026-12-10
 
 ### Corrigido

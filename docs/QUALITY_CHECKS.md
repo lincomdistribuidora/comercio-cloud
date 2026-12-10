@@ -1,6 +1,6 @@
 # Qualidade de código e relatórios locais
 
-**Revisado em:** 10/12/2026 · pacote `0.37.2` · branch `dev`.
+**Revisado em:** 10/12/2026 · pacote `0.37.3` · branch `dev`.
 
 O comando `npm run quality:report` reúne ESLint, testes da raiz, verificação/testes das Functions, build do modo emulator e Sonar (quando há `SONAR_TOKEN`). Os artefatos vão para `temp/quality-reports/`. Leia o resultado de cada etapa separadamente: um ESLint com saída zero não comprova que testes, build ou Sonar terminaram sem falha.
 

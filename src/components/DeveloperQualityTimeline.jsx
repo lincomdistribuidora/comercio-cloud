@@ -42,7 +42,22 @@ export function DeveloperQualityTimeline() {
     }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    let active = true;
+    httpsCallable(firebase.functions, "developerContributions")({ action: "qualityHistory" })
+      .then(({ data }) => {
+        if (!active) return;
+        setReports(Array.isArray(data?.reports) ? data.reports : []);
+        setConfigured(data?.configured === true);
+      })
+      .catch(cause => {
+        if (active) setError(cause?.message || "Não foi possível carregar o histórico de desenvolvimento.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   return <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 sm:p-5">
     <div className="flex flex-wrap items-start justify-between gap-3">
