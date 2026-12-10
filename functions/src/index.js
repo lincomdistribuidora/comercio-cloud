@@ -533,7 +533,8 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
     const invite = db.collection("partnerInvites").doc();
     const submitted = req.data?.contact || {};
     const name = text(submitted.name, 80);
-    const phone = text(submitted.phone, 20);
+    // O Google não fornece telefone em todos os cadastros; ele será solicitado na conclusão do perfil.
+    const phone = text(submitted.phone, 20, false);
     if (phone && !/^\+?[0-9]{10,15}$/.test(phone)) fail("Informe um telefone válido com DDD.");
     const contact = {name, phone};
     const profiles = req.data?.profiles || {commercial:true,developer:false};
