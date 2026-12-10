@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.34.8] - 2026-12-10
+
+### Melhorado
+- Interpreta comandos como “ajustar cor para amarelo” e converte cores populares, incluindo tons claros/escuros e azul ciano (inclusive a variação falada “azul siamês”), em hexadecimal.
+- Amplia uma busca de imagem sem resultados para uma consulta mais simples por marca/nome e mantém os resultados por cinco minutos para reduzir chamadas repetidas.
+- Permite abrir a câmera traseira em dispositivos móveis para fotografar o produto.
+- Explica quando o produto não está no catálogo público e informa que a leitura da foto por IA continua opcional e ainda não está habilitada.
+
 ## [0.34.7] - 2026-12-10
 
 ### Corrigido
