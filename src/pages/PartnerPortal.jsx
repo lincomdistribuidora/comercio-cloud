@@ -341,9 +341,9 @@ export function PartnerPortal() {
   }
 
 
-  if (user === undefined) return <LoadingSplash message=t("partnerPortal.loadingPartner") />;
+  if (user === undefined) return <LoadingSplash message={t("partnerPortal.loadingPartner")} />;
   if (!user) return <Auth partner initialRegister defaultRole={requestedProfile === "desenvolvedor" ? "developer" : "commercial"} onPartnerEnrolled={({code,contact:savedContact}) => {setCode(code);setContact(savedContact || {name:"",phone:""});}} />;
-  if (profileLoading) return <LoadingSplash message=t("partnerPortal.loadingPartner") />;
+  if (profileLoading) return <LoadingSplash message={t("partnerPortal.loadingPartner")} />;
   const activeStores = report?.referrals.filter(r => r.status === "active").length || 0;
   const referrals = report?.referrals.filter(r => (!from || r.createdAt?.slice(0,10) >= from) && (!to || r.createdAt?.slice(0,10) <= to)) || [];
   const invalidRange = from && to && from > to;
