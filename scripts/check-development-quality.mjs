@@ -7,6 +7,7 @@ const required = [
   ["testes Functions", report.checks?.functionsTests],
   ["verificação Functions", report.checks?.functionsCheck],
   ["build", report.checks?.build],
+  ["métricas do build", report.checks?.buildMetrics],
   ["auditoria de dependências", report.checks?.securityAudit],
 ];
 if (process.env.SONAR_CONFIGURED === "true") required.push(["Sonar", report.sonar?.status]);
