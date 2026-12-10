@@ -1711,7 +1711,7 @@ function mapOpenFoodFactsProducts(body) {
         barcode: text(item.code || "", 40, false),
         categories: Array.isArray(item.categories_tags) ? item.categories_tags.slice(0, 20).map((tag) => text(tag, 80, false)) : [],
         imageUrl: image.toString(),
-        productUrl: /^\d{6,20}$/.test(String(item.code || "")) ? \`https://world.openfoodfacts.org/product/\${encodeURIComponent(item.code)}\` : "",
+        productUrl: /^\d{6,20}$/.test(String(item.code || "")) ? `https://world.openfoodfacts.org/product/${encodeURIComponent(item.code)}` : "",
         source: "Open Food Facts",
       };
     })
