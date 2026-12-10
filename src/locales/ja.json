@@ -253,7 +253,8 @@
     "collaborationProfiles": "協業プロフィール",
     "commercialRepresentative": "営業担当",
     "developerContributor": "開発協力者",
-    "saving": "保存中…"
+    "saving": "保存中…",
+    "moduleAdded": "{{name}} をカタログの下書きに追加しました。変更を保存してください。"
   },
   "authPage": {
     "nav": {
@@ -1107,6 +1108,18 @@
       "quality": {
         "title": "品質とプロセス",
         "description": "品質管理とISO 9001:2015のプロセス。"
+      },
+      "services": {
+        "title": "サービス",
+        "description": "サービス一覧、料金、接客記録。"
+      },
+      "appointments": {
+        "title": "予約",
+        "description": "予約管理と接客待ちリスト。"
+      },
+      "loyalty": {
+        "title": "ロイヤルティ",
+        "description": "来店カード、特典、引き換えを管理。"
       }
     },
     "notPublished": "このパートナーはまだカタログを公開していません。",
