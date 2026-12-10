@@ -221,7 +221,29 @@ export const developerContributions = onCall({
           message: String(finding.message || "").slice(0, 280),
         })) : [],
       },
+      buildMetrics: item.buildMetrics && Number.isSafeInteger(item.buildMetrics.totalBytes) && item.buildMetrics.totalBytes >= 0 ? {
+        measuredAt: String(item.buildMetrics.measuredAt || "").slice(0, 40),
+        assetCount: Number.isSafeInteger(item.buildMetrics.assetCount) ? item.buildMetrics.assetCount : null,
+        totalBytes: item.buildMetrics.totalBytes,
+        totalGzipBytes: Number.isSafeInteger(item.buildMetrics.totalGzipBytes) ? item.buildMetrics.totalGzipBytes : null,
+        javascript: item.buildMetrics.javascript && Number.isSafeInteger(item.buildMetrics.javascript.bytes) ? {
+          assetCount: Number(item.buildMetrics.javascript.assetCount || 0),
+          bytes: item.buildMetrics.javascript.bytes,
+          gzipBytes: Number.isSafeInteger(item.buildMetrics.javascript.gzipBytes) ? item.buildMetrics.javascript.gzipBytes : null,
+        } : null,
+        styles: item.buildMetrics.styles && Number.isSafeInteger(item.buildMetrics.styles.bytes) ? {
+          assetCount: Number(item.buildMetrics.styles.assetCount || 0),
+          bytes: item.buildMetrics.styles.bytes,
+          gzipBytes: Number.isSafeInteger(item.buildMetrics.styles.gzipBytes) ? item.buildMetrics.styles.gzipBytes : null,
+        } : null,
+        largestAssets: Array.isArray(item.buildMetrics.largestAssets) ? item.buildMetrics.largestAssets.slice(0, 8).map(asset => ({
+          name: String(asset.name || "").slice(0, 180),
+          bytes: Number.isSafeInteger(asset.bytes) ? asset.bytes : 0,
+          gzipBytes: Number.isSafeInteger(asset.gzipBytes) ? asset.gzipBytes : null,
+        })) : [],
+      } : null,
       checks: {
+        buildMetrics: String(item.checks?.buildMetrics || "unknown"),
         tests: String(item.checks?.tests || "unknown"),
         functionsTests: String(item.checks?.functionsTests || "unknown"),
         functionsCheck: String(item.checks?.functionsCheck || "unknown"),
