@@ -30,16 +30,12 @@ const MODULE_TRANSLATION_KEYS = {
   "property_management": "propertyManagement",
 };
 const moduleTranslationKey = id => MODULE_TRANSLATION_KEYS[id] || id;
-const DESCRIPTION_BY_MODULE = Object.keys(ICON_BY_MODULE).reduce((result, id) => {
-  const key = moduleTranslationKey(id);
-  result[id] = ["publicCatalog.modules." + key + ".title", "publicCatalog.modules." + key + ".description"];
-  return result;
-}, {});
 const CATALOG = [
   ["overview", "publicCatalog.modules.overview.title", "publicCatalog.modules.overview.description", LayoutDashboard],
-  ...QUOTE_DEPARTMENTS.flatMap(department => department.modules.map(module =>
-    [module.id, ...(DESCRIPTION_BY_MODULE[module.id] || ["publicCatalog.modules.products.title", "publicCatalog.modules.products.description"]), ICON_BY_MODULE[module.id] || Package],
-  )),
+  ...QUOTE_DEPARTMENTS.flatMap(department => department.modules.map(module => {
+    const key = moduleTranslationKey(module.id);
+    return [module.id, "publicCatalog.modules." + key + ".title", "publicCatalog.modules." + key + ".description", ICON_BY_MODULE[module.id] || Package];
+  })),
   ["support", "publicCatalog.modules.support.title", "publicCatalog.modules.support.description", LifeBuoy],
 ];
 const DEFAULT_CATALOG = {
