@@ -105,5 +105,88 @@
     "smaller": "Decrease text size",
     "resetFont": "Reset text size",
     "larger": "Increase text size"
+  },
+  "home": {
+    "nav": {
+      "features": "Features",
+      "segments": "For your industry",
+      "plans": "Plans",
+      "updates": "Updates",
+      "partner": "Become a partner",
+      "ecosystem": "Ecosystem",
+      "suggestions": "Suggestions",
+      "sponsor": "Sponsor Orbita",
+      "login": "Sign in as an Orbita customer"
+    },
+    "eyebrow": "MANAGEMENT THAT GROWS WITH YOUR BUSINESS",
+    "headline": "Your business deserves management that keeps pace.",
+    "description": "Organize products, inventory, sales, finances, and your team in one platform designed to simplify everyday work.",
+    "start": "Get started",
+    "explore": "Explore the platform",
+    "benefits": [
+      "For different types of businesses",
+      "Online access",
+      "Management in one place"
+    ],
+    "install": "Orbita can be added to the home screen on iPhone and Android, and installed as an app on Windows and Linux using supported browsers."
+  },
+  "partner": {
+    "nav": {
+      "overview": "Overview",
+      "referrals": "Referred customers",
+      "modules": "Orbita modules",
+      "catalog": "My catalog",
+      "package": "Quotes and proposals",
+      "alerts": "Notifications",
+      "earnings": "Earnings and bonuses",
+      "contact": "Link and contact",
+      "payout": "Payouts",
+      "appearance": "Appearance and accessibility",
+      "developer": "Orbita development",
+      "collaboration": "Collaboration profiles",
+      "sales": "Orbita sales"
+    },
+    "center": "Partner center",
+    "goClient": "Go to Orbita dashboard",
+    "startClient": "Start using Orbita",
+    "profile": "PARTNER PROFILE",
+    "signOut": "Sign out",
+    "backToMenu": "Back to menu",
+    "completeRegistration": "Complete registration",
+    "overviewTitle": "Overview",
+    "subtitle": "Your relationship, demo, and outreach workspace.",
+    "program": "Orbita partner program",
+    "workspaceNotice": "You are in the partner workspace — no operational business is linked.",
+    "demoNotice": "Demos and proposals do not create accounts or charges.",
+    "guideEyebrow": "ORBIT · YOUR GUIDE",
+    "guideTitle": "Let’s prepare your presentations.",
+    "guideText": "Explore the catalog, build packages for each business, and use the step-by-step guide to learn this workspace. Commercial resources are in demo mode.",
+    "guideCatalog": "Build my catalog",
+    "guideTour": "Start guided tour",
+    "helpTitle": "Step-by-step help",
+    "helpText": "Orbit explains this screen without changing data.",
+    "registrationTitle": "Complete your partner registration",
+    "registrationText": "Choose how customers can identify you and how the Orbita team can contact you.",
+    "publicName": "Public name",
+    "phone": "Phone with area code",
+    "collaborationProfiles": "Ways to contribute",
+    "commercialRepresentative": "Commercial representative",
+    "developerContributor": "Developer contributor",
+    "saving": "Saving…"
+  },
+  "authPage": {
+    "nav": {
+      "home": "Home",
+      "plans": "Plans",
+      "benefits": "Partner benefits",
+      "login": "Sign in as an Orbita customer",
+      "partner": "Become a partner"
+    },
+    "clientEyebrow": "Orbita Commerce Cloud for your business",
+    "clientHeadline": "Organize your business with a platform built for your daily routine.",
+    "clientDescription": "Connect products, inventory, sales, finances, and your team in one online workspace, with information to help you make better decisions.",
+    "partnerEyebrow": "Orbita partner program",
+    "partnerHeadline": "Turn good connections into new opportunities.",
+    "partnerDescription": "Present solutions to other businesses, join the partner program, and track referrals in your exclusive workspace."
   }
 }

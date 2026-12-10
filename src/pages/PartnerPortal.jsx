@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
 import { repository } from "../application/repository";
@@ -19,7 +20,7 @@ import { Button } from "../components/ui";
 import {
   LayoutDashboard, Users, Wallet, Link2, Palette, Package, Building2,
   Moon, Sun, Copy, ExternalLink, Sparkles, Globe, ShoppingBag,
-  Warehouse, Home, LifeBuoy, CheckCircle2, Bell, Scissors, CalendarDays, Award, Code2,
+  Warehouse, Home, LifeBuoy, CheckCircle2, Bell, Scissors, CalendarDays, Award, Code2, ArrowUp,
 } from "lucide-react";
 
 const ICON_BY_MODULE = { products: Package, sales: ShoppingBag, stock: Warehouse, customers: Users, suppliers: Building2, team: Users, finance: Wallet, reports: LayoutDashboard, website: Globe, menus: Globe, employee_vouchers: Wallet, property_management: Home, quality: CheckCircle2, services: Scissors, appointments: CalendarDays, loyalty: Award };
@@ -58,8 +59,10 @@ const DEFAULT_CATALOG = {
 const money = cents => (cents / 100).toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
 
 export function PartnerPortal() {
+  const { t } = useTranslation();
   const requestedProfile = new URLSearchParams(window.location.hash.split("?")[1] || "").get("perfil");
   const [page, setPage] = useState("overview");
+  const [compactNavHidden, setCompactNavHidden] = useState(false);
   const [report, setReport] = useState(null);
   const [reportError, setReportError] = useState("");
   const [from, setFrom] = useState("");
@@ -93,6 +96,12 @@ export function PartnerPortal() {
   const [collaborationBusy, setCollaborationBusy] = useState(false);
   const emulatorGithubLink = import.meta.env.MODE === "emulator" || import.meta.env.VITE_USE_EMULATORS === "true";
 
+  useEffect(() => {
+    const updateCompactNav = () => setCompactNavHidden(window.scrollY > 120);
+    updateCompactNav();
+    window.addEventListener("scroll", updateCompactNav, { passive: true });
+    return () => window.removeEventListener("scroll", updateCompactNav);
+  }, []);
   useEffect(() => repository.observe((nextUser) => {
     setUser(nextUser);
     setProfileLoading(Boolean(nextUser));
@@ -353,24 +362,24 @@ export function PartnerPortal() {
   const whatsapp = contact.phone ? "https://wa.me/" + contact.phone.replace(/\D/g,"") + "?text=" + encodeURIComponent("Olá! Gostaria de conversar sobre uma solução Órbita.") : "";
 
   const pages = [
-    ["overview","Visão geral",LayoutDashboard],
-    ["referrals","Clientes indicados",Users],
-    ["modules","Módulos Órbita",Package],
-    ["catalog","Meu catálogo",Globe],
-    ["package","Orçamento e proposta",Wallet],
-    ["alerts","Notificações",Bell],
-    ["earnings","Ganhos e bonificação",Wallet],
-    ["contact","Link e contato",Link2],
-    ["payout","Recebimento",Wallet],
-    ["appearance","Aparência e acessibilidade",Palette],
-    ["developer","Desenvolvimento Órbita",Code2],
-    ["collaboration","Perfis e colaboração",Users],
-    ["sales","Vendas Órbita",ShoppingBag],
+    ["overview","partner.nav.overview",LayoutDashboard],
+    ["referrals","partner.nav.referrals",Users],
+    ["modules","partner.nav.modules",Package],
+    ["catalog","partner.nav.catalog",Globe],
+    ["package","partner.nav.package",Wallet],
+    ["alerts","partner.nav.alerts",Bell],
+    ["earnings","partner.nav.earnings",Wallet],
+    ["contact","partner.nav.contact",Link2],
+    ["payout","partner.nav.payout",Wallet],
+    ["appearance","partner.nav.appearance",Palette],
+    ["developer","partner.nav.developer",Code2],
+    ["collaboration","partner.nav.collaboration",Users],
+    ["sales","partner.nav.sales",ShoppingBag],
   ];
   const nav = (compact=false) => <nav aria-label="Navegação do sócio" className={compact ? "flex w-full flex-wrap gap-1 px-3 pb-3" : "grid gap-1"}>
-    {pages.map(([id,label,Icon]) => <button key={id} type="button" aria-current={page===id ? "page" : undefined} onClick={() => {setPage(id);setNotice("");setError("");}} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${page===id ? "bg-emerald-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"} ${compact ? "max-w-full whitespace-normal" : ""}`}><Icon size={18}/>{label}</button>)}
+    {pages.map(([id,label,Icon]) => <button key={id} type="button" aria-current={page===id ? "page" : undefined} onClick={() => {setPage(id);setNotice("");setError("");}} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${page===id ? "bg-emerald-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"} ${compact ? "max-w-full whitespace-normal" : ""}`}><Icon size={18}/>{t(label)}</button>)}
   </nav>;
-  const title = code ? (pages.find(([id]) => id===page)?.[1] || "Visão geral") : "Concluir cadastro";
+  const title = code ? t(pages.find(([id]) => id===page)?.[1] || "partner.overviewTitle") : t("partner.completeRegistration");
   const appearanceStyle = companyAppearance(appearance.backgroundColor,appearance.accentColor);
   const shellStyle = theme === "dark" ? appearanceStyle : {
     fontFamily: appearanceStyle.fontFamily,
@@ -390,27 +399,27 @@ export function PartnerPortal() {
   return <div className="min-h-screen" data-company-theme="true" style={shellStyle}>
     <header className={`sticky top-0 z-30 border-b backdrop-blur ${theme === "dark" ? "border-slate-800 bg-slate-950/95 text-slate-100" : "border-slate-200 bg-white/95 text-slate-900"}`}>
       <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <a href="/#/parceiros/portal" className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-800 text-xl font-bold text-white">◉</span><span className="min-w-0"><b className="block text-lg leading-tight tracking-tight">Órbita</b><span className="block text-xs text-slate-500 dark:text-slate-400">Central de sócios</span></span></a>
-        <div className="flex flex-wrap items-center justify-end gap-2"><a href="/#/app" className="rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-900 hover:bg-cyan-100 dark:border-cyan-900 dark:bg-cyan-950 dark:text-cyan-100 dark:hover:bg-cyan-900">{clientProfileStatus === "loading" ? "Verificando perfil cliente…" : clientProfileStatus === "unavailable" ? "Abrir área de cliente" : hasClientWorkspace ? "Ir ao painel Órbita" : "Começar a utilizar o Órbita"}</a><span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200"><Building2 size={14}/> PERFIL DE PARCERIA</span><LanguageSelector compact /><button type="button" onClick={toggleTheme} aria-label={theme==="dark" ? "Ativar tema claro" : "Ativar tema escuro"} className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">{theme==="dark" ? <Sun size={18}/> : <Moon size={18}/>}</button><button type="button" onClick={() => repository.logout()} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Sair</button></div>
+        <a href="/#/parceiros/portal" className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-800 text-xl font-bold text-white">◉</span><span className="min-w-0"><b className="block text-lg leading-tight tracking-tight">Órbita</b><span className="block text-xs text-slate-500 dark:text-slate-400">{t("partner.center")}</span></span></a>
+        <div className="flex flex-wrap items-center justify-end gap-2"><a href="/#/app" className="rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-900 hover:bg-cyan-100 dark:border-cyan-900 dark:bg-cyan-950 dark:text-cyan-100 dark:hover:bg-cyan-900">{clientProfileStatus === "loading" ? "Verificando perfil cliente…" : clientProfileStatus === "unavailable" ? "Abrir área de cliente" : hasClientWorkspace ? t("partner.goClient") : t("partner.startClient")}</a><span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200"><Building2 size={14}/> {t("partner.profile")}</span><LanguageSelector compact /><button type="button" onClick={toggleTheme} aria-label={theme==="dark" ? "Ativar tema claro" : "Ativar tema escuro"} className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">{theme==="dark" ? <Sun size={18}/> : <Moon size={18}/>}</button><button type="button" onClick={() => repository.logout()} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">{t("partner.signOut")}</button></div>
       </div>
-      <div className={`border-t lg:hidden ${theme === "dark" ? "border-slate-800" : "border-slate-200"}`}>{code && nav(true)}</div>
+      <div className={`border-t lg:hidden ${theme === "dark" ? "border-slate-800" : "border-slate-200"}`}>{code && !compactNavHidden && nav(true)}{code && compactNavHidden && <div className="flex justify-end px-4 py-2"><button type="button" onClick={() => window.scrollTo({top:0,behavior:"smooth"})} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"><ArrowUp size={15}/>{t("partner.backToMenu")}</button></div>}</div>
     </header>
     <div className={`mx-auto max-w-[1600px] ${code ? "grid lg:grid-cols-[270px_minmax(0,1fr)]" : ""}`}>
       {code && <aside className={`hidden min-h-[calc(100vh-65px)] border-r p-5 lg:flex lg:flex-col ${theme === "dark" ? "border-slate-800 bg-slate-900 text-slate-100" : "border-slate-200 bg-white text-slate-900"}`}>
-        <div className="mb-5 rounded-2xl border border-slate-300 p-4 dark:border-slate-700" style={appearanceStyle}><p className="text-xs font-semibold uppercase tracking-wider">Programa Órbita</p><p className="mt-2 text-lg font-semibold">Área exclusiva do sócio</p><p className="mt-1 text-xs leading-5">Apresente soluções, acompanhe indicações e personalize sua experiência.</p></div>
+        <div className="mb-5 rounded-2xl border border-slate-300 p-4 dark:border-slate-700" style={appearanceStyle}><p className="text-xs font-semibold uppercase tracking-wider">{t("partner.program")}</p><p className="mt-2 text-lg font-semibold">{t("partner.center")}</p><p className="mt-1 text-xs leading-5">{t("partner.subtitle")}</p></div>
         {code && nav()}
-        <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-700"><p className="truncate px-2 text-xs text-slate-500 dark:text-slate-400">{user.email}</p><button type="button" onClick={() => repository.logout()} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950">Encerrar sessão</button><p className="mt-3 px-2 text-xs text-slate-500 dark:text-slate-400"><AppVersion /></p></div>
+        <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-700"><p className="truncate px-2 text-xs text-slate-500 dark:text-slate-400">{user.email}</p><button type="button" onClick={() => repository.logout()} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950">{t("partner.signOut")}</button><p className="mt-3 px-2 text-xs text-slate-500 dark:text-slate-400"><AppVersion /></p></div>
       </aside>}
       <main className="min-w-0 p-4 sm:p-6 lg:p-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3" data-help-title>
-          <div><p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-700 dark:text-emerald-300">Programa de sócios Órbita</p><h1 className="mt-2 text-3xl font-bold tracking-tight">{title}</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{contact.name ? "Olá, " + contact.name + ". " : ""}Seu ambiente de relacionamento, demonstração e divulgação.</p></div>
-          <span className="rounded-full border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200">Sócio · acesso comercial</span>
+          <div><p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-700 dark:text-emerald-300">{t("partner.program")}</p><h1 className="mt-2 text-3xl font-bold tracking-tight">{title}</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{contact.name ? "Olá, " + contact.name + ". " : ""}{t("partner.subtitle")}</p></div>
+          <span className="rounded-full border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200">{t("partner.profile")}</span>
         </div>
         {(notice || error) && <div className={`mb-5 rounded-xl border p-4 text-sm ${error ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200" : "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"}`} role={error ? "alert" : "status"}>{error || notice}</div>}
-        {!code && <section className={panel}><h2 className="text-xl font-semibold">Conclua seu cadastro de sócio</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Informe como os clientes poderão identificar você e como a equipe Órbita poderá entrar em contato.</p><form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={event => {event.preventDefault();enroll(false);}}><label className="text-sm font-medium">Nome público<input className={inputClass} name="publicName" autoComplete="name" required maxLength={80} value={contact.name} onChange={e=>setContact({...contact,name:e.target.value})}/></label><label className="text-sm font-medium">Telefone com DDD<input className={inputClass} name="phone" autoComplete="tel" type="tel" required placeholder="27999999999" value={contact.phone} onChange={e=>setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label><fieldset className="sm:col-span-2 flex flex-wrap gap-4"><legend className="mb-2 text-sm font-semibold">Perfis para colaborar</legend><label className="flex gap-2 text-sm"><input type="checkbox" checked={collaboration.profiles.commercial} onChange={e=>setCollaboration(current=>({...current,profiles:{...current.profiles,commercial:e.target.checked}}))}/>Representante comercial</label><label className="flex gap-2 text-sm"><input type="checkbox" checked={collaboration.profiles.developer} onChange={e=>setCollaboration(current=>({...current,profiles:{...current.profiles,developer:e.target.checked}}))}/>Desenvolvedor colaborador</label></fieldset><label className="sm:col-span-2 flex items-start gap-2 text-sm"><input type="checkbox" checked={collaboration.contribution.wantsFinancialContribution} onChange={e=>setCollaboration(current=>({...current,contribution:{...current.contribution,wantsFinancialContribution:e.target.checked,model:e.target.checked?"orbita_standard":"independent",annualBonusEligible:e.target.checked}}))}/><span>Quero contribuir financeiramente com a Órbita (recomendado). Marcado por padrão para manter elegibilidade ao modelo de sociedade, às comissões padrão e à bonificação anual de 20% conforme regras. Se desmarcar, custos de consumo ainda poderão ser cobrados.</span></label><div className="sm:col-span-2"><Button disabled={busy || (!collaboration.profiles.commercial && !collaboration.profiles.developer)}>{busy ? "Salvando…" : "Concluir cadastro"}</Button></div></form></section>}
-        {code && <div data-help-workspace className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-950 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-100"><span className="font-semibold">Você está no ambiente de sócio — sem empresa operacional vinculada.</span><span className="text-xs">Demonstrações e propostas não criam contas nem cobranças.</span></div>}
-        {code && orbitOpen && <section className="mb-6 rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-white p-5 dark:border-cyan-900 dark:from-cyan-950/60 dark:to-slate-900"><div className="flex items-start gap-4"><div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-cyan-800 p-1"><OrbiAvatar/></div><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-widest text-cyan-800 dark:text-cyan-300">Orbit · seu guia</p><h2 className="mt-1 text-xl font-semibold">Olá! Vamos preparar suas apresentações?</h2><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">Explore o catálogo, monte pacotes de acordo com o perfil de cada negócio e use o guia passo a passo para conhecer este painel. Os recursos comerciais ficam em modo de demonstração.</p></div><button type="button" onClick={()=>{setOrbitOpen(false);localStorage.setItem("orbita-partner-orbit-dismissed","true");}} aria-label="Fechar apresentação do Orbit" className="rounded-lg p-2 text-slate-500 hover:bg-black/5 dark:hover:bg-white/10">×</button></div><div className="mt-4 flex flex-wrap gap-2"><Button type="button" onClick={()=>setPage("catalog")}>Montar meu catálogo</Button><Button type="button" secondary onClick={()=>document.querySelector("[data-help-tour-trigger]")?.click()}>Iniciar tour guiado</Button></div></section>}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900"><div className="text-sm"><b>Ajuda passo a passo</b><p className="text-xs text-slate-500 dark:text-slate-400">O Orbit explica os elementos desta tela sem alterar dados.</p></div><div className="w-52"><HelpTour page={page} tenantId="partner-portal" disabled={busy} /></div></div>
+        {!code && <section className={panel}><h2 className="text-xl font-semibold">{t("partner.registrationTitle")}</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t("partner.registrationText")}</p><form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={event => {event.preventDefault();enroll(false);}}><label className="text-sm font-medium">{t("partner.publicName")}<input className={inputClass} name="publicName" autoComplete="name" required maxLength={80} value={contact.name} onChange={e=>setContact({...contact,name:e.target.value})}/></label><label className="text-sm font-medium">{t("partner.phone")}<input className={inputClass} name="phone" autoComplete="tel" type="tel" required placeholder="27999999999" value={contact.phone} onChange={e=>setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label><fieldset className="sm:col-span-2 flex flex-wrap gap-4"><legend className="mb-2 text-sm font-semibold">{t("partner.collaborationProfiles")}</legend><label className="flex gap-2 text-sm"><input type="checkbox" checked={collaboration.profiles.commercial} onChange={e=>setCollaboration(current=>({...current,profiles:{...current.profiles,commercial:e.target.checked}}))}/>{t("partner.commercialRepresentative")}</label><label className="flex gap-2 text-sm"><input type="checkbox" checked={collaboration.profiles.developer} onChange={e=>setCollaboration(current=>({...current,profiles:{...current.profiles,developer:e.target.checked}}))}/>{t("partner.developerContributor")}</label></fieldset><label className="sm:col-span-2 flex items-start gap-2 text-sm"><input type="checkbox" checked={collaboration.contribution.wantsFinancialContribution} onChange={e=>setCollaboration(current=>({...current,contribution:{...current.contribution,wantsFinancialContribution:e.target.checked,model:e.target.checked?"orbita_standard":"independent",annualBonusEligible:e.target.checked}}))}/><span>Quero contribuir financeiramente com a Órbita (recomendado). Marcado por padrão para manter elegibilidade ao modelo de sociedade, às comissões padrão e à bonificação anual de 20% conforme regras. Se desmarcar, custos de consumo ainda poderão ser cobrados.</span></label><div className="sm:col-span-2"><Button disabled={busy || (!collaboration.profiles.commercial && !collaboration.profiles.developer)}>{busy ? t("partner.saving") : t("partner.completeRegistration")}</Button></div></form></section>}
+        {code && <div data-help-workspace className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-950 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-100"><span className="font-semibold">{t("partner.workspaceNotice")}</span><span className="text-xs">{t("partner.demoNotice")}</span></div>}
+        {code && orbitOpen && <section className="mb-6 rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-white p-5 dark:border-cyan-900 dark:from-cyan-950/60 dark:to-slate-900"><div className="flex items-start gap-4"><div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-cyan-800 p-1"><OrbiAvatar/></div><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-widest text-cyan-800 dark:text-cyan-300">{t("partner.guideEyebrow")}</p><h2 className="mt-1 text-xl font-semibold">{t("partner.guideTitle")}</h2><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{t("partner.guideText")}</p></div><button type="button" onClick={()=>{setOrbitOpen(false);localStorage.setItem("orbita-partner-orbit-dismissed","true");}} aria-label="Fechar apresentação do Orbit" className="rounded-lg p-2 text-slate-500 hover:bg-black/5 dark:hover:bg-white/10">×</button></div><div className="mt-4 flex flex-wrap gap-2"><Button type="button" onClick={()=>setPage("catalog")}>{t("partner.guideCatalog")}</Button><Button type="button" secondary onClick={()=>document.querySelector("[data-help-tour-trigger]")?.click()}>{t("partner.guideTour")}</Button></div></section>}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900"><div className="text-sm"><b>{t("partner.helpTitle")}</b><p className="text-xs text-slate-500 dark:text-slate-400">{t("partner.helpText")}</p></div><div className="w-52"><HelpTour page={page} tenantId="partner-portal" disabled={busy} /></div></div>
         <div data-help-header className="sr-only">Área do sócio</div>
         <div data-help-content>
           {code && page==="developer" && <section className={panel}>

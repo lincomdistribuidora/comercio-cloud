@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.37.9] - 2026-12-10
+
+### Fixed
+- Mobile partner navigation scrolls away with page content and provides a return-to-top shortcut.
+- English and Japanese now update the public home, sign-in introduction, and partner portal navigation and overview copy instead of only changing the saved preference.
+
+### Notes
+- Portuguese remains the source language; additional module-specific screens still require localization and review.
+
 ## [0.37.8] - 2026-12-10
 
 ### Added

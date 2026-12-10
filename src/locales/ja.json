@@ -105,5 +105,88 @@
     "smaller": "文字を小さくする",
     "resetFont": "文字サイズをリセット",
     "larger": "文字を大きくする"
+  },
+  "home": {
+    "nav": {
+      "features": "機能",
+      "segments": "業種から探す",
+      "plans": "プラン",
+      "updates": "更新情報",
+      "partner": "パートナーになる",
+      "ecosystem": "エコシステム",
+      "suggestions": "ご提案",
+      "sponsor": "Orbitaを支援",
+      "login": "Orbitaの顧客としてログイン"
+    },
+    "eyebrow": "ビジネスとともに成長する経営管理",
+    "headline": "あなたのビジネスに、歩調を合わせる管理を。",
+    "description": "商品、在庫、売上、財務、チームをひとつのプラットフォームで整理し、日々の業務をシンプルにします。",
+    "start": "今すぐ始める",
+    "explore": "プラットフォームを見る",
+    "benefits": [
+      "さまざまな業種に対応",
+      "オンラインで利用可能",
+      "一元管理"
+    ],
+    "install": "OrbitaはiPhoneやAndroidのホーム画面に追加でき、対応ブラウザーを使ってWindowsやLinuxにアプリとしてインストールできます。"
+  },
+  "partner": {
+    "nav": {
+      "overview": "概要",
+      "referrals": "紹介した顧客",
+      "modules": "Orbitaモジュール",
+      "catalog": "マイカタログ",
+      "package": "見積もりと提案",
+      "alerts": "通知",
+      "earnings": "報酬とボーナス",
+      "contact": "リンクと連絡先",
+      "payout": "受け取り",
+      "appearance": "外観とアクセシビリティ",
+      "developer": "Orbita開発",
+      "collaboration": "協業プロフィール",
+      "sales": "Orbitaの販売"
+    },
+    "center": "パートナーセンター",
+    "goClient": "Orbitaダッシュボードへ",
+    "startClient": "Orbitaの利用を開始",
+    "profile": "パートナープロフィール",
+    "signOut": "ログアウト",
+    "backToMenu": "メニューへ戻る",
+    "completeRegistration": "登録を完了",
+    "overviewTitle": "概要",
+    "subtitle": "連絡、デモ、紹介活動のためのワークスペースです。",
+    "program": "Orbitaパートナープログラム",
+    "workspaceNotice": "パートナーワークスペースです。業務用の事業所は紐づいていません。",
+    "demoNotice": "デモや提案によってアカウントや請求が作成されることはありません。",
+    "guideEyebrow": "ORBIT · ガイド",
+    "guideTitle": "提案の準備を始めましょう。",
+    "guideText": "カタログを確認し、各事業者に合わせたパッケージを作成して、この画面のガイドを利用してください。営業機能はデモモードです。",
+    "guideCatalog": "カタログを作成",
+    "guideTour": "ガイドツアーを開始",
+    "helpTitle": "ステップごとのヘルプ",
+    "helpText": "Orbitがデータを変更せずにこの画面を説明します。",
+    "registrationTitle": "パートナー登録を完了",
+    "registrationText": "顧客に表示する名前と、Orbitaチームからの連絡方法を入力してください。",
+    "publicName": "公開名",
+    "phone": "電話番号（市外局番を含む）",
+    "collaborationProfiles": "協業プロフィール",
+    "commercialRepresentative": "営業担当",
+    "developerContributor": "開発協力者",
+    "saving": "保存中…"
+  },
+  "authPage": {
+    "nav": {
+      "home": "ホーム",
+      "plans": "プラン",
+      "benefits": "パートナー特典",
+      "login": "Orbitaの顧客としてログイン",
+      "partner": "パートナーになる"
+    },
+    "clientEyebrow": "ビジネスのためのOrbita Commerce Cloud",
+    "clientHeadline": "日々の業務に寄り添うプラットフォームでビジネスを整理。",
+    "clientDescription": "商品、在庫、売上、財務、チームをオンラインのワークスペースでつなぎ、より良い判断に役立つ情報を提供します。",
+    "partnerEyebrow": "Orbitaパートナープログラム",
+    "partnerHeadline": "つながりを新たな機会に変えましょう。",
+    "partnerDescription": "他の事業者にソリューションを紹介し、パートナープログラムに参加して、専用画面から紹介状況を確認できます。"
   }
 }

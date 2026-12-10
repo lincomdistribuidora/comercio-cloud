@@ -8,6 +8,7 @@ import { repository } from "../application/repository";
 import { isFirebase } from "../infrastructure/firebase";
 import { Field } from "../components/ui";
 import { Chrome } from "lucide-react";
+import { LanguageSelector } from "../components/LanguageSelector";
 
 /** Entrada por e-mail com decisão explícita entre entrar e cadastrar. */
 export default function Auth({ initialRegister = false, partner = false, defaultRole = "commercial", onPartnerEnrolled }) {
@@ -132,20 +133,21 @@ export default function Auth({ initialRegister = false, partner = false, default
         <nav className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-10">
           <a href="/#/home" className="flex items-center gap-3 text-xl font-bold"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-cyan-300 to-blue-600 text-[#071321]">◉</span><span>Órbita <span className="font-medium text-cyan-300">Comércio Cloud</span></span></a>
           <div className="flex flex-wrap items-center justify-end gap-2 text-sm font-semibold">
-            <a className="rounded-xl border border-white/15 px-3 py-2 text-slate-100 hover:bg-white/5" href="/#/home">Página inicial</a>
-            <a className="rounded-xl border border-cyan-300/25 px-3 py-2 text-cyan-100 hover:bg-cyan-200/10" href="/#/planos">Planos</a>
-            <a className="rounded-xl border border-emerald-300/25 px-3 py-2 text-emerald-100 hover:bg-emerald-200/10" href="/#/parceiros">Benefícios para sócios</a>
-            <a className="rounded-xl bg-cyan-300 px-4 py-2.5 text-center font-bold text-slate-950 hover:bg-cyan-200" href="/#/login">Entrar como cliente Órbita</a>
-            <a className="rounded-lg px-2 py-2 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100" href="/#/parceiros/cadastro">Seja sócio</a>
+            <LanguageSelector compact />
+            <a className="rounded-xl border border-white/15 px-3 py-2 text-slate-100 hover:bg-white/5" href="/#/home">{t("authPage.nav.home")}</a>
+            <a className="rounded-xl border border-cyan-300/25 px-3 py-2 text-cyan-100 hover:bg-cyan-200/10" href="/#/planos">{t("authPage.nav.plans")}</a>
+            <a className="rounded-xl border border-emerald-300/25 px-3 py-2 text-emerald-100 hover:bg-emerald-200/10" href="/#/parceiros">{t("authPage.nav.benefits")}</a>
+            <a className="rounded-xl bg-cyan-300 px-4 py-2.5 text-center font-bold text-slate-950 hover:bg-cyan-200" href="/#/login">{t("authPage.nav.login")}</a>
+            <a className="rounded-lg px-2 py-2 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100" href="/#/parceiros/cadastro">{t("authPage.nav.partner")}</a>
           </div>
         </nav>
       </header>
       <main className="grid min-h-[calc(100vh-76px)] w-full lg:grid-cols-2">
         <section className={`order-2 flex flex-col justify-center border-b border-white/10 p-6 sm:p-10 lg:order-1 lg:border-b-0 lg:p-14 xl:p-20 ${partner ? "bg-[#102522]" : "bg-[#0c1d33]"}`}>
           <div className="mx-auto w-full max-w-3xl">
-            <span className={`text-sm font-bold uppercase tracking-[.18em] ${accentText}`}>{partner ? "Programa de sócios Órbita" : "Órbita Comércio Cloud para seu negócio"}</span>
-            <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl xl:text-6xl">{partner ? "Transforme boas conexões em novas oportunidades." : "Organize seu negócio com uma plataforma feita para acompanhar sua rotina."}</h1>
-            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">{partner ? "Apresente soluções para outros negócios, participe do programa de sócios e acompanhe suas indicações em uma área exclusiva." : "Tenha produtos, estoque, vendas, financeiro e equipe conectados em um só lugar, com acesso online e informações para decidir melhor."}</p>
+            <span className={`text-sm font-bold uppercase tracking-[.18em] ${accentText}`}>{t(partner ? "authPage.partnerEyebrow" : "authPage.clientEyebrow")}</span>
+            <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl xl:text-6xl">{t(partner ? "authPage.partnerHeadline" : "authPage.clientHeadline")}</h1>
+            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">{t(partner ? "authPage.partnerDescription" : "authPage.clientDescription")}</p>
             <div className="mt-8 grid max-w-2xl gap-3 sm:grid-cols-2">
               {(partner ? ["Apresente o catálogo de módulos por segmento", "Monte propostas para cada negócio", "Acompanhe clientes indicados e resultados", "Consulte comissões e regras do programa"] : ["Organize produtos e movimentações de estoque", "Acompanhe vendas, entradas e saídas", "Gerencie equipe e acessos", "Escolha módulos e consulte uma estimativa de planos"]).map(item => <div key={item} className={`rounded-2xl border bg-slate-950/20 p-4 text-sm text-slate-200 ${partner ? "border-emerald-300/20" : "border-cyan-300/20"}`}><span className={`mr-2 font-bold ${accentText}`}>✓</span>{item}</div>)}
             </div>
