@@ -2454,7 +2454,7 @@
     "dateClear": "クリア",
     "dateOrder": "終了日は開始日と同じか、それ以降にしてください。",
     "catalogSiteTitle": "オービタのカタログサイト",
-    "saveCatalog": "オービタのモジュールカタログ",
+    "saveCatalog": "Salvar catálogo",
     "catalogCopied": "リンクをコピー",
     "monthlyQuoteCopied": "見積もりについて相談",
     "alertDescription": "通知を管理",
@@ -2525,6 +2525,7 @@
     "financialContribution": "Quero contribuir financeiramente com a Órbita (recomendado). Marcado por padrão para manter elegibilidade ao modelo de sociedade, às comissões padrão e à bonificação anual de 20% conforme regras. Se desmarcar, custos de consumo ainda poderão ser cobrados.",
     "payoutEnablement": "Extrato, conciliação e solicitação de repasses serão habilitados após integração dos pagamentos e webhooks. Nenhum saldo estimado é apresentado como dinheiro disponível.",
     "annualBonusDescription": "20% da receita líquida é destinada à reserva de bonificação. A distribuição depende do fechamento anual, dos pagamentos e estornos conciliados, dos custos apurados e da elegibilidade prevista no regulamento. Os valores só serão exibidos como definitivos após apuração auditável.",
-    "pixDisclaimer": "A chave Pix não substitui a conexão autorizada da conta Mercado Pago. Split e repasses dependem de OAuth e aprovação do provedor. Não há transferências reais habilitadas nesta etapa."
+    "pixDisclaimer": "A chave Pix não substitui a conexão autorizada da conta Mercado Pago. Split e repasses dependem de OAuth e aprovação do provedor. Não há transferências reais habilitadas nesta etapa.",
+    "catalogDraft": "Rascunho"
   }
 }
