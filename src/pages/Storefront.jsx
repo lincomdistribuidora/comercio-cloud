@@ -51,7 +51,8 @@ function PublicLogo({ store }) {
   );
 }
 function News({ posts }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === "ja" ? "ja-JP" : i18n.language === "en" ? "en-US" : "pt-BR";
   const postsKey = posts.map((post) => post.url).join("|");
   const [indexState, setIndexState] = useState({ key: "", index: 0 });
   const index = indexState.key === postsKey ? indexState.index : 0;
@@ -116,7 +117,7 @@ function News({ posts }) {
         )}
         <div className={post.image ? "" : "sm:col-span-2"}>
           <time className="text-sm" dateTime={post.date}>
-            {post.date.split("-").reverse().join("/")}
+            {Number.isNaN(new Date(post.date + "T12:00:00").getTime()) ? post.date : new Date(post.date + "T12:00:00").toLocaleDateString(locale)}
           </time>
           <h3 className="mt-2 text-2xl font-semibold">{post.title}</h3>
           <p className="mt-4 whitespace-pre-wrap leading-relaxed line-clamp-4">
@@ -202,7 +203,6 @@ function BarberServiceCatalog({ services, phone, storeName }) {
 }
 export function Storefront({ path }) {
   const { t, i18n } = useTranslation();
-  const locale = i18n.language === "ja" ? "ja-JP" : i18n.language === "en" ? "en-US" : "pt-BR";
   const [storeState, setStoreState] = useState({ path: "", value: undefined });
   const store = storeState.path === path ? storeState.value : undefined;
   const [errorState, setErrorState] = useState({ path: "", message: "" });
