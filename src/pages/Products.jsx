@@ -28,6 +28,75 @@ const DEFAULT_PRODUCT_ICONS = [
 ];
 const ICON_GLYPHS = { drink: "🥤", candy: "🍬", cigarette: "🚬", package: "📦", cart: "🛒", wine: "🍷", coffee: "☕", milk: "🥛", tag: "🏷️", box: "🧰" };
 const normalizedVoice = (value) => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+
+const PRODUCT_ICON_SVG_NS = "http://www.w3.org/2000/svg";
+const PRODUCT_ICON_SVG_TAGS = new Set(["svg", "g", "path", "circle", "rect", "line", "polyline", "polygon", "ellipse"]);
+const PRODUCT_ICON_SVG_ATTRIBUTES = new Set([
+  "viewBox", "width", "height", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
+  "fill-rule", "clip-rule", "fill-opacity", "stroke-opacity", "opacity", "stroke-dasharray", "stroke-dashoffset",
+  "stroke-miterlimit", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "points",
+]);
+function sanitizeProductIconSvg(source) {
+  const raw = String(source || "").trim();
+  if (!raw || raw.length > 12000 || typeof DOMParser === "undefined") {
+    throw new Error("Cole um SVG válido de até 12 KB.");
+  }
+  const parsed = new DOMParser().parseFromString(raw, "image/svg+xml");
+  const root = parsed.documentElement;
+  if (parsed.querySelector("parsererror") || root?.localName !== "svg") {
+    throw new Error("O arquivo ou código não contém um SVG válido.");
+  }
+  const cleanNumber = (value) => /^-?(?:\d+\.?\d*|\.\d+)(?:px|em|rem|%)?$/i.test(value);
+  const cleanColor = (value) => /^(?:none|currentColor|#[0-9a-f]{3,8}|[a-z]{1,20})$/i.test(value);
+  const copyNode = (node, isRoot = false) => {
+    if (node.nodeType !== 1) {
+      if (node.nodeType === 3 && node.textContent.trim()) throw new Error("O SVG não pode conter texto ou código ativo.");
+      return null;
+    }
+    const tag = node.localName;
+    if (!PRODUCT_ICON_SVG_TAGS.has(tag) || (!isRoot && tag === "svg")) {
+      throw new Error("O SVG contém um elemento não permitido. Use apenas formas e caminhos vetoriais.");
+    }
+    const copy = document.createElementNS(PRODUCT_ICON_SVG_NS, tag);
+    for (const attribute of [...node.attributes]) {
+      const name = attribute.name;
+      const value = attribute.value.trim();
+      if (name === "xmlns" && isRoot && value === PRODUCT_ICON_SVG_NS) continue;
+      if (/^on/i.test(name) || ["href", "xlink:href", "style"].includes(name.toLowerCase())) {
+        throw new Error("O SVG contém referências ou código ativo que não são aceitos.");
+      }
+      if (!PRODUCT_ICON_SVG_ATTRIBUTES.has(name)) continue;
+      let valid = false;
+      if (name === "viewBox") valid = /^-?[\d.]+[ ,]+-?[\d.]+[ ,]+[\d.]+[ ,]+[\d.]+$/.test(value);
+      else if (["fill", "stroke"].includes(name)) valid = cleanColor(value);
+      else if (name === "stroke-linecap") valid = /^(butt|round|square)$/i.test(value);
+      else if (name === "stroke-linejoin") valid = /^(miter|round|bevel)$/i.test(value);
+      else if (["fill-rule", "clip-rule"].includes(name)) valid = /^(nonzero|evenodd)$/i.test(value);
+      else if (name === "d") valid = /^[a-z0-9.,+\-\s]+$/i.test(value);
+      else if (["points", "stroke-dasharray"].includes(name)) valid = /^-?[\d.,+\s]+$/.test(value);
+      else if (["opacity", "fill-opacity", "stroke-opacity"].includes(name)) valid = /^(?:0|1|0?\.\d+)$/.test(value);
+      else if (name === "stroke-miterlimit") valid = cleanNumber(value);
+      else if (["width", "height", "stroke-width", "stroke-dashoffset", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2"].includes(name)) valid = cleanNumber(value);
+      if (!valid) throw new Error("O atributo " + name + " tem um valor inválido no SVG.");
+      copy.setAttribute(name, value);
+    }
+    if (isRoot) {
+      if (!copy.getAttribute("viewBox")) throw new Error("O SVG precisa informar viewBox para manter o ícone proporcional.");
+      copy.setAttribute("xmlns", PRODUCT_ICON_SVG_NS);
+      copy.setAttribute("width", "24");
+      copy.setAttribute("height", "24");
+      if (!copy.hasAttribute("fill")) copy.setAttribute("fill", "currentColor");
+    }
+    for (const child of [...node.children]) copy.appendChild(copyNode(child));
+    return copy;
+  };
+  const safe = copyNode(root, true);
+  if (!safe.querySelector("path, circle, rect, line, polyline, polygon, ellipse")) {
+    throw new Error("O SVG não possui formas ou caminhos para desenhar o ícone.");
+  }
+  return new XMLSerializer().serializeToString(safe);
+}
+
 /** Cadastro de produto; embalagem tem fator fixo e preço é sempre por unidade-base. */
 export function Products({ data: d, member, run, busy, tenantId }) {
   const { t } = useTranslation();
@@ -64,6 +133,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [showIconManager, setShowIconManager] = useState(false),
     [customIconLabel, setCustomIconLabel] = useState(""),
     [customIconGlyph, setCustomIconGlyph] = useState("package"),
+    [customIconSvg, setCustomIconSvg] = useState(""),
+    [iconLabelDrafts, setIconLabelDrafts] = useState({}),
     [iconManagerError, setIconManagerError] = useState(""),
     [iconManagerBusy, setIconManagerBusy] = useState(false);
   const u = (key) => t("upgrade." + key);
@@ -103,7 +174,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       d.settings.locale,
     ).slice((currentPage - 1) * 20, currentPage * 20);
   const customProductIcons = Array.isArray(d.settings.productIcons) ? d.settings.productIcons : [];
-  const productIconOptions = [...DEFAULT_PRODUCT_ICONS, ...customProductIcons];
+  const defaultProductIconIds = new Set(DEFAULT_PRODUCT_ICONS.map((item) => item.id));
+  const productIconOptions = [
+    ...DEFAULT_PRODUCT_ICONS.map((item) => {
+      const saved = customProductIcons.find((icon) => icon.id === item.id);
+      return saved?.deleted ? null : { ...item, ...saved, deleted: false, label: saved?.label || item.label, glyph: saved?.glyph || item.glyph };
+    }).filter(Boolean),
+    ...customProductIcons.filter((item) => !defaultProductIconIds.has(item.id) && !item.deleted),
+  ];
   function clearProductImageSearch() {
     setImageSearch({ query: "", page: 1, results: [], index: 0, total: 0 });
     setImageQueryInput("");
@@ -214,7 +292,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setIconManagerBusy(true);
     setIconManagerError("");
     try {
-      return await run("productIcons", { icons });
+      const result = await run("productIcons", { icons });
+      return result !== false;
     } catch (error) {
       setIconManagerError(error.message || "Não foi possível salvar os ícones.");
       return false;
@@ -226,21 +305,68 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const label = customIconLabel.trim();
     const id = iconIdFor(label);
     if (!label || !id) {
-      setIconManagerError("Informe o nome do novo ícone.");
+      setIconManagerError("Informe um nome para o ícone.");
       return;
     }
     if (productIconOptions.some((item) => item.id === id)) {
       setIconManagerError("Já existe um ícone com esse nome.");
       return;
     }
-    const saved = await saveCustomProductIcons([...customProductIcons, { id, label: label.slice(0, 40), glyph: customIconGlyph }]);
+    let svg = "";
+    if (customIconSvg.trim()) {
+      try { svg = sanitizeProductIconSvg(customIconSvg); } catch (error) {
+        setIconManagerError(error.message || "Não foi possível validar o SVG.");
+        return;
+      }
+    }
+    const icon = { id, label: label.slice(0, 40), glyph: customIconGlyph, ...(svg ? { svg } : {}) };
+    const saved = await saveCustomProductIcons([...customProductIcons.filter((item) => item.id !== id), icon]);
     if (saved) {
       setCustomIconLabel("");
+      setCustomIconSvg("");
       setCustomIconGlyph("package");
+      const fileInput = formRef.current?.elements.namedItem("customIconSvgFile");
+      if (fileInput) fileInput.value = "";
+      setIconManagerError("");
     }
   }
-  async function removeCustomProductIcon(id) {
-    await saveCustomProductIcons(customProductIcons.filter((item) => item.id !== id));
+  async function updateProductIconLabel(id) {
+    const item = productIconOptions.find((icon) => icon.id === id);
+    const label = String(iconLabelDrafts[id] ?? item?.label ?? "").trim();
+    if (!item || !label) {
+      setIconManagerError("Informe um nome para o ícone.");
+      return;
+    }
+    const updated = { ...item, label: label.slice(0, 40) };
+    const saved = await saveCustomProductIcons([...customProductIcons.filter((icon) => icon.id !== id), updated]);
+    if (saved) setIconLabelDrafts((current) => ({ ...current, [id]: updated.label }));
+  }
+  async function removeProductIcon(id) {
+    if (productIconOptions.length <= 1) {
+      setIconManagerError("Mantenha pelo menos um ícone ativo na lista.");
+      return;
+    }
+    const builtIn = DEFAULT_PRODUCT_ICONS.find((item) => item.id === id);
+    const next = customProductIcons.filter((item) => item.id !== id);
+    if (builtIn) {
+      const current = customProductIcons.find((item) => item.id === id) || builtIn;
+      next.push({ ...current, deleted: true });
+    }
+    await saveCustomProductIcons(next);
+  }
+  async function readCustomIconFile(file) {
+    if (!file) return;
+    if (!/\.svg$/i.test(file.name) && file.type !== "image/svg+xml") {
+      setIconManagerError("Selecione um arquivo SVG.");
+      return;
+    }
+    try {
+      const safeSvg = sanitizeProductIconSvg(await file.text());
+      setCustomIconSvg(safeSvg);
+      setIconManagerError("");
+    } catch (error) {
+      setIconManagerError(error.message || "Não foi possível ler esse SVG.");
+    }
   }
   async function upload(file) {
     if (!file) return;
@@ -490,9 +616,23 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         normalizedVoice(item.id) === normalized
         || normalizedVoice(item.label) === normalized
       );
-      return match?.id || aliases[normalized] || "";
+      const alias = aliases[normalized];
+      return match?.id || (productIconOptions.some((item) => item.id === alias) ? alias : "");
     }
     return spoken;
+  }
+  function renderProductIcon(icon, fallbackId, sizeClass = "text-xl") {
+    if (icon?.svg) {
+      try {
+        const safeSvg = sanitizeProductIconSvg(icon.svg);
+        return <span className="inline-grid place-items-center [&_svg]:h-6 [&_svg]:w-6" dangerouslySetInnerHTML={{ __html: safeSvg }} />;
+      } catch {
+        // Um SVG inválido nunca interrompe a tela; usa o símbolo de reserva.
+      }
+    }
+    const fallback = productIconOptions.find((item) => item.id === fallbackId);
+    const glyph = ICON_GLYPHS[icon?.glyph] || ICON_GLYPHS[fallback?.glyph] || ICON_GLYPHS[fallbackId] || ICON_GLYPHS.cart;
+    return <span className={sizeClass}>{glyph}</span>;
   }
   function productCardPreview() {
     const read = (name, fallback = "") => String(formRef.current?.elements.namedItem(name)?.value ?? fallback).trim();
@@ -515,7 +655,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       stock: edit?.stock ?? 0,
       price: read("price", edit ? String(edit.price / 100) : ""),
       color,
-      glyph: ICON_GLYPHS[iconDef?.glyph] || ICON_GLYPHS[iconId] || ICON_GLYPHS.package,
+      glyph: ICON_GLYPHS[iconDef?.glyph] || ICON_GLYPHS[iconId] || ICON_GLYPHS.cart,
+      iconSvg: iconDef?.svg || "",
       imageId: stagedImageId || edit?.imageId || "",
     };
   }
@@ -1076,7 +1217,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             </div>
             <div hidden={!voiceFieldVisible("productIcon")}>
               <Field label={u("productIcon")} action={voiceFieldAction("productIcon")}>
-              <select name="productIcon" defaultValue={productIconOptions.some((item) => item.id === edit?.productIcon) ? edit.productIcon : "package"}>
+              <select name="productIcon" defaultValue={productIconOptions.some((item) => item.id === edit?.productIcon) ? edit.productIcon : productIconOptions[0]?.id}>
                 {productIconOptions.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.glyph] || ICON_GLYPHS.package} {item.label}</option>)}
               </select>
             </Field>
@@ -1088,24 +1229,38 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 </Button>
                 {showIconManager && (
                   <div className="mt-3 space-y-3 rounded-lg border p-3">
-                    <p className="text-sm">Ícones padrão do Órbita: bebidas/drinks, balas e doces, cigarros, embalagem, outros produtos e vinho. Você pode adicionar atalhos personalizados para esta empresa.</p>
-                    <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
-                      <Field label="Nome do novo ícone" name="customIconLabel" value={customIconLabel} onChange={(e) => setCustomIconLabel(e.target.value)} maxLength={40} />
-                      <Field label="Símbolo" name="customIconGlyph">
-                        <select name="customIconGlyph" value={customIconGlyph} onChange={(e) => setCustomIconGlyph(e.target.value)}>
-                          {DEFAULT_PRODUCT_ICONS.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.id]} {item.label}</option>)}
-                        </select>
-                      </Field>
-                      <div className="flex items-end"><Button type="button" disabled={iconManagerBusy} onClick={createCustomProductIcon}>Criar ícone</Button></div>
+                    <p className="text-sm">Os ícones padrão já vêm no Órbita. Você pode renomear ou remover cada um só desta empresa. Para criar um ícone, cole o SVG exportado de uma biblioteca como Bootstrap Icons ou React Icons, ou envie um arquivo .svg. O Órbita guarda uma cópia vetorial no cadastro da empresa; o código da biblioteca não é instalado no projeto.</p>
+                    <div className="grid gap-3">
+                      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                        <Field label="Nome do novo ícone" name="customIconLabel" value={customIconLabel} onChange={(e) => setCustomIconLabel(e.target.value)} maxLength={40} placeholder="Ex.: Refrigerante, Ferramentas ou Limpeza" />
+                        <Field label="Ícone reserva se não usar SVG" name="customIconGlyph">
+                          <select name="customIconGlyph" value={customIconGlyph} onChange={(e) => setCustomIconGlyph(e.target.value)}>
+                            {DEFAULT_PRODUCT_ICONS.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.id] || "◇"} {item.label}</option>)}
+                          </select>
+                        </Field>
+                      </div>
+                      <label className="block space-y-1.5 text-sm font-medium">
+                        SVG do ícone (opcional se usar o ícone reserva)
+                        <textarea name="customIconSvg" rows={4} value={customIconSvg} onChange={(e) => setCustomIconSvg(e.target.value)} placeholder={'<svg viewBox="0 0 24 24"><path d="..."/></svg>'} />
+                      </label>
+                      <label className="block space-y-1.5 text-sm font-medium">
+                        Ou enviar arquivo SVG
+                        <input name="customIconSvgFile" type="file" accept=".svg,image/svg+xml" onChange={(e) => readCustomIconFile(e.target.files?.[0])} />
+                      </label>
+                      <div><Button type="button" disabled={iconManagerBusy} onClick={createCustomProductIcon}>Criar ícone</Button></div>
                     </div>
-                    {customProductIcons.length > 0 ? (
-                      <ul className="space-y-2 text-sm">
-                        {customProductIcons.map((item) => <li key={item.id} className="flex items-center justify-between gap-3">
-                          <span>{ICON_GLYPHS[item.glyph] || ICON_GLYPHS.package} {item.label}</span>
-                          <Button type="button" secondary disabled={iconManagerBusy} onClick={() => removeCustomProductIcon(item.id)}>Remover</Button>
-                        </li>)}
+                    {productIconOptions.length > 0 ? (
+                      <ul className="mt-3 space-y-2 text-sm">
+                        {productIconOptions.map((item) => (
+                          <li key={item.id} className="grid gap-2 rounded-lg border p-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:items-center">
+                            <span className="grid h-10 w-10 place-items-center rounded-md bg-slate-100 text-xl dark:bg-slate-800" aria-hidden="true">{renderProductIcon(item, item.id)}</span>
+                            <Field label={'Nome do ícone: ' + item.label} name={'iconLabel-' + item.id} value={iconLabelDrafts[item.id] ?? item.label} onChange={(e) => setIconLabelDrafts((current) => ({ ...current, [item.id]: e.target.value }))} maxLength={40} />
+                            <Button type="button" secondary disabled={iconManagerBusy || !(iconLabelDrafts[item.id] ?? item.label).trim() || (iconLabelDrafts[item.id] ?? item.label).trim() === item.label} onClick={() => updateProductIconLabel(item.id)}>Salvar nome</Button>
+                            <Button type="button" secondary disabled={iconManagerBusy || productIconOptions.length <= 1} onClick={() => removeProductIcon(item.id)}>Excluir</Button>
+                          </li>
+                        ))}
                       </ul>
-                    ) : <p className="text-xs text-slate-500">Nenhum ícone personalizado cadastrado ainda.</p>}
+                    ) : <p className="mt-3 text-xs text-slate-500">Nenhum ícone ativo. Crie um novo SVG para continuar.</p>}
                     {iconManagerError && <p role="alert" className="text-sm text-red-600">{iconManagerError}</p>}
                   </div>
                 )}
@@ -1202,7 +1357,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     <div className="flex items-start gap-3">
                       {preview.imageId
                         ? <ProductImage tenantId={tenantId} product={{ id: edit?.id || "", imageId: preview.imageId }} />
-                        : <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-2xl" style={{ color: preview.color, backgroundColor: preview.color + "20" }} aria-hidden="true">{preview.glyph}</div>}
+                        : <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl" style={{ color: preview.color, backgroundColor: preview.color + "20" }} aria-hidden="true">{preview.iconSvg ? renderProductIcon(productIconOptions.find((item) => item.id === formRef.current?.elements.namedItem("productIcon")?.value), formRef.current?.elements.namedItem("productIcon")?.value) : <span className="text-2xl">{preview.glyph}</span>}</div>}
                       <div className="min-w-0 flex-1">
                         <b className="block">{previewName}</b>
                         <p className="text-sm font-semibold" style={{ color: preview.color }}>{previewVariant}</p>
@@ -1412,11 +1567,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             {rows.map((display) => {
               const p = d.products.find((item) => item.id === display.id);
               const color = /^#[0-9a-f]{6}$/i.test(p.productColor || "") ? p.productColor : "#0f766e";
-              const customGlyph = productIconOptions.find((item) => item.id === p.productIcon)?.glyph;
-              const cardGlyph = ICON_GLYPHS[customGlyph] || ICON_GLYPHS[p.productIcon] || ICON_GLYPHS.package;
+              const cardIcon = productIconOptions.find((item) => item.id === p.productIcon) || productIconOptions.find((item) => item.id === "cart");
               return <article key={p.id} className="rounded-xl border bg-surface p-4 shadow-sm" style={{ borderLeft: `5px solid ${color}` }}>
                 <div className="flex items-start gap-3">
-                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl" style={{ color, backgroundColor: `${color}20` }} aria-hidden="true"><span className="text-2xl">{cardGlyph}</span></div>
+                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl" style={{ color, backgroundColor: `${color}20` }} aria-hidden="true">{renderProductIcon(cardIcon, cardIcon?.id, "text-2xl")}</div>
                   {p.imageId && <div className="space-y-1"><ProductImage tenantId={tenantId} product={p} />{p.imageSource && <a className="block text-[10px] text-slate-500 underline" href={p.imageSource.startsWith("https://world.openfoodfacts.org/") ? p.imageSource : "https://world.openfoodfacts.org"} target="_blank" rel="noreferrer">Fonte: Open Food Facts (CC BY-SA)</a>}</div>}
                   <div className="min-w-0 flex-1">
                     <b className="block">{p.namingMode === "invoice" && p.invoiceName ? p.invoiceName : p.name}</b>
