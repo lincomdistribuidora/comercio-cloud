@@ -2050,6 +2050,18 @@
     "invalidFile": "Use PNG/JPEG/WebP images, PDF, TXT, DOC, or DOCX files up to 20 MB each.",
     "uploadFailed": "Could not attach the files.",
     "confirmRemoveAttachment": "Remove this file from the property?",
-    "closedListing": "Listing closed."
+    "closedListing": "Listing closed.",
+    "newListingTitle": "New property listing",
+    "wizardIntro": "Follow the steps to add a property without filling everything in at once.",
+    "noneArchived": "No archived listings",
+    "noneFound": "No properties found",
+    "restoreHelp": "Archived properties will be available here for restoration.",
+    "filterHelp": "Adjust the filters or start a new listing.",
+    "titleMissing": "Untitled property",
+    "locationUnknown": "Location not provided",
+    "notInformed": "Not provided",
+    "draft": "Draft",
+    "fileCount": "{{count}} file(s)",
+    "areaUnknown": "Area not provided"
   }
 }
