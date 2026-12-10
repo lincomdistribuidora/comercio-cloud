@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.17] - 2026-12-10
+
+### Melhorado
+- Exibe nos cartões de produtos apenas o ícone no canto superior direito; mantém a cor cadastrada sem aplicá-la ao cartão.
+- Destaca visualmente a opção ativa entre Cartões e Tabela.
+- Reúne a busca digitada e a busca por voz em um único campo, com confirmação da frase sugerida pelo Órbit e pesquisa por todos os dados do produto.
+
 ## [0.34.16] - 2026-12-10
 
 ### Corrigido

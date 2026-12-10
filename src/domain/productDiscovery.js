@@ -3,7 +3,7 @@ const normalized = (value) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
-/** Busca por nome, descrição, categoria, SKU e código de barras, sem depender de acentos. */
+/** Busca em todos os dados operacionais do produto, sem depender de acentos. */
 export function searchProducts(products, query = "", category = "") {
   const terms = normalized(query).trim().split(/\s+/).filter(Boolean);
   return products.filter(
@@ -21,6 +21,14 @@ export function searchProducts(products, query = "", category = "") {
             p.category,
             p.variant,
             p.productFamily,
+            p.packName,
+            p.packSize,
+            p.unit,
+            p.stock,
+            p.price,
+            p.cost,
+            p.minStock,
+            p.productIcon,
           ].join(" "),
         ).includes(term),
       ),

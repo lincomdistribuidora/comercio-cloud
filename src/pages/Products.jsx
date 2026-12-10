@@ -1450,22 +1450,23 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold">Prévia: assim o cartão aparece na lista</p>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">Esta prévia usa o nome, apresentação, categoria, ícone e cor preenchidos no produto.</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">Esta prévia usa o nome, apresentação, categoria e ícone. A cor fica salva no produto, mas não aparece no cartão da lista.</p>
                     </div>
                     <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold" style={{ borderColor: preview.color }}>
                       <span className="h-4 w-4 rounded-full border border-black/10" style={{ backgroundColor: preview.color }} aria-hidden="true" />
                       {preview.color.toUpperCase()}
                     </span>
                   </div>
-                  <article className="mt-3 max-w-xl rounded-xl border bg-surface p-4 shadow-sm transition-colors" style={{ borderLeft: "6px solid " + preview.color, boxShadow: "0 1px 8px " + preview.color + "22" }}>
+                  <article className="mt-3 max-w-xl rounded-xl border bg-surface p-4 shadow-sm">
                     <div className="flex items-start gap-3">
-                      {preview.imageId
-                        ? <ProductImage tenantId={tenantId} product={{ id: edit?.id || "", imageId: preview.imageId }} />
-                        : <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl" style={{ color: preview.color, backgroundColor: preview.color + "20" }} aria-hidden="true">{preview.iconSvg ? renderProductIcon(productIconOptions.find((item) => item.id === formRef.current?.elements.namedItem("productIcon")?.value), formRef.current?.elements.namedItem("productIcon")?.value) : <span className="text-2xl">{preview.glyph}</span>}</div>}
+                      {preview.imageId && <ProductImage tenantId={tenantId} product={{ id: edit?.id || "", imageId: preview.imageId }} />}
                       <div className="min-w-0 flex-1">
                         <b className="block">{previewName}</b>
-                        <p className="text-sm font-semibold" style={{ color: preview.color }}>{previewVariant}</p>
+                        <p className="text-sm font-semibold">{previewVariant}</p>
                         <p className="text-xs text-slate-500 dark:text-slate-300">{previewGroup}</p>
+                      </div>
+                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-100" aria-hidden="true">
+                        {renderProductIcon(productIconOptions.find((item) => item.id === formRef.current?.elements.namedItem("productIcon")?.value), formRef.current?.elements.namedItem("productIcon")?.value, "text-xl")}
                       </div>
                     </div>
                     <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
@@ -1607,27 +1608,29 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         ) : (
           <>
         <div className="mb-4 rounded-lg border border-cyan-300/50 p-3">
-          <p className="font-medium">Encontrar produto com o Orbit</p>
-          <p className="mt-1 text-xs text-slate-500">Fale o nome ou apresentação. O Orbit sugere uma busca; ela só é aplicada após sua confirmação.</p>
-          <div className="mt-2"><VoiceDictation key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} /></div>
-          {voiceSearchProposal && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-            <span>Buscar: <b>{voiceSearchProposal}</b></span>
-            <Button type="button" secondary onClick={() => { setSearch(voiceSearchProposal); setVoiceSearchProposal(""); setPage(1); }}>Usar na busca</Button>
-            <Button type="button" secondary onClick={() => setVoiceSearchProposal("")}>Recusar</Button>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <Field
+              label="Buscar em todos os dados do produto"
+              type="search"
+              name="productSearch"
+              autoComplete="off"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras"
+            />
+            <VoiceDictation key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Fale o que você lembra do produto. O Órbit prepara uma pesquisa geral e só aplica depois que você confirmar.</p>
+          {voiceSearchProposal && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-cyan-300/40 p-2 text-sm">
+            <span>Busca sugerida pelo Órbit: <b>{voiceSearchProposal}</b></span>
+            <Button type="button" onClick={() => { setSearch(voiceSearchProposal); setVoiceSearchProposal(""); setPage(1); }}>Pesquisar</Button>
+            <Button type="button" secondary onClick={() => setVoiceSearchProposal("")}>Descartar</Button>
           </div>}
         </div>
-        <div className="mb-4 grid gap-4 sm:grid-cols-4">
-          <Field
-            label={u("productSearch")}
-            type="search"
-            name="productSearch"
-            autoComplete="off"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-          />
+        <div className="mb-4 grid gap-4 sm:grid-cols-3">
           <Field label={u("category")}>
             <Autocomplete
               value={category}
@@ -1662,24 +1665,25 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm">{filtered.length} {u("productsFound")}</p>
           <div className="flex gap-2">
-            <Button type="button" secondary onClick={() => setViewMode("cards")} aria-pressed={viewMode === "cards"}>{u("viewCards")}</Button>
-            <Button type="button" secondary onClick={() => setViewMode("table")} aria-pressed={viewMode === "table"}>{u("viewTable")}</Button>
+            <Button type="button" secondary={viewMode !== "cards"} onClick={() => setViewMode("cards")} aria-pressed={viewMode === "cards"}>{u("viewCards")}</Button>
+            <Button type="button" secondary={viewMode !== "table"} onClick={() => setViewMode("table")} aria-pressed={viewMode === "table"}>{u("viewTable")}</Button>
           </div>
         </div>
         {viewMode === "cards" ? (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {rows.map((display) => {
               const p = d.products.find((item) => item.id === display.id);
-              const color = /^#[0-9a-f]{6}$/i.test(p.productColor || "") ? p.productColor : "#0f766e";
               const cardIcon = productIconOptions.find((item) => item.id === p.productIcon) || productIconOptions.find((item) => item.id === "cart");
-              return <article key={p.id} className="rounded-xl border bg-surface p-4 shadow-sm" style={{ borderLeft: `5px solid ${color}` }}>
+              return <article key={p.id} className="rounded-xl border bg-surface p-4 shadow-sm">
                 <div className="flex items-start gap-3">
-                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl" style={{ color, backgroundColor: `${color}20` }} aria-hidden="true">{renderProductIcon(cardIcon, cardIcon?.id, "text-2xl")}</div>
                   {p.imageId && <div className="space-y-1"><ProductImage tenantId={tenantId} product={p} />{p.imageSource && <a className="block text-[10px] text-slate-500 underline" href={p.imageSource.startsWith("https://world.openfoodfacts.org/") ? p.imageSource : "https://world.openfoodfacts.org"} target="_blank" rel="noreferrer">Fonte: Open Food Facts (CC BY-SA)</a>}</div>}
                   <div className="min-w-0 flex-1">
                     <b className="block">{p.namingMode === "invoice" && p.invoiceName ? p.invoiceName : p.name}</b>
-                    <p className="text-sm font-semibold" style={{ color }}>{p.variant || `${p.packName} × ${p.packSize}`}</p>
+                    <p className="text-sm font-semibold">{p.variant || `${p.packName} × ${p.packSize}`}</p>
                     <p className="text-xs text-slate-500">{p.productFamily ? `${p.productFamily} • ` : ""}{p.category || u("uncategorized")} {p.sku ? `• ${p.sku}` : ""}</p>
+                  </div>
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-100" aria-label={`Ícone: ${cardIcon?.label || "produto"}`}>
+                    {renderProductIcon(cardIcon, cardIcon?.id, "text-xl")}
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
