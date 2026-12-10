@@ -31,8 +31,6 @@ export function DeveloperQualityTimeline() {
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
-    setLoading(true);
-    setError("");
     try {
       const { data } = await httpsCallable(firebase.functions, "developerContributions")({ action: "qualityHistory" });
       setReports(Array.isArray(data?.reports) ? data.reports : []);
@@ -55,7 +53,7 @@ export function DeveloperQualityTimeline() {
           <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">Histórico por atualização integrada na branch dev. A execução automática acompanha ESLint, testes, build e vulnerabilidades; cada registro mantém o link do workflow no GitHub.</p>
         </div>
       </div>
-      <button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50 dark:border-slate-600">
+      <button type="button" onClick={() => { setLoading(true); setError(""); void refresh(); }} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50 dark:border-slate-600">
         <RefreshCw size={15} className={loading ? "animate-spin" : ""}/>{loading ? "Atualizando…" : "Atualizar histórico"}
       </button>
     </div>

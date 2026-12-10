@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.37.2] - 2026-12-10
+
+### Corrigido
+- Evita a atualização síncrona de estado durante o carregamento inicial da linha do tempo DEV, mantendo o ESLint limpo na nova tela.
+
+
 ## [0.37.1] - 2026-12-10
 
 ### Corrigido
