@@ -23,6 +23,18 @@ const formatDate = value => {
   return Number.isNaN(date.getTime()) ? "Data indisponível" : date.toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "short" });
 };
 const numberOrDash = value => Number.isSafeInteger(value) ? value : "—";
+const formatBytes = value => {
+  if (!Number.isSafeInteger(value) || value < 0) return "—";
+  if (value < 1024) return value + " B";
+  const units = ["KB", "MB", "GB"];
+  let size = value / 1024;
+  let unit = units[0];
+  for (let index = 1; size >= 1024 && index < units.length; index += 1) {
+    size /= 1024;
+    unit = units[index];
+  }
+  return size.toFixed(1) + " " + unit;
+};
 
 export function DeveloperQualityTimeline() {
   const [reports, setReports] = useState([]);
@@ -73,10 +85,11 @@ export function DeveloperQualityTimeline() {
       </button>
     </div>
 
-    <div className="mt-4 grid gap-3 sm:grid-cols-3">
+    <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><p className="text-xs font-semibold text-slate-500">ESLint</p><p className="mt-1 text-sm">Erros e avisos registrados em cada execução.</p></div>
       <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><p className="text-xs font-semibold text-slate-500">Sonar</p><p className="mt-1 text-sm">Cobertura e Quality Gate aparecerão quando o Sonar for configurado.</p></div>
       <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><p className="text-xs font-semibold text-slate-500">Vulnerabilidades</p><p className="mt-1 text-sm">Contagem por severidade do npm audit, frontend e Functions.</p></div>
+      <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-3 dark:border-cyan-900 dark:bg-cyan-950/30"><p className="text-xs font-semibold text-cyan-800 dark:text-cyan-200">Último build · v{reports[0]?.version || "—"}</p><p className="mt-1 text-lg font-bold">{formatBytes(reports[0]?.buildMetrics?.totalBytes)}</p><p className="text-xs text-slate-600 dark:text-slate-300">gzip {formatBytes(reports[0]?.buildMetrics?.totalGzipBytes)} · {numberOrDash(reports[0]?.buildMetrics?.assetCount)} arquivos</p>{reports[1]?.buildMetrics?.totalBytes && reports[0]?.buildMetrics?.totalBytes ? <p className="mt-1 text-xs">Variação: {reports[0].buildMetrics.totalBytes >= reports[1].buildMetrics.totalBytes ? "+" : "−"}{formatBytes(Math.abs(reports[0].buildMetrics.totalBytes - reports[1].buildMetrics.totalBytes))} em relação à versão anterior</p> : <p className="mt-1 text-xs text-slate-500">A comparação aparece após a próxima execução.</p>}</div>
     </div>
 
     {error && <p role="alert" className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
@@ -95,7 +108,7 @@ export function DeveloperQualityTimeline() {
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800"><p className="text-xs font-semibold">ESLint</p><p className="mt-1 text-sm"><span className="font-bold">{numberOrDash(report.lint?.errors)}</span> erros · <span className="font-bold">{numberOrDash(report.lint?.warnings)}</span> avisos</p><p className={"mt-1 text-xs " + statusTone(report.lint?.status)}>{statusLabel(report.lint?.status)}</p></div>
-          <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800"><p className="text-xs font-semibold">Testes e build</p><p className={"mt-1 text-xs " + statusTone(report.checks?.tests)}><CheckCircle2 className="mr-1 inline" size={13}/>Testes: {statusLabel(report.checks?.tests)}</p><p className={"mt-1 text-xs " + statusTone(report.checks?.functionsTests)}>Teste Functions: {statusLabel(report.checks?.functionsTests)}</p><p className={"mt-1 text-xs " + statusTone(report.checks?.functionsCheck)}>Verificação Functions: {statusLabel(report.checks?.functionsCheck)}</p><p className={"mt-1 text-xs " + statusTone(report.checks?.build)}>Build: {statusLabel(report.checks?.build)}</p></div>
+          <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800"><p className="text-xs font-semibold">Testes e build</p><p className={"mt-1 text-xs " + statusTone(report.checks?.tests)}><CheckCircle2 className="mr-1 inline" size={13}/>Testes: {statusLabel(report.checks?.tests)}</p><p className={"mt-1 text-xs " + statusTone(report.checks?.functionsTests)}>Teste Functions: {statusLabel(report.checks?.functionsTests)}</p><p className={"mt-1 text-xs " + statusTone(report.checks?.functionsCheck)}>Verificação Functions: {statusLabel(report.checks?.functionsCheck)}</p><p className={"mt-1 text-xs " + statusTone(report.checks?.build)}>Build: {statusLabel(report.checks?.build)}</p><p className="mt-1 text-xs">Saída: {formatBytes(report.buildMetrics?.totalBytes)} · gzip {formatBytes(report.buildMetrics?.totalGzipBytes)}</p><p className="text-xs text-slate-500">{numberOrDash(report.buildMetrics?.assetCount)} arquivos de build</p></div>
           <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800"><p className="text-xs font-semibold">npm audit · vulnerabilidades</p><p className="mt-1 text-xs">Críticas {numberOrDash(report.vulnerabilities?.critical)} · altas {numberOrDash(report.vulnerabilities?.high)}</p><p className="mt-1 text-xs">Moderadas {numberOrDash(report.vulnerabilities?.moderate)} · baixas {numberOrDash(report.vulnerabilities?.low)}</p><p className={"mt-1 text-xs " + statusTone(report.checks?.securityAudit)}>{statusLabel(report.checks?.securityAudit)}</p></div>
           <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800"><p className="text-xs font-semibold"><ShieldCheck className="mr-1 inline" size={14}/>Sonar</p><p className="mt-1 text-sm">{Number.isFinite(report.sonar?.coverage) ? report.sonar.coverage.toFixed(1) + "% de cobertura" : "Cobertura —"}</p><p className={"mt-1 text-xs " + statusTone(report.sonar?.status)}>{statusLabel(report.sonar?.status)}</p></div>
         </div>
