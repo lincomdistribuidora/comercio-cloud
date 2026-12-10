@@ -67,6 +67,12 @@ jobs:
         run: npm run build -- --mode emulator
         continue-on-error: true
 
+      - name: Medir tamanho do build
+        id: build-metrics
+        if: steps.build.outcome == 'success'
+        run: npm run quality:build-metrics
+        continue-on-error: true
+
       - name: Auditar dependências do frontend
         id: audit-root
         run: |
@@ -95,6 +101,7 @@ jobs:
           FUNCTIONS_TESTS_OUTCOME: ${{ steps.functions-tests.outcome }}
           FUNCTIONS_CHECK_OUTCOME: ${{ steps.functions-check.outcome }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
+          BUILD_METRICS_OUTCOME: ${{ steps.build-metrics.outcome }}
           SONAR_OUTCOME: ${{ steps.sonar.outcome }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
