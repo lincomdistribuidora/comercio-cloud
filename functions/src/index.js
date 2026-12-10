@@ -1664,85 +1664,43 @@ async function handleCommand(req, meter) {
   });
 }
 const publicImageHosts = new Set(["images.openfoodfacts.org", "static.openfoodfacts.org"]);
-async function checkProductImageAccess(req) {
-  const uid = uidOf(req);
-  const tenantId = identifier(req.data?.tenantId);
-  const [tenantSnapshot, memberSnapshot] = await Promise.all([
-    db.doc(`tenants/${tenantId}`).get(),
-    db.doc(`tenants/${tenantId}/members/${uid}`).get(),
-  ]);
-  const member = memberSnapshot.data();
-  if (!tenantSnapshot.exists || !allowed(member, "products.write"))
-    fail("Sem permissão para pesquisar ou importar imagens.", "permission-denied");
-  const settings = tenantSnapshot.data();
-  if (Array.isArray(settings.enabledModules) && !settings.enabledModules.includes("products"))
-    fail("O módulo de produtos não está habilitado.", "failed-precondition");
-  return { tenantId, uid };
+const productImageSearchCache = new Map();
+const productImageSearchCacheTtlMs = 5 * 60 * 1000;
+function relaxedProductImageSearchTerms(query) {
+  return String(query || "")
+    .replace(/\b\d+(?:[.,]\d+)?\s*(?:ml|l|kg|g|unidades?|un)\b/gi, " ")
+    .replace(/\b(?:refrigerante|bebida|bebidas|original|tradicional|lata|garrafa|garrafas|pet|vidro|produto)\b/gi, " ")
+    .replace(/[,:;]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
-function validateProductImageSource(value) {
-  try {
-    const url = new URL(value);
-    if (url.protocol === "https:" && url.hostname === "world.openfoodfacts.org") return url.toString();
-  } catch { /* trata como origem inválida */ }
-  fail("Origem da imagem inválida.");
-}
-function publicProductImageUrl(value) {
-  try {
-    const url = new URL(String(value || ""));
-    return url.protocol === "https:" && publicImageHosts.has(url.hostname) ? url : null;
-  } catch { return null; }
-}
-export const searchProductImages = onCall({ timeoutSeconds: 20 }, async (req) => {
-  await checkProductImageAccess(req);
-  const query = String(req.data?.query || "").trim().slice(0, 180);
-  const page = Math.min(12, Math.max(1, Number(req.data?.page) || 1));
-  if (query.length < 3) fail("Informe o nome completo do produto para pesquisar.");
+async function requestOpenFoodFactsProducts(searchTerms, page, headers) {
   const url = new URL("https://world.openfoodfacts.org/cgi/search.pl");
-  url.searchParams.set("search_terms", query);
+  url.searchParams.set("search_terms", searchTerms);
   url.searchParams.set("search_simple", "1");
   url.searchParams.set("action", "process");
   url.searchParams.set("json", "1");
   url.searchParams.set("page_size", "8");
   url.searchParams.set("page", String(page));
   url.searchParams.set("fields", "product_name,product_name_pt,brands,quantity,code,categories_tags,image_front_small_url,image_front_url");
-  const headers = {
-    "Accept": "application/json",
-    "User-Agent": "Orbita/0.34.7 (https://github.com/lincomdistribuidora/comercio-cloud)",
-  };
-  let response;
-  try {
-    response = await fetch(url, {
-      headers,
-      signal: AbortSignal.timeout(12000),
-    });
-  } catch (error) {
-    console.error("searchProductImages: upstream request failed", {
-      name: error?.name || "Error",
-      code: error?.cause?.code || "",
-      message: error?.message || String(error),
-    });
-    fail("Não foi possível conectar à fonte pública de imagens. Confira a conexão do emulador e tente novamente.", "unavailable");
-  }
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(12000) });
   if (!response.ok) {
-    console.warn("searchProductImages: upstream HTTP error", {
-      status: response.status,
-      retryAfter: response.headers.get("retry-after") || "",
-    });
-    if (response.status === 429 || response.status === 503)
-      fail("O Open Food Facts está limitando ou indisponível temporariamente. Aguarde alguns minutos ou anexe a imagem manualmente.", "unavailable");
-    fail("A fonte pública de imagens respondeu com erro. Tente novamente mais tarde ou anexe a imagem manualmente.", "unavailable");
+    const error = new Error("Open Food Facts HTTP " + response.status);
+    error.status = response.status;
+    error.retryAfter = response.headers.get("retry-after") || "";
+    throw error;
   }
-  let body;
   try {
-    body = await response.json();
-  } catch (error) {
-    console.error("searchProductImages: invalid upstream JSON", {
-      name: error?.name || "Error",
-      message: error?.message || String(error),
-    });
-    fail("A fonte pública de imagens retornou uma resposta inválida. Tente novamente mais tarde.", "unavailable");
+    return await response.json();
+  } catch (cause) {
+    const error = new Error("Open Food Facts returned invalid JSON");
+    error.code = "INVALID_JSON";
+    error.cause = cause;
+    throw error;
   }
-  const results = (Array.isArray(body.products) ? body.products : [])
+}
+function mapOpenFoodFactsProducts(body) {
+  return (Array.isArray(body.products) ? body.products : [])
     .map((item) => {
       const image = publicProductImageUrl(item.image_front_small_url || item.image_front_url);
       if (!image) return null;
@@ -1753,12 +1711,59 @@ export const searchProductImages = onCall({ timeoutSeconds: 20 }, async (req) =>
         barcode: text(item.code || "", 40, false),
         categories: Array.isArray(item.categories_tags) ? item.categories_tags.slice(0, 20).map((tag) => text(tag, 80, false)) : [],
         imageUrl: image.toString(),
-        productUrl: /^\d{6,20}$/.test(String(item.code || "")) ? `https://world.openfoodfacts.org/product/${encodeURIComponent(item.code)}` : "",
+        productUrl: /^\d{6,20}$/.test(String(item.code || "")) ? \`https://world.openfoodfacts.org/product/\${encodeURIComponent(item.code)}\` : "",
         source: "Open Food Facts",
       };
     })
     .filter(Boolean);
-  return { page, total: Math.max(0, Number(body.count) || 0), results };
+}
+export const searchProductImages = onCall({ timeoutSeconds: 30 }, async (req) => {
+  await checkProductImageAccess(req);
+  const query = String(req.data?.query || "").trim().slice(0, 180);
+  const page = Math.min(12, Math.max(1, Number(req.data?.page) || 1));
+  if (query.length < 3) fail("Informe o nome completo do produto para pesquisar.");
+  const cacheKey = query.toLocaleLowerCase("pt-BR") + "|" + page;
+  const cached = productImageSearchCache.get(cacheKey);
+  if (cached && Date.now() - cached.savedAt < productImageSearchCacheTtlMs) return cached.value;
+  const headers = {
+    "Accept": "application/json",
+    "User-Agent": "Orbita/0.34.8 (https://github.com/lincomdistribuidora/comercio-cloud)",
+  };
+  const relaxed = page === 1 ? relaxedProductImageSearchTerms(query) : "";
+  const searchTerms = [query];
+  if (relaxed && relaxed.length >= 3 && relaxed.toLocaleLowerCase("pt-BR") !== query.toLocaleLowerCase("pt-BR"))
+    searchTerms.push(relaxed);
+  for (let index = 0; index < searchTerms.length; index += 1) {
+    const terms = searchTerms[index];
+    let body;
+    try {
+      body = await requestOpenFoodFactsProducts(terms, page, headers);
+    } catch (error) {
+      console.warn("searchProductImages: upstream request failed", {
+        name: error?.name || "Error",
+        code: error?.code || error?.cause?.code || "",
+        status: error?.status || 0,
+        retryAfter: error?.retryAfter || "",
+        message: error?.message || String(error),
+      });
+      if (error?.status === 429 || error?.status === 503)
+        fail("O Open Food Facts está limitando ou indisponível temporariamente. Aguarde alguns minutos ou anexe a imagem manualmente.", "unavailable");
+      if (error?.code === "INVALID_JSON")
+        fail("A fonte pública de imagens retornou uma resposta inválida. Tente novamente mais tarde.", "unavailable");
+      fail("Não foi possível conectar à fonte pública de imagens. Confira a conexão do emulador e tente novamente.", "unavailable");
+    }
+    const results = mapOpenFoodFactsProducts(body);
+    if (results.length || index === searchTerms.length - 1) {
+      const value = { page, total: Math.max(0, Number(body.count) || 0), results, searchTerms: terms };
+      productImageSearchCache.set(cacheKey, { savedAt: Date.now(), value });
+      if (productImageSearchCache.size > 200) {
+        const oldestKey = productImageSearchCache.keys().next().value;
+        productImageSearchCache.delete(oldestKey);
+      }
+      return value;
+    }
+  }
+  return { page, total: 0, results: [], searchTerms: query };
 });
 export const importProductImage = onCall({ timeoutSeconds: 20, memory: "256MiB" }, async (req) => {
   const { tenantId } = await checkProductImageAccess(req);
@@ -1767,7 +1772,7 @@ export const importProductImage = onCall({ timeoutSeconds: 20, memory: "256MiB" 
   let response;
   try {
     response = await fetch(url, {
-      headers: { "User-Agent": "Orbita/0.34.7 (https://github.com/lincomdistribuidora/comercio-cloud)" },
+      headers: { "User-Agent": "Orbita/0.34.8 (https://github.com/lincomdistribuidora/comercio-cloud)" },
       signal: AbortSignal.timeout(10000),
     });
   } catch { fail("Não foi possível baixar a imagem selecionada.", "unavailable"); }
