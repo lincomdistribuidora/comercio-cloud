@@ -9,6 +9,7 @@ const rootAudit = await readJson("npm-audit-root.json");
 const functionsAudit = await readJson("npm-audit-functions.json");
 const eslint = await readJson("eslint.json");
 const sonarMetrics = await readJson("sonar-metrics.json");
+const buildMetrics = await readJson("build-metrics.json");
 const lintFindings = [];
 let errors = 0; let warnings = 0;
 if (Array.isArray(eslint)) {
@@ -52,6 +53,15 @@ const report = {
     warnings: Array.isArray(eslint) ? warnings : null,
     findings: lintFindings.slice(0, 30),
   },
+  buildMetrics: buildMetrics && Number.isSafeInteger(buildMetrics.totalBytes) ? {
+    measuredAt: String(buildMetrics.measuredAt || ""),
+    assetCount: Number(buildMetrics.assetCount || 0),
+    totalBytes: buildMetrics.totalBytes,
+    totalGzipBytes: Number(buildMetrics.totalGzipBytes || 0),
+    javascript: buildMetrics.javascript || null,
+    styles: buildMetrics.styles || null,
+    largestAssets: Array.isArray(buildMetrics.largestAssets) ? buildMetrics.largestAssets.slice(0, 8) : [],
+  } : null,
   checks: {
     tests: outcome("TESTS_OUTCOME"),
     functionsTests: outcome("FUNCTIONS_TESTS_OUTCOME"),
