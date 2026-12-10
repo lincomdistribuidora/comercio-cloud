@@ -455,6 +455,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   ];
   const trackedVoiceFieldNames = new Set([...trackedVoiceFields.map(([name]) => name), "productIcon", "productColor"]);
   const requiredVoiceFieldNames = new Set(["name", "unit", "packName", "packSize", "price", "cost", "minStock"]);
+  function activeVoiceTargetNames() {
+    const fromRef = Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [];
+    const fromState = Array.isArray(selectedPendingField) ? selectedPendingField : [];
+    return [...new Set([...fromRef, ...fromState])]
+      .filter((name) => trackedVoiceFieldNames.has(name));
+  }
   function parseProductVoiceForForm(text) {
     const enteredPackSize = Number(formRef.current?.elements.namedItem("packSize")?.value || 0);
     const pendingPackSize = Number(voiceResult?.proposals?.find((proposal) => proposal.name === "packSize")?.value || 0);
@@ -819,11 +825,23 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     else field.value = value;
   }
   function mergeVoiceSuggestions(newProposals, details = {}) {
+    const selectedNames = activeVoiceTargetNames();
+    const selectedSet = new Set(selectedNames);
+    const scopedProposals = selectedNames.length
+      ? newProposals.filter((proposal) => selectedSet.has(proposal.name))
+      : newProposals;
     setVoiceResult((current) => {
       let accepted = current?.accepted || [];
       let dismissed = current?.dismissed || [];
       const proposalMap = new Map((current?.proposals || []).map((proposal) => [proposal.name, proposal]));
-      for (const proposal of newProposals) {
+      if (selectedNames.length) {
+        for (const name of proposalMap.keys()) {
+          if (!selectedSet.has(name)) proposalMap.delete(name);
+        }
+        accepted = accepted.filter((name) => selectedSet.has(name));
+        dismissed = dismissed.filter((name) => selectedSet.has(name));
+      }
+      for (const proposal of scopedProposals) {
         dismissed = dismissed.filter((name) => name !== proposal.name);
         const field = formRef.current?.elements.namedItem(proposal.name);
         if (accepted.includes(proposal.name)
@@ -851,8 +869,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     });
   }
   function applySpokenTextToFocusedField(utterance) {
-    const selectedNames = (Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [])
-      .filter((name) => trackedVoiceFieldNames.has(name));
+    const selectedNames = activeVoiceTargetNames();
     const field = selectedNames
       .map((name) => formRef.current?.elements.namedItem(name))
       .find((candidate) => candidate?.name) || focusedVoiceField();
@@ -888,7 +905,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       : parsedFields.filter(([name]) => !targetNames.includes(name));
     const normalizedText = normalizedVoice(text);
     const ignoredInstruction = ["ainda falta", "falta informar", "nao entendi"].some((phrase) => normalizedText.includes(phrase));
-    if (!proposals.length && !parsedFields.length && !ignoredInstruction && targetNames.length === 1
+    const containsOtherFieldCue = /\b(?:estoque\s*m[ií]nimo|m[ií]nimo\s*(?:de\s*)?\d+|descri[cç][aã]o|categoria|fam[ií]lia|marca|pre[cç]o|valor|custo|compra|venda|c[oó]digo|sku|embalagem|unidades?\s+por)\b/i.test(text);
+    if (!proposals.length && !parsedFields.length && !ignoredInstruction && !containsOtherFieldCue && targetNames.length === 1
       && !["packName", "packSize", "price", "cost", "minStock", "productIcon"].includes(targetNames[0])
       && field.type !== "number" && field.tagName !== "SELECT") {
       proposals.push({ name: targetNames[0], value: text });
@@ -985,8 +1003,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   function applyVoiceProduct(transcript) {
     if (!transcript.trim()) return;
-    const selectedNames = (Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [])
-      .filter((name) => trackedVoiceFieldNames.has(name));
+    const selectedNames = activeVoiceTargetNames();
     if (selectedNames.length) {
       applySpokenTextToFocusedField(transcript);
       return;

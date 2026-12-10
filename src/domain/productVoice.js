@@ -84,8 +84,10 @@ export function parseProductVoice(transcript = "", context = {}) {
     .replace(/[,.:\s]+$/, "")
     .trim();
   const looksLikePackagingFollowup = /\b(?:ainda\s+falta|falta\s+informar|tipo\s+de\s+embalagem|nome\s+da\s+embalagem|unidades?\s+por\s+embalagem)\b/i.test(text);
-  const hasProductContext = !!commandStart || (!!sizeMatch && !looksLikePackagingFollowup) || /\b(?:cadastrar|produto)\b/i.test(text);
-  if (inferredName && hasProductContext) {
+  const nameStartsWithFieldCue = /\b(?:aqui|estoque|m[ií]nimo|unidades?|quantidade|descri[cç][aã]o|categoria|fam[ií]lia|marca|pre[cç]o|valor|custo|compra|venda|c[oó]digo|sku|embalagem|falta|informar)\b/i.test(inferredName);
+  const explicitNameCue = /^\s*(?:(?:o\s+)?nome\s+do\s+produto|produto)\s*(?:e|é|:|para|como)?\s*\S/i.test(text);
+  const hasProductContext = !!commandStart || explicitNameCue || (!!sizeMatch && !looksLikePackagingFollowup && !nameStartsWithFieldCue);
+  if (inferredName && hasProductContext && !nameStartsWithFieldCue) {
     fields.name = inferredName.replace(/\b\w/g, (letter) => letter.toLocaleUpperCase("pt-BR"));
   }
   if (sizeLabel) fields.variant = `${packWord ? packageName(packWord) + " " : ""}${sizeLabel}`;

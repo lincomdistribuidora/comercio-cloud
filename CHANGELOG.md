@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.34.15] - 2026-12-10
+
+### Corrigido
+- Restringe as sugestões de voz aos campos realmente selecionados e remove da lista os campos fora do escopo ativo.
+- Evita interpretar instruções de estoque mínimo e quantidade como nome do produto; mantém a quantidade falada em unidades, como 36, no campo de estoque mínimo.
+
 ## [0.34.14] - 2026-12-10
 
 ### Melhorado
