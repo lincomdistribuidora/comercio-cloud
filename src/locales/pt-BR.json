@@ -1575,6 +1575,26 @@
     "profileSeparation": "O perfil de parceria é separado do ambiente operacional do cliente. A demonstração não cria empresas, não ativa módulos e não gera cobranças.",
     "plans": "Conhecer planos",
     "support": "Central de suporte",
-    "program": "Programa de sócios"
+    "program": "Programa de sócios",
+    "salesTotalRule": "A soma deve totalizar {{total}} e o majoritário deve ter a maior participação. O desenvolvedor precisa ter perfil ativo; para dividir a parcela com o vendedor, habilite também o perfil comercial.",
+    "update": "Atualizar",
+    "customer": "Cliente",
+    "noPhone": "Sem telefone",
+    "customPlan": "Plano personalizado",
+    "simulation": "Simulação",
+    "monthly": "/mês",
+    "yourOffer": "Sua proposta",
+    "replyAria": "Resposta ao cliente",
+    "offerAria": "Proposta em reais por mês",
+    "writeReply": "Escreva uma resposta",
+    "offerBRL": "Proposta R$/mês",
+    "respond": "Responder",
+    "saveProfiles": "Salvar perfis e participação",
+    "saving": "Salvando…",
+    "salesSaving": "Salvar perfil comercial",
+    "saveTeamRules": "Salvar regras do Time",
+    "teamTermsRule": "A soma deve totalizar {{total}} e o majoritário deve ter a maior participação. O desenvolvedor precisa ter perfil ativo; para dividir a parcela com o vendedor, habilite também o perfil comercial.",
+    "customerGreeting": "Olá,",
+    "savingCatalog": "Salvando…"
   }
 }
