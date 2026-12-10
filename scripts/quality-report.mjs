@@ -62,7 +62,13 @@ try {
 await execute("tests-root", npmCommand, ["test"], "tests-root.txt");
 await execute("functions-check", npmCommand, ["--prefix", "functions", "run", "check"], "functions-check.txt");
 await execute("tests-functions", npmCommand, ["--prefix", "functions", "test"], "tests-functions.txt");
-await execute("build-emulator", npmCommand, ["run", "build", "--", "--mode", "emulator"], "build-emulator.txt");
+const build = await execute("build-emulator", npmCommand, ["run", "build", "--", "--mode", "emulator"], "build-emulator.txt");
+if (build.exitCode === 0) {
+  await execute("build-metrics", process.execPath, [path.join(root, "scripts", "measure-build.mjs")], "build-metrics.txt");
+} else {
+  results.push({ name: "build-metrics", exitCode: null, skipped: true, report: "build-metrics.txt" });
+  await writeFile(path.join(reportDir, "build-metrics.txt"), "Ignorado: o build não foi concluído.\\n", "utf8");
+}
 
 if (process.env.SONAR_TOKEN) {
   await execute("sonar", npmCommand, ["run", "sonar"], "sonar.txt");
