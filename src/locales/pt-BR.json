@@ -1630,7 +1630,7 @@
     "dateClear": "Limpar",
     "dateOrder": "A data final deve ser igual ou posterior à inicial.",
     "catalogSiteTitle": "Seu site-catálogo Órbita",
-    "saveCatalog": "Catálogo de módulos Órbita",
+    "saveCatalog": "カタログを保存",
     "catalogCopied": "Copiar link",
     "monthlyQuoteCopied": "Conversar sobre o orçamento",
     "alertDescription": "Gerencie seus alertas",
@@ -1701,6 +1701,7 @@
     "financialContribution": "Orbitaに金銭的に貢献する（推奨）。パートナーシップ、標準コミッション、年間20%ボーナスの対象資格を保つため初期設定で有効です。無効にしても利用料金が発生する場合があります。",
     "payoutEnablement": "明細、照合、振込申請は決済とWebhookの連携後に有効になります。推定残高は利用可能資金として表示されません。",
     "annualBonusDescription": "純収益の20%を年間ボーナスに積み立てます。分配は年度締め、照合済み決済と返金、確認済みコスト、プログラム資格によって決まります。確定額には監査可能な計算が必要です。",
-    "pixDisclaimer": "PixキーはMercado Pagoアカウントの認証接続の代わりにはなりません。分割決済と振込にはプロバイダーのOAuthと承認が必要です。現時点で実際の送金は有効化されていません。"
+    "pixDisclaimer": "PixキーはMercado Pagoアカウントの認証接続の代わりにはなりません。分割決済と振込にはプロバイダーのOAuthと承認が必要です。現時点で実際の送金は有効化されていません。",
+    "catalogDraft": "下書き"
   }
 }
