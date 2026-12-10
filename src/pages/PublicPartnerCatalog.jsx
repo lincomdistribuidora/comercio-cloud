@@ -43,7 +43,7 @@ export function PublicPartnerCatalog() {
     }
     if (localData) {
       const timer = window.setTimeout(() => {
-        if (active) setRemoteState({ code, catalog: localData.published ? localData : null, error: localData.published ? "" : t("publicCatalog.notPublished") });
+        if (active) setRemoteState({ code, catalog: localData.published ? localData : null, error: localData.published ? "" : "publicCatalog.notPublished" });
       }, 0);
       return () => { active = false; window.clearTimeout(timer); };
     }
@@ -52,13 +52,14 @@ export function PublicPartnerCatalog() {
       .catch((reason) => { if (active) setRemoteState({ code, catalog: null, error: reason.message || "Não foi possível abrir este catálogo." }); });
     return () => { active = false; };
   }, [code]);
-  if (error) return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><Card><h1 className="text-xl font-semibold">{t("publicCatalog.unavailable")}</h1><p className="mt-2 text-sm text-slate-600">{error}</p><a className="mt-4 inline-flex text-emerald-700 underline" href="/#/parceiros">{t("publicCatalog.knowProgram")}</a></Card></main>;
+  const renderedError = error.startsWith("publicCatalog.") ? t(error) : error;
+  if (error) return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><Card><h1 className="text-xl font-semibold">{t("publicCatalog.unavailable")}</h1><p className="mt-2 text-sm text-slate-600">{renderedError}</p><a className="mt-4 inline-flex text-emerald-700 underline" href="/#/parceiros">{t("publicCatalog.knowProgram")}</a></Card></main>;
   if (!catalog) return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><p role="status">{t("publicCatalog.loading")}</p></main>;
   const whatsapp = catalog.phone ? "https://wa.me/" + catalog.phone.replace(/\D/g, "") + "?text=" + encodeURIComponent(t("publicCatalog.whatsappMessage")) : "";
   return <main className="min-h-screen bg-slate-50 text-slate-900">
     <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5"><a href="/#/" className="text-xl font-bold tracking-tight text-emerald-800">◉ Órbita</a><LanguageSelector compact /><span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">{t("publicCatalog.authorizedPartner")}</span></div></header>
     <section className="bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white"><div className="mx-auto max-w-6xl px-5 py-16 sm:py-24"><p className="text-sm font-semibold uppercase tracking-[.2em] text-emerald-300">{catalog.name} · {t("publicCatalog.partnerSuffix")}</p><h1 className="mt-5 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">{catalog.headline}</h1><p className="mt-5 max-w-2xl text-base leading-7 text-slate-300">{catalog.description}</p>{whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer" className="mt-8 inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 font-semibold text-slate-950 hover:bg-emerald-300">{t("publicCatalog.contactPartner", { name: catalog.name })} <ArrowUpRight size={18}/></a>}</div></section>
-    <section className="mx-auto max-w-6xl px-5 py-14"><div className="max-w-2xl"><p className="text-xs font-bold uppercase tracking-widest text-emerald-700">{t("publicCatalog.eyebrow")}</p><h2 className="mt-2 text-3xl font-bold">{t("publicCatalog.heading")}</h2><p className="mt-3 text-slate-600">{t("publicCatalog.description")}</p></div><div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{catalog.items.map((id) => { const item = catalogItems[id]; if (!item) return null; const Icon = item[2]; return <article key={id} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><div className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-emerald-800"><Icon size={22}/></div><h3 className="mt-4 font-semibold">{t(`publicCatalog.modules.${id}.title`)}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{t(`publicCatalog.modules.${id}.description`)}</p></article>; })}</div></section>
+    <section className="mx-auto max-w-6xl px-5 py-14"><div className="max-w-2xl"><p className="text-xs font-bold uppercase tracking-widest text-emerald-700">{t("publicCatalog.eyebrow")}</p><h2 className="mt-2 text-3xl font-bold">{t("publicCatalog.heading")}</h2><p className="mt-3 text-slate-600">{t("publicCatalog.description")}</p></div><div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{catalog.items.map((id) => { const item = catalogItems[id]; if (!item) return null; const Icon = item[2]; return <article key={id} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><div className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-emerald-800"><Icon size={22}/></div><h3 className="mt-4 font-semibold">{t(item[0])}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{t(item[1])}</p></article>; })}</div></section>
     <footer className="border-t border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500">{t("publicCatalog.footer")}</footer>
   </main>;
 }
