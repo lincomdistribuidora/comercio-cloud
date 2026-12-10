@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T21:53:35.158Z",
+  "updatedAt": "2026-12-10T21:54:44.126Z",
   "reports": [
     {
       "id": "48561960255-1",
@@ -6048,6 +6048,106 @@
           },
           {
             "name": "assets/repository-Cj4oA_54.js",
+            "bytes": 88153,
+            "gzipBytes": 28075
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "48656418439-1",
+      "createdAt": "2026-12-10T21:54:43.447Z",
+      "version": "0.37.9",
+      "branch": "dev",
+      "commit": "cba7882827761024dec4f988d6bb2b51c0327b8e",
+      "runId": "48656418439",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48656418439",
+      "lint": {
+        "status": "failure",
+        "errors": 0,
+        "warnings": 1,
+        "findings": [
+          {
+            "file": "src/pages/PropertyManagement.jsx",
+            "line": 36,
+            "rule": "no-unused-vars",
+            "severity": 1,
+            "message": "'locale' is assigned a value but never used. Allowed unused vars must match /^_/u."
+          }
+        ]
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-10T21:54:42.812Z",
+        "assetCount": 78,
+        "totalBytes": 2342763,
+        "totalGzipBytes": 706483,
+        "javascript": {
+          "assetCount": 72,
+          "bytes": 2212949,
+          "gzipBytes": 643900
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 78208,
+          "gzipBytes": 13319
+        },
+        "largestAssets": [
+          {
+            "name": "assets/firebase-firestore-DJASYxUd.js",
+            "bytes": 340228,
+            "gzipBytes": 80604
+          },
+          {
+            "name": "assets/main-CZNTorEr.js",
+            "bytes": 295691,
+            "gzipBytes": 100026
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/WorkspacePages-Bqq8Ffup.js",
+            "bytes": 205314,
+            "gzipBytes": 58291
+          },
+          {
+            "name": "assets/firebase-core-5V6_Zwd3.js",
+            "bytes": 163887,
+            "gzipBytes": 42411
+          },
+          {
+            "name": "assets/firebase-auth-CD7dprbp.js",
+            "bytes": 125860,
+            "gzipBytes": 25690
+          },
+          {
+            "name": "assets/PartnerPortal-SJTg_CsZ.js",
+            "bytes": 102098,
+            "gzipBytes": 26679
+          },
+          {
+            "name": "assets/repository-B24QTQkT.js",
             "bytes": 88153,
             "gzipBytes": 28075
           }
