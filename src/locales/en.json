@@ -1848,6 +1848,19 @@
     "saved": "Website settings saved.",
     "saving": "Saving…",
     "save": "Save store website",
-    "savedError": "Could not save website settings. Please try again."
+    "savedError": "Could not save website settings. Please try again.",
+    "publicAddressHelp": "Share this address after publishing. The page only displays information entered in this module.",
+    "publishStore": "Publish store website",
+    "socialHelp": "Add public links. We validate format and domain, but do not automatically verify visibility or ownership. Open each link while signed out before enabling it.",
+    "siteName": "Name shown on website",
+    "openCheck": "Open to review ↗",
+    "confirmedLink": "I checked this public link and want to display it",
+    "addSocial": "Add social network or link",
+    "publicationDate": "Publication date",
+    "publicationLink": "Post URL",
+    "carouselDisplay": "Show in carousel",
+    "removePublication": "Remove post",
+    "addPublication": "Add post",
+    "carouselHelp": "Choose posts by link, date, title, and optional image. The newest posts appear first, and only enabled networks are used. Instagram content discovery is configured in the Connect Instagram section above. This form remains available for manually selected links."
   }
 }
