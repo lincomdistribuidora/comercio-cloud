@@ -499,7 +499,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       .filter((name) => name && requiredVoiceFieldNames.has(name) === required);
   }
   function toggleVoiceFieldGroup(names) {
-    const group = [...new Set(names.filter((name) => trackedVoiceFieldNames.some(([fieldName]) => fieldName === name)))];
+    const group = [...new Set(names.filter((name) => trackedVoiceFieldNames.has(name)))];
     if (!group.length) return;
     const current = Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [];
     const removeGroup = group.every((name) => current.includes(name));
