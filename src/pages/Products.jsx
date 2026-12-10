@@ -871,7 +871,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       transcript: "",
                       heard: "",
                       missing: missingVoiceFields(),
-                      message: current ? "Nova fala iniciada. As sugestões anteriores foram mantidas." : "Orbit ativo. Fale um dos campos destacados; o aviso permanece até o formulário receber o valor.",
+                      message: selectedPendingField.length
+                        ? "Nova fala iniciada. Modo individual ativo; as sugestões anteriores foram mantidas."
+                        : "Orbit ativo no modo geral. Fale os dados naturalmente; as sugestões anteriores serão mantidas.",
                     }))} label="Ativar Orbit" activeLabel="Parar Orbit" />
                   </div>
                 </div>
