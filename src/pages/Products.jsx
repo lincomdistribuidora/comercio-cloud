@@ -367,6 +367,26 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     voiceFocusedFieldRef.current = null;
     resetVoiceCaptureForSelection("Filtros removidos. Modo geral ativo: fale normalmente e o Orbit vai identificar todos os campos que conseguir.");
   }
+  function pendingVoiceFieldNames(required) {
+    return (voiceResult?.missing || [])
+      .map((label) => trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])
+      .filter((name) => name && requiredVoiceFieldNames.has(name) === required);
+  }
+  function toggleVoiceFieldGroup(names) {
+    const group = [...new Set(names.filter((name) => trackedVoiceFieldNames.some(([fieldName]) => fieldName === name)))];
+    if (!group.length) return;
+    const current = Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [];
+    const removeGroup = group.every((name) => current.includes(name));
+    const next = removeGroup
+      ? current.filter((name) => !group.includes(name))
+      : [...new Set([...current, ...group])];
+    voiceTargetFieldRef.current = next;
+    setSelectedPendingField(next);
+    if (voiceFocusedFieldRef.current && !next.includes(voiceFocusedFieldRef.current.name)) voiceFocusedFieldRef.current = null;
+    resetVoiceCaptureForSelection(next.length
+      ? `A fala anterior foi limpa. ${group.length} campos do grupo foram ${removeGroup ? "desmarcados" : "selecionados"} para áudio.`
+      : "Filtros removidos. Modo geral ativo: fale normalmente e o Orbit vai identificar todos os campos que conseguir.");
+  }
   const voiceFieldPhrases = {
     name: "nome do produto", sku: "código do produto", category: "categoria",
     variant: "tamanho ou apresentação", productFamily: "família do produto",
@@ -907,6 +927,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       {submitError && <p role="alert" className="mt-2 rounded border border-red-500 bg-red-50 p-2 font-medium text-red-800 dark:bg-red-950/30 dark:text-red-200">{submitError}</p>}
                       {voiceResult.missing.length > 0 && (
                         <>
+                          <label className="flex cursor-pointer items-center gap-2 rounded-md border border-cyan-300 px-3 py-2 text-sm font-medium dark:border-cyan-800">
+                            <input
+                              id="voice-required-select-all"
+                              type="checkbox"
+                              checked={pendingVoiceFieldNames(true).length > 0 && pendingVoiceFieldNames(true).every((name) => selectedPendingField.includes(name))}
+                              onChange={() => toggleVoiceFieldGroup(pendingVoiceFieldNames(true))}
+                            />
+                            Selecionar todos os campos obrigatórios para falar ({pendingVoiceFieldNames(true).filter((name) => selectedPendingField.includes(name)).length}/{pendingVoiceFieldNames(true).length})
+                          </label>
                           <ul className="mt-2 space-y-2">
                             {voiceResult.missing.filter((label) => requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
                               const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
@@ -916,6 +945,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                           {voiceResult.missing.some((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])) && (
                             <details className="mt-2">
                               <summary className="cursor-pointer font-medium">Ver campos opcionais ou complementares ({voiceResult.missing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).length})</summary>
+                              <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-md border border-cyan-300 px-3 py-2 text-sm font-medium dark:border-cyan-800">
+                                <input
+                                  id="voice-optional-select-all"
+                                  type="checkbox"
+                                  checked={pendingVoiceFieldNames(false).length > 0 && pendingVoiceFieldNames(false).every((name) => selectedPendingField.includes(name))}
+                                  onChange={() => toggleVoiceFieldGroup(pendingVoiceFieldNames(false))}
+                                />
+                                Selecionar todos os campos opcionais para falar ({pendingVoiceFieldNames(false).filter((name) => selectedPendingField.includes(name)).length}/{pendingVoiceFieldNames(false).length})
+                              </label>
                               <ul className="mt-2 space-y-2">
                                 {voiceResult.missing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
                                   const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
