@@ -230,7 +230,7 @@ export function PartnerPortal() {
     } finally {
       setDevLoading(false);
     }
-  }, [userUid, code]);
+  }, [userUid, code, t]);
   useEffect(() => { void refreshDeveloperProfile(); }, [refreshDeveloperProfile]);
   async function connectDeveloperGithub() {
     setDevBusy(true); setError(""); setNotice("");
@@ -298,7 +298,7 @@ export function PartnerPortal() {
       setSalesInbox(inboxData?.conversations || []);
     } catch(e) { setError(e.message||t("partnerPortal.salesAreaFailed")); }
     finally { setSalesLoading(false); }
-  }, [marketplace]);
+  }, [marketplace, t]);
   async function saveSellerProfile(event) {
     event.preventDefault();setBusy(true);setError("");setNotice("");
     try { const {data}=await marketplace({action:"configure-seller",seller:sellerProfile});setSellerProfile({...sellerProfile,...data.seller});setNotice(t("partnerPortal.sellerProfileSaved")); }
