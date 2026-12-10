@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.37.8] - 2026-12-10
+
+### Added
+- Persisted language selection for Portuguese, English, and Japanese, initially detected from the browser.
+- Initial English and Japanese translations for shared navigation, common labels, and appearance preferences.
+
+### Fixed
+- Partner navigation on narrow screens now wraps into additional rows instead of clipping items in a horizontal strip.
+
+### Notes
+- Command-line tools, code, and developer diagnostics remain in their original language. Localization coverage is being expanded screen by screen.
+
+# Changelog
+
 ## [0.37.7] - 2026-12-10
 
 ### Corrigido

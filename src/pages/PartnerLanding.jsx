@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, BadgeCheck, TrendingUp, Gift, Handshake, ShieldCheck, Users, Wallet } from "lucide-react";
+import { LanguageSelector } from "../components/LanguageSelector";
 
 const money = value => Number(value || 0).toLocaleString("pt-BR", {
   style: "currency", currency: "BRL", maximumFractionDigits: 2,
@@ -46,6 +47,7 @@ export function PartnerLanding() {
         <nav className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 px-6 py-5">
           <a href="/#/home" className="text-2xl font-bold tracking-tight text-emerald-400">◉ Órbita</a>
           <div className="flex flex-wrap items-center justify-end gap-2 text-sm font-semibold">
+            <LanguageSelector compact />
             <a href="/#/home" className="rounded-xl border border-white/15 px-3 py-2 text-slate-100 hover:bg-white/5">Página inicial</a>
             <a href="/#/planos" className="rounded-xl border border-cyan-300/25 px-3 py-2 text-cyan-100 hover:bg-cyan-200/10">Planos</a>
             <a href="/#/login" className="rounded-xl bg-cyan-300 px-4 py-2.5 font-bold text-slate-950 hover:bg-cyan-200">Entrar como cliente Órbita</a>

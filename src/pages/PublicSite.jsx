@@ -11,6 +11,7 @@ import { InstallAppButton } from "../components/InstallAppButton";
 import { AppVersion } from "../components/AppVersion";
 import { PublicIndustryDiscovery } from "../components/PublicIndustryDiscovery";
 import { PublicSponsorCarousel } from "../components/PublicSponsorCarousel";
+import { LanguageSelector } from "../components/LanguageSelector";
 
 /** Rotas públicas em hash, compatíveis com hospedagem estática e recarga direta. */
 const currentRoute = () =>
@@ -59,6 +60,7 @@ export function PublicSite() {
             <span>Órbita <span className="font-medium text-cyan-300">Comércio Cloud</span></span>
           </a>
           <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
+            <LanguageSelector compact />
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#recursos">Recursos</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#segmentos">Para seu segmento</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#planos">Planos</a>
