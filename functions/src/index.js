@@ -1756,6 +1756,45 @@ async function handleCommand(req, meter) {
   });
 }
 const publicImageHosts = new Set(["images.openfoodfacts.org", "static.openfoodfacts.org"]);
+function validateProductImageSource(value) {
+  if (!value) return "";
+  let source;
+  try { source = new URL(String(value)); } catch { fail("A fonte da imagem do produto é inválida."); }
+  if (
+    source.protocol !== "https:" ||
+    source.hostname !== "world.openfoodfacts.org" ||
+    source.username ||
+    source.password ||
+    source.port ||
+    source.search ||
+    source.hash ||
+    !/^\/(?:|product\/\d{6,20})$/.test(source.pathname)
+  ) fail("A fonte da imagem deve ser uma página válida do Open Food Facts.");
+  return source.toString();
+}
+function publicProductImageUrl(value) {
+  let url;
+  try { url = new URL(String(value || "")); } catch { return null; }
+  if (
+    url.protocol !== "https:" ||
+    !publicImageHosts.has(url.hostname.toLowerCase()) ||
+    url.username ||
+    url.password ||
+    url.port
+  ) return null;
+  return url;
+}
+async function checkProductImageAccess(req, permission = "products.write") {
+  const uid = uidOf(req);
+  const tenantId = identifier(req.data?.tenantId);
+  const [tenant, member] = await Promise.all([
+    db.doc("tenants/" + tenantId).get(),
+    db.doc("tenants/" + tenantId + "/members/" + uid).get(),
+  ]);
+  if (!tenant.exists || tenant.get("archived") === true) fail("Estabelecimento não encontrado.", "not-found");
+  if (!member.exists || !allowed(member.data(), permission)) fail("Sem permissão para gerenciar imagens dos produtos.", "permission-denied");
+  return { tenantId };
+}
 const productImageSearchCache = new Map();
 const productImageSearchCacheTtlMs = 5 * 60 * 1000;
 function relaxedProductImageSearchTerms(query) {
