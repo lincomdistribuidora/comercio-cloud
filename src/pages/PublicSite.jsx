@@ -63,15 +63,15 @@ export function PublicSite() {
           </a>
           <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
             <LanguageSelector compact />
-            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#recursos">{t("home.nav.features")}</a>
-            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#segmentos">{t("home.nav.segments")}</a>
-            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#planos">{t("home.nav.plans")}</a>
-            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#/atualizacoes">{t("home.nav.updates")}</a>
-            {isFirebase && <a className="rounded-lg px-2 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100 sm:text-sm" href="#/parceiros/cadastro">{t("home.nav.partner")}</a>}
-            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#ecossistema">{t("home.nav.ecosystem")}</a>
-            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#sugestoes">{t("home.nav.suggestions")}</a>
-            {isFirebase && <a className="hidden rounded-xl border border-cyan-300/25 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-200/10 xl:inline-flex" href="/#/patrocinador">{t("home.nav.sponsor")}</a>}
-            <a className="rounded-xl bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200 sm:px-4 sm:py-2.5 sm:text-sm" href="#/login">{t("home.nav.login")}</a>
+            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#recursos">{t("publicSite.nav.features")}</a>
+            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#segmentos">{t("publicSite.nav.segments")}</a>
+            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#planos">{t("publicSite.nav.plans")}</a>
+            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#/atualizacoes">{t("publicSite.nav.updates")}</a>
+            {isFirebase && <a className="rounded-lg px-2 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100 sm:text-sm" href="#/parceiros/cadastro">{t("publicSite.nav.partner")}</a>}
+            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#ecossistema">{t("publicSite.nav.ecosystem")}</a>
+            <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#sugestoes">{t("publicSite.nav.suggestions")}</a>
+            {isFirebase && <a className="hidden rounded-xl border border-cyan-300/25 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-200/10 xl:inline-flex" href="/#/patrocinador">{t("publicSite.nav.sponsor")}</a>}
+            <a className="rounded-xl bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200 sm:px-4 sm:py-2.5 sm:text-sm" href="#/login">{t("publicSite.nav.login")}</a>
           </div>
         </nav>
       </header>
@@ -85,25 +85,25 @@ export function PublicSite() {
             <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[1.05fr_.95fr] lg:py-28">
               <div>
                 <p className="inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-4 py-2 text-xs font-bold uppercase tracking-[.18em] text-cyan-200">
-                  <span className="h-2 w-2 rounded-full bg-cyan-300" /> {t("home.eyebrow")}
+                  <span className="h-2 w-2 rounded-full bg-cyan-300" /> {t("publicSite.eyebrow")}
                 </p>
                 <h1 className="mt-7 max-w-3xl text-4xl font-bold leading-[1.08] tracking-tight sm:text-6xl">
-                  {t("home.headline")}
+                  {t("publicSite.headline")}
                 </h1>
                 <p className="mt-7 max-w-2xl text-lg leading-relaxed text-slate-300">
-                  {t("home.description")}
+                  {t("publicSite.description")}
                 </p>
                 <div className="mt-9 flex flex-wrap gap-3">
                   <a href="#/register" className="inline-flex items-center gap-3 rounded-xl bg-cyan-300 px-6 py-3.5 font-bold text-slate-950 shadow-xl shadow-cyan-500/20 transition hover:-translate-y-0.5 hover:bg-cyan-200">
-                    {t("home.start")} <ArrowRight size={18}/>
+                    {t("publicSite.start")} <ArrowRight size={18}/>
                   </a>
-                  <a href="#recursos" className="rounded-xl border border-white/15 px-6 py-3.5 font-semibold text-white transition hover:bg-white/5">{t("home.explore")}</a>
+                  <a href="#recursos" className="rounded-xl border border-white/15 px-6 py-3.5 font-semibold text-white transition hover:bg-white/5">{t("publicSite.explore")}</a>
                   <InstallAppButton />
                 </div>
                 <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-400">
-                  {t("home.benefits", { returnObjects: true }).map((x, index) => <span key={index} className="inline-flex items-center gap-2"><Check size={16} className="text-cyan-300"/>{x}</span>)}
+                  {t("publicSite.benefits", { returnObjects: true }).map((x, index) => <span key={index} className="inline-flex items-center gap-2"><Check size={16} className="text-cyan-300"/>{x}</span>)}
                 </div>
-                <p className="mt-4 max-w-xl text-xs leading-relaxed text-slate-500">{t("home.install")}</p>
+                <p className="mt-4 max-w-xl text-xs leading-relaxed text-slate-500">{t("publicSite.install")}</p>
               </div>
 
               <div className="relative">
