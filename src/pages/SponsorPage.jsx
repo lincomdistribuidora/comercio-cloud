@@ -382,19 +382,19 @@ export function SponsorPage() {
 
         {payment && view === "form" && <section className="mx-auto max-w-2xl rounded-2xl border border-cyan-300/30 bg-[#102033] p-6 text-center sm:p-8">
           <h2 className="text-2xl font-semibold">{t("sponsorPage.pixStep")}</h2>
-          <p className="mt-2 text-slate-300">Valor: <b>{money(payment.amountCents || 0)}</b></p>
+          <p className="mt-2 text-slate-300">{t("sponsorPage.amountLabel")} <b>{money(payment.amountCents || 0)}</b></p>
           <p className="mt-1 text-xs text-slate-400">{payment.sponsorshipType === "monthly" ? t("sponsorPage.monthlyTerm") : t("sponsorPage.paidUnique")}</p>
           {payment.qrCodeBase64 && <img className="mx-auto mt-5 h-64 w-64 rounded-xl bg-white p-3" src={"data:image/png;base64," + payment.qrCodeBase64} alt={t("sponsorPage.qrAlt")}/>}
           <p className="mt-4 text-sm text-slate-300">{t("sponsorPage.bankInstructions")}</p>
           {payment.qrCode && <div className="mt-5 break-all rounded-xl bg-black/25 p-4 text-left text-xs text-slate-200"><p className="mb-2 font-semibold">{t("sponsorPage.copyPaste")}</p>{payment.qrCode}<button type="button" onClick={() => navigator.clipboard?.writeText(payment.qrCode)} className="mt-3 inline-flex items-center gap-2 font-semibold text-cyan-200"><Copy size={15}/> {t("sponsorPage.copyPix")}</button></div>}
-          <p className="mt-4 text-sm text-cyan-200" role="status">Status: {statusLabel(payment.status, t)} · {t("sponsorPage.autoConfirmationActive")}</p>
+          <p className="mt-4 text-sm text-cyan-200" role="status">{t("sponsorPage.statusLabel")}: {statusLabel(payment.status, t)} · {t("sponsorPage.autoConfirmationActive")}</p>
           <button type="button" disabled={busy} onClick={() => checkPayment(false)} className="mt-4 rounded-xl border border-cyan-200/30 px-5 py-3 text-sm font-semibold text-cyan-100 disabled:opacity-50">{t("sponsorPage.checkNow")}</button>
           {payment.ticketUrl && <p className="mt-4"><a className="text-sm text-cyan-200 underline" href={payment.ticketUrl} target="_blank" rel="noreferrer">{t("sponsorPage.openPayment")}</a></p>}
         </section>}
 
         <section className="rounded-2xl border border-white/10 bg-[#0d1b2a] p-6 text-sm leading-relaxed text-slate-400">
           <button type="button" className="flex w-full items-center justify-between gap-3 text-left font-semibold text-slate-200" onClick={() => setSetupGuide(value => !value)} aria-expanded={setupGuide}><span>{t("sponsorPage.integrationConfig")}</span><span>{setupGuide ? "−" : "+"}</span></button>
-          {setupGuide && <div className="mt-5 space-y-3"><p>{t("sponsorPage.ordersInfo")}</p><p>Webhook de Orders: <code>https://southamerica-east1-comercio-cloud.cloudfunctions.net/sponsorPaymentWebhook</code>. {t("sponsorPage.confirmationInfo")}</p><p>{t("sponsorPage.monthlyPixInfo")}</p></div>}
+          {setupGuide && <div className="mt-5 space-y-3"><p>{t("sponsorPage.ordersInfo")}</p><p>{t("sponsorPage.webhookLabel")} <code>https://southamerica-east1-comercio-cloud.cloudfunctions.net/sponsorPaymentWebhook</code>. {t("sponsorPage.confirmationInfo")}</p><p>{t("sponsorPage.monthlyPixInfo")}</p></div>}
         </section>
         <div className="text-center"><a href="/#/home" className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"><ArrowLeft size={16}/> {t("sponsorPage.backToSite")}</a></div>
       </main>
