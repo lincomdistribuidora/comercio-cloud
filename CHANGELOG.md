@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.6] - 2026-12-10
+
+### Corrigido
+- Associa corretamente os rótulos aos controles do componente compartilhado Field ao navegar pelas telas.
+- Usa legenda de grupo acessível na configuração de tamanho do texto do perfil de sócio.
+
+
 ## [0.37.5] - 2026-12-10
 
 ### Corrigido
