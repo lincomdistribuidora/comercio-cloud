@@ -549,7 +549,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
               </p>
               <h3 className="mt-2 text-lg font-semibold">{m.name}</h3>
               <p className="mt-2 text-sm">
-                {{t("menusPage.itemsCount", { count: m.items.length })} ·{" "}
+                {t("menusPage.itemsCount", { count: m.items.length })} ·{" "}
                 {m.stockDisplay === "hidden"
                   ? t("menusPage.stockHidden")
                   : t("menusPage.stockVisible")}
