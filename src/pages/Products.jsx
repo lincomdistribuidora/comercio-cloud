@@ -119,6 +119,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [voiceResult, setVoiceResult] = useState(null),
     [voiceListening, setVoiceListening] = useState(false),
     [voiceEditingField, setVoiceEditingField] = useState(""),
+    suggestionMicReplaceRef = useRef(""),
     [selectedPendingField, setSelectedPendingField] = useState([]),
     [submitError, setSubmitError] = useState(""),
     [voiceSessionKey, setVoiceSessionKey] = useState(0),
@@ -731,7 +732,73 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     return { label: "Nova sugestão; aguarda sua confirmação", className: "border-cyan-400 bg-white/80 dark:bg-slate-900/70", recordLabel, formLabel };
   }
   function updateVoiceProposal(name, value) {
-    setVoiceResult((current) => current ? { ...current, proposals: current.proposals.map((proposal) => proposal.name === name ? { ...proposal, value } : proposal) } : current);
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const field = formRef.current?.elements.namedItem(name);
+      const nextAccepted = current.accepted.filter((item) => item !== name
+        || normalizedFieldValue(name, field?.value) === normalizedFieldValue(name, value));
+      return {
+        ...current,
+        accepted: nextAccepted,
+        proposals: current.proposals.map((proposal) => proposal.name === name ? { ...proposal, value } : proposal),
+      };
+    });
+  }
+  function clearVoiceProposal(name) {
+    suggestionMicReplaceRef.current = name;
+    updateVoiceProposal(name, "");
+    setVoiceResult((current) => current ? ({
+      ...current,
+      accepted: current.accepted.filter((item) => item !== name),
+      transcript: "",
+      heard: "",
+      message: "Sugestão limpa. Digite neste campo ou ative o microfone exclusivo desta sugestão.",
+    }) : current);
+  }
+  function startSuggestionVoice(name) {
+    setVoiceListening(false);
+    setVoiceSessionKey((key) => key + 1);
+    suggestionMicReplaceRef.current = name;
+    setVoiceResult((current) => current ? ({
+      ...current,
+      transcript: "",
+      heard: "",
+      message: "Microfone da sugestão ativo. A fala será aplicada somente a " + (voiceFieldLabels[name] || name) + ".",
+    }) : current);
+  }
+  function applySuggestionVoice(name, utterance) {
+    const text = String(utterance || "").trim();
+    if (!text) return;
+    const parsed = parseProductVoiceForForm(text).fields;
+    let value = parsed[name];
+    if (value === undefined && name === "cost" && parsed.price !== undefined) value = parsed.price;
+    if (name === "productColor") value = normalizeProductFieldCommandValue(name, value ?? text) || String(value ?? text).trim();
+    else if (value === undefined) value = text;
+    const nextPart = String(value);
+    const replace = suggestionMicReplaceRef.current === name;
+    if (replace) suggestionMicReplaceRef.current = "";
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const existing = current.proposals.find((proposal) => proposal.name === name)?.value || "";
+      const proposalValue = replace || !String(existing).trim()
+        ? nextPart
+        : String(existing).trim() + " " + nextPart;
+      const field = formRef.current?.elements.namedItem(name);
+      const accepted = current.accepted.filter((item) => item !== name
+        || normalizedFieldValue(name, field?.value) === normalizedFieldValue(name, proposalValue));
+      return {
+        ...current,
+        accepted,
+        heard: text,
+        proposals: current.proposals.map((proposal) => proposal.name === name ? { ...proposal, value: proposalValue } : proposal),
+      };
+    });
+  }
+  function openVoiceSuggestionEditor(name) {
+    setVoiceListening(false);
+    setVoiceSessionKey((key) => key + 1);
+    suggestionMicReplaceRef.current = name;
+    setVoiceEditingField(name);
   }
   function clearVoiceField(name) {
     const field = formRef.current?.elements.namedItem(name);
@@ -867,6 +934,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const missing = missingVoiceFields();
     setVoiceListening(false);
     setVoiceSessionKey((key) => key + 1);
+    setVoiceEditingField((current) => current === name ? "" : current);
+    suggestionMicReplaceRef.current = "";
     setVoiceResult((current) => {
       if (!current) return current;
       const accepted = [...new Set([...current.accepted, name])];
@@ -1127,6 +1196,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                          const fromOtherField = voiceResult.focusedName && proposal.name !== voiceResult.focusedName;
                          const state = proposalState(proposal, accepted);
                          const editingSuggestion = voiceEditingField === proposal.name;
+                         const beforeFieldValue = String(formRef.current?.elements.namedItem(proposal.name)?.value ?? "").trim();
                          return (
                            <div key={proposal.name} className={`rounded-lg border-l-4 border-y border-r p-3 dark:border-y-slate-700 dark:border-r-slate-700 ${state.className}`}>
                              <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1135,6 +1205,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                {state.recordLabel && <span className="rounded-full bg-violet-100 px-2 py-1 text-xs font-medium text-violet-900 dark:bg-violet-950/70 dark:text-violet-200">{state.recordLabel}</span>}
                                {state.formLabel && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-950 dark:bg-amber-950/70 dark:text-amber-200">{state.formLabel}</span>}
                              </div>
+                             {editingSuggestion && (
+                               <div className="mt-2 grid gap-2 rounded-md border border-slate-300 bg-white/60 p-2 text-sm dark:border-slate-700 dark:bg-slate-950/30 sm:grid-cols-2">
+                                 <div><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Antes · formulário</span><p className="mt-1 break-words">{beforeFieldValue || "Campo vazio"}</p></div>
+                                 <div><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Depois · sugestão</span><p className="mt-1 break-words">{String(proposal.value ?? "").trim() || "Sem valor — digite ou fale para sugerir"}</p></div>
+                               </div>
+                             )}
                              {editingSuggestion ? proposal.name === "productColor" ? (
                                <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                                  <label className="block text-sm font-medium">Nome da cor ou hexadecimal
@@ -1145,11 +1221,26 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                  </label>
                                </div>
                              ) : <label className="mt-2 block text-sm font-medium">Editar sugestão do Orbit<input className="mt-1" type="text" aria-label={`Editar sugestão: ${voiceFieldLabels[proposal.name] || proposal.name}`} value={proposal.value} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} autoComplete="off" /></label> : <p className="mt-1 break-words">{proposal.value}</p>}
+                             {editingSuggestion && (
+                               <div className="mt-3 rounded-md border border-cyan-300 p-2 dark:border-cyan-800">
+                                 <div className="flex flex-wrap items-center gap-2">
+                                   <Button type="button" secondary onClick={() => clearVoiceProposal(proposal.name)}>Limpar sugestão</Button>
+                                   <VoiceDictation
+                                     key={`suggestion-mic-${proposal.name}`}
+                                     onUtterance={(text) => applySuggestionVoice(proposal.name, text)}
+                                     onNewSession={() => startSuggestionVoice(proposal.name)}
+                                     label={`Falar só: ${voiceFieldLabels[proposal.name] || proposal.name}`}
+                                     activeLabel="Parar este campo"
+                                   />
+                                 </div>
+                                 <p className="mt-2 text-xs text-slate-500">A fala altera somente esta sugestão; o formulário continua igual até você aceitar. A primeira frase substitui a proposta. As seguintes são acrescentadas. Use “Limpar sugestão” para começar vazia.</p>
+                               </div>
+                             )}
                              {edit && state.label === "Valor salvo no produto" && <p className="mt-1 text-xs text-violet-800 dark:text-violet-200">Este é o valor atualmente salvo; qualquer alteração só será gravada quando você salvar o produto.</p>}
                              {edit && state.label.includes("Alterado nesta edição") && <p className="mt-1 text-xs text-sky-800 dark:text-sky-200">O valor no formulário difere do que está salvo. Revise antes de salvar.</p>}
                              <div className="mt-2 flex flex-wrap gap-2">
-                               {accepted ? <span className="self-center text-emerald-700 dark:text-emerald-300">Sugestão aceita no formulário. A gravação ainda depende de salvar o produto.</span> : <Button type="button" secondary onClick={() => acceptVoiceProposal(proposal.name)}>Aceitar sugestão</Button>}
-                               {editingSuggestion ? <Button type="button" secondary onClick={() => setVoiceEditingField("")}>Concluir edição</Button> : <Button type="button" secondary onClick={() => setVoiceEditingField(proposal.name)}>Editar sugestão</Button>}
+                               {accepted ? <span className="self-center text-emerald-700 dark:text-emerald-300">Sugestão aceita no formulário. A gravação ainda depende de salvar o produto.</span> : <Button type="button" secondary disabled={!String(proposal.value ?? "").trim()} onClick={() => acceptVoiceProposal(proposal.name)}>Aceitar sugestão</Button>}
+                               {editingSuggestion ? <Button type="button" secondary onClick={() => setVoiceEditingField("")}>Concluir edição</Button> : <Button type="button" secondary onClick={() => openVoiceSuggestionEditor(proposal.name)}>Editar sugestão</Button>}
                                <Button type="button" secondary onClick={() => clearVoiceField(proposal.name)}>Limpar campo</Button>
                                {!accepted && <Button type="button" secondary onClick={() => rejectVoiceProposal(proposal.name)}>Recusar</Button>}
                              </div>
