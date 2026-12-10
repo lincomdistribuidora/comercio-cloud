@@ -1438,6 +1438,8 @@
       "inactive": "Inactive",
       "cancelled": "Canceled",
       "pending": "Processing"
-    }
+    },
+    "statusLabel": "Status",
+    "webhookLabel": "Orders webhook:"
   }
 }
