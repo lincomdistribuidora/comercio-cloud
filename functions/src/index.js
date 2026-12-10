@@ -47,6 +47,77 @@ export {
   instagramDisconnect,
   instagramOAuth,
 } from "./instagram/endpoints.js";
+function validateProductIconSvg(value) {
+  const reject = () => { throw new Error("SVG inválido ou contém recursos não permitidos."); };
+  if (typeof value !== "string" || !value.trim() || value.length > 12000) reject();
+  const source = value.trim();
+  if (/<!|<!--|<\s*(?:script|foreignObject|image|iframe|audio|video)\b|\bon[a-z]+\s*=|\b(?:href|style)\s*=|url\s*\(/i.test(source)) reject();
+  const allowedTags = new Set(["svg", "g", "path", "circle", "rect", "line", "polyline", "polygon", "ellipse"]);
+  const allowedAttributes = new Set([
+    "xmlns", "viewBox", "width", "height", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
+    "fill-rule", "clip-rule", "fill-opacity", "stroke-opacity", "opacity", "stroke-dasharray", "stroke-dashoffset",
+    "stroke-miterlimit", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "points",
+  ]);
+  const numeric = (input) => /^-?(?:\d+\.?\d*|\.\d+)(?:px|em|rem|%)?$/i.test(input);
+  const color = (input) => /^(?:none|currentColor|#[0-9a-f]{3,8}|[a-z]{1,20})$/i.test(input);
+  const tokens = [...source.matchAll(/<(\/?)([a-z][a-z0-9]*)([^>]*)>/gi)];
+  if (!tokens.length || /[<>]/.test(source.replace(/<(\/?)([a-z][a-z0-9]*)([^>]*)>/gi, ""))) reject();
+  const stack = [];
+  let rootSeen = false;
+  let viewBoxSeen = false;
+  let drawingSeen = false;
+  for (const token of tokens) {
+    const closing = token[1] === "/";
+    const tag = token[2].toLowerCase();
+    const tail = token[3];
+    if (!allowedTags.has(tag)) reject();
+    if (!rootSeen && (closing || tag !== "svg")) reject();
+    if (rootSeen && tag === "svg") reject();
+    if (!rootSeen) rootSeen = true;
+    if (closing) {
+      if (tail.trim() || stack.pop() !== tag) reject();
+      continue;
+    }
+    const selfClosing = /\/\s*$/.test(tail);
+    const attributesText = tail.replace(/\/\s*$/, "");
+    const attributePattern = /([a-z][a-z0-9:-]*)\s*=\s*("([^"]*)"|'([^']*)')/gi;
+    let remaining = attributesText;
+    let attribute;
+    while ((attribute = attributePattern.exec(attributesText))) {
+      remaining = remaining.replace(attribute[0], "");
+      const name = attribute[1];
+      const valueText = attribute[3] ?? attribute[4] ?? "";
+      if (!allowedAttributes.has(name)) reject();
+      if (name === "xmlns") {
+        if (tag !== "svg" || valueText !== "http://www.w3.org/2000/svg") reject();
+      } else if (name === "viewBox") {
+        if (tag !== "svg" || !/^-?[\d.]+[ ,]+-?[\d.]+[ ,]+[\d.]+[ ,]+[\d.]+$/.test(valueText)) reject();
+        viewBoxSeen = true;
+      } else if (name === "d") {
+        if (tag !== "path" || !/^[a-z0-9.,+\-\s]+$/i.test(valueText)) reject();
+        drawingSeen = true;
+      } else if (name === "points" || name === "stroke-dasharray") {
+        if (!/^-?[\d.,+\s]+$/.test(valueText)) reject();
+      } else if (name === "fill" || name === "stroke") {
+        if (!color(valueText)) reject();
+      } else if (name === "stroke-linecap") {
+        if (!/^(butt|round|square)$/i.test(valueText)) reject();
+      } else if (name === "stroke-linejoin") {
+        if (!/^(miter|round|bevel)$/i.test(valueText)) reject();
+      } else if (name === "fill-rule" || name === "clip-rule") {
+        if (!/^(nonzero|evenodd)$/i.test(valueText)) reject();
+      } else if (name === "opacity" || name === "fill-opacity" || name === "stroke-opacity") {
+        if (!/^(?:0|1|0?\.\d+)$/.test(valueText)) reject();
+      } else if (name !== "xmlns" && !numeric(valueText)) reject();
+    }
+    if (remaining.trim()) reject();
+    if (["path", "circle", "rect", "line", "polyline", "polygon", "ellipse"].includes(tag)) drawingSeen = true;
+    if (!selfClosing) stack.push(tag);
+  }
+  if (!rootSeen || !viewBoxSeen || !drawingSeen || stack.length) reject();
+  return source;
+}
+
 initializeApp();
 setGlobalOptions({
   region: "southamerica-east1",
@@ -811,8 +882,13 @@ async function handleCommand(req, meter) {
       const r = ref("products", p.id ? identifier(p.id) : undefined);
       const old = await meteredGet(tx, r);
       const builtInProductIcons = ["package", "drink", "candy", "cigarette", "cart", "wine", "coffee", "milk", "tag", "box"];
-      const customProductIconIds = Array.isArray(settings.productIcons) ? settings.productIcons.map((icon) => icon.id) : [];
-      const productIcon = [...builtInProductIcons, ...customProductIconIds].includes(p.productIcon) ? p.productIcon : "package";
+      const iconSettings = Array.isArray(settings.productIcons) ? settings.productIcons : [];
+      const deletedProductIconIds = new Set(iconSettings.filter((icon) => icon.deleted).map((icon) => icon.id));
+      const activeBuiltInProductIcons = builtInProductIcons.filter((iconId) => !deletedProductIconIds.has(iconId));
+      const customProductIconIds = iconSettings.filter((icon) => !icon.deleted).map((icon) => icon.id);
+      const productIcon = [...activeBuiltInProductIcons, ...customProductIconIds].includes(p.productIcon)
+        ? p.productIcon
+        : activeBuiltInProductIcons[0] || "cart";
       const productColor = typeof p.productColor === "string" && /^#[0-9a-f]{6}$/i.test(p.productColor) ? p.productColor : "#0f766e";
       const imageId = p.imageId ? identifier(p.imageId) : (old.data()?.imageId || "");
       if (imageId && !/^[a-f0-9-]{36}$/i.test(imageId)) fail("Imagem inválida.");
@@ -845,14 +921,30 @@ async function handleCommand(req, meter) {
       need("products.write");
       if (member.role !== "owner") fail("Apenas o administrador da empresa pode gerenciar ícones.", "permission-denied");
       if (!Array.isArray(p.icons) || p.icons.length > 30) fail("Lista de ícones inválida.");
-      const allowedGlyphs = ["drink", "candy", "cigarette", "package", "cart"];
+      const builtInProductIcons = ["drink", "candy", "cigarette", "package", "cart", "wine", "coffee", "milk", "tag", "box"];
+      const allowedGlyphs = builtInProductIcons;
       const icons = p.icons.map((item) => {
-        if (!item || typeof item !== "object") fail("Ícone inválido.");
+        if (!item || typeof item !== "object" || Array.isArray(item)) fail("Ícone inválido.");
         const id = text(item.id, 48);
         const label = text(item.label, 40);
-        const glyph = one(item.glyph, allowedGlyphs);
-        if (!/^custom-[a-z0-9-]{1,40}$/.test(id)) fail("Identificador de ícone inválido.");
-        return { id, label, glyph };
+        const isBuiltIn = builtInProductIcons.includes(id);
+        if (!isBuiltIn && !/^custom-[a-z0-9-]{1,40}$/.test(id)) fail("Identificador de ícone inválido.");
+        if (item.deleted !== undefined && typeof item.deleted !== "boolean") fail("Estado de ícone inválido.");
+        const deleted = item.deleted === true;
+        if (deleted && !isBuiltIn) fail("Somente ícones padrão podem ser marcados como removidos.");
+        const glyph = item.glyph ? one(item.glyph, allowedGlyphs) : "";
+        let svg = "";
+        if (item.svg !== undefined && item.svg !== "") {
+          try { svg = validateProductIconSvg(item.svg); } catch (error) { fail(error.message); }
+        }
+        if (!deleted && !glyph && !svg) fail("O ícone precisa ter um símbolo padrão ou um SVG válido.");
+        return {
+          id,
+          label,
+          ...(glyph ? { glyph } : {}),
+          ...(svg ? { svg } : {}),
+          ...(deleted ? { deleted: true } : {}),
+        };
       });
       if (new Set(icons.map((item) => item.id)).size !== icons.length) fail("Existem ícones repetidos.");
       set(tenant, { productIcons: icons }, true);
