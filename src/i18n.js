@@ -28,7 +28,7 @@ i18n.use(initReactI18next).init({
     ja: { translation: ja },
   },
   lng: detectLanguage(),
-  fallbackLng: "pt-BR",
+  fallbackLng: ["pt-BR", "en"],
   supportedLngs: supported,
   interpolation: { escapeValue: false },
 });
