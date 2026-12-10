@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.34.10] - 2026-12-10
+
+### Melhorado
+- Permite editar uma sugestão de cor pelo nome ou hexadecimal e escolher diretamente na paleta.
+- Renomeia SKU para “Código do produto”, adiciona exemplo de preenchimento e reconhece falas como “código SKU 10203” e “código do produto BEB-COC-ORG-350”.
+- Mostra uma única mensagem de estado do Orbit e identifica no modo geral as cores faladas explicitamente.
+- Altera o botão do modo individual para “Limpar filtros e campos selecionados”.
+
 ## [0.34.9] - 2026-12-10
 
 ### Corrigido
