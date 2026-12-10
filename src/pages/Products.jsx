@@ -268,7 +268,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   const allowed = can(member, "products.write");
   const voiceFieldLabels = {
     name: "Nome do produto",
-    sku: "Código / SKU",
+    sku: "Código do produto",
     category: "Categoria / grupo",
     variant: "Tamanho / apresentação",
     productFamily: "Família / marca do produto",
@@ -286,7 +286,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   };
   const voiceMissingTips = {
     "Nome do produto": "Diga, por exemplo, “nome do produto Coca-Cola lata 350 ml”.",
-    "Código / SKU": "Diga “código SKU” e depois o código interno.",
+    "Código do produto": "Diga “código do produto” ou “código interno” e fale o identificador, por exemplo “BEB-COC-ORG-350”.",
     "Categoria / grupo": "Diga uma categoria ampla, por exemplo “categoria bebidas”, “categoria balas” ou “categoria cigarros”.",
     "Tamanho / apresentação": "Diga, por exemplo, “lata 350 ml”.",
     "Família / marca do produto": "Diga uma marca ou linha, por exemplo “família do produto Coca-Cola”. Categoria é o grupo amplo; família é a marca ou linha.",
@@ -319,7 +319,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     return isVoiceInput(voiceFocusedFieldRef.current) ? voiceFocusedFieldRef.current : null;
   }
   const trackedVoiceFields = [
-    ["name", "Nome do produto"], ["sku", "Código / SKU"], ["category", "Categoria / grupo"],
+    ["name", "Nome do produto"], ["sku", "Código do produto"], ["category", "Categoria / grupo"],
     ["variant", "Tamanho / apresentação"], ["productFamily", "Família / marca do produto"],
     ["description", "Descrição do produto"], ["invoiceName", "Nome do produto na nota"],
     ["barcode", "Código de barras"], ["unit", "Unidade-base"], ["packName", "Tipo de embalagem"],
@@ -368,7 +368,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     resetVoiceCaptureForSelection("Filtros removidos. Modo geral ativo: fale normalmente e o Orbit vai identificar todos os campos que conseguir.");
   }
   const voiceFieldPhrases = {
-    name: "nome do produto", sku: "código SKU", category: "categoria",
+    name: "nome do produto", sku: "código do produto", category: "categoria",
     variant: "tamanho ou apresentação", productFamily: "família do produto",
     productColor: "cor de identificação", productIcon: "ícone do cartão",
     description: "descrição do produto", invoiceName: "nome do produto na nota",
@@ -378,7 +378,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   };
   const voiceFieldCommandPatterns = {
     name: /^(?:(?:o\s+)?nome\s+do\s+produto|nome)\s*/i,
-    sku: /^(?:c[oó]digo\s*\/?\s*sku|sku)\s*/i,
+    sku: /^(?:(?:c[oó]digo\s*(?:\/\s*sku|sku)|sku|c[oó]digo\s+(?:do\s+produto|interno)))\s*/i,
     category: /^(?:categoria(?:\s*\/\s*grupo)?|grupo)\s*/i,
     variant: /^(?:tamanho(?:\s*\/\s*apresenta[cç][aã]o)?|apresenta[cç][aã]o)\s*/i,
     productFamily: /^(?:fam[ií]lia(?:\s+(?:do\s+produto|\/\s*marca))?|marca(?:\s+do\s+produto)?)\s*/i,
@@ -395,7 +395,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     minStock: /^(?:estoque\s+m[ií]nimo|m[ií]nimo)\s*/i,
   };
   const voiceFieldExamples = {
-    name: "Coca-Cola lata 350 ml", sku: "SKU 12345", category: "Bebidas",
+    name: "Coca-Cola lata 350 ml", sku: "código do produto BEB-COC-ORG-350", category: "Bebidas",
     variant: "lata 350 ml", productFamily: "Coca-Cola", productColor: "Amarelo",
     productIcon: "bebidas", description: "Refrigerante Coca-Cola Lata 350 ml Original",
     invoiceName: "Coca-Cola lata 350 ml", barcode: "7891234567890",
@@ -649,7 +649,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       ? [{ name: targetNames[0], value: commandValue }]
       : parsedFields
           .filter(([name]) => targetNames.includes(name))
-          .map(([name, value]) => ({ name, value: String(value) }));
+          .map(([name, value]) => ({
+            name,
+            value: name === "productColor"
+              ? (normalizeProductFieldCommandValue(name, value) || String(value))
+              : String(value),
+          }));
     const otherProposals = commandValue
       ? []
       : parsedFields.filter(([name]) => !targetNames.includes(name));
@@ -695,7 +700,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (!proposal) return;
     const field = formRef.current?.elements.namedItem(name);
     if (!field) return;
-    setVoiceFieldValue(field, proposal.value);
+    setVoiceFieldValue(field, name === "productColor" ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value) : proposal.value);
     if (name === "barcode") field.value = String(proposal.value);
     syncSubmitError();
     const missing = missingVoiceFields();
@@ -759,7 +764,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const result = parseProductVoiceForForm(transcript);
     const proposals = Object.entries(result.fields)
       .filter(([, value]) => value !== undefined)
-      .map(([name, value]) => ({ name, value }));
+      .map(([name, value]) => ({
+        name,
+        value: name === "productColor"
+          ? (normalizeProductFieldCommandValue(name, value) || String(value))
+          : String(value),
+      }));
     const message = proposals.length
       ? "Modo geral: revise as sugestões de todos os campos identificados e aceite somente o que deseja aplicar."
       : "Ainda não identifiquei campos nesta fala. Suas sugestões anteriores foram mantidas; diga os dados em frases curtas ou selecione um campo específico.";
@@ -879,16 +889,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 </div>
               </div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <Button type="button" secondary onClick={selectAllVoiceFields}>Falar com todos os campos</Button>
+                    <Button type="button" secondary onClick={selectAllVoiceFields}>{selectedPendingField.length ? "Limpar filtros e campos selecionados" : "Falar com todos os campos"}</Button>
                     <span className="text-sm text-slate-600 dark:text-slate-300">
                       {selectedPendingField.length
-                        ? `Modo individual: ${selectedPendingField.map((name) => voiceFieldLabels[name] || name).join(", ")}. Clique em “Falar com todos os campos” para remover os filtros.`
+                        ? `Modo individual: ${selectedPendingField.map((name) => voiceFieldLabels[name] || name).join(", ")}. Clique em “Limpar filtros e campos selecionados” para voltar ao modo geral.`
                         : "Modo geral ativo: o Orbit identifica todos os campos. Para limitar a fala, clique em “Falar este campo” na lista de pendências."}
                     </span>
                   </div>
                   <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita cada sugestão. Mudar o modo limpa apenas a fala atual e mantém as sugestões já criadas.</p>
                   {voiceResult?.heard && <p className="mt-2 rounded-md bg-cyan-100 p-2 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
-                  {voiceResult?.message && <p role="status" className="mt-2 rounded-md border border-cyan-300 bg-white/80 p-2 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
                   {voiceResult?.message && <p role="status" className="mt-2 rounded-md border border-cyan-300 bg-white/80 p-2 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
 <p className="mt-3 text-xs text-slate-600 dark:text-slate-300">Exemplo: “Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”</p>
 {voiceResult && (
@@ -947,7 +956,16 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                {state.recordLabel && <span className="rounded-full bg-violet-100 px-2 py-1 text-xs font-medium text-violet-900 dark:bg-violet-950/70 dark:text-violet-200">{state.recordLabel}</span>}
                                {state.formLabel && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-950 dark:bg-amber-950/70 dark:text-amber-200">{state.formLabel}</span>}
                              </div>
-                             {editingSuggestion ? <label className="mt-2 block text-sm font-medium">Editar sugestão do Orbit<input className="mt-1" type="text" aria-label={`Editar sugestão: ${voiceFieldLabels[proposal.name] || proposal.name}`} value={proposal.value} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} autoComplete="off" /></label> : <p className="mt-1 break-words">{proposal.value}</p>}
+                             {editingSuggestion ? proposal.name === "productColor" ? (
+                               <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                                 <label className="block text-sm font-medium">Nome da cor ou hexadecimal
+                                   <input className="mt-1" type="text" aria-label="Editar cor como nome ou hexadecimal" placeholder="Ex.: Amarelo ou #FACC15" value={proposal.value} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} autoComplete="off" />
+                                 </label>
+                                 <label className="block text-sm font-medium">Escolher na paleta
+                                   <input className="mt-1 h-11 w-20 cursor-pointer rounded-md border border-slate-300 bg-transparent p-1 dark:border-slate-600" type="color" aria-label="Selecionar cor na paleta" value={normalizeProductFieldCommandValue("productColor", proposal.value) || "#0f766e"} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} />
+                                 </label>
+                               </div>
+                             ) : <label className="mt-2 block text-sm font-medium">Editar sugestão do Orbit<input className="mt-1" type="text" aria-label={`Editar sugestão: ${voiceFieldLabels[proposal.name] || proposal.name}`} value={proposal.value} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} autoComplete="off" /></label> : <p className="mt-1 break-words">{proposal.value}</p>}
                              {edit && state.label === "Valor salvo no produto" && <p className="mt-1 text-xs text-violet-800 dark:text-violet-200">Este é o valor atualmente salvo; qualquer alteração só será gravada quando você salvar o produto.</p>}
                              {edit && state.label.includes("Alterado nesta edição") && <p className="mt-1 text-xs text-sky-800 dark:text-sky-200">O valor no formulário difere do que está salvo. Revise antes de salvar.</p>}
                              <div className="mt-2 flex flex-wrap gap-2">
@@ -990,9 +1008,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             </div>
             <div hidden={!voiceFieldVisible("sku")}>
               <Field
-              label={t("products.sku")}
+              label="Código do produto"
               name="sku" action={voiceFieldAction("sku")}
               defaultValue={edit?.sku}
+              placeholder="Ex.: BEB-COC-ORG-350"
               maxLength={50}
             />
             </div>
