@@ -3,6 +3,7 @@ import path from "node:path";
 
 const files = [
   "src/pages/PartnerLanding.jsx",
+  "src/pages/Auth.jsx",
   "src/pages/PartnerPortal.jsx",
   "src/pages/PublicSite.jsx",
   "src/pages/CommercialPlans.jsx",
@@ -26,12 +27,22 @@ for (const file of files) {
   const source = fs.readFileSync(file, "utf8");
   for (const match of source.matchAll(keyPattern)) {
     const key = match[1];
-    if (!/^(partner|partnerLanding|partnerPortal|publicSite|commercialPlans|publicCatalog)\./.test(key)) continue;
+    if (!/^(partner|partnerLanding|partnerPortal|publicSite|commercialPlans|publicCatalog|authPage)\./.test(key)) continue;
     for (const locale of locales) {
       const value = lookup(dictionaries[locale], key);
       if (value === undefined || value === null || value === "") {
         errors.push(`${locale}: missing "${key}" (used in ${file})`);
       }
+    }
+  }
+}
+const conditionalPartnerAuthKeys = ["partnerEyebrow", "partnerHeadline", "partnerDescription"];
+for (const locale of locales) {
+  for (const suffix of conditionalPartnerAuthKeys) {
+    const key = `authPage.${suffix}`;
+    const value = lookup(dictionaries[locale], key);
+    if (value === undefined || value === null || value === "") {
+      errors.push(`${locale}: missing "${key}" (selected conditionally in Auth.jsx)`);
     }
   }
 }

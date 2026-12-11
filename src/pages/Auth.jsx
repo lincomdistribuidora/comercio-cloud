@@ -149,23 +149,23 @@ export default function Auth({ initialRegister = false, partner = false, default
             <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl xl:text-6xl">{t(partner ? "authPage.partnerHeadline" : "authPage.clientHeadline")}</h1>
             <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">{t(partner ? "authPage.partnerDescription" : "authPage.clientDescription")}</p>
             <div className="mt-8 grid max-w-2xl gap-3 sm:grid-cols-2">
-              {(partner ? ["Apresente o catálogo de módulos por segmento", "Monte propostas para cada negócio", "Acompanhe clientes indicados e resultados", "Consulte comissões e regras do programa"] : ["Organize produtos e movimentações de estoque", "Acompanhe vendas, entradas e saídas", "Gerencie equipe e acessos", "Escolha módulos e consulte uma estimativa de planos"]).map(item => <div key={item} className={`rounded-2xl border bg-slate-950/20 p-4 text-sm text-slate-200 ${partner ? "border-emerald-300/20" : "border-cyan-300/20"}`}><span className={`mr-2 font-bold ${accentText}`}>✓</span>{item}</div>)}
+              {(partner ? [t("authPage.partnerFeatures.catalog"), t("authPage.partnerFeatures.proposals"), t("authPage.partnerFeatures.referrals"), t("authPage.partnerFeatures.commissions")] : ["Organize produtos e movimentações de estoque", "Acompanhe vendas, entradas e saídas", "Gerencie equipe e acessos", "Escolha módulos e consulte uma estimativa de planos"]).map(item => <div key={item} className={`rounded-2xl border bg-slate-950/20 p-4 text-sm text-slate-200 ${partner ? "border-emerald-300/20" : "border-cyan-300/20"}`}><span className={`mr-2 font-bold ${accentText}`}>✓</span>{item}</div>)}
             </div>
             {partner && <div className="mt-6 rounded-2xl border border-emerald-300/20 bg-[#0b1e1b]/60 p-5">
-              <p className="text-xs font-bold uppercase tracking-[.16em] text-emerald-300">Sua jornada como sócio</p>
-              <p className="mt-2 text-sm leading-6 text-slate-200">Conheça as soluções, compartilhe seu link e acompanhe o desenvolvimento das suas indicações.</p>
-              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-emerald-100"><span>01 · Catálogo</span><span>02 · Propostas</span><span>03 · Resultados</span></div>
+              <p className="text-xs font-bold uppercase tracking-[.16em] text-emerald-300">{t("authPage.partnerJourneyTitle")}</p>
+              <p className="mt-2 text-sm leading-6 text-slate-200">{t("authPage.partnerJourneyDescription")}</p>
+              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-emerald-100"><span>{t("authPage.partnerStepCatalog")}</span><span>{t("authPage.partnerStepProposals")}</span><span>{t("authPage.partnerStepResults")}</span></div>
             </div>}
             <div className="mt-8 flex flex-wrap gap-3">
               {partner ? <>
-                <a href="/#/parceiros" className="rounded-xl bg-emerald-400 px-5 py-3 font-bold text-slate-950 hover:bg-emerald-300">Conhecer o programa</a>
-                <a href="/#/home" className="rounded-xl border border-white/20 px-5 py-3 font-semibold text-white hover:bg-white/5">Ir para a página inicial</a>
+                <a href="/#/parceiros" className="rounded-xl bg-emerald-400 px-5 py-3 font-bold text-slate-950 hover:bg-emerald-300">{t("authPage.partnerCtaBenefits")}</a>
+                <a href="/#/home" className="rounded-xl border border-white/20 px-5 py-3 font-semibold text-white hover:bg-white/5">{t("authPage.partnerCtaHome")}</a>
               </> : <>
                 <a href="/#/planos" className="rounded-xl bg-cyan-300 px-5 py-3 font-bold text-slate-950 hover:bg-cyan-200">Conhecer planos e simular orçamento</a>
                 <a href="/#/home" className="rounded-xl border border-white/20 px-5 py-3 font-semibold text-white hover:bg-white/5">Voltar à página inicial</a>
               </>}
             </div>
-            <p className="mt-10 text-sm text-slate-500">{partner ? "Acesse sua área para acompanhar a parceria com a Órbita." : "Comece consultando os recursos e os planos disponíveis para o seu segmento."}</p>
+            <p className="mt-10 text-sm text-slate-500">{partner ? t("authPage.partnerFootnote") : "Comece consultando os recursos e os planos disponíveis para o seu segmento."}</p>
           </div>
         </section>
         <section className="order-1 flex items-center justify-center px-5 py-10 sm:px-10 lg:order-2 lg:px-14 xl:px-20">

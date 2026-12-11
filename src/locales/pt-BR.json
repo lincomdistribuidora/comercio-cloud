@@ -2189,5 +2189,34 @@
     "notPublished": "Este sócio ainda não publicou um catálogo.",
     "knowProgram": "Conhecer o programa de sócios",
     "partnerSuffix": "Sócio Órbita"
+  },
+  "authPage": {
+    "nav": {
+      "home": "Início",
+      "plans": "Planos",
+      "benefits": "Benefícios para sócios",
+      "login": "Entrar como cliente Órbita",
+      "partner": "Seja um sócio"
+    },
+    "clientEyebrow": "Órbita Comércio Cloud para o seu negócio",
+    "clientHeadline": "Organize seu negócio com uma plataforma feita para o dia a dia.",
+    "clientDescription": "Conecte produtos, estoque, vendas, finanças e equipe em um só espaço on-line, com informações para ajudar nas decisões.",
+    "partnerEyebrow": "Programa de sócios Órbita",
+    "partnerHeadline": "Transforme boas conexões em novas oportunidades.",
+    "partnerDescription": "Apresente soluções a outras empresas, participe do programa de sócios e acompanhe indicações em seu espaço exclusivo.",
+    "partnerFeatures": {
+      "catalog": "Apresente o catálogo de módulos por segmento",
+      "proposals": "Monte propostas para cada negócio",
+      "referrals": "Acompanhe clientes indicados e resultados",
+      "commissions": "Consulte comissões e regras do programa"
+    },
+    "partnerJourneyTitle": "Sua jornada como sócio",
+    "partnerJourneyDescription": "Conheça as soluções, compartilhe seu link e acompanhe o desenvolvimento das suas indicações.",
+    "partnerStepCatalog": "01 · Catálogo",
+    "partnerStepProposals": "02 · Propostas",
+    "partnerStepResults": "03 · Resultados",
+    "partnerCtaBenefits": "Conhecer o programa",
+    "partnerCtaHome": "Ir para a página inicial",
+    "partnerFootnote": "Acesse sua área para acompanhar a parceria com a Órbita."
   }
 }

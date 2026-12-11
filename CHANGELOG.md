@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.38.3] - 2026-12-11
+
+### Fixed
+- Localized the partner sign-in and registration navigation and partner introduction panel in Portuguese, English, and Japanese.
+- Added partner sign-in panel translations to the localization quality check.
+
 ## [0.38.2] - 2026-12-11
 
 ### Fixed

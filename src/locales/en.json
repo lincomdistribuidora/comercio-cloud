@@ -269,7 +269,21 @@
     "clientDescription": "Connect products, inventory, sales, finances, and your team in one online workspace, with information to help you make better decisions.",
     "partnerEyebrow": "Orbita partner program",
     "partnerHeadline": "Turn good connections into new opportunities.",
-    "partnerDescription": "Present solutions to other businesses, join the partner program, and track referrals in your exclusive workspace."
+    "partnerDescription": "Present solutions to other businesses, join the partner program, and track referrals in your exclusive workspace.",
+    "partnerFeatures": {
+      "catalog": "Present the module catalog by industry",
+      "proposals": "Build proposals for each business",
+      "referrals": "Track referred customers and results",
+      "commissions": "Review commissions and program rules"
+    },
+    "partnerJourneyTitle": "Your partner journey",
+    "partnerJourneyDescription": "Explore the solutions, share your link, and track the progress of your referrals.",
+    "partnerStepCatalog": "01 · Catalog",
+    "partnerStepProposals": "02 · Proposals",
+    "partnerStepResults": "03 · Results",
+    "partnerCtaBenefits": "Explore the program",
+    "partnerCtaHome": "Go to the home page",
+    "partnerFootnote": "Open your workspace to follow your partnership with Orbita."
   },
   "overview": {
     "revenue": "Completed sales",

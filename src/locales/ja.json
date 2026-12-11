@@ -269,7 +269,21 @@
     "clientDescription": "商品、在庫、売上、財務、チームをオンラインのワークスペースでつなぎ、より良い判断に役立つ情報を提供します。",
     "partnerEyebrow": "Orbitaパートナープログラム",
     "partnerHeadline": "つながりを新たな機会に変えましょう。",
-    "partnerDescription": "他の事業者にソリューションを紹介し、パートナープログラムに参加して、専用画面から紹介状況を確認できます。"
+    "partnerDescription": "他の事業者にソリューションを紹介し、パートナープログラムに参加して、専用画面から紹介状況を確認できます。",
+    "partnerFeatures": {
+      "catalog": "業種別のモジュールカタログを紹介",
+      "proposals": "各事業者向けの提案を作成",
+      "referrals": "紹介した顧客と成果を確認",
+      "commissions": "報酬とプログラムの規則を確認"
+    },
+    "partnerJourneyTitle": "パートナーとしての歩み",
+    "partnerJourneyDescription": "ソリューションを確認し、紹介リンクを共有して、紹介の進捗を確認できます。",
+    "partnerStepCatalog": "01 · カタログ",
+    "partnerStepProposals": "02 · 提案",
+    "partnerStepResults": "03 · 成果",
+    "partnerCtaBenefits": "プログラムを見る",
+    "partnerCtaHome": "ホームへ戻る",
+    "partnerFootnote": "専用画面でOrbitaとのパートナーシップを確認できます。"
   },
   "overview": {
     "revenue": "完了した売上",
