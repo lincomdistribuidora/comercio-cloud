@@ -147,7 +147,7 @@ export default function Auth({ initialRegister = false, partner = false, default
             <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl xl:text-6xl">{t(partner ? "authPage.partnerHeadline" : "authPage.clientHeadline")}</h1>
             <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">{t(partner ? "authPage.partnerDescription" : "authPage.clientDescription")}</p>
             <div className="mt-8 grid max-w-2xl gap-3 sm:grid-cols-2">
-              {(partner ? [t("authPage.partnerFeatures.catalog"), t("authPage.partnerFeatures.proposals"), t("authPage.partnerFeatures.referrals"), t("authPage.partnerFeatures.commissions")] : ["Organize produtos e movimentações de estoque", "Acompanhe vendas, entradas e saídas", "Gerencie equipe e acessos", "Escolha módulos e consulte uma estimativa de planos"]).map(item => <div key={item} className={`rounded-2xl border bg-slate-950/20 p-4 text-sm text-slate-200 ${partner ? "border-emerald-300/20" : "border-cyan-300/20"}`}><span className={`mr-2 font-bold ${accentText}`}>✓</span>{item}</div>)}
+              {(partner ? [t("authPage.partnerFeatures.catalog"), t("authPage.partnerFeatures.proposals"), t("authPage.partnerFeatures.referrals"), t("authPage.partnerFeatures.commissions")] : [t("authPage.clientFeatures.products"), t("authPage.clientFeatures.sales"), t("authPage.clientFeatures.team"), t("authPage.clientFeatures.plans")]).map(item => <div key={item} className={`rounded-2xl border bg-slate-950/20 p-4 text-sm text-slate-200 ${partner ? "border-emerald-300/20" : "border-cyan-300/20"}`}><span className={`mr-2 font-bold ${accentText}`}>✓</span>{item}</div>)}
             </div>
             {partner && <div className="mt-6 rounded-2xl border border-emerald-300/20 bg-[#0b1e1b]/60 p-5">
               <p className="text-xs font-bold uppercase tracking-[.16em] text-emerald-300">{t("authPage.partnerJourneyTitle")}</p>
@@ -159,18 +159,18 @@ export default function Auth({ initialRegister = false, partner = false, default
                 <a href="/#/parceiros" className="rounded-xl bg-emerald-400 px-5 py-3 font-bold text-slate-950 hover:bg-emerald-300">{t("authPage.partnerCtaBenefits")}</a>
                 <a href="/#/home" className="rounded-xl border border-white/20 px-5 py-3 font-semibold text-white hover:bg-white/5">{t("authPage.partnerCtaHome")}</a>
               </> : <>
-                <a href="/#/planos" className="rounded-xl bg-cyan-300 px-5 py-3 font-bold text-slate-950 hover:bg-cyan-200">Conhecer planos e simular orçamento</a>
-                <a href="/#/home" className="rounded-xl border border-white/20 px-5 py-3 font-semibold text-white hover:bg-white/5">Voltar à página inicial</a>
+                <a href="/#/planos" className="rounded-xl bg-cyan-300 px-5 py-3 font-bold text-slate-950 hover:bg-cyan-200">{t("authPage.clientCtaPlans")}</a>
+                <a href="/#/home" className="rounded-xl border border-white/20 px-5 py-3 font-semibold text-white hover:bg-white/5">{t("authPage.clientCtaHome")}</a>
               </>}
             </div>
-            <p className="mt-10 text-sm text-slate-500">{partner ? t("authPage.partnerFootnote") : "Comece consultando os recursos e os planos disponíveis para o seu segmento."}</p>
+            <p className="mt-10 text-sm text-slate-500">{partner ? t("authPage.partnerFootnote") : t("authPage.clientFootnote")}</p>
           </div>
         </section>
         <section className="order-1 flex items-center justify-center px-5 py-10 sm:px-10 lg:order-2 lg:px-14 xl:px-20">
           <form onSubmit={submit} className="w-full max-w-xl space-y-5">
-            <p className={`text-sm font-semibold ${accentText}`}>{partner ? t("authPage.partnerAreaLabel") : "Área do cliente Órbita"}</p>
-            <h2 className="text-3xl font-semibold">{step === "email" ? (partner ? t("authPage.partnerEmailTitle") : "Entre ou crie sua conta Órbita") : partner ? (register ? t("authPage.partnerRegisterTitle") : t("authPage.partnerPasswordTitle")) : t(register ? "auth.register" : "auth.login")}</h2>
-            {step === "email" && <p className="text-sm leading-5 text-slate-400">{partner ? t("authPage.partnerEmailHint") : "Informe seu e-mail. Vamos identificar se você já tem cadastro e mostrar o próximo passo."}</p>}
+            <p className={`text-sm font-semibold ${accentText}`}>{partner ? t("authPage.partnerAreaLabel") : t("authPage.clientAreaLabel")}</p>
+            <h2 className="text-3xl font-semibold">{step === "email" ? (partner ? t("authPage.partnerEmailTitle") : t("authPage.clientEmailTitle")) : partner ? (register ? t("authPage.partnerRegisterTitle") : t("authPage.partnerPasswordTitle")) : t(register ? "auth.register" : "auth.login")}</h2>
+            {step === "email" && <p className="text-sm leading-5 text-slate-400">{partner ? t("authPage.partnerEmailHint") : t("authPage.clientEmailHint")}</p>}
             <ReferralNotice />
 
             {partner && register && <fieldset className="space-y-3 rounded-2xl border border-emerald-300/25 bg-emerald-950/20 p-4">
@@ -182,7 +182,7 @@ export default function Auth({ initialRegister = false, partner = false, default
               <p className="text-xs leading-5 text-slate-500">{t("authPage.partnerContributionNotice")}</p>
             </fieldset>}
 
-            <button type="button" onClick={continueWithGoogle} disabled={busy || (partner && register && !partnerProfiles.commercial && !partnerProfiles.developer)} className={`flex w-full items-center justify-center gap-3 rounded-xl border bg-white/[.03] px-4 py-3 font-semibold transition hover:bg-white/[.07] disabled:opacity-50 ${partner ? "border-emerald-300/40 text-emerald-100" : "border-cyan-300/40 text-cyan-100"}`}><Chrome size={19} /> {partner ? t("authPage.partnerGoogle") : "Entrar ou cadastrar como cliente com Google"}</button>
+            <button type="button" onClick={continueWithGoogle} disabled={busy || (partner && register && !partnerProfiles.commercial && !partnerProfiles.developer)} className={`flex w-full items-center justify-center gap-3 rounded-xl border bg-white/[.03] px-4 py-3 font-semibold transition hover:bg-white/[.07] disabled:opacity-50 ${partner ? "border-emerald-300/40 text-emerald-100" : "border-cyan-300/40 text-cyan-100"}`}><Chrome size={19} /> {partner ? t("authPage.partnerGoogle") : t("authPage.clientGoogle")}</button>
             <div className="flex items-center gap-3 text-xs text-slate-500"><span className="h-px flex-1 bg-white/10"/><span>{t("authPage.emailDivider")}</span><span className="h-px flex-1 bg-white/10"/></div>
             <Field label={t("email")} name="email" type="email" autoComplete="email" value={email} readOnly={step !== "email"} autoFocus={step === "email"} onChange={e => setEmail(e.target.value)} required/>
             {step === "password" && partner && register && <>
