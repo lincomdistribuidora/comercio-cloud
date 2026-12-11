@@ -114,7 +114,7 @@ export function PublicSite() {
                     <span className="rounded-full bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300">{t("publicSite.card.badge")}</span>
                   </div>
                   <div className="mt-5 grid grid-cols-2 gap-3">
-                    {[["Produtos","Catálogo organizado",Package],["Estoque","Movimentações",Store],["Financeiro","Entradas e saídas",Wallet],["Equipe","Acessos e funções",Users]].map(([title,sub,Icon]) => <div key={title} className="rounded-2xl border border-white/10 bg-white/[.035] p-4"><Icon className="text-cyan-300" size={22}/><p className="mt-5 font-semibold">{title}</p><p className="mt-1 text-xs text-slate-400">{sub}</p></div>)}
+                    {[["products",t("publicSite.card.products"),t("publicSite.card.productsSub"),Package],["stock",t("publicSite.card.stock"),t("publicSite.card.stockSub"),Store],["finance",t("publicSite.card.finance"),t("publicSite.card.financeSub"),Wallet],["team",t("publicSite.card.team"),t("publicSite.card.teamSub"),Users]].map(([key,title,sub,Icon]) => <div key={key} className="rounded-2xl border border-white/10 bg-white/[.035] p-4"><Icon className="text-cyan-300" size={22}/><p className="mt-5 font-semibold">{title}</p><p className="mt-1 text-xs text-slate-400">{sub}</p></div>)}
                   </div>
                   <div className="mt-4 rounded-2xl border border-cyan-300/20 bg-cyan-300/[.07] p-4">
                     <div className="flex items-center gap-3"><BarChart3 className="text-cyan-200"/><div><p className="text-sm font-semibold">{t("publicSite.card.insight")}</p><p className="mt-1 text-xs text-slate-400">{t("publicSite.card.insightSub")}</p></div></div>

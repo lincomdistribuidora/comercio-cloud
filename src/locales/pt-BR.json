@@ -2049,5 +2049,145 @@
     "developerContributor": "Desenvolvedor colaborador",
     "saving": "Salvando…",
     "moduleAdded": "{{name}} adicionado ao rascunho do catálogo. Salve para manter a alteração."
+  },
+  "commercialPlans": {
+    "navHome": "Início",
+    "navPlans": "Planos e orçamentos",
+    "navPartners": "Benefícios para sócios",
+    "navLogin": "Entrar como cliente Órbita",
+    "navJoin": "Seja um sócio",
+    "eyebrow": "Órbita Comércio Cloud",
+    "title": "Planos e orçamentos por segmento",
+    "description": "Conheça uma configuração inicial para seu negócio. Ajuste módulos, páginas e componentes para estimar o valor mensal.",
+    "commercialSupport": "Fale com nossa equipe comercial",
+    "askRepresentative": "Solicitar orçamento a um representante",
+    "representativeDescription": "Sua estimativa continua disponível acima. Um sócio comercial ativo pode adaptar a proposta ao seu negócio e orientar a implantação.",
+    "close": "Fechar",
+    "noSellers": "Ainda não há representantes comerciais disponíveis. Tente novamente mais tarde ou consulte a estimativa do simulador.",
+    "becomeRepresentative": "Seja um representante comercial Órbita",
+    "developerContribution": "Quero contribuir como desenvolvedor",
+    "representative": "Representante",
+    "estimate": "Estimativa simulada para {{industry}}",
+    "estimateDetails": "Estimativa simulada para {{industry}}: {{amount}} por mês. O valor final depende de uma conversa comercial.",
+    "estimateWhatsApp": "Minha estimativa atual é de {{amount}} por mês para {{industry}}.",
+    "whatsappMessage": "Olá! Gostaria de conversar sobre os planos Órbita. {{estimate}}",
+    "whatsapp": "Continuar pelo WhatsApp",
+    "signInToContact": "Para enviar uma mensagem pela Órbita,",
+    "signInCreate": "entre ou crie uma conta",
+    "whatsappWithoutSignIn": "Você também pode falar com o representante pelo WhatsApp sem entrar na conta.",
+    "name": "Seu nome",
+    "email": "E-mail",
+    "whatsappOptional": "WhatsApp (opcional)",
+    "message": "Mensagem",
+    "sending": "Enviando…",
+    "sendOrbitaMessage": "Enviar mensagem pela Órbita",
+    "myConversations": "Minhas consultas comerciais",
+    "conversationsDescription": "Converse com representantes e consulte os valores de planos propostos.",
+    "planInquiry": "Consulta sobre planos",
+    "newReply": "Nova resposta",
+    "viewConversation": "Ver conversa",
+    "writeReply": "Escreva sua resposta",
+    "send": "Enviar",
+    "backHome": "Voltar à página inicial",
+    "enterAsCustomer": "Entrar como cliente",
+    "partnerBenefits": "Conhecer benefícios para sócios",
+    "quoteCopied": "Orçamento copiado para a área de transferência.",
+    "defaultInquiry": "Olá! Gostaria de conversar sobre o orçamento que simulei: {{industry}} · estimativa de {{amount}} por mês."
+  },
+  "publicCatalog": {
+    "unavailable": "Catálogo indisponível",
+    "loading": "Carregando catálogo…",
+    "authorizedPartner": "Sócio autorizado",
+    "eyebrow": "Soluções Órbita",
+    "heading": "Uma plataforma que cresce com o seu negócio",
+    "description": "Explore soluções que podem ser combinadas em um pacote para cada negócio.",
+    "footer": "Apresentação independente por um sócio Órbita. Planos e recursos são adaptados para cada negócio.",
+    "whatsappMessage": "Olá! Conheci seu catálogo Órbita e gostaria de saber mais sobre uma solução para o meu negócio.",
+    "contactPartner": "Falar com {{name}}",
+    "modules": {
+      "overview": {
+        "title": "Visão geral",
+        "description": "Indicadores da operação em um só lugar."
+      },
+      "sales": {
+        "title": "Vendas e atendimento",
+        "description": "Gerencie vendas, pedidos e atendimento ao cliente."
+      },
+      "inventory": {
+        "title": "Estoque e produtos",
+        "description": "Cadastre produtos, acompanhe movimentações e reponha o estoque."
+      },
+      "finance": {
+        "title": "Gestão financeira",
+        "description": "Gerencie contas, despesas e relatórios financeiros."
+      },
+      "customers": {
+        "title": "Clientes e equipe",
+        "description": "Gerencie relacionamentos, cadastros de clientes e colaboradores."
+      },
+      "website": {
+        "title": "Site e presença digital",
+        "description": "Tenha seu próprio site, conteúdo e divulgação."
+      },
+      "realEstate": {
+        "title": "Gestão imobiliária",
+        "description": "Imóveis, oportunidades e relacionamento com clientes."
+      },
+      "support": {
+        "title": "Orientação Órbita",
+        "description": "Apoio durante toda a jornada de implantação."
+      },
+      "products": {
+        "title": "Produtos e catálogo",
+        "description": "Cadastre, organize e apresente seus produtos."
+      },
+      "stock": {
+        "title": "Estoque e compras",
+        "description": "Saldos, movimentações, compras e reposição."
+      },
+      "suppliers": {
+        "title": "Fornecedores",
+        "description": "Cadastre e gerencie seus fornecedores."
+      },
+      "team": {
+        "title": "Equipe e colaboradores",
+        "description": "Convites, gestão da equipe e perfis de acesso."
+      },
+      "reports": {
+        "title": "Relatórios",
+        "description": "Indicadores e relatórios que podem ser exportados."
+      },
+      "menus": {
+        "title": "Cardápios e vitrines",
+        "description": "Cardápios, vitrines e itens publicados."
+      },
+      "employeeVouchers": {
+        "title": "Vales de colaboradores",
+        "description": "Registre e acompanhe vales de colaboradores."
+      },
+      "propertyManagement": {
+        "title": "Gestão imobiliária",
+        "description": "Oportunidades, anúncios, vendas e locações de imóveis."
+      },
+      "quality": {
+        "title": "Qualidade e processos",
+        "description": "Gestão da qualidade e processos conforme a ISO 9001:2015."
+      },
+      "services": {
+        "title": "Serviços",
+        "description": "Catálogo de serviços, preços e atendimentos."
+      },
+      "appointments": {
+        "title": "Agendamentos",
+        "description": "Agendamento e organização da fila de atendimento."
+      },
+      "loyalty": {
+        "title": "Programa de fidelidade",
+        "description": "Cartões por visitas, recompensas e resgates."
+      }
+    },
+    "notPublished": "Este sócio ainda não publicou um catálogo.",
+    "knowProgram": "Conhecer o programa de sócios",
+    "partnerSuffix": "Sócio Órbita"
   }
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.2] - 2026-12-11
+
+### Fixed
+- Localized the public home feature cards through the active language instead of fixed Portuguese labels.
+- Added Portuguese translations for public plans, quotes, and partner catalogs to prevent English fallback in those pages.
+- Extended localization checks to the public home, plans, partner landing, and public partner catalog.
+
 ## [0.38.1] - 2026-12-11
 
 ### Fixed
