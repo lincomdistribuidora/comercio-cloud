@@ -8,6 +8,7 @@ const money = cents => (cents / 100).toLocaleString("pt-BR", { style:"currency",
 export function QuoteSimulator({ selectedIndustry, setSelectedIndustry, selection, setSelection, contactName = "", onCopied, onInquiry, pricing = DEFAULT_QUOTE_PRICING }) {
   const { t } = useTranslation();
   const quote = calculateQuote(selection, pricing);
+  const quoteDepartmentsById = new Map(quote.departments.map(department => [department.id, department]));
   const pageRate = money(quote.pagePriceCents);
   const itemRate = money(quote.itemPriceCents);
   const segmentLabel = ACTIVE_SEGMENTS.find(segment => segment.id === selectedIndustry)?.label || t("quote.custom");
@@ -71,7 +72,7 @@ export function QuoteSimulator({ selectedIndustry, setSelectedIndustry, selectio
     </div>
     <div className="space-y-3">
       {QUOTE_DEPARTMENTS.map((department,index)=><details key={department.id} open={index===0} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-        <summary className="cursor-pointer font-semibold">{department.name}<span className="ml-3 text-xs font-normal text-slate-500">{money(department.monthlyCents)}/mês · {department.pageCount} {t("quote.pagesLower")}</span></summary>
+        <summary className="cursor-pointer font-semibold">{department.name}<span className="ml-3 text-xs font-normal text-slate-500">{money(quoteDepartmentsById.get(department.id)?.monthlyCents ?? 0)}/mês · {quoteDepartmentsById.get(department.id)?.pageCount ?? 0} {t("quote.pagesLower")}</span></summary>
         <div className="mt-4 space-y-3">
           {department.modules.map(module=>{const moduleSelection=selection[module.id];return <article key={module.id} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
             <label className="flex items-center gap-3 font-semibold"><input type="checkbox" checked={moduleSelection.included} onChange={event=>toggleModule(module.id,event.target.checked)}/>{module.label}<span className="ml-auto text-xs font-normal text-slate-500">{module.pages.filter(page=>moduleSelection.pages[page.id].included).length} {t("quote.pagesLower")}</span></label>

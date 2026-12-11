@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.6] - 2026-12-11
+
+### Fixed
+- Added Portuguese translations for the quote simulator labels, descriptions, summaries, and proposal actions, removing English fallback from the plans page.
+- Fixed department estimate summaries to use calculated values, preventing NaN monthly prices and page counts.
+- Added quote simulator translations to the localization quality check.
+
 ## [0.38.5] - 2026-12-11
 
 ### Fixed

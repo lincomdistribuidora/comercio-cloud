@@ -10,6 +10,7 @@ const files = [
   "src/pages/CommercialPlans.jsx",
   "src/pages/PublicPartnerCatalog.jsx",
   "src/pages/Support.jsx",
+  "src/components/QuoteSimulator.jsx",
 ];
 const locales = ["pt-BR", "en", "ja"];
 const dictionaries = Object.fromEntries(
@@ -29,7 +30,7 @@ for (const file of files) {
   const source = fs.readFileSync(file, "utf8");
   for (const match of source.matchAll(keyPattern)) {
     const key = match[1];
-    if (key.endsWith(".") || !/^(partner|partnerLanding|partnerPortal|publicSite|commercialPlans|publicCatalog|authPage|referral|support)\./.test(key)) continue;
+    if (key.endsWith(".") || !/^(partner|partnerLanding|partnerPortal|publicSite|commercialPlans|publicCatalog|authPage|referral|support|quote)\./.test(key)) continue;
     for (const locale of locales) {
       const value = lookup(dictionaries[locale], key);
       if (value === undefined || value === null || value === "") {
@@ -85,5 +86,5 @@ if (errors.length) {
   for (const error of [...new Set(errors)]) console.error(`- ${error}`);
   process.exitCode = 1;
 } else {
-  console.log("Localization check passed for public pages, partner workspace, and support (pt-BR, en, ja).");
+  console.log("Localization check passed for public pages, partner workspace, support, and quote simulator (pt-BR, en, ja).");
 }
