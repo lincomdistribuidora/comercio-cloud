@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.38.5] - 2026-12-11
+
+### Fixed
+- Added complete Portuguese translations for the support center so the administrator view no longer falls back to English.
+- Localized the remaining ticket-count and status-filter labels and extended i18n checks to support filters and ticket states in all three languages.
+
 ## [0.38.4] - 2026-12-11
 
 ### Fixed
