@@ -283,7 +283,40 @@
     "partnerStepResults": "03 · Results",
     "partnerCtaBenefits": "Explore the program",
     "partnerCtaHome": "Go to the home page",
-    "partnerFootnote": "Open your workspace to follow your partnership with Orbita."
+    "partnerFootnote": "Open your workspace to follow your partnership with Orbita.",
+    "emailCheckFailed": "Unable to verify the email address.",
+    "accountFound": "We found your account. Enter your password to sign in.",
+    "accountNotFound": "There is no account for this email yet. Enter your details to register.",
+    "googleLinked": "Google account linked successfully.",
+    "accountCreated": "Your account was created. We sent a verification link to your email. Confirm your address, then sign in.",
+    "emailAlreadyRegistered": "This email is already registered. Enter your password to sign in.",
+    "invalidCredentials": "Unable to sign in. Check your password or use “Forgot password”.",
+    "unexpectedError": "We couldn't complete this step. Check your information and try again.",
+    "googleLinkPassword": "This email already has a password account. Sign in with your current password to securely link Google.",
+    "continueEmail": "Continue with email",
+    "createPartnerAccount": "Create partner account",
+    "signIn": "Sign in",
+    "partnerAreaLabel": "Partner area",
+    "partnerEmailTitle": "Sign in to the partner area",
+    "partnerRegisterTitle": "Create a partner account",
+    "partnerPasswordTitle": "Sign in to your partner account",
+    "partnerEmailHint": "Enter your email. We'll check whether you already have an account and show you the next step.",
+    "partnerProfilesLegend": "Collaboration profiles (select one or both)",
+    "partnerCommercialTitle": "Orbita sales representative",
+    "partnerCommercialDescription": "Support businesses, present plans, and receive sales inquiries in the portal.",
+    "partnerDeveloperTitle": "Developer contributor",
+    "partnerDeveloperDescription": "Contribute code and solutions. GitHub access requires account linking and administrator approval.",
+    "partnerContributionTitle": "I want to contribute financially to Orbita",
+    "partnerContributionDescription": "Enabled by default and recommended. This keeps you eligible for standard Orbita commissions and the annual 20% bonus, subject to program rules.",
+    "partnerContributionOptOut": "You will remain an independent contributor outside the partnership, bonus, and standard commissions. Platform usage costs may still apply; separate terms can be recorded.",
+    "partnerContributionNotice": "Your choice is recorded for the administrators. Bonuses and commissions are not calculated or transferred automatically.",
+    "partnerGoogle": "Continue as a partner with Google",
+    "emailDivider": "or use your email",
+    "fullName": "Full name",
+    "phoneWithAreaCode": "Phone with area code",
+    "phonePlaceholder": "(27) 99999-9999",
+    "pleaseWait": "Please wait…",
+    "useAnotherEmail": "Back and use another email"
   },
   "overview": {
     "revenue": "Completed sales",
@@ -2759,5 +2792,11 @@
     "annualBonusDescription": "20% of net revenue is reserved for the annual bonus. Distribution depends on annual closing, reconciled payments and refunds, verified costs, and program eligibility. Final amounts require an auditable calculation.",
     "pixDisclaimer": "The Pix key does not replace the authorized Mercado Pago account connection. Split payments and payouts require provider OAuth and approval. Real transfers are not enabled yet.",
     "catalogDraft": "Draft"
+  },
+  "referral": {
+    "invitedBy": "Referred by {{name}}",
+    "partnerUnknown": "Partner invitation (name not provided)",
+    "ownAccount": "You're using your own account. Sign out and sign in with the account for the referred store.",
+    "previewFailed": "Unable to check this referral."
   }
 }

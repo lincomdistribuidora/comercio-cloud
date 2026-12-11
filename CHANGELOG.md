@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.38.4] - 2026-12-11
+
+### Fixed
+- Localized the partner sign-in and registration form, role choices, helper text, and authentication feedback in Portuguese, English, and Japanese.
+- Localized referral invitation notices and included the partner authentication flow in the localization quality check.
+
 ## [0.38.3] - 2026-12-11
 
 ### Fixed

@@ -35,18 +35,16 @@ export default function Auth({ initialRegister = false, partner = false, default
     try {
       if (step === "email") {
         const { data } = await httpsCallable(firebase.functions, "accountEntry")({ email: email.trim() });
-        if (typeof data.exists !== "boolean") throw Error("Não foi possível verificar o e-mail.");
+        if (typeof data.exists !== "boolean") throw Error(t("authPage.emailCheckFailed"));
         setRegister(!data.exists);
-        setNotice(data.exists
-          ? "Encontramos sua conta. Informe sua senha para entrar."
-          : "Ainda não existe uma conta com este e-mail. Preencha os dados para cadastrar.");
+        setNotice(t(data.exists ? "authPage.accountFound" : "authPage.accountNotFound"));
         setStep("password");
       } else {
         const user = await repository.login(email.trim(), form.get("password"), register);
         if (pendingGoogleLink) {
           await repository.linkGoogleToCurrentUser(user);
           setPendingGoogleLink(false);
-          setNotice("Conta Google vinculada com sucesso.");
+          setNotice(t("authPage.googleLinked"));
         }
         if (partner && register) {
           const { data } = await httpsCallable(firebase.functions, "partnerEnrollment")({
@@ -60,7 +58,7 @@ export default function Auth({ initialRegister = false, partner = false, default
           await repository.sendVerificationEmail(user);
           await repository.logout();
           setStep("email");
-          setNotice("Conta criada. Enviamos um link de verificação para seu e-mail. Confirme o endereço e depois entre normalmente.");
+          setNotice(t("authPage.accountCreated"));
           setRegister(false);
           return;
         }
@@ -68,11 +66,11 @@ export default function Auth({ initialRegister = false, partner = false, default
     } catch (e) {
       if (e.code === "auth/email-already-in-use") {
         setRegister(false);
-        setNotice("Este e-mail já está cadastrado. Informe sua senha para entrar.");
+        setNotice(t("authPage.emailAlreadyRegistered"));
       } else {
         setError(e.code === "auth/invalid-credential"
-          ? "Não foi possível entrar. Confira sua senha ou use Esqueci minha senha."
-          : e.message);
+          ? t("authPage.invalidCredentials")
+          : (partner ? t("authPage.unexpectedError") : e.message));
       }
     } finally {
       setBusy(false);
@@ -101,9 +99,9 @@ export default function Auth({ initialRegister = false, partner = false, default
         setRegister(false);
         setPendingGoogleLink(true);
         setStep("password");
-        setNotice("Este e-mail já tem uma conta por senha. Entre com a senha atual para vincular o Google com segurança.");
+        setNotice(t("authPage.googleLinkPassword"));
       } else {
-        setError(e.message);
+        setError(partner ? t("authPage.unexpectedError") : e.message);
       }
     } finally {
       setBusy(false);
@@ -118,9 +116,9 @@ export default function Auth({ initialRegister = false, partner = false, default
   }
 
   const actionLabel = step === "email"
-    ? "Continuar com e-mail"
+    ? t("authPage.continueEmail")
     : partner
-      ? (register ? "Criar cadastro de sócio" : "Entrar")
+      ? (register ? t("authPage.createPartnerAccount") : t("authPage.signIn"))
       : t(register ? "auth.createAccount" : "auth.login");
 
   const accentText = partner ? "text-emerald-300" : "text-cyan-300";
@@ -170,32 +168,32 @@ export default function Auth({ initialRegister = false, partner = false, default
         </section>
         <section className="order-1 flex items-center justify-center px-5 py-10 sm:px-10 lg:order-2 lg:px-14 xl:px-20">
           <form onSubmit={submit} className="w-full max-w-xl space-y-5">
-            <p className={`text-sm font-semibold ${accentText}`}>{partner ? "Área de sócios" : "Área do cliente Órbita"}</p>
-            <h2 className="text-3xl font-semibold">{step === "email" ? (partner ? "Entre na área de sócios" : "Entre ou crie sua conta Órbita") : partner ? (register ? "Criar cadastro de sócio" : "Entrar na área do sócio") : t(register ? "auth.register" : "auth.login")}</h2>
-            {step === "email" && <p className="text-sm leading-5 text-slate-400">Informe seu e-mail. Vamos identificar se você já tem cadastro e mostrar o próximo passo.</p>}
+            <p className={`text-sm font-semibold ${accentText}`}>{partner ? t("authPage.partnerAreaLabel") : "Área do cliente Órbita"}</p>
+            <h2 className="text-3xl font-semibold">{step === "email" ? (partner ? t("authPage.partnerEmailTitle") : "Entre ou crie sua conta Órbita") : partner ? (register ? t("authPage.partnerRegisterTitle") : t("authPage.partnerPasswordTitle")) : t(register ? "auth.register" : "auth.login")}</h2>
+            {step === "email" && <p className="text-sm leading-5 text-slate-400">{partner ? t("authPage.partnerEmailHint") : "Informe seu e-mail. Vamos identificar se você já tem cadastro e mostrar o próximo passo."}</p>}
             <ReferralNotice />
 
             {partner && register && <fieldset className="space-y-3 rounded-2xl border border-emerald-300/25 bg-emerald-950/20 p-4">
-              <legend className="px-1 text-sm font-semibold text-emerald-100">Perfis de colaboração (selecione um ou os dois)</legend>
-              <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={partnerProfiles.commercial} onChange={e=>setPartnerProfiles(current=>({...current,commercial:e.target.checked}))}/><span><b className="block">Representante comercial Órbita</b><span className="mt-1 block text-xs leading-5 text-slate-400">Atenda empresas, apresente planos e receba consultas comerciais no portal.</span></span></label>
-              <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={partnerProfiles.developer} onChange={e=>setPartnerProfiles(current=>({...current,developer:e.target.checked}))}/><span><b className="block">Desenvolvedor colaborador</b><span className="mt-1 block text-xs leading-5 text-slate-400">Contribua com código e soluções. O acesso GitHub exige conexão e aprovação da administração.</span></span></label>
-              <label className="flex items-start gap-3 border-t border-white/10 pt-3 text-sm"><input type="checkbox" checked={wantsFinancialContribution} onChange={e=>setWantsFinancialContribution(e.target.checked)}/><span><b className="block">Quero contribuir financeiramente com o Órbita</b><span className="mt-1 block text-xs leading-5 text-slate-400">Marcado por padrão e recomendado. Mantém a elegibilidade às comissões do modelo Órbita e à bonificação anual de 20%, conforme regras do programa.</span></span></label>
-              {!wantsFinancialContribution && <p className="rounded-lg bg-slate-900/70 p-3 text-xs leading-5 text-amber-100">Você seguirá como colaborador independente, fora da sociedade, bonificação e comissões padrão. Custos de consumo da plataforma ainda podem ser cobrados conforme o uso; condições próprias podem ser registradas.</p>}
-              <p className="text-xs leading-5 text-slate-500">A escolha fica registrada para a administração. Bonificações e comissões ainda não são calculadas nem transferidas automaticamente.</p>
+              <legend className="px-1 text-sm font-semibold text-emerald-100">{t("authPage.partnerProfilesLegend")}</legend>
+              <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={partnerProfiles.commercial} onChange={e=>setPartnerProfiles(current=>({...current,commercial:e.target.checked}))}/><span><b className="block">{t("authPage.partnerCommercialTitle")}</b><span className="mt-1 block text-xs leading-5 text-slate-400">{t("authPage.partnerCommercialDescription")}</span></span></label>
+              <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={partnerProfiles.developer} onChange={e=>setPartnerProfiles(current=>({...current,developer:e.target.checked}))}/><span><b className="block">{t("authPage.partnerDeveloperTitle")}</b><span className="mt-1 block text-xs leading-5 text-slate-400">{t("authPage.partnerDeveloperDescription")}</span></span></label>
+              <label className="flex items-start gap-3 border-t border-white/10 pt-3 text-sm"><input type="checkbox" checked={wantsFinancialContribution} onChange={e=>setWantsFinancialContribution(e.target.checked)}/><span><b className="block">{t("authPage.partnerContributionTitle")}</b><span className="mt-1 block text-xs leading-5 text-slate-400">{t("authPage.partnerContributionDescription")}</span></span></label>
+              {!wantsFinancialContribution && <p className="rounded-lg bg-slate-900/70 p-3 text-xs leading-5 text-amber-100">{t("authPage.partnerContributionOptOut")}</p>}
+              <p className="text-xs leading-5 text-slate-500">{t("authPage.partnerContributionNotice")}</p>
             </fieldset>}
 
-            <button type="button" onClick={continueWithGoogle} disabled={busy || (partner && register && !partnerProfiles.commercial && !partnerProfiles.developer)} className={`flex w-full items-center justify-center gap-3 rounded-xl border bg-white/[.03] px-4 py-3 font-semibold transition hover:bg-white/[.07] disabled:opacity-50 ${partner ? "border-emerald-300/40 text-emerald-100" : "border-cyan-300/40 text-cyan-100"}`}><Chrome size={19} /> {partner ? "Continuar como sócio com Google" : "Entrar ou cadastrar como cliente com Google"}</button>
-            <div className="flex items-center gap-3 text-xs text-slate-500"><span className="h-px flex-1 bg-white/10"/><span>ou use seu e-mail</span><span className="h-px flex-1 bg-white/10"/></div>
+            <button type="button" onClick={continueWithGoogle} disabled={busy || (partner && register && !partnerProfiles.commercial && !partnerProfiles.developer)} className={`flex w-full items-center justify-center gap-3 rounded-xl border bg-white/[.03] px-4 py-3 font-semibold transition hover:bg-white/[.07] disabled:opacity-50 ${partner ? "border-emerald-300/40 text-emerald-100" : "border-cyan-300/40 text-cyan-100"}`}><Chrome size={19} /> {partner ? t("authPage.partnerGoogle") : "Entrar ou cadastrar como cliente com Google"}</button>
+            <div className="flex items-center gap-3 text-xs text-slate-500"><span className="h-px flex-1 bg-white/10"/><span>{t("authPage.emailDivider")}</span><span className="h-px flex-1 bg-white/10"/></div>
             <Field label={t("email")} name="email" type="email" autoComplete="email" value={email} readOnly={step !== "email"} autoFocus={step === "email"} onChange={e => setEmail(e.target.value)} required/>
             {step === "password" && partner && register && <>
-              <Field label="Nome completo" name="partnerName" autoComplete="name" value={partnerName} onChange={e=>setPartnerName(e.target.value)} required minLength={2}/>
-              <Field label="Telefone com DDD" name="partnerPhone" type="tel" autoComplete="tel" placeholder="(27) 99999-9999" value={partnerPhone} onChange={e=>setPartnerPhone(e.target.value)} required/>
+              <Field label={t("authPage.fullName")} name="partnerName" autoComplete="name" value={partnerName} onChange={e=>setPartnerName(e.target.value)} required minLength={2}/>
+              <Field label={t("authPage.phoneWithAreaCode")} name="partnerPhone" type="tel" autoComplete="tel" placeholder={t("authPage.phonePlaceholder")} value={partnerPhone} onChange={e=>setPartnerPhone(e.target.value)} required/>
             </>}
             {step === "password" && <Field label={t("password")} name="password" type="password" minLength={register ? 8 : undefined} autoComplete={register ? "new-password" : "current-password"} autoFocus required/>}
             {notice && <p role="status" className="text-sm text-slate-300">{notice}</p>}
             {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-            <button type="submit" disabled={busy || (step === "password" && partner && register && ((!partnerProfiles.commercial && !partnerProfiles.developer) || !partnerName.trim() || partnerPhone.replace(/\D/g, "").length < 10))} className={primaryAction}>{busy ? "Aguarde…" : actionLabel}</button>
-            {step === "password" && <button type="button" className={`block text-sm ${accentText}`} onClick={backToEmail}>Voltar e informar outro e-mail</button>}
+            <button type="submit" disabled={busy || (step === "password" && partner && register && ((!partnerProfiles.commercial && !partnerProfiles.developer) || !partnerName.trim() || partnerPhone.replace(/\D/g, "").length < 10))} className={primaryAction}>{busy ? t("authPage.pleaseWait") : actionLabel}</button>
+            {step === "password" && <button type="button" className={`block text-sm ${accentText}`} onClick={backToEmail}>{t("authPage.useAnotherEmail")}</button>}
             <button type="button" className="block text-sm text-slate-400 hover:text-white" onClick={async () => {
               if (!email) { setError(t("auth.emailFirst")); return; }
               try { await repository.resetPassword(email.trim()); setError(t("auth.resetSent")); }

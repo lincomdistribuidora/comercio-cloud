@@ -283,7 +283,40 @@
     "partnerStepResults": "03 · 成果",
     "partnerCtaBenefits": "プログラムを見る",
     "partnerCtaHome": "ホームへ戻る",
-    "partnerFootnote": "専用画面でOrbitaとのパートナーシップを確認できます。"
+    "partnerFootnote": "専用画面でOrbitaとのパートナーシップを確認できます。",
+    "emailCheckFailed": "メールアドレスを確認できませんでした。",
+    "accountFound": "アカウントが見つかりました。パスワードを入力してログインしてください。",
+    "accountNotFound": "このメールアドレスのアカウントはありません。登録情報を入力してください。",
+    "googleLinked": "Googleアカウントを連携しました。",
+    "accountCreated": "アカウントを作成し、確認リンクをメールで送信しました。メールアドレスを確認してからログインしてください。",
+    "emailAlreadyRegistered": "このメールアドレスは登録済みです。パスワードを入力してください。",
+    "invalidCredentials": "ログインできませんでした。パスワードを確認するか、「パスワードを忘れた場合」をお試しください。",
+    "unexpectedError": "処理を完了できませんでした。入力内容を確認して、もう一度お試しください。",
+    "googleLinkPassword": "このメールアドレスにはパスワードでのアカウントがあります。現在のパスワードでログインしてからGoogleを連携してください。",
+    "continueEmail": "メールアドレスで続行",
+    "createPartnerAccount": "パートナー登録を作成",
+    "signIn": "ログイン",
+    "partnerAreaLabel": "パートナーエリア",
+    "partnerEmailTitle": "パートナーエリアにログイン",
+    "partnerRegisterTitle": "パートナー登録",
+    "partnerPasswordTitle": "パートナーアカウントにログイン",
+    "partnerEmailHint": "メールアドレスを入力してください。登録状況を確認して次の手順を表示します。",
+    "partnerProfilesLegend": "協力プロフィール（1つまたは両方を選択）",
+    "partnerCommercialTitle": "Orbita営業パートナー",
+    "partnerCommercialDescription": "企業を支援し、プランを紹介して、ポータルで営業相談を受け付けます。",
+    "partnerDeveloperTitle": "開発協力者",
+    "partnerDeveloperDescription": "コードやソリューションで協力します。GitHubの利用にはアカウント連携と管理者の承認が必要です。",
+    "partnerContributionTitle": "Orbitaに金銭的に貢献する",
+    "partnerContributionDescription": "初期設定で有効になっています。プログラムの規則に基づく標準報酬と年間20%ボーナスの対象資格を維持します。",
+    "partnerContributionOptOut": "パートナー報酬、ボーナス、標準コミッションの対象外となる独立協力者として参加します。利用状況に応じてプラットフォーム料金が発生する場合があります。個別条件の登録も可能です。",
+    "partnerContributionNotice": "選択内容は管理者に記録されます。ボーナスやコミッションの自動計算・振込は行われません。",
+    "partnerGoogle": "Googleでパートナーとして続行",
+    "emailDivider": "またはメールアドレスを使用",
+    "fullName": "氏名",
+    "phoneWithAreaCode": "市外局番を含む電話番号",
+    "phonePlaceholder": "+55 27 99999-9999",
+    "pleaseWait": "お待ちください…",
+    "useAnotherEmail": "戻って別のメールアドレスを入力"
   },
   "overview": {
     "revenue": "完了した売上",
@@ -2759,5 +2792,11 @@
     "annualBonusDescription": "純収益の20%を年間ボーナスに積み立てます。分配は年度締め、照合済み決済と返金、確認済みコスト、プログラム資格によって決まります。確定額には監査可能な計算が必要です。",
     "pixDisclaimer": "PixキーはMercado Pagoアカウントの認証接続の代わりにはなりません。分割決済と振込にはプロバイダーのOAuthと承認が必要です。現時点で実際の送金は有効化されていません。",
     "catalogDraft": "下書き"
+  },
+  "referral": {
+    "invitedBy": "紹介者：{{name}}",
+    "partnerUnknown": "パートナーからの招待（名前未登録）",
+    "ownAccount": "ご自身のアカウントで紹介リンクを開いています。ログアウトし、紹介先の店舗アカウントでログインしてください。",
+    "previewFailed": "紹介情報を確認できませんでした。"
   }
 }

@@ -4,6 +4,7 @@ import path from "node:path";
 const files = [
   "src/pages/PartnerLanding.jsx",
   "src/pages/Auth.jsx",
+  "src/components/ReferralNotice.jsx",
   "src/pages/PartnerPortal.jsx",
   "src/pages/PublicSite.jsx",
   "src/pages/CommercialPlans.jsx",
@@ -27,7 +28,7 @@ for (const file of files) {
   const source = fs.readFileSync(file, "utf8");
   for (const match of source.matchAll(keyPattern)) {
     const key = match[1];
-    if (!/^(partner|partnerLanding|partnerPortal|publicSite|commercialPlans|publicCatalog|authPage)\./.test(key)) continue;
+    if (!/^(partner|partnerLanding|partnerPortal|publicSite|commercialPlans|publicCatalog|authPage|referral)\./.test(key)) continue;
     for (const locale of locales) {
       const value = lookup(dictionaries[locale], key);
       if (value === undefined || value === null || value === "") {
@@ -36,7 +37,7 @@ for (const file of files) {
     }
   }
 }
-const conditionalPartnerAuthKeys = ["partnerEyebrow", "partnerHeadline", "partnerDescription"];
+const conditionalPartnerAuthKeys = ["partnerEyebrow", "partnerHeadline", "partnerDescription", "partnerAreaLabel", "partnerEmailTitle", "partnerRegisterTitle", "partnerPasswordTitle"];
 for (const locale of locales) {
   for (const suffix of conditionalPartnerAuthKeys) {
     const key = `authPage.${suffix}`;
