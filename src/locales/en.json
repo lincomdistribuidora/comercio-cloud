@@ -316,7 +316,20 @@
     "phoneWithAreaCode": "Phone with area code",
     "phonePlaceholder": "(27) 99999-9999",
     "pleaseWait": "Please wait…",
-    "useAnotherEmail": "Back and use another email"
+    "useAnotherEmail": "Back and use another email",
+    "clientFeatures": {
+      "products": "Organize products and inventory movements",
+      "sales": "Track sales, stock received, and stock issued",
+      "team": "Manage your team and access",
+      "plans": "Choose modules and view an estimated plan price"
+    },
+    "clientCtaPlans": "Explore plans and estimate your price",
+    "clientCtaHome": "Back to the home page",
+    "clientFootnote": "Start by exploring the features and plans available for your industry.",
+    "clientAreaLabel": "Orbita customer area",
+    "clientEmailTitle": "Sign in or create your Orbita account",
+    "clientEmailHint": "Enter your email. We’ll check whether you already have an account and show you the next step.",
+    "clientGoogle": "Continue or register as a customer with Google"
   },
   "overview": {
     "revenue": "Completed sales",
