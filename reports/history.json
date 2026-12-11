@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-11T05:38:23.986Z",
+  "updatedAt": "2026-12-11T06:00:29.468Z",
   "reports": [
     {
       "id": "48561960255-1",
@@ -8454,6 +8454,98 @@
             "name": "assets/repository-CVDQUApH.js",
             "bytes": 88153,
             "gzipBytes": 28075
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "48724765932-1",
+      "createdAt": "2026-12-11T06:00:28.703Z",
+      "version": "0.38.6",
+      "branch": "dev",
+      "commit": "6c28482adc42b62f0761657346211dc08036fabe",
+      "runId": "48724765932",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48724765932",
+      "lint": {
+        "status": "success",
+        "errors": 0,
+        "warnings": 0,
+        "findings": []
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-11T06:00:27.687Z",
+        "assetCount": 74,
+        "totalBytes": 2475926,
+        "totalGzipBytes": 740036,
+        "javascript": {
+          "assetCount": 68,
+          "bytes": 2346135,
+          "gzipBytes": 677466
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 78185,
+          "gzipBytes": 13305
+        },
+        "largestAssets": [
+          {
+            "name": "assets/firebase-CNeLtkDN.js",
+            "bytes": 662195,
+            "gzipBytes": 154316
+          },
+          {
+            "name": "assets/main-BL5aY5-9.js",
+            "bytes": 439825,
+            "gzipBytes": 144770
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/WorkspacePages-Bm0bY15w.js",
+            "bytes": 205162,
+            "gzipBytes": 58236
+          },
+          {
+            "name": "assets/PartnerPortal-BEJMg97_.js",
+            "bytes": 98940,
+            "gzipBytes": 24159
+          },
+          {
+            "name": "assets/repository-C3yw4AA2.js",
+            "bytes": 87991,
+            "gzipBytes": 28027
+          },
+          {
+            "name": "assets/main-Dlr_VfiI.css",
+            "bytes": 78185,
+            "gzipBytes": 13305
+          },
+          {
+            "name": "assets/App-DbDGtKpE.js",
+            "bytes": 75987,
+            "gzipBytes": 23328
           }
         ]
       },
