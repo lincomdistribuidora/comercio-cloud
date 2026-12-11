@@ -26,13 +26,19 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            const moduleId = id;
-            if (moduleId.includes("/node_modules/@firebase/firestore/") || moduleId.includes("/node_modules/firebase/firestore/")) return "firebase-firestore";
-            if (moduleId.includes("/node_modules/@firebase/auth/") || moduleId.includes("/node_modules/firebase/auth/")) return "firebase-auth";
-            if (moduleId.includes("/node_modules/@firebase/functions/") || moduleId.includes("/node_modules/firebase/functions/")) return "firebase-functions";
-            if (moduleId.includes("/node_modules/@firebase/app/") || moduleId.includes("/node_modules/firebase/app/")) return "firebase-app";
-            if (moduleId.includes("/node_modules/@firebase/")) return "firebase-core";
-            if (moduleId.includes("/node_modules/react/") || moduleId.includes("/node_modules/react-dom/")) return "react";
+            // Mantém o SDK do Firebase e os pacotes internos no mesmo chunk.
+            // Separá-los pode criar ciclos de inicialização no build de produção.
+            if (
+              id.includes("/node_modules/firebase/") ||
+              id.includes("/node_modules/@firebase/")
+            )
+              return "firebase";
+            if (
+              id.includes("/node_modules/react/") ||
+              id.includes("/node_modules/react-dom/") ||
+              id.includes("/node_modules/scheduler/")
+            )
+              return "react";
           },
         },
       },

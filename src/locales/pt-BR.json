@@ -2250,7 +2250,20 @@
     "phoneWithAreaCode": "Telefone com DDD",
     "phonePlaceholder": "(27) 99999-9999",
     "pleaseWait": "Aguarde…",
-    "useAnotherEmail": "Voltar e informar outro e-mail"
+    "useAnotherEmail": "Voltar e informar outro e-mail",
+    "clientFeatures": {
+      "products": "Organize produtos e movimentações de estoque",
+      "sales": "Acompanhe vendas, entradas e saídas",
+      "team": "Gerencie equipe e acessos",
+      "plans": "Escolha módulos e consulte uma estimativa de planos"
+    },
+    "clientCtaPlans": "Conhecer planos e simular orçamento",
+    "clientCtaHome": "Voltar à página inicial",
+    "clientFootnote": "Comece consultando os recursos e os planos disponíveis para o seu segmento.",
+    "clientAreaLabel": "Área do cliente Órbita",
+    "clientEmailTitle": "Entre ou crie sua conta Órbita",
+    "clientEmailHint": "Informe seu e-mail. Vamos identificar se você já tem cadastro e mostrar o próximo passo.",
+    "clientGoogle": "Entrar ou cadastrar como cliente com Google"
   },
   "referral": {
     "invitedBy": "Indicação de {{name}}",

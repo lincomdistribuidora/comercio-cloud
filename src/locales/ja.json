@@ -316,7 +316,20 @@
     "phoneWithAreaCode": "市外局番を含む電話番号",
     "phonePlaceholder": "+55 27 99999-9999",
     "pleaseWait": "お待ちください…",
-    "useAnotherEmail": "戻って別のメールアドレスを入力"
+    "useAnotherEmail": "戻って別のメールアドレスを入力",
+    "clientFeatures": {
+      "products": "商品と在庫の入出庫を管理",
+      "sales": "売上と入庫・出庫を確認",
+      "team": "チームとアクセス権を管理",
+      "plans": "モジュールを選び、プラン料金の目安を確認"
+    },
+    "clientCtaPlans": "プランを確認して料金を試算",
+    "clientCtaHome": "ホームに戻る",
+    "clientFootnote": "まずは業種に合った機能とプランをご覧ください。",
+    "clientAreaLabel": "Orbita顧客エリア",
+    "clientEmailTitle": "Orbitaアカウントにログインまたは登録",
+    "clientEmailHint": "メールアドレスを入力してください。登録状況を確認して次の手順を表示します。",
+    "clientGoogle": "Googleで顧客としてログインまたは登録"
   },
   "overview": {
     "revenue": "完了した売上",
