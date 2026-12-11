@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.38.1] - 2026-12-11
+
+### Fixed
+- Corrected Portuguese translations for the partner landing page and partner workspace navigation, labels, and catalog status.
+- Repaired Portuguese and Japanese partner workspace entries that had been assigned to the wrong locale.
+
+### Added
+- Added a localization quality check for partner pages and made it part of the lint command.
+- Added contributor guidance requiring localized strings in all supported languages for new partner interface work.
+
 ## [0.38.0] - 2026-12-10
 
 ### Added
