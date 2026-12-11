@@ -20,11 +20,13 @@ export function Field({ label, children, action, ...props }) {
   const isNativeControl = (child) =>
     isValidElement(child) &&
     ["input", "select", "textarea"].includes(child.type);
+  const firstNativeControlIndex = childList.findIndex(isNativeControl);
   const firstControl =
-    childList.find(isNativeControl) ||
-    (childList.length === 1 && isValidElement(childList[0])
-      ? childList[0]
-      : null);
+    firstNativeControlIndex >= 0
+      ? childList[firstNativeControlIndex]
+      : childList.length === 1 && isValidElement(childList[0])
+        ? childList[0]
+        : null;
   const controlId = props.id || firstControl?.props.id || generatedId;
   const labelId = controlId + "-label";
   const isColor = props.type === "color";
@@ -67,7 +69,7 @@ export function Field({ label, children, action, ...props }) {
           if (!isValidElement(child)) return child;
           if (["input", "select", "textarea"].includes(child.type)) {
             return cloneElement(child, {
-              id: child.props.id || (child === firstControl ? controlId : controlId + "-" + index),
+              id: child.props.id || (index === firstNativeControlIndex ? controlId : controlId + "-" + index),
               name: child.props.name || props.name,
               autoComplete: child.props.autoComplete || props.autoComplete,
               "aria-labelledby": child.props["aria-labelledby"] || labelId,

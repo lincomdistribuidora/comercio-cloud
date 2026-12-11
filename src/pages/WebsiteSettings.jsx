@@ -2,6 +2,7 @@ import { isFirebase } from "../infrastructure/firebase";
 import { InstagramConnection } from "../components/InstagramConnection";
 import { LinkInspection } from "../components/LinkInspection";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Card, Field, Button } from "../components/ui";
 import { validateStorefront, publicUrl } from "../domain/storefront.js";
 import { syncPublicLogo } from "../application/publicLogo";
@@ -14,6 +15,7 @@ function previewLink(value) {
   }
 }
 export function WebsiteSettings({ data, member, tenantId, run, busy }) {
+  const { t } = useTranslation();
   const [site, setSite] = useState(() =>
     validateStorefront(data.settings.publicSite || {}),
   ),
@@ -61,7 +63,7 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
   }
   return (
     <form onSubmit={save} className="space-y-6">
-      <Card title="Seu endereço público">
+      <Card title={t("websiteSettings.publicAddress")}>
         {storefrontHref && (
           <a
             className="break-all text-brand underline"
@@ -83,31 +85,31 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
             checked={site.enabled}
             onChange={(e) => change("enabled", e.target.checked)}
           />
-          Publicar site da loja
+          {t("websiteSettings.publishStore")}
         </label>
       </Card>
-      <Card title="Apresentação e contato">
+      <Card title={t("websiteSettings.presentationContact")}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
-            label="Chamada principal"
+            label={t("websiteSettings.headline")}
             value={site.headline}
             maxLength={140}
             onChange={(e) => change("headline", e.target.value)}
           />
           <Field
-            label="Endereço público da loja"
+            label={t("websiteSettings.publicAddressField")}
             value={site.address}
             maxLength={300}
             onChange={(e) => change("address", e.target.value)}
           />
           <Field
-            label="Link da localização no Google Maps (opcional)"
+            label={t("websiteSettings.googleMaps")}
             type="url"
             value={site.mapsUrl}
             onChange={(e) => change("mapsUrl", e.target.value)}
             placeholder="https://maps.app.goo.gl/..."
           />
-          <Field label="Sobre a loja">
+          <Field label={t("websiteSettings.aboutStore")}>
             <textarea
               value={site.description}
               maxLength={1600}
@@ -117,19 +119,19 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
           </Field>
           <div className="space-y-4">
             <Field
-              label="Telefone com país e DDD"
+              label={t("websiteSettings.phone")}
               placeholder="+55 27 99999-9999"
               value={site.phone}
               onChange={(e) => change("phone", e.target.value)}
             />
             <Field
-              label="WhatsApp com país e DDD"
+              label={t("websiteSettings.whatsapp")}
               value={site.whatsapp}
               placeholder="+55 27 99999-9999"
               onChange={(e) => change("whatsapp", e.target.value)}
             />
           </div>
-          <Field label="Mensagem inicial do WhatsApp">
+          <Field label={t("websiteSettings.whatsappMessage")}>
             <textarea
               value={site.message}
               maxLength={500}
@@ -139,11 +141,9 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
         </div>
       </Card>
       <InstagramConnection key={tenantId} tenantId={tenantId} />
-      <Card title="Redes sociais e links">
+      <Card title={t("websiteSettings.socialLinks")}>
         <p className="mb-4 text-sm">
-          Cadastre links públicos. Validamos formato e domínio; a visibilidade
-          real e a titularidade não são verificadas automaticamente. Abra o link
-          sem login para conferir antes de habilitar.
+          {t("websiteSettings.socialHelp")}
         </p>
         <div className="space-y-4">
           {site.socials.map((s, i) => (
@@ -151,27 +151,27 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
               key={i}
               className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2"
             >
-              <legend className="px-2">Rede ou link {i + 1}</legend>
-              <Field label="Tipo">
+              <legend className="px-2">{t("websiteSettings.linkNumber", { number: i + 1 })}</legend>
+              <Field label={t("websiteSettings.type")}>
                 <select
                   value={s.kind}
                   onChange={(e) => socialChange(i, "kind", e.target.value)}
                 >
                   {["instagram", "facebook", "whatsapp", "other"].map((k) => (
                     <option key={k} value={k}>
-                      {k === "other" ? "Outro site" : k}
+                      {k === "other" ? t("websiteSettings.otherWebsite") : k}
                     </option>
                   ))}
                 </select>
               </Field>
               <Field
-                label="Nome no site"
+                label={t("websiteSettings.siteName")}
                 value={s.label}
                 maxLength={60}
                 onChange={(e) => socialChange(i, "label", e.target.value)}
               />
               <Field
-                label="URL pública HTTPS"
+                label={t("websiteSettings.publicHttps")}
                 type="url"
                 required
                 value={s.url}
@@ -184,7 +184,7 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Abrir para conferir ↗
+                  {t("websiteSettings.openCheck")}
                 </a>
               )}
               <LinkInspection key={s.url} url={s.url} tenantId={tenantId} />
@@ -195,7 +195,7 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
                   checked={s.enabled}
                   onChange={(e) => socialChange(i, "enabled", e.target.checked)}
                 />
-                Conferi o link público e quero exibi-lo
+                {t("websiteSettings.confirmedLink")}
               </label>
               <button
                 type="button"
@@ -211,7 +211,7 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
                   );
                 }}
               >
-                Remover link
+                {t("websiteSettings.removeLink")}
               </button>
             </fieldset>
           ))}
@@ -231,27 +231,27 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
             ])
           }
         >
-          Adicionar rede ou link
+          {t("websiteSettings.addSocial")}
         </Button>
       </Card>
-      <Card title="Notícias da imobiliária">
+      <Card title={t("websiteSettings.realEstateNews")}>
         <p className="mb-4 text-sm">Publique comunicados, novidades e conteúdos próprios diretamente no site da imobiliária ou do corretor. Estas notícias não precisam de link em rede social.</p>
         <div className="space-y-4">
           {site.news.map((item, i) => (
             <fieldset key={i} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2">
-              <legend className="px-2">Notícia {i + 1}</legend>
-              <Field label="Data" type="date" value={item.date} onChange={(e) => newsChange(i, "date", e.target.value)} />
-              <Field label="Título" value={item.title} maxLength={120} onChange={(e) => newsChange(i, "title", e.target.value)} />
-              <Field label="URL HTTPS da imagem (opcional)" type="url" value={item.image} onChange={(e) => newsChange(i, "image", e.target.value)} placeholder="https://..." />
-              <Field label="Conteúdo da notícia"><textarea rows={4} value={item.body} maxLength={3000} onChange={(e) => newsChange(i, "body", e.target.value)} /></Field>
-              <label className="flex items-center gap-2"><input className="w-auto" type="checkbox" checked={item.enabled} onChange={(e) => newsChange(i, "enabled", e.target.checked)} />Publicar no site</label>
-              <button type="button" className="text-left text-sm underline" onClick={() => change("news", site.news.filter((_, n) => n !== i))}>Remover notícia</button>
+              <legend className="px-2">{t("websiteSettings.newsNumber", { number: i + 1 })}</legend>
+              <Field label={t("websiteSettings.date")} type="date" value={item.date} onChange={(e) => newsChange(i, "date", e.target.value)} />
+              <Field label={t("websiteSettings.title")} value={item.title} maxLength={120} onChange={(e) => newsChange(i, "title", e.target.value)} />
+              <Field label={t("websiteSettings.imageHttps")} type="url" value={item.image} onChange={(e) => newsChange(i, "image", e.target.value)} placeholder="https://..." />
+              <Field label={t("websiteSettings.newsContent")}><textarea rows={4} value={item.body} maxLength={3000} onChange={(e) => newsChange(i, "body", e.target.value)} /></Field>
+              <label className="flex items-center gap-2"><input className="w-auto" type="checkbox" checked={item.enabled} onChange={(e) => newsChange(i, "enabled", e.target.checked)} />{t("websiteSettings.publishOnSite")}</label>
+              <button type="button" className="text-left text-sm underline" onClick={() => change("news", site.news.filter((_, n) => n !== i))}>{t("websiteSettings.removeNews")}</button>
             </fieldset>
           ))}
         </div>
-        <Button type="button" disabled={site.news.length >= 30} onClick={() => change("news", [...site.news, { title: "", body: "", date: new Date().toLocaleDateString("en-CA"), image: "", enabled: false }])}>Adicionar notícia</Button>
+        <Button type="button" disabled={site.news.length >= 30} onClick={() => change("news", [...site.news, { title: "", body: "", date: new Date().toLocaleDateString("en-CA"), image: "", enabled: false }])}>{t("websiteSettings.addNews")}</Button>
       </Card>
-      <Card title="Notícias e publicações do carrossel">
+      <Card title={t("websiteSettings.carouselPosts")}>
         <p className="mb-4 text-sm">
           Selecione publicações por link, data, título e imagem opcional. As
           mais recentes aparecem primeiro, somente das redes habilitadas. A
@@ -265,14 +265,14 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
               key={i}
               className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2"
             >
-              <legend className="px-2">Publicação {i + 1}</legend>
-              <Field label="Rede de origem">
+              <legend className="px-2">{t("websiteSettings.publication", { number: i + 1 })}</legend>
+              <Field label={t("websiteSettings.sourceNetwork")}>
                 <select
                   required
                   value={p.socialUrl}
                   onChange={(e) => postChange(i, "socialUrl", e.target.value)}
                 >
-                  <option value="">Escolha a rede</option>
+                  <option value="">{t("websiteSettings.chooseNetwork")}</option>
                   {site.socials
                     .filter((s) => s.url)
                     .map((s, n) => (
@@ -283,33 +283,33 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
                 </select>
               </Field>
               <Field
-                label="Data da publicação"
+                label={t("websiteSettings.publicationDate")}
                 type="date"
                 required
                 value={p.date}
                 onChange={(e) => postChange(i, "date", e.target.value)}
               />
               <Field
-                label="Título"
+                label={t("websiteSettings.title")}
                 required
                 value={p.title}
                 maxLength={120}
                 onChange={(e) => postChange(i, "title", e.target.value)}
               />
               <Field
-                label="Link da publicação"
+                label={t("websiteSettings.publicationLink")}
                 type="url"
                 required
                 value={p.url}
                 onChange={(e) => postChange(i, "url", e.target.value)}
               />
               <Field
-                label="URL HTTPS da imagem (opcional)"
+                label={t("websiteSettings.imageHttps")}
                 type="url"
                 value={p.image}
                 onChange={(e) => postChange(i, "image", e.target.value)}
               />
-              <Field label="Resumo">
+              <Field label={t("websiteSettings.summary")}>
                 <textarea
                   value={p.summary}
                   maxLength={600}
@@ -323,7 +323,7 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
                   checked={p.enabled}
                   onChange={(e) => postChange(i, "enabled", e.target.checked)}
                 />
-                Exibir no carrossel
+                {t("websiteSettings.carouselDisplay")}
               </label>
               <button
                 type="button"
@@ -335,7 +335,7 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
                   )
                 }
               >
-                Remover publicação
+                {t("websiteSettings.removePublication")}
               </button>
             </fieldset>
           ))}
@@ -358,7 +358,7 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
             ])
           }
         >
-          Adicionar publicação
+          {t("websiteSettings.addPublication")}
         </Button>
       </Card>
       {error && (
@@ -366,9 +366,9 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
           {error}
         </p>
       )}
-      {saved && <p role="status">Configurações do site salvas.</p>}
+      {saved && <p role="status">{t("websiteSettings.saved")}</p>}
       <Button disabled={busy || saving}>
-        {saving ? "Salvando…" : "Salvar site da loja"}
+        {saving ? t("websiteSettings.saving") : t("websiteSettings.save")}
       </Button>
     </form>
   );

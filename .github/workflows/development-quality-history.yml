@@ -1,0 +1,127 @@
+name: Qualidade da branch dev
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: orbita-development-quality
+  cancel-in-progress: false
+
+jobs:
+  quality:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    env:
+      SONAR_CONFIGURED: ${{ secrets.SONAR_TOKEN != '' && 'true' || 'false' }}
+    steps:
+      - name: Baixar o código da branch dev
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências do frontend
+        id: root-install
+        run: npm ci
+        continue-on-error: true
+
+      - name: Instalar dependências das Functions
+        id: functions-install
+        run: npm ci --prefix functions
+        continue-on-error: true
+
+      - name: Executar ESLint e guardar o JSON
+        id: lint
+        run: |
+          mkdir -p temp/quality-reports
+          npm run lint:json -- --max-warnings 0 --output-file temp/quality-reports/eslint.json > temp/quality-reports/eslint-console.txt
+        continue-on-error: true
+
+      - name: Executar testes do frontend
+        id: tests
+        run: npm test
+        continue-on-error: true
+
+      - name: Executar testes das Functions
+        id: functions-tests
+        run: npm --prefix functions test
+        continue-on-error: true
+
+      - name: Validar código das Functions
+        id: functions-check
+        run: npm --prefix functions run check
+        continue-on-error: true
+
+      - name: Gerar build do emulador
+        id: build
+        run: npm run build -- --mode emulator
+        continue-on-error: true
+
+      - name: Medir tamanho do build
+        id: build-metrics
+        if: steps.build.outcome == 'success'
+        run: npm run quality:build-metrics
+        continue-on-error: true
+
+      - name: Auditar dependências do frontend
+        id: audit-root
+        run: |
+          mkdir -p temp/quality-reports
+          npm audit --json > temp/quality-reports/npm-audit-root.json
+        continue-on-error: true
+
+      - name: Auditar dependências das Functions
+        id: audit-functions
+        run: npm audit --prefix functions --json > temp/quality-reports/npm-audit-functions.json
+        continue-on-error: true
+
+      - name: Sonar (opcional)
+        id: sonar
+        if: env.SONAR_CONFIGURED == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: npm run sonar
+        continue-on-error: true
+
+      - name: Consolidar o relatório da execução
+        if: always()
+        env:
+          LINT_OUTCOME: ${{ steps.lint.outcome }}
+          TESTS_OUTCOME: ${{ steps.tests.outcome }}
+          FUNCTIONS_TESTS_OUTCOME: ${{ steps.functions-tests.outcome }}
+          FUNCTIONS_CHECK_OUTCOME: ${{ steps.functions-check.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          BUILD_METRICS_OUTCOME: ${{ steps.build-metrics.outcome }}
+          SONAR_OUTCOME: ${{ steps.sonar.outcome }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: node scripts/build-development-quality-report.mjs
+
+      - name: Registrar histórico e aplicar quality gate
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_SHA: ${{ github.sha }}
+          SONAR_CONFIGURED: ${{ secrets.SONAR_TOKEN != '' && 'true' || 'false' }}
+        run: node scripts/publish-development-quality.mjs
+
+      - name: Confirmar o resultado do quality gate
+        if: always()
+        env:
+          SONAR_CONFIGURED: ${{ secrets.SONAR_TOKEN != '' && 'true' || 'false' }}
+        run: node scripts/check-development-quality.mjs

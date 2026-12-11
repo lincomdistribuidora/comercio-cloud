@@ -1,5 +1,152 @@
 # Changelog
 
+## [0.38.6] - 2026-12-11
+
+### Fixed
+- Added Portuguese translations for the quote simulator labels, descriptions, summaries, and proposal actions, removing English fallback from the plans page.
+- Fixed department estimate summaries to use calculated values, preventing NaN monthly prices and page counts.
+- Added quote simulator translations to the localization quality check.
+
+## [0.38.5] - 2026-12-11
+
+### Fixed
+- Added complete Portuguese translations for the support center so the administrator view no longer falls back to English.
+- Localized the remaining ticket-count and status-filter labels and extended i18n checks to support filters and ticket states in all three languages.
+
+## [0.38.4] - 2026-12-11
+
+### Fixed
+- Localized the partner sign-in and registration form, role choices, helper text, and authentication feedback in Portuguese, English, and Japanese.
+- Localized referral invitation notices and included the partner authentication flow in the localization quality check.
+
+## [0.38.3] - 2026-12-11
+
+### Fixed
+- Localized the partner sign-in and registration navigation and partner introduction panel in Portuguese, English, and Japanese.
+- Added partner sign-in panel translations to the localization quality check.
+
+## [0.38.2] - 2026-12-11
+
+### Fixed
+- Localized the public home feature cards through the active language instead of fixed Portuguese labels.
+- Added Portuguese translations for public plans, quotes, and partner catalogs to prevent English fallback in those pages.
+- Extended localization checks to the public home, plans, partner landing, and public partner catalog.
+
+## [0.38.1] - 2026-12-11
+
+### Fixed
+- Corrected Portuguese translations for the partner landing page and partner workspace navigation, labels, and catalog status.
+- Repaired Portuguese and Japanese partner workspace entries that had been assigned to the wrong locale.
+
+### Added
+- Added a localization quality check for partner pages and made it part of the lint command.
+- Added contributor guidance requiring localized strings in all supported languages for new partner interface work.
+
+## [0.38.0] - 2026-12-10
+
+### Added
+- English and Japanese localization across public pages, customer-facing flows, partner profiles, and the supported business segments.
+- Localized partner portal sections for developer access, sales, referrals, module catalog, proposals, alerts, earnings, payouts, and accessibility preferences.
+- Language selection remains available throughout the interface; the browser language is used when no saved preference exists, with Portuguese as the development source language.
+
+### Changed
+- Expanded translation dictionaries while retaining Brazilian real (BRL) values and existing technical CLI/developer commands.
+- Kept Portuguese copy as the fallback for newly localized partner portal content.
+
+## [0.37.9] - 2026-12-10
+
+### Fixed
+- Mobile partner navigation scrolls away with page content and provides a return-to-top shortcut.
+- English and Japanese now update the public home, sign-in introduction, and partner portal navigation and overview copy instead of only changing the saved preference.
+
+### Notes
+- Portuguese remains the source language; additional module-specific screens still require localization and review.
+
+## [0.37.8] - 2026-12-10
+
+### Added
+- Persisted language selection for Portuguese, English, and Japanese, initially detected from the browser.
+- Initial English and Japanese translations for shared navigation, common labels, and appearance preferences.
+
+### Fixed
+- Partner navigation on narrow screens now wraps into additional rows instead of clipping items in a horizontal strip.
+
+### Notes
+- Command-line tools, code, and developer diagnostics remain in their original language. Localization coverage is being expanded screen by screen.
+
+# Changelog
+
+## [0.37.7] - 2026-12-10
+
+### Corrigido
+- Evita consultar a caixa de entrada comercial antes de o sócio habilitar mensagens no Órbita.
+- Permite concluir o cadastro de sócio iniciado pelo Google quando o provedor não informa telefone; o campo pode ser preenchido depois no perfil.
+- Usa o telefone fornecido pelo Google quando estiver disponível.
+
+
+## [0.37.6] - 2026-12-10
+
+### Corrigido
+- Associa corretamente os rótulos aos controles do componente compartilhado Field ao navegar pelas telas.
+- Usa legenda de grupo acessível na configuração de tamanho do texto do perfil de sócio.
+
+
+## [0.37.5] - 2026-12-10
+
+### Corrigido
+- Corrige as validações de acesso e origem das imagens de produtos nas funções do Firebase.
+- Registra os ícones do seletor de produtos e elimina referências ausentes.
+- Remove atualizações de estado em efeitos e leituras de referências durante a renderização da tela de produtos para manter o ESLint sem erros e avisos.
+
+
+## [0.37.4] - 2026-12-10
+
+### Adicionado
+- Registra tamanho total e gzip do build, quantidade de arquivos, JavaScript, CSS e maiores assets na linha do tempo de qualidade DEV.
+- Organiza a documentação do desenvolvedor em cards expansíveis, salva o progresso por perfil no navegador e inclui checklist pré-deploy.
+
+### Alterado
+- Divide o carregamento do aplicativo e das páginas públicas/parceiro em pacotes sob demanda e separa os SDKs Firebase em chunks menores.
+
+
+## [0.37.3] - 2026-12-10
+
+### Corrigido
+- Carrega o histórico DEV diretamente da requisição assíncrona, evitando que o lint sinalize atualização síncrona de estado dentro do efeito.
+
+
+## [0.37.2] - 2026-12-10
+
+### Corrigido
+- Evita a atualização síncrona de estado durante o carregamento inicial da linha do tempo DEV, mantendo o ESLint limpo na nova tela.
+
+
+## [0.37.1] - 2026-12-10
+
+### Corrigido
+- Faz a nova linha do tempo responder com histórico vazio no emulador quando não há token GitHub local, sem exibir erro durante a validação offline.
+
+
+## [0.37.0] - 2026-12-10
+
+### Adicionado
+- Cria publicação sequencial das Cloud Functions, validando os nomes exportados, parando no primeiro erro e permitindo deploy individual ou completo sem iniciar dezenas de revisões ao mesmo tempo.
+- Adiciona histórico de ESLint, testes, build e vulnerabilidades do npm no GitHub Actions, com consulta restrita a perfis DEV ativos; prepara os campos de Sonar para ativação futura.
+
+
+## [0.36.1] - 2026-12-10
+
+### Documentado
+- Esclarece que o projeto exige Node.js 22, não fixa uma versão própria do npm e usa o lockfile para instalar dependências reproduzíveis.
+
+
+## [0.36.0] - 2026-12-10
+
+### Adicionado
+- Completa a documentação para sócios desenvolvedores aprovados com instalação local, configuração de arquivos de ambiente, uso dos emuladores e comandos de validação.
+- Permite selecionar uma Cloud Function e gerar o comando de deploy individual; inclui consulta da lista publicada e destaca que produção exige autorização Firebase.
+
+
 ## [0.34.17] - 2026-12-10
 
 ### Melhorado

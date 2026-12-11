@@ -187,6 +187,82 @@ export const developerContributions = onCall({
   const uid = requireUser(request);
   const ref = contributors().doc(uid);
 
+  if (action === "qualityHistory") {
+    const profile = await ref.get();
+    if (!profile.exists || profile.get("status") !== "active") {
+      throw new HttpsError("permission-denied", "O histórico de desenvolvimento está disponível apenas para perfis DEV ativos.");
+    }
+    if (process.env.FUNCTIONS_EMULATOR === "true" && !getGithubToken()) return { configured: false, reports: [] };
+    const response = await githubFetch("/repos/" + githubRepository + "/contents/reports/history.json?ref=quality-history");
+    if (response.status === 404) return { configured: false, reports: [] };
+    if (response.status < 200 || response.status >= 300) {
+      throw new HttpsError("unavailable", "Não foi possível carregar o histórico de qualidade do GitHub (HTTP " + response.status + ").");
+    }
+    let stored;
+    try { stored = JSON.parse(Buffer.from(String(response.data?.content || ""), "base64").toString("utf8")); }
+    catch { throw new HttpsError("data-loss", "O histórico de qualidade armazenado no GitHub está inválido."); }
+    const reports = Array.isArray(stored?.reports) ? stored.reports.slice(-50).reverse().map(item => ({
+      id: String(item.id || "").slice(0, 80),
+      createdAt: String(item.createdAt || "").slice(0, 40),
+      version: String(item.version || "").slice(0, 24),
+      branch: String(item.branch || "").slice(0, 120),
+      commit: String(item.commit || "").slice(0, 40),
+      runId: String(item.runId || "").slice(0, 32),
+      runUrl: /^https:\/\/github\.com\/lincomdistribuidora\/comercio-cloud\/actions\/runs\/[0-9]+$/.test(String(item.runUrl || "")) ? item.runUrl : "",
+      lint: {
+        status: String(item.lint?.status || "unknown"),
+        errors: Number.isSafeInteger(item.lint?.errors) ? item.lint.errors : null,
+        warnings: Number.isSafeInteger(item.lint?.warnings) ? item.lint.warnings : null,
+        findings: Array.isArray(item.lint?.findings) ? item.lint.findings.slice(0, 30).map(finding => ({
+          file: String(finding.file || "").slice(0, 180),
+          line: Number.isSafeInteger(finding.line) ? finding.line : null,
+          rule: String(finding.rule || "").slice(0, 100),
+          severity: finding.severity === 2 ? 2 : 1,
+          message: String(finding.message || "").slice(0, 280),
+        })) : [],
+      },
+      buildMetrics: item.buildMetrics && Number.isSafeInteger(item.buildMetrics.totalBytes) && item.buildMetrics.totalBytes >= 0 ? {
+        measuredAt: String(item.buildMetrics.measuredAt || "").slice(0, 40),
+        assetCount: Number.isSafeInteger(item.buildMetrics.assetCount) ? item.buildMetrics.assetCount : null,
+        totalBytes: item.buildMetrics.totalBytes,
+        totalGzipBytes: Number.isSafeInteger(item.buildMetrics.totalGzipBytes) ? item.buildMetrics.totalGzipBytes : null,
+        javascript: item.buildMetrics.javascript && Number.isSafeInteger(item.buildMetrics.javascript.bytes) ? {
+          assetCount: Number(item.buildMetrics.javascript.assetCount || 0),
+          bytes: item.buildMetrics.javascript.bytes,
+          gzipBytes: Number.isSafeInteger(item.buildMetrics.javascript.gzipBytes) ? item.buildMetrics.javascript.gzipBytes : null,
+        } : null,
+        styles: item.buildMetrics.styles && Number.isSafeInteger(item.buildMetrics.styles.bytes) ? {
+          assetCount: Number(item.buildMetrics.styles.assetCount || 0),
+          bytes: item.buildMetrics.styles.bytes,
+          gzipBytes: Number.isSafeInteger(item.buildMetrics.styles.gzipBytes) ? item.buildMetrics.styles.gzipBytes : null,
+        } : null,
+        largestAssets: Array.isArray(item.buildMetrics.largestAssets) ? item.buildMetrics.largestAssets.slice(0, 8).map(asset => ({
+          name: String(asset.name || "").slice(0, 180),
+          bytes: Number.isSafeInteger(asset.bytes) ? asset.bytes : 0,
+          gzipBytes: Number.isSafeInteger(asset.gzipBytes) ? asset.gzipBytes : null,
+        })) : [],
+      } : null,
+      checks: {
+        buildMetrics: String(item.checks?.buildMetrics || "unknown"),
+        tests: String(item.checks?.tests || "unknown"),
+        functionsTests: String(item.checks?.functionsTests || "unknown"),
+        functionsCheck: String(item.checks?.functionsCheck || "unknown"),
+        build: String(item.checks?.build || "unknown"),
+        securityAudit: String(item.checks?.securityAudit || "unknown"),
+      },
+      vulnerabilities: Object.fromEntries(["critical", "high", "moderate", "low"].map(level => [
+        level, Number.isSafeInteger(item.vulnerabilities?.[level]) ? item.vulnerabilities[level] : null,
+      ])),
+      sonar: {
+        status: String(item.sonar?.status || "not_configured"),
+        coverage: Number.isFinite(item.sonar?.coverage) && item.sonar.coverage >= 0 && item.sonar.coverage <= 100 ? item.sonar.coverage : null,
+        qualityGate: String(item.sonar?.qualityGate || "not_configured"),
+      },
+    })) : [];
+    return { configured: true, reports };
+  }
+
+
   if (action === "connectLocal") {
     if (process.env.FUNCTIONS_EMULATOR !== "true") {
       throw new HttpsError("failed-precondition", "O vínculo simulado só funciona no Firebase Emulator.");

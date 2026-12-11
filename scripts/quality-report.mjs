@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const reportDir = path.join(root, "temp", "quality-reports");
+const projectVersion = JSON.parse(await readFile(path.join(root, "package.json"), "utf8")).version;
 await mkdir(reportDir, { recursive: true });
 
 const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
@@ -40,7 +41,7 @@ const eslintJsonPath = path.join(reportDir, "eslint.json");
 const eslint = await execute(
   "eslint",
   process.execPath,
-  [eslintCli, ".", "--format", "json", "--output-file", eslintJsonPath],
+  [eslintCli, ".", "--format", "json", "--max-warnings", "0", "--output-file", eslintJsonPath],
   "eslint-console.txt",
 );
 
@@ -61,7 +62,13 @@ try {
 await execute("tests-root", npmCommand, ["test"], "tests-root.txt");
 await execute("functions-check", npmCommand, ["--prefix", "functions", "run", "check"], "functions-check.txt");
 await execute("tests-functions", npmCommand, ["--prefix", "functions", "test"], "tests-functions.txt");
-await execute("build-emulator", npmCommand, ["run", "build", "--", "--mode", "emulator"], "build-emulator.txt");
+const build = await execute("build-emulator", npmCommand, ["run", "build", "--", "--mode", "emulator"], "build-emulator.txt");
+if (build.exitCode === 0) {
+  await execute("build-metrics", process.execPath, [path.join(root, "scripts", "measure-build.mjs")], "build-metrics.txt");
+} else {
+  results.push({ name: "build-metrics", exitCode: null, skipped: true, report: "build-metrics.txt" });
+  await writeFile(path.join(reportDir, "build-metrics.txt"), "Ignorado: o build não foi concluído.\\n", "utf8");
+}
 
 if (process.env.SONAR_TOKEN) {
   await execute("sonar", npmCommand, ["run", "sonar"], "sonar.txt");
@@ -77,7 +84,7 @@ if (process.env.SONAR_TOKEN) {
 
 const summary = {
   createdAt: new Date().toISOString(),
-  version: "0.26.8",
+  version: projectVersion,
   lint: lintSummary,
   results,
 };

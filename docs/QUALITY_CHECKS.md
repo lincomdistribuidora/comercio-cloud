@@ -1,8 +1,29 @@
 # Qualidade de código e relatórios locais
 
-**Revisado em:** 08/12/2026 · pacote `0.26.8` · branch `dev`.
+**Revisado em:** 10/12/2026 · pacote `0.37.4` · branch `dev`.
 
 O comando `npm run quality:report` reúne ESLint, testes da raiz, verificação/testes das Functions, build do modo emulator e Sonar (quando há `SONAR_TOKEN`). Os artefatos vão para `temp/quality-reports/`. Leia o resultado de cada etapa separadamente: um ESLint com saída zero não comprova que testes, build ou Sonar terminaram sem falha.
+
+
+
+## Histórico automático para perfis DEV
+
+A workflow `.github/workflows/development-quality-history.yml` é executada em cada push integrado à branch `dev`. Ela registra o resultado do ESLint (com erros, avisos e até 30 apontamentos), testes, verificação das Functions, build, métricas do tamanho final dos arquivos gerados e `npm audit` do frontend e das Functions. O quality gate reprova a execução se uma dessas etapas falhar ou se houver avisos do ESLint/vulnerabilidades.
+
+Os resumos ficam em `reports/history.json` na branch técnica `quality-history`; cada execução também gera um commit nessa branch, preservando o histórico no Git. A tela **Área do sócio → Desenvolvimento Órbita → Qualidade e segurança** mostra as últimas 50 execuções para quem estiver com perfil DEV ativo. Os logs completos continuam no link da execução do GitHub Actions. A callable confere novamente o status ativo no backend antes de entregar os dados.
+
+O Sonar é opcional e só roda quando o segredo `SONAR_TOKEN` estiver configurado nos GitHub Actions. Cobertura permanece como “não informada” até o projeto gerar e publicar um relatório de cobertura que o Sonar consiga consumir; não é calculada por estimativa. A auditoria de dependências usa `npm audit` em ambos os lockfiles. O histórico também registra tamanho total e gzip do build, separa JavaScript e CSS e lista os oito maiores assets. A versão do pacote acompanha cada registro para comparar a evolução entre commits.
+
+## Publicação segura das Functions
+
+Use os scripts para impedir que dezenas de revisões subam em paralelo:
+
+```powershell
+npm run deploy:function -- --name workspace --project comercio-cloud
+npm run deploy:functions -- --project comercio-cloud
+```
+
+O primeiro publica uma Function; o segundo lê as exportações de `functions/src/index.js` e publica uma por vez, parando se alguma falhar. Isso reduz a pressão de CPU e de chamadas à API durante o deploy. Cotas regionais do Cloud Run e permissões IAM ainda podem impedir uma publicação; o script interrompe a fila para você consultar o erro sem continuar tentando as demais. O comando manual `firebase deploy --only functions:orbita` continua publicando o codebase inteiro em paralelo e deve ser evitado neste fluxo.
 
 ## Instalar e executar
 
@@ -16,7 +37,7 @@ npm --prefix functions ci
 npm run quality:report
 ```
 
-O relatório principal é `temp/quality-reports/summary.json`. Os resultados de ESLint, testes, Functions, build e Sonar também são separados em arquivos da mesma pasta. Para rodar somente ESLint:
+O relatório principal é `temp/quality-reports/summary.json`. Os resultados de ESLint, testes, Functions, build, métricas do build e Sonar também são separados em arquivos da mesma pasta. O arquivo `build-metrics.json` registra o tamanho total, gzip, JavaScript, CSS e os maiores arquivos do `dist`. Para rodar somente ESLint:
 
 ```powershell
 npm run lint

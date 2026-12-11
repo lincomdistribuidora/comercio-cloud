@@ -25,14 +25,14 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         output: {
-          manualChunks: {
-            firebase: [
-              "firebase/app",
-              "firebase/auth",
-              "firebase/firestore",
-              "firebase/functions",
-            ],
-            react: ["react", "react-dom"],
+          manualChunks(id) {
+            const moduleId = id;
+            if (moduleId.includes("/node_modules/@firebase/firestore/") || moduleId.includes("/node_modules/firebase/firestore/")) return "firebase-firestore";
+            if (moduleId.includes("/node_modules/@firebase/auth/") || moduleId.includes("/node_modules/firebase/auth/")) return "firebase-auth";
+            if (moduleId.includes("/node_modules/@firebase/functions/") || moduleId.includes("/node_modules/firebase/functions/")) return "firebase-functions";
+            if (moduleId.includes("/node_modules/@firebase/app/") || moduleId.includes("/node_modules/firebase/app/")) return "firebase-app";
+            if (moduleId.includes("/node_modules/@firebase/")) return "firebase-core";
+            if (moduleId.includes("/node_modules/react/") || moduleId.includes("/node_modules/react-dom/")) return "react";
           },
         },
       },

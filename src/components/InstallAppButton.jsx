@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Check, Download, ExternalLink, Share, Smartphone } from "lucide-react";
 
 export function InstallAppButton() {
+  const { t } = useTranslation();
   const [installPrompt, setInstallPrompt] = useState(null);
   const [installed, setInstalled] = useState(false);
   const [platform, setPlatform] = useState("other");
@@ -53,29 +55,33 @@ export function InstallAppButton() {
 
   const guide = (() => {
     if (platform === "ios") return {
-      title: "Adicionar Órbita à tela inicial do iPhone ou iPad",
-      steps: ["Toque no botão Compartilhar do Safari.", "Escolha “Adicionar à Tela de Início”. Se a opção não aparecer, abra “Mais”.", "Confirme em “Adicionar” para criar o ícone da Órbita."],
-      note: "No iPhone e iPad, a instalação é feita pelo menu Compartilhar; o Safari não exibe o prompt automático.",
+      title: t("publicSite.install.iosTitle"),
+      steps: [t("publicSite.install.iosStep1"), t("publicSite.install.iosStep2"), t("publicSite.install.iosStep3")],
+      note: t("publicSite.install.iosNote"),
     };
     if (platform === "android") return {
-      title: "Instalar Órbita no Android",
-      steps: ["Abra o menu do navegador (⋮).", "Escolha “Instalar aplicativo” ou “Adicionar à tela inicial”.", "Confirme para criar o ícone da Órbita."],
-      note: "A opção depende do navegador e pode aparecer após alguns segundos de uso do site.",
+      title: t("publicSite.install.androidTitle"),
+      steps: [t("publicSite.install.androidStep1"), t("publicSite.install.androidStep2"), t("publicSite.install.androidStep3")],
+      note: t("publicSite.install.androidNote"),
     };
     if (platform === "windows" || platform === "linux") return {
-      title: "Instalar Órbita neste computador",
-      steps: browser === "edge" ? ["Abra o menu do Edge (⋯).", "Entre em “Aplicativos” e escolha “Instalar este site como um aplicativo”.", "Confirme em “Instalar”."] : ["Abra o menu do Chrome (⋮) ou Edge (⋯).", "Escolha “Instalar aplicativo” ou use o ícone de instalação na barra de endereço.", "Confirme a instalação."],
-      note: "Se a opção não aparecer, confira se o navegador está atualizado e se o site está em HTTPS.",
+      title: t("publicSite.install.computerTitle"),
+      steps: browser === "edge"
+        ? [t("publicSite.install.edgeStep1"), t("publicSite.install.edgeStep2"), t("publicSite.install.edgeStep3")]
+        : [t("publicSite.install.chromeStep1"), t("publicSite.install.chromeStep2"), t("publicSite.install.chromeStep3")],
+      note: t("publicSite.install.computerNote"),
     };
     if (platform === "mac") return {
-      title: "Adicionar Órbita ao Mac",
-      steps: browser === "safari" ? ["No Safari, abra o menu “Arquivo”.", "Escolha “Adicionar ao Dock…”.", "Confirme para adicionar a Órbita."] : ["Abra o menu do Chrome ou Edge.", "Escolha “Instalar aplicativo”.", "Confirme a instalação."],
-      note: "A disponibilidade depende da versão do sistema e do navegador.",
+      title: t("publicSite.install.macTitle"),
+      steps: browser === "safari"
+        ? [t("publicSite.install.safariStep1"), t("publicSite.install.safariStep2"), t("publicSite.install.edgeStep3")]
+        : [t("publicSite.install.macStep1"), t("publicSite.install.installApp"), t("publicSite.install.edgeStep3")],
+      note: t("publicSite.install.macNote"),
     };
     return {
-      title: "Adicionar Órbita ao seu dispositivo",
-      steps: ["Abra o menu do navegador.", "Procure “Instalar aplicativo” ou “Adicionar à tela inicial”.", "Confirme a instalação."],
-      note: "A instalação depende dos recursos oferecidos pelo navegador.",
+      title: t("publicSite.install.deviceTitle"),
+      steps: [t("publicSite.install.openBrowserMenu"), t("publicSite.install.findInstall"), t("publicSite.install.edgeStep3")],
+      note: t("publicSite.install.deviceNote"),
     };
   })();
 
@@ -83,14 +89,14 @@ export function InstallAppButton() {
     <button type="button" onClick={install} aria-expanded={!installed && showGuide} aria-controls="orbita-install-guide"
       className={"inline-flex items-center justify-center gap-2 rounded-xl border px-5 py-3.5 font-semibold transition hover:bg-white/10 " + (installed ? "border-emerald-300/30 bg-emerald-300/10 text-emerald-100" : "border-cyan-200/30 bg-white/5 text-cyan-100")}>
       {installed ? <ExternalLink size={18} /> : installPrompt ? <Download size={18} /> : platform === "ios" ? <Share size={18} /> : <Smartphone size={18} />}
-      {installed ? "Ir para o aplicativo" : installPrompt ? "Instalar Órbita" : platform === "ios" ? "Adicionar ao iPhone" : "Instalar Órbita"}
+      {installed ? t("publicSite.install.goToApp") : installPrompt ? t("publicSite.install.installOrbita") : platform === "ios" ? t("publicSite.install.addIphone") : t("publicSite.install.installOrbita")}
     </button>
-    {installed && <p className="inline-flex items-center gap-1.5 text-xs text-emerald-200"><Check size={14} /> Aplicativo já instalado neste dispositivo.</p>}
+    {installed && <p className="inline-flex items-center gap-1.5 text-xs text-emerald-200"><Check size={14} /> {t("publicSite.install.alreadyInstalled")}</p>}
     {showGuide && !installed && !installPrompt && <section id="orbita-install-guide" aria-live="polite" className="w-full max-w-md rounded-xl border border-cyan-200/20 bg-[#101f31] p-4 text-sm text-slate-200 shadow-xl">
       <h3 className="font-semibold text-cyan-100">{guide.title}</h3>
       <ol className="mt-3 list-decimal space-y-2 pl-5">{guide.steps.map((step) => <li key={step}>{step}</li>)}</ol>
       <p className="mt-3 text-xs leading-relaxed text-slate-400">{guide.note}</p>
-      <button type="button" onClick={() => setShowGuide(false)} className="mt-3 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/5">Fechar instruções</button>
+      <button type="button" onClick={() => setShowGuide(false)} className="mt-3 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/5">{t("publicSite.install.closeGuide")}</button>
     </section>}
   </div>;
 }

@@ -1,8 +1,11 @@
 import { useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { useClock } from "../application/useClock";
 
 /** Só recebe a projeção pública de conteúdos aprovados para esta loja. */
 export function PublicInstagram({ content }) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === "ja" ? "ja-JP" : i18n.language === "en" ? "en-US" : "pt-BR";
   const now = useClock();
   const rails = useRef({});
   const posts = (content?.posts || []).slice(0, 20),
@@ -14,15 +17,15 @@ export function PublicInstagram({ content }) {
     <section id="instagram" className="scroll-mt-8 space-y-8">
       <div>
         <p className="text-xs font-semibold uppercase tracking-widest text-brand">
-          Acompanhe nossa loja
+          {t("publicInstagram.followStore")}
         </p>
         <h2 className="mt-2 text-3xl font-semibold">
-          No Instagram{content.username ? " · @" + content.username : ""}
+          {t("publicInstagram.title")}{content.username ? " · @" + content.username : ""}
         </h2>
       </div>
       {[
-        ["Stories", stories],
-        ["Publicações", posts],
+        [t("publicInstagram.stories"), stories],
+        [t("publicInstagram.posts"), posts],
       ].map(
         ([label, items]) =>
           items.length > 0 && (
@@ -30,7 +33,7 @@ export function PublicInstagram({ content }) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-xl font-semibold">{label} · {items.length}</h3>
                 <div className="flex gap-2">
-                  {[["Anterior", -1], ["Próximo", 1]].map(([text, direction]) => (
+                  {[[t("publicInstagram.previous"), -1], [t("publicInstagram.next"), 1]].map(([text, direction]) => (
                     <button type="button" key={text} aria-label={`${text}: ${label}`}
                       className="rounded-xl border border-current/20 px-4 py-2"
                       onClick={() => { const rail = rails.current[label]; rail?.scrollBy({ left: direction * rail.clientWidth, behavior: "smooth" }); }}>
@@ -72,7 +75,7 @@ export function PublicInstagram({ content }) {
                         {item.description}
                       </p>
                       <time className="block text-sm" dateTime={item.timestamp}>
-                        {new Date(item.timestamp).toLocaleDateString("pt-BR")}
+                        {new Date(item.timestamp).toLocaleDateString(locale)}
                       </time>
                       {item.url && (
                         <a
@@ -81,7 +84,7 @@ export function PublicInstagram({ content }) {
                           rel="noopener noreferrer"
                           className="inline-block underline"
                         >
-                          Ver no Instagram ↗
+                          {t("publicInstagram.viewInstagram")} ↗
                         </a>
                       )}
                     </div>

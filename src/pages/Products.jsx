@@ -140,19 +140,44 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [iconLabelDrafts, setIconLabelDrafts] = useState({}),
     [iconManagerError, setIconManagerError] = useState(""),
     [iconManagerBusy, setIconManagerBusy] = useState(false);
+  const [productFormValues, setProductFormValues] = useState({});
   const u = (key) => t("upgrade." + key);
-  useEffect(() => {
+  function productFieldValue(name, fallback = "", product = edit, values = productFormValues) {
+    if (Object.prototype.hasOwnProperty.call(values, name)) return String(values[name] ?? "");
+    if (name === "barcode") return String(barcode || product?.barcode || fallback || "");
+    if (name === "price" || name === "cost") return String(product ? Number(product[name] || 0) / 100 : fallback || "");
+    if (name === "unit") return String(product?.unit || fallback || "un");
+    if (name === "productIcon") return String(product?.productIcon || fallback || "package");
+    if (name === "productColor") return String(product?.productColor || fallback || "#0f766e");
+    return String(product?.[name] ?? fallback ?? "");
+  }
+  function missingVoiceFields(product = edit, values = productFormValues) {
+    return trackedVoiceFields
+      .filter(([name]) => {
+        const value = Object.prototype.hasOwnProperty.call(values, name)
+          ? values[name]
+          : productFieldValue(name, "", product, values);
+        return !String(value ?? "").trim();
+      })
+      .map(([, label]) => label);
+  }
+  function resetVoiceProductForm(product = null) {
     voiceTargetFieldRef.current = [];
     voiceFocusedFieldRef.current = null;
+    setProductFormValues({});
     setSelectedPendingField([]);
     setUppercaseSuggestions(false);
     setSubmitError("");
-    if (!creating && !edit) return;
-    setVoiceResult((current) => current || {
+    setVoiceListening(false);
+    setVoiceEditingField("");
+    setVoiceResult({
       proposals: [], accepted: [], dismissed: [], notes: [],
-      missing: missingVoiceFields(), transcript: "", heard: "", message: "",
+      missing: missingVoiceFields(product, {}), transcript: "", heard: "", message: "",
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }
+  useEffect(() => {
+    voiceTargetFieldRef.current = [];
+    voiceFocusedFieldRef.current = null;
   }, [creating, edit?.id]);
   const categories = [
     ...new Set([
@@ -471,11 +496,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const packSize = enteredPackSize || pendingPackSize;
     return parseProductVoice(text, { packSize, packSizePending: !enteredPackSize && pendingPackSize > 0 });
   }
-  function missingVoiceFields() {
-    return trackedVoiceFields
-      .filter(([name]) => !String(formRef.current?.elements.namedItem(name)?.value ?? "").trim())
-      .map(([, label]) => label);
-  }
   function resetVoiceCaptureForSelection(message) {
     if (voiceListening) {
       setVoiceListening(false);
@@ -560,8 +580,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     price: "6 reais", cost: "5 reais", minStock: "3 fardos",
   };
   function editProductFieldWithVoice(name) {
-    const field = formRef.current?.elements.namedItem(name);
-    const currentValue = String(field?.value ?? "").trim();
+    const currentValue = productFieldValue(name).trim();
     const phrase = voiceFieldPhrases[name] || voiceFieldLabels[name] || name;
     const exampleValue = voiceFieldExamples[name] || "o valor desejado";
     const command = edit
@@ -585,8 +604,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setTimeout(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
   }
   function voiceFieldAction(name) {
-    const field = formRef.current?.elements.namedItem(name);
-    if (!field || !String(field.value ?? "").trim()) return null;
+    if (!productFieldValue(name).trim()) return null;
     return (
       <button type="button" className="rounded-lg border border-cyan-700/40 bg-cyan-50 px-2.5 py-1 text-xs font-semibold text-cyan-900 hover:bg-cyan-100 dark:bg-cyan-950/30 dark:text-cyan-100 dark:hover:bg-cyan-900/50" onClick={() => editProductFieldWithVoice(name)}>
         Editar com Órbita
@@ -646,7 +664,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     return <span className={sizeClass}>{glyph}</span>;
   }
   function productCardPreview() {
-    const read = (name, fallback = "") => String(formRef.current?.elements.namedItem(name)?.value ?? fallback).trim();
+    const read = (name, fallback = "") => productFieldValue(name, fallback).trim();
     const name = read("name", edit?.name || "");
     const invoiceName = read("invoiceName", edit?.invoiceName || "");
     const namingMode = read("namingMode", edit?.namingMode || "friendly");
@@ -681,32 +699,43 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }, 0);
   }
   function voiceFieldVisible(name) {
-    const field = formRef.current?.elements.namedItem(name);
-    const hasValue = field && String(field.value ?? "").trim() !== "";
-    return Boolean(hasValue || selectedPendingField.includes(name));
+    return Boolean(productFieldValue(name).trim() || selectedPendingField.includes(name));
   }
-  function missingRequiredVoiceFieldNames() {
+  function missingRequiredVoiceFieldNames(values = productFormValues) {
     return [...requiredVoiceFieldNames].filter((name) => {
-      const field = formRef.current?.elements.namedItem(name);
-      return !String(field?.value ?? "").trim();
+      const value = Object.prototype.hasOwnProperty.call(values, name)
+        ? values[name]
+        : name === "unit" ? edit?.unit || "un" : edit?.[name];
+      return !String(value ?? "").trim();
     });
   }
-  function syncSubmitError() {
+  function syncSubmitError(values = productFormValues) {
     if (!submitError) return;
-    const missing = missingRequiredVoiceFieldNames().map((name) => voiceFieldLabels[name] || name);
+    const missing = missingRequiredVoiceFieldNames(values).map((name) => voiceFieldLabels[name] || name);
     setSubmitError(missing.length ? `Não é possível salvar ainda. Preencha os campos obrigatórios: ${missing.join(", ")}.` : "");
   }
-  function refreshVoiceMissing() {
+  function captureProductFormValues() {
+    const form = formRef.current;
+    if (!form) return;
+    const values = Object.fromEntries(
+      Array.from(form.elements)
+        .filter((field) => field.name)
+        .map((field) => [field.name, field.value]),
+    );
+    setProductFormValues(values);
+    refreshVoiceMissing(values);
+  }
+  function refreshVoiceMissing(values = productFormValues) {
     setProductPreviewRevision((revision) => revision + 1);
-    syncSubmitError();
+    syncSubmitError(values);
     setVoiceResult((current) => {
       if (!current) return current;
       const accepted = current.accepted.filter((name) => {
         const proposal = current.proposals.find((item) => item.name === name);
-        const field = formRef.current?.elements.namedItem(name);
-        return proposal && normalizedFieldValue(name, field?.value) === normalizedFieldValue(name, proposal.value);
+        const fieldValue = Object.prototype.hasOwnProperty.call(values, name) ? values[name] : productFieldValue(name, "", edit, values);
+        return proposal && normalizedFieldValue(name, fieldValue) === normalizedFieldValue(name, proposal.value);
       });
-      return { ...current, accepted, missing: missingVoiceFields() };
+      return { ...current, accepted, missing: missingVoiceFields(edit, values) };
     });
   }
   function normalizedFieldValue(name, value) {
@@ -724,8 +753,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     return edit[name];
   }
   function proposalState(proposal, accepted) {
-    const field = formRef.current?.elements.namedItem(proposal.name);
-    const current = field ? String(field.value ?? "").trim() : "";
+    const current = productFieldValue(proposal.name).trim();
     const hasCurrent = current !== "";
     const matches = hasCurrent && normalizedFieldValue(proposal.name, current) === normalizedFieldValue(proposal.name, proposal.value);
     const saved = savedVoiceFieldValue(proposal.name);
@@ -837,8 +865,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   const voiceFieldOrder = ["name", "category", "variant", "productFamily", "description", "invoiceName", "barcode", "unit", "packName", "packSize", "price", "cost", "minStock", "sku", "productIcon", "productColor"];
   function setVoiceFieldValue(field, value) {
-    if (field.name === "barcode") setBarcode(value);
-    else field.value = value;
+    const normalizedValue = String(value ?? "");
+    if (field.name === "barcode") setBarcode(normalizedValue);
+    else field.value = normalizedValue;
+    setProductFormValues((current) => ({ ...current, [field.name]: normalizedValue }));
+    setProductPreviewRevision((revision) => revision + 1);
   }
   function continueWithOrbitSuggestion() {
     const pending = new Set((voiceResult?.missing || [])
@@ -1121,9 +1152,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         <Button
           onClick={() => {
             setCreating(true);
+            resetVoiceProductForm(null);
             clearProductImageSearch();
-            setVoiceResult(null);
-            setVoiceListening(false);
             setBarcode("");
             setImageError("");
           }}
@@ -1144,8 +1174,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                  voiceFocusedFieldRef.current = target;
                }
              }}
-             onInput={refreshVoiceMissing}
-             onChange={refreshVoiceMissing}
+             onInput={captureProductFormValues}
+             onChange={captureProductFormValues}
              className="grid gap-4 sm:grid-cols-3"
           >
             <div id="orbit-product-assistant" className="sm:col-span-3 rounded-xl border border-cyan-300/50 bg-cyan-50 p-4 dark:border-cyan-800/60 dark:bg-cyan-950/20">
@@ -1257,7 +1287,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                          const fromOtherField = voiceResult.focusedName && proposal.name !== voiceResult.focusedName;
                          const state = proposalState(proposal, accepted);
                          const editingSuggestion = voiceEditingField === proposal.name;
-                         const beforeFieldValue = String(formRef.current?.elements.namedItem(proposal.name)?.value ?? "").trim();
+                         const beforeFieldValue = productFieldValue(proposal.name).trim();
                          return (
                            <div id={`orbit-suggestion-${proposal.name}`} key={proposal.name} className={`rounded-lg border-l-4 border-y border-r p-3 dark:border-y-slate-700 dark:border-r-slate-700 ${state.className}`}>
                              <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1511,7 +1541,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                         <p className="text-xs text-slate-500 dark:text-slate-300">{previewGroup}</p>
                       </div>
                       <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-100" aria-hidden="true">
-                        {renderProductIcon(productIconOptions.find((item) => item.id === formRef.current?.elements.namedItem("productIcon")?.value), formRef.current?.elements.namedItem("productIcon")?.value, "text-xl")}
+                        {renderProductIcon(productIconOptions.find((item) => item.id === productFieldValue("productIcon", edit?.productIcon || "package")), productFieldValue("productIcon", edit?.productIcon || "package"), "text-xl")}
                       </div>
                     </div>
                     <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
@@ -1733,7 +1763,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 </div>
                 <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
                   <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
-                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); clearProductImageSearch(); setVoiceResult(null); setVoiceListening(false);
+                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); resetVoiceProductForm(p); clearProductImageSearch();
       setCreating(false); setBarcode(p.barcode || ""); setImageError(""); window.scrollTo({ top: 0 }); }}>{t("edit")}</Button>}
                 </div>
               </article>;
@@ -1804,10 +1834,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     <Button
                       secondary
                       onClick={() => {
-                        setEdit(p);
-                        clearProductImageSearch();
-                        setVoiceResult(null);
-                        setVoiceListening(false);
+                        setEdit(p); resetVoiceProductForm(p); clearProductImageSearch();
                         setCreating(false);
                         setBarcode(p.barcode || "");
                         setImageError("");

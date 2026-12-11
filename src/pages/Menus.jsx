@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Card, Field, Button } from "../components/ui";
 import { Autocomplete } from "../components/Autocomplete";
 import { MenuImage } from "../components/MenuImage";
@@ -6,12 +7,6 @@ import { menuMedia } from "../application/menuMedia";
 import { menuStatus, validateMenu } from "../domain/menus.js";
 import { can } from "../domain/policy.js";
 import { usePanelBack } from "../application/usePanelBack";
-const statusLabels = {
-  inactive: "Inativo",
-  scheduled: "Agendado",
-  expired: "Encerrado",
-  live: "Ativo no período",
-};
 const newItem = () => ({
   id: crypto.randomUUID(),
   name: "",
@@ -53,6 +48,7 @@ function ImageField({
   onError,
   onBusyChange,
 }) {
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   return (
     <div className="space-y-2">
@@ -87,7 +83,7 @@ function ImageField({
           }}
         />
       </label>
-      {busy && <p role="status">Enviando imagem…</p>}
+      {busy && <p role="status">{t("menusPage.uploadingImage")}</p>}
       {id && (
         <button
           type="button"
@@ -95,13 +91,16 @@ function ImageField({
           disabled={disabled || busy}
           onClick={() => onChange("")}
         >
-          Remover imagem
+          {t("menusPage.removeImage")}
         </button>
       )}
     </div>
   );
 }
 export function Menus({ data, tenantId, member, run, busy }) {
+  const { t, i18n } = useTranslation();
+  const statusLabels = { inactive: t("menusPage.status.inactive"), scheduled: t("menusPage.status.scheduled"), expired: t("menusPage.status.expired"), live: t("menusPage.status.live") };
+  const locale = i18n.language === "ja" ? "ja-JP" : i18n.language === "en" ? "en-US" : "pt-BR";
   const [edit, setEdit] = useState(null),
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState("all"),
@@ -123,7 +122,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
     10,
   );
   if (!can(member, "website.manage"))
-    return <Card>Sem permissão para gerenciar cardápios.</Card>;
+    return <Card>{t("menusPage.noPermission")}</Card>;
   const menus = data.menus || [],
     filtered = menus.filter(
       (m) =>
@@ -154,9 +153,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
         await menuMedia.sync(tenantId, clean);
       } catch {
         setEdit({ ...clean, version: (edit.version || 0) + 1 });
-        setError(
-          "Cardápio salvo. Não foi possível sincronizar as imagens; tente salvar novamente.",
-        );
+        setError(t("menusPage.saveError"));
         return;
       }
       setEdit(null);
@@ -172,10 +169,10 @@ export function Menus({ data, tenantId, member, run, busy }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-semibold">
-              {edit.version ? "Editar cardápio" : "Novo cardápio"}
+              {edit.version ? t("menusPage.editMenu") : t("menusPage.newMenu")}
             </h2>
             <p className="mt-1 text-sm">
-              Só os itens adicionados aqui poderão aparecer no site.
+              {t("menusPage.siteItemsOnly")}
             </p>
           </div>
           <Button
@@ -187,19 +184,19 @@ export function Menus({ data, tenantId, member, run, busy }) {
               setError("");
             }}
           >
-            Voltar aos cardápios
+            {t("menusPage.backToMenus")}
           </Button>
         </div>
-        <Card title="Apresentação e publicação">
+        <Card title={t("menusPage.presentation")}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
-              label="Nome do cardápio"
+              label={t("menusPage.menuName")}
               required
               maxLength={120}
               value={edit.name}
               onChange={(e) => change("name", e.target.value)}
             />
-            <Field label="Descrição">
+            <Field label={t("menusPage.description")}>
               <textarea
                 rows={3}
                 maxLength={1200}
@@ -208,7 +205,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
               />
             </Field>
             <Field
-              label="Iniciar publicação em"
+              label={t("menusPage.publishStart")}
               type="datetime-local"
               value={localTime(edit.startAt)}
               onChange={(e) =>
@@ -219,7 +216,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
               }
             />
             <Field
-              label="Encerrar publicação em"
+              label={t("menusPage.publishEnd")}
               type="datetime-local"
               value={localTime(edit.endAt)}
               onChange={(e) =>
@@ -229,28 +226,28 @@ export function Menus({ data, tenantId, member, run, busy }) {
                 )
               }
             />
-            <Field label="Apresentação dos itens">
+            <Field label={t("menusPage.layout")}>
               <select
                 value={edit.layout}
                 onChange={(e) => change("layout", e.target.value)}
               >
-                <option value="grid">Grade com fotos</option>
-                <option value="list">Lista compacta</option>
+                <option value="grid">{t("menusPage.gridWithPhotos")}</option>
+                <option value="list">{t("menusPage.compactList")}</option>
               </select>
             </Field>
-            <Field label="Estoque no site">
+            <Field label={t("menusPage.stockOnSite")}>
               <select
                 value={edit.stockDisplay}
                 onChange={(e) => change("stockDisplay", e.target.value)}
               >
-                <option value="hidden">Não mostrar estoque</option>
-                <option value="availability">Mostrar disponibilidade</option>
-                <option value="quantity">Mostrar quantidade disponível</option>
+                <option value="hidden">{t("menusPage.hideStock")}</option>
+                <option value="availability">{t("menusPage.showAvailability")}</option>
+                <option value="quantity">{t("menusPage.showQuantity")}</option>
               </select>
             </Field>
             <div>
               <Field
-                label="Cor de destaque do cardápio"
+                label={t("menusPage.accentColor")}
                 type="color"
                 value={
                   edit.accentColor || data.settings.accentColor || "#147d64"
@@ -262,7 +259,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
                 className="mt-2 text-sm underline"
                 onClick={() => change("accentColor", "")}
               >
-                Usar cor da loja
+                {t("menusPage.useStoreColor")}
               </button>
             </div>
             <label className="flex items-center gap-2">
@@ -272,12 +269,12 @@ export function Menus({ data, tenantId, member, run, busy }) {
                 checked={edit.active}
                 onChange={(e) => change("active", e.target.checked)}
               />
-              Habilitar publicação deste cardápio
+              {t("menusPage.publishMenu")}
             </label>
             <div className="sm:col-span-2">
               <ImageField
                 tenantId={tenantId}
-                label="Imagem de capa (opcional)"
+                label={t("menusPage.coverImage")}
                 id={edit.coverImageId}
                 onChange={(id) => change("coverImageId", id)}
                 disabled={busy || saving}
@@ -289,18 +286,12 @@ export function Menus({ data, tenantId, member, run, busy }) {
             </div>
           </div>
           <p className="mt-4 text-sm">
-            Datas no horário deste navegador (
-            {Intl.DateTimeFormat().resolvedOptions().timeZone}). Sem início,
-            pode aparecer imediatamente; sem término, continua ativo. O site da
-            loja também precisa estar publicado.
+            {t("menusPage.dateTimezone", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })}
           </p>
         </Card>
-        <Card title="Itens do cardápio">
+        <Card title={t("menusPage.itemsTitle")}>
           <p className="mb-4 text-sm">
-            Preços e descrições são próprios do cardápio. Vincular um produto
-            permite consultar o estoque atual; não altera o produto, preço do
-            catálogo ou movimentações. Itens livres podem informar uma
-            quantidade manual.
+            {t("menusPage.itemsPolicy")}
           </p>
           <div className="space-y-5">
             {edit.items.map((item, index) => (
@@ -310,17 +301,17 @@ export function Menus({ data, tenantId, member, run, busy }) {
                 className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700"
               >
                 <summary className="cursor-pointer font-semibold">
-                  {item.name || `Novo item ${index + 1}`}{" "}
+                  {item.name || t("menusPage.newItem", { number: index + 1 })}{" "}
                   <span className="ml-2 text-xs font-normal">
-                    {item.active ? "Ativo" : "Oculto"} · Expandir para editar
+                    {item.active ? t("menusPage.active") : t("menusPage.hidden")} · {t("menusPage.itemDetails")}
                   </span>
                 </summary>
                 <fieldset className="mt-5 grid gap-4 sm:grid-cols-2">
                   <legend className="px-2 font-semibold">
-                    Item {index + 1}
+                    {t("menusPage.itemNumber", { number: index + 1 })}
                   </legend>
                   <Field
-                    label={`Vincular produto do item ${index + 1} (opcional)`}
+                    label={t("menusPage.linkProduct", { number: index + 1 })}
                   >
                     <Autocomplete
                       value={item.productId}
@@ -328,7 +319,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
                         .filter((p) => !p.archived || p.id === item.productId)
                         .map((p) => ({
                           value: p.id,
-                          label: p.name + (p.archived ? " (arquivado)" : ""),
+                          label: p.name + (p.archived ? ` ${t("menusPage.productArchived")}` : ""),
                           searchText: [p.name, p.sku, p.category].join(" "),
                         }))}
                       onChange={(id) => {
@@ -361,11 +352,11 @@ export function Menus({ data, tenantId, member, run, busy }) {
                       className="text-sm underline"
                       onClick={() => itemChange(item.id, "productId", "")}
                     >
-                      Usar item livre
+                      {t("menusPage.useStandaloneItem")}
                     </button>
                   </div>
                   <Field
-                    label={`Nome do item ${index + 1}`}
+                    label={t("menusPage.itemName", { number: index + 1 })}
                     required
                     maxLength={120}
                     value={item.name}
@@ -374,16 +365,16 @@ export function Menus({ data, tenantId, member, run, busy }) {
                     }
                   />
                   <Field
-                    label={`Categoria do item ${index + 1}`}
+                    label={t("menusPage.category", { number: index + 1 })}
                     maxLength={80}
-                    placeholder="Bebidas, comidas, combos…"
+                    placeholder={t("menusPage.categoryPlaceholder")}
                     value={item.category}
                     onChange={(e) =>
                       itemChange(item.id, "category", e.target.value)
                     }
                   />
                   <Field
-                    label={`Preço do item ${index + 1} (R$)`}
+                    label={t("menusPage.price", { number: index + 1 })}
                     type="number"
                     min="0"
                     step="0.01"
@@ -399,7 +390,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
                     }
                   />
                   <Field
-                    label={`Quantidade manual do item ${index + 1} (opcional)`}
+                    label={t("menusPage.manualQuantity", { number: index + 1 })}
                     type="number"
                     min="0"
                     step="1"
@@ -413,7 +404,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
                       )
                     }
                   />
-                  <Field label={`Descrição do item ${index + 1}`}>
+                  <Field label={t("menusPage.itemDescription", { number: index + 1 })}>
                     <textarea
                       maxLength={800}
                       value={item.description}
@@ -424,7 +415,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
                   </Field>
                   <ImageField
                     tenantId={tenantId}
-                    label={`Imagem ilustrativa do item ${index + 1}`}
+                    label={t("menusPage.illustration", { number: index + 1 })}
                     id={item.imageId}
                     onChange={(id) => itemChange(item.id, "imageId", id)}
                     disabled={busy || saving}
@@ -442,7 +433,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
                         itemChange(item.id, "active", e.target.checked)
                       }
                     />
-                    Exibir item
+                    {t("menusPage.showItem")}
                   </label>
                   <div className="flex flex-wrap gap-3">
                     <button
@@ -458,7 +449,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
                         change("items", items);
                       }}
                     >
-                      Mover para cima
+                      {t("menusPage.moveUp")}
                     </button>
                     <button
                       type="button"
@@ -470,7 +461,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
                         )
                       }
                     >
-                      Remover item
+                      {t("menusPage.removeItem")}
                     </button>
                   </div>
                 </fieldset>
@@ -481,11 +472,10 @@ export function Menus({ data, tenantId, member, run, busy }) {
             type="button"
             onClick={() => change("items", [...edit.items, newItem()])}
           >
-            Adicionar item ao cardápio
+            {t("menusPage.addItem")}
           </Button>
           <p className="mt-3 text-xs">
-            Preço em branco aparece como “Sob consulta”. Imagens PNG/JPEG/WebP
-            até 5 MB; o acervo local continua sujeito ao espaço disponível.
+            {t("menusPage.imageLimit")}
           </p>
         </Card>
         {error && (
@@ -495,7 +485,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
         )}
         <div className="flex gap-3">
           <Button disabled={busy || saving || uploads > 0}>
-            {saving ? "Salvando…" : "Salvar cardápio"}
+            {saving ? t("menusPage.saving") : t("menusPage.saveMenu")}
           </Button>
           <Button
             type="button"
@@ -503,7 +493,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
             disabled={saving || uploads > 0}
             onClick={() => setEdit(null)}
           >
-            Cancelar
+            {t("menusPage.cancel")}
           </Button>
         </div>
       </form>
@@ -512,8 +502,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
     <div className="space-y-6">
       <div className="flex flex-wrap justify-between gap-3">
         <p className="text-sm">
-          Crie quantos cardápios precisar. Gerencie separadamente os itens e
-          períodos de cada um.
+          {t("menusPage.createMenus")}
         </p>
         <Button
           onClick={() => {
@@ -521,13 +510,13 @@ export function Menus({ data, tenantId, member, run, busy }) {
             setEdit(newMenu());
           }}
         >
-          Novo cardápio
+          {t("menusPage.newMenu")}
         </Button>
       </div>
-      <Card title="Seus cardápios">
+      <Card title={t("menusPage.yourMenus")}>
         <div className="mb-5 grid gap-4 sm:grid-cols-2">
           <Field
-            label="Buscar cardápio"
+            label={t("menusPage.searchMenu")}
             type="search"
             value={search}
             onChange={(e) => {
@@ -535,7 +524,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
               setPage(1);
             }}
           />
-          <Field label="Situação do cardápio">
+          <Field label={t("menusPage.menuStatus")}>
             <select
               value={filter}
               onChange={(e) => {
@@ -543,7 +532,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
                 setPage(1);
               }}
             >
-              <option value="all">Todos</option>
+              <option value="all">{t("menusPage.all")}</option>
               {Object.entries(statusLabels).map(([key, label]) => (
                 <option key={key} value={key}>
                   {label}
@@ -560,19 +549,19 @@ export function Menus({ data, tenantId, member, run, busy }) {
               </p>
               <h3 className="mt-2 text-lg font-semibold">{m.name}</h3>
               <p className="mt-2 text-sm">
-                {m.items.length} itens ·{" "}
+                {t("menusPage.itemsCount", { count: m.items.length })} ·{" "}
                 {m.stockDisplay === "hidden"
-                  ? "Estoque oculto"
-                  : "Estoque visível"}
+                  ? t("menusPage.stockHidden")
+                  : t("menusPage.stockVisible")}
               </p>
               <p className="mt-1 text-xs">
                 {m.startAt
-                  ? new Date(m.startAt).toLocaleString("pt-BR")
-                  : "Sem início definido"}{" "}
+                  ? new Date(m.startAt).toLocaleString(locale)
+                  : t("menusPage.noStart")}{" "}
                 →{" "}
                 {m.endAt
-                  ? new Date(m.endAt).toLocaleString("pt-BR")
-                  : "Sem término"}
+                  ? new Date(m.endAt).toLocaleString(locale)
+                  : t("menusPage.noEnd")}
               </p>
               <div className="mt-4 flex gap-3">
                 <Button
@@ -582,7 +571,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
                     setEdit(structuredClone(m));
                   }}
                 >
-                  Editar cardápio
+                  {t("menusPage.editMenu")}
                 </Button>
                 <button
                   type="button"
@@ -591,7 +580,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
                   onClick={async () => {
                     if (
                       confirm(
-                        `Excluir o cardápio “${m.name}”? Isso não exclui produtos nem altera o estoque.`,
+                        t("menusPage.confirmDelete", { name: m.name }),
                       )
                     )
                       await run("menuDelete", {
@@ -609,7 +598,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
         </div>
         {!filtered.length && (
           <p className="py-8 text-center text-sm">
-            Nenhum cardápio encontrado. Comece pelo botão Novo cardápio.
+            {t("menusPage.empty")}
           </p>
         )}
         <div className="mt-5 flex justify-between gap-3">
@@ -620,7 +609,7 @@ export function Menus({ data, tenantId, member, run, busy }) {
           >
             Anterior
           </Button>
-          <span className="text-sm">{filtered.length} cardápios</span>
+          <span className="text-sm">{t("menusPage.menuCount", { count: filtered.length })}</span>
           <Button
             secondary
             disabled={page * 12 >= filtered.length}

@@ -1,6 +1,6 @@
 {
   "name": "comercio-cloud",
-  "version": "0.35.2",
+  "version": "0.38.6",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,11 +12,15 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
-    "deploy:broker-crm": "firebase deploy --only functions:orbita:command,functions:orbita:workspace,storage --project comercio-cloud",
-    "lint": "eslint .",
+    "deploy:broker-crm": "npm run deploy:function -- --name command --project comercio-cloud && npm run deploy:function -- --name workspace --project comercio-cloud && firebase deploy --only storage --project comercio-cloud",
+    "lint": "npm run i18n:check && eslint .",
     "lint:json": "eslint . --format json",
     "sonar": "sonar-scanner-npm",
-    "quality:report": "node scripts/quality-report.mjs"
+    "quality:report": "node scripts/quality-report.mjs",
+    "quality:build-metrics": "node scripts/measure-build.mjs",
+    "deploy:function": "node scripts/deploy-functions-sequential.mjs",
+    "deploy:functions": "node scripts/deploy-functions-sequential.mjs --all",
+    "i18n:check": "node scripts/check-i18n.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",

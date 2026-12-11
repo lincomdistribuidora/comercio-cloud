@@ -1,4 +1,5 @@
 import { PublicInstagram } from "../components/PublicInstagram";
+import { useTranslation } from "react-i18next";
 import { PublicMenus } from "../components/PublicMenus";
 import { MenuImage } from "../components/MenuImage";
 import { useCallback, useEffect, useState } from "react";
@@ -10,6 +11,7 @@ import { firebaseMediaStore } from "../infrastructure/firebaseMediaStore";
 import { companyAppearance } from "../domain/companyAppearance.js";
 import { propertyInterestMessage, storefrontLinks, storefrontSectionUrl } from "../domain/storefront.js";
 function PublicLogo({ store }) {
+  const { t } = useTranslation();
   const [image, setImage] = useState(null);
   useEffect(() => {
     let active = true,
@@ -40,7 +42,7 @@ function PublicLogo({ store }) {
   return url ? (
     <img
       src={url}
-      alt={`Logo de ${store.name}`}
+      alt={t("storefront.logoAlt", { name: store.name })}
       onError={() => setImage(null)}
       className="h-24 max-w-[220px] object-contain"
     />
@@ -49,6 +51,8 @@ function PublicLogo({ store }) {
   );
 }
 function News({ posts }) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === "ja" ? "ja-JP" : i18n.language === "en" ? "en-US" : "pt-BR";
   const postsKey = posts.map((post) => post.url).join("|");
   const [indexState, setIndexState] = useState({ key: "", index: 0 });
   const index = indexState.key === postsKey ? indexState.index : 0;
@@ -74,7 +78,7 @@ function News({ posts }) {
   return (
     <section
       className="rounded-3xl border border-current/20 bg-surface p-6 sm:p-8"
-      aria-label="Notícias da loja"
+      aria-label={t("storefront.news")}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocusCapture={() => setHover(true)}
@@ -83,14 +87,14 @@ function News({ posts }) {
       }}
     >
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-semibold">Novidades da loja</h2>
+        <h2 className="text-2xl font-semibold">{t("storefront.shopUpdates")}</h2>
         {posts.length > 1 && (
           <button
             className="rounded-xl border px-3 py-2 text-sm"
             type="button"
             onClick={() => setPlaying((v) => !v)}
           >
-            {playing ? "Pausar carrossel" : "Reproduzir carrossel"}
+            {playing ? t("storefront.pauseCarousel") : t("storefront.playCarousel")}
           </button>
         )}
       </div>
@@ -113,7 +117,7 @@ function News({ posts }) {
         )}
         <div className={post.image ? "" : "sm:col-span-2"}>
           <time className="text-sm" dateTime={post.date}>
-            {post.date.split("-").reverse().join("/")}
+            {Number.isNaN(new Date(post.date + "T12:00:00").getTime()) ? post.date : new Date(post.date + "T12:00:00").toLocaleDateString(locale)}
           </time>
           <h3 className="mt-2 text-2xl font-semibold">{post.title}</h3>
           <p className="mt-4 whitespace-pre-wrap leading-relaxed line-clamp-4">
@@ -125,7 +129,7 @@ function News({ posts }) {
             target="_blank"
             rel="noopener noreferrer"
           >
-            Ver publicação original ↗
+            {t("storefront.originalPost")} ↗
           </a>
         </div>
       </article>
@@ -138,17 +142,17 @@ function News({ posts }) {
               setIndex((i) => (i - 1 + posts.length) % posts.length)
             }
           >
-            Anterior
+            {t("storefront.previous")}
           </button>
           <span>
-            {index + 1} de {posts.length}
+            {t("storefront.carouselPosition", { current: index + 1, total: posts.length })}
           </span>
           <button
             type="button"
             className="rounded-lg border px-3 py-2"
             onClick={() => setIndex((i) => (i + 1) % posts.length)}
           >
-            Próxima
+            {t("storefront.next")}
           </button>
         </div>
       )}
@@ -156,6 +160,7 @@ function News({ posts }) {
   );
 }
 function PropertyCatalog({ properties, currency, whatsapp }) {
+  const { t } = useTranslation();
   const [purpose, setPurpose] = useState("all");
   const [region, setRegion] = useState("");
   const [bedrooms, setBedrooms] = useState("0");
@@ -170,32 +175,34 @@ function PropertyCatalog({ properties, currency, whatsapp }) {
   });
   return (
     <section id="imoveis" className="scroll-mt-8 space-y-6">
-      <div><p className="text-xs font-semibold uppercase tracking-widest text-brand">Catálogo imobiliário</p><h2 className="mt-2 text-3xl font-semibold">Imóveis disponíveis</h2><p className="mt-2 text-sm opacity-75">Encontre opções para comprar ou alugar e fale diretamente com a equipe.</p></div>
+      <div><p className="text-xs font-semibold uppercase tracking-widest text-brand">{t("storefront.propertyCatalog")}</p><h2 className="mt-2 text-3xl font-semibold">{t("storefront.propertiesAvailable")}</h2><p className="mt-2 text-sm opacity-75">{t("storefront.propertyIntro")}</p></div>
       <div className="grid gap-3 rounded-2xl border border-current/15 bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="text-sm">Finalidade<select className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={purpose} onChange={(e) => setPurpose(e.target.value)}><option value="all">Compra e locação</option><option value="sale">Comprar</option><option value="rent">Alugar</option></select></label>
-        <label className="text-sm">Região, bairro ou cidade<input className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={region} onChange={(e) => setRegion(e.target.value)} placeholder="Ex.: Centro, Vitória" /></label>
-        <label className="text-sm">Quartos<select className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={bedrooms} onChange={(e) => setBedrooms(e.target.value)}><option value="0">Qualquer quantidade</option><option value="1">1 ou mais</option><option value="2">2 ou mais</option><option value="3">3 ou mais</option><option value="4">4 ou mais</option></select></label>
-        <label className="flex items-center gap-2 self-end pb-2 text-sm"><input className="w-auto" type="checkbox" checked={garage} onChange={(e) => setGarage(e.target.checked)} />Com garagem</label>
+        <label className="text-sm">{t("storefront.purpose")}<select className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={purpose} onChange={(e) => setPurpose(e.target.value)}><option value="all">{t("storefront.buyAndRent")}</option><option value="sale">{t("storefront.buy")}</option><option value="rent">{t("storefront.rent")}</option></select></label>
+        <label className="text-sm">{t("storefront.region")}<input className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={region} onChange={(e) => setRegion(e.target.value)} placeholder={t("storefront.regionExample")} /></label>
+        <label className="text-sm">{t("storefront.bedrooms")}<select className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={bedrooms} onChange={(e) => setBedrooms(e.target.value)}><option value="0">{t("storefront.anyAmount")}</option><option value="1">{t("storefront.oneOrMore")}</option><option value="2">{t("storefront.twoOrMore")}</option><option value="3">{t("storefront.threeOrMore")}</option><option value="4">{t("storefront.fourOrMore")}</option></select></label>
+        <label className="flex items-center gap-2 self-end pb-2 text-sm"><input className="w-auto" type="checkbox" checked={garage} onChange={(e) => setGarage(e.target.checked)} />{t("storefront.withGarage")}</label>
       </div>
-      {!visible.length ? <p className="rounded-xl border border-current/15 p-6 text-center">Nenhum imóvel encontrado com esses filtros.</p> : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visible.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{item.propertyType === "apartment" ? "Apartamento" : item.propertyType === "house" ? "Casa" : item.propertyType === "land" ? "Terreno" : item.propertyType === "lot" ? "Lote" : item.propertyType === "commercial" ? "Comercial" : item.propertyType === "rural" ? "Rural" : "Imóvel"}</p><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-1 text-sm opacity-75">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ")}</p><div className="mt-4 flex flex-wrap gap-3 text-sm">{item.area > 0 && <span>{item.area} m²</span>}{item.bedrooms > 0 && <span>{item.bedrooms} quartos</span>}{item.bathrooms > 0 && <span>{item.bathrooms} banheiros</span>}{item.parkingSpaces > 0 && <span>{item.parkingSpaces} vagas</span>}</div>{item.description && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed">{item.description}</p>}<div className="mt-4 space-y-1 font-semibold">{(item.purpose === "sale" || item.purpose === "both") && item.salePrice > 0 && <p>{money(item.salePrice)}</p>}{(item.purpose === "rent" || item.purpose === "both") && item.rentPrice > 0 && <p>{money(item.rentPrice)} <span className="text-xs font-normal">/ mês</span></p>}</div>{whatsapp && <a className="mt-5 inline-flex rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(propertyInterestMessage(item))}`} target="_blank" rel="noopener noreferrer">Tenho interesse</a>}</article>)}</div>}
+      {!visible.length ? <p className="rounded-xl border border-current/15 p-6 text-center">{t("storefront.noProperties")}</p> : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visible.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{item.propertyType === "apartment" ? t("storefront.propertyTypes.apartment") : item.propertyType === "house" ? t("storefront.propertyTypes.house") : item.propertyType === "land" ? t("storefront.propertyTypes.land") : item.propertyType === "lot" ? t("storefront.propertyTypes.lot") : item.propertyType === "commercial" ? t("storefront.propertyTypes.commercial") : item.propertyType === "rural" ? t("storefront.propertyTypes.rural") : t("storefront.propertyTypes.property")}</p><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-1 text-sm opacity-75">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ")}</p><div className="mt-4 flex flex-wrap gap-3 text-sm">{item.area > 0 && <span>{item.area} m²</span>}{item.bedrooms > 0 && <span>{t("storefront.bedroomCount", { count: item.bedrooms })}</span>}{item.bathrooms > 0 && <span>{t("storefront.bathroomCount", { count: item.bathrooms })}</span>}{item.parkingSpaces > 0 && <span>{t("storefront.parkingCount", { count: item.parkingSpaces })}</span>}</div>{item.description && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed">{item.description}</p>}<div className="mt-4 space-y-1 font-semibold">{(item.purpose === "sale" || item.purpose === "both") && item.salePrice > 0 && <p>{money(item.salePrice)}</p>}{(item.purpose === "rent" || item.purpose === "both") && item.rentPrice > 0 && <p>{money(item.rentPrice)} <span className="text-xs font-normal">{t("storefront.perMonth")}</span></p>}</div>{whatsapp && <a className="mt-5 inline-flex rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(propertyInterestMessage(item))}`} target="_blank" rel="noopener noreferrer">{t("storefront.interest")}</a>}</article>)}</div>}
     </section>
   );
 }
 function BarberServiceCatalog({ services, phone, storeName }) {
+  const { t } = useTranslation();
   const money = (cents) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((Number(cents) || 0) / 100);
-  const message = encodeURIComponent(`Olá! Vi os serviços da ${storeName} no site e gostaria de saber mais.`);
+  const message = encodeURIComponent(t("storefront.whatsappServiceMessage", { name: storeName }));
   const whatsapp = phone ? `https://wa.me/${phone}?text=${message}` : "";
   if (!services.length) return null;
   return (
     <section id="servicos" className="scroll-mt-8 space-y-5">
-      <div><p className="text-xs font-semibold uppercase tracking-widest text-brand">Barbearia</p><h2 className="mt-2 text-3xl font-semibold">Serviços e valores</h2><p className="mt-2 text-sm opacity-75">Escolha um serviço ou combine opções com o barbeiro.</p></div>
+      <div><p className="text-xs font-semibold uppercase tracking-widest text-brand">{t("storefront.barbershop")}</p><h2 className="mt-2 text-3xl font-semibold">{t("storefront.servicesAndPrices")}</h2><p className="mt-2 text-sm opacity-75">{t("storefront.serviceIntro")}</p></div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {services.map((service) => <article key={service.id} className="rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{service.category || "Serviço"}</p><h3 className="mt-2 text-xl font-semibold">{service.name}</h3><p className="mt-3 text-lg font-bold">{money(service.priceCents)}</p>{whatsapp && <a className="mt-4 inline-flex min-h-11 items-center rounded-xl border px-4 py-2 text-sm font-semibold" href={whatsapp} target="_blank" rel="noopener noreferrer">Perguntar no WhatsApp</a>}</article>)}
+        {services.map((service) => <article key={service.id} className="rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{service.category || t("storefront.service")}</p><h3 className="mt-2 text-xl font-semibold">{service.name}</h3><p className="mt-3 text-lg font-bold">{money(service.priceCents)}</p>{whatsapp && <a className="mt-4 inline-flex min-h-11 items-center rounded-xl border px-4 py-2 text-sm font-semibold" href={whatsapp} target="_blank" rel="noopener noreferrer">{t("storefront.askOnWhatsApp")}</a>}</article>)}
       </div>
     </section>
   );
 }
 export function Storefront({ path }) {
+  const { t } = useTranslation();
   const [storeState, setStoreState] = useState({ path: "", value: undefined });
   const store = storeState.path === path ? storeState.value : undefined;
   const [errorState, setErrorState] = useState({ path: "", message: "" });
@@ -214,7 +221,7 @@ export function Storefront({ path }) {
         })
         .catch(() => {
           if (active)
-            setErrorState({ path, message: "Não foi possível atualizar o site. Tente novamente mais tarde." });
+            setErrorState({ path, message: t("storefront.refreshError") });
         });
     refresh();
     const timer = setInterval(refresh, 30000);
@@ -224,7 +231,7 @@ export function Storefront({ path }) {
       clearInterval(timer);
       window.removeEventListener("focus", refresh);
     };
-  }, [path]);
+  }, [path, t]);
   useEffect(() => {
     const updateHash = () => setLocationHash(window.location.hash);
     window.addEventListener("hashchange", updateHash);
@@ -247,24 +254,24 @@ export function Storefront({ path }) {
   const storeName = store?.name;
   useEffect(() => {
     const previous = document.title;
-    if (storeName) document.title = storeName + " · Sua loja";
+    if (storeName) document.title = storeName + " · " + t("storefront.yourStore");
     return () => {
       document.title = previous;
     };
-  }, [storeName]);
+  }, [storeName, t]);
   if (store === undefined)
     return (
       <main className="p-8" role="status">
-        {error || "Carregando loja…"}
+        {error || t("storefront.loadingStore")}
       </main>
     );
   if (!store)
     return (
       <main className="mx-auto max-w-xl p-8">
-        <h1 className="text-2xl font-semibold">Site indisponível</h1>
+        <h1 className="text-2xl font-semibold">{t("storefront.siteUnavailable")}</h1>
         <p className="mt-4">
           {error ||
-            "Esta loja ainda não publicou seu site ou não está disponível neste endereço."}
+            t("storefront.storeNotPublished")}
         </p>
       </main>
     );
@@ -292,22 +299,22 @@ export function Storefront({ path }) {
           </div>
           <nav
             className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium"
-            aria-label="Navegação da loja"
+            aria-label={t("storefront.storeNavigation")}
           >
-            {store.industry === "real_estate" && store.properties?.length > 0 && <a href={storefrontSectionUrl(store.paths.home, "imoveis")}>Imóveis</a>}
-            {store.industry === "barbershop" && store.services?.length > 0 && <a href={storefrontSectionUrl(store.paths.home, "servicos")}>Serviços</a>}
+            {store.industry === "real_estate" && store.properties?.length > 0 && <a href={storefrontSectionUrl(store.paths.home, "imoveis")}>{t("storefront.properties")}</a>}
+            {store.industry === "barbershop" && store.services?.length > 0 && <a href={storefrontSectionUrl(store.paths.home, "servicos")}>{t("storefront.services")}</a>}
             {menus.length > 0 && (
-              <a href={storefrontSectionUrl(store.paths.home, "cardapios")}>Cardápios</a>
+              <a href={storefrontSectionUrl(store.paths.home, "cardapios")}>{t("storefront.menus")}</a>
             )}
-            {site.news?.length > 0 && <a href={storefrontSectionUrl(store.paths.home, "noticias")}>Notícias</a>}
+            {site.news?.length > 0 && <a href={storefrontSectionUrl(store.paths.home, "noticias")}>{t("storefront.news")}</a>}
             {site.posts.length > 0 && (
-              <a href={storefrontSectionUrl(store.paths.home, "novidades")}>Novidades</a>
+              <a href={storefrontSectionUrl(store.paths.home, "novidades")}>{t("storefront.updates")}</a>
             )}
             {(store.instagram?.posts?.length > 0 ||
               store.instagram?.stories?.length > 0) && (
               <a href={storefrontSectionUrl(store.paths.home, "instagram")}>Instagram</a>
             )}
-            <a href={storefrontSectionUrl(store.paths.home, "contato")}>Contato e localização</a>
+            <a href={storefrontSectionUrl(store.paths.home, "contato")}>{t("storefront.contactLocation")}</a>
           </nav>
         </div>
       </header>
@@ -315,10 +322,10 @@ export function Storefront({ path }) {
         <section className="grid items-center gap-10 py-3 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
           <div className="max-w-3xl">
             <p className="mb-4 text-xs font-semibold uppercase tracking-[.2em] text-brand">
-              Bem-vindo à {store.name}
+              {t("storefront.welcome", { name: store.name })}
             </p>
             <h1 className="text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
-              {site.headline || (store.industry === "real_estate" ? "Encontre seu próximo imóvel" : "Boas escolhas para os seus melhores momentos")}
+              {site.headline || (store.industry === "real_estate" ? t("storefront.findProperty") : t("storefront.heroDefault"))}
             </h1>
             {site.description && (
               <p className="mt-6 max-w-2xl whitespace-pre-line text-base leading-8 sm:text-lg">
@@ -327,14 +334,14 @@ export function Storefront({ path }) {
             )}
             <div className="mt-8 flex flex-wrap gap-3">
               {store.industry === "barbershop" && store.services?.length > 0 && (
-                <a className="rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white" href={storefrontSectionUrl(store.paths.home, "servicos")}>Ver serviços</a>
+                <a className="rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white" href={storefrontSectionUrl(store.paths.home, "servicos")}>{t("storefront.viewServices")}</a>
               )}
               {menus.length > 0 && (
                 <a
                   className="rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white"
                   href={storefrontSectionUrl(store.paths.home, "cardapios")}
                 >
-                  Ver cardápios
+                  {t("storefront.viewMenus")}
                 </a>
               )}
               {links.whatsapp && (
@@ -344,7 +351,7 @@ export function Storefront({ path }) {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Falar no WhatsApp
+                  {t("storefront.chatOnWhatsApp")}
                 </a>
               )}
             </div>
@@ -355,23 +362,23 @@ export function Storefront({ path }) {
                 publicView
                 tenantId={store.tenantId}
                 id={heroImage}
-                alt={`Uma amostra das opções de ${store.name}`}
+                alt={t("storefront.optionsImageAlt", { name: store.name })}
                 className="h-72 w-full object-cover sm:h-96"
               />
               <div className="p-5">
                 <p className="text-sm font-medium">
-                  Conheça as opções selecionadas para você.
+                  {t("storefront.selectedOptions")}
                 </p>
               </div>
             </div>
           ) : (
             <div className="rounded-3xl border border-current/15 bg-surface p-7 sm:p-10">
               <p className="text-xs font-semibold uppercase tracking-widest text-brand">
-                Estamos por perto
+                {t("storefront.nearby")}
               </p>
-              <h2 className="mt-4 text-2xl font-semibold">Vamos conversar?</h2>
+              <h2 className="mt-4 text-2xl font-semibold">{t("storefront.letsTalk")}</h2>
               <p className="mt-4 leading-relaxed">
-                Fale com nossa equipe e conheça as opções da loja.
+                {t("storefront.teamIntro")}
               </p>
               {site.address && (
                 <p className="mt-6 text-sm leading-relaxed">{site.address}</p>
@@ -382,7 +389,7 @@ export function Storefront({ path }) {
                     className="rounded-xl border px-4 py-3 font-medium"
                     href={links.phone}
                   >
-                    Ligar para a loja
+                    {t("storefront.callStore")}
                   </a>
                 )}
                 {links.maps && (
@@ -392,7 +399,7 @@ export function Storefront({ path }) {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Como chegar
+                    {t("storefront.directions")}
                   </a>
                 )}
               </div>
@@ -403,15 +410,15 @@ export function Storefront({ path }) {
         {store.industry === "barbershop" && <BarberServiceCatalog services={store.services || []} phone={site.whatsapp} storeName={store.name} />}
         <PublicMenus store={store} />
         <PublicInstagram content={store.instagram} />
-        {site.news?.length > 0 && <section id="noticias" className="scroll-mt-8 space-y-5"><div><p className="text-xs font-semibold uppercase tracking-widest text-brand">Informações da equipe</p><h2 className="mt-2 text-3xl font-semibold">Notícias e novidades</h2></div><div className="grid gap-5 md:grid-cols-2">{site.news.map((item, index) => <article key={index} className="rounded-2xl border border-current/15 bg-surface p-5">{item.image && <img src={item.image} alt="" loading="lazy" className="mb-4 max-h-64 w-full rounded-xl object-cover" />}<time className="text-xs opacity-70">{item.date.split("-").reverse().join("/")}</time><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-3 whitespace-pre-line leading-relaxed">{item.body}</p></article>)}</div></section>}
+        {site.news?.length > 0 && <section id="noticias" className="scroll-mt-8 space-y-5"><div><p className="text-xs font-semibold uppercase tracking-widest text-brand">{t("storefront.teamInfo")}</p><h2 className="mt-2 text-3xl font-semibold">{t("storefront.newsAndUpdates")}</h2></div><div className="grid gap-5 md:grid-cols-2">{site.news.map((item, index) => <article key={index} className="rounded-2xl border border-current/15 bg-surface p-5">{item.image && <img src={item.image} alt="" loading="lazy" className="mb-4 max-h-64 w-full rounded-xl object-cover" />}<time className="text-xs opacity-70">{item.date.split("-").reverse().join("/")}</time><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-3 whitespace-pre-line leading-relaxed">{item.body}</p></article>)}</div></section>}
         {site.posts.length > 0 && (
           <section id="novidades" className="scroll-mt-8 space-y-5">
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-brand">
-                Acompanhe nossa loja
+                {t("storefront.followStore")}
               </p>
               <h2 className="mt-2 text-3xl font-semibold">
-                Notícias e novidades
+                {t("storefront.newsAndUpdates")}
               </h2>
             </div>
             <News posts={site.posts} />
@@ -424,10 +431,10 @@ export function Storefront({ path }) {
           <div className="grid gap-10 lg:grid-cols-2">
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-brand">
-                Visite ou fale com a gente
+                {t("storefront.visitOrContact")}
               </p>
               <h2 className="mt-3 text-3xl font-semibold">
-                Contato e localização
+                {t("storefront.contactLocation")}
               </h2>
               {site.address && (
                 <p className="mt-5 max-w-xl leading-relaxed">{site.address}</p>
@@ -440,7 +447,7 @@ export function Storefront({ path }) {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Abrir no Google Maps
+                    {t("storefront.openGoogleMaps")}
                   </a>
                 )}
                 {links.geo && (
@@ -448,14 +455,14 @@ export function Storefront({ path }) {
                     className="rounded-xl border px-4 py-3 text-sm font-medium"
                     href={links.geo}
                   >
-                    Escolher aplicativo de mapas
+                    {t("storefront.chooseMapsApp")}
                   </a>
                 )}
               </div>
             </div>
             <div className="space-y-5 rounded-3xl border border-current/15 bg-surface p-7">
               <h3 className="text-lg font-semibold">
-                Atendimento e redes sociais
+                {t("storefront.contactAndSocial")}
               </h3>
               {links.phone && (
                 <p>
@@ -471,7 +478,7 @@ export function Storefront({ path }) {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Conversar pelo WhatsApp
+                  {t("storefront.chatOnWhatsApp")}
                 </a>
               )}
               {site.socials.length > 0 && (
@@ -495,8 +502,8 @@ export function Storefront({ path }) {
       </main>
       <footer className="mt-12 border-t border-current/15 bg-surface">
         <div className="mx-auto flex max-w-[1440px] flex-wrap justify-between gap-4 px-5 py-7 text-sm lg:px-10">
-          <p>{store.name} · Feito com Órbita</p>
-          <a href={store.paths.login}>Acesso da equipe</a>
+          <p>{store.name} · {t("storefront.madeWithOrbita")}</p>
+          <a href={store.paths.login}>{t("storefront.teamAccess")}</a>
         </div>
       </footer>
     </div>

@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { MenuImage } from "./MenuImage";
 import { companyAppearance } from "../domain/companyAppearance.js";
 export function PublicMenus({ store }) {
+  const { t } = useTranslation();
   const menus = useMemo(() => store.menus || [], [store.menus]);
   const [selected, setSelected] = useState(menus[0]?.id || ""),
     [search, setSearch] = useState(""),
@@ -36,25 +38,24 @@ export function PublicMenus({ store }) {
     <section
       id="cardapios"
       className="scroll-mt-28 space-y-7"
-      aria-label="Cardápios da loja"
+      aria-label={t("publicMenus.storeMenus")}
     >
       <div>
         <p className="text-xs font-semibold uppercase tracking-widest text-brand">
-          Escolhido pela nossa loja
+          {t("publicMenus.selectedByStore")}
         </p>
         <h2 className="mt-2 text-3xl font-semibold sm:text-4xl">
-          Nossos cardápios
+          {t("publicMenus.title")}
         </h2>
         <p className="mt-3 max-w-2xl leading-relaxed">
-          Explore as opções disponíveis e fale com a nossa equipe para saber
-          mais.
+          {t("publicMenus.description")}
         </p>
       </div>
       {menus.length > 1 && (
         <div
           className="flex flex-wrap gap-3"
           role="group"
-          aria-label="Escolher cardápio"
+          aria-label={t("publicMenus.chooseMenu")}
         >
           {menus.map((m) => (
             <button
@@ -82,7 +83,7 @@ export function PublicMenus({ store }) {
           <MenuImage
             tenantId={store.tenantId}
             id={menu.coverImageId}
-            alt={`Imagem ilustrativa de ${menu.name}`}
+            alt={t("publicMenus.menuImageAlt", { name: menu.name })}
             publicView
             className="h-48 w-full object-cover sm:h-64"
           />
@@ -98,11 +99,11 @@ export function PublicMenus({ store }) {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium">
-              Buscar no cardápio
+              {t("publicMenus.search")}
               <input
                 type="search"
                 value={search}
-                placeholder="Nome ou descrição"
+                placeholder={t("publicMenus.searchPlaceholder")}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setPage(1);
@@ -111,7 +112,7 @@ export function PublicMenus({ store }) {
               />
             </label>
             <label className="text-sm font-medium">
-              Categoria
+              {t("publicMenus.category")}
               <select
                 value={category}
                 onChange={(e) => {
@@ -120,7 +121,7 @@ export function PublicMenus({ store }) {
                 }}
                 className="mt-2"
               >
-                <option value="">Todas as categorias</option>
+                <option value="">{t("publicMenus.allCategories")}</option>
                 {options.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
@@ -148,7 +149,7 @@ export function PublicMenus({ store }) {
                     publicView
                     tenantId={store.tenantId}
                     id={item.imageId}
-                    alt={`Imagem ilustrativa de ${item.name}`}
+                    alt={t("publicMenus.itemImageAlt", { name: item.name })}
                     className={
                       menu.layout === "list"
                         ? "max-h-40 w-full rounded-xl object-contain sm:h-28"
@@ -172,7 +173,7 @@ export function PublicMenus({ store }) {
                     </h4>
                     <p className="font-semibold">
                       {item.price == null
-                        ? "Sob consulta"
+                        ? t("publicMenus.priceOnRequest")
                         : currency.format(item.price / 100)}
                     </p>
                   </div>
@@ -186,12 +187,12 @@ export function PublicMenus({ store }) {
                       className={`mt-4 inline-block rounded-full px-3 py-1 text-xs font-semibold ${item.availability === "unavailable" ? "bg-red-100 text-red-900" : "bg-emerald-100 text-emerald-950"}`}
                     >
                       {item.availability === "unavailable"
-                        ? "Indisponível"
+                        ? t("publicMenus.unavailable")
                         : item.availability === "consult"
-                          ? "Disponibilidade sob consulta"
+                          ? t("publicMenus.availabilityOnRequest")
                           : typeof item.stock === "number"
-                            ? `${item.stock} disponíveis`
-                            : "Disponível"}
+                            ? t("publicMenus.stockAvailable", { count: item.stock })
+                             : t("publicMenus.available")}
                     </p>
                   )}
                 </div>
@@ -200,7 +201,7 @@ export function PublicMenus({ store }) {
           </div>
           {!filtered.length && (
             <p className="py-8 text-center">
-              Nenhum item encontrado neste filtro.
+              {t("publicMenus.noItems")}
             </p>
           )}
           {filtered.length > 18 && (
@@ -211,10 +212,10 @@ export function PublicMenus({ store }) {
                 disabled={page === 1}
                 onClick={() => setPage((p) => p - 1)}
               >
-                Anterior
+                {t("publicMenus.previous")}
               </button>
               <span className="text-sm">
-                Página {page} de {Math.ceil(filtered.length / 18)}
+                {t("publicMenus.pageOf", { page, total: Math.ceil(filtered.length / 18) })}
               </span>
               <button
                 type="button"
@@ -222,13 +223,12 @@ export function PublicMenus({ store }) {
                 disabled={page * 18 >= filtered.length}
                 onClick={() => setPage((p) => p + 1)}
               >
-                Próxima
+                {t("publicMenus.next")}
               </button>
             </div>
           )}
           <p className="text-xs opacity-75">
-            Imagens ilustrativas. Consulte a equipe para confirmar as opções e a
-            disponibilidade.
+            {t("publicMenus.imageDisclaimer")}
           </p>
         </div>
       </div>

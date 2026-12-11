@@ -1,24 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button, Field, Card } from "../components/ui";
 import { form } from "./shared";
 import { getPropertySubmissionIssue } from "./propertySubmission.js";
 import { propertyAttachmentStore } from "../infrastructure/propertyAttachmentStore";
 import { PropertyLocationPicker } from "../components/PropertyLocationPicker";
 
-const STEPS = ["Proprietário e identificação", "Finalidade e avaliação", "Características e localização", "Conferência"];
-const ACQUISITION_STAGES = [
-  ["new", "Nova captação"],
-  ["contacted", "Proprietário contatado"],
-  ["visit_scheduled", "Visita agendada"],
-  ["under_evaluation", "Em avaliação"],
-  ["documentation", "Documentação em análise"],
-  ["authorized", "Autorizado para divulgação"],
-  ["published", "Captado e publicado"],
-  ["closed", "Captação encerrada"],
-];
+const ACQUISITION_STAGES = [["new"], ["contacted"], ["visit_scheduled"], ["under_evaluation"], ["documentation"], ["authorized"], ["published"], ["closed"]];
 const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
 
 function PropertyCover({ tenantId, property }) {
+  const { t } = useTranslation();
   const [srcState, setSrcState] = useState(null);
   const image = (property.attachments || []).find((file) => file.type?.startsWith("image/"));
   useEffect(() => {
@@ -35,11 +27,13 @@ function PropertyCover({ tenantId, property }) {
     };
   }, [tenantId, image?.id]);
   const src = srcState?.tenantId === tenantId && srcState.imageId === image?.id ? srcState.url : "";
-  return src ? <img src={src} alt={image?.name || "Foto do imóvel"} className="mb-4 h-44 w-full rounded-xl object-cover" /> : null;
+  return src ? <img src={src} alt={image?.name || t("propertyManagement.propertyPhoto")} className="mb-4 h-44 w-full rounded-xl object-cover" /> : null;
 }
 
 /** Jornada guiada de captação, avaliação, documentação e gestão da carteira imobiliária. */
 export function PropertyManagement({ data, member, run, busy, user, tenantId }) {
+  const { t } = useTranslation();
+  const steps = [t("propertyManagement.stepOwner"), t("propertyManagement.stepPurpose"), t("propertyManagement.stepFeatures"), t("propertyManagement.stepReview")];
   const rows = useMemo(() => data.properties || [], [data.properties]);
   const isOwner = member.role === "owner";
   const [editing, setEditing] = useState(null);
@@ -190,11 +184,11 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     event.target.value = "";
     if (!editing?.id || !selected.length || uploading) return;
     if (selected.length + (editing.attachments || []).length > 30) {
-      setFileError("O imóvel pode ter até 30 anexos.");
+      setFileError(t("propertyManagement.maxAttachments"));
       return;
     }
     if (selected.some((file) => !FILE_TYPES.includes(file.type) || file.size < 1 || file.size > 20 * 1024 * 1024)) {
-      setFileError("Use imagens PNG/JPEG/WebP, PDF, TXT, DOC ou DOCX de até 20 MB cada.");
+      setFileError(t("propertyManagement.invalidFile"));
       return;
     }
     setUploading(true);
@@ -212,7 +206,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       }
       setEditing((current) => current ? { ...current, attachments: [...(current.attachments || []), ...added] } : current);
     } catch (error) {
-      setFileError(error.message || "Não foi possível anexar os arquivos.");
+      setFileError(error.message || t("propertyManagement.uploadFailed"));
     } finally {
       setUploading(false);
     }
@@ -233,7 +227,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   }
 
   async function removeAttachment(file) {
-    if (!confirm("Remover este arquivo do imóvel?")) return;
+    if (!confirm(t("propertyManagement.confirmRemoveAttachment"))) return;
     if (await run("propertyAttachment", { propertyId: editing.id, removeId: file.id })) {
       await propertyAttachmentStore.remove(tenantId, file.id);
       setEditing((current) => current ? { ...current, attachments: (current.attachments || []).filter((item) => item.id !== file.id) } : current);
@@ -244,8 +238,8 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     style: "currency", currency: data.settings?.currency || "BRL",
   }).format((Number(cents) || 0) / 100);
 
-  const stageLabel = (value) => ACQUISITION_STAGES.find(([key]) => key === (value || "new"))?.[1] || "Nova captação";
-  const purposeLabel = (value) => value === "both" ? "Venda e locação" : value === "rent" ? "Locação" : "Venda";
+  const stageLabel = (value) => t(`propertyManagement.stages.${value || "new"}`);
+  const purposeLabel = (value) => value === "both" ? t("propertyManagement.saleRent") : value === "rent" ? t("propertyManagement.rent") : t("propertyManagement.sale");
   const activeRows = rows.filter((item) => showArchived ? item.archived === true : item.archived !== true).filter((item) => isOwner || item.brokerUid === user?.uid);
   const countByStage = (stage) => activeRows.filter((item) => (item.acquisitionStage || "new") === stage).length;
 
@@ -253,76 +247,76 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold">{creating || editing ? (editing ? "Editar captação" : "Nova captação") : showNews ? "Conteúdo do site" : showArchived ? "Captações arquivadas" : "Carteira de imóveis"}</h2>
-          <p className="mt-1 text-sm text-slate-500">{creating || editing ? "Preencha as etapas no seu ritmo e salve como rascunho quando precisar." : showNews ? "Gerencie notícias e comunicados sem misturar com a rotina de captação." : showArchived ? "Captações arquivadas ficam guardadas aqui e podem ser restauradas a qualquer momento." : "Encontre, acompanhe e organize suas captações em um só lugar."}</p>
+          <h2 className="text-xl font-semibold">{creating || editing ? (editing ? t("propertyManagement.editListing") : t("propertyManagement.newListing")) : showNews ? t("propertyManagement.sitePublications") : showArchived ? t("propertyManagement.archivedListings") : t("propertyManagement.portfolio")}</h2>
+          <p className="mt-1 text-sm text-slate-500">{creating || editing ? t("propertyManagement.wizardHelp") : showNews ? t("propertyManagement.newsHelp") : showArchived ? t("propertyManagement.archivedHelp") : t("propertyManagement.portfolioHelp")}</p>
         </div>
-        {!creating && !editing && !showNews && !showArchived && <Button onClick={startCreate}>+ Nova captação</Button>}
+        {!creating && !editing && !showNews && !showArchived && <Button onClick={startCreate}>{t("propertyManagement.capture")}</Button>}
       </div>
 
-      {!creating && !editing && <nav aria-label="Seções de imóveis" className="grid grid-cols-3 gap-2">
-        <button type="button" onClick={() => { setShowArchived(false); setShowNews(false); setSearch(""); setPurposeFilter("all"); setStageFilter("all"); }} aria-current={!showArchived && !showNews ? "page" : undefined} className={"rounded-xl border px-3 py-3 text-sm font-semibold transition " + (!showArchived && !showNews ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800")}>Carteira <span className="ml-1 opacity-80">({rows.filter((item) => item.archived !== true && (isOwner || item.brokerUid === user?.uid)).length})</span></button>
-        <button type="button" onClick={() => { setShowArchived(true); setShowNews(false); setSearch(""); setPurposeFilter("all"); setStageFilter("all"); }} aria-current={showArchived ? "page" : undefined} className={"rounded-xl border px-3 py-3 text-sm font-semibold transition " + (showArchived ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800")}>Arquivados <span className="ml-1 opacity-80">({rows.filter((item) => item.archived === true && (isOwner || item.brokerUid === user?.uid)).length})</span></button>
-        <button type="button" onClick={() => { setShowArchived(false); setShowNews(true); setSearch(""); setPurposeFilter("all"); setStageFilter("all"); }} aria-current={showNews ? "page" : undefined} className={"rounded-xl border px-3 py-3 text-sm font-semibold transition " + (showNews ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800")}>Conteúdo do site</button>
+      {!creating && !editing && <nav aria-label={t("propertyManagement.sections")} className="grid grid-cols-3 gap-2">
+        <button type="button" onClick={() => { setShowArchived(false); setShowNews(false); setSearch(""); setPurposeFilter("all"); setStageFilter("all"); }} aria-current={!showArchived && !showNews ? "page" : undefined} className={"rounded-xl border px-3 py-3 text-sm font-semibold transition " + (!showArchived && !showNews ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800")}>{t("propertyManagement.portfolio")} <span className="ml-1 opacity-80">({rows.filter((item) => item.archived !== true && (isOwner || item.brokerUid === user?.uid)).length})</span></button>
+        <button type="button" onClick={() => { setShowArchived(true); setShowNews(false); setSearch(""); setPurposeFilter("all"); setStageFilter("all"); }} aria-current={showArchived ? "page" : undefined} className={"rounded-xl border px-3 py-3 text-sm font-semibold transition " + (showArchived ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800")}>{t("propertyManagement.archivedListings")} <span className="ml-1 opacity-80">({rows.filter((item) => item.archived === true && (isOwner || item.brokerUid === user?.uid)).length})</span></button>
+        <button type="button" onClick={() => { setShowArchived(false); setShowNews(true); setSearch(""); setPurposeFilter("all"); setStageFilter("all"); }} aria-current={showNews ? "page" : undefined} className={"rounded-xl border px-3 py-3 text-sm font-semibold transition " + (showNews ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800")}>{t("propertyManagement.sitePublications")}</button>
       </nav>}
 
       {!creating && !editing && !showNews && !showArchived && <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
-          ["Imóveis na carteira", activeRows.length],
-          ["Novas captações", countByStage("new")],
-          ["Em avaliação", countByStage("under_evaluation")],
-          ["Autorizados / publicados", countByStage("authorized") + countByStage("published")],
+          [t("propertyManagement.portfolioCount"), activeRows.length],
+          [t("propertyManagement.newListings"), countByStage("new")],
+          [t("propertyManagement.evaluation"), countByStage("under_evaluation")],
+          [t("propertyManagement.publishedAuthorized"), countByStage("authorized") + countByStage("published")],
         ].map(([label, value]) => <Card key={label}><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-semibold tabular-nums">{value}</p></Card>)}
       </div>}
 
       {(creating || editing) && (
         <div ref={acquisitionFormRef} className="scroll-mt-6" tabIndex={-1}>
-        <Card title={editing ? "Editar captação" : "Nova captação de imóvel"}>
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-slate-500">Siga as etapas para registrar o imóvel sem preencher tudo de uma vez.</p><Button type="button" secondary onClick={() => { setEditing(null); setCreating(false); setPurpose("sale"); setStep(0); }}>Fechar cadastro</Button></div>
+        <Card title={editing ? t("propertyManagement.editListing") : t("propertyManagement.newListingTitle")}>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-slate-500">{t("propertyManagement.wizardIntro")}</p><Button type="button" secondary onClick={() => { setEditing(null); setCreating(false); setPurpose("sale"); setStep(0); }}>{t("propertyManagement.closeForm")}</Button></div>
           <div className="mb-6 grid grid-cols-2 gap-2 md:grid-cols-4">
-            {STEPS.map((label, index) => <button key={label} type="button" onClick={() => { setSubmitError(""); setStep(index); }} className={"rounded-xl border p-3 text-left text-sm transition " + (step === index ? "border-brand bg-emerald-50 font-semibold text-brand dark:bg-emerald-950" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800")}><span className="mb-1 block text-xs text-slate-400">Etapa {index + 1}</span>{label}</button>)}
+            {steps.map((label, index) => <button key={label} type="button" onClick={() => { setSubmitError(""); setStep(index); }} className={"rounded-xl border p-3 text-left text-sm transition " + (step === index ? "border-brand bg-emerald-50 font-semibold text-brand dark:bg-emerald-950" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800")}><span className="mb-1 block text-xs text-slate-400">{t("propertyManagement.step", { number: index + 1 })}</span>{label}</button>)}
           </div>
           <form data-property-form="true" key={editing?.id || (creating ? "new-property" : "closed")} onSubmit={submit} className="space-y-5">
             <section className={step === 0 ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "hidden"}>
-              <Field label="Nome do proprietário"><input name="ownerName" autoComplete="name" defaultValue={editing?.ownerName || ""} maxLength={120} placeholder="Nome completo" /></Field>
-              <Field label="Telefone do proprietário"><input name="ownerPhone" autoComplete="tel" defaultValue={editing?.ownerPhone || ""} maxLength={50} placeholder="DDD + telefone" /></Field>
-              <Field label="E-mail do proprietário"><input name="ownerEmail" autoComplete="email" type="email" defaultValue={editing?.ownerEmail || ""} maxLength={254} /></Field>
-              <Field label="Título / identificação do imóvel"><input name="title" defaultValue={editing?.title || ""} placeholder="Ex.: Apartamento de 3 quartos no Centro" maxLength={120} /></Field>
-              <Field label="Código interno"><input name="code" defaultValue={editing?.code || ""} placeholder="Ex.: CAP-001" maxLength={30} /></Field>
-              <Field label="Tipo de imóvel"><select name="propertyType" defaultValue={editing?.propertyType || "apartment"}><option value="house">Casa</option><option value="apartment">Apartamento</option><option value="land">Terreno</option><option value="lot">Lote</option><option value="commercial">Comercial</option><option value="rural">Rural / sítio / fazenda</option><option value="other">Outro</option></select></Field>
-              {isOwner && <Field label="Corretor responsável"><select name="brokerUid" defaultValue={editing?.brokerUid || user?.uid || ""}><option value={user?.uid || ""}>Proprietário / responsável</option>{(data.employees || []).filter((employee) => employee.active && employee.role === "broker").map((employee) => <option key={employee.uid} value={employee.uid}>{employee.name}</option>)}</select></Field>}
+              <Field label={t("propertyManagement.ownerName")}><input name="ownerName" autoComplete="name" defaultValue={editing?.ownerName || ""} maxLength={120} placeholder={t("propertyManagement.fullName")} /></Field>
+              <Field label={t("propertyManagement.ownerPhone")}><input name="ownerPhone" autoComplete="tel" defaultValue={editing?.ownerPhone || ""} maxLength={50} placeholder={t("propertyManagement.phonePlaceholder")} /></Field>
+              <Field label={t("propertyManagement.ownerEmail")}><input name="ownerEmail" autoComplete="email" type="email" defaultValue={editing?.ownerEmail || ""} maxLength={254} /></Field>
+              <Field label={t("propertyManagement.propertyTitle")}><input name="title" defaultValue={editing?.title || ""} placeholder={t("propertyManagement.propertyTitlePlaceholder")} maxLength={120} /></Field>
+              <Field label={t("propertyManagement.internalCode")}><input name="code" defaultValue={editing?.code || ""} placeholder={t("propertyManagement.codePlaceholder")} maxLength={30} /></Field>
+              <Field label={t("propertyManagement.propertyType")}><select name="propertyType" defaultValue={editing?.propertyType || "apartment"}><option value="house">{t("propertyManagement.types.house")}</option><option value="apartment">{t("propertyManagement.types.apartment")}</option><option value="land">{t("propertyManagement.types.land")}</option><option value="lot">{t("propertyManagement.types.lot")}</option><option value="commercial">{t("propertyManagement.types.commercial")}</option><option value="rural">{t("propertyManagement.types.rural")}</option><option value="other">{t("propertyManagement.types.other")}</option></select></Field>
+              {isOwner && <Field label={t("propertyManagement.responsibleBroker")}><select name="brokerUid" defaultValue={editing?.brokerUid || user?.uid || ""}><option value={user?.uid || ""}>{t("propertyManagement.fullName")}</option>{(data.employees || []).filter((employee) => employee.active && employee.role === "broker").map((employee) => <option key={employee.uid} value={employee.uid}>{employee.name}</option>)}</select></Field>}
             </section>
             <section className={step === 1 ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "hidden"}>
-              <Field label="Finalidade do imóvel"><select name="purpose" value={purpose} onChange={(event) => setPurpose(event.target.value)}><option value="sale">Somente venda</option><option value="rent">Somente locação</option><option value="both">Venda e locação</option></select></Field>
-              <div className={(purpose === "sale" || purpose === "both") ? "" : "hidden"}><Field label="Valor pretendido para venda (R$)"><input name="salePrice" type="number" min="0" step="0.01" defaultValue={editing?.salePrice ? editing.salePrice / 100 : ""} /></Field></div>
-              <div className={(purpose === "rent" || purpose === "both") ? "" : "hidden"}><Field label="Aluguel mensal pretendido (R$)"><input name="rentPrice" type="number" min="0" step="0.01" defaultValue={editing?.rentPrice ? editing.rentPrice / 100 : ""} /></Field></div>
+              <Field label={t("propertyManagement.purpose")}><select name="purpose" value={purpose} onChange={(event) => setPurpose(event.target.value)}><option value="sale">{t("propertyManagement.sale")}</option><option value="rent">{t("propertyManagement.rent")}</option><option value="both">{t("propertyManagement.saleRent")}</option></select></Field>
+              <div className={(purpose === "sale" || purpose === "both") ? "" : "hidden"}><Field label={t("propertyManagement.salePrice")}><input name="salePrice" type="number" min="0" step="0.01" defaultValue={editing?.salePrice ? editing.salePrice / 100 : ""} /></Field></div>
+              <div className={(purpose === "rent" || purpose === "both") ? "" : "hidden"}><Field label={t("propertyManagement.rentPrice")}><input name="rentPrice" type="number" min="0" step="0.01" defaultValue={editing?.rentPrice ? editing.rentPrice / 100 : ""} /></Field></div>
               <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
-                <Field label="Condomínio"><select name="condominiumStatus" value={condominiumStatus} onChange={(event) => setCondominiumStatus(event.target.value)}><option value="not_applicable">Não possui / não se aplica</option><option value="known">Possui — valor informado</option><option value="pending">Possui — preciso confirmar o valor</option></select></Field>
-                <div className={condominiumStatus === "known" ? "" : "hidden"}><Field label="Valor mensal do condomínio (R$)"><input name="condominium" type="number" min="0" step="0.01" defaultValue={editing?.condominium ? editing.condominium / 100 : ""} /></Field></div>
-                <Field label="IPTU (R$)"><input name="propertyTax" type="number" min="0" step="0.01" defaultValue={editing?.propertyTax ? editing.propertyTax / 100 : ""} /></Field>
-                {condominiumStatus === "pending" && <div className="sm:col-span-2"><Field label="O que precisa verificar sobre o condomínio?"><textarea name="condominiumNotes" rows="2" maxLength="1000" value={condominiumNotes} onChange={(event) => setCondominiumNotes(event.target.value)} placeholder="Ex.: proprietário ainda vai confirmar o valor com a administradora." /></Field></div>}
+                <Field label={t("propertyManagement.condominium")}><select name="condominiumStatus" value={condominiumStatus} onChange={(event) => setCondominiumStatus(event.target.value)}><option value="not_applicable">{t("propertyManagement.ownership.none")}</option><option value="known">{t("propertyManagement.ownership.known")}</option><option value="pending">{t("propertyManagement.ownership.pending")}</option></select></Field>
+                <div className={condominiumStatus === "known" ? "" : "hidden"}><Field label={t("propertyManagement.condominiumPrice")}><input name="condominium" type="number" min="0" step="0.01" defaultValue={editing?.condominium ? editing.condominium / 100 : ""} /></Field></div>
+                <Field label={t("propertyManagement.propertyTax")}><input name="propertyTax" type="number" min="0" step="0.01" defaultValue={editing?.propertyTax ? editing.propertyTax / 100 : ""} /></Field>
+                {condominiumStatus === "pending" && <div className="sm:col-span-2"><Field label={t("propertyManagement.condominiumQuestion")}><textarea name="condominiumNotes" rows="2" maxLength="1000" value={condominiumNotes} onChange={(event) => setCondominiumNotes(event.target.value)} placeholder={t("propertyManagement.condominiumPlaceholder")} /></Field></div>}
               </div>
-              <Field label="Avaliação de mercado (R$)"><input name="marketValue" type="number" min="0" step="0.01" defaultValue={editing?.marketValue ? editing.marketValue / 100 : ""} /></Field>
-              <Field label="Valor mínimo aceito pelo proprietário (R$)"><input name="ownerAskingPrice" type="number" min="0" step="0.01" defaultValue={editing?.ownerAskingPrice ? editing.ownerAskingPrice / 100 : ""} /></Field>
-              <Field label="Etapa da captação"><select name="acquisitionStage" defaultValue={editing?.acquisitionStage || "new"}>{ACQUISITION_STAGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
-              <Field label="Exclusividade válida até"><input name="exclusivityUntil" type="date" defaultValue={editing?.exclusivityUntil || ""} /></Field>
-              <div className="sm:col-span-2 lg:col-span-3"><Field label="Observações da avaliação"><textarea name="evaluationNotes" rows="3" maxLength={3000} defaultValue={editing?.evaluationNotes || ""} placeholder="Comparáveis da região, conservação e justificativa do preço." /></Field></div>
+              <Field label={t("propertyManagement.marketValue")}><input name="marketValue" type="number" min="0" step="0.01" defaultValue={editing?.marketValue ? editing.marketValue / 100 : ""} /></Field>
+              <Field label={t("propertyManagement.minimumPrice")}><input name="ownerAskingPrice" type="number" min="0" step="0.01" defaultValue={editing?.ownerAskingPrice ? editing.ownerAskingPrice / 100 : ""} /></Field>
+              <Field label={t("propertyManagement.acquisitionStage")}><select name="acquisitionStage" defaultValue={editing?.acquisitionStage || "new"}>{ACQUISITION_STAGES.map(([value]) => <option key={value} value={value}>{stageLabel(value)}</option>)}</select></Field>
+              <Field label={t("propertyManagement.exclusiveUntil")}><input name="exclusivityUntil" type="date" defaultValue={editing?.exclusivityUntil || ""} /></Field>
+              <div className="sm:col-span-2 lg:col-span-3"><Field label={t("propertyManagement.evaluationNotes")}><textarea name="evaluationNotes" rows="3" maxLength={3000} defaultValue={editing?.evaluationNotes || ""} placeholder={t("propertyManagement.evaluationPlaceholder")} /></Field></div>
             </section>
             <section className={step === 2 ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "hidden"}>
-              <Field label="Área total (m²)"><input name="area" type="number" min="0" step="0.01" defaultValue={editing?.area || ""} /></Field>
-              <Field label="Quartos"><input name="bedrooms" type="number" min="0" max="100" defaultValue={editing?.bedrooms || 0} /></Field>
-              <Field label="Banheiros"><input name="bathrooms" type="number" min="0" max="100" defaultValue={editing?.bathrooms || 0} /></Field>
-              <Field label="Vagas de garagem"><input name="parkingSpaces" type="number" min="0" max="100" defaultValue={editing?.parkingSpaces || 0} /></Field>
-              <Field label="Logradouro"><input name="street" defaultValue={editing?.street || ""} maxLength={120} /></Field>
-              <Field label="Número / complemento"><input name="number" defaultValue={editing?.number || ""} maxLength={80} /></Field>
-              <Field label="Bairro"><input name="neighborhood" defaultValue={editing?.neighborhood || ""} maxLength={80} /></Field>
-              <Field label="Cidade"><input name="city" defaultValue={editing?.city || ""} maxLength={80} /></Field>
+              <Field label={t("propertyManagement.area")}><input name="area" type="number" min="0" step="0.01" defaultValue={editing?.area || ""} /></Field>
+              <Field label={t("propertyManagement.bedrooms")}><input name="bedrooms" type="number" min="0" max="100" defaultValue={editing?.bedrooms || 0} /></Field>
+              <Field label={t("propertyManagement.bathrooms")}><input name="bathrooms" type="number" min="0" max="100" defaultValue={editing?.bathrooms || 0} /></Field>
+              <Field label={t("propertyManagement.parking")}><input name="parkingSpaces" type="number" min="0" max="100" defaultValue={editing?.parkingSpaces || 0} /></Field>
+              <Field label={t("propertyManagement.street")}><input name="street" defaultValue={editing?.street || ""} maxLength={120} /></Field>
+              <Field label={t("propertyManagement.number")}><input name="number" defaultValue={editing?.number || ""} maxLength={80} /></Field>
+              <Field label={t("propertyManagement.neighborhood")}><input name="neighborhood" defaultValue={editing?.neighborhood || ""} maxLength={80} /></Field>
+              <Field label={t("propertyManagement.city")}><input name="city" defaultValue={editing?.city || ""} maxLength={80} /></Field>
               <Field label="UF"><input name="state" defaultValue={editing?.state || ""} maxLength={2} /></Field>
               <PropertyLocationPicker value={geo} onChange={updateGeo} active={step === 2} />
-              <div className="sm:col-span-2 lg:col-span-3"><Field label="Descrição e características"><textarea name="description" rows="4" defaultValue={editing?.description || ""} maxLength={3000} placeholder="Diferenciais, conservação, infraestrutura e localização." /></Field></div>
+              <div className="sm:col-span-2 lg:col-span-3"><Field label={t("propertyManagement.features")}><textarea name="description" rows="4" defaultValue={editing?.description || ""} maxLength={3000} placeholder={t("propertyManagement.featuresPlaceholder")} /></Field></div>
             </section>
             <section className={step === 3 ? "space-y-4" : "hidden"}>
-              <Field label="Situação comercial"><select name="status" defaultValue={editing?.status || "available"}><option value="available">Disponível</option><option value="reserved">Reservado</option><option value="negotiating">Em negociação</option><option value="sold">Vendido</option><option value="rented">Alugado</option></select></Field>
-              <label className="flex items-center gap-2 text-sm"><input className="w-auto" type="checkbox" name="published" defaultChecked={editing?.published === true} />Publicar no site da imobiliária quando estiver autorizado</label>
+              <Field label={t("propertyManagement.commercialStatus")}><select name="status" defaultValue={editing?.status || "available"}><option value="available">{t("propertyManagement.available")}</option><option value="reserved">{t("propertyManagement.reserved")}</option><option value="negotiating">{t("propertyManagement.negotiation")}</option><option value="sold">{t("propertyManagement.sold")}</option><option value="rented">{t("propertyManagement.rented")}</option></select></Field>
+              <label className="flex items-center gap-2 text-sm"><input className="w-auto" type="checkbox" name="published" defaultChecked={editing?.published === true} />{t("propertyManagement.publishAuthorized")}</label>
               <p className="text-xs text-slate-500">A publicação exige a etapa “Autorizado para divulgação” ou “Captado e publicado”.</p>
               {!editing?.id && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-900">Para adicionar fotos e documentos, salve primeiro como rascunho. Depois, abra a captação e inclua os arquivos.</p>}
               <div className="rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-900"><b>Conferência antes de salvar</b><p className="mt-2">Confira proprietário, finalidade, valores, avaliação e localização.</p>
@@ -333,10 +327,10 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
             </section>
             {submitError && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">{submitError}</p>}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-              {step > 0 ? <Button type="button" secondary onClick={() => { setSubmitError(""); setStep((value) => Math.max(0, value - 1)); }}>Voltar</Button> : <span />}
+              {step > 0 ? <Button type="button" secondary onClick={() => { setSubmitError(""); setStep((value) => Math.max(0, value - 1)); }}>{t("propertyManagement.back")}</Button> : <span />}
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" secondary data-draft="true" disabled={busy}>{busy ? "Salvando..." : "Salvar rascunho"}</Button>
-                {step < STEPS.length - 1 ? <Button type="button" onClick={() => { setSubmitError(""); setStep((value) => Math.min(STEPS.length - 1, value + 1)); }}>Continuar</Button> : <Button type="submit" disabled={busy}>{busy ? "Salvando..." : editing ? "Finalizar captação" : "Salvar captação"}</Button>}
+                <Button type="submit" secondary data-draft="true" disabled={busy}>{busy ? t("propertyManagement.saving") : "Salvar rascunho"}</Button>
+                {step < steps.length - 1 ? <Button type="button" onClick={() => { setSubmitError(""); setStep((value) => Math.min(steps.length - 1, value + 1)); }}>{t("propertyManagement.next")}</Button> : <Button type="submit" disabled={busy}>{busy ? t("propertyManagement.saving") : editing ? t("propertyManagement.finishListing") : t("propertyManagement.saveListing")}</Button>}
               </div>
             </div>
           </form>
@@ -347,52 +341,52 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       {editing?.id && (
         <Card title="Fotos, documentos e contratos">
           <p className="mb-4 text-sm text-slate-500">Adicione fotos, matrícula, documentos do proprietário, autorizações, propostas e contratos. Até 30 arquivos de 20 MB cada. Fotos podem ser visualizadas na carteira do imóvel.</p>
-          <Field label="Adicionar fotos do imóvel, documentos e contratos"><input type="file" multiple accept="image/png,image/jpeg,image/webp,.pdf,.txt,.doc,.docx" onChange={uploadAttachments} disabled={uploading || busy} /></Field>
+          <Field label={t("propertyManagement.addAttachments")}><input type="file" multiple accept="image/png,image/jpeg,image/webp,.pdf,.txt,.doc,.docx" onChange={uploadAttachments} disabled={uploading || busy} /></Field>
           {uploading && <p className="mt-3 text-sm text-slate-500">Enviando arquivos...</p>}
           {fileError && <p role="alert" className="mt-3 text-sm text-red-600">{fileError}</p>}
-          {(editing.attachments || []).length ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{editing.attachments.map((file) => <div key={file.id} className="flex min-w-0 items-center gap-3 rounded-xl border p-3 dark:border-slate-700">{file.type.startsWith("image/") && photoUrls[file.id] ? <img src={photoUrls[file.id]} alt={file.name} className="h-20 w-24 shrink-0 rounded-lg object-cover" /> : <div className="flex h-20 w-24 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs dark:bg-slate-800">{file.type.startsWith("image/") ? "Foto" : "Documento"}</div>}<div className="min-w-0 flex-1"><p className="break-all text-sm">{file.name}</p><div className="mt-2 flex gap-3 text-sm"><button type="button" className="underline" onClick={() => downloadAttachment(file)}>Abrir</button><button type="button" className="text-red-600 underline" onClick={() => removeAttachment(file)}>Remover</button></div></div></div>)}</div> : <p className="mt-3 text-sm text-slate-500">Nenhum anexo cadastrado.</p>}
+          {(editing.attachments || []).length ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{editing.attachments.map((file) => <div key={file.id} className="flex min-w-0 items-center gap-3 rounded-xl border p-3 dark:border-slate-700">{file.type.startsWith("image/") && photoUrls[file.id] ? <img src={photoUrls[file.id]} alt={file.name} className="h-20 w-24 shrink-0 rounded-lg object-cover" /> : <div className="flex h-20 w-24 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs dark:bg-slate-800">{file.type.startsWith("image/") ? "Foto" : "Documento"}</div>}<div className="min-w-0 flex-1"><p className="break-all text-sm">{file.name}</p><div className="mt-2 flex gap-3 text-sm"><button type="button" className="underline" onClick={() => downloadAttachment(file)}>{t("propertyManagement.open")}</button><button type="button" className="text-red-600 underline" onClick={() => removeAttachment(file)}>{t("propertyManagement.remove")}</button></div></div></div>)}</div> : <p className="mt-3 text-sm text-slate-500">Nenhum anexo cadastrado.</p>}
         </Card>
       )}
 
       {!creating && !editing && !showNews && <Card title={showArchived ? "Buscar captação arquivada" : "Encontrar um imóvel"}>
         <div className="grid gap-3 md:grid-cols-3">
-          <Field label="Buscar por imóvel ou proprietário"><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nome, código, bairro, cidade ou proprietário" /></Field>
-          <Field label="Finalidade"><select value={purposeFilter} onChange={(event) => setPurposeFilter(event.target.value)}><option value="all">Todas</option><option value="sale">Venda</option><option value="rent">Locação</option><option value="both">Venda e locação</option></select></Field>
-          <Field label="Etapa da captação"><select value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}><option value="all">Todas as etapas</option>{ACQUISITION_STAGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+          <Field label={t("propertyManagement.searchPlaceholder")}><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("propertyManagement.searchHelp")} /></Field>
+          <Field label={t("propertyManagement.purpose")}><select value={purposeFilter} onChange={(event) => setPurposeFilter(event.target.value)}><option value="all">{t("propertyManagement.all")}</option><option value="sale">Venda</option><option value="rent">Locação</option><option value="both">{t("propertyManagement.saleRent")}</option></select></Field>
+          <Field label={t("propertyManagement.acquisitionStage")}><select value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}><option value="all">{t("propertyManagement.allStages")}</option>{ACQUISITION_STAGES.map(([value]) => <option key={value} value={value}>{stageLabel(value)}</option>)}</select></Field>
         </div>
       </Card>}
 
-      {!creating && !editing && !showNews && (visible.length === 0 ? <Card><div className="py-8 text-center"><p className="font-semibold">{showArchived ? "Nenhuma captação arquivada" : "Nenhum imóvel encontrado"}</p><p className="mt-1 text-sm text-slate-500">{showArchived ? "Quando você arquivar um imóvel, ele ficará disponível aqui para restauração." : "Ajuste os filtros ou comece uma nova captação."}</p><div className="mt-4">{!showArchived && <Button onClick={startCreate}>Iniciar captação</Button>}</div></div></Card> : (
+      {!creating && !editing && !showNews && (visible.length === 0 ? <Card><div className="py-8 text-center"><p className="font-semibold">{showArchived ? t("propertyManagement.noneArchived") : t("propertyManagement.noneFound")}</p><p className="mt-1 text-sm text-slate-500">{showArchived ? t("propertyManagement.restoreHelp") : t("propertyManagement.filterHelp")}</p><div className="mt-4">{!showArchived && <Button onClick={startCreate}>{t("propertyManagement.capture")}</Button>}</div></div></Card> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visible.map((item) => (
             <Card key={item.id}>
               <PropertyCover tenantId={tenantId} property={item} />
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{item.code || "CAPTAÇÃO"}</p><h3 className="mt-1 line-clamp-2 font-semibold">{item.title || "Imóvel sem título"}</h3><p className="mt-1 text-sm text-slate-500">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ") || "Localização não informada"}</p>
+                <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{item.code || "CAPTAÇÃO"}</p><h3 className="mt-1 line-clamp-2 font-semibold">{item.title || t("propertyManagement.titleMissing")}</h3><p className="mt-1 text-sm text-slate-500">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ") || t("propertyManagement.locationUnknown")}</p>
                   {item.isDraft && <span className="mt-2 inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-200">Rascunho · continuar depois</span>}</div>
                 <span className="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{purposeLabel(item.purpose)}</span>
               </div>
               <div className="my-4 space-y-1 border-y border-slate-100 py-3 text-sm dark:border-slate-700">
-                {item.salePrice > 0 && <p><span className="text-slate-500">Venda:</span> <b>{money(item.salePrice)}</b></p>}
-                {item.rentPrice > 0 && <p><span className="text-slate-500">Aluguel:</span> <b>{money(item.rentPrice)} / mês</b></p>}
-                {item.marketValue > 0 && <p><span className="text-slate-500">Avaliação:</span> {money(item.marketValue)}</p>}
-                <p><span className="text-slate-500">Proprietário:</span> {item.ownerName || "Não informado"}</p>
+                {item.salePrice > 0 && <p><span className="text-slate-500">{t("propertyManagement.sale")}:</span> <b>{money(item.salePrice)}</b></p>}
+                {item.rentPrice > 0 && <p><span className="text-slate-500">{t("propertyManagement.rent")}:</span> <b>{money(item.rentPrice)} / mês</b></p>}
+                {item.marketValue > 0 && <p><span className="text-slate-500">{t("propertyManagement.marketValue")}:</span> {money(item.marketValue)}</p>}
+                <p><span className="text-slate-500">{t("propertyManagement.ownerName")}:</span> {item.ownerName || t("propertyManagement.notInformed")}</p>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium dark:bg-slate-800">{item.isDraft ? "Rascunho" : stageLabel(item.acquisitionStage)}</span><p className="mt-2 text-xs text-slate-500">{item.attachments?.length || 0} arquivo(s) · {item.area ? item.area + " m²" : "Área não informada"}</p></div>
-                <div className="flex flex-wrap gap-2"><Button type="button" secondary onClick={() => startEdit(item)}>Abrir</Button><Button type="button" secondary onClick={() => run("property", { id: item.id, archived: !item.archived })}>{item.archived ? "Restaurar na carteira" : "Arquivar"}</Button></div>
+                <div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium dark:bg-slate-800">{item.isDraft ? t("propertyManagement.draft") : stageLabel(item.acquisitionStage)}</span><p className="mt-2 text-xs text-slate-500">{item.attachments?.length || 0} {t("propertyManagement.fileCount", { count: item.attachments?.length || 0 })} · {item.area ? item.area + " m²" : t("propertyManagement.areaUnknown")}</p></div>
+                <div className="flex flex-wrap gap-2"><Button type="button" secondary onClick={() => startEdit(item)}>{t("propertyManagement.open")}</Button><Button type="button" secondary onClick={() => run("property", { id: item.id, archived: !item.archived })}>{item.archived ? "Restaurar na carteira" : "Arquivar"}</Button></div>
               </div>
             </Card>
           ))}
         </div>
       ))}
 
-      {showNews && <Card title="Publicações no site">
+      {showNews && <Card title={t("propertyManagement.sitePublications")}>
         <p className="text-sm text-slate-500">Notícias, comunicados e novidades da imobiliária. Mantenha este conteúdo atualizado para os visitantes do site.</p>
         <form onSubmit={saveNews} className="mt-4 space-y-4">
           {newsItems.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500 dark:bg-slate-800">Nenhuma notícia cadastrada.</p>}
-          {newsItems.map((item, index) => <fieldset key={index} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2"><legend className="px-2">Notícia {index + 1}</legend><Field label="Data"><input type="date" value={item.date || ""} onChange={(event) => updateNews(index, "date", event.target.value)} required /></Field><Field label="Título"><input value={item.title || ""} maxLength={120} onChange={(event) => updateNews(index, "title", event.target.value)} required /></Field><Field label="Imagem HTTPS (opcional)"><input type="url" value={item.image || ""} onChange={(event) => updateNews(index, "image", event.target.value)} placeholder="https://..." /></Field><Field label="Conteúdo"><textarea rows="4" value={item.body || ""} maxLength={3000} onChange={(event) => updateNews(index, "body", event.target.value)} required /></Field><label className="flex items-center gap-2 text-sm"><input className="w-auto" type="checkbox" checked={item.enabled === true} onChange={(event) => updateNews(index, "enabled", event.target.checked)} />Publicar no site</label><button type="button" className="text-left text-sm underline" onClick={() => setNewsItems((items) => items.filter((_, i) => i !== index))}>Remover notícia</button></fieldset>)}
-          <div className="flex flex-wrap gap-2"><Button type="button" secondary disabled={newsItems.length >= 30} onClick={() => setNewsItems((items) => [...items, { title: "", body: "", date: new Date().toLocaleDateString("en-CA"), image: "", enabled: false }])}>Adicionar notícia</Button><Button disabled={busy}>{busy ? "Salvando..." : "Salvar notícias"}</Button></div>
+          {newsItems.map((item, index) => <fieldset key={index} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2"><legend className="px-2">Notícia {t("propertyManagement.newsNumber", { number: index + 1 })}</legend><Field label={t("propertyManagement.date")}><input type="date" value={item.date || ""} onChange={(event) => updateNews(index, "date", event.target.value)} required /></Field><Field label={t("propertyManagement.title")}><input value={item.title || ""} maxLength={120} onChange={(event) => updateNews(index, "title", event.target.value)} required /></Field><Field label="Imagem HTTPS (opcional)"><input type="url" value={item.image || ""} onChange={(event) => updateNews(index, "image", event.target.value)} placeholder="https://..." /></Field><Field label={t("propertyManagement.newsContent")}><textarea rows="4" value={item.body || ""} maxLength={3000} onChange={(event) => updateNews(index, "body", event.target.value)} required /></Field><label className="flex items-center gap-2 text-sm"><input className="w-auto" type="checkbox" checked={item.enabled === true} onChange={(event) => updateNews(index, "enabled", event.target.checked)} />{t("propertyManagement.publishSite")}</label><button type="button" className="text-left text-sm underline" onClick={() => setNewsItems((items) => items.filter((_, i) => i !== index))}>{t("propertyManagement.removeNews")}</button></fieldset>)}
+          <div className="flex flex-wrap gap-2"><Button type="button" secondary disabled={newsItems.length >= 30} onClick={() => setNewsItems((items) => [...items, { title: "", body: "", date: new Date().toLocaleDateString("en-CA"), image: "", enabled: false }])}>{t("propertyManagement.addNews")}</Button><Button disabled={busy}>{busy ? t("propertyManagement.saving") : t("propertyManagement.saveNews")}</Button></div>
         </form>
       </Card>}
     </div>
