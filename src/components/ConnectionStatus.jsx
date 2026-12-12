@@ -62,7 +62,7 @@ export function ConnectionStatus({ sync, contextLabel = "esta página" }) {
 
   return (
     <span role="status" aria-live="polite" title={title}
-      className={"inline-flex max-w-[45vw] shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold sm:gap-2 sm:px-2.5 sm:text-xs " + color}>
+      className={"inline-flex max-w-[42vw] shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold sm:gap-2 sm:px-2.5 sm:text-xs " + color}>
       <Icon size={14} aria-hidden="true" className={sync?.status === "failed" && !updatedAt && !offline ? "animate-spin" : ""} />
       <span className="truncate">{label}</span>
     </span>
