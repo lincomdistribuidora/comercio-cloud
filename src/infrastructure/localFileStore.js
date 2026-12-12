@@ -18,7 +18,7 @@ const TYPES = [
 /** Valida anexos locais. Firebase terá validação independente nas regras e no backend. */
 export function validateFile(file) {
   if (!file || !TYPES.includes(file.type))
-    throw new Error("Use PNG, JPEG, WebP, PDF, TXT, DOC ou DOCX.");
+    throw new Error("Use PNG, JPEG, WebP, PDF, TXT, DOC, DOCX, MP4, WebM, MOV ou GLB.");
   const limit = file.type.startsWith("video/") || file.type === "model/gltf-binary" ? MAX_FILE : 20 * 1024 * 1024;
   if (file.size <= 0 || file.size > limit)
     throw new Error(`O arquivo precisa ter entre 1 byte e ${Math.round(limit / 1024 / 1024)} MB.`);
