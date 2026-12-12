@@ -1553,14 +1553,17 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold">Prévia: assim o cartão aparece na lista</p>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">Esta prévia usa o nome, apresentação, categoria e ícone. A cor fica salva no produto, mas não aparece no cartão da lista.</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">A cor de identificação escolhida é aplicada ao cartão e ao bloco do ícone nesta prévia.</p>
                     </div>
                     <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold" style={{ borderColor: preview.color }}>
                       <span className="h-4 w-4 rounded-full border border-black/10" style={{ backgroundColor: preview.color }} aria-hidden="true" />
                       {preview.color.toUpperCase()}
                     </span>
                   </div>
-                  <article className="mt-3 max-w-xl rounded-xl border bg-surface p-4 shadow-sm">
+                  <article
+                    className="mt-3 max-w-xl rounded-xl border bg-surface p-4 shadow-sm"
+                    style={{ borderColor: preview.color, borderTopWidth: "4px" }}
+                  >
                     <div className="flex items-start gap-3">
                       {preview.imageId && <ProductImage tenantId={tenantId} product={{ id: edit?.id || "", imageId: preview.imageId }} />}
                       <div className="min-w-0 flex-1">
@@ -1568,7 +1571,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                         <p className="text-sm font-semibold">{previewVariant}</p>
                         <p className="text-xs text-slate-500 dark:text-slate-300">{previewGroup}</p>
                       </div>
-                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-100" aria-hidden="true">
+                      <div
+                        className="grid h-10 w-10 shrink-0 place-items-center rounded-lg"
+                        style={{ backgroundColor: preview.color, color: "#fff" }}
+                        aria-hidden="true"
+                      >
                         {renderProductIcon(productIconOptions.find((item) => item.id === productFieldValue("productIcon", edit?.productIcon || "package")), productFieldValue("productIcon", edit?.productIcon || "package"), "text-xl")}
                       </div>
                     </div>
