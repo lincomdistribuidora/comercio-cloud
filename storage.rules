@@ -35,6 +35,22 @@ service firebase.storage {
       ).data.publicSite.enabled == true;
     }
 
+    function publicProperty(tid, propertyId) {
+      let property = firestore.get(
+        /databases/(default)/documents/tenants/$(tid)/properties/$(propertyId)
+      ).data;
+      return published(tid) && property.published == true &&
+        property.status == "available" && property.archived != true;
+    }
+
+    function propertyMediaSizeAllowed(category) {
+      let largeMedia = category == "property-attachments" && request.resource.contentType.matches('video/(mp4|webm|quicktime)');
+      return request.resource.size > 0 &&
+        (largeMedia
+          ? request.resource.size <= 200 * 1024 * 1024
+          : request.resource.size <= 20 * 1024 * 1024);
+    }
+
     function image() {
       return request.resource.size > 0 &&
         request.resource.size <= 20 * 1024 * 1024 &&
@@ -67,6 +83,16 @@ service firebase.storage {
         : (category == "menus" && permitted(tid, "website.manage"));
     }
 
+    match /tenants/{tid}/public/property-scenes/{propertyId}/{id} {
+      allow read: if publicProperty(tid, propertyId) ||
+        permitted(tid, "properties.manage");
+      allow create, update: if permitted(tid, "properties.manage") &&
+        request.resource.contentType == "model/gltf-binary" &&
+        request.resource.size > 0 &&
+        request.resource.size <= 200 * 1024 * 1024;
+      allow delete: if permitted(tid, "properties.manage");
+    }
+
     match /tenants/{tid}/private/{category}/{id} {
       allow read: if activeMember(tid) && (
         category == "products" ||
@@ -80,8 +106,7 @@ service firebase.storage {
         : ((category == "files" && permitted(tid, "files.manage") ||
             category == "customer-attachments" && permitted(tid, "customers.manage") ||
             category == "property-attachments" && permitted(tid, "properties.manage")) &&
-          request.resource.size > 0 &&
-          request.resource.size <= 20 * 1024 * 1024 &&
+          propertyMediaSizeAllowed(category) &&
           request.resource.contentType in [
             "image/png",
             "image/jpeg",
@@ -89,8 +114,11 @@ service firebase.storage {
             "application/pdf",
             "text/plain",
             "application/msword",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          ]);
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "video/mp4",
+            "video/webm",
+            "video/quicktime"
+          ] && (category == "property-attachments" || !request.resource.contentType.matches("video/(mp4|webm|quicktime)")));
 
       allow delete: if
         (category == "products" && permitted(tid, "products.write")) ||
