@@ -794,7 +794,8 @@
         "law": "法律事務所",
         "engineering": "エンジニアリング",
         "pharmacy": "薬局",
-        "petshop": "ペットショップ"
+        "petshop": "ペットショップ",
+        "phoneAccessories": "携帯アクセサリー・修理"
       },
       "carousel": {
         "carouselTitle": "現在利用できる業種",
@@ -809,7 +810,8 @@
         "next": "次の業種を見る",
         "cardDescription": "業種ごとの機能と利用可能なモジュールを確認できます。",
         "previewCardDescription": "コミュニティとともに調査・計画中の業種です。"
-      }
+      },
+      "phoneAccessories": "携帯電話、ケース、アクセサリーの販売と在庫・顧客・販売管理。"
     },
     "sponsors": {
       "aria": "Orbitaで紹介されている事業者",
