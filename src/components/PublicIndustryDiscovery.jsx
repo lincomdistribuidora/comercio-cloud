@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { httpsCallable } from "firebase/functions";
-import { ArrowRight, Check, Package, Users } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Package, Users } from "lucide-react";
+import { INDUSTRIES } from "../domain/industryCatalog";
 import { firebase, isFirebase } from "../infrastructure/firebase";
 
 const segments = [
@@ -12,6 +13,11 @@ export function PublicIndustryDiscovery() {
   const { t } = useTranslation();
   const [form, setForm] = useState({ category:"services", segment:"", otherSegment:"", businessName:"", contactName:"", email:"", city:"", desiredFeatures:"", consent:false, website:"" });
   const [state, setState] = useState({ busy:false, message:"", error:false });
+  const availableRef = useRef(null);
+  const previewRef = useRef(null);
+  const segmentKeys = { snack_bar:"snackBar", tobacco_shop:"tobaccoShop", independent_seller:"independentSeller", real_estate:"realEstate", real_estate_agent:"agent", construction_company:"construction", public_transport:"transit", beauty_salon:"beautySalon" };
+  const segmentLabel = id => t("publicSite.industry.segments." + (segmentKeys[id] || id));
+  const scrollSegments = (ref, direction) => ref.current?.scrollBy({ left: direction * Math.max(260, ref.current.clientWidth * .8), behavior:"smooth" });
   const change = (key, value) => setForm(current => ({...current,[key]:value}));
   async function submit(event) {
     event.preventDefault();
@@ -29,6 +35,14 @@ export function PublicIndustryDiscovery() {
   return <section id="segmentos" className="scroll-mt-24 border-y border-white/10 bg-[#0b1928]">
     <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
       <div className="max-w-3xl"><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">{t("publicSite.industry.eyebrow")}</p><h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">{t("publicSite.industry.title")}</h2><p className="mt-5 leading-relaxed text-slate-400">{t("publicSite.industry.description")}</p></div>
+      <section aria-labelledby="available-segments-title" className="mt-9">
+        <div className="flex flex-wrap items-end justify-between gap-4"><div><h3 id="available-segments-title" className="text-2xl font-bold">{t("publicSite.industry.carousel.carouselTitle")}</h3><p className="mt-2 text-sm text-slate-400">{t("publicSite.industry.carousel.carouselDescription")}</p></div><div className="flex gap-2"><button type="button" aria-label={t("publicSite.industry.carousel.previous")} onClick={() => scrollSegments(availableRef,-1)} className="rounded-full border border-white/15 p-2 hover:bg-white/5"><ChevronLeft size={18}/></button><button type="button" aria-label={t("publicSite.industry.carousel.next")} onClick={() => scrollSegments(availableRef,1)} className="rounded-full border border-white/15 p-2 hover:bg-white/5"><ChevronRight size={18}/></button></div></div>
+        <div ref={availableRef} className="mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3">{INDUSTRIES.filter(item=>item.active).map(item=><article key={item.id} className="w-64 shrink-0 snap-start rounded-2xl border border-cyan-300/25 bg-[#10263a] p-5"><span className="text-xs font-bold uppercase tracking-wider text-cyan-300">{t("publicSite.industry.carousel.active")}</span><h4 className="mt-3 text-lg font-semibold">{segmentLabel(item.id)}</h4><p className="mt-2 min-h-10 text-sm text-slate-400">{t("publicSite.industry.carousel.cardDescription")}</p><a href="/#/planos" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-cyan-200 hover:text-white">{t("publicSite.industry.carousel.segmentAction")} <ArrowRight size={15}/></a></article>)}</div>
+      </section>
+      <section aria-labelledby="preview-segments-title" className="mt-8 rounded-3xl border border-amber-300/20 bg-amber-300/[.035] p-6 sm:p-7">
+        <div className="flex flex-wrap items-end justify-between gap-4"><div><h3 id="preview-segments-title" className="text-2xl font-bold">{t("publicSite.industry.carousel.previewTitle")}</h3><p className="mt-2 text-sm text-slate-400">{t("publicSite.industry.carousel.previewDescription")}</p></div><div className="flex gap-2"><button type="button" aria-label={t("publicSite.industry.carousel.previous")} onClick={() => scrollSegments(previewRef,-1)} className="rounded-full border border-white/15 p-2 hover:bg-white/5"><ChevronLeft size={18}/></button><button type="button" aria-label={t("publicSite.industry.carousel.next")} onClick={() => scrollSegments(previewRef,1)} className="rounded-full border border-white/15 p-2 hover:bg-white/5"><ChevronRight size={18}/></button></div></div>
+        <div ref={previewRef} className="mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3">{INDUSTRIES.filter(item=>!item.active).map(item=><article key={item.id} className="w-64 shrink-0 snap-start rounded-2xl border border-amber-300/20 bg-[#121e2b] p-5"><span className="text-xs font-bold uppercase tracking-wider text-amber-200">{t("publicSite.industry.carousel.preview")}</span><h4 className="mt-3 text-lg font-semibold">{segmentLabel(item.id)}</h4><p className="mt-2 min-h-10 text-sm text-slate-400">{t("publicSite.industry.carousel.previewCardDescription")}</p><button type="button" onClick={() => document.getElementById("sugestoes")?.scrollIntoView({behavior:"smooth"})} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-amber-100 hover:text-white">{t("publicSite.industry.carousel.suggestAction")} <ArrowRight size={15}/></button></article>)}</div>
+      </section>
       <div className="mt-10 grid gap-5 lg:grid-cols-2">
         <article className="rounded-3xl border border-cyan-300/20 bg-[#10263a] p-7">
           <div className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-cyan-300/10 text-cyan-200"><Users size={24}/></span><div><p className="text-xs font-bold uppercase tracking-wider text-cyan-300">{t("publicSite.industry.exampleOne")}</p><h3 className="text-xl font-bold">{t("publicSite.industry.services")}</h3></div></div>
