@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T18:51:17.146Z",
+  "updatedAt": "2026-12-12T18:52:29.671Z",
   "reports": [
     {
       "id": "48561960255-1",
@@ -10227,6 +10227,113 @@
         "functionsTests": "success",
         "functionsCheck": "success",
         "build": "failure",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49012451295-1",
+      "createdAt": "2026-12-12T18:52:28.832Z",
+      "version": "0.41.0",
+      "branch": "dev",
+      "commit": "656e0f8d1dc46f0ff4fc7f10480a2695bf803c69",
+      "runId": "49012451295",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49012451295",
+      "lint": {
+        "status": "failure",
+        "errors": 0,
+        "warnings": 2,
+        "findings": [
+          {
+            "file": "src/components/DeveloperPortfolioEditor.jsx",
+            "line": 17,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          },
+          {
+            "file": "src/components/SessionGreeting.jsx",
+            "line": 15,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          }
+        ]
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-12T18:52:27.835Z",
+        "assetCount": 73,
+        "totalBytes": 2538593,
+        "totalGzipBytes": 754459,
+        "javascript": {
+          "assetCount": 67,
+          "bytes": 2406983,
+          "gzipBytes": 691645
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 80004,
+          "gzipBytes": 13548
+        },
+        "largestAssets": [
+          {
+            "name": "assets/firebase-Yhie4ZH4.js",
+            "bytes": 663893,
+            "gzipBytes": 154465
+          },
+          {
+            "name": "assets/main-zH6jmfnN.js",
+            "bytes": 472722,
+            "gzipBytes": 153142
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/WorkspacePages-BecsJcq_.js",
+            "bytes": 211024,
+            "gzipBytes": 60020
+          },
+          {
+            "name": "assets/PartnerPortal-CRwJNzEv.js",
+            "bytes": 104136,
+            "gzipBytes": 25332
+          },
+          {
+            "name": "assets/repository-FA3TckU4.js",
+            "bytes": 88025,
+            "gzipBytes": 28043
+          },
+          {
+            "name": "assets/main-DrrycBdq.css",
+            "bytes": 80004,
+            "gzipBytes": 13548
+          },
+          {
+            "name": "assets/App-iooQOjE4.js",
+            "bytes": 77470,
+            "gzipBytes": 23852
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
         "securityAudit": "passed"
       },
       "vulnerabilities": {
