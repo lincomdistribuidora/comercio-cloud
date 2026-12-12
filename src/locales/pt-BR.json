@@ -2542,5 +2542,23 @@
     "portfolio": "Portfólio",
     "email": "E-mail",
     "activeSince": "Ativo desde {{date}}"
+  },
+  "propertyManagement": {
+    "mediaHelp": "Anexe fotos e documentos ou grave um vídeo do imóvel pelo celular. Para gerar o modelo 3D neste notebook, extraia imagens do vídeo e processe-as no WebODM local; depois envie o arquivo .glb aqui. Vídeos ficam privados; o modelo só aparece no site quando o imóvel está publicado.",
+    "recordTour": "Gravar vídeo do imóvel",
+    "add3DModel": "Adicionar modelo 3D (.glb)",
+    "sceneUploading": "Enviando modelo 3D…",
+    "sceneReady": "Modelo 3D publicado no anúncio.",
+    "sceneInvalid": "Escolha um arquivo .glb válido de até 200 MB.",
+    "confirmRemoveScene": "Remover o modelo 3D deste imóvel?",
+    "video": "Vídeo",
+    "photo": "Foto",
+    "document": "Documento",
+    "noMedia": "Nenhuma mídia anexada."
+  },
+  "storefront": {
+    "sceneLoading": "Carregando a visita 3D…",
+    "sceneTitle": "Explore este imóvel em 3D",
+    "sceneAlt": "Modelo 3D de {{title}}"
   }
 }
