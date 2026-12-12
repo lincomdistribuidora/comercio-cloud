@@ -11,6 +11,27 @@ import { defaultPropertyAreaBasis, emptyPropertyPricingStudy, propertyPricingStu
 const ACQUISITION_STAGES = [["new"], ["contacted"], ["visit_scheduled"], ["under_evaluation"], ["documentation"], ["authorized"], ["published"], ["closed"]];
 const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "video/mp4", "video/webm", "video/quicktime"];
 
+async function prepareTourPanorama(file) {
+  if (!file || file.size < 1 || file.size > 20 * 1024 * 1024) throw new Error("tourInvalidSize");
+  const bitmap = await createImageBitmap(file);
+  try {
+    const ratio = bitmap.width / bitmap.height;
+    if (bitmap.width < 1600 || bitmap.height < 800 || ratio < 1.7 || ratio > 2.3) throw new Error("tourInvalidRatio");
+    const cropWidth = Math.min(bitmap.width, bitmap.height * 2);
+    const cropHeight = cropWidth / 2;
+    const sx = (bitmap.width - cropWidth) / 2, sy = (bitmap.height - cropHeight) / 2;
+    const width = Math.min(4096, Math.floor(cropWidth)), height = Math.floor(width / 2);
+    const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("tourProcessingError");
+    context.drawImage(bitmap, sx, sy, cropWidth, cropHeight, 0, 0, width, height);
+    const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("tourProcessingError")), "image/jpeg", 0.82));
+    if (blob.size > 20 * 1024 * 1024) throw new Error("tourInvalidSize");
+    const safeName = (file.name || "panorama").replace(/\.[^.]+$/, "");
+    return { file: new File([blob], safeName + ".jpg", { type: "image/jpeg" }), width, height };
+  } finally { bitmap.close?.(); }
+}
+
 function PropertyCover({ tenantId, property }) {
   const { t } = useTranslation();
   const [srcState, setSrcState] = useState(null);
@@ -53,6 +74,8 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   const [newsItems, setNewsItems] = useState(() => data.settings?.publicSite?.news || []);
   const [uploading, setUploading] = useState(false);
   const [sceneUploading, setSceneUploading] = useState(false);
+  const [tourUploading, setTourUploading] = useState(false);
+  const [tourArea, setTourArea] = useState("living-0");
   const [fileError, setFileError] = useState("");
   const [geo, setGeo] = useState({});
   const [submitError, setSubmitError] = useState("");
@@ -265,6 +288,32 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     }
   }
 
+  async function uploadTourPanorama(event, area) {
+    const source = event.target.files?.[0]; event.target.value = "";
+    if (!editing?.id || !source || tourUploading) return;
+    setTourUploading(true); setFileError(""); let uploaded = null;
+    try {
+      const prepared = await prepareTourPanorama(source);
+      uploaded = await propertyAttachmentStore.uploadTourPanorama(tenantId, editing.id, prepared.file);
+      const space = { id: area.id, type: area.type, index: area.index, mediaId: uploaded.id, size: uploaded.size, width: prepared.width, height: prepared.height, contentType: "image/jpeg", capturedAt: new Date().toISOString() };
+      const previous = (editing.tour?.spaces || []).find(item => item.id === area.id);
+      if (!await run("propertyTour", { propertyId: editing.id, space })) { await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, uploaded.id).catch(() => {}); return; }
+      setEditing(current => current ? { ...current, tour: { spaces: [...(current.tour?.spaces || []).filter(item => item.id !== area.id), space] } } : current);
+      if (previous?.mediaId) await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, previous.mediaId).catch(() => {});
+    } catch (error) {
+      if (uploaded?.id) await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, uploaded.id).catch(() => {});
+      setFileError(error.message?.startsWith("tour") ? t("propertyManagement." + error.message) : (error.message || t("propertyManagement.uploadFailed")));
+    } finally { setTourUploading(false); }
+  }
+
+  async function removeTourPanorama(space) {
+    if (!confirm(t("propertyManagement.tourRemoveConfirm"))) return;
+    if (await run("propertyTour", { propertyId: editing.id, removeId: space.id })) {
+      await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, space.mediaId).catch(() => {});
+      setEditing(current => current ? { ...current, tour: { spaces: (current.tour?.spaces || []).filter(item => item.id !== space.id) } } : current);
+    }
+  }
+
   async function removeSceneAsset() {
     if (!editing?.scene?.id || !confirm(t("propertyManagement.confirmRemoveScene"))) return;
     if (await run("propertyScene", { propertyId: editing.id, scene: null })) {
@@ -403,6 +452,32 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
 
       {editing?.id && (
         <Card title="Fotos, documentos e contratos">
+          <section className="mb-5 rounded-2xl border border-cyan-300 bg-cyan-50/50 p-4 dark:border-cyan-900 dark:bg-cyan-950/20">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{t("propertyManagement.tourTitle")}</h3><p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-300">{t("propertyManagement.tourIntro")}</p></div><span className="rounded-full border px-3 py-1 text-xs">{t("propertyManagement.tourPointCount", { count: editing.tour?.spaces?.length || 0 })}</span></div>
+            <p className="mt-3 text-sm">{editing.latitude != null && editing.latitude !== "" && Number.isFinite(Number(editing.latitude)) && editing.longitude != null && editing.longitude !== "" && Number.isFinite(Number(editing.longitude)) ? t("propertyManagement.tourMapLinked") : t("propertyManagement.tourMapMissing")}</p>
+            <p className="mt-2 text-xs text-slate-500">{t("propertyManagement.tourCaptureHelp")}</p>
+            {(() => {
+              const areas = [
+                { id: "entrance-0", type: "entrance", index: 0 },
+                { id: "living-0", type: "living", index: 0 },
+                { id: "kitchen-0", type: "kitchen", index: 0 },
+                ...Array.from({ length: Math.min(20, Number(editing.bedrooms) || 0) }, (_, index) => ({ id: "bedroom-" + (index + 1), type: "bedroom", index: index + 1 })),
+                ...Array.from({ length: Math.min(20, Number(editing.bathrooms) || 0) }, (_, index) => ({ id: "bathroom-" + (index + 1), type: "bathroom", index: index + 1 })),
+                { id: "exterior-0", type: "exterior", index: 0, optional: true }, { id: "balcony-0", type: "balcony", index: 0, optional: true },
+              ];
+              const currentArea = areas.find(item => item.id === tourArea) || areas[0];
+              const spaces = editing.tour?.spaces || [];
+              const areaLabel = area => t("propertyManagement.tourAreas." + area.type, { index: area.index });
+              const hasPin = editing.latitude != null && editing.latitude !== "" && editing.longitude != null && editing.longitude !== "" && Number.isFinite(Number(editing.latitude)) && Number.isFinite(Number(editing.longitude));
+              return <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.9fr)]">
+                <div><label className="block text-sm font-medium">{t("propertyManagement.tourArea")}<select className="mt-1 w-full" value={currentArea.id} onChange={event => setTourArea(event.target.value)}>{areas.map(area => <option key={area.id} value={area.id}>{areaLabel(area)}{area.optional ? " · " + t("propertyManagement.tourOptional") : ""}{spaces.some(item => item.id === area.id) ? " ✓" : ""}</option>)}</select></label>
+                  <label className={"mt-3 flex min-h-12 items-center justify-center rounded-xl px-4 py-3 text-center font-semibold text-white " + (hasPin && !tourUploading && !busy ? "cursor-pointer bg-cyan-600 hover:bg-cyan-700" : "cursor-not-allowed bg-slate-400")}>{spaces.some(item => item.id === currentArea.id) ? t("propertyManagement.tourReplace") : t("propertyManagement.tourCapture")}<input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled={tourUploading || busy || !hasPin} onChange={event => uploadTourPanorama(event, currentArea)} /></label>
+                  {tourUploading && <p className="mt-2 text-sm text-slate-500">{t("propertyManagement.tourUploading")}</p>}
+                </div>
+                <div className="space-y-2">{spaces.length ? [...spaces].sort((a,b) => areas.findIndex(x => x.id === a.id) - areas.findIndex(x => x.id === b.id)).map(space => { const area = areas.find(item => item.id === space.id) || { type: space.type, index: space.index }; return <div key={space.id} className="flex items-center justify-between gap-3 rounded-xl border bg-white p-3 text-sm dark:bg-slate-900"><span className="font-medium">{areaLabel(area)} · {t("propertyManagement.tourSaved")}</span><button type="button" className="text-red-600 underline" onClick={() => removeTourPanorama(space)}>{t("propertyManagement.remove")}</button></div>; }) : <p className="rounded-xl border border-dashed p-3 text-sm text-slate-500">{t("propertyManagement.tourNoSpaces")}</p>}</div>
+              </div>;
+            })()}
+          </section>
           <p className="mb-4 text-sm text-slate-500">{t("propertyManagement.mediaHelp")}</p>
           <div className="grid gap-3 sm:grid-cols-2"><Field label={t("propertyManagement.addAttachments")}><input type="file" multiple accept="image/png,image/jpeg,image/webp,.pdf,.txt,.doc,.docx" onChange={uploadAttachments} disabled={uploading || busy} /></Field><Field label={t("propertyManagement.recordTour")}><input type="file" accept="video/mp4,video/webm,video/quicktime" capture="environment" onChange={uploadAttachments} disabled={uploading || busy} /></Field></div>
           <Field label={t("propertyManagement.add3DModel")}><input type="file" accept=".glb,model/gltf-binary" onChange={uploadSceneFile} disabled={sceneUploading || busy} /></Field>
