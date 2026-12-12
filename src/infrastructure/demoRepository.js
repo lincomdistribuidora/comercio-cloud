@@ -1425,6 +1425,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             marketValue: Number(payload.marketValue || 0),
             ownerAskingPrice: Number(payload.ownerAskingPrice || 0),
             evaluationNotes: String(payload.evaluationNotes || "").trim(),
+            pricingStudy: payload.pricingStudy || null,
             acquisitionStage: payload.acquisitionStage || "new",
             exclusivityUntil: String(payload.exclusivityUntil || ""),
             attachments: current?.attachments || [],
