@@ -6,7 +6,7 @@ import { getPropertySubmissionIssue } from "./propertySubmission.js";
 import { propertyAttachmentStore } from "../infrastructure/propertyAttachmentStore";
 import { PropertyLocationPicker } from "../components/PropertyLocationPicker";
 import { PropertyPricingStudy } from "../components/PropertyPricingStudy";
-import { emptyPropertyPricingStudy, propertyPricingStudyForEditor } from "../domain/propertyPricing";
+import { defaultPropertyAreaBasis, emptyPropertyPricingStudy, propertyPricingStudyForEditor } from "../domain/propertyPricing";
 
 const ACQUISITION_STAGES = [["new"], ["contacted"], ["visit_scheduled"], ["under_evaluation"], ["documentation"], ["authorized"], ["published"], ["closed"]];
 const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
@@ -45,6 +45,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   const [showNews, setShowNews] = useState(false);
   const [step, setStep] = useState(0);
   const [purpose, setPurpose] = useState("sale");
+  const [propertyType, setPropertyType] = useState("apartment");
   const [condominiumStatus, setCondominiumStatus] = useState("not_applicable");
   const [condominiumNotes, setCondominiumNotes] = useState("");
   const [showArchived, setShowArchived] = useState(false);
@@ -56,6 +57,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   const [submitError, setSubmitError] = useState("");
   const [pricingStudy, setPricingStudy] = useState(emptyPropertyPricingStudy);
   const [targetArea, setTargetArea] = useState("");
+  const [landAreaDraft, setLandAreaDraft] = useState("");
   const [marketValueDraft, setMarketValueDraft] = useState("");
   const [photoUrlState, setPhotoUrlState] = useState(null);
   const photoUrls = photoUrlState?.tenantId === tenantId &&
@@ -140,6 +142,8 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       pricingStudy: { ...pricingStudy, samples: (pricingStudy.samples || []).map(({ price, ...sample }) => ({ ...sample, priceCents: Math.round(Number(price || 0) * 100) })) },
       ownerAskingPrice: Math.round(Number(values.ownerAskingPrice || 0) * 100),
       area: Number(values.area || 0),
+      builtArea: ["land", "lot"].includes(values.propertyType) ? 0 : Number(values.area || 0),
+      landArea: ["land", "lot"].includes(values.propertyType) ? Number(values.area || 0) : Number(values.landArea || 0),
       bedrooms: Number(values.bedrooms || 0),
       bathrooms: Number(values.bathrooms || 0),
       parkingSpaces: Number(values.parkingSpaces || 0),
@@ -153,6 +157,8 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       setPurpose("sale");
       setPricingStudy(emptyPropertyPricingStudy());
       setTargetArea("");
+      setLandAreaDraft("");
+      setPropertyType("apartment");
       setMarketValueDraft("");
       setStep(0);
     }
@@ -172,8 +178,10 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     setCreating(true);
     setGeo({});
     setPurpose("sale");
+    setPropertyType("apartment");
     setPricingStudy(emptyPropertyPricingStudy());
     setTargetArea("");
+    setLandAreaDraft("");
     setMarketValueDraft("");
     setCondominiumStatus("not_applicable");
     setCondominiumNotes("");
@@ -184,8 +192,10 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     setCreating(false);
     setEditing(item);
     setPurpose(item.purpose || "sale");
-    setPricingStudy(propertyPricingStudyForEditor(item.pricingStudy));
+    setPropertyType(item.propertyType || "apartment");
+    setPricingStudy(propertyPricingStudyForEditor(item.pricingStudy, item.propertyType || "apartment", [item.neighborhood, item.city, item.state].filter(Boolean).join(", ")));
     setTargetArea(item.area ? String(item.area) : "");
+    setLandAreaDraft(item.landArea ? String(item.landArea) : "");
     setMarketValueDraft(item.marketValue ? String(Number(item.marketValue) / 100) : "");
     setCondominiumStatus(item.condominiumStatus || (Number(item.condominium) > 0 ? "known" : "not_applicable"));
     setCondominiumNotes(item.condominiumNotes || "");
@@ -297,7 +307,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               <Field label={t("propertyManagement.ownerEmail")}><input name="ownerEmail" autoComplete="email" type="email" defaultValue={editing?.ownerEmail || ""} maxLength={254} /></Field>
               <Field label={t("propertyManagement.propertyTitle")}><input name="title" defaultValue={editing?.title || ""} placeholder={t("propertyManagement.propertyTitlePlaceholder")} maxLength={120} /></Field>
               <Field label={t("propertyManagement.internalCode")}><input name="code" defaultValue={editing?.code || ""} placeholder={t("propertyManagement.codePlaceholder")} maxLength={30} /></Field>
-              <Field label={t("propertyManagement.propertyType")}><select name="propertyType" defaultValue={editing?.propertyType || "apartment"}><option value="house">{t("propertyManagement.types.house")}</option><option value="apartment">{t("propertyManagement.types.apartment")}</option><option value="land">{t("propertyManagement.types.land")}</option><option value="lot">{t("propertyManagement.types.lot")}</option><option value="commercial">{t("propertyManagement.types.commercial")}</option><option value="rural">{t("propertyManagement.types.rural")}</option><option value="other">{t("propertyManagement.types.other")}</option></select></Field>
+              <Field label={t("propertyManagement.propertyType")}><select name="propertyType" value={propertyType} onChange={event => { const nextType = event.target.value; setPropertyType(nextType); setPricingStudy(current => ({ ...current, subject: { ...(current.subject || {}), propertyType: nextType, areaBasis: defaultPropertyAreaBasis(nextType) } })); }}><option value="house">{t("propertyManagement.types.house")}</option><option value="apartment">{t("propertyManagement.types.apartment")}</option><option value="land">{t("propertyManagement.types.land")}</option><option value="lot">{t("propertyManagement.types.lot")}</option><option value="commercial">{t("propertyManagement.types.commercial")}</option><option value="rural">{t("propertyManagement.types.rural")}</option><option value="other">{t("propertyManagement.types.other")}</option></select></Field>
               {isOwner && <Field label={t("propertyManagement.responsibleBroker")}><select name="brokerUid" defaultValue={editing?.brokerUid || user?.uid || ""}><option value={user?.uid || ""}>{t("propertyManagement.fullName")}</option>{(data.employees || []).filter((employee) => employee.active && employee.role === "broker").map((employee) => <option key={employee.uid} value={employee.uid}>{employee.name}</option>)}</select></Field>}
             </section>
             <section className={step === 1 ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "hidden"}>
@@ -317,7 +327,8 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               <div className="sm:col-span-2 lg:col-span-3"><Field label={t("propertyManagement.evaluationNotes")}><textarea name="evaluationNotes" rows="3" maxLength={3000} defaultValue={editing?.evaluationNotes || ""} placeholder={t("propertyManagement.evaluationPlaceholder")} /></Field></div>
             </section>
             <section className={step === 2 ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "hidden"}>
-              <Field label={t("propertyManagement.area")}><input name="area" type="number" min="0" step="0.01" value={targetArea} onChange={event=>setTargetArea(event.target.value)} /></Field>
+              <Field label={t(["land", "lot"].includes(propertyType) ? "propertyManagement.areaLand" : "propertyManagement.areaBuilt")}><input name="area" type="number" min="0" step="0.01" value={targetArea} onChange={event=>setTargetArea(event.target.value)} /></Field>
+              {!["land", "lot"].includes(propertyType) && <Field label={t("propertyManagement.areaLand")}><input name="landArea" type="number" min="0" step="0.01" value={landAreaDraft} onChange={event=>setLandAreaDraft(event.target.value)} /></Field> }
               <Field label={t("propertyManagement.bedrooms")}><input name="bedrooms" type="number" min="0" max="100" defaultValue={editing?.bedrooms || 0} /></Field>
               <Field label={t("propertyManagement.bathrooms")}><input name="bathrooms" type="number" min="0" max="100" defaultValue={editing?.bathrooms || 0} /></Field>
               <Field label={t("propertyManagement.parking")}><input name="parkingSpaces" type="number" min="0" max="100" defaultValue={editing?.parkingSpaces || 0} /></Field>
@@ -327,7 +338,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               <Field label={t("propertyManagement.city")}><input name="city" defaultValue={editing?.city || ""} maxLength={80} /></Field>
               <Field label="UF"><input name="state" defaultValue={editing?.state || ""} maxLength={2} /></Field>
               <PropertyLocationPicker value={geo} onChange={updateGeo} active={step === 2} />
-              <div className="sm:col-span-2 lg:col-span-3"><PropertyPricingStudy value={pricingStudy} targetArea={targetArea} onChange={setPricingStudy} onApply={amount=>setMarketValueDraft(String(amount))} /></div>
+              <div className="sm:col-span-2 lg:col-span-3"><PropertyPricingStudy value={pricingStudy} targetArea={{ built: targetArea, land: landAreaDraft }} targetPropertyType={propertyType} targetLocation={[geo.neighborhood, geo.city, geo.state].filter(Boolean).join(", ")} onChange={setPricingStudy} onApply={amount=>setMarketValueDraft(String(amount))} /></div>
               <div className="sm:col-span-2 lg:col-span-3"><Field label={t("propertyManagement.features")}><textarea name="description" rows="4" defaultValue={editing?.description || ""} maxLength={3000} placeholder={t("propertyManagement.featuresPlaceholder")} /></Field></div>
             </section>
             <section className={step === 3 ? "space-y-4" : "hidden"}>
