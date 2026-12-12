@@ -311,8 +311,59 @@ export const developerContributions = onCall({
         reason: data.reason || "",
         githubAccessStatus: data.githubAccessStatus || "not_configured",
         githubInvitationUrl: data.githubInvitationUrl || "",
-      } : { status: "not_requested", githubUsername: "", branchName: "" },
+        portfolio: data.portfolio ? {
+          displayName: String(data.portfolio.displayName || ""),
+          headline: String(data.portfolio.headline || ""),
+          bio: String(data.portfolio.bio || ""),
+          experience: String(data.portfolio.experience || ""),
+          skills: String(data.portfolio.skills || ""),
+          linkedinUrl: String(data.portfolio.linkedinUrl || ""),
+          websiteUrl: String(data.portfolio.websiteUrl || ""),
+          contactEmail: String(data.portfolio.contactEmail || ""),
+          contactPhone: String(data.portfolio.contactPhone || ""),
+          photoURL: String(data.portfolio.photoURL || ""),
+          published: data.portfolio.published === true,
+        } : { published: false },
+      } : { status: "not_requested", githubUsername: "", branchName: "", portfolio: { published: false } },
     };
+  }
+
+  if (action === "savePortfolio") {
+    const current = await ref.get();
+    if (!current.exists || current.get("status") !== "active") {
+      throw new HttpsError("permission-denied", "Somente desenvolvedores aprovados e ativos podem configurar este portfólio.");
+    }
+    const input = request.data?.portfolio || {};
+    const text = (key, max) => String(input[key] || "").trim().slice(0, max);
+    const safeUrl = (value, label, hosts = null) => {
+      const raw = String(value || "").trim();
+      if (!raw) return "";
+      let parsed;
+      try { parsed = new URL(raw); } catch { throw new HttpsError("invalid-argument", label + " precisa ser um endereço HTTPS válido."); }
+      if (parsed.protocol !== "https:" || (hosts && !hosts.some(host => parsed.hostname === host || parsed.hostname.endsWith("." + host)))) {
+        throw new HttpsError("invalid-argument", label + " precisa usar um endereço HTTPS válido.");
+      }
+      return parsed.href.slice(0, 300);
+    };
+    const contactEmail = text("contactEmail", 160);
+    if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) throw new HttpsError("invalid-argument", "Informe um e-mail público válido.");
+    const photoURL = safeUrl(input.photoURL, "A foto", ["firebasestorage.googleapis.com","storage.googleapis.com"]);
+    const portfolio = {
+      displayName: text("displayName", 80),
+      headline: text("headline", 120),
+      bio: text("bio", 1000),
+      experience: text("experience", 1500),
+      skills: text("skills", 500),
+      linkedinUrl: safeUrl(input.linkedinUrl, "O LinkedIn", ["linkedin.com"]),
+      websiteUrl: safeUrl(input.websiteUrl, "O portfólio"),
+      contactEmail,
+      contactPhone: text("contactPhone", 40),
+      photoURL,
+      published: input.published === true,
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    await ref.set({ portfolio }, { merge: true });
+    return { portfolio: { ...portfolio, updatedAt: new Date().toISOString() } };
   }
 
   if (action === "request") {
