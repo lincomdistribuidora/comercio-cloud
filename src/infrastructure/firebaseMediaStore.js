@@ -83,10 +83,10 @@ export const firebaseMediaStore = {
       return true;
     } catch (error) {
       const current = await this.snapshot(tenantId).catch(()=>[]);
-      await Promise.all(current.map(item=>this.remove(tenantId,item.id,item.category,item.public).catch(()=>{})));
+      await Promise.all(current.map(item=>this.remove(tenantId,item.id,item.category,item.public,item.scopeId).catch(()=>{})));
       for (const item of previous) {
-        const target = ref(firebase.storage,path(tenantId,item.id,item.category,item.public));
-        await uploadBytes(target,item.blob,{contentType:item.type,customMetadata:{tenantId,id:item.id,category:item.category,name:item.name,date:item.date}}).catch(()=>{});
+        const target = ref(firebase.storage,path(tenantId,item.id,item.category,item.public,item.scopeId || ""));
+        await uploadBytes(target,item.blob,{contentType:item.type,customMetadata:{tenantId,id:item.id,category:item.category,name:item.name,date:item.date,scopeId:item.scopeId || ""}}).catch(()=>{});
       }
       await mediaCache.removeTenant(tenantId);
       throw error;
