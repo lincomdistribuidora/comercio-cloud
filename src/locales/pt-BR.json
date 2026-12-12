@@ -2544,7 +2544,7 @@
     "activeSince": "Ativo desde {{date}}"
   },
   "propertyManagement": {
-    "mediaHelp": "Anexe fotos e documentos ou grave um vídeo do imóvel pelo celular. Para gerar o modelo 3D neste notebook, extraia imagens do vídeo e processe-as no WebODM local; depois envie o arquivo .glb aqui. Vídeos ficam privados; o modelo só aparece no site quando o imóvel está publicado.",
+    "mediaHelp": "Anexe fotos e documentos ou grave um vídeo do imóvel pelo celular. Para gerar o modelo 3D neste notebook, extraia imagens do vídeo e processe-as no OpenDroneMap (ODM) via Docker local; depois envie o arquivo .glb aqui. Vídeos ficam privados; o modelo só aparece no site quando o imóvel está publicado.",
     "recordTour": "Gravar vídeo do imóvel",
     "add3DModel": "Adicionar modelo 3D (.glb)",
     "sceneUploading": "Enviando modelo 3D…",
