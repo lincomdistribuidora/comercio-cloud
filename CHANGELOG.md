@@ -6,6 +6,9 @@
 - Added private property-tour video capture, a public GLB upload workflow, and interactive 3D viewing for published listings.
 - Enabled large property media up to 200 MB and added a CPU-friendly local OpenDroneMap processing guide.
 
+### Fixed
+- Removed two React profile-state effects flagged by the zero-warning quality gate.
+
 ### Notes
 - 3D reconstruction and AI staging are not performed by Órbita yet. The current flow uploads a phone video privately and publishes a manually processed GLB model.
 - AI editing providers (OpenAI, Gemini, and a self-hosted ComfyUI endpoint) remain unconfigured; no image or 3D transformation is applied.
