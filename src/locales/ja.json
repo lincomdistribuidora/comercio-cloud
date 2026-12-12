@@ -2046,7 +2046,16 @@
     "chooseMapsApp": "地図アプリを選択",
     "contactAndSocial": "連絡先とソーシャルメディア",
     "madeWithOrbita": "Órbitaで作成",
-    "teamAccess": "スタッフ用アクセス"
+    "teamAccess": "スタッフ用アクセス",
+    "sceneLoading": "3Dツアーを読み込み中…",
+    "sceneTitle": "この物件を3Dで見る",
+    "sceneAlt": "{{title}}の3Dモデル",
+    "tourTitle": "バーチャルツアー",
+    "tourIntro": "画像をドラッグして各エリアを見回し、別の部屋を選んで続けます。",
+    "tourLoading": "パノラマを読み込み中…",
+    "tourUnavailable": "このパノラマは利用できません。",
+    "tourPrevious": "前のエリア",
+    "tourNext": "次のエリア"
   },
   "publicMenus": {
     "storeMenus": "店舗のメニュー",
@@ -2455,7 +2464,44 @@
       "subjectAreaHelp": "計算には{{basis}}面積{{area}} m²を使用します。同じ物件種別と面積基準のサンプルのみを含めます。"
     },
     "areaBuilt": "建物面積（m²）",
-    "areaLand": "土地面積（m²）"
+    "areaLand": "土地面積（m²）",
+    "mediaHelp": "写真や書類を添付するか、スマートフォンで物件の動画を撮影します。このノートPCで3Dモデルを作るには、動画から画像を抽出し、Docker上のOpenDroneMap（ODM）で処理してから.glbファイルをアップロードしてください。動画は非公開で、物件の公開中のみ3Dモデルがサイトに表示されます。",
+    "recordTour": "物件の動画を撮影",
+    "add3DModel": "3Dモデルを追加（.glb）",
+    "sceneUploading": "3Dモデルをアップロード中…",
+    "sceneReady": "3Dモデルを物件ページに公開しました。",
+    "sceneInvalid": "200 MB以下の有効な.glbファイルを選択してください。",
+    "confirmRemoveScene": "この物件の3Dモデルを削除しますか？",
+    "video": "動画",
+    "photo": "写真",
+    "document": "書類",
+    "noMedia": "添付メディアはありません。",
+    "tourTitle": "360°バーチャルツアー",
+    "tourIntro": "部屋ごとに見学を作成します。各パノラマが視点となり、訪問者は周囲を見回して次の部屋を選べます。",
+    "tourMapLinked": "ツアーは物件住所と地図上の位置に紐付けられています。",
+    "tourMapMissing": "ツアーを追加する前に、地図で物件の位置を設定してください。",
+    "tourCaptureHelp": "スマートフォンで各部屋をパノラマ/360°モードで撮影し、ここで画像を選択してください。ブラウザーからカメラをパノラマモードに強制できません。2:1に近い横長のパノラマ画像を使用してください。容量を抑えるため圧縮されます。",
+    "tourArea": "エリア",
+    "tourCapture": "このエリアのパノラマを追加",
+    "tourReplace": "パノラマを置き換え",
+    "tourSaved": "保存済み",
+    "tourUploading": "パノラマを準備してアップロード中…",
+    "tourPointCount": "{{count}}地点を登録済み",
+    "tourNoSpaces": "まだ撮影したエリアはありません。",
+    "tourOptional": "任意",
+    "tourRemoveConfirm": "このパノラマをバーチャルツアーから削除しますか？",
+    "tourInvalidRatio": "横向きの360°パノラマで、縦横比は約2:1（最小1600×800）が必要です。",
+    "tourInvalidSize": "処理前のパノラマは20 MB以下にしてください。",
+    "tourProcessingError": "パノラマを準備できませんでした。別の360°画像をお試しください。",
+    "tourAreas": {
+      "entrance": "玄関",
+      "living": "リビング",
+      "kitchen": "キッチン",
+      "bedroom": "寝室 {{index}}",
+      "bathroom": "浴室 {{index}}",
+      "exterior": "屋外",
+      "balcony": "バルコニー"
+    }
   },
   "transportWorkspace": {
     "sections": {
@@ -2959,23 +3005,5 @@
     "portfolio": "ポートフォリオ",
     "email": "メール",
     "activeSince": "活動開始 {{date}}"
-  },
-  "propertyManagement": {
-    "mediaHelp": "写真や書類を添付するか、スマートフォンで物件の動画を撮影します。このノートPCで3Dモデルを作るには、動画から画像を抽出し、Docker上のOpenDroneMap（ODM）で処理してから.glbファイルをアップロードしてください。動画は非公開で、物件の公開中のみ3Dモデルがサイトに表示されます。",
-    "recordTour": "物件の動画を撮影",
-    "add3DModel": "3Dモデルを追加（.glb）",
-    "sceneUploading": "3Dモデルをアップロード中…",
-    "sceneReady": "3Dモデルを物件ページに公開しました。",
-    "sceneInvalid": "200 MB以下の有効な.glbファイルを選択してください。",
-    "confirmRemoveScene": "この物件の3Dモデルを削除しますか？",
-    "video": "動画",
-    "photo": "写真",
-    "document": "書類",
-    "noMedia": "添付メディアはありません。"
-  },
-  "storefront": {
-    "sceneLoading": "3Dツアーを読み込み中…",
-    "sceneTitle": "この物件を3Dで見る",
-    "sceneAlt": "{{title}}の3Dモデル"
   }
 }
