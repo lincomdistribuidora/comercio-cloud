@@ -4,6 +4,7 @@ import { httpsCallable } from "firebase/functions";
 import { onAuthStateChanged } from "firebase/auth";
 import { firebase } from "../infrastructure/firebase";
 import { ArrowLeft, ArrowUpRight, Clock3, Github, LoaderCircle, Users, RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 const REPOSITORY = "lincomdistribuidora/comercio-cloud";
 const RELEASES_URL = `https://github.com/${REPOSITORY}/releases`;
@@ -73,6 +74,7 @@ function statusFor(commit) {
 }
 
 export function Updates() {
+  const { t } = useTranslation();
   const [view, setView] = useState("all");
   const [commits, setCommits] = useState([]);
   const [pullRequests, setPullRequests] = useState([]);
@@ -197,8 +199,8 @@ export function Updates() {
 
       <section className="rounded-2xl border border-emerald-300/20 bg-emerald-300/[.04] p-5 sm:p-6">
         {developerError && <p role="alert" className="mt-4 rounded-xl border border-red-300/20 bg-red-950/30 p-3 text-sm text-red-200">{developerError}</p>}
-        <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-200">Comunidade técnica</p><h2 className="mt-2 text-xl font-bold">Desenvolvedores ativos do Órbita</h2><p className="mt-1 text-sm text-slate-400">Sócios aprovados pela administração e que mantêm o perfil DEV ativo.</p></div><span className="rounded-full bg-emerald-300/10 px-3 py-1 text-xs font-semibold text-emerald-100">{developers.length} ativo(s)</span></div>
-        {developers.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{developers.map(person => <article key={person.githubUsername} className="rounded-xl border border-white/10 bg-[#101e2e] p-4"><p className="font-semibold">{person.displayName}</p><a className="mt-1 inline-flex text-sm text-cyan-200 hover:underline" href={person.githubUrl} target="_blank" rel="noreferrer">@{person.githubUsername} <ArrowUpRight size={13} className="ml-1"/></a>{person.activeSince && <p className="mt-2 text-xs text-slate-500">Ativo desde {dateLabel(person.activeSince,{day:"2-digit",month:"2-digit",year:"numeric"})}</p>}</article>)}</div> : <p className="mt-4 rounded-xl border border-dashed border-white/10 p-4 text-sm text-slate-400">Ainda não há desenvolvedores ativos.</p>}
+        <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-200"> {t("updates.communityEyebrow")}</p><h2 className="mt-2 text-xl font-bold">{t("updates.developersHeading")}</h2><p className="mt-1 text-sm text-slate-400">{t("updates.developersDescription")}</p></div><span className="rounded-full bg-emerald-300/10 px-3 py-1 text-xs font-semibold text-emerald-100">{t("updates.developerCount",{count:developers.length})}</span></div>
+        {developers.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{developers.map((person,index) => <article key={person.displayName+index} className="rounded-xl border border-white/10 bg-[#101e2e] p-4">{person.avatarUrl && <img src={person.avatarUrl} alt="" className="mb-3 h-16 w-16 rounded-full object-cover"/>}<p className="font-semibold">{person.displayName}</p>{person.headline && <p className="mt-1 text-sm text-cyan-100">{person.headline}</p>}{person.bio && <p className="mt-2 text-sm text-slate-300">{person.bio}</p>}{person.experience && <p className="mt-2 whitespace-pre-line text-sm text-slate-400">{person.experience}</p>}{person.skills && <p className="mt-2 text-xs text-slate-400">{person.skills}</p>}<div className="mt-3 flex flex-wrap gap-3 text-sm">{person.linkedinUrl && <a href={person.linkedinUrl} target="_blank" rel="noreferrer" className="text-cyan-200 hover:underline">{t("updates.linkedin")} <ArrowUpRight size={13}/></a>}{person.websiteUrl && <a href={person.websiteUrl} target="_blank" rel="noreferrer" className="text-cyan-200 hover:underline">{t("updates.portfolio")} <ArrowUpRight size={13}/></a>}{person.contactEmail && <a href={"mailto:"+person.contactEmail} className="text-cyan-200 hover:underline">{t("updates.email")}</a>}</div>{person.activeSince && <p className="mt-3 text-xs text-slate-500">{t("updates.activeSince",{date:dateLabel(person.activeSince,{day:"2-digit",month:"2-digit",year:"numeric"})})}</p>}</article>)}</div> : <p className="mt-4 rounded-xl border border-dashed border-white/10 p-4 text-sm text-slate-400">{t("updates.noDevelopers")}</p>}
       </section>
 
       <section>
