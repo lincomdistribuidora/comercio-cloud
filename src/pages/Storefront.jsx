@@ -2,7 +2,7 @@ import { PublicInstagram } from "../components/PublicInstagram";
 import { useTranslation } from "react-i18next";
 import { PublicMenus } from "../components/PublicMenus";
 import { MenuImage } from "../components/MenuImage";
-import { useCallback, useEffect, useState } from "react";
+import { createElement, useCallback, useEffect, useState } from "react";
 import { repository } from "../application/repository";
 import { sharedLocal } from "../infrastructure/localServerRepository";
 import { localFileStore } from "../infrastructure/localFileStore";
@@ -159,7 +159,33 @@ function News({ posts }) {
     </section>
   );
 }
-function PropertyCatalog({ properties, currency, whatsapp }) {
+function PropertyScenePreview({ property, tenantId }) {
+  const { t } = useTranslation();
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    let active = true;
+    let objectUrl = "";
+    if (!property.scene?.id) return undefined;
+    const load = isFirebase
+      ? firebaseMediaStore.url(tenantId, property.scene.id, "property-scenes", true, property.id)
+      : localFileStore.download(tenantId, property.scene.id).then(blob => {
+        if (!blob) return "";
+        objectUrl = URL.createObjectURL(blob);
+        return objectUrl;
+      });
+    load.then(url => { if (active) setSrc(url || ""); }).catch(() => {});
+    return () => {
+      active = false;
+      if (objectUrl.startsWith("blob:")) URL.revokeObjectURL(objectUrl);
+    };
+  }, [tenantId, property.id, property.scene?.id]);
+  if (!src) return <p className="mt-4 rounded-xl border border-current/15 p-3 text-sm opacity-70">{t("storefront.sceneLoading")}</p>;
+  return <div className="mt-4 overflow-hidden rounded-xl border border-current/15">
+    <p className="px-3 pt-3 text-sm font-semibold">{t("storefront.sceneTitle")}</p>
+    {createElement("model-viewer", { src, alt: t("storefront.sceneAlt", { title: property.title }), "camera-controls": true, "auto-rotate": true, "touch-action": "pan-y", style: { display: "block", width: "100%", height: "360px", background: "var(--surface, #f3f4f6)" } })}
+  </div>;
+}
+function PropertyCatalog({ properties, currency, whatsapp, tenantId }) {
   const { t } = useTranslation();
   const [purpose, setPurpose] = useState("all");
   const [region, setRegion] = useState("");
@@ -182,7 +208,7 @@ function PropertyCatalog({ properties, currency, whatsapp }) {
         <label className="text-sm">{t("storefront.bedrooms")}<select className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={bedrooms} onChange={(e) => setBedrooms(e.target.value)}><option value="0">{t("storefront.anyAmount")}</option><option value="1">{t("storefront.oneOrMore")}</option><option value="2">{t("storefront.twoOrMore")}</option><option value="3">{t("storefront.threeOrMore")}</option><option value="4">{t("storefront.fourOrMore")}</option></select></label>
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input className="w-auto" type="checkbox" checked={garage} onChange={(e) => setGarage(e.target.checked)} />{t("storefront.withGarage")}</label>
       </div>
-      {!visible.length ? <p className="rounded-xl border border-current/15 p-6 text-center">{t("storefront.noProperties")}</p> : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visible.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{item.propertyType === "apartment" ? t("storefront.propertyTypes.apartment") : item.propertyType === "house" ? t("storefront.propertyTypes.house") : item.propertyType === "land" ? t("storefront.propertyTypes.land") : item.propertyType === "lot" ? t("storefront.propertyTypes.lot") : item.propertyType === "commercial" ? t("storefront.propertyTypes.commercial") : item.propertyType === "rural" ? t("storefront.propertyTypes.rural") : t("storefront.propertyTypes.property")}</p><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-1 text-sm opacity-75">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ")}</p><div className="mt-4 flex flex-wrap gap-3 text-sm">{item.area > 0 && <span>{item.area} m²</span>}{item.bedrooms > 0 && <span>{t("storefront.bedroomCount", { count: item.bedrooms })}</span>}{item.bathrooms > 0 && <span>{t("storefront.bathroomCount", { count: item.bathrooms })}</span>}{item.parkingSpaces > 0 && <span>{t("storefront.parkingCount", { count: item.parkingSpaces })}</span>}</div>{item.description && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed">{item.description}</p>}<div className="mt-4 space-y-1 font-semibold">{(item.purpose === "sale" || item.purpose === "both") && item.salePrice > 0 && <p>{money(item.salePrice)}</p>}{(item.purpose === "rent" || item.purpose === "both") && item.rentPrice > 0 && <p>{money(item.rentPrice)} <span className="text-xs font-normal">{t("storefront.perMonth")}</span></p>}</div>{whatsapp && <a className="mt-5 inline-flex rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(propertyInterestMessage(item))}`} target="_blank" rel="noopener noreferrer">{t("storefront.interest")}</a>}</article>)}</div>}
+      {!visible.length ? <p className="rounded-xl border border-current/15 p-6 text-center">{t("storefront.noProperties")}</p> : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visible.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{item.propertyType === "apartment" ? t("storefront.propertyTypes.apartment") : item.propertyType === "house" ? t("storefront.propertyTypes.house") : item.propertyType === "land" ? t("storefront.propertyTypes.land") : item.propertyType === "lot" ? t("storefront.propertyTypes.lot") : item.propertyType === "commercial" ? t("storefront.propertyTypes.commercial") : item.propertyType === "rural" ? t("storefront.propertyTypes.rural") : t("storefront.propertyTypes.property")}</p><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-1 text-sm opacity-75">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ")}</p><div className="mt-4 flex flex-wrap gap-3 text-sm">{item.area > 0 && <span>{item.area} m²</span>}{item.bedrooms > 0 && <span>{t("storefront.bedroomCount", { count: item.bedrooms })}</span>}{item.bathrooms > 0 && <span>{t("storefront.bathroomCount", { count: item.bathrooms })}</span>}{item.parkingSpaces > 0 && <span>{t("storefront.parkingCount", { count: item.parkingSpaces })}</span>}</div>{item.description && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed">{item.description}</p>}{item.scene?.id && <PropertyScenePreview property={item} tenantId={tenantId} />}<div className="mt-4 space-y-1 font-semibold">{(item.purpose === "sale" || item.purpose === "both") && item.salePrice > 0 && <p>{money(item.salePrice)}</p>}{(item.purpose === "rent" || item.purpose === "both") && item.rentPrice > 0 && <p>{money(item.rentPrice)} <span className="text-xs font-normal">{t("storefront.perMonth")}</span></p>}</div>{whatsapp && <a className="mt-5 inline-flex rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(propertyInterestMessage(item))}`} target="_blank" rel="noopener noreferrer">{t("storefront.interest")}</a>}</article>)}</div>}
     </section>
   );
 }
@@ -406,7 +432,7 @@ export function Storefront({ path }) {
             </div>
           )}
         </section>
-        {store.industry === "real_estate" && <PropertyCatalog properties={store.properties || []} currency={store.currency} whatsapp={site.whatsapp} />}
+        {store.industry === "real_estate" && <PropertyCatalog properties={store.properties || []} currency={store.currency} whatsapp={site.whatsapp} tenantId={store.tenantId} />}
         {store.industry === "barbershop" && <BarberServiceCatalog services={store.services || []} phone={site.whatsapp} storeName={store.name} />}
         <PublicMenus store={store} />
         <PublicInstagram content={store.instagram} />
