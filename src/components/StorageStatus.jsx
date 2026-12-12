@@ -78,7 +78,7 @@ export function StorageStatus({ userId }) {
   const title = message || (protectedCache ? "O navegador protege o cache local contra limpeza automática." : "O cache está neste dispositivo, mas o navegador ainda pode removê-lo. Use Proteger para solicitar persistência.");
   return (
     <span role="status" aria-live="polite" title={title}
-      className={"inline-flex max-w-[48vw] shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold sm:gap-2 sm:px-2.5 sm:text-xs " + color}>
+      className={"inline-flex max-w-[45vw] shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold sm:gap-2 sm:px-2.5 sm:text-xs " + color}>
       <Icon size={14} aria-hidden="true" />
       <span className="truncate">{message ? low ? "Cache limitado" : "Cache temporário" : protectedCache ? "Cache protegido" : "Cache local"}</span>
       {canRequest && !low && (
