@@ -161,10 +161,22 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       })
       .map(([, label]) => label);
   }
+  function voiceValuesFromProduct(product) {
+    if (!product) return {};
+    return Object.fromEntries(trackedVoiceFields.map(([name]) => {
+      const value = name === "price" || name === "cost"
+        ? Number(product[name] || 0) / 100
+        : name === "unit"
+          ? product.unit || "un"
+          : product[name] ?? "";
+      return [name, String(value)];
+    }));
+  }
   function resetVoiceProductForm(product = null) {
     voiceTargetFieldRef.current = [];
     voiceFocusedFieldRef.current = null;
-    setProductFormValues({});
+    const values = voiceValuesFromProduct(product);
+    setProductFormValues(values);
     setSelectedPendingField([]);
     setUppercaseSuggestions(false);
     setSubmitError("");
@@ -172,7 +184,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setVoiceEditingField("");
     setVoiceResult({
       proposals: [], accepted: [], dismissed: [], notes: [],
-      missing: missingVoiceFields(product, {}), transcript: "", heard: "", message: "",
+      missing: missingVoiceFields(product, values), transcript: "", heard: "", message: "",
     });
   }
   useEffect(() => {
