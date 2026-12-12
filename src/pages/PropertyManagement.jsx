@@ -9,7 +9,7 @@ import { PropertyPricingStudy } from "../components/PropertyPricingStudy";
 import { defaultPropertyAreaBasis, emptyPropertyPricingStudy, propertyPricingStudyForEditor } from "../domain/propertyPricing";
 
 const ACQUISITION_STAGES = [["new"], ["contacted"], ["visit_scheduled"], ["under_evaluation"], ["documentation"], ["authorized"], ["published"], ["closed"]];
-const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "video/mp4", "video/webm", "video/quicktime"];
 
 function PropertyCover({ tenantId, property }) {
   const { t } = useTranslation();
@@ -52,6 +52,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   const [search, setSearch] = useState("");
   const [newsItems, setNewsItems] = useState(() => data.settings?.publicSite?.news || []);
   const [uploading, setUploading] = useState(false);
+  const [sceneUploading, setSceneUploading] = useState(false);
   const [fileError, setFileError] = useState("");
   const [geo, setGeo] = useState({});
   const [submitError, setSubmitError] = useState("");
@@ -79,7 +80,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   useEffect(() => {
     let active = true;
     let generatedUrls = [];
-    const images = (editing?.attachments || []).filter((file) => file.type?.startsWith("image/"));
+    const images = (editing?.attachments || []).filter((file) => file.type?.startsWith("image/") || file.type?.startsWith("video/"));
     Promise.all(images.map(async (file) => [file.id, await propertyAttachmentStore.url(tenantId, file.id).catch(() => "")]))
       .then((entries) => {
         generatedUrls = entries.map(([, url]) => url).filter(Boolean);
@@ -212,7 +213,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       setFileError(t("propertyManagement.maxAttachments"));
       return;
     }
-    if (selected.some((file) => !FILE_TYPES.includes(file.type) || file.size < 1 || file.size > 20 * 1024 * 1024)) {
+    if (selected.some((file) => !FILE_TYPES.includes(file.type) || file.size < 1 || file.size > (file.type.startsWith("video/") ? 200 : 20) * 1024 * 1024)) {
       setFileError(t("propertyManagement.invalidFile"));
       return;
     }
@@ -234,6 +235,41 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       setFileError(error.message || t("propertyManagement.uploadFailed"));
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function uploadSceneFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!editing?.id || !file || sceneUploading) return;
+    if (!file.name.toLocaleLowerCase().endsWith(".glb") || file.size < 1 || file.size > 200 * 1024 * 1024) {
+      setFileError(t("propertyManagement.sceneInvalid"));
+      return;
+    }
+    setSceneUploading(true);
+    setFileError("");
+    let uploaded = null;
+    try {
+      uploaded = await propertyAttachmentStore.uploadScene(tenantId, editing.id, file);
+      const scene = { id: uploaded.id, name: uploaded.name, size: uploaded.size, type: "model/gltf-binary" };
+      if (!await run("propertyScene", { propertyId: editing.id, scene })) {
+        await propertyAttachmentStore.removeScene(tenantId, editing.id, uploaded.id);
+        return;
+      }
+      setEditing(current => current ? { ...current, scene: { ...scene, date: new Date().toISOString() } } : current);
+    } catch (error) {
+      if (uploaded?.id) await propertyAttachmentStore.removeScene(tenantId, editing.id, uploaded.id).catch(() => {});
+      setFileError(error.message || t("propertyManagement.uploadFailed"));
+    } finally {
+      setSceneUploading(false);
+    }
+  }
+
+  async function removeSceneAsset() {
+    if (!editing?.scene?.id || !confirm(t("propertyManagement.confirmRemoveScene"))) return;
+    if (await run("propertyScene", { propertyId: editing.id, scene: null })) {
+      await propertyAttachmentStore.removeScene(tenantId, editing.id, editing.scene.id).catch(() => {});
+      setEditing(current => current ? { ...current, scene: null } : current);
     }
   }
 
@@ -367,11 +403,14 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
 
       {editing?.id && (
         <Card title="Fotos, documentos e contratos">
-          <p className="mb-4 text-sm text-slate-500">Adicione fotos, matrícula, documentos do proprietário, autorizações, propostas e contratos. Até 30 arquivos de 20 MB cada. Fotos podem ser visualizadas na carteira do imóvel.</p>
-          <Field label={t("propertyManagement.addAttachments")}><input type="file" multiple accept="image/png,image/jpeg,image/webp,.pdf,.txt,.doc,.docx" onChange={uploadAttachments} disabled={uploading || busy} /></Field>
-          {uploading && <p className="mt-3 text-sm text-slate-500">Enviando arquivos...</p>}
+          <p className="mb-4 text-sm text-slate-500">{t("propertyManagement.mediaHelp")}</p>
+          <div className="grid gap-3 sm:grid-cols-2"><Field label={t("propertyManagement.addAttachments")}><input type="file" multiple accept="image/png,image/jpeg,image/webp,.pdf,.txt,.doc,.docx" onChange={uploadAttachments} disabled={uploading || busy} /></Field><Field label={t("propertyManagement.recordTour")}><input type="file" accept="video/mp4,video/webm,video/quicktime" capture="environment" onChange={uploadAttachments} disabled={uploading || busy} /></Field></div>
+          <Field label={t("propertyManagement.add3DModel")}><input type="file" accept=".glb,model/gltf-binary" onChange={uploadSceneFile} disabled={sceneUploading || busy} /></Field>
+          {sceneUploading && <p className="mt-3 text-sm text-slate-500">{t("propertyManagement.sceneUploading")}</p>}
+          {editing.scene?.id && <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border p-3"><div><p className="font-medium">{t("propertyManagement.sceneReady")}</p><p className="text-xs text-slate-500">{editing.scene.name} · {Math.round(editing.scene.size / 1024 / 1024)} MB</p></div><button type="button" className="text-sm text-red-600 underline" onClick={removeSceneAsset}>{t("propertyManagement.remove")}</button></div>}
+          {uploading && <p className="mt-3 text-sm text-slate-500">{t("propertyManagement.uploadingMedia")}</p>}
           {fileError && <p role="alert" className="mt-3 text-sm text-red-600">{fileError}</p>}
-          {(editing.attachments || []).length ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{editing.attachments.map((file) => <div key={file.id} className="flex min-w-0 items-center gap-3 rounded-xl border p-3 dark:border-slate-700">{file.type.startsWith("image/") && photoUrls[file.id] ? <img src={photoUrls[file.id]} alt={file.name} className="h-20 w-24 shrink-0 rounded-lg object-cover" /> : <div className="flex h-20 w-24 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs dark:bg-slate-800">{file.type.startsWith("image/") ? "Foto" : "Documento"}</div>}<div className="min-w-0 flex-1"><p className="break-all text-sm">{file.name}</p><div className="mt-2 flex gap-3 text-sm"><button type="button" className="underline" onClick={() => downloadAttachment(file)}>{t("propertyManagement.open")}</button><button type="button" className="text-red-600 underline" onClick={() => removeAttachment(file)}>{t("propertyManagement.remove")}</button></div></div></div>)}</div> : <p className="mt-3 text-sm text-slate-500">Nenhum anexo cadastrado.</p>}
+          {(editing.attachments || []).length ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{editing.attachments.map((file) => <div key={file.id} className="flex min-w-0 items-center gap-3 rounded-xl border p-3 dark:border-slate-700">{file.type.startsWith("image/") && photoUrls[file.id] ? <img src={photoUrls[file.id]} alt={file.name} className="h-20 w-24 shrink-0 rounded-lg object-cover" /> : file.type.startsWith("video/") && photoUrls[file.id] ? <video src={photoUrls[file.id]} controls className="h-20 w-24 shrink-0 rounded-lg object-cover" /> : <div className="flex h-20 w-24 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs dark:bg-slate-800">{file.type.startsWith("video/") ? t("propertyManagement.video") : file.type.startsWith("image/") ? t("propertyManagement.photo") : t("propertyManagement.document")}</div>}<div className="min-w-0 flex-1"><p className="break-all text-sm">{file.name}</p><div className="mt-2 flex gap-3 text-sm"><button type="button" className="underline" onClick={() => downloadAttachment(file)}>{t("propertyManagement.open")}</button><button type="button" className="text-red-600 underline" onClick={() => removeAttachment(file)}>{t("propertyManagement.remove")}</button></div></div></div>)}</div> : <p className="mt-3 text-sm text-slate-500">{t("propertyManagement.noMedia")}</p>}
         </Card>
       )}
 
