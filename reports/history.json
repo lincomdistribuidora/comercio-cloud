@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T03:50:20.117Z",
+  "updatedAt": "2026-12-12T03:51:17.068Z",
   "reports": [
     {
       "id": "48561960255-1",
@@ -9215,6 +9215,49 @@
       "commit": "81fe13ac77e9d48e088a873e04036b3a05560234",
       "runId": "48927236612",
       "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48927236612",
+      "lint": {
+        "status": "failure",
+        "errors": 1,
+        "warnings": 0,
+        "findings": [
+          {
+            "file": "src/pages/NewSale.jsx",
+            "line": 585,
+            "rule": "parser",
+            "severity": 2,
+            "message": "Parsing error: Expected corresponding JSX closing tag for <undefined>"
+          }
+        ]
+      },
+      "buildMetrics": null,
+      "checks": {
+        "buildMetrics": "skipped",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "failure",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "48927296336-1",
+      "createdAt": "2026-12-12T03:51:16.542Z",
+      "version": "0.38.6",
+      "branch": "dev",
+      "commit": "2f64ad14081348d314873fbbdb60382e9a0e66f1",
+      "runId": "48927296336",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48927296336",
       "lint": {
         "status": "failure",
         "errors": 1,
