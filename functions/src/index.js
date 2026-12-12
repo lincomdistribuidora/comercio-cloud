@@ -932,7 +932,7 @@ async function handleCommand(req, meter) {
       sale: "sales", approve: "sales",
       movement: "stock", stockReceipt: "stock",
       menuSave: "menus", menuDelete: "menus",
-      property: "property_management", propertyAttachment: "property_management", propertyScene: "property_management",
+      property: "property_management", propertyAttachment: "property_management", propertyScene: "property_management", propertyTour: "property_management",
       employee: "team",
       employeeVoucher: "employee_vouchers", employeeVoucherPayment: "employee_vouchers",
       customer: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
@@ -1438,6 +1438,7 @@ async function handleCommand(req, meter) {
           exclusivityUntil: text(p.exclusivityUntil || "", 10, false),
           attachments: previous.data()?.attachments || [],
           scene: previous.data()?.scene || null,
+          tour: previous.data()?.tour || { spaces: [] },
           published: p.published === true && p.isDraft !== true,
           isDraft: p.isDraft === true,
           brokerUid,
@@ -1501,6 +1502,33 @@ async function handleCommand(req, meter) {
         };
         if (!normalizedScene.name.toLocaleLowerCase().endsWith(".glb")) fail("Envie um modelo .glb válido.");
         set(propertyRef, { scene: normalizedScene, updatedAt: stamp() }, true);
+      }
+    } else if (action === "propertyTour") {
+      need("properties.manage");
+      const propertyRef = ref("properties", identifier(p.propertyId));
+      const propertySnap = await meteredGet(tx, propertyRef);
+      if (!propertySnap.exists) fail("Imóvel não encontrado.", "not-found");
+      const property = propertySnap.data();
+      if (member.role !== "owner" && property.brokerUid !== uid) fail("Você só pode alterar imóveis atribuídos a você.", "permission-denied");
+      const spaces = Array.isArray(property.tour?.spaces) ? [...property.tour.spaces] : [];
+      if (p.removeId) {
+        const removeId = identifier(p.removeId);
+        set(propertyRef, { tour: { spaces: spaces.filter((space) => space.id !== removeId) }, updatedAt: stamp() }, true);
+      } else {
+        if (property.published !== true || property.archived === true || property.status !== "available") fail("Publique o imóvel e o site antes de adicionar pontos à visita virtual.", "failed-precondition");
+        const input = p.space || {};
+        const type = one(input.type, ["entrance", "living", "kitchen", "bedroom", "bathroom", "exterior", "balcony"]);
+        const index = integer(input.index ?? 0, 0, 20);
+        if ((["entrance", "living", "kitchen", "exterior", "balcony"].includes(type) && index !== 0) || (["bedroom", "bathroom"].includes(type) && index < 1)) fail("Ambiente inválido.");
+        const id = identifier(input.id), mediaId = identifier(input.mediaId);
+        if (!/^[a-f0-9-]{36}$/i.test(mediaId)) fail("Identificador de panorama inválido.");
+        const width = integer(input.width, 1600, 4096), height = integer(input.height, 800, 2048);
+        if (Math.abs(width / height - 2) > 0.01) fail("O panorama precisa ter proporção 2:1.");
+        const size = integer(input.size ?? 1, 1, 20 * 1024 * 1024);
+        const space = { id, type, index, mediaId, width, height, size, contentType: "image/jpeg", capturedAt: now };
+        const filtered = spaces.filter((item) => item.id !== id);
+        if (filtered.length >= 50) fail("A visita virtual atingiu o limite de 50 ambientes.");
+        set(propertyRef, { tour: { spaces: [...filtered, space] }, updatedAt: stamp() }, true);
       }
     } else if (action === "employeeVoucher" || action === "employeeVoucherPayment") {
       const payment = action === "employeeVoucherPayment";
