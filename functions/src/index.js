@@ -932,7 +932,7 @@ async function handleCommand(req, meter) {
       sale: "sales", approve: "sales",
       movement: "stock", stockReceipt: "stock",
       menuSave: "menus", menuDelete: "menus",
-      property: "property_management", propertyAttachment: "property_management",
+      property: "property_management", propertyAttachment: "property_management", propertyScene: "property_management",
       employee: "team",
       employeeVoucher: "employee_vouchers", employeeVoucherPayment: "employee_vouchers",
       customer: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
@@ -1463,22 +1463,43 @@ async function handleCommand(req, meter) {
       const property = propertySnap.data();
       if (member.role !== "owner" && property.brokerUid !== uid)
         fail("Você só pode alterar imóveis atribuídos a você.", "permission-denied");
-      const attachments = Array.isArray(property.attachments) ? property.attachments : [];
+      const attachments = Array.isArray(property.attachments) ? [...property.attachments] : [];
       if (p.removeId) {
         const removeId = identifier(p.removeId);
         set(propertyRef, { attachments: attachments.filter((file) => file.id !== removeId), updatedAt: stamp() }, true);
       } else {
-        if (attachments.length >= 30) fail("Este imóvel atingiu o limite de 30 anexos.");
         const file = p.attachment || {};
-        const attachment = {
-          id: identifier(file.id),
-          name: text(file.name, 180),
-          size: integer(file.size, 1, 20 * 1024 * 1024),
-          type: one(file.type, ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]),
+        const type = one(file.type, ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "video/mp4", "video/webm", "video/quicktime"]);
+        const size = integer(file.size, 1, type.startsWith("video/") ? 200 * 1024 * 1024 : 20 * 1024 * 1024);
+        const id = identifier(file.id);
+        if (attachments.some((item) => item.id === id)) fail("Este arquivo já está anexado ao imóvel.");
+        if (attachments.length >= 30) fail("Este imóvel atingiu o limite de 30 anexos.");
+        attachments.push({ id, name: text(file.name, 180), size, type, date: stamp() });
+        set(propertyRef, { attachments, updatedAt: stamp() }, true);
+      }
+    } else if (action === "propertyScene") {
+      need("properties.manage");
+      const propertyRef = ref("properties", identifier(p.propertyId));
+      const propertySnap = await meteredGet(tx, propertyRef);
+      if (!propertySnap.exists) fail("Imóvel não encontrado.", "not-found");
+      const property = propertySnap.data();
+      if (member.role !== "owner" && property.brokerUid !== uid)
+        fail("Você só pode alterar imóveis atribuídos a você.", "permission-denied");
+      if (p.scene == null) {
+        set(propertyRef, { scene: null, updatedAt: stamp() }, true);
+      } else {
+        if (property.published !== true || property.archived === true || property.status !== "available")
+          fail("Publique o imóvel e o site antes de adicionar o modelo 3D.", "failed-precondition");
+        const scene = p.scene || {};
+        const normalizedScene = {
+          id: identifier(scene.id),
+          name: text(scene.name || "visita-3d.glb", 180),
+          size: integer(scene.size, 1, 200 * 1024 * 1024),
+          type: one(scene.type, ["model/gltf-binary"]),
           date: now,
         };
-        if (attachments.some((item) => item.id === attachment.id)) fail("Este arquivo já está vinculado ao imóvel.");
-        set(propertyRef, { attachments: [...attachments, attachment], updatedAt: stamp() }, true);
+        if (!normalizedScene.name.toLocaleLowerCase().endsWith(".glb")) fail("Envie um modelo .glb válido.");
+        set(propertyRef, { scene: normalizedScene, updatedAt: stamp() }, true);
       }
     } else if (action === "employeeVoucher" || action === "employeeVoucherPayment") {
       const payment = action === "employeeVoucherPayment";
