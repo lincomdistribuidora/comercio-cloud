@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T18:39:39.550Z",
+  "updatedAt": "2026-12-12T18:51:17.146Z",
   "reports": [
     {
       "id": "48561960255-1",
@@ -10177,6 +10177,56 @@
         "functionsTests": "success",
         "functionsCheck": "success",
         "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49012415226-1",
+      "createdAt": "2026-12-12T18:51:16.493Z",
+      "version": "0.40.1",
+      "branch": "dev",
+      "commit": "050aaff5cd6a101c2c2577a1635cf9d3c4557737",
+      "runId": "49012415226",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49012415226",
+      "lint": {
+        "status": "failure",
+        "errors": 0,
+        "warnings": 2,
+        "findings": [
+          {
+            "file": "src/components/DeveloperPortfolioEditor.jsx",
+            "line": 17,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          },
+          {
+            "file": "src/components/SessionGreeting.jsx",
+            "line": 15,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          }
+        ]
+      },
+      "buildMetrics": null,
+      "checks": {
+        "buildMetrics": "skipped",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "failure",
         "securityAudit": "passed"
       },
       "vulnerabilities": {
