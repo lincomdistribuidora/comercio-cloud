@@ -381,7 +381,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       const space = { id: area.id, type: area.type, index: area.index, mediaId: uploaded.id, size: uploaded.size, width: prepared.width, height: prepared.height, contentType: "image/jpeg", capturedAt: new Date().toISOString() };
       const previous = (editing.tour?.spaces || []).find(item => item.id === area.id);
       if (!await run("propertyTour", { propertyId: editing.id, space })) { await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, uploaded.id).catch(() => {}); return; }
-      setEditing(current => current ? { ...current, tour: { spaces: [...(current.tour?.spaces || []).filter(item => item.id !== area.id), space] } } : current);
+      setEditing(current => current ? { ...current, tour: { ...(current.tour || {}), spaces: [...(current.tour?.spaces || []).filter(item => item.id !== area.id), space] } } : current);
       if (previous?.mediaId) await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, previous.mediaId).catch(() => {});
     } catch (error) {
       if (uploaded?.id) await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, uploaded.id).catch(() => {});
@@ -393,7 +393,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     if (!confirm(t("propertyManagement.tourRemoveConfirm"))) return;
     if (await run("propertyTour", { propertyId: editing.id, removeId: space.id })) {
       await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, space.mediaId).catch(() => {});
-      setEditing(current => current ? { ...current, tour: { spaces: (current.tour?.spaces || []).filter(item => item.id !== space.id) } } : current);
+      setEditing(current => current ? { ...current, tour: { ...(current.tour || {}), spaces: (current.tour?.spaces || []).filter(item => item.id !== space.id) } } : current);
     }
   }
 
