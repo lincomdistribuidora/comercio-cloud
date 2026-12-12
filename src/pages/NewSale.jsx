@@ -1,6 +1,6 @@
 import { readSaleDraft } from "../domain/saleDraft";
 import { Autocomplete } from "../components/Autocomplete";
-import { ProductPicker } from "../components/ProductPicker";
+import { ProductPicker, ProductIcon } from "../components/ProductPicker";
 import { ProductImage } from "../components/ProductImage";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { matchProductVoice } from "../domain/productVoice";
@@ -371,9 +371,10 @@ export function NewSale({
                   <div className="max-h-[32rem] space-y-2 overflow-y-auto">
                     {items.map((item) => {
                       const product = item.productId ? products.find((entry) => entry.id === item.productId) : null;
+                      const productColor = /^#[0-9a-f]{6}$/i.test(product?.productColor || "") ? product.productColor : "#0f766e";
                       return (
-                        <article key={item.key} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-                          {product?.imageId && <ProductImage tenantId={tenantId} product={product} />}
+                        <article key={item.key} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700" style={product ? { borderLeftWidth: "4px", borderLeftColor: productColor } : undefined}>
+                          {product && <div className="flex items-center gap-2">{product.imageId && <ProductImage tenantId={tenantId} product={product} />}<ProductIcon product={product} settings={settings} /></div>}
                           <div className="min-w-0 flex-1">
                             <b className="block truncate text-sm">{item.product}</b>
                             <p className="text-xs text-slate-500 dark:text-slate-300">
