@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { updateProfile } from "firebase/auth";
@@ -10,11 +10,12 @@ const initial = profile => ({ ...(profile?.portfolio || {}), published: profile?
 
 export function DeveloperPortfolioEditor({ profile, onSaved }) {
   const { t } = useTranslation();
-  const [form, setForm] = useState(() => initial(profile));
+  const [formState, setFormState] = useState(() => ({ profile, value: initial(profile) }));
+  const form = formState.profile === profile ? formState.value : initial(profile);
+  const setForm = next => setFormState({ profile, value: typeof next === "function" ? next(form) : next });
   const [photo, setPhoto] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  useEffect(() => setForm(initial(profile)), [profile]);
   const change = (key,value) => setForm(current => ({...current,[key]:value}));
   async function save(event) {
     event.preventDefault();
