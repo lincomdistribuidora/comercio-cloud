@@ -1429,6 +1429,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             acquisitionStage: payload.acquisitionStage || "new",
             exclusivityUntil: String(payload.exclusivityUntil || ""),
             attachments: current?.attachments || [],
+            scene: current?.scene || null,
             published: payload.published === true && payload.isDraft !== true,
             isDraft: payload.isDraft === true,
             brokerUid,
