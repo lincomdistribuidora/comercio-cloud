@@ -83,6 +83,15 @@ service firebase.storage {
         : (category == "menus" && permitted(tid, "website.manage"));
     }
 
+    match /tenants/{tid}/public/property-tours/{propertyId}/{id} {
+      allow read: if publicProperty(tid, propertyId) || permitted(tid, "properties.manage");
+      allow create, update: if permitted(tid, "properties.manage") &&
+        request.resource.contentType == "image/jpeg" &&
+        request.resource.size > 0 &&
+        request.resource.size <= 20 * 1024 * 1024;
+      allow delete: if permitted(tid, "properties.manage");
+    }
+
     match /tenants/{tid}/public/property-scenes/{propertyId}/{id} {
       allow read: if publicProperty(tid, propertyId) ||
         permitted(tid, "properties.manage");
