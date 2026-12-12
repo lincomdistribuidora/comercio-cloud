@@ -2405,7 +2405,31 @@
     "notInformed": "Not provided",
     "draft": "Draft",
     "fileCount": "{{count}} file(s)",
-    "areaUnknown": "Area not provided"
+    "areaUnknown": "Area not provided",
+    "pricingStudy": {
+      "eyebrow": "Pricing support for property acquisition",
+      "title": "Comparable sale price study",
+      "description": "Record up to five genuinely similar properties and compare sale prices per square meter. The estimate uses the median of complete samples (at least three) to reduce the effect of outliers. This tool estimates sale value; it does not calculate monthly rent.",
+      "sample": "Comparable property {{number}}",
+      "location": "Neighborhood, city, and reference",
+      "locationPlaceholder": "e.g. same neighborhood, condominium, or nearby area",
+      "area": "Property area (m²)",
+      "price": "Observed sale price (R$)",
+      "status": "Sample status",
+      "asking": "Listed",
+      "sold": "Sale confirmed",
+      "date": "Search / sale date",
+      "source": "Source or notes",
+      "sourcePlaceholder": "e.g. listing link, portal, or contact",
+      "resultTitle": "Reference scenarios",
+      "resultMeta": "{{count}} samples · median {{unit}}/m²",
+      "competitive": "Competitive sale · 5% below",
+      "market": "Sale market reference",
+      "optimistic": "Upper range · 5% above",
+      "apply": "Apply to market value",
+      "needMore": "Enter the property area and complete price and area for at least three samples to calculate scenarios.",
+      "disclaimer": "This is a supporting estimate, not a professional appraisal, PTAM, or formal report. The system does not automatically search listings or verify sale prices; check location, quality, condition, date, and source before presenting it to the owner. The broker and client decide the final sale price."
+    }
   },
   "transportWorkspace": {
     "sections": {
