@@ -794,7 +794,8 @@
         "law": "Legal services",
         "engineering": "Engineering",
         "pharmacy": "Pharmacy",
-        "petshop": "Pet shop"
+        "petshop": "Pet shop",
+        "phoneAccessories": "Phone Accessories and Repair"
       },
       "carousel": {
         "carouselTitle": "Industries you can explore today",
@@ -809,7 +810,8 @@
         "next": "See more industries",
         "cardDescription": "Explore the industry and review available module options.",
         "previewCardDescription": "Industry being mapped and planned with the community."
-      }
+      },
+      "phoneAccessories": "Sell phones, cases, and accessories with inventory, customer, and sales management."
     },
     "sponsors": {
       "aria": "Businesses featured by Orbita",
