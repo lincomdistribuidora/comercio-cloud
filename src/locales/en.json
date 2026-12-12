@@ -2409,7 +2409,7 @@
     "pricingStudy": {
       "eyebrow": "Pricing support for property acquisition",
       "title": "Comparable sale price study",
-      "description": "Record up to five genuinely similar properties and compare sale prices per square meter. The estimate uses the median of complete samples (at least three) to reduce the effect of outliers. This tool estimates sale value; it does not calculate monthly rent.",
+      "description": "Compare up to five properties by type and equivalent area, considering region, finish standard, flooring, and condition. The median uses at least three compatible samples. Finish differences are shown to the broker without unsupported automatic percentage adjustments.",
       "sample": "Comparable property {{number}}",
       "location": "Neighborhood, city, and reference",
       "locationPlaceholder": "e.g. same neighborhood, condominium, or nearby area",
@@ -2427,9 +2427,33 @@
       "market": "Sale market reference",
       "optimistic": "Upper range · 5% above",
       "apply": "Apply to market value",
-      "needMore": "Enter the property area and complete price and area for at least three samples to calculate scenarios.",
-      "disclaimer": "This is a supporting estimate, not a professional appraisal, PTAM, or formal report. The system does not automatically search listings or verify sale prices; check location, quality, condition, date, and source before presenting it to the owner. The broker and client decide the final sale price."
-    }
+      "needMore": "Enter the reference area and complete price and area for at least three samples of the same type and area basis. Incompatible samples are excluded.",
+      "disclaimer": "This is a supporting estimate, not a professional appraisal, PTAM, or formal report. The system does not automatically search listings or verify sale prices; check location, quality, condition, date, and source before presenting it to the owner. The broker and client decide the final sale price.",
+      "target": "Property being evaluated",
+      "areaBasis": "Area used in calculation",
+      "areaBuilt": "built",
+      "areaLand": "land",
+      "standard": "Finish standard",
+      "flooring": "Main flooring",
+      "condition": "Condition",
+      "standardBasic": "Basic",
+      "standardStandard": "Mid-range",
+      "standardHigh": "High-end",
+      "ceramic": "Ceramic",
+      "porcelain": "Porcelain",
+      "wood": "Wood",
+      "vinyl": "Vinyl",
+      "stone": "Stone",
+      "other": "Other",
+      "unknown": "Not provided",
+      "conditionNew": "New / recently renovated",
+      "conditionGood": "Good condition",
+      "conditionRenovation": "Needs renovation",
+      "matchingDetails": "{{count}} comparables have stronger matches in location and features.",
+      "subjectAreaHelp": "The calculation uses {{area}} m² of {{basis}} area. Only samples with the same type and area basis are included."
+    },
+    "areaBuilt": "Built area (m²)",
+    "areaLand": "Land area (m²)"
   },
   "transportWorkspace": {
     "sections": {
