@@ -161,10 +161,25 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       })
       .map(([, label]) => label);
   }
+  function voiceValuesFromProduct(product) {
+    if (!product) return {};
+    const values = Object.fromEntries(trackedVoiceFields.map(([name]) => {
+      const value = name === "price" || name === "cost"
+        ? Number(product[name] || 0) / 100
+        : name === "unit"
+          ? product.unit || "un"
+          : product[name] ?? "";
+      return [name, String(value)];
+    }));
+    values.productIcon = String(product.productIcon || "package");
+    values.productColor = String(product.productColor || "#0f766e");
+    return values;
+  }
   function resetVoiceProductForm(product = null) {
     voiceTargetFieldRef.current = [];
     voiceFocusedFieldRef.current = null;
-    setProductFormValues({});
+    const values = voiceValuesFromProduct(product);
+    setProductFormValues(values);
     setSelectedPendingField([]);
     setUppercaseSuggestions(false);
     setSubmitError("");
@@ -172,7 +187,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setVoiceEditingField("");
     setVoiceResult({
       proposals: [], accepted: [], dismissed: [], notes: [],
-      missing: missingVoiceFields(product, {}), transcript: "", heard: "", message: "",
+      missing: missingVoiceFields(product, values), transcript: "", heard: "", message: "",
     });
   }
   useEffect(() => {
@@ -1446,7 +1461,20 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               </div>
             )}
             <div hidden={!voiceFieldVisible("productColor")}>
-              <Field label={u("productColor")} name="productColor" action={voiceFieldAction("productColor")} type="color" defaultValue={edit?.productColor || "#0f766e"} />
+              <Field
+                label={u("productColor")}
+                name="productColor"
+                action={voiceFieldAction("productColor")}
+                type="color"
+                value={productFieldValue("productColor", edit?.productColor || "#0f766e")}
+                onChange={(event) => {
+                  setProductFormValues((current) => ({
+                    ...current,
+                    productColor: event.target.value,
+                  }));
+                  setProductPreviewRevision((revision) => revision + 1);
+                }}
+              />
             </div>
             <div hidden={!voiceFieldVisible("description")}>
               <Field
@@ -1525,14 +1553,17 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold">Prévia: assim o cartão aparece na lista</p>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">Esta prévia usa o nome, apresentação, categoria e ícone. A cor fica salva no produto, mas não aparece no cartão da lista.</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">A cor de identificação escolhida é aplicada ao cartão e ao bloco do ícone nesta prévia.</p>
                     </div>
                     <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold" style={{ borderColor: preview.color }}>
                       <span className="h-4 w-4 rounded-full border border-black/10" style={{ backgroundColor: preview.color }} aria-hidden="true" />
                       {preview.color.toUpperCase()}
                     </span>
                   </div>
-                  <article className="mt-3 max-w-xl rounded-xl border bg-surface p-4 shadow-sm">
+                  <article
+                    className="mt-3 max-w-xl rounded-xl border bg-surface p-4 shadow-sm"
+                    style={{ borderColor: preview.color, borderTopWidth: "4px" }}
+                  >
                     <div className="flex items-start gap-3">
                       {preview.imageId && <ProductImage tenantId={tenantId} product={{ id: edit?.id || "", imageId: preview.imageId }} />}
                       <div className="min-w-0 flex-1">
@@ -1540,7 +1571,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                         <p className="text-sm font-semibold">{previewVariant}</p>
                         <p className="text-xs text-slate-500 dark:text-slate-300">{previewGroup}</p>
                       </div>
-                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-100" aria-hidden="true">
+                      <div
+                        className="grid h-10 w-10 shrink-0 place-items-center rounded-lg"
+                        style={{ backgroundColor: preview.color, color: "#fff" }}
+                        aria-hidden="true"
+                      >
                         {renderProductIcon(productIconOptions.find((item) => item.id === productFieldValue("productIcon", edit?.productIcon || "package")), productFieldValue("productIcon", edit?.productIcon || "package"), "text-xl")}
                       </div>
                     </div>
@@ -1749,7 +1784,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             {rows.map((display) => {
               const p = d.products.find((item) => item.id === display.id);
               const cardIcon = productIconOptions.find((item) => item.id === p.productIcon) || productIconOptions.find((item) => item.id === "cart");
-              return <article key={p.id} className="rounded-xl border bg-surface p-4 shadow-sm">
+              const cardColor = /^#[0-9a-f]{6}$/i.test(p.productColor || "") ? p.productColor : "#0f766e";
+              return <article key={p.id} className="rounded-xl border border-t-4 bg-surface p-4 shadow-sm" style={{ borderColor: cardColor }}>
                 <div className="flex items-start gap-3">
                   {p.imageId && <div className="space-y-1"><ProductImage tenantId={tenantId} product={p} />{p.imageSource && <a className="block text-[10px] text-slate-500 underline" href={p.imageSource.startsWith("https://world.openfoodfacts.org/") ? p.imageSource : "https://world.openfoodfacts.org"} target="_blank" rel="noreferrer">Fonte: Open Food Facts (CC BY-SA)</a>}</div>}
                   <div className="min-w-0 flex-1">
@@ -1757,7 +1793,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     <p className="text-sm font-semibold">{p.variant || `${p.packName} × ${p.packSize}`}</p>
                     <p className="text-xs text-slate-500">{p.productFamily ? `${p.productFamily} • ` : ""}{p.category || u("uncategorized")} {p.sku ? `• ${p.sku}` : ""}</p>
                   </div>
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-100" aria-label={`Ícone: ${cardIcon?.label || "produto"}`}>
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-white shadow-sm" style={{ backgroundColor: cardColor }} aria-label={`Ícone: ${cardIcon?.label || "produto"}`}>
                     {renderProductIcon(cardIcon, cardIcon?.id, "text-xl")}
                   </div>
                 </div>

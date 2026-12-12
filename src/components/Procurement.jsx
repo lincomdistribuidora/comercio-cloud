@@ -18,10 +18,17 @@ export function Procurement({ data, member, run, busy }) {
     [error, setError] = useState(""),
     [review, setReview] = useState(null),
     [requestId, setRequest] = useState(() => crypto.randomUUID());
-  const products = data.products.filter((p) => !p.archived),
-    suppliers = data.suppliers.filter((s) => !s.archived);
+  const safeData = {
+    ...(data || {}),
+    products: Array.isArray(data?.products) ? data.products : [],
+    suppliers: Array.isArray(data?.suppliers) ? data.suppliers : [],
+    sales: Array.isArray(data?.sales) ? data.sales : [],
+    settings: data?.settings || {},
+  };
+  const products = safeData.products.filter((p) => !p.archived),
+    suppliers = safeData.suppliers.filter((s) => !s.archived);
   const product = products.find((p) => p.id === selected),
-    m = (n) => money(n, data.settings.currency);
+    m = (n) => money(n, safeData.settings.currency);
   function productSelect(name, onChange, value) {
     return (
       <Autocomplete
@@ -170,7 +177,7 @@ export function Procurement({ data, member, run, busy }) {
                 (p) => stockStatus(p) !== "normal" || p.supplierOffers?.length,
               )
               .map((p) => {
-                const r = replenishment(data, p);
+                const r = replenishment(safeData, p);
                 return (
                   <tr key={p.id}>
                     <Cell>{p.name}</Cell>
@@ -183,7 +190,7 @@ export function Procurement({ data, member, run, busy }) {
                         r.offers.map((o, i) => (
                           <p key={o.supplierId} className="mb-2">
                             {
-                              data.suppliers.find((s) => s.id === o.supplierId)
+                              suppliers.find((s) => s.id === o.supplierId)
                                 ?.name
                             }
                             :{" "}
@@ -346,7 +353,7 @@ export function Procurement({ data, member, run, busy }) {
               try {
                 const f = Object.fromEntries(new FormData(e.currentTarget));
                 setReview(
-                  prepareReceipt(data, { ...f, paid: f.paid === "on", lines }),
+                  prepareReceipt(safeData, { ...f, paid: f.paid === "on", lines }),
                 );
                 setError("");
               } catch (e) {
