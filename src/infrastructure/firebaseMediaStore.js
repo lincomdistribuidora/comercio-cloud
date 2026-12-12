@@ -5,10 +5,10 @@ const DEFAULT_LIMIT = 20 * 1024 * 1024;
 const PROPERTY_MEDIA_LIMIT = 200 * 1024 * 1024;
 const TYPES = ["image/png","image/jpeg","image/webp","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","video/mp4","video/webm","video/quicktime","model/gltf-binary"];
 function path(tenantId, id, category, isPublic = false, scopeId = "") {
-  if (!tenantId || tenantId.includes("/") || !id || !/^[a-zA-Z0-9-]{1,128}$/.test(id) || !["logo","products","menus","files","customer-attachments","property-attachments","property-scenes"].includes(category)) throw Error("Identificador de mídia inválido.");
-  if (category === "property-scenes") {
+  if (!tenantId || tenantId.includes("/") || !id || !/^[a-zA-Z0-9-]{1,128}$/.test(id) || !["logo","products","menus","files","customer-attachments","property-attachments","property-scenes","property-tours"].includes(category)) throw Error("Identificador de mídia inválido.");
+  if (category === "property-scenes" || category === "property-tours") {
     if (!isPublic || !scopeId || !/^[a-zA-Z0-9-]{1,128}$/.test(scopeId)) throw Error("Identificador de imóvel inválido.");
-    return `tenants/${tenantId}/public/property-scenes/${scopeId}/${id}`;
+    return `tenants/${tenantId}/public/${category}/${scopeId}/${id}`;
   }
   return `tenants/${tenantId}/${isPublic ? "public" : "private"}/${category}/${id}`;
 }
