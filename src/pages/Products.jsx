@@ -1784,7 +1784,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             {rows.map((display) => {
               const p = d.products.find((item) => item.id === display.id);
               const cardIcon = productIconOptions.find((item) => item.id === p.productIcon) || productIconOptions.find((item) => item.id === "cart");
-              return <article key={p.id} className="rounded-xl border bg-surface p-4 shadow-sm">
+              const cardColor = /^#[0-9a-f]{6}$/i.test(p.productColor || "") ? p.productColor : "#0f766e";
+              return <article key={p.id} className="rounded-xl border border-t-4 bg-surface p-4 shadow-sm" style={{ borderColor: cardColor }}>
                 <div className="flex items-start gap-3">
                   {p.imageId && <div className="space-y-1"><ProductImage tenantId={tenantId} product={p} />{p.imageSource && <a className="block text-[10px] text-slate-500 underline" href={p.imageSource.startsWith("https://world.openfoodfacts.org/") ? p.imageSource : "https://world.openfoodfacts.org"} target="_blank" rel="noreferrer">Fonte: Open Food Facts (CC BY-SA)</a>}</div>}
                   <div className="min-w-0 flex-1">
@@ -1792,7 +1793,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     <p className="text-sm font-semibold">{p.variant || `${p.packName} × ${p.packSize}`}</p>
                     <p className="text-xs text-slate-500">{p.productFamily ? `${p.productFamily} • ` : ""}{p.category || u("uncategorized")} {p.sku ? `• ${p.sku}` : ""}</p>
                   </div>
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-100" aria-label={`Ícone: ${cardIcon?.label || "produto"}`}>
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-white shadow-sm" style={{ backgroundColor: cardColor }} aria-label={`Ícone: ${cardIcon?.label || "produto"}`}>
                     {renderProductIcon(cardIcon, cardIcon?.id, "text-xl")}
                   </div>
                 </div>
