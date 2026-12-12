@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T10:42:59.755Z",
+  "updatedAt": "2026-12-12T14:59:32.647Z",
   "reports": [
     {
       "id": "48561960255-1",
@@ -9384,6 +9384,120 @@
             "name": "assets/App-DTKZVO75.js",
             "bytes": 75987,
             "gzipBytes": 23327
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "48988558717-1",
+      "createdAt": "2026-12-12T14:59:32.101Z",
+      "version": "0.38.6",
+      "branch": "dev",
+      "commit": "fd4774b5832737fe3d2236190ba6413ccfe5d304",
+      "runId": "48988558717",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48988558717",
+      "lint": {
+        "status": "failure",
+        "errors": 0,
+        "warnings": 3,
+        "findings": [
+          {
+            "file": "src/pages/NewSale.jsx",
+            "line": 26,
+            "rule": "no-unused-vars",
+            "severity": 1,
+            "message": "'onOpenServices' is defined but never used. Allowed unused args must match /^_/u."
+          },
+          {
+            "file": "src/pages/NewSale.jsx",
+            "line": 27,
+            "rule": "no-unused-vars",
+            "severity": 1,
+            "message": "'onOpenSettings' is defined but never used. Allowed unused args must match /^_/u."
+          },
+          {
+            "file": "src/pages/NewSale.jsx",
+            "line": 39,
+            "rule": "no-unused-vars",
+            "severity": 1,
+            "message": "'isBarbershop' is assigned a value but never used. Allowed unused vars must match /^_/u."
+          }
+        ]
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-12T14:59:31.216Z",
+        "assetCount": 74,
+        "totalBytes": 2483538,
+        "totalGzipBytes": 742125,
+        "javascript": {
+          "assetCount": 68,
+          "bytes": 2352956,
+          "gzipBytes": 679403
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 78976,
+          "gzipBytes": 13456
+        },
+        "largestAssets": [
+          {
+            "name": "assets/firebase-CNeLtkDN.js",
+            "bytes": 662195,
+            "gzipBytes": 154316
+          },
+          {
+            "name": "assets/main-CQSd8ICB.js",
+            "bytes": 441867,
+            "gzipBytes": 145244
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/WorkspacePages-HRCVRg63.js",
+            "bytes": 209901,
+            "gzipBytes": 59865
+          },
+          {
+            "name": "assets/PartnerPortal-DDYqWPTR.js",
+            "bytes": 98940,
+            "gzipBytes": 24158
+          },
+          {
+            "name": "assets/repository-DaInfkmd.js",
+            "bytes": 87991,
+            "gzipBytes": 28026
+          },
+          {
+            "name": "assets/main-B4UI4dJS.css",
+            "bytes": 78976,
+            "gzipBytes": 13456
+          },
+          {
+            "name": "assets/App-CmZ0v_GP.js",
+            "bytes": 75987,
+            "gzipBytes": 23339
           }
         ]
       },
