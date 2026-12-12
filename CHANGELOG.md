@@ -1,3 +1,9 @@
+## [0.45.1] - 2026-12-12
+
+### Fixed
+- Improved mobile layout for the workspace header, navigation drawer, and property virtual-tour controls.
+- Kept tour room selectors horizontally scrollable on small screens and added compact previous/next controls.
+
 ## [0.45.0] - 2026-12-12
 
 ### Added
