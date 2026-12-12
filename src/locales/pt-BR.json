@@ -1288,7 +1288,44 @@
       "subjectAreaHelp": "O cálculo usa {{area}} m² de área {{basis}}. Só entram amostras do mesmo tipo e base de área."
     },
     "areaBuilt": "Área construída (m²)",
-    "areaLand": "Área do terreno (m²)"
+    "areaLand": "Área do terreno (m²)",
+    "mediaHelp": "Anexe fotos e documentos ou grave um vídeo do imóvel pelo celular. Para gerar o modelo 3D neste notebook, extraia imagens do vídeo e processe-as no OpenDroneMap (ODM) via Docker local; depois envie o arquivo .glb aqui. Vídeos ficam privados; o modelo só aparece no site quando o imóvel está publicado.",
+    "recordTour": "Gravar vídeo do imóvel",
+    "add3DModel": "Adicionar modelo 3D (.glb)",
+    "sceneUploading": "Enviando modelo 3D…",
+    "sceneReady": "Modelo 3D publicado no anúncio.",
+    "sceneInvalid": "Escolha um arquivo .glb válido de até 200 MB.",
+    "confirmRemoveScene": "Remover o modelo 3D deste imóvel?",
+    "video": "Vídeo",
+    "photo": "Foto",
+    "document": "Documento",
+    "noMedia": "Nenhuma mídia anexada.",
+    "tourTitle": "Visita virtual 360°",
+    "tourIntro": "Monte uma visita por ambientes. Cada panorama é um ponto de observação; o visitante gira a imagem e escolhe para qual ambiente ir.",
+    "tourMapLinked": "Visita vinculada ao endereço e ao ponto marcado no mapa.",
+    "tourMapMissing": "Marque primeiro a localização do imóvel para registrar a referência do tour.",
+    "tourCaptureHelp": "No celular, fotografe cada ambiente no modo Panorama/360° e selecione a imagem aqui. O navegador não consegue obrigar a câmera a ativar o modo panorâmico. Use imagens panorâmicas horizontais próximas de 2:1; cada ponto será comprimido para reduzir o consumo.",
+    "tourArea": "Ambiente",
+    "tourCapture": "Adicionar panorama deste ambiente",
+    "tourReplace": "Substituir panorama",
+    "tourSaved": "Salvo",
+    "tourUploading": "Preparando e enviando panorama…",
+    "tourPointCount": "{{count}} pontos registrados",
+    "tourNoSpaces": "Nenhum ambiente registrado ainda.",
+    "tourOptional": "Opcional",
+    "tourRemoveConfirm": "Remover este panorama da visita virtual?",
+    "tourInvalidRatio": "A imagem precisa ser um panorama 360° horizontal, com proporção próxima de 2:1 (mínimo 1600 × 800).",
+    "tourInvalidSize": "O panorama precisa ter até 20 MB antes do processamento.",
+    "tourProcessingError": "Não foi possível preparar este panorama. Tente outra imagem 360°.",
+    "tourAreas": {
+      "entrance": "Entrada",
+      "living": "Sala",
+      "kitchen": "Cozinha",
+      "bedroom": "Quarto {{index}}",
+      "bathroom": "Banheiro {{index}}",
+      "exterior": "Área externa",
+      "balcony": "Varanda"
+    }
   },
   "transportWorkspace": {
     "sections": {
@@ -2543,22 +2580,15 @@
     "email": "E-mail",
     "activeSince": "Ativo desde {{date}}"
   },
-  "propertyManagement": {
-    "mediaHelp": "Anexe fotos e documentos ou grave um vídeo do imóvel pelo celular. Para gerar o modelo 3D neste notebook, extraia imagens do vídeo e processe-as no OpenDroneMap (ODM) via Docker local; depois envie o arquivo .glb aqui. Vídeos ficam privados; o modelo só aparece no site quando o imóvel está publicado.",
-    "recordTour": "Gravar vídeo do imóvel",
-    "add3DModel": "Adicionar modelo 3D (.glb)",
-    "sceneUploading": "Enviando modelo 3D…",
-    "sceneReady": "Modelo 3D publicado no anúncio.",
-    "sceneInvalid": "Escolha um arquivo .glb válido de até 200 MB.",
-    "confirmRemoveScene": "Remover o modelo 3D deste imóvel?",
-    "video": "Vídeo",
-    "photo": "Foto",
-    "document": "Documento",
-    "noMedia": "Nenhuma mídia anexada."
-  },
   "storefront": {
     "sceneLoading": "Carregando a visita 3D…",
     "sceneTitle": "Explore este imóvel em 3D",
-    "sceneAlt": "Modelo 3D de {{title}}"
+    "sceneAlt": "Modelo 3D de {{title}}",
+    "tourTitle": "Visita virtual",
+    "tourIntro": "Explore cada ambiente arrastando a imagem e selecione outro cômodo para continuar.",
+    "tourLoading": "Carregando panorama…",
+    "tourUnavailable": "Este panorama não está disponível.",
+    "tourPrevious": "Ambiente anterior",
+    "tourNext": "Próximo ambiente"
   }
 }
