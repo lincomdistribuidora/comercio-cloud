@@ -1,5 +1,1143 @@
 # Changelog
 
+## [0.44.0] - 2026-12-12
+
+### Added
+- Added private property-tour video capture, a public GLB upload workflow, and interactive 3D viewing for published listings.
+- Enabled large property media up to 200 MB and added a CPU-friendly local OpenDroneMap processing guide.
+
+### Notes
+- 3D reconstruction and AI staging are not performed by Órbita yet. The current flow uploads a phone video privately and publishes a manually processed GLB model.
+- AI editing providers (OpenAI, Gemini, and a self-hosted ComfyUI endpoint) remain unconfigured; no image or 3D transformation is applied.
+- The phone accessories segment is active with standard commerce modules; invoice issuance and repair orders remain future scope.
+
+
+## [0.43.0] - 2026-12-12
+
+### Added
+- Enabled the phone accessories and repair segment with the existing commerce modules for products, sales, stock, customers, suppliers, team, finance, reports, and website.
+
+### Notes
+- This segment does not issue fiscal invoices or include a repair-order workflow yet; those require the shop's process and fiscal-provider details.
+
+## [0.42.0] - 2026-12-12
+
+### Added
+- Expanded the property price study with built/land area selection and comparable filtering by property type and area basis.
+- Added finish standard, floor type, property condition, and region details to help brokers review similarity without unsupported automatic price adjustments.
+
+### Notes
+- ImobiBrasil and CRECI integrations require the providers' authorized API documentation and credentials; they are not part of this release.
+
+## [0.38.6] - 2026-12-11
+
+### Fixed
+- Added Portuguese translations for the quote simulator labels, descriptions, summaries, and proposal actions, removing English fallback from the plans page.
+- Fixed department estimate summaries to use calculated values, preventing NaN monthly prices and page counts.
+- Added quote simulator translations to the localization quality check.
+
+## [0.38.5] - 2026-12-11
+
+### Fixed
+- Added complete Portuguese translations for the support center so the administrator view no longer falls back to English.
+- Localized the remaining ticket-count and status-filter labels and extended i18n checks to support filters and ticket states in all three languages.
+
+## [0.38.4] - 2026-12-11
+
+### Fixed
+- Localized the partner sign-in and registration form, role choices, helper text, and authentication feedback in Portuguese, English, and Japanese.
+- Localized referral invitation notices and included the partner authentication flow in the localization quality check.
+
+## [0.38.3] - 2026-12-11
+
+### Fixed
+- Localized the partner sign-in and registration navigation and partner introduction panel in Portuguese, English, and Japanese.
+- Added partner sign-in panel translations to the localization quality check.
+
+## [0.38.2] - 2026-12-11
+
+### Fixed
+- Localized the public home feature cards through the active language instead of fixed Portuguese labels.
+- Added Portuguese translations for public plans, quotes, and partner catalogs to prevent English fallback in those pages.
+- Extended localization checks to the public home, plans, partner landing, and public partner catalog.
+
+## [0.38.1] - 2026-12-11
+
+### Fixed
+- Corrected Portuguese translations for the partner landing page and partner workspace navigation, labels, and catalog status.
+- Repaired Portuguese and Japanese partner workspace entries that had been assigned to the wrong locale.
+
+### Added
+- Added a localization quality check for partner pages and made it part of the lint command.
+- Added contributor guidance requiring localized strings in all supported languages for new partner interface work.
+
+## [0.38.0] - 2026-12-10
+
+### Added
+- English and Japanese localization across public pages, customer-facing flows, partner profiles, and the supported business segments.
+- Localized partner portal sections for developer access, sales, referrals, module catalog, proposals, alerts, earnings, payouts, and accessibility preferences.
+- Language selection remains available throughout the interface; the browser language is used when no saved preference exists, with Portuguese as the development source language.
+
+### Changed
+- Expanded translation dictionaries while retaining Brazilian real (BRL) values and existing technical CLI/developer commands.
+- Kept Portuguese copy as the fallback for newly localized partner portal content.
+
+## [0.37.9] - 2026-12-10
+
+### Fixed
+- Mobile partner navigation scrolls away with page content and provides a return-to-top shortcut.
+- English and Japanese now update the public home, sign-in introduction, and partner portal navigation and overview copy instead of only changing the saved preference.
+
+### Notes
+- Portuguese remains the source language; additional module-specific screens still require localization and review.
+
+## [0.37.8] - 2026-12-10
+
+### Added
+- Persisted language selection for Portuguese, English, and Japanese, initially detected from the browser.
+- Initial English and Japanese translations for shared navigation, common labels, and appearance preferences.
+
+### Fixed
+- Partner navigation on narrow screens now wraps into additional rows instead of clipping items in a horizontal strip.
+
+### Notes
+- Command-line tools, code, and developer diagnostics remain in their original language. Localization coverage is being expanded screen by screen.
+
+# Changelog
+
+## [0.37.7] - 2026-12-10
+
+### Corrigido
+- Evita consultar a caixa de entrada comercial antes de o sócio habilitar mensagens no Órbita.
+- Permite concluir o cadastro de sócio iniciado pelo Google quando o provedor não informa telefone; o campo pode ser preenchido depois no perfil.
+- Usa o telefone fornecido pelo Google quando estiver disponível.
+
+
+## [0.37.6] - 2026-12-10
+
+### Corrigido
+- Associa corretamente os rótulos aos controles do componente compartilhado Field ao navegar pelas telas.
+- Usa legenda de grupo acessível na configuração de tamanho do texto do perfil de sócio.
+
+
+## [0.37.5] - 2026-12-10
+
+### Corrigido
+- Corrige as validações de acesso e origem das imagens de produtos nas funções do Firebase.
+- Registra os ícones do seletor de produtos e elimina referências ausentes.
+- Remove atualizações de estado em efeitos e leituras de referências durante a renderização da tela de produtos para manter o ESLint sem erros e avisos.
+
+
+## [0.37.4] - 2026-12-10
+
+### Adicionado
+- Registra tamanho total e gzip do build, quantidade de arquivos, JavaScript, CSS e maiores assets na linha do tempo de qualidade DEV.
+- Organiza a documentação do desenvolvedor em cards expansíveis, salva o progresso por perfil no navegador e inclui checklist pré-deploy.
+
+### Alterado
+- Divide o carregamento do aplicativo e das páginas públicas/parceiro em pacotes sob demanda e separa os SDKs Firebase em chunks menores.
+
+
+## [0.37.3] - 2026-12-10
+
+### Corrigido
+- Carrega o histórico DEV diretamente da requisição assíncrona, evitando que o lint sinalize atualização síncrona de estado dentro do efeito.
+
+
+## [0.37.2] - 2026-12-10
+
+### Corrigido
+- Evita a atualização síncrona de estado durante o carregamento inicial da linha do tempo DEV, mantendo o ESLint limpo na nova tela.
+
+
+## [0.37.1] - 2026-12-10
+
+### Corrigido
+- Faz a nova linha do tempo responder com histórico vazio no emulador quando não há token GitHub local, sem exibir erro durante a validação offline.
+
+
+## [0.37.0] - 2026-12-10
+
+### Adicionado
+- Cria publicação sequencial das Cloud Functions, validando os nomes exportados, parando no primeiro erro e permitindo deploy individual ou completo sem iniciar dezenas de revisões ao mesmo tempo.
+- Adiciona histórico de ESLint, testes, build e vulnerabilidades do npm no GitHub Actions, com consulta restrita a perfis DEV ativos; prepara os campos de Sonar para ativação futura.
+
+
+## [0.36.1] - 2026-12-10
+
+### Documentado
+- Esclarece que o projeto exige Node.js 22, não fixa uma versão própria do npm e usa o lockfile para instalar dependências reproduzíveis.
+
+
+## [0.36.0] - 2026-12-10
+
+### Adicionado
+- Completa a documentação para sócios desenvolvedores aprovados com instalação local, configuração de arquivos de ambiente, uso dos emuladores e comandos de validação.
+- Permite selecionar uma Cloud Function e gerar o comando de deploy individual; inclui consulta da lista publicada e destaca que produção exige autorização Firebase.
+
+
+## [0.34.17] - 2026-12-10
+
+### Melhorado
+- Exibe nos cartões de produtos apenas o ícone no canto superior direito; mantém a cor cadastrada sem aplicá-la ao cartão.
+- Destaca visualmente a opção ativa entre Cartões e Tabela.
+- Reúne a busca digitada e a busca por voz em um único campo, com confirmação da frase sugerida pelo Órbit e pesquisa por todos os dados do produto.
+
+## [0.34.16] - 2026-12-10
+
+### Corrigido
+- Aceita SVGs copiados de bibliotecas como Bootstrap Icons, removendo metadados como `<title>` e `<desc>` antes de validar e salvar.
+- Remove a opção de ícone reserva e exige um SVG para criar ícones personalizados.
+
+## [0.34.15] - 2026-12-10
+
+### Corrigido
+- Restringe as sugestões de voz aos campos realmente selecionados e remove da lista os campos fora do escopo ativo.
+- Evita interpretar instruções de estoque mínimo e quantidade como nome do produto; mantém a quantidade falada em unidades, como 36, no campo de estoque mínimo.
+
+## [0.34.14] - 2026-12-10
+
+### Melhorado
+- Exibe o valor atual do formulário e a sugestão como comparação “Antes/Depois” durante a edição.
+- Adiciona microfone exclusivo por sugestão e controles para limpar, digitar ou ditar somente no campo editado, sem aplicar mudanças ao formulário antes da confirmação.
+- A primeira fala substitui o valor proposto e as falas seguintes são acrescentadas; aceitar uma sugestão encerra a edição ativa.
+
+## [0.34.13] - 2026-12-10
+
+### Corrigido
+- Corrige a seleção em lote de campos de voz, usando a consulta correta para o conjunto de campos rastreados.
+
+## [0.34.12] - 2026-12-10
+
+### Melhorado
+- Permite criar ícones SVG por estabelecimento com colagem de marcação SVG ou envio de arquivo vetorial, aceitando exportações de bibliotecas como Bootstrap Icons e React Icons sem instalar dependências adicionais.
+- Permite renomear ou remover cada ícone, inclusive os padrões do Órbita, com as alterações isoladas ao estabelecimento; mantém ao menos um ícone ativo.
+- Valida SVGs no frontend e nas Functions, limitando elementos e atributos vetoriais seguros antes de salvá-los nas configurações do estabelecimento.
+- Exibe os SVGs nos cartões de prévia e na lista de produtos.
+
+## [0.34.11] - 2026-12-10
+
+### Melhorado
+- Adiciona caixas de seleção para marcar ou desmarcar em lote os campos obrigatórios e os opcionais/complementares para fala do Orbit.
+- Ao alternar um grupo, limpa a fala atual, preserva as sugestões já feitas e mantém seleções de outros grupos.
+
+## [0.34.10] - 2026-12-10
+
+### Melhorado
+- Permite editar uma sugestão de cor pelo nome ou hexadecimal e escolher diretamente na paleta.
+- Renomeia SKU para “Código do produto”, adiciona exemplo de preenchimento e reconhece falas como “código SKU 10203” e “código do produto BEB-COC-ORG-350”.
+- Mostra uma única mensagem de estado do Orbit e identifica no modo geral as cores faladas explicitamente.
+- Altera o botão do modo individual para “Limpar filtros e campos selecionados”.
+
+## [0.34.9] - 2026-12-10
+
+### Corrigido
+- Deixa o modo de voz geral como padrão; focar um campo não aplica mais um filtro silencioso.
+- Adiciona controles explícitos para falar com todos os campos ou selecionar campos individualmente, limpando a fala atual ao trocar o modo sem apagar sugestões.
+- Permite criar novamente sugestões de campos recusados ou apagados.
+- Interpreta categorias no plural e quantidades faladas por extenso no estoque mínimo, incluindo a conversão de três pacotes para unidades-base.
+
+## [0.34.8] - 2026-12-10
+
+### Melhorado
+- Interpreta comandos como “ajustar cor para amarelo” e converte cores populares, incluindo tons claros/escuros e azul ciano (inclusive a variação falada “azul siamês”), em hexadecimal.
+- Amplia uma busca de imagem sem resultados para uma consulta mais simples por marca/nome e mantém os resultados por cinco minutos para reduzir chamadas repetidas.
+- Permite abrir a câmera traseira em dispositivos móveis para fotografar o produto.
+- Explica quando o produto não está no catálogo público e informa que a leitura da foto por IA continua opcional e ainda não está habilitada.
+
+## [0.34.7] - 2026-12-10
+
+### Corrigido
+- Identifica a aplicação corretamente nas consultas ao Open Food Facts, reduzindo recusas da fonte pública.
+- Diferencia falhas de conexão, limitação temporária (HTTP 429/503) e resposta inválida, com diagnóstico no log local sem registrar o termo pesquisado.
+
+## [0.34.6] - 2026-12-09
+
+### Melhorado
+- Exibe os seletores de cor como amostras amplas com valor hexadecimal, incluindo os controles compartilhados de aparência e acessibilidade.
+- Atualiza a prévia do cartão de produto em tempo real conforme nome, categoria, apresentação, ícone, cor, preço e demais campos são editados.
+- Mantém “Editar com Órbita” focado no campo escolhido, encerra e limpa a fala anterior e apresenta um exemplo diferente para produto novo ou existente.
+
+## [0.34.5] - 2026-12-09
+
+### Melhorado
+- Exibe uma prévia do cartão de produto com nome, apresentação, categoria, ícone, cor, estoque, preço e imagem selecionados.
+- Adiciona “Editar com Órbita” aos campos já preenchidos; a ação encerra e limpa a fala anterior, seleciona somente o campo e apresenta um exemplo de comando de criação ou alteração conforme o produto.
+- Melhora a amostra de cor em todos os formulários: o seletor fica visível, mostra a cor em uma área ampla e exibe seu código hexadecimal.
+- Permite que a fala de edição reconheça comandos como “Alterar nome do produto...” e “Criar campo nome do produto...”.
+
+## [0.34.4] - 2026-12-09
+
+### Corrigido
+- Ao aceitar uma sugestão, mantém as demais e limpa apenas a transcrição/conversa; “Nova tentativa de fala” também preserva sugestões e campos selecionados.
+- Permite selecionar vários campos para voz, alternar a seleção individual e restringir as sugestões aos campos selecionados.
+- Reposiciona o controle do microfone, orientações e exemplo antes da lista de campos pendentes e explica como usar a seleção.
+- Exibe “Incluir arquivados na lista” somente quando já existem produtos.
+
+## [0.34.3] - 2026-12-09
+
+### Corrigido
+- Ao aceitar uma sugestão de voz, aplica somente o campo escolhido e limpa a transcrição e as sugestões daquela tentativa, preparando o Orbit para uma nova fala.
+- Quando o usuário seleciona um campo para falar, limita o resultado àquele campo; se a fala corresponder a outro, explica a divergência sem criar sugestões para os demais campos.
+
+## [0.34.2] - 2026-12-09
+
+### Corrigido
+- Converte “estoque mínimo de 3 x fardo/caixa” em unidades-base, usando o fator confirmado do formulário ou uma sugestão pendente de quantidade por embalagem; quando usa uma sugestão pendente, informa a dependência para revisão.
+- O bloqueio de salvamento explica quais campos obrigatórios ainda faltam e direciona o usuário ao primeiro deles.
+
+### Melhorado
+- Mantém campos vazios ocultos até o cliente selecioná-los na lista de pendências; campos preenchidos voltam a aparecer normalmente.
+- Adiciona “Falar este campo” para direcionar o Orbit por áudio e mantém “Preencher manualmente” para abrir e focar o campo escolhido.
+- Mostra as pendências obrigatórias primeiro e recolhe campos opcionais/complementares, sem esconder a possibilidade de preenchê-los.
+
+## [0.34.1] - 2026-12-09
+
+### Corrigido
+- Mantém o aviso de campos pendentes visível até que o valor seja aplicado ou digitado no formulário; uma sugestão aguardando confirmação não oculta mais a pendência.
+- Separa os campos obrigatórios dos opcionais, oferece acesso direto para preenchimento manual e mantém a orientação junto ao botão do microfone.
+- Preserva o campo selecionado ao clicar em Ativar Orbit, para que a fala continue vinculada ao campo pretendido.
+- Distingue sugestões iguais ao valor atual, divergentes, novas, salvas e alteradas durante a edição com cores e rótulos próprios.
+- Evita repetir uma sugestão por campo e reavalia uma sugestão aceita quando a nova fala traz outro valor.
+
+### Adicionado
+- Permite editar o texto de uma sugestão antes de aceitá-la e limpar o valor do campo diretamente no card para falar ou preencher novamente.
+- Ao editar um produto existente, identifica o valor salvo e sinaliza separadamente as alterações ainda não salvas.
+
+## [0.34.0] - 2026-12-09
+
+### Corrigido
+- Reiniciar a escuta inicia uma transcrição nova e limpa o texto anterior, mantendo as sugestões ainda pendentes.
+- Distingue a categoria ampla do produto da família/marca; impede que “Bebidas” seja sugerido como família e mostra orientação para cada campo vazio.
+
+### Adicionado
+- Sugere ícone e cor de cartão conforme a categoria reconhecida ou os dados de um produto encontrado.
+- Inclui ícones padrão para bebidas/drinks, balas/doces, cigarros, embalagem, outros e vinho; o proprietário pode criar e remover ícones personalizados.
+- Pesquisa produtos e imagens do Open Food Facts por descrição ou nome completo, com miniatura 64×64 e navegação anterior/próxima. Ao escolher um resultado, o Orbit propõe dados vazios para revisão antes de aceitar.
+- Importa a imagem selecionada para o armazenamento do estabelecimento e mantém a atribuição à fonte no card do produto.
+
+### Observação
+- A pesquisa programática do Google não aceita novos clientes; a alternativa implementada usa o catálogo Open Food Facts, sujeito a limites de consulta e licença CC BY-SA. A geração de imagens por IA continua aguardando a configuração de provedor e chave no servidor.
+
+## [0.33.0] - 2026-12-09
+
+### Corrigido
+- Mantém o Orbit no topo do formulário e destaca todos os campos ainda vazios, sem repetir nomes, com uma orientação curta para cada campo.
+- Corrige a separação por voz entre categoria, preço de venda, custo de compra, descrição, nome na nota e código de barras.
+- Garante que o botão de parar encerre a captura do microfone mesmo se o navegador não disparar o evento de finalização.
+- Exibe uma única mensagem quando a lista de produtos estiver vazia e adiciona busca por voz com confirmação antes de aplicar o filtro.
+
+### Adicionado
+- Permite anexar uma imagem antes de salvar o produto e pesquisar imagens online usando a descrição preenchida.
+- Salva o identificador da imagem junto com os dados do produto. A geração por IA continua aguardando a configuração de provedor e chave no servidor.
+
+## [0.32.2] - 2026-12-09
+
+### Corrigido
+- Reconhece o tipo de embalagem quando o usuário responde com o nome do campo e seu valor, como “ainda falta informar tipo de embalagem: caixa”.
+- Aceita também respostas diretas como “caixa” para sugerir o campo de embalagem.
+- Dá uma orientação específica quando a fala não informa o valor, incluindo exemplos para tipo e quantidade por embalagem.
+
+## [0.32.1] - 2026-12-09
+
+### Corrigido
+- Mantém as sugestões e a transcrição ao pausar e reativar o Orbit; adiciona uma ação “Nova fala” para reiniciar a escuta sem apagar as propostas existentes.
+- Consolida as propostas em uma única sugestão por campo, com ações para aceitar ou recusar.
+- Destaca os campos obrigatórios ainda ausentes para orientar a próxima fala.
+- Remove a expressão “nome do produto” do conteúdo sugerido e evita sugerir a família do produto como duplicata automática do nome.
+
+## [0.32.0] - 2026-12-09
+
+### Corrigido
+- O Orbit agora propõe valores para cada campo do cadastro de produtos; a pessoa aceita cada sugestão antes de qualquer alteração no formulário.
+- A fala dirigida a outro campo é identificada e apresentada com o campo correspondente. Falas não compreendidas geram orientação sem preencher o campo Nome.
+- Reconhece tipo/nome de embalagem e quantidade por embalagem em frases como “tipo de embalagem caixa”, “unidade por embalagem 12” e “12 unidades por embalagem”.
+- Calcula estoque mínimo em unidades-base quando a embalagem e seu fator foram identificados, mantendo a confirmação manual.
+
+### Observação
+- Esta rodada cobre o cadastro de produtos do segmento Distribuidora. A ação de voz já existente em Vendas continua exigindo clique explícito em “Aplicar ao rascunho”; os demais módulos serão adaptados após validar este padrão.
+
+## [0.31.0] - 2026-12-09
+
+### Adicionado
+- Direciona fala para o campo de texto selecionado enquanto o Orbit escuta, preserva a transcrição reconhecida e oferece uma sugestão opcional de formatação.
+- Insere texto no ponto do cursor, converte fala em valores numéricos quando o campo exige e respeita os limites de caracteres.
+
+
+
+## [0.30.1] - 2026-12-09
+
+### Ajustado
+- Inclui confirmação explícita do produto interpretado e bloqueia a confirmação enquanto o Orbit ainda está escutando.
+
+
+
+## [0.30.0] - 2026-12-09
+
+### Adicionado
+- Mantém a escuta do Orbit ativa até o usuário parar, transcreve a fala continuamente e preenche os campos identificados no cadastro de produtos.
+- Interpreta nome, categoria, apresentação, unidade-base, preço, custo, quantidade por embalagem e estoque mínimo; converte estoque de pacotes para unidades-base e mostra campos ausentes e interpretações para revisão.
+
+### Segurança e limites
+- O ditado usa a API de reconhecimento do navegador; não autentica o vendedor, não grava perfil de voz e não salva o produto sem confirmação.
+- O reconhecimento contínuo e o preenchimento são uma prévia por regras. A conversa com IA e a validação segura de identidade permanecem sinalizadas como em implementação.
+
+## [0.29.1] - 2026-12-09
+
+### Corrigido
+- Corrige a estrutura JSX do fluxo de ditado e inclusão de itens no rascunho de venda.
+
+## [0.29.0] - 2026-12-09
+
+### Adicionado
+- Identidade visual de produto com ícone, cor, família e tamanho; catálogo em cartões com filtro por categoria e apresentação para diferenciar SKUs e estoques.
+- Ditado opcional em português para preencher dados de produto e rascunhos de venda, sempre com revisão e confirmação manual.
+
+### Corrigido
+- Persiste os metadados do produto no backend Firebase em vez de descartar categoria, descrição, código de barras e identificação visual.
+
+### Pendente
+- Geração de fotos e conversa com IA ficam anotadas na interface como recursos em implementação para teste; o provedor será configurado depois, sem chamadas ou cobrança nesta versão.
+- Reconhecimento seguro do vendedor, com proteção contra imitação/reprodução, está em implementação; a prévia de voz apenas dita e preenche rascunhos revisáveis.
+
+## [0.28.0] - 2026-12-09
+
+### Adicionado
+- Inclui seleção de perfis de representante comercial e desenvolvedor no cadastro de sócios, com link direto para cada perfil a partir da consulta de planos.
+- Registra por padrão a adesão ao modelo financeiro Órbita; permite optar por colaboração independente e exibe a lista de opt-outs na administração da plataforma.
+- Permite atualizar os perfis e a preferência financeira depois do cadastro.
+
+### Corrigido
+- Mantém a mesma ordem de Hooks do React no PartnerPortal durante login e carregamento do perfil.
+
+### Observações
+- O opt-out registra a preferência, não altera cobrança automaticamente. O custo de consumo depende da configuração de uso da plataforma.
+- A bonificação anual, comissões e repasses ainda não são calculados ou enviados automaticamente.
+
+## [0.27.0] - 2026-12-09
+
+### Adicionado
+- Permite que sócios publiquem perfil de vendedor, escolham atendimento por WhatsApp, mensagens no Órbita e notificações push, e acompanhem consultas comerciais numa caixa de entrada.
+- Acrescenta a consulta de valor na página de planos e mantém a simulação atual como estimativa; o representante pode registrar uma proposta mensal personalizada e conversar com o cliente no sistema.
+- Registra a divisão comercial padrão de 50% para parceiros, 20% de reserva para bonificação e 30% de operação, com partilha configurável da parcela do parceiro; oferece também o modelo direto para desenvolvedor, sujeito a perfil ativo e custos de uso pagos pelo cliente.
+
+### Observações
+- O painel registra propostas e percentuais, mas não calcula comissão de forma financeira nem efetua pagamentos.
+- A consulta interna exige uma conta Órbita autenticada. O WhatsApp pode ser usado sem entrar na conta.
+
+## [Unreleased] - 2026-12-09
+
+### Qualidade
+- Corrige avisos no-unused-vars e diagnósticos React Hooks no código do frontend.
+- Relatório ESLint executado no ambiente local em 08/12: 266 arquivos analisados, 0 erros e 0 avisos. A suíte geral de quality:report e Sonar não são declarados concluídos por esse resultado.
+
+### Documentação
+- Atualiza README, inventário do produto, índice documental e fluxo de autenticação; registra a divergência entre custom claim platformAdmin e o helper de autorização atualmente usado.
+
+## [0.26.8] - 2026-12-07
+
+### Corrigido
+- Corrige os erros bloqueantes do ESLint e sincroniza a versão reportada pelo gerador de relatórios de qualidade.
+
+## [0.26.7] - 2026-12-07
+
+### Corrigido
+- Ajusta o atalho/indicador de suporte para isolar o estado por usuário e manter o acesso ao suporte conforme a sessão.
+
+## [0.26.6] - 2026-12-07
+
+### Corrigido
+- Adiciona inicialização segura dos emuladores no Windows e limpeza de emuladores Firebase órfãos reconhecidos pelo processo.
+- Ajusta a identificação de host usada pelos emuladores locais.
+
+## [0.26.5] - 2026-12-07
+
+### Corrigido
+- Permite que o administrador da plataforma chegue ao painel sem criar uma empresa.
+- Fecha o painel de notificações ao clicar fora dele.
+
+## [0.26.4] - 2026-12-07
+
+### Ajustado
+- Simplifica o primeiro acesso do administrador da plataforma, direcionando-o ao painel administrativo sem exigir cadastro empresarial.
+
+## [0.26.3] - 2026-12-07
+
+### Adicionado
+- Organiza notificações da plataforma e chamados de suporte na navegação e nos controles do usuário.
+- Isola lista/estado de chamados por conta autenticada.
+
+## [0.26.2] - 2026-12-07
+
+### Corrigido
+- Aplica o conjunto de módulos operacionais correspondente ao tipo de organização ao selecionar Transporte coletivo, em vez de usar um conjunto fixo.
+
+## [0.26.1] - 2026-12-07
+
+### Corrigido
+- Aceita a combinação completa de módulos ativos ao cadastrar empresas com vários segmentos.
+- Registra falhas tratadas pelas operações Firebase e mantém um atalho flutuante de suporte, inclusive antes do primeiro estabelecimento.
+- Permite abrir chamado manual com descrição quando nenhum log técnico foi capturado.
+
+## [0.25.8] - 2026-12-07
+
+### Segurança
+- Atualiza a dependência transitiva node-forge para 1.4.4 por override, mantendo o SonarScanner v5 e corrigindo o alerta GHSA-w73w-hhm4-q25p.
+
+## [0.25.7] - 2026-12-07
+
+### Corrigido
+- Corrige a execução do ESLint no relatório local em Windows quando o caminho do projeto contém espaços.
+
+
+## [0.25.6] - 2026-12-07
+
+### Corrigido
+- Carrega os funcionários do transporte na tela Equipe quando o módulo `transport_staff` está habilitado.
+- Normaliza listas retornadas pelas APIs de transporte e evita que uma resposta incompleta derrube a tela.
+- Identifica no console qual página falhou ao renderizar e adiciona rótulos da navegação de transporte.
+- Explicita extensões JSX nos imports dinâmicos das páginas para facilitar a resolução do Vite.
+
+
+## [0.24.9] - 2026-12-05
+
+### Segurança
+- Atualiza `websocket-driver` de 0.8.2 para 0.8.3 nos lockfiles da aplicação e das Functions, corrigindo duas vulnerabilidades altas de negação de serviço.
+- Mantém as versões corrigidas centralizadas via overrides para impedir que dependências transitivas tragam novamente as versões vulneráveis.
+- Atualiza `minimatch` de 11.0.8 para 11.0.10 nas Functions, eliminando também um alerta de baixa severidade encontrado na auditoria do lockfile.
+- Atualiza o teste do catálogo: Barbearia permanece selecionável e Clínica continua bloqueada enquanto está em desenvolvimento.
+
+
+## [0.24.8] - 2026-12-05
+
+### Corrigido
+- Implementa acesso GitHub limitado à branch pessoal com rulesets que bloqueiam criação, edição e exclusão de outras branches.
+- Protege `main` com pull request, revisão do code owner e nova aprovação após o último push; gravação ampla não permite ignorar essa proteção.
+- Só envia convite após regras configuradas; informa incompatibilidade de plano e falta de permissão do token.
+- Adiciona testes de política e documenta os requisitos do GitHub Pro e os cuidados ao usar token real no emulador.
+
+
+## [0.24.3] - 2026-12-04
+
+### Ajustado
+- Explica no guia DEV que `gh` é o GitHub CLI, diferente de `git`, e que a autenticação precisa ocorrer antes de configurar o Git.
+- Inclui verificação `gh --version`, orientação para reabrir o terminal após instalação e alternativa de autenticação com Git Credential Manager.
+
+
+## [0.24.2] - 2026-12-04
+
+### Adicionado
+- Inclui no perfil DEV do sócio um guia pós-aprovação com pendências do convite GitHub, pré-requisitos e instalação para Windows, macOS e Linux.
+- Gera os comandos com a branch pessoal do desenvolvedor para autenticar, clonar, atualizar, instalar dependências e iniciar o modo emulador em dois terminais.
+- Identifica quando a aprovação é apenas simulada e informa que ela não libera clone nem cria branch no GitHub.
+
+
+## [0.24.1] - 2026-12-04
+
+### Corrigido
+- A aprovação cria a branch pessoal sem sobrescrever uma existente e, quando o administrador escolhe escrita ampla, envia convite real ao repositório pela API do GitHub.
+- Exibe no perfil e na administração o status confirmado, simulado, convite pendente ou revogado; permite sincronizar novamente um perfil já aprovado.
+- A desativação remove o convite ou o acesso GitHub real antes de encerrar o perfil.
+- Impede aprovar escopo limitado a branch enquanto não houver mecanismo compatível para impor essa restrição.
+
+### Observação
+- Sem secret GitHub no emulador, a aprovação é apenas simulada. Convites reais exigem configurar GITHUB_DEVELOPER_ADMIN_TOKEN; escrita ampla também concede leitura do repositório privado.
+
+
+## [0.24.0] - 2026-12-04
+
+### Adicionado
+- Permite ao administrador escolher na aprovação DEV entre escrita limitada à branch pessoal (opção padrão) ou escrita ampla no repositório.
+- Registra a política escolhida; a exigência de PR para main e revisão administrativa só fica efetiva quando as proteções correspondentes forem configuradas no GitHub.
+- Explicita quando a aprovação é apenas do perfil Órbita e quando o acesso GitHub ainda depende de integração e regras do repositório.
+
+
+## [0.23.2] - 2026-12-04
+
+### Ajustado
+- Exibe a versão atual com link para Atualizações no rodapé da navegação do perfil de sócio, abaixo de Encerrar sessão.
+
+
+## [0.23.1] - 2026-12-04
+
+### Corrigido
+- Encaminha a seção Desenvolvedores do administrador ao painel de solicitações, aprovação e rejeição.
+- Traduz o título e o subtítulo da nova seção administrativa.
+- Corrige o padrão HTML do usuário GitHub para aceitar hífen em navegadores que validam expressões com o modo Unicode.
+
+## [0.23.0] - 2026-12-04
+
+### Adicionado
+- Cria a área de Desenvolvimento Órbita para sócios, com vínculo GitHub simulado apenas no emulador, solicitação pendente, aprovação administrativa e opção de desativação pelo próprio desenvolvedor.
+- Inclui no painel da plataforma a análise de solicitações e a gestão de desenvolvedores ativos.
+- Exibe desenvolvedores ativos na página de atualizações e permite que perfis DEV ativos consultem detalhes de commits privados dentro do Órbita.
+
+### Observação
+- A integração GitHub real e a criação/concessão de acesso a branches dependem da configuração OAuth/GitHub App. A branch exibida no perfil é uma referência; não é criada nem compartilhada automaticamente.
+
+
+## [0.22.5] - 2026-12-03
+
+### Corrigido
+- Evita erro em Nova venda quando Produtos ou Vendas ainda não foram carregados.
+- Permite vender serviços da barbearia usando os nomes e valores salvos no catálogo, com validação do preço no backend.
+- Registra pagamentos, baixa de estoque para produtos e lembretes de retorno após vendas de serviços.
+- Encaminha o proprietário ao cadastro de serviços quando não há valores prontos para venda.
+- Exibe os segmentos ativos do estabelecimento acima do menu lateral.
+
+## [0.22.4] - 2026-12-03
+
+### Corrigido
+- Mantém o formulário de login antes da apresentação em telas menores nos acessos de cliente e sócios/parceiros.
+- Mantém a apresentação antes do formulário em telas grandes.
+
+## [0.22.3] - 2026-12-03
+
+### Ajustado
+- Alinha os nomes de Serviços e Cartão de fidelidade no menu e na configuração da barbearia.
+- Apresenta os dois módulos lado a lado como opções independentes nos fluxos de criação e edição.
+- Deixa Serviços e Cartão de fidelidade desativados por padrão para novas barbearias, mantendo as escolhas existentes ao editar empresas.
+
+## [0.22.2] - 2026-12-03
+
+### Corrigido
+- Isola regras, registro de visitas e resgates de fidelidade em uma página e componente próprios.
+- Remove o registro automático de fidelidade da operação de Serviços; somente a página de Fidelidade altera cartões.
+- Mantém a criação de nova venda segura quando Produtos, Clientes, vendas ou extrato não estão carregados.
+
+## [0.22.1] - 2026-12-03
+
+### Corrigido
+- Carrega as vendas ao abrir a tela de Vendas e trata listas ausentes no resumo da conta.
+- Explicita nas configurações que Serviços e Fidelidade são módulos independentes, cada um com sua própria página.
+
+## [0.22.0] - 2026-12-03
+
+### Adicionado
+- Separa as páginas de Serviços e Fidelidade e mantém a ativação de cada módulo independente nas configurações.
+- Permite registrar visitas do cartão de fidelidade quando Serviços está desativado.
+
+### Corrigido
+- Coloca o formulário antes das informações de apresentação nos logins do cliente e do sócio em telas estreitas.
+- Permite digitar preços com teclado decimal, excluir serviços e identifica os preços iniciais pendentes.
+- Evita erro ao iniciar uma venda quando o estabelecimento ainda não tem produtos ou clientes carregados.
+
+## [0.21.1] - 2026-12-03
+
+### Corrigido
+- Evita falha no relatório quando o estabelecimento ainda não possui produtos cadastrados.
+- Inclui atendimentos e agendamentos habilitados nos dados dos relatórios da barbearia.
+
+## [0.21.0] - 2026-12-02
+
+### Adicionado
+- Habilita Barbearia como segmento configurável, com serviços, clientes, vendas, financeiro, relatórios, site e fidelidade sugeridos.
+- Permite ativar equipe, produtos, estoque, fornecedores e agendamentos conforme a rotina do estabelecimento.
+- Adiciona cadastro de cortes, barba, combos e preços, registro de atendimentos, cartão eletrônico por visitas, recompensas e lista de retornos com contato iniciado pelo barbeiro no WhatsApp.
+- Exibe o menu público de serviços e valores no site da barbearia; as publicações e fotos continuam opcionais e personalizáveis nas configurações do site.
+- Inclui serviços, agenda e fidelidade no catálogo e simulador de planos para parceiros.
+
+## [0.20.29] - 2026-12-02
+
+### Corrigido
+- Executa a inicialização do bootstrap em função assíncrona, evitando top-level await incompatível com o alvo do build do Vite.
+
+
+## [0.20.28] - 2026-12-02
+
+### Corrigido
+- Carrega o bootstrap pelo pipeline de módulos do Vite para garantir que o build de produção sirva JavaScript compilado, evitando resposta JSX com MIME incompatível.
+- Mantém a limpeza de service workers locais antigos antes de iniciar o aplicativo.
+
+## [0.20.27] - 2026-12-02
+
+### Corrigido
+- Encerra as validações e assinaturas do workspace ao sair da conta ou desmontar o painel, evitando chamadas autenticadas com sessão encerrada.
+- Bloqueia leituras e validações do workspace sem usuário autenticado, inclusive quando uma leitura de cache termina depois do logout.
+
+## [0.20.26] - 2026-12-02
+
+### Corrigido
+- Mantém a assinatura de vendas em cache após abrir Vendas, evitando reconectar o listener ao sair e voltar durante a mesma sessão.
+- Mantém o splash até carregar as configurações iniciais do estabelecimento e do menu, mostrando o aplicativo assim que os dados em cache ficam prontos.
+- Desativa o service worker no modo Firebase Emulator e limpa registros locais antigos antes de carregar os módulos do Vite.
+
+## [0.20.25] - 2026-12-02
+
+### Corrigido
+- Mantém a configuração do estabelecimento disponível durante o carregamento de uma página sem cache, evitando que o menu desapareça e que a página ativa seja desmontada.
+
+## [0.20.24] - 2026-12-02
+
+### Corrigido
+- Remove a recarga forçada do navegador ao limpar service workers antigos no desenvolvimento local, evitando recriar a navegação/menu ao entrar e alternar entre telas.
+
+## [0.20.23] - 2026-12-02
+
+### Corrigido
+- Prepara a limpeza de service workers antigos antes de carregar o módulo de entrada no desenvolvimento local.
+- Mantém em memória páginas já visitadas, incluindo formulários e posição de rolagem, ao alternar telas dentro do mesmo estabelecimento e sessão.
+
+## [0.20.22] - 2026-12-02
+
+### Corrigido
+- Isola falhas ao carregar páginas internas para manter o menu e o cabeçalho disponíveis.
+
+## [0.20.21] - 2026-12-02
+
+### Corrigido
+- Evita cabeçalhos duplicados nas telas de login e cadastro do cliente: o layout de autenticação mantém sua navegação própria sem renderizar também a navegação do site institucional.
+
+
+## [0.20.20] - 2026-12-02
+
+### Corrigido
+- Preserva a página, o menu e os dados em memória ao sair e entrar novamente com a mesma conta.
+- Mantém o contexto da página durante atualizações em segundo plano e faz o botão Atualizar validar revisões sem apagar o cache local.
+- Reaproveita por cinco minutos o status da conexão Instagram ao reabrir Site da loja e evita consultas automáticas repetidas ao recuperar foco.
+- Recarrega uma vez o ambiente local quando remove um service worker antigo que poderia responder HTML no lugar de módulos JavaScript.
+
+
+## [0.20.19] - 2026-12-02
+
+### Revertido
+- Restaura o comportamento de cache e navegação da versão 0.20.17 após o aumento de requisições e o splash continuar piscando na 0.20.18.
+
+
+## [0.20.18] - 2026-12-02
+
+### Corrigido
+- Reaproveita a página e as associações já carregadas quando a mesma conta entra novamente, sem mostrar o splash se o contexto está em cache.
+- Atualiza as associações em segundo plano e mantém os caches separados por UID.
+- Reforça a limpeza de service workers antigos no modo local e renova o cache do shell para descartar scripts obsoletos.
+
+
+## [0.20.17] - 2026-12-02
+
+### Melhorado
+- Mantém o cache IndexedDB de cada usuário entre logout e novo login, sem misturar contas.
+- Salva logos, imagens e anexos consultados em cache local limitado, reduzindo novas leituras do Firebase Storage.
+- Solicita persistência do armazenamento sob ação do usuário e avisa quando o espaço local está baixo; o app segue funcionando sem gravar novos itens no cache.
+
+
+## [0.20.16] - 2026-12-02
+
+### Corrigido
+- Mantém o shell do workspace visível ao trocar de página e mostra o carregamento somente na área dinâmica.
+- Evita falha no relatório financeiro quando vendas ou lançamentos ainda não foram carregados.
+- Limpa todos os caches locais de service worker no modo de desenvolvimento para evitar scripts antigos ou respostas HTML servidas como módulos.
+
+
+## [0.20.15] - 2026-12-02
+
+### Melhorado
+- Preserva em memória os dados já carregados por página e busca somente o contexto ativo.
+- Exibe a hora da última atualização do contexto e alerta após 30 segundos sem conseguir verificá-lo; tenta novamente em intervalos de 30 segundos durante falhas.
+- Mantém o botão Voltar nos submódulos e remove o histórico em pilha da navegação principal.
+
+
+## [0.20.14] - 2026-12-02
+
+### Corrigido
+- Evita falha em Contatos quando listas de clientes, fornecedores ou dados auxiliares ainda estão sendo carregados.
+
+
+## [0.20.13] - 2026-12-02
+
+### Corrigido
+- Evita erro de renderização quando as configurações da empresa ainda não chegaram do cache ou do Firebase.
+
+## [0.20.12] - 2026-12-02
+
+### Melhorado
+- Dados de cada workspace ficam persistidos localmente por usuário, empresa e página; uma verificação leve a cada cinco minutos busca o conteúdo da página somente quando a revisão muda.
+- Vendas em Vendas e Relatórios sincronizam em tempo real pelo Firestore persistente; a visão geral acompanha apenas as oito vendas mais recentes.
+- A lista de empresas reaproveita o cache local entre sessões e valida sua revisão com uma consulta pequena.
+
+## [0.20.11] - 2026-12-02
+
+### Corrigido
+- Empresas e filiais reutiliza o cache recente ao abrir a página, iniciar edição ou exibir o cadastro; as alterações continuam atualizando a lista após serem salvas.
+
+## [0.20.10] - 2026-12-02
+
+### Melhorado
+- O workspace busca somente as coleções necessárias à página ativa; áreas de backup carregam os dados completos apenas quando abertas.
+- Adicionado cache em memória por usuário, empresa e página, com validade curta e invalidação após gravações e atualização manual.
+- Reduzidas chamadas repetidas em Empresas e filiais, Qualidade e preços do módulo Uso.
+- Adicionado indicador de conexão: verde após verificação recente, amarelo quando a conexão não pôde ser confirmada e vermelho quando o navegador informa ausência de rede.
+
+## [0.20.9] - 2026-12-02
+
+### Corrigido
+- O módulo Qualidade deixa de ser habilitado automaticamente em todas as empresas; ele só aparece na navegação quando selecionado nas configurações da empresa.
+- A rota da página de Qualidade permanece protegida pelo estado de módulos do workspace, e a Cloud Function continua validando a habilitação no servidor.
+
+
+## [0.20.8] - 2026-12-02
+
+### Corrigido
+- Reduz o limite padrão de instâncias paralelas das Cloud Functions de 10 para 2 e alinha os limites específicos de Instagram, notificações e histórico de atualizações para reduzir picos na cota regional de CPU do Cloud Run.
+- Documenta o uso do Firebase Emulator Suite com o projeto `demo-orbita-local`, evitando chamadas de desenvolvimento ao projeto de produção.
+
+## [0.20.7] - 2026-12-02
+
+### Corrigido
+- Declara o shim da `DOMException` nativa como dependência direta e o referencia no `fetch-blob`, evitando que `npm ls` classifique o override local como inválido.
+
+## [0.20.6] - 2026-12-02
+
+### Corrigido
+- Remove o aviso de depreciação do `node-domexception` no ambiente Node.js 22 das Cloud Functions usando a API DOMException nativa, preservando o módulo CommonJS esperado pela dependência.
+
+## [0.20.5] - 2026-12-02
+
+### Segurança
+- Atualiza `glob` para 14.0.6 e `minimatch` para 11.0.8, com a dependência `@isaacs/nonrecursive-glob-match` alinhada, corrigindo os alertas moderado e alto do `npm audit` nas Cloud Functions.
+
+## [0.20.4] - 2026-12-02
+
+### Corrigido
+- Alinha `websocket-extensions` em 0.3.0 no lockfile das Cloud Functions para atender à versão corrigida de `websocket-driver` e permitir `npm ci`.
+
+## [0.20.3] - 2026-12-02
+
+### Segurança
+- Atualiza as dependências transitivas `websocket-driver` para 0.8.2 e `fast-xml-parser` para 5.12.1, corrigindo vulnerabilidades apontadas na instalação das Cloud Functions.
+
+## [0.20.2] - 2026-12-02
+
+### Corrigido
+- Corrige a classificação dos perfis usados no registro de notificações para consultar o índice de empresas do usuário, sem depender de uma consulta de grupo de membros que pode falhar por falta de índice.
+- Registra detalhes técnicos sem token ou dados sensíveis quando a Cloud Function falha ao registrar um dispositivo.
+
+## [0.20.1] - 2026-12-02
+
+### Corrigido
+- Invalida o cache antigo do service worker e impede que respostas HTML do fallback da SPA sejam armazenadas como arquivos JavaScript, CSS ou mídia.
+- Configura a revalidação do HTML e do service worker e o cache imutável dos assets versionados no Render e no Netlify.
+
+## [0.20.0] - 2026-12-02
+
+### Adicionado
+- Facilita a troca entre os perfis de cliente Órbita e sócio, indicando acesso existente ou início de uso conforme o cadastro.
+- Exibe uma tela de carregamento animada durante a identificação da sessão, das empresas e do perfil de sócio; usa a logo da empresa quando já está disponível.
+
+### Corrigido
+- Evita mostrar por instantes o primeiro acesso enquanto as associações do usuário ou o cadastro de sócio ainda estão sendo consultados.
+
+## [0.19.1] - 2026-12-02
+
+### Corrigido
+- Corrige a composição JSX da tela Empresas e filiais para que o build de produção seja concluído.
+
+## [0.19.0] - 2026-12-02
+
+### Alterado
+- Separa a aparência e acessibilidade da empresa em uma página própria no perfil de cliente.
+- Reorganiza Empresas e filiais: o formulário de cadastro fica antes da lista, e a edição oculta a lista até voltar.
+
+## [0.18.9] - 2026-12-02
+
+### Segurança
+- Atualiza `fast-xml-parser` de 5.12.0 para 5.12.1 e alinha suas dependências transitivas, corrigindo a vulnerabilidade moderada de ReDoS apontada pelo `npm audit`.
+
+## [0.18.8] - 2026-12-02
+
+### Corrigido
+- Preserva o acesso à área de cliente quando o login é iniciado como cliente, mesmo que a conta também esteja cadastrada como sócia; o redirecionamento automático para o portal de sócios fica restrito à entrada pela página inicial.
+
+## [0.18.7] - 2026-12-02
+
+### Corrigido
+- Exibe a data e o horário da PR mais recente integrada à `main` no formato `dd/MM/aaaa HH:mm`, no fuso de Brasília.
+
+## [0.18.6] - 2026-12-01
+
+### Segurança
+- Atualiza `websocket-driver` para 0.8.2, corrigindo a vulnerabilidade crítica identificada por `npm audit` na dependência transitiva do Firebase Realtime Database.
+
+## [0.18.5] - 2026-12-01
+
+### Alterado
+- Exibe a versão como “latest” com o horário da PR mais recente integrada à main, no fuso de Brasília.
+
+## [0.18.4] - 2026-12-01
+
+### Corrigido
+- Corrige metadados inconsistentes de dependências Firebase e do React Refresh no lockfile, removendo avisos ERESOLVE durante o npm ci sem alterar as dependências diretas.
+
+## [0.18.3] - 2026-12-01
+
+### Corrigido
+- Amplia a página de atualizações para acompanhar a largura padrão das demais telas em computadores.
+
+## [0.18.2] - 2026-12-01
+
+### Adicionado
+- Inclui a visão Todos para combinar PRs integradas à main e commits em uma linha do tempo única, com quantitativos por filtro.
+
+## [0.18.1] - 2026-12-01
+
+### Corrigido
+- Adiciona fallback para manter o histórico de commits visível quando a função publicada ainda não retorna PRs.
+- Orienta a atualização da função para habilitar a consulta de PRs integradas à main.
+
+## [0.18.0] - 2026-12-01
+
+### Adicionado
+- Separadas as entregas de PRs integradas à `main` do histórico técnico de commits, com filtros por visão e indicadores quantitativos.
+- Adicionado crédito público opcional e explícito para contribuidores no modelo de pull request; contribuições sem autorização usam identificação genérica.
+- Incluída na home a entrada do ecossistema Órbita para clientes, sócios comerciais e pessoas interessadas em aprender e contribuir com desenvolvimento.
+- A função de histórico passou a consultar PRs integradas e commits por páginas, com cache separado por página.
+
+## 0.17.1
+
+- Corrige a página de atualizações para consultar o histórico do repositório privado por uma Cloud Function autenticada, sem expor o token do GitHub no navegador.
+- Armazena em cache as páginas de commits na função e exibe mensagens claras quando o token está ausente ou sem permissão de leitura.
+
+
+## 0.17.0
+
+- Adiciona uma página pública de atualizações baseada no histórico de commits da branch `main`, agrupada por mês e dia, com horário de Brasília, descrições e identificação automática dos segmentos alterados.
+- Destaca a versão atual com o rótulo `latest`, permite carregar períodos anteriores e inclui acesso às Releases e aos commits no GitHub.
+- Torna a versão exibida no site e nos perfis autenticados um link para o histórico público.
+
+
+## 0.16.0
+
+- Unifica a página administrativa de planos com o simulador público por segmento, departamento, módulo, página e componente.
+- Permite à administração configurar os valores mensais por página e por componente; a página pública e os orçamentos passam a usar os mesmos valores salvos.
+- Mantém R$ 1,00 por página e R$ 0,01 por componente como valores iniciais, com itens obrigatórios preservados na simulação.
+
+
+## 0.15.13
+
+- Corrige a navegação do administrador da plataforma importando explicitamente o componente `Fragment`, evitando a falha `React is not defined` ao renderizar o sidebar.
+
+## 0.15.12
+
+- Ajusta os filtros da central de suporte para acompanhar o tema escuro.
+- Organiza a navegação do administrador da plataforma em páginas separadas para estabelecimentos, sugestões, planos, cobrança, consumo, pagamentos e notificações, mantendo Empresas e filiais acessível.
+- Identifica a área administrativa no seletor lateral e abre sua visão geral após o login do operador.
+
+## 0.15.11
+
+- Simplifica a consulta de status de notificações durante o login, removendo leituras de papéis e filtros compostos que não são necessários para carregar as preferências.
+- Registra detalhes técnicos não sensíveis no log da Cloud Function para facilitar o diagnóstico de falhas futuras.
+
+## 0.15.10
+
+- Adiciona os índices do Firestore usados pela consulta de papéis dos usuários e pelo status dos dispositivos de notificação, corrigindo o erro interno ao carregar as preferências após o login.
+
+## 0.15.9
+
+- Corrige a configuração de CORS do Firebase Storage para permitir os endereços locais do Vite usados no desenvolvimento e na prévia.
+- Fixa a Cloud Function `paymentAdministration` na região `southamerica-east1`, alinhada às funções em São Paulo.
+- Atualiza a versão exibida no site público e na área autenticada.
+
+
+## 0.10.4
+
+- Corrige os links da vitrine pública para manter a rota da corretora no hash da aplicação ao navegar entre Imóveis, Notícias, Contato e demais seções.
+- Rola até a seção selecionada sem transformar a URL em uma rota de servidor independente.
+- Adiciona testes para a geração dos links internos e validação de rota/seção.
+
+## 0.10.3
+
+- Corrige a navegação da vitrine pública para manter a página da corretora ativa ao acessar as seções Imóveis, Notícias e Contato e localização pelos links internos.
+- Mantém a compatibilidade com endereços antigos que utilizam a rota da vitrine no hash e adiciona testes automatizados para os cenários de navegação.
+
+## 0.10.2
+
+- Consolida o módulo financeiro (despesas, atalhos de custos, fornecedores, classificação e histórico) com a gestão imobiliária e a vitrine pública.
+- Inclui a criação de fornecedores em modal com retorno do identificador pela Cloud Function, além das correções de mapa, wizard e mensagem de interesse no WhatsApp.
+- Adiciona a cobertura automatizada combinada e alinha a versão do aplicativo para 0.10.2.
+
+## 0.10.1
+
+- Organiza o cadastro de fornecedores em modal, com chamada de primeiro cadastro quando ainda não existem fornecedores.
+- Retorna o identificador do fornecedor criado pela Cloud Function para permitir vinculá-lo imediatamente ao lançamento.
+
+## 0.10.0
+
+- Reorganiza o lançamento de despesas com atalhos para custos comuns, preenchendo descrição e classificação de custos fixos ou variáveis.
+- Permite cadastrar fornecedores diretamente no Financeiro e vinculá-los aos lançamentos, mantendo o vínculo e o nome do fornecedor no histórico.
+- Amplia a identificação dos lançamentos com fornecedor e classificação na listagem financeira.
+
+
+## 0.9.3
+
+- Personaliza a mensagem do botão “Tenho interesse” no catálogo público de imóveis com identificação, situação comercial, finalidade, localização, valores e características disponíveis no anúncio.
+- Mantém o contato geral pelo WhatsApp com a mensagem institucional e adiciona testes para conferir os dados incluídos e a ausência de informações não cadastradas.
+
+## 0.9.2
+
+- Corrige a finalização do wizard de captação: preço de venda/aluguel deixa de ser obrigatório para registrar o imóvel, permitindo salvar antes da avaliação comercial.
+- Mantém a validação de identificação do imóvel e a autorização obrigatória quando a publicação no site é solicitada, exibindo mensagem clara e direcionando para a etapa correspondente.
+- Define explicitamente o botão final como envio do formulário e adiciona testes automatizados para as regras de validação.
+
+## 0.9.1
+
+- Corrige a identificação do município no mapa, priorizando município/cidade sobre localidades e bairros (ex.: Jucu dentro de Vila Velha).
+- Identifica a UF pelo código ISO ou pelo nome do estado, incluindo Espírito Santo → ES.
+- Preserva campos não retornados pelo geocodificador e só preenche o número quando o provedor informa o número do imóvel.
+- Adiciona testes automatizados para normalização de cidade, bairro, UF e número.
+
+## 0.9.0
+
+- Reorganiza a gestão imobiliária em áreas separadas: Carteira, Arquivados e Conteúdo do site, mantendo indicadores e filtros contextuais.
+- Torna a recuperação de captações arquivadas mais evidente, com contador próprio, orientação e ação "Restaurar na carteira".
+- Preserva integralmente a jornada de captação em quatro etapas, o mapa interativo, a localização por CEP/GPS, os rascunhos e o gerenciamento de fotos, documentos e contratos.
+- Ajusta o endereço local do servidor Vite/HMR para IPv4, evitando divergência entre `localhost` e `127.0.0.1`.
+
+## 0.8.0
+
+- Adiciona salvamento de captações como rascunho, permitindo continuar depois sem concluir os campos obrigatórios.
+- Inclui localização por CEP, localização atual com permissão do navegador e mapa interativo para marcar o ponto exato do imóvel.
+- Destaca o envio e a visualização de fotos do imóvel, armazenadas no Firebase Storage junto aos documentos e contratos.
+- Amplia o limite individual de mídias para 20 MB no aplicativo, nas validações do backend e nas regras do Firebase Storage.
+
+## 0.7.0
+
+- Redesenha a carteira de imóveis em cards responsivos, com indicadores, filtros por finalidade/etapa e formulário de captação aberto sob demanda.
+
+- Transforma o cadastro de imóveis em uma jornada guiada de captação, com dados do proprietário, finalidade dinâmica (venda, locação ou ambas), avaliação, etapa da captação e conferência.
+- Permite anexar fotos, documentos e contratos privados aos imóveis, com limite de 30 arquivos de até 20 MB e permissões específicas.
+- Adiciona indicadores e filtros à carteira de clientes da corretora, com alertas configuráveis no navegador para contatos sem interação recente.
+- Corrige o texto inicial do WhatsApp para evitar o caractere de substituição e altera a ação após o início do relacionamento para “Abrir conversa no WhatsApp”.
+
+## 0.6.0
+
+- Adiciona acompanhamento de clientes para os segmentos Imobiliária e Corretor(a), com etapas da carteira, histórico manual de conversas e anexos privados.
+- Inclui mensagem inicial de apresentação para Vanessa Laudisse, aberta no WhatsApp por link público com o número e o texto preenchidos; o envio permanece sob confirmação da corretora.
+- Restringe a carteira dos usuários com perfil Corretor aos clientes atribuídos a eles e adiciona permissões específicas para acompanhamento e anexos.
+
+## 0.5.3
+
+- Reorganiza Empresas e filiais: a lista de empresas gerenciadas aparece primeiro e o cadastro é aberto sob demanda por um botão.
+- Centraliza a confirmação visual “Dados registrados com sucesso” após operações concluídas de gravação.
+- Corrige o fluxo de edição de empresas para usar a orquestração comum de gravação e atualizar a lista após salvar.
+- Oculta a política de estoque negativo quando o módulo de estoque não está habilitado.
+
+## 0.5.2
+
+- Segmentação de módulos por setor, com isolamento dos recursos comerciais para imobiliárias e corretores; estoque opcional para corretor e segmento Construtora com controle de estoque.
+- Gestão de imóveis, permissões específicas de corretores e vitrine pública de imóveis publicados.
+- Ajustes no fluxo de equipe, permissões e compatibilidade dos módulos de vales.
+- Exibição da versão da Órbita no rodapé do site e na navegação autenticada.
+- Saudação contextual pelo horário, identificando a pessoa conectada no cabeçalho.
+- Navegação para o Programa de Parceiros inicia a página no topo, inclusive em dispositivos móveis.
+
+## 0.4.1
+
+- Evita exibir o cadastro de estabelecimento enquanto as associações do usuário ainda estão sendo carregadas; contas com empresa existente seguem diretamente para o painel.
+- Melhora a acessibilidade e a apresentação do cadastro de condições por fornecedor na tela de Compras, com cabeçalho visual, descrição e indicador animado de expansão.
+
+## 0.3.0 — proposta neste PR
+
+- Restaurar backup reconhece o JSON do sistema antigo e abre a prévia de migração da empresa selecionada, sem erro genérico de formato e sem substituir configurações.
+
+
+- Tela temporária local para exportar produtos/clientes/vendas do Firebase antigo com configuração web separada e sessão em memória.
+- Leitura paginada, progresso e JSON do importador completo; sem gravação de documentos/regras na produção antiga.
+- Mapeamento de e-mail/telefone direto e aliases de IDs antigos para preservar vínculos.
+
+
+- Módulo Backup e restauração exclusivo do dono: JSON, CSV tabular e ZIP seletivo com mídias binárias, sem base64.
+- Restauração validada e conferida por nome da unidade; credenciais/plano/proprietário não são restaurados, funcionários exigem nova senha.
+- Exclusão ou arquivamento de produtos/clientes/fornecedores, com consulta e reativação de arquivados e histórico preservado.
+
+
+- Importação por empresa centralizada em Empresas e filiais, reunindo produtos, clientes e vendas com validação integral e remapeamento de IDs.
+- Exportador inclui vendas; histórico consultável sem reaplicar estoque, caixa ou dívida. Recebimentos posteriores ocorrem na conta do cliente.
+- Fornecedores, equipe e credenciais de usuários não fazem parte dessa migração.
+
+
+- Estoque mínimo por produto e alertas operacionais, com relatórios de inventário/reposição e vendas por mercadoria exportáveis em CSV.
+- Importador local por empresa com prévia, permissões, validação integral, ID de origem e saldos iniciais de clientes sem caixa.
+- Exportador somente leitura do Firestore antigo e roteiro Windows; dados reais ainda não exportados/importados.
+
+
+- Catálogo Free + Básico R$ 49,90 + Profissional R$ 99,90 + Premium IA R$ 149,90 por mês, sem cobrança real.
+- Planos de teste por proprietário, com capacidade de unidades/funcionários ativos validada no adaptador local e downgrades sem perda de dados.
+- Financeiro gratuito com resumo visual; pagos com evolução diária/anual, filtros e tabela de dados.
+- Assistente IA e reconhecimento de voz do Premium explicitamente planejados; sem coleta de voz ou execução de IA.
+
+
+- Cabeçalho fixo com Voltar contextual em etapas, detalhes, contas, cadastros e módulos.
+- Saudação por horário local e nome do usuário conectado, com identificador ao lado de atualizar.
+
+
+- Vendas reorganizadas por tarefa: lista, nova venda guiada e detalhe sem formulários simultâneos.
+- Etapas Cliente e produtos → Pagamento → Conferência, com rascunho temporário por usuário/loja e descarte confirmado.
+- Recebimentos, complementos e aprovação exigem abrir a ação e conferir antes de gravar.
+- Clientes com lista/cadastro/conta separados, abas de compras e movimentações, ajustes em opções secundárias.
+- Situação financeira explícita: A receber ou Quitada, separada de aprovação pendente.
+
+
+- Detalhe de compra acessível no extrato e em vendas; títulos distinguem movimentações e compras.
+- Nova venda com cliente preenchido a partir da lista, extrato e detalhe.
+- Complementos de produtos sem alterar itens anteriores; recebimentos vinculados à compra com permissões e idempotência.
+
+
+- Carrinho com vários produtos, unidades/fardos e pagamentos mistos Pix, dinheiro e cartões.
+- Conta do cliente com compras, pagamentos parciais, fiado, crédito, extrato e ajustes justificados.
+- Recebimentos e recebíveis reconciliados sem duplicar caixa; aprovação preserva estoque e saldo.
+- Preserva vendas locais antigas; importação de produção fica para etapa posterior.
+
+
+- Home pública com vantagens, módulos, planos, criação de conta e entrada.
+- Cadastro local de proprietário com primeira empresa Free, sem administração geral.
+- Empresas e filiais com vínculo à matriz, checagem de propriedade e dados separados por unidade.
+- Correção do funcionário legado sem senha: campo inicial obrigatório, estado de acesso e confirmação de salvamento.
+- Configuração da senha administrativa separada do fluxo de entrada do cliente; sem senha padrão.
+
+- Acesso local por e-mail, telefone ou username + senha; opções definidas pelo proprietário.
+- Credenciais PBKDF2 com sal aleatório, senha inicial e redefinição administrativa.
+- Bootstrap local do operador `lincomdistribuidora@gmail.com`, sem promoção por e-mail no frontend Firebase.
+- Painel global separado da administração do estabelecimento.
+- Arquivos locais no IndexedDB com escopo, tipos, limites e permissão própria.
+- Migração dos cadastros da v0.2.0 sem apagar dados; antiga sessão sem senha é encerrada.
+- Seletor de personas somente mediante opção explícita de depuração.
+- Firebase Auth/Storage para os novos identificadores e anexos ficam para integração futura.
+
+## 0.2.0
+
+- Primeira versão: cadastros, estoque por embalagens, vendas com aprovação, equipe e permissões.
+- Financeiro inicial, métricas parciais, modo escuro e internacionalização pt-BR.
+
+
+Lançamentos antigos somente com pagamentos são aceitos como histórico sem mercadorias, com aviso. O formulário legado permite esse caso. As listas de produtos e pagamentos são preservadas; nenhum produto é inventado e saldo/caixa/estoque não são reaplicados. Registros sem itens e sem pagamento positivo continuam bloqueados. O backup nativo também preserva esses registros históricos.
+
+
+Conta do cliente: compras agrupadas por ano e mês expansíveis, totais por período, pagamentos e diferença assinada (verde/vermelho), com explicação para não confundir com saldo atual. Período recente aberto, expandir/recolher todos e acesso ao detalhe preservados; apresentação móvel com valores visíveis sem rolagem horizontal. Movimentações também mostram valores e saldo com cores e sinais.
+
+
+Vendas: filtro padrão no dia local vigente, escolha de um dia ou período inclusivo com data inicial/final e atalho Hoje. Busca e situação combinam com o período. Faixas incompletas/invertidas não exibem registros e mostram orientação; padrão acompanha a virada do dia.
+
+## Evolução de catálogo, acesso e abastecimento (0.3.0 em revisão)
+
+- Login do dono sem seletor de empresa; rota local dinâmica por loja para funcionários, slugs editáveis e únicos. Homônimas de donos diferentes preservadas, duplicatas novas na mesma conta recusadas. Arquivamento reversível de unidade com confirmação, escopo do dono e reativação sujeita ao plano.
+- Busca na nova venda e sugestões sem duplicados (cinco favoritos do cliente + cinco recentes da loja).
+- Catálogo paginado, busca/categoria/reposição, formulário por tarefa, descrição, nome da nota/comercial, código de barras, upload de foto por empresa e câmera quando o navegador suporta.
+- Entrada manual por nota com fornecedor, fator da embalagem, conferência, estoque/custo/despesa e prevenção de duplicação. Condições por fornecedor e estimativa de reposição/custo unitário comparável.
+- Relatório comercial mensal por unidade incluindo histórico, separado do caixa; custos fixos/variáveis já disponíveis.
+- Fundo personalizável, mais largura no desktop e ajuste A−/A+.
+- IA de imagens permanece explicitamente indisponível até integrar servidor/provedor/cotas. Não há geração/cobrança nem importação fiscal automática. Guia: docs/OPERACAO_COMERCIAL_LOCAL.md.
+
+- Autocomplete compartilhado por teclado/texto nos cadastros extensos, com envio de ID e validação da seleção; sugestões de produtos mantidas na venda.
+- Estoque atual com alerta acionável, busca, filtros, paginação e colunas ordenáveis. Zerados sem mínimo aparecem também no planejamento; arquivados ficam fora.
+- Histórico de estoque recolhido por ano/mês/dia, com variação assinada e ordenação por colunas. Ordenação também no catálogo de produtos.
+
+- Rascunhos vazios deixam de gerar aviso; rascunho com conteúdo ganha resumo e ação direta de retomar.
+- Mesas/comandas habilitáveis pelo dono/gerente autorizado, com apelido, itens servidos, pagamentos identificados e conferência por operação. Fechamento exige rateio integral do restante a clientes devedores, respeitando aprovação.
+- Uma venda global por mesa; estoque/caixa sem reaplicação no fechamento, parcelas na conta de cada cliente e recebimentos posteriores conciliados separadamente. Mesas acompanham backup e comandos locais usam revisão/idempotência e Web Locks quando disponível. Firebase permanece bloqueado.
+
+
+- Importação do legado centralizada em Backup e restauração; atalhos removidos de Produtos, Clientes e Empresas e filiais. Exportador preservado e oculto no sidebar por padrão.
+- Acesso por loja inexistente no armazenamento local explica separação de janela privada/perfis/origens, permite verificar novamente e evita pedir senha ou configuração inicial de administrador nesse destino. Login do funcionário existente no perfil original continua funcionando.
+
 ## [0.43.0] - 2026-12-12
 
 ### Added
