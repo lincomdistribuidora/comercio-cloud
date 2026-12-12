@@ -1437,6 +1437,7 @@ async function handleCommand(req, meter) {
           acquisitionStage: one(p.acquisitionStage || "new", ["new", "contacted", "visit_scheduled", "under_evaluation", "documentation", "authorized", "published", "closed"]),
           exclusivityUntil: text(p.exclusivityUntil || "", 10, false),
           attachments: previous.data()?.attachments || [],
+          scene: previous.data()?.scene || null,
           published: p.published === true && p.isDraft !== true,
           isDraft: p.isDraft === true,
           brokerUid,
