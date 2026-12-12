@@ -262,32 +262,52 @@ function one(value, values) {
   if (!values.includes(value)) fail("Opção inválida.");
   return value;
 }
-function normalizePropertyPricingStudy(value, targetArea) {
+function normalizePropertyPricingStudy(value, targetArea, targetPropertyType = "apartment", targetLocation = "") {
   if (value == null) return null;
   if (typeof value !== "object" || Array.isArray(value)) fail("Estudo comparativo inválido.");
-  if (value.method !== "orbita-comparative-median-v1") fail("Método de precificação inválido.");
+  if (!["orbita-comparative-median-v1", "orbita-comparative-median-v2"].includes(value.method)) fail("Método de precificação inválido.");
   if (!Array.isArray(value.samples) || value.samples.length > 5) fail("Informe até cinco imóveis comparáveis.");
   const propertyTypes = ["house", "apartment", "land", "lot", "commercial", "rural", "other"];
+  const areaBases = ["built", "land"];
+  const standards = ["basic", "standard", "high", "unknown"];
+  const floorings = ["ceramic", "porcelain", "wood", "vinyl", "stone", "other", "unknown"];
+  const conditions = ["new", "good", "renovation", "unknown"];
+  const subjectInput = value.subject || {};
+  const propertyType = one(subjectInput.propertyType || targetPropertyType, propertyTypes);
+  const areaBasis = one(subjectInput.areaBasis || (["land", "lot"].includes(propertyType) ? "land" : "built"), areaBases);
+  const subject = {
+    propertyType,
+    areaBasis,
+    location: text(subjectInput.location || targetLocation || "", 160, false),
+    finishStandard: one(subjectInput.finishStandard || "unknown", standards),
+    flooring: one(subjectInput.flooring || "unknown", floorings),
+    condition: one(subjectInput.condition || "unknown", conditions),
+  };
   const samples = value.samples.map(sample => {
     if (!sample || typeof sample !== "object" || Array.isArray(sample)) fail("Amostra comparativa inválida.");
+    const sampleType = one(sample.propertyType || "other", propertyTypes);
     const area = Number(sample.area || 0);
     if (!Number.isFinite(area) || area < 0 || area > 1e7) fail("Área de amostra inválida.");
     const observedDate = text(sample.observedDate || "", 10, false);
-    if (observedDate && !/^\d{4}-\d{2}-\d{2}$/.test(observedDate)) fail("Data da amostra inválida.");
+    if (observedDate && !/^\\d{4}-\\d{2}-\\d{2}$/.test(observedDate)) fail("Data da amostra inválida.");
     return {
-      propertyType: one(sample.propertyType || "other", propertyTypes),
+      propertyType: sampleType,
+      areaBasis: one(sample.areaBasis || (["land", "lot"].includes(sampleType) ? "land" : "built"), areaBases),
       location: text(sample.location || "", 160, false),
       area,
       priceCents: integer(sample.priceCents ?? 0, 0, 1e13),
       source: text(sample.source || "", 300, false),
       observedDate,
       status: one(sample.status || "asking", ["asking", "sold"]),
+      finishStandard: one(sample.finishStandard || "unknown", standards),
+      flooring: one(sample.flooring || "unknown", floorings),
+      condition: one(sample.condition || "unknown", conditions),
     };
   });
   const hasInformation = samples.some(sample => sample.location || sample.area || sample.priceCents || sample.source || sample.observedDate);
   if (!hasInformation) return null;
   const comparableUnitPrices = samples
-    .filter(sample => sample.area > 0 && sample.priceCents > 0)
+    .filter(sample => sample.area > 0 && sample.priceCents > 0 && sample.propertyType === subject.propertyType && sample.areaBasis === subject.areaBasis)
     .map(sample => sample.priceCents / sample.area)
     .sort((left, right) => left - right);
   const area = Number(targetArea || 0);
@@ -306,7 +326,7 @@ function normalizePropertyPricingStudy(value, targetArea) {
       optimisticValueCents: Math.round(marketValueCents * 1.05),
     };
   }
-  return { method: value.method, samples, computed };
+  return { method: "orbita-comparative-median-v2", subject, samples, computed };
 }
 function selectedBarberServices(settings, ids) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 12)
@@ -1393,6 +1413,8 @@ async function handleCommand(req, meter) {
           condominiumNotes: text(p.condominiumNotes ?? previous.get("condominiumNotes") ?? "", 1000, false),
           propertyTax: integer(p.propertyTax ?? 0, 0, 1e12),
           area: Number(p.area || 0),
+          builtArea: Number(p.builtArea ?? p.area ?? 0),
+          landArea: Number(p.landArea || 0),
           bedrooms: integer(p.bedrooms ?? 0, 0, 100),
           bathrooms: integer(p.bathrooms ?? 0, 0, 100),
           parkingSpaces: integer(p.parkingSpaces ?? 0, 0, 100),
@@ -1411,7 +1433,7 @@ async function handleCommand(req, meter) {
           marketValue: integer(p.marketValue ?? 0, 0, 1e13),
           ownerAskingPrice: integer(p.ownerAskingPrice ?? 0, 0, 1e13),
           evaluationNotes: text(p.evaluationNotes || "", 3000, false),
-          pricingStudy: p.pricingStudy === undefined ? (previous.get("pricingStudy") || null) : normalizePropertyPricingStudy(p.pricingStudy, Number(p.area || 0)),
+          pricingStudy: p.pricingStudy === undefined ? (previous.get("pricingStudy") || null) : normalizePropertyPricingStudy(p.pricingStudy, Number((["land", "lot"].includes(p.propertyType) ? p.landArea : p.builtArea) || p.area || 0), p.propertyType || "apartment", [p.neighborhood, p.city, p.state].filter(Boolean).join(", ")),
           acquisitionStage: one(p.acquisitionStage || "new", ["new", "contacted", "visit_scheduled", "under_evaluation", "documentation", "authorized", "published", "closed"]),
           exclusivityUntil: text(p.exclusivityUntil || "", 10, false),
           attachments: previous.data()?.attachments || [],
@@ -1424,7 +1446,7 @@ async function handleCommand(req, meter) {
         };
         if (property.latitude != null && (!Number.isFinite(property.latitude) || property.latitude < -90 || property.latitude > 90)) fail("Latitude inválida.");
         if (property.longitude != null && (!Number.isFinite(property.longitude) || property.longitude < -180 || property.longitude > 180)) fail("Longitude inválida.");
-        if (!Number.isFinite(property.area) || property.area < 0 || property.area > 1e7)
+        if (!Number.isFinite(property.area) || property.area < 0 || property.area > 1e7 || !Number.isFinite(property.builtArea) || property.builtArea < 0 || property.builtArea > 1e7 || !Number.isFinite(property.landArea) || property.landArea < 0 || property.landArea > 1e7)
           fail("Informe uma área válida em metros quadrados.");
         if (property.condominiumStatus !== "pending") property.condominiumNotes = "";
         if (property.condominiumStatus !== "known") property.condominium = 0;
