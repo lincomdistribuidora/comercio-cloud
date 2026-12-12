@@ -1,99 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T21:48:49.229Z",
+  "updatedAt": "2026-12-12T21:49:54.256Z",
   "reports": [
-    {
-      "id": "48606814710-1",
-      "createdAt": "2026-12-10T17:41:32.105Z",
-      "version": "0.37.6",
-      "branch": "dev",
-      "commit": "58a21243412d3af348e582edeb54c04d582f9600",
-      "runId": "48606814710",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48606814710",
-      "lint": {
-        "status": "success",
-        "errors": 0,
-        "warnings": 0,
-        "findings": []
-      },
-      "buildMetrics": {
-        "measuredAt": "2026-12-10T17:41:31.316Z",
-        "assetCount": 76,
-        "totalBytes": 2152569,
-        "totalGzipBytes": 649481,
-        "javascript": {
-          "assetCount": 70,
-          "bytes": 2022513,
-          "gzipBytes": 586855
-        },
-        "styles": {
-          "assetCount": 1,
-          "bytes": 78450,
-          "gzipBytes": 13358
-        },
-        "largestAssets": [
-          {
-            "name": "assets/firebase-firestore-DJASYxUd.js",
-            "bytes": 340228,
-            "gzipBytes": 80604
-          },
-          {
-            "name": "assets/react-CycvGi9z.js",
-            "bytes": 223223,
-            "gzipBytes": 69089
-          },
-          {
-            "name": "assets/WorkspacePages-pi-3FL1Y.js",
-            "bytes": 205233,
-            "gzipBytes": 58252
-          },
-          {
-            "name": "assets/firebase-core-5V6_Zwd3.js",
-            "bytes": 163887,
-            "gzipBytes": 42411
-          },
-          {
-            "name": "assets/firebase-auth-CD7dprbp.js",
-            "bytes": 125860,
-            "gzipBytes": 25690
-          },
-          {
-            "name": "assets/main-BkzISYjh.js",
-            "bytes": 105801,
-            "gzipBytes": 37275
-          },
-          {
-            "name": "assets/PartnerPortal-Bag7zs9q.js",
-            "bytes": 102143,
-            "gzipBytes": 27002
-          },
-          {
-            "name": "assets/repository-Bz-hAhqV.js",
-            "bytes": 88153,
-            "gzipBytes": 28076
-          }
-        ]
-      },
-      "checks": {
-        "buildMetrics": "success",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "success",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "48619229474-1",
       "createdAt": "2026-12-10T18:42:54.133Z",
@@ -8679,6 +8587,120 @@
             "name": "assets/App-DA1nwIF8.js",
             "bytes": 77521,
             "gzipBytes": 23889
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49030514073-1",
+      "createdAt": "2026-12-12T21:49:53.746Z",
+      "version": "0.45.0",
+      "branch": "dev",
+      "commit": "4ed7295b48db59c8c1c570cc8adc8a47321a1605",
+      "runId": "49030514073",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49030514073",
+      "lint": {
+        "status": "failure",
+        "errors": 0,
+        "warnings": 3,
+        "findings": [
+          {
+            "file": "src/pages/Storefront.jsx",
+            "line": 184,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          },
+          {
+            "file": "src/pages/Storefront.jsx",
+            "line": 187,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          },
+          {
+            "file": "src/pages/Storefront.jsx",
+            "line": 214,
+            "rule": "react-hooks/exhaustive-deps",
+            "severity": 1,
+            "message": "React Hook useEffect has a missing dependency: 'current'. Either include it or remove the dependency array."
+          }
+        ]
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-12T21:49:52.989Z",
+        "assetCount": 73,
+        "totalBytes": 2575107,
+        "totalGzipBytes": 764999,
+        "javascript": {
+          "assetCount": 67,
+          "bytes": 2442565,
+          "gzipBytes": 702032
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 80824,
+          "gzipBytes": 13656
+        },
+        "largestAssets": [
+          {
+            "name": "assets/firebase-Yhie4ZH4.js",
+            "bytes": 663893,
+            "gzipBytes": 154465
+          },
+          {
+            "name": "assets/main-DVXp0K__.js",
+            "bytes": 484064,
+            "gzipBytes": 157227
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/WorkspacePages-Dn71pyAz.js",
+            "bytes": 211024,
+            "gzipBytes": 60023
+          },
+          {
+            "name": "assets/PartnerPortal-CUkdtj72.js",
+            "bytes": 104205,
+            "gzipBytes": 25388
+          },
+          {
+            "name": "assets/repository-Dmq4Aq1b.js",
+            "bytes": 90533,
+            "gzipBytes": 28744
+          },
+          {
+            "name": "assets/main-C2iUVvMv.css",
+            "bytes": 80824,
+            "gzipBytes": 13656
+          },
+          {
+            "name": "assets/App-BHYV8zvC.js",
+            "bytes": 77521,
+            "gzipBytes": 23898
           }
         ]
       },
