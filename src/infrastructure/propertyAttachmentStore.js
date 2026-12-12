@@ -34,6 +34,23 @@ export const propertyAttachmentStore = {
       ? firebaseMediaStore.upload(tenantId, sceneFile, "property-scenes", true, false, propertyId)
       : localFileStore.upload(tenantId, sceneFile);
   },
+  async uploadTourPanorama(tenantId, propertyId, file) {
+    await authorize(tenantId);
+    return isFirebase
+      ? firebaseMediaStore.upload(tenantId, file, "property-tours", true, true, propertyId)
+      : localFileStore.upload(tenantId, file);
+  },
+  async tourPanoramaUrl(tenantId, propertyId, id, isPublic = false) {
+    if (isFirebase) return firebaseMediaStore.url(tenantId, id, "property-tours", isPublic, propertyId);
+    const blob = await localFileStore.download(tenantId, id);
+    return blob ? URL.createObjectURL(blob) : "";
+  },
+  async removeTourPanorama(tenantId, propertyId, id) {
+    await authorize(tenantId);
+    return isFirebase
+      ? firebaseMediaStore.remove(tenantId, id, "property-tours", true, propertyId)
+      : localFileStore.remove(tenantId, id);
+  },
   async sceneUrl(tenantId, propertyId, id, isPublic = false) {
     if (isFirebase) return firebaseMediaStore.url(tenantId, id, "property-scenes", isPublic, propertyId);
     const blob = await localFileStore.download(tenantId, id);
