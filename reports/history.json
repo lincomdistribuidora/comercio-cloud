@@ -1,57 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T23:48:30.304Z",
+  "updatedAt": "2026-12-12T23:49:49.587Z",
   "reports": [
-    {
-      "id": "48646240078-1",
-      "createdAt": "2026-12-10T21:01:22.625Z",
-      "version": "0.37.9",
-      "branch": "dev",
-      "commit": "bd9bc9609700ebcddb63ce8faad68a4b3a0aeea9",
-      "runId": "48646240078",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48646240078",
-      "lint": {
-        "status": "failure",
-        "errors": 1,
-        "warnings": 1,
-        "findings": [
-          {
-            "file": "src/components/QuoteSimulator.jsx",
-            "line": 81,
-            "rule": "parser",
-            "severity": 2,
-            "message": "Parsing error: Unexpected token quote"
-          },
-          {
-            "file": "src/pages/PublicPartnerCatalog.jsx",
-            "line": 54,
-            "rule": "react-hooks/exhaustive-deps",
-            "severity": 1,
-            "message": "React Hook useEffect has a missing dependency: 't'. Either include it or remove the dependency array."
-          }
-        ]
-      },
-      "buildMetrics": null,
-      "checks": {
-        "buildMetrics": "skipped",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "failure",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "48646475251-1",
       "createdAt": "2026-12-10T21:02:19.359Z",
@@ -8843,6 +8793,98 @@
             "name": "assets/App-aRNPytiJ.js",
             "bytes": 77841,
             "gzipBytes": 23935
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49042118022-1",
+      "createdAt": "2026-12-12T23:49:48.956Z",
+      "version": "0.45.1",
+      "branch": "dev",
+      "commit": "b009e1c51444f3067d8bbbc21e34b35fe6be13bb",
+      "runId": "49042118022",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49042118022",
+      "lint": {
+        "status": "success",
+        "errors": 0,
+        "warnings": 0,
+        "findings": []
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-12T23:49:47.870Z",
+        "assetCount": 73,
+        "totalBytes": 2602412,
+        "totalGzipBytes": 771130,
+        "javascript": {
+          "assetCount": 67,
+          "bytes": 2468696,
+          "gzipBytes": 707956
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 81998,
+          "gzipBytes": 13865
+        },
+        "largestAssets": [
+          {
+            "name": "assets/firebase-Yhie4ZH4.js",
+            "bytes": 663893,
+            "gzipBytes": 154465
+          },
+          {
+            "name": "assets/main-DaOpPrvi.js",
+            "bytes": 494688,
+            "gzipBytes": 159839
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/WorkspacePages-L1JozyY8.js",
+            "bytes": 211024,
+            "gzipBytes": 60013
+          },
+          {
+            "name": "assets/PartnerPortal-DwOFeGnr.js",
+            "bytes": 104205,
+            "gzipBytes": 25380
+          },
+          {
+            "name": "assets/repository-BP3lIng_.js",
+            "bytes": 91221,
+            "gzipBytes": 28973
+          },
+          {
+            "name": "assets/main-ZcLzbBUs.css",
+            "bytes": 81998,
+            "gzipBytes": 13865
+          },
+          {
+            "name": "assets/App-DUP3ron1.js",
+            "bytes": 77841,
+            "gzipBytes": 23932
           }
         ]
       },
