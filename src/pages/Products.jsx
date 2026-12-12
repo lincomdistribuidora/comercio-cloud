@@ -163,7 +163,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   function voiceValuesFromProduct(product) {
     if (!product) return {};
-    return Object.fromEntries(trackedVoiceFields.map(([name]) => {
+    const values = Object.fromEntries(trackedVoiceFields.map(([name]) => {
       const value = name === "price" || name === "cost"
         ? Number(product[name] || 0) / 100
         : name === "unit"
@@ -171,6 +171,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
           : product[name] ?? "";
       return [name, String(value)];
     }));
+    values.productIcon = String(product.productIcon || "package");
+    values.productColor = String(product.productColor || "#0f766e");
+    return values;
   }
   function resetVoiceProductForm(product = null) {
     voiceTargetFieldRef.current = [];
@@ -1458,7 +1461,20 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               </div>
             )}
             <div hidden={!voiceFieldVisible("productColor")}>
-              <Field label={u("productColor")} name="productColor" action={voiceFieldAction("productColor")} type="color" defaultValue={edit?.productColor || "#0f766e"} />
+              <Field
+                label={u("productColor")}
+                name="productColor"
+                action={voiceFieldAction("productColor")}
+                type="color"
+                value={productFieldValue("productColor", edit?.productColor || "#0f766e")}
+                onChange={(event) => {
+                  setProductFormValues((current) => ({
+                    ...current,
+                    productColor: event.target.value,
+                  }));
+                  setProductPreviewRevision((revision) => revision + 1);
+                }}
+              />
             </div>
             <div hidden={!voiceFieldVisible("description")}>
               <Field
