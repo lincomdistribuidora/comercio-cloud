@@ -135,9 +135,10 @@ export function ProductPicker({ data, customerId, tenantId, value, onChange }) {
               style={{ borderColor: color, outlineColor: color, "--tw-ring-color": color }}
             >
               <div className="flex items-start justify-between gap-2">
-                {item.imageId
-                  ? <ProductImage tenantId={tenantId} product={item} />
-                  : <ProductIcon product={item} settings={settings} />}
+                <div className="flex items-center gap-2">
+                  {item.imageId && <ProductImage tenantId={tenantId} product={item} />}
+                  <ProductIcon product={item} settings={settings} />
+                </div>
                 <span className="min-w-0 text-right text-xs text-slate-500 dark:text-slate-300">{item.category || "Sem categoria"}</span>
               </div>
               <b className="mt-3 block line-clamp-2 text-sm">{item.namingMode === "invoice" && item.invoiceName ? item.invoiceName : item.name}</b>
