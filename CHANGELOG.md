@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.43.0] - 2026-12-12
+
+### Added
+- Enabled the phone accessories and repair segment with the existing commerce modules for products, sales, stock, customers, suppliers, team, finance, reports, and website.
+
+### Notes
+- This segment does not issue fiscal invoices or include a repair-order workflow yet; those require the shop's process and fiscal-provider details.
+
 ## [0.42.0] - 2026-12-12
 
 ### Added
