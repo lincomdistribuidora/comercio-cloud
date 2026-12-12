@@ -932,7 +932,7 @@ async function handleCommand(req, meter) {
       sale: "sales", approve: "sales",
       movement: "stock", stockReceipt: "stock",
       menuSave: "menus", menuDelete: "menus",
-      property: "property_management", propertyAttachment: "property_management", propertyScene: "property_management", propertyTour: "property_management",
+      property: "property_management", propertyAttachment: "property_management", propertyScene: "property_management", propertyTour: "property_management", propertyRoom: "property_management",
       employee: "team",
       employeeVoucher: "employee_vouchers", employeeVoucherPayment: "employee_vouchers",
       customer: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
@@ -1458,13 +1458,13 @@ async function handleCommand(req, meter) {
         set(propertyRef, property);
       }
     } else if (action === "propertyAttachment") {
-      need("properties.manage");
       const propertyRef = ref("properties", identifier(p.propertyId));
       const propertySnap = await meteredGet(tx, propertyRef);
       if (!propertySnap.exists) fail("Imóvel não encontrado.", "not-found");
       const property = propertySnap.data();
       if (member.role !== "owner" && property.brokerUid !== uid)
         fail("Você só pode alterar imóveis atribuídos a você.", "permission-denied");
+      if (!allowed(member, "properties.manage") && !(property.brokerUid === uid && member.active === true)) fail("Sem permissão para gerenciar este imóvel.", "permission-denied");
       const attachments = Array.isArray(property.attachments) ? [...property.attachments] : [];
       if (p.removeId) {
         const removeId = identifier(p.removeId);
@@ -1480,13 +1480,13 @@ async function handleCommand(req, meter) {
         set(propertyRef, { attachments, updatedAt: stamp() }, true);
       }
     } else if (action === "propertyScene") {
-      need("properties.manage");
       const propertyRef = ref("properties", identifier(p.propertyId));
       const propertySnap = await meteredGet(tx, propertyRef);
       if (!propertySnap.exists) fail("Imóvel não encontrado.", "not-found");
       const property = propertySnap.data();
       if (member.role !== "owner" && property.brokerUid !== uid)
         fail("Você só pode alterar imóveis atribuídos a você.", "permission-denied");
+      if (!allowed(member, "properties.manage") && !(property.brokerUid === uid && member.active === true)) fail("Sem permissão para gerenciar este imóvel.", "permission-denied");
       if (p.scene == null) {
         set(propertyRef, { scene: null, updatedAt: stamp() }, true);
       } else {
@@ -1504,16 +1504,16 @@ async function handleCommand(req, meter) {
         set(propertyRef, { scene: normalizedScene, updatedAt: stamp() }, true);
       }
     } else if (action === "propertyTour") {
-      need("properties.manage");
       const propertyRef = ref("properties", identifier(p.propertyId));
       const propertySnap = await meteredGet(tx, propertyRef);
       if (!propertySnap.exists) fail("Imóvel não encontrado.", "not-found");
       const property = propertySnap.data();
       if (member.role !== "owner" && property.brokerUid !== uid) fail("Você só pode alterar imóveis atribuídos a você.", "permission-denied");
+      if (!allowed(member, "properties.manage") && !(property.brokerUid === uid && member.active === true)) fail("Sem permissão para gerenciar este imóvel.", "permission-denied");
       const spaces = Array.isArray(property.tour?.spaces) ? [...property.tour.spaces] : [];
       if (p.removeId) {
         const removeId = identifier(p.removeId);
-        set(propertyRef, { tour: { spaces: spaces.filter((space) => space.id !== removeId) }, updatedAt: stamp() }, true);
+        set(propertyRef, { tour: { ...(property.tour || {}), spaces: spaces.filter((space) => space.id !== removeId) }, updatedAt: stamp() }, true);
       } else {
         if (property.published !== true || property.archived === true || property.status !== "available") fail("Publique o imóvel e o site antes de adicionar pontos à visita virtual.", "failed-precondition");
         const input = p.space || {};
@@ -1528,7 +1528,44 @@ async function handleCommand(req, meter) {
         const space = { id, type, index, mediaId, width, height, size, contentType: "image/jpeg", capturedAt: now };
         const filtered = spaces.filter((item) => item.id !== id);
         if (filtered.length >= 50) fail("A visita virtual atingiu o limite de 50 ambientes.");
-        set(propertyRef, { tour: { spaces: [...filtered, space] }, updatedAt: stamp() }, true);
+        set(propertyRef, { tour: { ...(property.tour || {}), spaces: [...filtered, space] }, updatedAt: stamp() }, true);
+      }
+    } else if (action === "propertyRoom") {
+      const propertyRef = ref("properties", identifier(p.propertyId));
+      const propertySnap = await meteredGet(tx, propertyRef);
+      if (!propertySnap.exists) fail("Imóvel não encontrado.", "not-found");
+      const property = propertySnap.data();
+      if (member.role !== "owner" && property.brokerUid !== uid) fail("Você só pode alterar imóveis atribuídos a você.", "permission-denied");
+      if (!allowed(member, "properties.manage") && !(property.brokerUid === uid && member.active === true)) fail("Sem permissão para gerenciar este imóvel.", "permission-denied");
+      const tour = property.tour || {};
+      const rooms = Array.isArray(tour.rooms) ? [...tour.rooms] : [];
+      const roomId = identifier(p.roomId);
+      if (p.removeRoom) {
+        const filtered = rooms.filter((room) => room.id !== roomId);
+        if (filtered.length === rooms.length) fail("Cômodo não encontrado.", "not-found");
+        set(propertyRef, { tour: { ...tour, rooms: filtered }, updatedAt: stamp() }, true);
+      } else {
+        const input = p.room || {};
+        const name = text(input.name, 80);
+        const type = one(input.type, ["entrance", "living", "kitchen", "bedroom", "bathroom", "office", "balcony", "exterior", "other"]);
+        const lengthCm = integer(input.lengthCm, 50, 100000);
+        const widthCm = integer(input.widthCm, 50, 100000);
+        const heightCm = integer(input.heightCm, 100, 1000);
+        const surfacesInput = input.surfaces || {};
+        const surfaces = {};
+        for (const face of ["north", "east", "south", "west", "floor", "ceiling"]) {
+          const raw = surfacesInput[face];
+          if (!raw) continue;
+          const mediaId = identifier(raw.mediaId);
+          if (!/^[a-f0-9-]{36}$/i.test(mediaId)) fail("Identificador de imagem do cômodo inválido.");
+          surfaces[face] = { mediaId, width: integer(raw.width, 320, 2048), height: integer(raw.height, 240, 2048), size: integer(raw.size, 1, 20 * 1024 * 1024), contentType: "image/jpeg" };
+        }
+        if (!Object.keys(surfaces).length) fail("Adicione ao menos uma foto de parede, piso ou teto.");
+        const room = { id: roomId, name, type, lengthCm, widthCm, heightCm, floorMaterial: text(input.floorMaterial || "", 80), wallMaterial: text(input.wallMaterial || "", 80), ceilingMaterial: text(input.ceilingMaterial || "", 80), ignoredObjects: text(input.ignoredObjects || "", 300), dimensionsConfirmed: input.dimensionsConfirmed === true, surfaces: { ...(rooms.find((item) => item.id === roomId)?.surfaces || {}), ...surfaces }, updatedAt: now };
+        if (!name) fail("Informe o nome do cômodo.");
+        const filtered = rooms.filter((item) => item.id !== roomId);
+        if (filtered.length >= 50) fail("O tour atingiu o limite de 50 cômodos.");
+        set(propertyRef, { tour: { ...tour, rooms: [...filtered, room] }, updatedAt: stamp() }, true);
       }
     } else if (action === "employeeVoucher" || action === "employeeVoucherPayment") {
       const payment = action === "employeeVoucherPayment";
