@@ -324,92 +324,80 @@ export function NewSale({
                 <p className="mt-2 text-xs text-slate-500">Fale o produto, a quantidade, o cliente e/ou o pagamento. O Orbit só preenche este rascunho; confira e confirme a venda manualmente.</p>
                 {voiceText && <div className="mt-3 flex flex-wrap items-end gap-3"><Field label="Comando reconhecido" value={voiceText} onChange={(e) => setVoiceText(e.target.value)} /><Button type="button" secondary onClick={applyVoiceCommand}>Aplicar ao rascunho</Button></div>}
               </div>
-              <form onSubmit={add} className="my-6 grid gap-4 sm:grid-cols-3">
-                {itemType === "product" && availableProducts.length > 0 && <ProductPicker
-                  data={{ ...d, products: availableProducts, sales: Array.isArray(d?.sales) ? d.sales : [] }}
-                  tenantId={tenantId}
-                  customerId={draft.customerId}
-                  value={productId}
-                  onChange={(id) => {
-                    setProduct(id);
-                    setPack("unit");
-                  }}
-                />}
-                {itemType === "service" && pricedServices.length > 0 && (
-                  <div className="sm:col-span-3">
+              <form onSubmit={add} className="my-4 grid gap-4 lg:grid-cols-12">
+                <div className="space-y-4 lg:col-span-7">
+                  {itemType === "product" && availableProducts.length > 0 && <ProductPicker
+                    data={{ ...d, products: availableProducts, sales: Array.isArray(d?.sales) ? d.sales : [] }}
+                    tenantId={tenantId}
+                    customerId={draft.customerId}
+                    value={productId}
+                    onChange={(id) => {
+                      setProduct(id);
+                      setPack("unit");
+                    }}
+                  />}
+                  {itemType === "service" && pricedServices.length > 0 && (
                     <Field label="Serviço">
-                      <select required value={serviceId} onChange={(e) => setService(e.target.value)}>
+                      <select required value={serviceId} onChange={(event) => setService(event.target.value)}>
                         <option value="">Selecione um serviço</option>
                         {pricedServices.map((item) => (
                           <option key={item.id} value={item.id}>{item.name} • {money(item.priceCents, settings.currency || "BRL")}</option>
                         ))}
                       </select>
                     </Field>
+                  )}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {itemType === "product" && availableProducts.length > 0 && <Packaging t={t} pack={pack} setPack={setPack} p={p} />}
+                    <Field
+                      label={t("quantity")}
+                      type="number"
+                      min="1"
+                      step="1"
+                      required
+                      value={quantity}
+                      onChange={(event) => setQuantity(event.target.value)}
+                    />
+                    <div className="sm:col-span-2">
+                      <Button className="w-full" disabled={itemType === "service" ? !service : !p}>{f("addItem")}</Button>
+                    </div>
                   </div>
-                )}
-                {itemType === "product" && availableProducts.length > 0 && <Packaging t={t} pack={pack} setPack={setPack} p={p} />}
-                <Field
-                  label={t("quantity")}
-                  type="number"
-                  min="1"
-                  step="1"
-                  required
-                  value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
-                />
-                <Button disabled={itemType === "service" ? !service : !p}>{f("addItem")}</Button>
-              </form>
-              </>
-            )}
-            {isBarbershop && servicesEnabled && pricedServices.length === 0 && member?.role === "owner" && (
-              <div className="my-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-                <p className="font-semibold">Cadastre e salve os serviços e valores antes de lançar a venda.</p>
-                <Button type="button" secondary className="mt-3" onClick={onOpenServices}>Configurar serviços</Button>
-              </div>
-            )}
-            {isBarbershop && !servicesEnabled && availableProducts.length === 0 && member?.role === "owner" && (
-              <div className="my-4 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
-                <p>Ative o módulo de serviços ou produtos para lançar uma venda.</p>
-                <Button type="button" secondary className="mt-3" onClick={onOpenSettings}>Abrir configurações</Button>
-              </div>
-            )}
-            {itemType === "product" && !availableProducts.length && pricedServices.length > 0 && (
-              <div className="my-4 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
-                <p>Nenhum produto cadastrado. Você pode lançar a venda de um serviço.</p>
-                <Button type="button" secondary className="mt-3" onClick={() => setItemType("service")}>Adicionar serviço</Button>
-              </div>
-            )}
-            <Table
-              headers={[t("product"), f("units"), t("total"), t("actions")]}
-              empty={!items.length}
-            >
-              {items.map((i) => (
-                <tr key={i.key}>
-                  <Cell>
-                    {i.product}
-                    <p className="text-xs text-slate-500 dark:text-slate-300">
-                      {i.quantity}{" "}
-                      {i.serviceId ? "serviço(s)" : i.pack === "package" ? f("packages") : f("units")}
+                </div>
+                <aside className="rounded-xl border border-slate-200 p-4 dark:border-slate-700 lg:col-span-5 lg:sticky lg:top-4 lg:self-start">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <h3 className="font-semibold">Itens da venda</h3>
+                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">{items.length}</span>
+                  </div>
+                  <div className="max-h-[32rem] space-y-2 overflow-y-auto">
+                    {items.map((item) => {
+                      const product = item.productId ? products.find((entry) => entry.id === item.productId) : null;
+                      return (
+                        <article key={item.key} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                          {product?.imageId && <ProductImage tenantId={tenantId} product={product} />}
+                          <div className="min-w-0 flex-1">
+                            <b className="block truncate text-sm">{item.product}</b>
+                            <p className="text-xs text-slate-500 dark:text-slate-300">
+                              {item.quantity} {item.serviceId ? "serviço(s)" : item.pack === "package" ? f("packages") : f("units")} • {m(item.total)}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            secondary
+                            onClick={() => setDraft({ ...draft, items: draft.items.filter((entry) => entry.key !== item.key) })}
+                          >
+                            {f("remove")}
+                          </Button>
+                        </article>
+                      );
+                    })}
+                    {!items.length && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-slate-500">Nenhum item adicionado. Escolha um produto e use “Adicionar produto”.</p>}
+                  </div>
+                  <div className="mt-4 border-t pt-4 dark:border-slate-700">
+                    <p className="flex items-center justify-between text-lg">
+                      <span>{u("saleTotal")}</span><b>{m(total)}</b>
                     </p>
-                  </Cell>
-                  <Cell>{i.units}</Cell>
-                  <Cell>{m(i.total)}</Cell>
-                  <Cell>
-                    <Button
-                      secondary
-                      onClick={() =>
-                        setDraft({
-                          ...draft,
-                          items: draft.items.filter((x) => x.key !== i.key),
-                        })
-                      }
-                    >
-                      {f("remove")}
-                    </Button>
-                  </Cell>
-                </tr>
-              ))}
-            </Table>
+                  </div>
+                </aside>
+              </form>
           </>
         )}
         {step === 1 && (
