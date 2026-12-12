@@ -11,6 +11,10 @@ import { defaultPropertyAreaBasis, emptyPropertyPricingStudy, propertyPricingStu
 const ACQUISITION_STAGES = [["new"], ["contacted"], ["visit_scheduled"], ["under_evaluation"], ["documentation"], ["authorized"], ["published"], ["closed"]];
 const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "video/mp4", "video/webm", "video/quicktime"];
 
+function makeRoomDraft(propertyId) {
+  return { propertyId, id: globalThis.crypto?.randomUUID?.() || ("room-" + Date.now()), name: "", type: "bedroom", lengthCm: "", widthCm: "", heightCm: "", floorMaterial: "", wallMaterial: "", ceilingMaterial: "", ignoredObjects: "", dimensionsConfirmed: false, surfaces: {} };
+}
+
 async function prepareRoomSurface(file) {
   if (!file || file.size < 1 || file.size > 20 * 1024 * 1024) throw new Error("roomInvalidSize");
   const bitmap = await createImageBitmap(file);
@@ -66,7 +70,7 @@ function PropertyCover({ tenantId, property }) {
       active = false;
       if (url.startsWith("blob:")) URL.revokeObjectURL(url);
     };
-  }, [tenantId, image?.id]);
+  }, [tenantId, property.id, image?.id]);
   const src = srcState?.tenantId === tenantId && srcState.imageId === image?.id ? srcState.url : "";
   return src ? <img src={src} alt={image?.name || t("propertyManagement.propertyPhoto")} className="mb-4 h-44 w-full rounded-xl object-cover" /> : null;
 }
@@ -95,8 +99,13 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   const [tourUploading, setTourUploading] = useState(false);
   const [tourArea, setTourArea] = useState("living-0");
   const [roomUploading, setRoomUploading] = useState(false);
-  const [roomFace, setRoomFace] = useState("north");
-  const [roomDraft, setRoomDraft] = useState(() => ({ id: globalThis.crypto?.randomUUID?.() || ("room-" + Date.now()), name: "", type: "bedroom", lengthCm: "", widthCm: "", heightCm: "", floorMaterial: "", wallMaterial: "", ceilingMaterial: "", ignoredObjects: "", dimensionsConfirmed: false, surfaces: {} }));
+  const [roomDrafts, setRoomDrafts] = useState({});
+  const roomDraft = roomDrafts[editing?.id] || makeRoomDraft(editing?.id);
+  const setRoomDraft = updater => setRoomDrafts(current => {
+    const base = current[editing?.id] || roomDraft;
+    const next = typeof updater === "function" ? updater(base) : updater;
+    return { ...current, [editing?.id]: next };
+  });
   const [fileError, setFileError] = useState("");
   const [geo, setGeo] = useState({});
   const [submitError, setSubmitError] = useState("");
@@ -111,10 +120,6 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     ? photoUrlState.urls
     : {};
   const acquisitionFormRef = useRef(null);
-
-  useEffect(() => {
-    setRoomDraft({ id: globalThis.crypto?.randomUUID?.() || ("room-" + Date.now()), name: "", type: "bedroom", lengthCm: "", widthCm: "", heightCm: "", floorMaterial: "", wallMaterial: "", ceilingMaterial: "", ignoredObjects: "", dimensionsConfirmed: false, surfaces: {} });
-  }, [editing?.id]);
 
   useEffect(() => {
     if (!creating && !editing?.id) return;
@@ -362,7 +367,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   }
 
   function createRoomDraft() {
-    setRoomDraft({ id: globalThis.crypto?.randomUUID?.() || ("room-" + Date.now()), name: "", type: "bedroom", lengthCm: "", widthCm: "", heightCm: "", floorMaterial: "", wallMaterial: "", ceilingMaterial: "", ignoredObjects: "", dimensionsConfirmed: false, surfaces: {} });
+    setRoomDraft(makeRoomDraft(editing?.id));
     setFileError("");
   }
 
