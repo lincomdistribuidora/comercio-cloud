@@ -2959,5 +2959,23 @@
     "portfolio": "ポートフォリオ",
     "email": "メール",
     "activeSince": "活動開始 {{date}}"
+  },
+  "propertyManagement": {
+    "mediaHelp": "写真や書類を添付するか、スマートフォンで物件の動画を撮影します。このノートPCで3Dモデルを作るには、動画から画像を抽出し、ローカルのWebODMで処理してから.glbファイルをアップロードしてください。動画は非公開で、物件の公開中のみ3Dモデルがサイトに表示されます。",
+    "recordTour": "物件の動画を撮影",
+    "add3DModel": "3Dモデルを追加（.glb）",
+    "sceneUploading": "3Dモデルをアップロード中…",
+    "sceneReady": "3Dモデルを物件ページに公開しました。",
+    "sceneInvalid": "200 MB以下の有効な.glbファイルを選択してください。",
+    "confirmRemoveScene": "この物件の3Dモデルを削除しますか？",
+    "video": "動画",
+    "photo": "写真",
+    "document": "書類",
+    "noMedia": "添付メディアはありません。"
+  },
+  "storefront": {
+    "sceneLoading": "3Dツアーを読み込み中…",
+    "sceneTitle": "この物件を3Dで見る",
+    "sceneAlt": "{{title}}の3Dモデル"
   }
 }
