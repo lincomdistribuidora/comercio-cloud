@@ -7,7 +7,7 @@ async function authorize(tenantId) {
   if (!isFirebase) await repository.assertFileAccess(tenantId);
 }
 
-/** Fotos, documentos e contratos privados vinculados a imóveis. */
+/** Mídias privadas de captação e modelos 3D públicos de imóveis publicados. */
 export const propertyAttachmentStore = {
   async upload(tenantId, file) {
     await authorize(tenantId);
@@ -26,6 +26,24 @@ export const propertyAttachmentStore = {
     if (isFirebase) return firebaseMediaStore.url(tenantId, id, "property-attachments", false);
     const blob = await localFileStore.download(tenantId, id);
     return blob ? URL.createObjectURL(blob) : "";
+  },
+  async uploadScene(tenantId, propertyId, file) {
+    await authorize(tenantId);
+    const sceneFile = file.type === "model/gltf-binary" ? file : new File([file], file.name, { type: "model/gltf-binary" });
+    return isFirebase
+      ? firebaseMediaStore.upload(tenantId, sceneFile, "property-scenes", true, false, propertyId)
+      : localFileStore.upload(tenantId, sceneFile);
+  },
+  async sceneUrl(tenantId, propertyId, id, isPublic = false) {
+    if (isFirebase) return firebaseMediaStore.url(tenantId, id, "property-scenes", isPublic, propertyId);
+    const blob = await localFileStore.download(tenantId, id);
+    return blob ? URL.createObjectURL(blob) : "";
+  },
+  async removeScene(tenantId, propertyId, id) {
+    await authorize(tenantId);
+    return isFirebase
+      ? firebaseMediaStore.remove(tenantId, id, "property-scenes", true, propertyId)
+      : localFileStore.remove(tenantId, id);
   },
   async remove(tenantId, id) {
     await authorize(tenantId);
