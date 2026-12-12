@@ -1240,7 +1240,31 @@
     "draft": "Rascunho",
     "fileCount": "{{count}} arquivo(s)",
     "areaUnknown": "Área não informada",
-    "wizardIntro": "Siga as etapas para registrar o imóvel sem preencher tudo de uma vez."
+    "wizardIntro": "Siga as etapas para registrar o imóvel sem preencher tudo de uma vez.",
+    "pricingStudy": {
+      "eyebrow": "Estimativa de apoio à captação",
+      "title": "Estudo comparativo do valor de venda",
+      "description": "Registre até cinco imóveis realmente semelhantes e compare preços de venda por metro quadrado. A estimativa usa a mediana das amostras completas (mínimo de três) para reduzir o efeito de valores fora do padrão. Esta ferramenta estima valor de venda; não calcula aluguel mensal.",
+      "sample": "Imóvel comparável {{number}}",
+      "location": "Bairro, cidade e referência",
+      "locationPlaceholder": "Ex.: mesmo bairro, condomínio ou região próxima",
+      "area": "Área do imóvel (m²)",
+      "price": "Preço de venda observado (R$)",
+      "status": "Situação da amostra",
+      "asking": "Anunciado",
+      "sold": "Venda confirmada",
+      "date": "Data da consulta / venda",
+      "source": "Fonte ou observação",
+      "sourcePlaceholder": "Ex.: link do anúncio, portal ou contato",
+      "resultTitle": "Cenários de referência",
+      "resultMeta": "{{count}} amostras · mediana de {{unit}}/m²",
+      "competitive": "Venda competitiva · 5% abaixo",
+      "market": "Referência de venda",
+      "optimistic": "Faixa alta · 5% acima",
+      "apply": "Aplicar ao valor de mercado",
+      "needMore": "Informe a área do imóvel e complete preço e área em pelo menos três amostras para calcular os cenários.",
+      "disclaimer": "Estimativa de apoio, não é avaliação profissional, PTAM ou laudo. O sistema não consulta automaticamente anúncios nem comprova valores de venda; confira região, padrão, estado de conservação, data e fonte das amostras antes de apresentar ao proprietário. O valor final é definido pelo corretor com o cliente."
+    }
   },
   "transportWorkspace": {
     "sections": {
