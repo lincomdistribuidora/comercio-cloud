@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.42.0] - 2026-12-12
+
+### Added
+- Expanded the property price study with built/land area selection and comparable filtering by property type and area basis.
+- Added finish standard, floor type, property condition, and region details to help brokers review similarity without unsupported automatic price adjustments.
+
+### Notes
+- ImobiBrasil and CRECI integrations require the providers' authorized API documentation and credentials; they are not part of this release.
+
 ## [0.38.6] - 2026-12-11
 
 ### Fixed
