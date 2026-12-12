@@ -1244,7 +1244,7 @@
     "pricingStudy": {
       "eyebrow": "Estimativa de apoio à captação",
       "title": "Estudo comparativo do valor de venda",
-      "description": "Registre até cinco imóveis realmente semelhantes e compare preços de venda por metro quadrado. A estimativa usa a mediana das amostras completas (mínimo de três) para reduzir o efeito de valores fora do padrão. Esta ferramenta estima valor de venda; não calcula aluguel mensal.",
+      "description": "Compare até cinco imóveis por tipo e área equivalente, considerando região, padrão de acabamento, piso e conservação. A mediana usa no mínimo três amostras compatíveis. Diferenças de acabamento ficam visíveis para o corretor, sem aplicar percentuais automáticos sem base de mercado.",
       "sample": "Imóvel comparável {{number}}",
       "location": "Bairro, cidade e referência",
       "locationPlaceholder": "Ex.: mesmo bairro, condomínio ou região próxima",
@@ -1262,9 +1262,33 @@
       "market": "Referência de venda",
       "optimistic": "Faixa alta · 5% acima",
       "apply": "Aplicar ao valor de mercado",
-      "needMore": "Informe a área do imóvel e complete preço e área em pelo menos três amostras para calcular os cenários.",
-      "disclaimer": "Estimativa de apoio, não é avaliação profissional, PTAM ou laudo. O sistema não consulta automaticamente anúncios nem comprova valores de venda; confira região, padrão, estado de conservação, data e fonte das amostras antes de apresentar ao proprietário. O valor final é definido pelo corretor com o cliente."
-    }
+      "needMore": "Informe a área de referência e complete preço e área em pelo menos três amostras do mesmo tipo e base de área. Amostras incompatíveis não entram no cálculo.",
+      "disclaimer": "Estimativa de apoio, não é avaliação profissional, PTAM ou laudo. O sistema não consulta automaticamente anúncios nem comprova valores de venda; confira região, padrão, estado de conservação, data e fonte das amostras antes de apresentar ao proprietário. O valor final é definido pelo corretor com o cliente.",
+      "target": "Características do imóvel avaliado",
+      "areaBasis": "Área usada no cálculo",
+      "areaBuilt": "construída",
+      "areaLand": "do terreno",
+      "standard": "Padrão de acabamento",
+      "flooring": "Piso predominante",
+      "condition": "Estado de conservação",
+      "standardBasic": "Simples",
+      "standardStandard": "Médio",
+      "standardHigh": "Alto padrão",
+      "ceramic": "Cerâmica",
+      "porcelain": "Porcelanato",
+      "wood": "Madeira",
+      "vinyl": "Vinílico",
+      "stone": "Pedra",
+      "other": "Outro",
+      "unknown": "Não informado",
+      "conditionNew": "Novo / recém-reformado",
+      "conditionGood": "Bom estado",
+      "conditionRenovation": "Precisa de reforma",
+      "matchingDetails": "{{count}} comparáveis com maior semelhança de região e características.",
+      "subjectAreaHelp": "O cálculo usa {{area}} m² de área {{basis}}. Só entram amostras do mesmo tipo e base de área."
+    },
+    "areaBuilt": "Área construída (m²)",
+    "areaLand": "Área do terreno (m²)"
   },
   "transportWorkspace": {
     "sections": {
