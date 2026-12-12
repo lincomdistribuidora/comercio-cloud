@@ -172,6 +172,64 @@ function loadMarzipano() {
   });
   return marzipanoLoader;
 }
+function PropertyRoomPreview({ property, tenantId }) {
+  const { t } = useTranslation();
+  const rooms = property.tour?.rooms || [];
+  const [roomIndex, setRoomIndex] = useState(0);
+  const [face, setFace] = useState("north");
+  const [urls, setUrls] = useState({});
+  const [rotation, setRotation] = useState({ x: -18, y: 34 });
+  const drag = useRef(null);
+  const room = rooms[Math.min(roomIndex, Math.max(rooms.length - 1, 0))];
+  useEffect(() => {
+    let active = true;
+    const objectUrls = [];
+    const surfaces = room?.surfaces || {};
+    Promise.all(Object.entries(surfaces).map(async ([key, surface]) => {
+      try {
+        if (isFirebase) return [key, await firebaseMediaStore.url(tenantId, surface.mediaId, "property-tours", true, property.id)];
+        const blob = await localFileStore.download(tenantId, surface.mediaId);
+        if (!blob) return [key, ""];
+        const url = URL.createObjectURL(blob); objectUrls.push(url); return [key, url];
+      } catch { return [key, ""]; }
+    })).then(entries => { if (active) setUrls(Object.fromEntries(entries)); });
+    return () => { active = false; objectUrls.forEach(url => URL.revokeObjectURL(url)); };
+  }, [tenantId, property.id, room?.id, room?.surfaces]);
+  if (!rooms.length) return null;
+  const maxDimension = Math.max(room.lengthCm || 1, room.widthCm || 1, room.heightCm || 1);
+  const width = Math.max(80, Math.min(250, 250 * (room.widthCm || 1) / maxDimension));
+  const depth = Math.max(80, Math.min(250, 250 * (room.lengthCm || 1) / maxDimension));
+  const height = Math.max(75, Math.min(175, 175 * (room.heightCm || 1) / maxDimension));
+  const faceSpecs = {
+    north: { width, height, transform: `translate(-50%,-50%) translateZ(${depth / 2}px)` },
+    south: { width, height, transform: `translate(-50%,-50%) rotateY(180deg) translateZ(${depth / 2}px)` },
+    east: { width: depth, height, transform: `translate(-50%,-50%) rotateY(90deg) translateZ(${width / 2}px)` },
+    west: { width: depth, height, transform: `translate(-50%,-50%) rotateY(-90deg) translateZ(${width / 2}px)` },
+    floor: { width, height: depth, transform: `translate(-50%,-50%) rotateX(90deg) translateZ(${height / 2}px)` },
+    ceiling: { width, height: depth, transform: `translate(-50%,-50%) rotateX(-90deg) translateZ(${height / 2}px)` },
+  };
+  const faceNames = ["north", "east", "south", "west", "floor", "ceiling"];
+  const beginDrag = event => { event.currentTarget.setPointerCapture?.(event.pointerId); drag.current = { x: event.clientX, y: event.clientY, ...rotation }; };
+  const moveDrag = event => { if (!drag.current) return; setRotation({ x: Math.max(-70, Math.min(70, drag.current.x - (event.clientY - drag.current.y) * 0.6)), y: drag.current.y + (event.clientX - drag.current.x) * 0.7 }); };
+  const endDrag = () => { drag.current = null; };
+  const currentUrl = urls[face] || "";
+  return <section className="mt-5 overflow-hidden rounded-2xl border border-current/15 p-4">
+    <h4 className="font-semibold">{t("storefront.roomModelTitle")}</h4>
+    <p className="mt-1 text-sm opacity-75">{t("storefront.roomModelHelp")}</p>
+    <div className="mt-3 flex max-w-full gap-2 overflow-x-auto pb-1">{rooms.map((item, index) => <button key={item.id} type="button" className={"shrink-0 rounded-full border px-3 py-2 text-sm " + (index === roomIndex ? "bg-brand text-white" : "")} onClick={() => { setRoomIndex(index); setFace("north"); }}>{item.name || t("propertyManagement.roomScan.types." + item.type)}</button>)}</div>
+    <p className="mt-2 text-sm font-medium">{t("storefront.roomDimensions", { length: (room.lengthCm / 100).toFixed(2), width: (room.widthCm / 100).toFixed(2), height: (room.heightCm / 100).toFixed(2) })}</p>
+    <div className="mt-3 grid items-center gap-4 lg:grid-cols-[minmax(250px,0.8fr)_minmax(0,1.2fr)]">
+      <div className="flex h-72 items-center justify-center overflow-hidden rounded-xl bg-slate-900/90" style={{ perspective: "850px", touchAction: "none" }} onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
+        <div className="relative" style={{ width, height, transformStyle: "preserve-3d", transform: `rotateX(${rotation.x}deg) rotateY(${rotation.y}deg)`, transition: drag.current ? "none" : "transform 120ms ease-out" }}>
+          {faceNames.map(name => <div key={name} onClick={() => setFace(name)} className={"absolute left-1/2 top-1/2 flex cursor-pointer items-center justify-center overflow-hidden border border-white/50 bg-slate-700/80 text-xs text-white " + (face === name ? "ring-2 ring-cyan-300" : "")} style={{ ...faceSpecs[name], backgroundImage: urls[name] ? `url("${urls[name]}")` : undefined, backgroundSize: "cover", backgroundPosition: "center" }} title={t("propertyManagement.roomScan.faces." + name)}><span className="rounded bg-black/50 px-1">{t("propertyManagement.roomScan.faces." + name)}</span></div>)}
+        </div>
+      </div>
+      <div className="min-h-56 overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-900">{currentUrl ? <img src={currentUrl} alt={t("propertyManagement.roomScan.faces." + face)} className="h-72 w-full object-contain" /> : <div className="flex h-72 items-center justify-center p-6 text-center text-sm opacity-70">{t("storefront.roomUnscanned")}</div>}</div>
+    </div>
+    <div className="mt-3 flex max-w-full gap-2 overflow-x-auto pb-1">{faceNames.map(name => <button key={name} type="button" className={"shrink-0 rounded-lg border px-3 py-2 text-sm " + (face === name ? "bg-brand text-white" : "")} onClick={() => setFace(name)}>{t("propertyManagement.roomScan.faces." + name)}{urls[name] ? " ✓" : ""}</button>)}</div>
+  </section>;
+}
+
 function PropertyTourPreview({ property, tenantId }) {
   const { t } = useTranslation();
   const spaces = property.tour?.spaces || [];
@@ -284,7 +342,7 @@ function PropertyCatalog({ properties, currency, whatsapp, tenantId }) {
         <label className="text-sm">{t("storefront.bedrooms")}<select className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={bedrooms} onChange={(e) => setBedrooms(e.target.value)}><option value="0">{t("storefront.anyAmount")}</option><option value="1">{t("storefront.oneOrMore")}</option><option value="2">{t("storefront.twoOrMore")}</option><option value="3">{t("storefront.threeOrMore")}</option><option value="4">{t("storefront.fourOrMore")}</option></select></label>
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input className="w-auto" type="checkbox" checked={garage} onChange={(e) => setGarage(e.target.checked)} />{t("storefront.withGarage")}</label>
       </div>
-      {!visible.length ? <p className="rounded-xl border border-current/15 p-6 text-center">{t("storefront.noProperties")}</p> : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visible.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{item.propertyType === "apartment" ? t("storefront.propertyTypes.apartment") : item.propertyType === "house" ? t("storefront.propertyTypes.house") : item.propertyType === "land" ? t("storefront.propertyTypes.land") : item.propertyType === "lot" ? t("storefront.propertyTypes.lot") : item.propertyType === "commercial" ? t("storefront.propertyTypes.commercial") : item.propertyType === "rural" ? t("storefront.propertyTypes.rural") : t("storefront.propertyTypes.property")}</p><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-1 text-sm opacity-75">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ")}</p><div className="mt-4 flex flex-wrap gap-3 text-sm">{item.area > 0 && <span>{item.area} m²</span>}{item.bedrooms > 0 && <span>{t("storefront.bedroomCount", { count: item.bedrooms })}</span>}{item.bathrooms > 0 && <span>{t("storefront.bathroomCount", { count: item.bathrooms })}</span>}{item.parkingSpaces > 0 && <span>{t("storefront.parkingCount", { count: item.parkingSpaces })}</span>}</div>{item.description && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed">{item.description}</p>}{item.scene?.id && <PropertyScenePreview property={item} tenantId={tenantId} />}{item.tour?.spaces?.length > 0 && <PropertyTourPreview property={item} tenantId={tenantId} />}<div className="mt-4 space-y-1 font-semibold">{(item.purpose === "sale" || item.purpose === "both") && item.salePrice > 0 && <p>{money(item.salePrice)}</p>}{(item.purpose === "rent" || item.purpose === "both") && item.rentPrice > 0 && <p>{money(item.rentPrice)} <span className="text-xs font-normal">{t("storefront.perMonth")}</span></p>}</div>{whatsapp && <a className="mt-5 inline-flex rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(propertyInterestMessage(item))}`} target="_blank" rel="noopener noreferrer">{t("storefront.interest")}</a>}</article>)}</div>}
+      {!visible.length ? <p className="rounded-xl border border-current/15 p-6 text-center">{t("storefront.noProperties")}</p> : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visible.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{item.propertyType === "apartment" ? t("storefront.propertyTypes.apartment") : item.propertyType === "house" ? t("storefront.propertyTypes.house") : item.propertyType === "land" ? t("storefront.propertyTypes.land") : item.propertyType === "lot" ? t("storefront.propertyTypes.lot") : item.propertyType === "commercial" ? t("storefront.propertyTypes.commercial") : item.propertyType === "rural" ? t("storefront.propertyTypes.rural") : t("storefront.propertyTypes.property")}</p><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-1 text-sm opacity-75">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ")}</p><div className="mt-4 flex flex-wrap gap-3 text-sm">{item.area > 0 && <span>{item.area} m²</span>}{item.bedrooms > 0 && <span>{t("storefront.bedroomCount", { count: item.bedrooms })}</span>}{item.bathrooms > 0 && <span>{t("storefront.bathroomCount", { count: item.bathrooms })}</span>}{item.parkingSpaces > 0 && <span>{t("storefront.parkingCount", { count: item.parkingSpaces })}</span>}</div>{item.description && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed">{item.description}</p>}{item.scene?.id && <PropertyScenePreview property={item} tenantId={tenantId} />}{item.tour?.rooms?.length > 0 && <PropertyRoomPreview property={item} tenantId={tenantId} />}{item.tour?.spaces?.length > 0 && <PropertyTourPreview property={item} tenantId={tenantId} />}<div className="mt-4 space-y-1 font-semibold">{(item.purpose === "sale" || item.purpose === "both") && item.salePrice > 0 && <p>{money(item.salePrice)}</p>}{(item.purpose === "rent" || item.purpose === "both") && item.rentPrice > 0 && <p>{money(item.rentPrice)} <span className="text-xs font-normal">{t("storefront.perMonth")}</span></p>}</div>{whatsapp && <a className="mt-5 inline-flex rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(propertyInterestMessage(item))}`} target="_blank" rel="noopener noreferrer">{t("storefront.interest")}</a>}</article>)}</div>}
     </section>
   );
 }
