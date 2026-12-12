@@ -262,6 +262,52 @@ function one(value, values) {
   if (!values.includes(value)) fail("Opção inválida.");
   return value;
 }
+function normalizePropertyPricingStudy(value, targetArea) {
+  if (value == null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) fail("Estudo comparativo inválido.");
+  if (value.method !== "orbita-comparative-median-v1") fail("Método de precificação inválido.");
+  if (!Array.isArray(value.samples) || value.samples.length > 5) fail("Informe até cinco imóveis comparáveis.");
+  const propertyTypes = ["house", "apartment", "land", "lot", "commercial", "rural", "other"];
+  const samples = value.samples.map(sample => {
+    if (!sample || typeof sample !== "object" || Array.isArray(sample)) fail("Amostra comparativa inválida.");
+    const area = Number(sample.area || 0);
+    if (!Number.isFinite(area) || area < 0 || area > 1e7) fail("Área de amostra inválida.");
+    const observedDate = text(sample.observedDate || "", 10, false);
+    if (observedDate && !/^\d{4}-\d{2}-\d{2}$/.test(observedDate)) fail("Data da amostra inválida.");
+    return {
+      propertyType: one(sample.propertyType || "other", propertyTypes),
+      location: text(sample.location || "", 160, false),
+      area,
+      priceCents: integer(sample.priceCents ?? 0, 0, 1e13),
+      source: text(sample.source || "", 300, false),
+      observedDate,
+      status: one(sample.status || "asking", ["asking", "sold"]),
+    };
+  });
+  const hasInformation = samples.some(sample => sample.location || sample.area || sample.priceCents || sample.source || sample.observedDate);
+  if (!hasInformation) return null;
+  const comparableUnitPrices = samples
+    .filter(sample => sample.area > 0 && sample.priceCents > 0)
+    .map(sample => sample.priceCents / sample.area)
+    .sort((left, right) => left - right);
+  const area = Number(targetArea || 0);
+  let computed = null;
+  if (Number.isFinite(area) && area > 0 && comparableUnitPrices.length >= 3) {
+    const middle = Math.floor(comparableUnitPrices.length / 2);
+    const medianUnitPriceCents = comparableUnitPrices.length % 2
+      ? comparableUnitPrices[middle]
+      : (comparableUnitPrices[middle - 1] + comparableUnitPrices[middle]) / 2;
+    const marketValueCents = Math.round(medianUnitPriceCents * area);
+    computed = {
+      sampleCount: comparableUnitPrices.length,
+      medianUnitPriceCents: Math.round(medianUnitPriceCents),
+      competitiveValueCents: Math.round(marketValueCents * 0.95),
+      marketValueCents,
+      optimisticValueCents: Math.round(marketValueCents * 1.05),
+    };
+  }
+  return { method: value.method, samples, computed };
+}
 function selectedBarberServices(settings, ids) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 12)
     fail("Selecione ao menos um serviço.");
@@ -1365,6 +1411,7 @@ async function handleCommand(req, meter) {
           marketValue: integer(p.marketValue ?? 0, 0, 1e13),
           ownerAskingPrice: integer(p.ownerAskingPrice ?? 0, 0, 1e13),
           evaluationNotes: text(p.evaluationNotes || "", 3000, false),
+          pricingStudy: p.pricingStudy === undefined ? (previous.get("pricingStudy") || null) : normalizePropertyPricingStudy(p.pricingStudy, Number(p.area || 0)),
           acquisitionStage: one(p.acquisitionStage || "new", ["new", "contacted", "visit_scheduled", "under_evaluation", "documentation", "authorized", "published", "closed"]),
           exclusivityUntil: text(p.exclusivityUntil || "", 10, false),
           attachments: previous.data()?.attachments || [],
