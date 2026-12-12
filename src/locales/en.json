@@ -2959,5 +2959,23 @@
     "portfolio": "Portfolio",
     "email": "Email",
     "activeSince": "Active since {{date}}"
+  },
+  "propertyManagement": {
+    "mediaHelp": "Attach photos and documents or record a property video on your phone. To generate a 3D model on this laptop, extract images from the video and process them in local WebODM; then upload the .glb file here. Videos stay private; the model appears on the website only while the property is published.",
+    "recordTour": "Record property video",
+    "add3DModel": "Add 3D model (.glb)",
+    "sceneUploading": "Uploading 3D model…",
+    "sceneReady": "3D model published with the listing.",
+    "sceneInvalid": "Choose a valid .glb file up to 200 MB.",
+    "confirmRemoveScene": "Remove the 3D model from this property?",
+    "video": "Video",
+    "photo": "Photo",
+    "document": "Document",
+    "noMedia": "No media attached."
+  },
+  "storefront": {
+    "sceneLoading": "Loading the 3D tour…",
+    "sceneTitle": "Explore this property in 3D",
+    "sceneAlt": "3D model of {{title}}"
   }
 }
