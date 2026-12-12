@@ -404,6 +404,24 @@ export function NewSale({
             )}
           </>
         )}
+        {isBarbershop && servicesEnabled && pricedServices.length === 0 && member?.role === "owner" && (
+          <div className="my-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+            <p className="font-semibold">Cadastre e salve os serviços e valores antes de lançar a venda.</p>
+            <Button type="button" secondary className="mt-3" onClick={onOpenServices}>Configurar serviços</Button>
+          </div>
+        )}
+        {isBarbershop && !servicesEnabled && availableProducts.length === 0 && member?.role === "owner" && (
+          <div className="my-4 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
+            <p>Ative o módulo de serviços ou produtos para lançar uma venda.</p>
+            <Button type="button" secondary className="mt-3" onClick={onOpenSettings}>Abrir configurações</Button>
+          </div>
+        )}
+        {itemType === "product" && !availableProducts.length && pricedServices.length > 0 && (
+          <div className="my-4 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
+            <p>Nenhum produto cadastrado. Você pode lançar a venda de um serviço.</p>
+            <Button type="button" secondary className="mt-3" onClick={() => setItemType("service")}>Adicionar serviço</Button>
+          </div>
+        )}
         {step === 1 && (
           <>
             <p className="mb-5 text-sm">
