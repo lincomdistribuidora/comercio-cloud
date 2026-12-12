@@ -1,6 +1,7 @@
 import { readSaleDraft } from "../domain/saleDraft";
 import { Autocomplete } from "../components/Autocomplete";
 import { ProductPicker } from "../components/ProductPicker";
+import { ProductImage } from "../components/ProductImage";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { matchProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
