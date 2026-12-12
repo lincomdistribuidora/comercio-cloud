@@ -1433,7 +1433,7 @@ async function handleCommand(req, meter) {
           marketValue: integer(p.marketValue ?? 0, 0, 1e13),
           ownerAskingPrice: integer(p.ownerAskingPrice ?? 0, 0, 1e13),
           evaluationNotes: text(p.evaluationNotes || "", 3000, false),
-          pricingStudy: p.pricingStudy === undefined ? (previous.get("pricingStudy") || null) : normalizePropertyPricingStudy(p.pricingStudy, Number((["land", "lot"].includes(p.propertyType) ? p.landArea : p.builtArea) || p.area || 0), p.propertyType || "apartment", [p.neighborhood, p.city, p.state].filter(Boolean).join(", ")),
+          pricingStudy: p.pricingStudy === undefined ? (previous.get("pricingStudy") || null) : normalizePropertyPricingStudy(p.pricingStudy, Number((p.pricingStudy?.subject?.areaBasis === "land" || (!p.pricingStudy?.subject?.areaBasis && ["land", "lot"].includes(p.propertyType)) ? p.landArea : (p.builtArea || p.area)) || 0), p.propertyType || "apartment", [p.neighborhood, p.city, p.state].filter(Boolean).join(", ")),
           acquisitionStage: one(p.acquisitionStage || "new", ["new", "contacted", "visit_scheduled", "under_evaluation", "documentation", "authorized", "published", "closed"]),
           exclusivityUntil: text(p.exclusivityUntil || "", 10, false),
           attachments: previous.data()?.attachments || [],
