@@ -176,42 +176,45 @@ function PropertyTourPreview({ property, tenantId }) {
   const { t } = useTranslation();
   const spaces = property.tour?.spaces || [];
   const [index, setIndex] = useState(0);
-  const [source, setSource] = useState("");
-  const [viewerError, setViewerError] = useState(false);
+  const [sourceState, setSourceState] = useState({ key: "", url: "", error: false });
   const container = useRef(null);
   const current = spaces[Math.min(index, Math.max(0, spaces.length - 1))];
+  const currentId = current?.id || "";
+  const currentMediaId = current?.mediaId || "";
+  const currentWidth = current?.width || 4096;
+  const mediaKey = currentId + ":" + currentMediaId;
+  const source = sourceState.key === mediaKey ? sourceState.url : "";
+  const viewerError = sourceState.key === mediaKey && sourceState.error;
   const label = space => t("propertyManagement.tourAreas." + space.type, { index: space.index });
-  useEffect(() => { setIndex(0); }, [property.id]);
   useEffect(() => {
     let active = true, objectUrl = "";
-    setSource(""); setViewerError(false);
-    if (!current?.mediaId) return undefined;
+    if (!currentMediaId) return undefined;
     const load = isFirebase
-      ? firebaseMediaStore.url(tenantId, current.mediaId, "property-tours", true, property.id)
-      : localFileStore.download(tenantId, current.mediaId).then(blob => {
+      ? firebaseMediaStore.url(tenantId, currentMediaId, "property-tours", true, property.id)
+      : localFileStore.download(tenantId, currentMediaId).then(blob => {
         if (!blob) return "";
         objectUrl = URL.createObjectURL(blob);
         return objectUrl;
       });
-    load.then(url => { if (active) setSource(url || ""); }).catch(() => { if (active) setViewerError(true); });
+    load.then(url => { if (active) setSourceState({ key: mediaKey, url: url || "", error: !url }); }).catch(() => { if (active) setSourceState({ key: mediaKey, url: "", error: true }); });
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [tenantId, property.id, current?.id, current?.mediaId]);
+  }, [tenantId, property.id, currentId, currentMediaId, mediaKey]);
   useEffect(() => {
-    if (!source || !container.current || !current) return undefined;
+    if (!source || !container.current || !currentId) return undefined;
     let active = true, viewer = null;
     loadMarzipano().then(Marzipano => {
       if (!active || !container.current) return;
       viewer = new Marzipano.Viewer(container.current, { controls: { mouseViewMode: "drag" } });
       const scene = viewer.createScene({
         source: Marzipano.ImageUrlSource.fromString(source),
-        geometry: new Marzipano.EquirectGeometry([{ width: current.width || 4096 }]),
+        geometry: new Marzipano.EquirectGeometry([{ width: currentWidth }]),
         view: new Marzipano.RectilinearView({ yaw: 0, pitch: 0, fov: Math.PI / 2 }),
         pinFirstLevel: true,
       });
       scene.switchTo({ transitionDuration: 250 });
-    }).catch(() => { if (active) setViewerError(true); });
+    }).catch(() => { if (active) setSourceState({ key: mediaKey, url: "", error: true }); });
     return () => { active = false; viewer?.destroy(); };
-  }, [source, current?.id, current?.width]);
+  }, [source, currentId, currentWidth, mediaKey]);
   if (!spaces.length) return null;
   const select = next => setIndex((next + spaces.length) % spaces.length);
   return <section className="mt-5 overflow-hidden rounded-2xl border border-current/15">
