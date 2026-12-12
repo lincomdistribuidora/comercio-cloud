@@ -2,7 +2,7 @@ import { PublicInstagram } from "../components/PublicInstagram";
 import { useTranslation } from "react-i18next";
 import { PublicMenus } from "../components/PublicMenus";
 import { MenuImage } from "../components/MenuImage";
-import { createElement, useCallback, useEffect, useState } from "react";
+import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import { repository } from "../application/repository";
 import { sharedLocal } from "../infrastructure/localServerRepository";
 import { localFileStore } from "../infrastructure/localFileStore";
@@ -159,6 +159,75 @@ function News({ posts }) {
     </section>
   );
 }
+let marzipanoLoader;
+function loadMarzipano() {
+  if (window.Marzipano) return Promise.resolve(window.Marzipano);
+  if (!marzipanoLoader) marzipanoLoader = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/marzipano@0.10.2/dist/marzipano.min.js";
+    script.async = true;
+    script.onload = () => window.Marzipano ? resolve(window.Marzipano) : reject(new Error("Marzipano unavailable"));
+    script.onerror = () => reject(new Error("Marzipano unavailable"));
+    document.head.appendChild(script);
+  });
+  return marzipanoLoader;
+}
+function PropertyTourPreview({ property, tenantId }) {
+  const { t } = useTranslation();
+  const spaces = property.tour?.spaces || [];
+  const [index, setIndex] = useState(0);
+  const [source, setSource] = useState("");
+  const [viewerError, setViewerError] = useState(false);
+  const container = useRef(null);
+  const current = spaces[Math.min(index, Math.max(0, spaces.length - 1))];
+  const label = space => t("propertyManagement.tourAreas." + space.type, { index: space.index });
+  useEffect(() => { setIndex(0); }, [property.id]);
+  useEffect(() => {
+    let active = true, objectUrl = "";
+    setSource(""); setViewerError(false);
+    if (!current?.mediaId) return undefined;
+    const load = isFirebase
+      ? firebaseMediaStore.url(tenantId, current.mediaId, "property-tours", true, property.id)
+      : localFileStore.download(tenantId, current.mediaId).then(blob => {
+        if (!blob) return "";
+        objectUrl = URL.createObjectURL(blob);
+        return objectUrl;
+      });
+    load.then(url => { if (active) setSource(url || ""); }).catch(() => { if (active) setViewerError(true); });
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [tenantId, property.id, current?.id, current?.mediaId]);
+  useEffect(() => {
+    if (!source || !container.current || !current) return undefined;
+    let active = true, viewer = null;
+    loadMarzipano().then(Marzipano => {
+      if (!active || !container.current) return;
+      viewer = new Marzipano.Viewer(container.current, { controls: { mouseViewMode: "drag" } });
+      const scene = viewer.createScene({
+        source: Marzipano.ImageUrlSource.fromString(source),
+        geometry: new Marzipano.EquirectGeometry([{ width: current.width || 4096 }]),
+        view: new Marzipano.RectilinearView({ yaw: 0, pitch: 0, fov: Math.PI / 2 }),
+        pinFirstLevel: true,
+      });
+      scene.switchTo({ transitionDuration: 250 });
+    }).catch(() => { if (active) setViewerError(true); });
+    return () => { active = false; viewer?.destroy(); };
+  }, [source, current?.id, current?.width]);
+  if (!spaces.length) return null;
+  const select = next => setIndex((next + spaces.length) % spaces.length);
+  return <section className="mt-5 overflow-hidden rounded-2xl border border-current/15">
+    <div className="p-4"><h4 className="font-semibold">{t("storefront.tourTitle")}</h4><p className="mt-1 text-sm opacity-75">{t("storefront.tourIntro")}</p></div>
+    <div ref={container} role="img" aria-label={current ? label(current) : t("storefront.tourTitle")} className="min-h-72 w-full bg-slate-900" style={{ height: "min(62vw, 440px)", touchAction: "none" }} />
+    {(!source || viewerError) && <p role={viewerError ? "alert" : undefined} className="px-4 py-2 text-sm opacity-75">{viewerError ? t("storefront.tourUnavailable") : t("storefront.tourLoading")}</p>}
+    <div className="flex flex-wrap items-center justify-between gap-2 p-3">
+      <button type="button" className="min-h-10 rounded-lg border px-3 py-2 text-sm" onClick={() => select(index - 1)}>{t("storefront.tourPrevious")}</button>
+      <label className="min-w-40 flex-1 text-center text-sm font-medium">{label(current)}
+        <select className="sr-only" aria-label={t("storefront.tourTitle")} value={current.id} onChange={event => setIndex(Math.max(0, spaces.findIndex(space => space.id === event.target.value)))}>{spaces.map(space => <option key={space.id} value={space.id}>{label(space)}</option>)}</select>
+        <div className="mt-2 flex flex-wrap justify-center gap-2">{spaces.map((space, roomIndex) => <button type="button" key={space.id} aria-current={roomIndex === index ? "step" : undefined} className={"rounded-full border px-3 py-1.5 text-xs " + (roomIndex === index ? "bg-brand text-white" : "")} onClick={() => setIndex(roomIndex)}>{label(space)}</button>)}</div>
+      </label>
+      <button type="button" className="min-h-10 rounded-lg border px-3 py-2 text-sm" onClick={() => select(index + 1)}>{t("storefront.tourNext")}</button>
+    </div>
+  </section>;
+}
 function PropertyScenePreview({ property, tenantId }) {
   const { t } = useTranslation();
   const [src, setSrc] = useState("");
@@ -208,7 +277,7 @@ function PropertyCatalog({ properties, currency, whatsapp, tenantId }) {
         <label className="text-sm">{t("storefront.bedrooms")}<select className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={bedrooms} onChange={(e) => setBedrooms(e.target.value)}><option value="0">{t("storefront.anyAmount")}</option><option value="1">{t("storefront.oneOrMore")}</option><option value="2">{t("storefront.twoOrMore")}</option><option value="3">{t("storefront.threeOrMore")}</option><option value="4">{t("storefront.fourOrMore")}</option></select></label>
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input className="w-auto" type="checkbox" checked={garage} onChange={(e) => setGarage(e.target.checked)} />{t("storefront.withGarage")}</label>
       </div>
-      {!visible.length ? <p className="rounded-xl border border-current/15 p-6 text-center">{t("storefront.noProperties")}</p> : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visible.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{item.propertyType === "apartment" ? t("storefront.propertyTypes.apartment") : item.propertyType === "house" ? t("storefront.propertyTypes.house") : item.propertyType === "land" ? t("storefront.propertyTypes.land") : item.propertyType === "lot" ? t("storefront.propertyTypes.lot") : item.propertyType === "commercial" ? t("storefront.propertyTypes.commercial") : item.propertyType === "rural" ? t("storefront.propertyTypes.rural") : t("storefront.propertyTypes.property")}</p><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-1 text-sm opacity-75">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ")}</p><div className="mt-4 flex flex-wrap gap-3 text-sm">{item.area > 0 && <span>{item.area} m²</span>}{item.bedrooms > 0 && <span>{t("storefront.bedroomCount", { count: item.bedrooms })}</span>}{item.bathrooms > 0 && <span>{t("storefront.bathroomCount", { count: item.bathrooms })}</span>}{item.parkingSpaces > 0 && <span>{t("storefront.parkingCount", { count: item.parkingSpaces })}</span>}</div>{item.description && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed">{item.description}</p>}{item.scene?.id && <PropertyScenePreview property={item} tenantId={tenantId} />}<div className="mt-4 space-y-1 font-semibold">{(item.purpose === "sale" || item.purpose === "both") && item.salePrice > 0 && <p>{money(item.salePrice)}</p>}{(item.purpose === "rent" || item.purpose === "both") && item.rentPrice > 0 && <p>{money(item.rentPrice)} <span className="text-xs font-normal">{t("storefront.perMonth")}</span></p>}</div>{whatsapp && <a className="mt-5 inline-flex rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(propertyInterestMessage(item))}`} target="_blank" rel="noopener noreferrer">{t("storefront.interest")}</a>}</article>)}</div>}
+      {!visible.length ? <p className="rounded-xl border border-current/15 p-6 text-center">{t("storefront.noProperties")}</p> : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visible.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{item.propertyType === "apartment" ? t("storefront.propertyTypes.apartment") : item.propertyType === "house" ? t("storefront.propertyTypes.house") : item.propertyType === "land" ? t("storefront.propertyTypes.land") : item.propertyType === "lot" ? t("storefront.propertyTypes.lot") : item.propertyType === "commercial" ? t("storefront.propertyTypes.commercial") : item.propertyType === "rural" ? t("storefront.propertyTypes.rural") : t("storefront.propertyTypes.property")}</p><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-1 text-sm opacity-75">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ")}</p><div className="mt-4 flex flex-wrap gap-3 text-sm">{item.area > 0 && <span>{item.area} m²</span>}{item.bedrooms > 0 && <span>{t("storefront.bedroomCount", { count: item.bedrooms })}</span>}{item.bathrooms > 0 && <span>{t("storefront.bathroomCount", { count: item.bathrooms })}</span>}{item.parkingSpaces > 0 && <span>{t("storefront.parkingCount", { count: item.parkingSpaces })}</span>}</div>{item.description && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed">{item.description}</p>}{item.scene?.id && <PropertyScenePreview property={item} tenantId={tenantId} />}{item.tour?.spaces?.length > 0 && <PropertyTourPreview property={item} tenantId={tenantId} />}<div className="mt-4 space-y-1 font-semibold">{(item.purpose === "sale" || item.purpose === "both") && item.salePrice > 0 && <p>{money(item.salePrice)}</p>}{(item.purpose === "rent" || item.purpose === "both") && item.rentPrice > 0 && <p>{money(item.rentPrice)} <span className="text-xs font-normal">{t("storefront.perMonth")}</span></p>}</div>{whatsapp && <a className="mt-5 inline-flex rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(propertyInterestMessage(item))}`} target="_blank" rel="noopener noreferrer">{t("storefront.interest")}</a>}</article>)}</div>}
     </section>
   );
 }
