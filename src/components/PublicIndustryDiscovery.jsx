@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { httpsCallable } from "firebase/functions";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Package, Users } from "lucide-react";
@@ -18,6 +18,18 @@ export function PublicIndustryDiscovery() {
   const segmentKeys = { snack_bar:"snackBar", tobacco_shop:"tobaccoShop", independent_seller:"independentSeller", real_estate:"realEstate", real_estate_agent:"agent", construction_company:"construction", public_transport:"transit", beauty_salon:"beautySalon" };
   const segmentLabel = id => t("publicSite.industry.segments." + (segmentKeys[id] || id));
   const scrollSegments = (ref, direction) => ref.current?.scrollBy({ left: direction * Math.max(260, ref.current.clientWidth * .8), behavior:"smooth" });
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      for (const rail of [availableRef.current, previewRef.current]) {
+        if (!rail || rail.matches(":hover") || rail.contains(document.activeElement)) continue;
+        const max = rail.scrollWidth - rail.clientWidth;
+        if (max < 4) continue;
+        const next = rail.scrollLeft + Math.max(260, rail.clientWidth * .8);
+        rail.scrollTo({ left: next >= max - 16 ? 0 : next, behavior:"smooth" });
+      }
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, []);
   const change = (key, value) => setForm(current => ({...current,[key]:value}));
   async function submit(event) {
     event.preventDefault();
