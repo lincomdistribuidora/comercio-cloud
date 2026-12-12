@@ -219,15 +219,19 @@ function PropertyTourPreview({ property, tenantId }) {
   const select = next => setIndex((next + spaces.length) % spaces.length);
   return <section className="mt-5 overflow-hidden rounded-2xl border border-current/15">
     <div className="p-4"><h4 className="font-semibold">{t("storefront.tourTitle")}</h4><p className="mt-1 text-sm opacity-75">{t("storefront.tourIntro")}</p></div>
-    <div ref={container} role="img" aria-label={current ? label(current) : t("storefront.tourTitle")} className="min-h-72 w-full bg-slate-900" style={{ height: "min(62vw, 440px)", touchAction: "none" }} />
+    <div ref={container} role="img" aria-label={current ? label(current) : t("storefront.tourTitle")} className="min-h-72 w-full min-w-0 bg-slate-900" style={{ height: "clamp(18rem, 62vw, 27.5rem)", touchAction: "none" }} />
     {(!source || viewerError) && <p role={viewerError ? "alert" : undefined} className="px-4 py-2 text-sm opacity-75">{viewerError ? t("storefront.tourUnavailable") : t("storefront.tourLoading")}</p>}
-    <div className="flex flex-wrap items-center justify-between gap-2 p-3">
-      <button type="button" className="min-h-10 rounded-lg border px-3 py-2 text-sm" onClick={() => select(index - 1)}>{t("storefront.tourPrevious")}</button>
-      <label className="min-w-40 flex-1 text-center text-sm font-medium">{label(current)}
-        <select className="sr-only" aria-label={t("storefront.tourTitle")} value={current.id} onChange={event => setIndex(Math.max(0, spaces.findIndex(space => space.id === event.target.value)))}>{spaces.map(space => <option key={space.id} value={space.id}>{label(space)}</option>)}</select>
-        <div className="mt-2 flex flex-wrap justify-center gap-2">{spaces.map((space, roomIndex) => <button type="button" key={space.id} aria-current={roomIndex === index ? "step" : undefined} className={"rounded-full border px-3 py-1.5 text-xs " + (roomIndex === index ? "bg-brand text-white" : "")} onClick={() => setIndex(roomIndex)}>{label(space)}</button>)}</div>
-      </label>
-      <button type="button" className="min-h-10 rounded-lg border px-3 py-2 text-sm" onClick={() => select(index + 1)}>{t("storefront.tourNext")}</button>
+    <div className="space-y-3 p-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+        <button type="button" aria-label={t("storefront.tourPrevious")} className="min-h-10 justify-self-start rounded-lg border px-3 py-2 text-sm" onClick={() => select(index - 1)}><span className="sm:hidden">‹</span><span className="hidden sm:inline">{t("storefront.tourPrevious")}</span></button>
+        <span className="text-center text-sm font-medium" aria-live="polite">{label(current)}<span className="ml-2 text-xs opacity-70">{index + 1}/{spaces.length}</span></span>
+        <button type="button" aria-label={t("storefront.tourNext")} className="min-h-10 justify-self-end rounded-lg border px-3 py-2 text-sm" onClick={() => select(index + 1)}><span className="sm:hidden">›</span><span className="hidden sm:inline">{t("storefront.tourNext")}</span></button>
+      </div>
+      <div className="max-w-full overflow-x-auto pb-1" aria-label={t("storefront.tourTitle")}>
+        <div className="flex w-max min-w-full gap-2">
+          {spaces.map((space, roomIndex) => <button type="button" key={space.id} aria-current={roomIndex === index ? "step" : undefined} aria-label={label(space)} className={"min-h-10 shrink-0 rounded-full border px-3 py-2 text-xs " + (roomIndex === index ? "bg-brand text-white" : "")} onClick={() => setIndex(roomIndex)}>{label(space)}</button>)}
+        </div>
+      </div>
     </div>
   </section>;
 }
