@@ -9,10 +9,11 @@ import { greetingPeriod, sessionDisplayName } from "../domain/greeting";
 export function SessionGreeting({ user, member }) {
   const { t } = useTranslation(),
     [hour, setHour] = useState(() => new Date().getHours());
-  const [photoURL, setPhotoURL] = useState(user?.photoURL || "");
+  const [photoOverride, setPhotoOverride] = useState(null);
+  const currentUid = user?.uid || firebase.auth.currentUser?.uid;
+  const photoURL = photoOverride?.uid === currentUid ? photoOverride.url : user?.photoURL || "";
   const [photoBusy, setPhotoBusy] = useState(false);
   const fileInput = useRef(null);
-  useEffect(() => setPhotoURL(user?.photoURL || ""), [user?.photoURL]);
   useEffect(() => {
     const update = () => setHour(new Date().getHours()),
       timer = setInterval(update, 60000);
@@ -40,7 +41,7 @@ export function SessionGreeting({ user, member }) {
       const url = await getDownloadURL(target);
       const authUser = firebase.auth.currentUser;
       if (authUser) await updateProfile(authUser, { photoURL:url });
-      setPhotoURL(url);
+      setPhotoOverride({ uid, url });
     } catch {
       window.alert(t("header.profilePhotoFailed"));
     } finally { setPhotoBusy(false); }
