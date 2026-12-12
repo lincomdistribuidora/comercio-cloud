@@ -1430,6 +1430,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             exclusivityUntil: String(payload.exclusivityUntil || ""),
             attachments: current?.attachments || [],
             scene: current?.scene || null,
+            tour: current?.tour || { spaces: [] },
             published: payload.published === true && payload.isDraft !== true,
             isDraft: payload.isDraft === true,
             brokerUid,
@@ -1472,6 +1473,24 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           if (!property.published || property.archived || property.status !== "available") throw new Error("Publique o imóvel e o site antes de adicionar o modelo 3D.");
           if (!scene.id || !scene.name?.toLowerCase().endsWith(".glb") || scene.type !== "model/gltf-binary" || !Number.isSafeInteger(scene.size) || scene.size < 1 || scene.size > 200 * 1024 * 1024) throw new Error("Modelo 3D inválido.");
           property.scene = { id: scene.id, name: scene.name, size: scene.size, type: scene.type, date: new Date().toISOString() };
+        }
+        property.updatedAt = new Date().toISOString();
+      }
+      if (action === "propertyTour") {
+        need("properties.manage");
+        const property = d.properties.find((item) => item.id === payload.propertyId);
+        if (!property) throw new Error("Imóvel não encontrado.");
+        if (member.role !== "owner" && property.brokerUid !== member.uid) throw new Error("Você só pode alterar imóveis atribuídos a você.");
+        const spaces = Array.isArray(property.tour?.spaces) ? [...property.tour.spaces] : [];
+        if (payload.removeId) property.tour = { spaces: spaces.filter(item => item.id !== payload.removeId) };
+        else {
+          if (!property.published || property.archived || property.status !== "available") throw new Error("Publique o imóvel e o site antes de adicionar pontos à visita virtual.");
+          const space = payload.space || {};
+          if (!["entrance", "living", "kitchen", "bedroom", "bathroom", "exterior", "balcony"].includes(space.type) || !space.id ||
+            !/^[a-f0-9-]{36}$/i.test(space.mediaId || "") || !Number.isInteger(space.index) || space.index < 0 || space.index > 20 ||
+            !Number.isInteger(space.width) || !Number.isInteger(space.height) || Math.abs(space.width / space.height - 2) > 0.01 ||
+            !Number.isSafeInteger(space.size) || space.size < 1 || space.size > 20 * 1024 * 1024) throw new Error("Panorama inválido.");
+          property.tour = { spaces: [...spaces.filter(item => item.id !== space.id), { id: space.id, type: space.type, index: space.index, mediaId: space.mediaId, width: space.width, height: space.height, size: space.size, contentType: "image/jpeg", capturedAt: new Date().toISOString() }] };
         }
         property.updatedAt = new Date().toISOString();
       }
