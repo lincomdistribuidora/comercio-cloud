@@ -48,7 +48,7 @@ function safeProductIconSvg(source) {
     return "";
   }
 }
-function ProductIcon({ product, settings }) {
+export function ProductIcon({ product, settings }) {
   const color = /^#[0-9a-f]{6}$/i.test(product.productColor || "") ? product.productColor : "#0f766e";
   const custom = (Array.isArray(settings.productIcons) ? settings.productIcons : []).find((item) => item.id === product.productIcon);
   const svg = safeProductIconSvg(custom?.svg);
