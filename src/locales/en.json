@@ -2961,7 +2961,7 @@
     "activeSince": "Active since {{date}}"
   },
   "propertyManagement": {
-    "mediaHelp": "Attach photos and documents or record a property video on your phone. To generate a 3D model on this laptop, extract images from the video and process them in local WebODM; then upload the .glb file here. Videos stay private; the model appears on the website only while the property is published.",
+    "mediaHelp": "Attach photos and documents or record a property video on your phone. To generate a 3D model on this laptop, extract images from the video and process them locally with OpenDroneMap (ODM) in Docker; then upload the .glb file here. Videos stay private; the model appears on the website only while the property is published.",
     "recordTour": "Record property video",
     "add3DModel": "Add 3D model (.glb)",
     "sceneUploading": "Uploading 3D model…",
