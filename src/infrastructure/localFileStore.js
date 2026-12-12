@@ -1,7 +1,7 @@
 const DATABASE = "orbita-files-v1";
 const STORE = "files";
-const MAX_FILE = 20 * 1024 * 1024;
-const MAX_TOTAL = 50 * 1024 * 1024;
+const MAX_FILE = 200 * 1024 * 1024;
+const MAX_TOTAL = 500 * 1024 * 1024;
 const TYPES = [
   "image/png",
   "image/jpeg",
@@ -10,13 +10,18 @@ const TYPES = [
   "text/plain",
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+  "model/gltf-binary",
 ];
 /** Valida anexos locais. Firebase terá validação independente nas regras e no backend. */
 export function validateFile(file) {
   if (!file || !TYPES.includes(file.type))
     throw new Error("Use PNG, JPEG, WebP, PDF, TXT, DOC ou DOCX.");
-  if (file.size <= 0 || file.size > MAX_FILE)
-    throw new Error("O arquivo precisa ter entre 1 byte e 20 MB.");
+  const limit = file.type.startsWith("video/") || file.type === "model/gltf-binary" ? MAX_FILE : 20 * 1024 * 1024;
+  if (file.size <= 0 || file.size > limit)
+    throw new Error(`O arquivo precisa ter entre 1 byte e ${Math.round(limit / 1024 / 1024)} MB.`);
 }
 /** Abre o banco de blobs local sem carregar arquivos para o localStorage. */
 function open() {
@@ -133,7 +138,7 @@ export const localFileStore = {
         ) {
           done(
             new Error(
-              "Limite local de 100 arquivos ou 50 MB por estabelecimento atingido.",
+              "Limite local de 100 arquivos ou 500 MB por estabelecimento atingido.",
             ),
           );
           tx.abort();
