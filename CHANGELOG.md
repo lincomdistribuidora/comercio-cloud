@@ -1,3 +1,17 @@
+## [0.45.0] - 2026-12-12
+
+### Added
+- Added a guided 360° property tour with room-by-room panorama capture, image compression, map-pin association, and public navigation between captured areas.
+- Added public panorama storage rules and metadata validation; tour points remain private until the listing is published and available.
+- Added Portuguese, English, and Japanese copy for the tour flow and merged duplicate public translation namespaces so existing labels remain available.
+
+### Notes
+- This is a set of linked panoramic viewpoints, not a continuous reconstructed 3D model. Visitors rotate each panorama and jump between rooms.
+- A panorama must already be captured in 360°/equirectangular format (about 2:1). The browser can open the phone camera or select a file, but cannot force a camera into 360° mode.
+- The map pin links the tour to the property location; GPS does not measure interior walls. No room dimensions or 3D geometry are inferred.
+- Panorama preparation runs in the browser. Images are compressed and stored in Firebase Storage; production storage and public bandwidth follow the project's Firebase usage and billing settings.
+- The existing GLB model upload remains available as a separate feature. AI staging and automatic 3D reconstruction are not included in this tour workflow.
+
 # Changelog
 
 ## [0.44.0] - 2026-12-12
