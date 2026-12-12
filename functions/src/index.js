@@ -304,7 +304,7 @@ function normalizePropertyPricingStudy(value, targetArea, targetPropertyType = "
       condition: one(sample.condition || "unknown", conditions),
     };
   });
-  const hasInformation = samples.some(sample => sample.location || sample.area || sample.priceCents || sample.source || sample.observedDate);
+  const hasInformation = subject.location || subject.finishStandard !== "unknown" || subject.flooring !== "unknown" || subject.condition !== "unknown" || samples.some(sample => sample.location || sample.area || sample.priceCents || sample.source || sample.observedDate || sample.finishStandard !== "unknown" || sample.flooring !== "unknown" || sample.condition !== "unknown");
   if (!hasInformation) return null;
   const comparableUnitPrices = samples
     .filter(sample => sample.area > 0 && sample.priceCents > 0 && sample.propertyType === subject.propertyType && sample.areaBasis === subject.areaBasis)
