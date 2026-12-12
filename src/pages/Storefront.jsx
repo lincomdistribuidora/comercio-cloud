@@ -179,6 +179,7 @@ function PropertyRoomPreview({ property, tenantId }) {
   const [face, setFace] = useState("north");
   const [urls, setUrls] = useState({});
   const [rotation, setRotation] = useState({ x: -18, y: 34 });
+  const [isDragging, setIsDragging] = useState(false);
   const drag = useRef(null);
   const room = rooms[Math.min(roomIndex, Math.max(rooms.length - 1, 0))];
   useEffect(() => {
@@ -209,9 +210,9 @@ function PropertyRoomPreview({ property, tenantId }) {
     ceiling: { width, height: depth, transform: `translate(-50%,-50%) rotateX(-90deg) translateZ(${height / 2}px)` },
   };
   const faceNames = ["north", "east", "south", "west", "floor", "ceiling"];
-  const beginDrag = event => { event.currentTarget.setPointerCapture?.(event.pointerId); drag.current = { x: event.clientX, y: event.clientY, ...rotation }; };
+  const beginDrag = event => { event.currentTarget.setPointerCapture?.(event.pointerId); drag.current = { x: event.clientX, y: event.clientY, ...rotation }; setIsDragging(true); };
   const moveDrag = event => { if (!drag.current) return; setRotation({ x: Math.max(-70, Math.min(70, drag.current.x - (event.clientY - drag.current.y) * 0.6)), y: drag.current.y + (event.clientX - drag.current.x) * 0.7 }); };
-  const endDrag = () => { drag.current = null; };
+  const endDrag = () => { drag.current = null; setIsDragging(false); };
   const currentUrl = urls[face] || "";
   return <section className="mt-5 overflow-hidden rounded-2xl border border-current/15 p-4">
     <h4 className="font-semibold">{t("storefront.roomModelTitle")}</h4>
@@ -220,7 +221,7 @@ function PropertyRoomPreview({ property, tenantId }) {
     <p className="mt-2 text-sm font-medium">{t("storefront.roomDimensions", { length: (room.lengthCm / 100).toFixed(2), width: (room.widthCm / 100).toFixed(2), height: (room.heightCm / 100).toFixed(2) })}</p>
     <div className="mt-3 grid items-center gap-4 lg:grid-cols-[minmax(250px,0.8fr)_minmax(0,1.2fr)]">
       <div className="flex h-72 items-center justify-center overflow-hidden rounded-xl bg-slate-900/90" style={{ perspective: "850px", touchAction: "none" }} onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
-        <div className="relative" style={{ width, height, transformStyle: "preserve-3d", transform: `rotateX(${rotation.x}deg) rotateY(${rotation.y}deg)`, transition: drag.current ? "none" : "transform 120ms ease-out" }}>
+        <div className="relative" style={{ width, height, transformStyle: "preserve-3d", transform: `rotateX(${rotation.x}deg) rotateY(${rotation.y}deg)`, transition: isDragging ? "none" : "transform 120ms ease-out" }}>
           {faceNames.map(name => <div key={name} onClick={() => setFace(name)} className={"absolute left-1/2 top-1/2 flex cursor-pointer items-center justify-center overflow-hidden border border-white/50 bg-slate-700/80 text-xs text-white " + (face === name ? "ring-2 ring-cyan-300" : "")} style={{ ...faceSpecs[name], backgroundImage: urls[name] ? `url("${urls[name]}")` : undefined, backgroundSize: "cover", backgroundPosition: "center" }} title={t("propertyManagement.roomScan.faces." + name)}><span className="rounded bg-black/50 px-1">{t("propertyManagement.roomScan.faces." + name)}</span></div>)}
         </div>
       </div>
