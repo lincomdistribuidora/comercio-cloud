@@ -262,6 +262,72 @@ function one(value, values) {
   if (!values.includes(value)) fail("Opção inválida.");
   return value;
 }
+function normalizePropertyPricingStudy(value, targetArea, targetPropertyType = "apartment", targetLocation = "") {
+  if (value == null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) fail("Estudo comparativo inválido.");
+  if (!["orbita-comparative-median-v1", "orbita-comparative-median-v2"].includes(value.method)) fail("Método de precificação inválido.");
+  if (!Array.isArray(value.samples) || value.samples.length > 5) fail("Informe até cinco imóveis comparáveis.");
+  const propertyTypes = ["house", "apartment", "land", "lot", "commercial", "rural", "other"];
+  const areaBases = ["built", "land"];
+  const standards = ["basic", "standard", "high", "unknown"];
+  const floorings = ["ceramic", "porcelain", "wood", "vinyl", "stone", "other", "unknown"];
+  const conditions = ["new", "good", "renovation", "unknown"];
+  const subjectInput = value.subject || {};
+  const propertyType = one(subjectInput.propertyType || targetPropertyType, propertyTypes);
+  const areaBasis = one(subjectInput.areaBasis || (["land", "lot"].includes(propertyType) ? "land" : "built"), areaBases);
+  const subject = {
+    propertyType,
+    areaBasis,
+    location: text(subjectInput.location || targetLocation || "", 160, false),
+    finishStandard: one(subjectInput.finishStandard || "unknown", standards),
+    flooring: one(subjectInput.flooring || "unknown", floorings),
+    condition: one(subjectInput.condition || "unknown", conditions),
+  };
+  const samples = value.samples.map(sample => {
+    if (!sample || typeof sample !== "object" || Array.isArray(sample)) fail("Amostra comparativa inválida.");
+    const sampleType = one(sample.propertyType || "other", propertyTypes);
+    const area = Number(sample.area || 0);
+    if (!Number.isFinite(area) || area < 0 || area > 1e7) fail("Área de amostra inválida.");
+    const observedDate = text(sample.observedDate || "", 10, false);
+    if (observedDate && !/^\\d{4}-\\d{2}-\\d{2}$/.test(observedDate)) fail("Data da amostra inválida.");
+    return {
+      propertyType: sampleType,
+      areaBasis: one(sample.areaBasis || (["land", "lot"].includes(sampleType) ? "land" : "built"), areaBases),
+      location: text(sample.location || "", 160, false),
+      area,
+      priceCents: integer(sample.priceCents ?? 0, 0, 1e13),
+      source: text(sample.source || "", 300, false),
+      observedDate,
+      status: one(sample.status || "asking", ["asking", "sold"]),
+      finishStandard: one(sample.finishStandard || "unknown", standards),
+      flooring: one(sample.flooring || "unknown", floorings),
+      condition: one(sample.condition || "unknown", conditions),
+    };
+  });
+  const hasInformation = subject.location || subject.finishStandard !== "unknown" || subject.flooring !== "unknown" || subject.condition !== "unknown" || samples.some(sample => sample.location || sample.area || sample.priceCents || sample.source || sample.observedDate || sample.finishStandard !== "unknown" || sample.flooring !== "unknown" || sample.condition !== "unknown");
+  if (!hasInformation) return null;
+  const comparableUnitPrices = samples
+    .filter(sample => sample.area > 0 && sample.priceCents > 0 && sample.propertyType === subject.propertyType && sample.areaBasis === subject.areaBasis)
+    .map(sample => sample.priceCents / sample.area)
+    .sort((left, right) => left - right);
+  const area = Number(targetArea || 0);
+  let computed = null;
+  if (Number.isFinite(area) && area > 0 && comparableUnitPrices.length >= 3) {
+    const middle = Math.floor(comparableUnitPrices.length / 2);
+    const medianUnitPriceCents = comparableUnitPrices.length % 2
+      ? comparableUnitPrices[middle]
+      : (comparableUnitPrices[middle - 1] + comparableUnitPrices[middle]) / 2;
+    const marketValueCents = Math.round(medianUnitPriceCents * area);
+    computed = {
+      sampleCount: comparableUnitPrices.length,
+      medianUnitPriceCents: Math.round(medianUnitPriceCents),
+      competitiveValueCents: Math.round(marketValueCents * 0.95),
+      marketValueCents,
+      optimisticValueCents: Math.round(marketValueCents * 1.05),
+    };
+  }
+  return { method: "orbita-comparative-median-v2", subject, samples, computed };
+}
 function selectedBarberServices(settings, ids) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 12)
     fail("Selecione ao menos um serviço.");
@@ -866,7 +932,7 @@ async function handleCommand(req, meter) {
       sale: "sales", approve: "sales",
       movement: "stock", stockReceipt: "stock",
       menuSave: "menus", menuDelete: "menus",
-      property: "property_management", propertyAttachment: "property_management",
+      property: "property_management", propertyAttachment: "property_management", propertyScene: "property_management", propertyTour: "property_management",
       employee: "team",
       employeeVoucher: "employee_vouchers", employeeVoucherPayment: "employee_vouchers",
       customer: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
@@ -1347,6 +1413,8 @@ async function handleCommand(req, meter) {
           condominiumNotes: text(p.condominiumNotes ?? previous.get("condominiumNotes") ?? "", 1000, false),
           propertyTax: integer(p.propertyTax ?? 0, 0, 1e12),
           area: Number(p.area || 0),
+          builtArea: Number(p.builtArea ?? p.area ?? 0),
+          landArea: Number(p.landArea || 0),
           bedrooms: integer(p.bedrooms ?? 0, 0, 100),
           bathrooms: integer(p.bathrooms ?? 0, 0, 100),
           parkingSpaces: integer(p.parkingSpaces ?? 0, 0, 100),
@@ -1365,9 +1433,12 @@ async function handleCommand(req, meter) {
           marketValue: integer(p.marketValue ?? 0, 0, 1e13),
           ownerAskingPrice: integer(p.ownerAskingPrice ?? 0, 0, 1e13),
           evaluationNotes: text(p.evaluationNotes || "", 3000, false),
+          pricingStudy: p.pricingStudy === undefined ? (previous.get("pricingStudy") || null) : normalizePropertyPricingStudy(p.pricingStudy, Number((p.pricingStudy?.subject?.areaBasis === "land" || (!p.pricingStudy?.subject?.areaBasis && ["land", "lot"].includes(p.propertyType)) ? p.landArea : (p.builtArea || p.area)) || 0), p.propertyType || "apartment", [p.neighborhood, p.city, p.state].filter(Boolean).join(", ")),
           acquisitionStage: one(p.acquisitionStage || "new", ["new", "contacted", "visit_scheduled", "under_evaluation", "documentation", "authorized", "published", "closed"]),
           exclusivityUntil: text(p.exclusivityUntil || "", 10, false),
           attachments: previous.data()?.attachments || [],
+          scene: previous.data()?.scene || null,
+          tour: previous.data()?.tour || { spaces: [] },
           published: p.published === true && p.isDraft !== true,
           isDraft: p.isDraft === true,
           brokerUid,
@@ -1377,7 +1448,7 @@ async function handleCommand(req, meter) {
         };
         if (property.latitude != null && (!Number.isFinite(property.latitude) || property.latitude < -90 || property.latitude > 90)) fail("Latitude inválida.");
         if (property.longitude != null && (!Number.isFinite(property.longitude) || property.longitude < -180 || property.longitude > 180)) fail("Longitude inválida.");
-        if (!Number.isFinite(property.area) || property.area < 0 || property.area > 1e7)
+        if (!Number.isFinite(property.area) || property.area < 0 || property.area > 1e7 || !Number.isFinite(property.builtArea) || property.builtArea < 0 || property.builtArea > 1e7 || !Number.isFinite(property.landArea) || property.landArea < 0 || property.landArea > 1e7)
           fail("Informe uma área válida em metros quadrados.");
         if (property.condominiumStatus !== "pending") property.condominiumNotes = "";
         if (property.condominiumStatus !== "known") property.condominium = 0;
@@ -1394,22 +1465,70 @@ async function handleCommand(req, meter) {
       const property = propertySnap.data();
       if (member.role !== "owner" && property.brokerUid !== uid)
         fail("Você só pode alterar imóveis atribuídos a você.", "permission-denied");
-      const attachments = Array.isArray(property.attachments) ? property.attachments : [];
+      const attachments = Array.isArray(property.attachments) ? [...property.attachments] : [];
       if (p.removeId) {
         const removeId = identifier(p.removeId);
         set(propertyRef, { attachments: attachments.filter((file) => file.id !== removeId), updatedAt: stamp() }, true);
       } else {
-        if (attachments.length >= 30) fail("Este imóvel atingiu o limite de 30 anexos.");
         const file = p.attachment || {};
-        const attachment = {
-          id: identifier(file.id),
-          name: text(file.name, 180),
-          size: integer(file.size, 1, 20 * 1024 * 1024),
-          type: one(file.type, ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]),
+        const type = one(file.type, ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "video/mp4", "video/webm", "video/quicktime"]);
+        const size = integer(file.size, 1, type.startsWith("video/") ? 200 * 1024 * 1024 : 20 * 1024 * 1024);
+        const id = identifier(file.id);
+        if (attachments.some((item) => item.id === id)) fail("Este arquivo já está anexado ao imóvel.");
+        if (attachments.length >= 30) fail("Este imóvel atingiu o limite de 30 anexos.");
+        attachments.push({ id, name: text(file.name, 180), size, type, date: stamp() });
+        set(propertyRef, { attachments, updatedAt: stamp() }, true);
+      }
+    } else if (action === "propertyScene") {
+      need("properties.manage");
+      const propertyRef = ref("properties", identifier(p.propertyId));
+      const propertySnap = await meteredGet(tx, propertyRef);
+      if (!propertySnap.exists) fail("Imóvel não encontrado.", "not-found");
+      const property = propertySnap.data();
+      if (member.role !== "owner" && property.brokerUid !== uid)
+        fail("Você só pode alterar imóveis atribuídos a você.", "permission-denied");
+      if (p.scene == null) {
+        set(propertyRef, { scene: null, updatedAt: stamp() }, true);
+      } else {
+        if (property.published !== true || property.archived === true || property.status !== "available")
+          fail("Publique o imóvel e o site antes de adicionar o modelo 3D.", "failed-precondition");
+        const scene = p.scene || {};
+        const normalizedScene = {
+          id: identifier(scene.id),
+          name: text(scene.name || "visita-3d.glb", 180),
+          size: integer(scene.size, 1, 200 * 1024 * 1024),
+          type: one(scene.type, ["model/gltf-binary"]),
           date: now,
         };
-        if (attachments.some((item) => item.id === attachment.id)) fail("Este arquivo já está vinculado ao imóvel.");
-        set(propertyRef, { attachments: [...attachments, attachment], updatedAt: stamp() }, true);
+        if (!normalizedScene.name.toLocaleLowerCase().endsWith(".glb")) fail("Envie um modelo .glb válido.");
+        set(propertyRef, { scene: normalizedScene, updatedAt: stamp() }, true);
+      }
+    } else if (action === "propertyTour") {
+      need("properties.manage");
+      const propertyRef = ref("properties", identifier(p.propertyId));
+      const propertySnap = await meteredGet(tx, propertyRef);
+      if (!propertySnap.exists) fail("Imóvel não encontrado.", "not-found");
+      const property = propertySnap.data();
+      if (member.role !== "owner" && property.brokerUid !== uid) fail("Você só pode alterar imóveis atribuídos a você.", "permission-denied");
+      const spaces = Array.isArray(property.tour?.spaces) ? [...property.tour.spaces] : [];
+      if (p.removeId) {
+        const removeId = identifier(p.removeId);
+        set(propertyRef, { tour: { spaces: spaces.filter((space) => space.id !== removeId) }, updatedAt: stamp() }, true);
+      } else {
+        if (property.published !== true || property.archived === true || property.status !== "available") fail("Publique o imóvel e o site antes de adicionar pontos à visita virtual.", "failed-precondition");
+        const input = p.space || {};
+        const type = one(input.type, ["entrance", "living", "kitchen", "bedroom", "bathroom", "exterior", "balcony"]);
+        const index = integer(input.index ?? 0, 0, 20);
+        if ((["entrance", "living", "kitchen", "exterior", "balcony"].includes(type) && index !== 0) || (["bedroom", "bathroom"].includes(type) && index < 1)) fail("Ambiente inválido.");
+        const id = identifier(input.id), mediaId = identifier(input.mediaId);
+        if (!/^[a-f0-9-]{36}$/i.test(mediaId)) fail("Identificador de panorama inválido.");
+        const width = integer(input.width, 1600, 4096), height = integer(input.height, 800, 2048);
+        if (Math.abs(width / height - 2) > 0.01) fail("O panorama precisa ter proporção 2:1.");
+        const size = integer(input.size ?? 1, 1, 20 * 1024 * 1024);
+        const space = { id, type, index, mediaId, width, height, size, contentType: "image/jpeg", capturedAt: now };
+        const filtered = spaces.filter((item) => item.id !== id);
+        if (filtered.length >= 50) fail("A visita virtual atingiu o limite de 50 ambientes.");
+        set(propertyRef, { tour: { spaces: [...filtered, space] }, updatedAt: stamp() }, true);
       }
     } else if (action === "employeeVoucher" || action === "employeeVoucherPayment") {
       const payment = action === "employeeVoucherPayment";

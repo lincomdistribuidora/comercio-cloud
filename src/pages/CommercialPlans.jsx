@@ -101,11 +101,12 @@ export function CommercialPlans() {
           <a href="/#/planos" aria-current="page" className="rounded-xl border border-cyan-300/40 bg-cyan-300/10 px-3 py-2 text-cyan-100">{t("commercialPlans.navPlans")}</a>
           <a href="/#/parceiros" className="rounded-xl border border-emerald-300/25 px-3 py-2 text-emerald-200 hover:bg-emerald-300/10">{t("commercialPlans.navPartners")}</a>
           <a href="/#/login" className="rounded-xl bg-cyan-300 px-4 py-2.5 text-center font-bold text-slate-950 hover:bg-cyan-200">{t("commercialPlans.navLogin")}</a>
-          <a href="/#/parceiros/cadastro" className="rounded-lg px-2 py-2 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100">{t("commercialPlans.navJoin")}</a>
+          <a href="/#/parceiros/cadastro?perfil=desenvolvedor" className="rounded-lg px-2 py-2 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100">{t("commercialPlans.navJoin")}</a>
         </div>
       </nav>
     </header>
     <main className="mx-auto w-full max-w-[1600px] space-y-8 px-4 py-7 sm:px-6 lg:px-10 lg:py-10">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-300/20 bg-emerald-300/[.05] p-5"><div><p className="text-sm font-semibold text-emerald-200">{t("commercialPlans.communityTitle")}</p><p className="mt-1 max-w-3xl text-sm text-slate-300">{t("commercialPlans.communityDescription")}</p></div><div className="flex flex-wrap gap-2"><a href="/#/parceiros" className="rounded-xl border border-emerald-200/30 px-4 py-2.5 text-sm font-semibold text-emerald-100 hover:bg-emerald-200/10">{t("commercialPlans.communityLearn")}</a><a href="/#/parceiros/cadastro?perfil=desenvolvedor" className="rounded-xl bg-emerald-400 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-emerald-300">{t("commercialPlans.communityDeveloper")}</a></div></section>
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">{t("commercialPlans.eyebrow")}</p><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{t("commercialPlans.title")}</h1><p className="mt-3 max-w-3xl text-sm leading-6 text-slate-300">{t("commercialPlans.description")}</p></div>
         <p role="status" className="text-sm text-cyan-100">{message}</p>

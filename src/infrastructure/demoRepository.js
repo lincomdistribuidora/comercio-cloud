@@ -1425,9 +1425,12 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             marketValue: Number(payload.marketValue || 0),
             ownerAskingPrice: Number(payload.ownerAskingPrice || 0),
             evaluationNotes: String(payload.evaluationNotes || "").trim(),
+            pricingStudy: payload.pricingStudy || null,
             acquisitionStage: payload.acquisitionStage || "new",
             exclusivityUntil: String(payload.exclusivityUntil || ""),
             attachments: current?.attachments || [],
+            scene: current?.scene || null,
+            tour: current?.tour || { spaces: [] },
             published: payload.published === true && payload.isDraft !== true,
             isDraft: payload.isDraft === true,
             brokerUid,
@@ -1453,9 +1456,41 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if (payload.removeId) property.attachments = property.attachments.filter((file) => file.id !== payload.removeId);
         else {
           const file = payload.attachment || {};
-          if (!file.id || !file.name || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > 20 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(file.type)) throw new Error("Anexo inválido.");
+          if (!file.id || !file.name || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > (String(file.type).startsWith("video/") ? 200 * 1024 * 1024 : 20 * 1024 * 1024) || !["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "video/mp4", "video/webm", "video/quicktime"].includes(file.type)) throw new Error("Anexo inválido.");
           if (property.attachments.length >= 30) throw new Error("Este imóvel atingiu o limite de 30 anexos.");
           property.attachments.push({ id: file.id, name: file.name, size: file.size, type: file.type, date: new Date().toISOString() });
+        }
+        property.updatedAt = new Date().toISOString();
+      }
+      if (action === "propertyScene") {
+        need("properties.manage");
+        const property = d.properties.find((item) => item.id === payload.propertyId);
+        if (!property) throw new Error("Imóvel não encontrado.");
+        if (member.role !== "owner" && property.brokerUid !== member.uid) throw new Error("Você só pode alterar imóveis atribuídos a você.");
+        if (payload.scene == null) property.scene = null;
+        else {
+          const scene = payload.scene || {};
+          if (!property.published || property.archived || property.status !== "available") throw new Error("Publique o imóvel e o site antes de adicionar o modelo 3D.");
+          if (!scene.id || !scene.name?.toLowerCase().endsWith(".glb") || scene.type !== "model/gltf-binary" || !Number.isSafeInteger(scene.size) || scene.size < 1 || scene.size > 200 * 1024 * 1024) throw new Error("Modelo 3D inválido.");
+          property.scene = { id: scene.id, name: scene.name, size: scene.size, type: scene.type, date: new Date().toISOString() };
+        }
+        property.updatedAt = new Date().toISOString();
+      }
+      if (action === "propertyTour") {
+        need("properties.manage");
+        const property = d.properties.find((item) => item.id === payload.propertyId);
+        if (!property) throw new Error("Imóvel não encontrado.");
+        if (member.role !== "owner" && property.brokerUid !== member.uid) throw new Error("Você só pode alterar imóveis atribuídos a você.");
+        const spaces = Array.isArray(property.tour?.spaces) ? [...property.tour.spaces] : [];
+        if (payload.removeId) property.tour = { spaces: spaces.filter(item => item.id !== payload.removeId) };
+        else {
+          if (!property.published || property.archived || property.status !== "available") throw new Error("Publique o imóvel e o site antes de adicionar pontos à visita virtual.");
+          const space = payload.space || {};
+          if (!["entrance", "living", "kitchen", "bedroom", "bathroom", "exterior", "balcony"].includes(space.type) || !space.id ||
+            !/^[a-f0-9-]{36}$/i.test(space.mediaId || "") || !Number.isInteger(space.index) || space.index < 0 || space.index > 20 ||
+            !Number.isInteger(space.width) || !Number.isInteger(space.height) || Math.abs(space.width / space.height - 2) > 0.01 ||
+            !Number.isSafeInteger(space.size) || space.size < 1 || space.size > 20 * 1024 * 1024) throw new Error("Panorama inválido.");
+          property.tour = { spaces: [...spaces.filter(item => item.id !== space.id), { id: space.id, type: space.type, index: space.index, mediaId: space.mediaId, width: space.width, height: space.height, size: space.size, contentType: "image/jpeg", capturedAt: new Date().toISOString() }] };
         }
         property.updatedAt = new Date().toISOString();
       }

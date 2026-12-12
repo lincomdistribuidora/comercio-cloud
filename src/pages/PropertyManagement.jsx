@@ -5,9 +5,32 @@ import { form } from "./shared";
 import { getPropertySubmissionIssue } from "./propertySubmission.js";
 import { propertyAttachmentStore } from "../infrastructure/propertyAttachmentStore";
 import { PropertyLocationPicker } from "../components/PropertyLocationPicker";
+import { PropertyPricingStudy } from "../components/PropertyPricingStudy";
+import { defaultPropertyAreaBasis, emptyPropertyPricingStudy, propertyPricingStudyForEditor } from "../domain/propertyPricing";
 
 const ACQUISITION_STAGES = [["new"], ["contacted"], ["visit_scheduled"], ["under_evaluation"], ["documentation"], ["authorized"], ["published"], ["closed"]];
-const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "video/mp4", "video/webm", "video/quicktime"];
+
+async function prepareTourPanorama(file) {
+  if (!file || file.size < 1 || file.size > 20 * 1024 * 1024) throw new Error("tourInvalidSize");
+  const bitmap = await createImageBitmap(file);
+  try {
+    const ratio = bitmap.width / bitmap.height;
+    if (bitmap.width < 1600 || bitmap.height < 800 || ratio < 1.7 || ratio > 2.3) throw new Error("tourInvalidRatio");
+    const cropWidth = Math.min(bitmap.width, bitmap.height * 2);
+    const cropHeight = cropWidth / 2;
+    const sx = (bitmap.width - cropWidth) / 2, sy = (bitmap.height - cropHeight) / 2;
+    const width = Math.min(4096, Math.floor(cropWidth)), height = Math.floor(width / 2);
+    const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("tourProcessingError");
+    context.drawImage(bitmap, sx, sy, cropWidth, cropHeight, 0, 0, width, height);
+    const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("tourProcessingError")), "image/jpeg", 0.82));
+    if (blob.size > 20 * 1024 * 1024) throw new Error("tourInvalidSize");
+    const safeName = (file.name || "panorama").replace(/\.[^.]+$/, "");
+    return { file: new File([blob], safeName + ".jpg", { type: "image/jpeg" }), width, height };
+  } finally { bitmap.close?.(); }
+}
 
 function PropertyCover({ tenantId, property }) {
   const { t } = useTranslation();
@@ -43,15 +66,23 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   const [showNews, setShowNews] = useState(false);
   const [step, setStep] = useState(0);
   const [purpose, setPurpose] = useState("sale");
+  const [propertyType, setPropertyType] = useState("apartment");
   const [condominiumStatus, setCondominiumStatus] = useState("not_applicable");
   const [condominiumNotes, setCondominiumNotes] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [search, setSearch] = useState("");
   const [newsItems, setNewsItems] = useState(() => data.settings?.publicSite?.news || []);
   const [uploading, setUploading] = useState(false);
+  const [sceneUploading, setSceneUploading] = useState(false);
+  const [tourUploading, setTourUploading] = useState(false);
+  const [tourArea, setTourArea] = useState("living-0");
   const [fileError, setFileError] = useState("");
   const [geo, setGeo] = useState({});
   const [submitError, setSubmitError] = useState("");
+  const [pricingStudy, setPricingStudy] = useState(emptyPropertyPricingStudy);
+  const [targetArea, setTargetArea] = useState("");
+  const [landAreaDraft, setLandAreaDraft] = useState("");
+  const [marketValueDraft, setMarketValueDraft] = useState("");
   const [photoUrlState, setPhotoUrlState] = useState(null);
   const photoUrls = photoUrlState?.tenantId === tenantId &&
     photoUrlState?.propertyId === editing?.id &&
@@ -72,7 +103,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   useEffect(() => {
     let active = true;
     let generatedUrls = [];
-    const images = (editing?.attachments || []).filter((file) => file.type?.startsWith("image/"));
+    const images = (editing?.attachments || []).filter((file) => file.type?.startsWith("image/") || file.type?.startsWith("video/"));
     Promise.all(images.map(async (file) => [file.id, await propertyAttachmentStore.url(tenantId, file.id).catch(() => "")]))
       .then((entries) => {
         generatedUrls = entries.map(([, url]) => url).filter(Boolean);
@@ -132,8 +163,11 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       condominiumNotes: condominiumStatus === "pending" ? condominiumNotes.trim() : "",
       propertyTax: Math.round(Number(values.propertyTax || 0) * 100),
       marketValue: Math.round(Number(values.marketValue || 0) * 100),
+      pricingStudy: { ...pricingStudy, samples: (pricingStudy.samples || []).map(({ price, ...sample }) => ({ ...sample, priceCents: Math.round(Number(price || 0) * 100) })) },
       ownerAskingPrice: Math.round(Number(values.ownerAskingPrice || 0) * 100),
       area: Number(values.area || 0),
+      builtArea: ["land", "lot"].includes(values.propertyType) ? 0 : Number(values.area || 0),
+      landArea: ["land", "lot"].includes(values.propertyType) ? Number(values.area || 0) : Number(values.landArea || 0),
       bedrooms: Number(values.bedrooms || 0),
       bathrooms: Number(values.bathrooms || 0),
       parkingSpaces: Number(values.parkingSpaces || 0),
@@ -145,6 +179,11 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       setCreating(false);
       setGeo({});
       setPurpose("sale");
+      setPricingStudy(emptyPropertyPricingStudy());
+      setTargetArea("");
+      setLandAreaDraft("");
+      setPropertyType("apartment");
+      setMarketValueDraft("");
       setStep(0);
     }
   }
@@ -163,6 +202,11 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     setCreating(true);
     setGeo({});
     setPurpose("sale");
+    setPropertyType("apartment");
+    setPricingStudy(emptyPropertyPricingStudy());
+    setTargetArea("");
+    setLandAreaDraft("");
+    setMarketValueDraft("");
     setCondominiumStatus("not_applicable");
     setCondominiumNotes("");
     setStep(0);
@@ -172,6 +216,11 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     setCreating(false);
     setEditing(item);
     setPurpose(item.purpose || "sale");
+    setPropertyType(item.propertyType || "apartment");
+    setPricingStudy(propertyPricingStudyForEditor(item.pricingStudy, item.propertyType || "apartment", [item.neighborhood, item.city, item.state].filter(Boolean).join(", ")));
+    setTargetArea(item.area ? String(item.area) : "");
+    setLandAreaDraft(item.landArea ? String(item.landArea) : "");
+    setMarketValueDraft(item.marketValue ? String(Number(item.marketValue) / 100) : "");
     setCondominiumStatus(item.condominiumStatus || (Number(item.condominium) > 0 ? "known" : "not_applicable"));
     setCondominiumNotes(item.condominiumNotes || "");
     setGeo({ latitude: item.latitude ?? "", longitude: item.longitude ?? "", postalCode: item.postalCode || "", street: item.street || "", number: item.number || "", neighborhood: item.neighborhood || "", city: item.city || "", state: item.state || "" });
@@ -187,7 +236,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       setFileError(t("propertyManagement.maxAttachments"));
       return;
     }
-    if (selected.some((file) => !FILE_TYPES.includes(file.type) || file.size < 1 || file.size > 20 * 1024 * 1024)) {
+    if (selected.some((file) => !FILE_TYPES.includes(file.type) || file.size < 1 || file.size > (file.type.startsWith("video/") ? 200 : 20) * 1024 * 1024)) {
       setFileError(t("propertyManagement.invalidFile"));
       return;
     }
@@ -209,6 +258,67 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       setFileError(error.message || t("propertyManagement.uploadFailed"));
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function uploadSceneFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!editing?.id || !file || sceneUploading) return;
+    if (!file.name.toLocaleLowerCase().endsWith(".glb") || file.size < 1 || file.size > 200 * 1024 * 1024) {
+      setFileError(t("propertyManagement.sceneInvalid"));
+      return;
+    }
+    setSceneUploading(true);
+    setFileError("");
+    let uploaded = null;
+    try {
+      uploaded = await propertyAttachmentStore.uploadScene(tenantId, editing.id, file);
+      const scene = { id: uploaded.id, name: uploaded.name, size: uploaded.size, type: "model/gltf-binary" };
+      if (!await run("propertyScene", { propertyId: editing.id, scene })) {
+        await propertyAttachmentStore.removeScene(tenantId, editing.id, uploaded.id);
+        return;
+      }
+      setEditing(current => current ? { ...current, scene: { ...scene, date: new Date().toISOString() } } : current);
+    } catch (error) {
+      if (uploaded?.id) await propertyAttachmentStore.removeScene(tenantId, editing.id, uploaded.id).catch(() => {});
+      setFileError(error.message || t("propertyManagement.uploadFailed"));
+    } finally {
+      setSceneUploading(false);
+    }
+  }
+
+  async function uploadTourPanorama(event, area) {
+    const source = event.target.files?.[0]; event.target.value = "";
+    if (!editing?.id || !source || tourUploading) return;
+    setTourUploading(true); setFileError(""); let uploaded = null;
+    try {
+      const prepared = await prepareTourPanorama(source);
+      uploaded = await propertyAttachmentStore.uploadTourPanorama(tenantId, editing.id, prepared.file);
+      const space = { id: area.id, type: area.type, index: area.index, mediaId: uploaded.id, size: uploaded.size, width: prepared.width, height: prepared.height, contentType: "image/jpeg", capturedAt: new Date().toISOString() };
+      const previous = (editing.tour?.spaces || []).find(item => item.id === area.id);
+      if (!await run("propertyTour", { propertyId: editing.id, space })) { await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, uploaded.id).catch(() => {}); return; }
+      setEditing(current => current ? { ...current, tour: { spaces: [...(current.tour?.spaces || []).filter(item => item.id !== area.id), space] } } : current);
+      if (previous?.mediaId) await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, previous.mediaId).catch(() => {});
+    } catch (error) {
+      if (uploaded?.id) await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, uploaded.id).catch(() => {});
+      setFileError(error.message?.startsWith("tour") ? t("propertyManagement." + error.message) : (error.message || t("propertyManagement.uploadFailed")));
+    } finally { setTourUploading(false); }
+  }
+
+  async function removeTourPanorama(space) {
+    if (!confirm(t("propertyManagement.tourRemoveConfirm"))) return;
+    if (await run("propertyTour", { propertyId: editing.id, removeId: space.id })) {
+      await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, space.mediaId).catch(() => {});
+      setEditing(current => current ? { ...current, tour: { spaces: (current.tour?.spaces || []).filter(item => item.id !== space.id) } } : current);
+    }
+  }
+
+  async function removeSceneAsset() {
+    if (!editing?.scene?.id || !confirm(t("propertyManagement.confirmRemoveScene"))) return;
+    if (await run("propertyScene", { propertyId: editing.id, scene: null })) {
+      await propertyAttachmentStore.removeScene(tenantId, editing.id, editing.scene.id).catch(() => {});
+      setEditing(current => current ? { ...current, scene: null } : current);
     }
   }
 
@@ -282,7 +392,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               <Field label={t("propertyManagement.ownerEmail")}><input name="ownerEmail" autoComplete="email" type="email" defaultValue={editing?.ownerEmail || ""} maxLength={254} /></Field>
               <Field label={t("propertyManagement.propertyTitle")}><input name="title" defaultValue={editing?.title || ""} placeholder={t("propertyManagement.propertyTitlePlaceholder")} maxLength={120} /></Field>
               <Field label={t("propertyManagement.internalCode")}><input name="code" defaultValue={editing?.code || ""} placeholder={t("propertyManagement.codePlaceholder")} maxLength={30} /></Field>
-              <Field label={t("propertyManagement.propertyType")}><select name="propertyType" defaultValue={editing?.propertyType || "apartment"}><option value="house">{t("propertyManagement.types.house")}</option><option value="apartment">{t("propertyManagement.types.apartment")}</option><option value="land">{t("propertyManagement.types.land")}</option><option value="lot">{t("propertyManagement.types.lot")}</option><option value="commercial">{t("propertyManagement.types.commercial")}</option><option value="rural">{t("propertyManagement.types.rural")}</option><option value="other">{t("propertyManagement.types.other")}</option></select></Field>
+              <Field label={t("propertyManagement.propertyType")}><select name="propertyType" value={propertyType} onChange={event => { const nextType = event.target.value; setPropertyType(nextType); setPricingStudy(current => ({ ...current, subject: { ...(current.subject || {}), propertyType: nextType, areaBasis: defaultPropertyAreaBasis(nextType) }, samples: (current.samples || []).map(sample => (!sample.area && !sample.price && !sample.source && !sample.location) ? { ...sample, propertyType: nextType, areaBasis: defaultPropertyAreaBasis(nextType) } : sample) })); }}><option value="house">{t("propertyManagement.types.house")}</option><option value="apartment">{t("propertyManagement.types.apartment")}</option><option value="land">{t("propertyManagement.types.land")}</option><option value="lot">{t("propertyManagement.types.lot")}</option><option value="commercial">{t("propertyManagement.types.commercial")}</option><option value="rural">{t("propertyManagement.types.rural")}</option><option value="other">{t("propertyManagement.types.other")}</option></select></Field>
               {isOwner && <Field label={t("propertyManagement.responsibleBroker")}><select name="brokerUid" defaultValue={editing?.brokerUid || user?.uid || ""}><option value={user?.uid || ""}>{t("propertyManagement.fullName")}</option>{(data.employees || []).filter((employee) => employee.active && employee.role === "broker").map((employee) => <option key={employee.uid} value={employee.uid}>{employee.name}</option>)}</select></Field>}
             </section>
             <section className={step === 1 ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "hidden"}>
@@ -295,14 +405,15 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
                 <Field label={t("propertyManagement.propertyTax")}><input name="propertyTax" type="number" min="0" step="0.01" defaultValue={editing?.propertyTax ? editing.propertyTax / 100 : ""} /></Field>
                 {condominiumStatus === "pending" && <div className="sm:col-span-2"><Field label={t("propertyManagement.condominiumQuestion")}><textarea name="condominiumNotes" rows="2" maxLength="1000" value={condominiumNotes} onChange={(event) => setCondominiumNotes(event.target.value)} placeholder={t("propertyManagement.condominiumPlaceholder")} /></Field></div>}
               </div>
-              <Field label={t("propertyManagement.marketValue")}><input name="marketValue" type="number" min="0" step="0.01" defaultValue={editing?.marketValue ? editing.marketValue / 100 : ""} /></Field>
+              <Field label={t("propertyManagement.marketValue")}><input name="marketValue" type="number" min="0" step="0.01" value={marketValueDraft} onChange={event=>setMarketValueDraft(event.target.value)} /></Field>
               <Field label={t("propertyManagement.minimumPrice")}><input name="ownerAskingPrice" type="number" min="0" step="0.01" defaultValue={editing?.ownerAskingPrice ? editing.ownerAskingPrice / 100 : ""} /></Field>
               <Field label={t("propertyManagement.acquisitionStage")}><select name="acquisitionStage" defaultValue={editing?.acquisitionStage || "new"}>{ACQUISITION_STAGES.map(([value]) => <option key={value} value={value}>{stageLabel(value)}</option>)}</select></Field>
               <Field label={t("propertyManagement.exclusiveUntil")}><input name="exclusivityUntil" type="date" defaultValue={editing?.exclusivityUntil || ""} /></Field>
               <div className="sm:col-span-2 lg:col-span-3"><Field label={t("propertyManagement.evaluationNotes")}><textarea name="evaluationNotes" rows="3" maxLength={3000} defaultValue={editing?.evaluationNotes || ""} placeholder={t("propertyManagement.evaluationPlaceholder")} /></Field></div>
             </section>
             <section className={step === 2 ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" : "hidden"}>
-              <Field label={t("propertyManagement.area")}><input name="area" type="number" min="0" step="0.01" defaultValue={editing?.area || ""} /></Field>
+              <Field label={t(["land", "lot"].includes(propertyType) ? "propertyManagement.areaLand" : "propertyManagement.areaBuilt")}><input name="area" type="number" min="0" step="0.01" value={targetArea} onChange={event=>setTargetArea(event.target.value)} /></Field>
+              {!["land", "lot"].includes(propertyType) && <Field label={t("propertyManagement.areaLand")}><input name="landArea" type="number" min="0" step="0.01" value={landAreaDraft} onChange={event=>setLandAreaDraft(event.target.value)} /></Field> }
               <Field label={t("propertyManagement.bedrooms")}><input name="bedrooms" type="number" min="0" max="100" defaultValue={editing?.bedrooms || 0} /></Field>
               <Field label={t("propertyManagement.bathrooms")}><input name="bathrooms" type="number" min="0" max="100" defaultValue={editing?.bathrooms || 0} /></Field>
               <Field label={t("propertyManagement.parking")}><input name="parkingSpaces" type="number" min="0" max="100" defaultValue={editing?.parkingSpaces || 0} /></Field>
@@ -312,6 +423,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
               <Field label={t("propertyManagement.city")}><input name="city" defaultValue={editing?.city || ""} maxLength={80} /></Field>
               <Field label="UF"><input name="state" defaultValue={editing?.state || ""} maxLength={2} /></Field>
               <PropertyLocationPicker value={geo} onChange={updateGeo} active={step === 2} />
+              <div className="sm:col-span-2 lg:col-span-3"><PropertyPricingStudy value={pricingStudy} targetArea={{ built: targetArea, land: landAreaDraft }} targetPropertyType={propertyType} targetLocation={[geo.neighborhood, geo.city, geo.state].filter(Boolean).join(", ")} onChange={setPricingStudy} onApply={amount=>setMarketValueDraft(String(amount))} /></div>
               <div className="sm:col-span-2 lg:col-span-3"><Field label={t("propertyManagement.features")}><textarea name="description" rows="4" defaultValue={editing?.description || ""} maxLength={3000} placeholder={t("propertyManagement.featuresPlaceholder")} /></Field></div>
             </section>
             <section className={step === 3 ? "space-y-4" : "hidden"}>
@@ -340,11 +452,40 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
 
       {editing?.id && (
         <Card title="Fotos, documentos e contratos">
-          <p className="mb-4 text-sm text-slate-500">Adicione fotos, matrícula, documentos do proprietário, autorizações, propostas e contratos. Até 30 arquivos de 20 MB cada. Fotos podem ser visualizadas na carteira do imóvel.</p>
-          <Field label={t("propertyManagement.addAttachments")}><input type="file" multiple accept="image/png,image/jpeg,image/webp,.pdf,.txt,.doc,.docx" onChange={uploadAttachments} disabled={uploading || busy} /></Field>
-          {uploading && <p className="mt-3 text-sm text-slate-500">Enviando arquivos...</p>}
+          <section className="mb-5 rounded-2xl border border-cyan-300 bg-cyan-50/50 p-4 dark:border-cyan-900 dark:bg-cyan-950/20">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{t("propertyManagement.tourTitle")}</h3><p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-300">{t("propertyManagement.tourIntro")}</p></div><span className="rounded-full border px-3 py-1 text-xs">{t("propertyManagement.tourPointCount", { count: editing.tour?.spaces?.length || 0 })}</span></div>
+            <p className="mt-3 text-sm">{editing.latitude != null && editing.latitude !== "" && Number.isFinite(Number(editing.latitude)) && editing.longitude != null && editing.longitude !== "" && Number.isFinite(Number(editing.longitude)) ? t("propertyManagement.tourMapLinked") : t("propertyManagement.tourMapMissing")}</p>
+            <p className="mt-2 text-xs text-slate-500">{t("propertyManagement.tourCaptureHelp")}</p>
+            {(() => {
+              const areas = [
+                { id: "entrance-0", type: "entrance", index: 0 },
+                { id: "living-0", type: "living", index: 0 },
+                { id: "kitchen-0", type: "kitchen", index: 0 },
+                ...Array.from({ length: Math.min(20, Number(editing.bedrooms) || 0) }, (_, index) => ({ id: "bedroom-" + (index + 1), type: "bedroom", index: index + 1 })),
+                ...Array.from({ length: Math.min(20, Number(editing.bathrooms) || 0) }, (_, index) => ({ id: "bathroom-" + (index + 1), type: "bathroom", index: index + 1 })),
+                { id: "exterior-0", type: "exterior", index: 0, optional: true }, { id: "balcony-0", type: "balcony", index: 0, optional: true },
+              ];
+              const currentArea = areas.find(item => item.id === tourArea) || areas[0];
+              const spaces = editing.tour?.spaces || [];
+              const areaLabel = area => t("propertyManagement.tourAreas." + area.type, { index: area.index });
+              const hasPin = editing.latitude != null && editing.latitude !== "" && editing.longitude != null && editing.longitude !== "" && Number.isFinite(Number(editing.latitude)) && Number.isFinite(Number(editing.longitude));
+              return <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.9fr)]">
+                <div><label className="block text-sm font-medium">{t("propertyManagement.tourArea")}<select className="mt-1 w-full" value={currentArea.id} onChange={event => setTourArea(event.target.value)}>{areas.map(area => <option key={area.id} value={area.id}>{areaLabel(area)}{area.optional ? " · " + t("propertyManagement.tourOptional") : ""}{spaces.some(item => item.id === area.id) ? " ✓" : ""}</option>)}</select></label>
+                  <label className={"mt-3 flex min-h-12 items-center justify-center rounded-xl px-4 py-3 text-center font-semibold text-white " + (hasPin && !tourUploading && !busy ? "cursor-pointer bg-cyan-600 hover:bg-cyan-700" : "cursor-not-allowed bg-slate-400")}>{spaces.some(item => item.id === currentArea.id) ? t("propertyManagement.tourReplace") : t("propertyManagement.tourCapture")}<input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled={tourUploading || busy || !hasPin} onChange={event => uploadTourPanorama(event, currentArea)} /></label>
+                  {tourUploading && <p className="mt-2 text-sm text-slate-500">{t("propertyManagement.tourUploading")}</p>}
+                </div>
+                <div className="space-y-2">{spaces.length ? [...spaces].sort((a,b) => areas.findIndex(x => x.id === a.id) - areas.findIndex(x => x.id === b.id)).map(space => { const area = areas.find(item => item.id === space.id) || { type: space.type, index: space.index }; return <div key={space.id} className="flex items-center justify-between gap-3 rounded-xl border bg-white p-3 text-sm dark:bg-slate-900"><span className="font-medium">{areaLabel(area)} · {t("propertyManagement.tourSaved")}</span><button type="button" className="text-red-600 underline" onClick={() => removeTourPanorama(space)}>{t("propertyManagement.remove")}</button></div>; }) : <p className="rounded-xl border border-dashed p-3 text-sm text-slate-500">{t("propertyManagement.tourNoSpaces")}</p>}</div>
+              </div>;
+            })()}
+          </section>
+          <p className="mb-4 text-sm text-slate-500">{t("propertyManagement.mediaHelp")}</p>
+          <div className="grid gap-3 sm:grid-cols-2"><Field label={t("propertyManagement.addAttachments")}><input type="file" multiple accept="image/png,image/jpeg,image/webp,.pdf,.txt,.doc,.docx" onChange={uploadAttachments} disabled={uploading || busy} /></Field><Field label={t("propertyManagement.recordTour")}><input type="file" accept="video/mp4,video/webm,video/quicktime" capture="environment" onChange={uploadAttachments} disabled={uploading || busy} /></Field></div>
+          <Field label={t("propertyManagement.add3DModel")}><input type="file" accept=".glb,model/gltf-binary" onChange={uploadSceneFile} disabled={sceneUploading || busy} /></Field>
+          {sceneUploading && <p className="mt-3 text-sm text-slate-500">{t("propertyManagement.sceneUploading")}</p>}
+          {editing.scene?.id && <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border p-3"><div><p className="font-medium">{t("propertyManagement.sceneReady")}</p><p className="text-xs text-slate-500">{editing.scene.name} · {Math.round(editing.scene.size / 1024 / 1024)} MB</p></div><button type="button" className="text-sm text-red-600 underline" onClick={removeSceneAsset}>{t("propertyManagement.remove")}</button></div>}
+          {uploading && <p className="mt-3 text-sm text-slate-500">{t("propertyManagement.uploadingMedia")}</p>}
           {fileError && <p role="alert" className="mt-3 text-sm text-red-600">{fileError}</p>}
-          {(editing.attachments || []).length ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{editing.attachments.map((file) => <div key={file.id} className="flex min-w-0 items-center gap-3 rounded-xl border p-3 dark:border-slate-700">{file.type.startsWith("image/") && photoUrls[file.id] ? <img src={photoUrls[file.id]} alt={file.name} className="h-20 w-24 shrink-0 rounded-lg object-cover" /> : <div className="flex h-20 w-24 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs dark:bg-slate-800">{file.type.startsWith("image/") ? "Foto" : "Documento"}</div>}<div className="min-w-0 flex-1"><p className="break-all text-sm">{file.name}</p><div className="mt-2 flex gap-3 text-sm"><button type="button" className="underline" onClick={() => downloadAttachment(file)}>{t("propertyManagement.open")}</button><button type="button" className="text-red-600 underline" onClick={() => removeAttachment(file)}>{t("propertyManagement.remove")}</button></div></div></div>)}</div> : <p className="mt-3 text-sm text-slate-500">Nenhum anexo cadastrado.</p>}
+          {(editing.attachments || []).length ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{editing.attachments.map((file) => <div key={file.id} className="flex min-w-0 items-center gap-3 rounded-xl border p-3 dark:border-slate-700">{file.type.startsWith("image/") && photoUrls[file.id] ? <img src={photoUrls[file.id]} alt={file.name} className="h-20 w-24 shrink-0 rounded-lg object-cover" /> : file.type.startsWith("video/") && photoUrls[file.id] ? <video src={photoUrls[file.id]} controls className="h-20 w-24 shrink-0 rounded-lg object-cover" /> : <div className="flex h-20 w-24 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs dark:bg-slate-800">{file.type.startsWith("video/") ? t("propertyManagement.video") : file.type.startsWith("image/") ? t("propertyManagement.photo") : t("propertyManagement.document")}</div>}<div className="min-w-0 flex-1"><p className="break-all text-sm">{file.name}</p><div className="mt-2 flex gap-3 text-sm"><button type="button" className="underline" onClick={() => downloadAttachment(file)}>{t("propertyManagement.open")}</button><button type="button" className="text-red-600 underline" onClick={() => removeAttachment(file)}>{t("propertyManagement.remove")}</button></div></div></div>)}</div> : <p className="mt-3 text-sm text-slate-500">{t("propertyManagement.noMedia")}</p>}
         </Card>
       )}
 

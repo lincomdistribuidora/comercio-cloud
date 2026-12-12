@@ -11,6 +11,7 @@ export const INDUSTRIES = Object.freeze([
   { id: "bakery", label: "Padaria", active: false },
   { id: "butcher", label: "Açougue", active: false },
   { id: "barbershop", label: "Barbearia", active: true },
+  { id: "phone_accessories", label: "Acessórios e assistência de celulares", active: true },
   { id: "public_transport", label: "Transporte coletivo", active: true },
   { id: "beauty_salon", label: "Salão de beleza", active: false },
   { id: "law", label: "Advocacia", active: false },
@@ -69,6 +70,7 @@ const PRESETS = Object.freeze({
   real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
   construction_company: [...COMMERCE, "property_management"],
   barbershop: ["customers", "sales", "finance", "reports", "website"],
+  phone_accessories: [...COMMERCE],
   public_transport: ["quality", "suppliers", "finance", "website", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "transport"],
 });
 

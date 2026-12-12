@@ -170,6 +170,17 @@ export function PartnerLanding() {
           </div>
         </section>
 
+        <section className="border-y border-white/10 bg-[#101d27]">
+          <div className="mx-auto max-w-[1600px] px-6 py-20">
+            <div className="max-w-3xl"><p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-300">{t("partnerLanding.ecosystemTitle")}</p><h2 className="mt-3 text-3xl font-semibold sm:text-4xl">{t("partnerLanding.rolesTitle")}</h2><p className="mt-4 leading-relaxed text-slate-300">{t("partnerLanding.ecosystemIntro")}</p></div>
+            <div className="mt-8 grid gap-4 md:grid-cols-2">
+              {["roles","templates","split","cost","open","career"].map(key=><article key={key} className="rounded-2xl border border-white/10 bg-white/[.035] p-6"><h3 className="text-lg font-semibold text-emerald-200">{t("partnerLanding."+(key==="split"?"splitTitle2":key+"Title"))}</h3><p className="mt-3 text-sm leading-relaxed text-slate-300">{t("partnerLanding."+((["split","cost","open","career"].includes(key))?key+"Body":key))}</p>{key==="split"&&<p className="mt-3 text-sm leading-relaxed text-slate-400">{t("partnerLanding.example")}</p>}</article>)}
+            </div>
+            <a href={"https://wa.me/5527988792730?text="+encodeURIComponent(t("partnerLanding.contactMessage"))} target="_blank" rel="noreferrer" className="mt-7 inline-flex items-center gap-2 rounded-xl border border-emerald-300/30 px-5 py-3 font-semibold text-emerald-100 hover:bg-emerald-300/10">{t("partnerLanding.contact")} <ArrowRight size={17}/></a>
+            <p className="mt-4 max-w-4xl text-xs leading-relaxed text-slate-500">{t("partnerLanding.notice")}</p>
+          </div>
+        </section>
+
         <section className="mx-auto max-w-[1600px] px-6 py-20">
           <div className="rounded-3xl bg-gradient-to-r from-emerald-500 to-teal-400 p-8 text-slate-950 sm:flex sm:items-center sm:justify-between sm:p-12">
             <div><h2 className="text-3xl font-semibold">{t("partnerLanding.closingTitle")}</h2><p className="mt-2 max-w-xl text-sm text-slate-800">{t("partnerLanding.closingDescription")}</p></div>
