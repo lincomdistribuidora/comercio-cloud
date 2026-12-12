@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T17:54:22.630Z",
+  "updatedAt": "2026-12-12T17:55:39.995Z",
   "reports": [
     {
       "id": "48561960255-1",
@@ -9847,6 +9847,113 @@
             "name": "assets/App-DpqCAe17.js",
             "bytes": 77344,
             "gzipBytes": 23816
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49006592931-1",
+      "createdAt": "2026-12-12T17:55:39.491Z",
+      "version": "0.40.0",
+      "branch": "dev",
+      "commit": "202bdea9e30fb117c5ea71e8c091b13814c7e168",
+      "runId": "49006592931",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49006592931",
+      "lint": {
+        "status": "failure",
+        "errors": 0,
+        "warnings": 2,
+        "findings": [
+          {
+            "file": "src/components/DeveloperPortfolioEditor.jsx",
+            "line": 17,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          },
+          {
+            "file": "src/components/SessionGreeting.jsx",
+            "line": 15,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          }
+        ]
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-12T17:55:38.370Z",
+        "assetCount": 73,
+        "totalBytes": 2527747,
+        "totalGzipBytes": 751358,
+        "javascript": {
+          "assetCount": 67,
+          "bytes": 2396178,
+          "gzipBytes": 688549
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 79963,
+          "gzipBytes": 13542
+        },
+        "largestAssets": [
+          {
+            "name": "assets/firebase-Yhie4ZH4.js",
+            "bytes": 663893,
+            "gzipBytes": 154465
+          },
+          {
+            "name": "assets/main-PcMCMxVl.js",
+            "bytes": 468201,
+            "gzipBytes": 151497
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/WorkspacePages-DWL_YqYG.js",
+            "bytes": 211024,
+            "gzipBytes": 60024
+          },
+          {
+            "name": "assets/PartnerPortal-DLdoKx27.js",
+            "bytes": 104136,
+            "gzipBytes": 25337
+          },
+          {
+            "name": "assets/repository-BD0ag_9s.js",
+            "bytes": 87991,
+            "gzipBytes": 28027
+          },
+          {
+            "name": "assets/main-B9jEJJ2w.css",
+            "bytes": 79963,
+            "gzipBytes": 13542
+          },
+          {
+            "name": "assets/App-B-9n_ViS.js",
+            "bytes": 77344,
+            "gzipBytes": 23824
           }
         ]
       },
