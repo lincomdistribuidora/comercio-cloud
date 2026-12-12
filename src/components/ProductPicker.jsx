@@ -109,7 +109,7 @@ export function ProductPicker({ data, customerId, tenantId, value, onChange }) {
             key={item || "__all"}
             aria-pressed={category === item}
             onClick={() => setCategory(item)}
-            className={"shrink-0 rounded-full border px-3 py-2 text-sm font-medium " + (category === item ? "border-brand bg-brand text-white" : "border-slate-300 bg-surface dark:border-slate-600")}
+            className={"shrink-0 rounded-full border px-3 py-2 text-sm font-medium " + (category === item ? "border-[#147d64] bg-[#147d64] text-white" : "border-slate-300 bg-surface dark:border-slate-600")}
           >
             {item || "Todas"}
           </button>
