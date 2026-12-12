@@ -1941,7 +1941,8 @@
         "law": "Advocacia",
         "engineering": "Engenharia",
         "pharmacy": "Farmácia",
-        "petshop": "Petshop"
+        "petshop": "Petshop",
+        "phoneAccessories": "Acessórios e assistência de celulares"
       },
       "carousel": {
         "carouselTitle": "Segmentos que você já pode conhecer",
@@ -1956,7 +1957,8 @@
         "next": "Ver próximos segmentos",
         "cardDescription": "Conheça o segmento e consulte as opções de módulos disponíveis.",
         "previewCardDescription": "Segmento em mapeamento e planejamento com a comunidade."
-      }
+      },
+      "phoneAccessories": "Venda de celulares, capinhas e acessórios, com estoque, clientes e operação comercial."
     },
     "install": {
       "iosTitle": "Adicionar Órbita à tela inicial do iPhone ou iPad",
