@@ -1454,9 +1454,23 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if (payload.removeId) property.attachments = property.attachments.filter((file) => file.id !== payload.removeId);
         else {
           const file = payload.attachment || {};
-          if (!file.id || !file.name || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > 20 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(file.type)) throw new Error("Anexo inválido.");
+          if (!file.id || !file.name || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > (String(file.type).startsWith("video/") ? 200 * 1024 * 1024 : 20 * 1024 * 1024) || !["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "video/mp4", "video/webm", "video/quicktime"].includes(file.type)) throw new Error("Anexo inválido.");
           if (property.attachments.length >= 30) throw new Error("Este imóvel atingiu o limite de 30 anexos.");
           property.attachments.push({ id: file.id, name: file.name, size: file.size, type: file.type, date: new Date().toISOString() });
+        }
+        property.updatedAt = new Date().toISOString();
+      }
+      if (action === "propertyScene") {
+        need("properties.manage");
+        const property = d.properties.find((item) => item.id === payload.propertyId);
+        if (!property) throw new Error("Imóvel não encontrado.");
+        if (member.role !== "owner" && property.brokerUid !== member.uid) throw new Error("Você só pode alterar imóveis atribuídos a você.");
+        if (payload.scene == null) property.scene = null;
+        else {
+          const scene = payload.scene || {};
+          if (!property.published || property.archived || property.status !== "available") throw new Error("Publique o imóvel e o site antes de adicionar o modelo 3D.");
+          if (!scene.id || !scene.name?.toLowerCase().endsWith(".glb") || scene.type !== "model/gltf-binary" || !Number.isSafeInteger(scene.size) || scene.size < 1 || scene.size > 200 * 1024 * 1024) throw new Error("Modelo 3D inválido.");
+          property.scene = { id: scene.id, name: scene.name, size: scene.size, type: scene.type, date: new Date().toISOString() };
         }
         property.updatedAt = new Date().toISOString();
       }
