@@ -788,7 +788,27 @@
         "construction": "Construction",
         "transit": "Public transit",
         "sanitation": "Water and sanitation",
-        "maintenance": "Maintenance and technical support"
+        "maintenance": "Maintenance and technical support",
+        "tobaccoShop": "Tobacco shop",
+        "independentSeller": "Independent seller",
+        "law": "Legal services",
+        "engineering": "Engineering",
+        "pharmacy": "Pharmacy",
+        "petshop": "Pet shop"
+      },
+      "carousel": {
+        "carouselTitle": "Industries you can explore today",
+        "carouselDescription": "Explore industries with modules available now and see options for your operation.",
+        "previewTitle": "Industry previews",
+        "previewDescription": "We are mapping needs to expand Orbita. A preview does not imply a release date.",
+        "active": "Available",
+        "preview": "Preview",
+        "segmentAction": "Explore plans",
+        "suggestAction": "Suggest an industry",
+        "previous": "See previous industries",
+        "next": "See more industries",
+        "cardDescription": "Explore the industry and review available module options.",
+        "previewCardDescription": "Industry being mapped and planned with the community."
       }
     },
     "sponsors": {
@@ -860,7 +880,10 @@
     "afternoon": "Good afternoon, {{name}}",
     "evening": "Good evening, {{name}}",
     "signedIn": "Signed-in user",
-    "user": "user"
+    "user": "user",
+    "changeProfilePhoto": "Change profile photo",
+    "profilePhotoError": "Choose a PNG, JPG, or WebP image up to 3 MB.",
+    "profilePhotoFailed": "Could not save the profile photo."
   },
   "saleFlow": {
     "addItem": "Add product",
@@ -1461,7 +1484,45 @@
     "stepTrackDescription": "Review customers, confirmed payments, commissions, and your ranking.",
     "closingTitle": "Grow together with Orbita.",
     "closingDescription": "Refer businesses and earn 50% of the net revenue from customers you bring to the platform.",
-    "footer": "Orbita · Partner Program · Terms are subject to the current partner rules."
+    "footer": "Orbita · Partner Program · Terms are subject to the current partner rules.",
+    "ecosystem": {
+      "ecosystemTitle": "A community building business software together",
+      "ecosystemIntro": "Orbita connects businesses, merchants, and developers to create, adapt, and share industry solutions. Each project defines its team, responsibilities, costs, and percentages with its administrators.",
+      "rolesTitle": "Roles can be combined",
+      "roles": "One person may be a customer and a sales partner, selling to businesses in their industry, building templates, or joining a technical team. Everyone chooses the roles that fit.",
+      "templatesTitle": "Templates shaped by the community",
+      "templates": "Developers can build industry templates and, when they join the open community, collaborate on shared projects. Teams and customers decide whether to adopt a template, run a trial, negotiate an upgrade, or keep a private branch.",
+      "splitTitle2": "How the proposed split works",
+      "splitBody": "As a starting point, Orbita proposes 50% for the project team, 20% for community contribution and bonus eligibility, and 30% for platform operations and development. Project administrators may set different percentages and rules, with the agreement recorded before work begins.",
+      "example": "Example: when one person refers the customer and another develops the solution, the team may split its 50% pool equally (25% each). The community portion may fund a bonus after 12 months, based on net results, reconciled costs, eligibility, and project rules; it is not guaranteed income.",
+      "costTitle": "Visible, separate costs",
+      "costBody": "Tools and services used by a customer—such as hosting, storage, and provider usage—should be shown separately and may be shared under the team agreement. Development and support fees are also agreed with the customer; the subscription does not hide usage costs.",
+      "openTitle": "Open collaboration and private projects",
+      "openBody": "Joining the open community enables access to and collaboration on shared projects and templates, subject to licenses and permissions. People who do not wish to contribute may choose private projects and agreements, without access to community sharing benefits. Orbita welcomes partnerships and negotiated forks.",
+      "careerTitle": "Build a customer portfolio",
+      "careerBody": "The aim is to build recurring relationships and a customer portfolio over time, rather than rely only on a salary. Continuity and payments depend on the contract, customer retention, and team rules.",
+      "contact": "Discuss a partnership, private project, or fork",
+      "contactMessage": "Hello! I would like to discuss a partnership with Orbita, contributing to the community, a private project, or creating a fork. My intention is: ",
+      "notice": "Percentages, bonuses, costs, intellectual property, and continuity depend on each project's written agreement and current rules. Orbita does not guarantee income, customers, or delivery dates."
+    },
+    "ecosystemTitle": "A community building business software together",
+    "ecosystemIntro": "Orbita connects businesses, merchants, and developers to create, adapt, and share industry solutions. Each project defines its team, responsibilities, costs, and percentages with its administrators.",
+    "rolesTitle": "Roles can be combined",
+    "roles": "One person may be a customer and a sales partner, selling to businesses in their industry, building templates, or joining a technical team. Everyone chooses the roles that fit.",
+    "templatesTitle": "Templates shaped by the community",
+    "templates": "Developers can build industry templates and, when they join the open community, collaborate on shared projects. Teams and customers decide whether to adopt a template, run a trial, negotiate an upgrade, or keep a private branch.",
+    "splitTitle2": "How the proposed split works",
+    "splitBody": "As a starting point, Orbita proposes 50% for the project team, 20% for community contribution and bonus eligibility, and 30% for platform operations and development. Project administrators may set different percentages and rules, with the agreement recorded before work begins.",
+    "example": "Example: when one person refers the customer and another develops the solution, the team may split its 50% pool equally (25% each). The community portion may fund a bonus after 12 months, based on net results, reconciled costs, eligibility, and project rules; it is not guaranteed income.",
+    "costTitle": "Visible, separate costs",
+    "costBody": "Tools and services used by a customer—such as hosting, storage, and provider usage—should be shown separately and may be shared under the team agreement. Development and support fees are also agreed with the customer; the subscription does not hide usage costs.",
+    "openTitle": "Open collaboration and private projects",
+    "openBody": "Joining the open community enables access to and collaboration on shared projects and templates, subject to licenses and permissions. People who do not wish to contribute may choose private projects and agreements, without access to community sharing benefits. Orbita welcomes partnerships and negotiated forks.",
+    "careerTitle": "Build a customer portfolio",
+    "careerBody": "The aim is to build recurring relationships and a customer portfolio over time, rather than rely only on a salary. Continuity and payments depend on the contract, customer retention, and team rules.",
+    "contact": "Discuss a partnership, private project, or fork",
+    "contactMessage": "Hello! I would like to discuss a partnership with Orbita, contributing to the community, a private project, or creating a fork. My intention is: ",
+    "notice": "Percentages, bonuses, costs, intellectual property, and continuity depend on each project's written agreement and current rules. Orbita does not guarantee income, customers, or delivery dates."
   },
   "commercialPlans": {
     "navHome": "Home",
@@ -1505,7 +1566,11 @@
     "enterAsCustomer": "Sign in as a customer",
     "partnerBenefits": "Explore partner benefits",
     "quoteCopied": "Quote copied to clipboard.",
-    "defaultInquiry": "Hello! I'd like to ask about the quote I simulated: {{industry}} · estimated at {{amount}} per month."
+    "defaultInquiry": "Hello! I'd like to ask about the quote I simulated: {{industry}} · estimated at {{amount}} per month.",
+    "communityTitle": "Developers and businesses build Orbita together",
+    "communityDescription": "Learn about partnerships, template collaboration, and projects before choosing how to participate.",
+    "communityLearn": "Explore the community",
+    "communityDeveloper": "Join as a developer"
   },
   "quote": {
     "custom": "Custom",
@@ -2811,5 +2876,38 @@
     "partnerUnknown": "Partner invitation (name not provided)",
     "ownAccount": "You're using your own account. Sign out and sign in with the account for the referred store.",
     "previewFailed": "Unable to check this referral."
+  },
+  "developerPortfolio": {
+    "title": "Your developer portfolio",
+    "description": "Choose what to show on the public updates page. Only approved DEV profiles can edit; publication is optional.",
+    "name": "Public name",
+    "headline": "Specialty or title",
+    "bio": "Introduction",
+    "experience": "Experience",
+    "skills": "Skills (comma-separated)",
+    "linkedin": "LinkedIn",
+    "website": "Website or portfolio",
+    "contactEmail": "Public email (optional)",
+    "contactPhone": "Public contact (optional)",
+    "photo": "Profile photo for Orbita and your CV",
+    "publish": "Publish my profile on Orbita Updates",
+    "save": "Save portfolio",
+    "saving": "Saving…",
+    "saved": "Portfolio saved.",
+    "failed": "Could not save the portfolio.",
+    "photoHint": "PNG, JPG, or WebP up to 3 MB. When you publish your profile, this photo will be publicly visible.",
+    "private": "Your profile is not published.",
+    "published": "Your profile is published on the updates page."
+  },
+  "updates": {
+    "communityEyebrow": "Developer community",
+    "developersHeading": "Orbita developers",
+    "developersDescription": "Approved DEV profiles that chose to publish their portfolio.",
+    "developerCount": "{{count}} published profile(s)",
+    "noDevelopers": "There are no public portfolios yet.",
+    "linkedin": "LinkedIn",
+    "portfolio": "Portfolio",
+    "email": "Email",
+    "activeSince": "Active since {{date}}"
   }
 }
