@@ -882,40 +882,49 @@ async function handleCommand(req, meter) {
       need("products.write");
       const r = ref("products", p.id ? identifier(p.id) : undefined);
       const old = await meteredGet(tx, r);
+      const previous = old.data() || {};
+      const hasField = (name) => Object.prototype.hasOwnProperty.call(p, name);
+      const optionalText = (name, max) => hasField(name)
+        ? text(p[name] || "", max, false)
+        : (typeof previous[name] === "string" ? previous[name] : "");
       const builtInProductIcons = ["package", "drink", "candy", "cigarette", "cart", "wine", "coffee", "milk", "tag", "box"];
       const iconSettings = Array.isArray(settings.productIcons) ? settings.productIcons : [];
       const deletedProductIconIds = new Set(iconSettings.filter((icon) => icon.deleted).map((icon) => icon.id));
       const activeBuiltInProductIcons = builtInProductIcons.filter((iconId) => !deletedProductIconIds.has(iconId));
       const customProductIconIds = iconSettings.filter((icon) => !icon.deleted).map((icon) => icon.id);
-      const productIcon = [...activeBuiltInProductIcons, ...customProductIconIds].includes(p.productIcon)
-        ? p.productIcon
+      const requestedProductIcon = hasField("productIcon") ? p.productIcon : previous.productIcon;
+      const productIcon = [...activeBuiltInProductIcons, ...customProductIconIds].includes(requestedProductIcon)
+        ? requestedProductIcon
         : activeBuiltInProductIcons[0] || "cart";
-      const productColor = typeof p.productColor === "string" && /^#[0-9a-f]{6}$/i.test(p.productColor) ? p.productColor : "#0f766e";
-      const imageId = p.imageId ? identifier(p.imageId) : (old.data()?.imageId || "");
+      const requestedProductColor = hasField("productColor") ? p.productColor : previous.productColor;
+      const productColor = typeof requestedProductColor === "string" && /^#[0-9a-f]{6}$/i.test(requestedProductColor) ? requestedProductColor : "#0f766e";
+      const imageId = p.imageId ? identifier(p.imageId) : (previous.imageId || "");
       if (imageId && !/^[a-f0-9-]{36}$/i.test(imageId)) fail("Imagem inválida.");
       set(r, {
         name: text(p.name),
-        sku: text(p.sku || "", 50, false),
-        category: text(p.category || "", 60, false),
-        description: text(p.description || "", 1000, false),
-        invoiceName: text(p.invoiceName || "", 200, false),
-        namingMode: ["friendly", "invoice"].includes(p.namingMode) ? p.namingMode : "friendly",
-        barcode: text(p.barcode || "", 60, false),
-        variant: text(p.variant || "", 60, false),
-        productFamily: text(p.productFamily || "", 80, false),
+        sku: optionalText("sku", 50),
+        category: optionalText("category", 60),
+        description: optionalText("description", 1000),
+        invoiceName: optionalText("invoiceName", 200),
+        namingMode: hasField("namingMode")
+          ? (["friendly", "invoice"].includes(p.namingMode) ? p.namingMode : "friendly")
+          : (previous.namingMode || "friendly"),
+        barcode: optionalText("barcode", 60),
+        variant: optionalText("variant", 60),
+        productFamily: optionalText("productFamily", 80),
         productIcon,
         productColor,
-        unit: text(p.unit, 20),
-        packName: text(p.packName, 30),
-        packSize: integer(p.packSize, 1, 100000),
-        price: integer(p.price, 0, 1e11),
-        cost: integer(p.cost, 0, 1e11),
-        minStock: integer(p.minStock ?? 0),
-        stock: old.data()?.stock || 0,
+        unit: hasField("unit") ? text(p.unit, 20) : text(previous.unit || "un", 20),
+        packName: hasField("packName") ? text(p.packName, 30) : text(previous.packName || "Fardo", 30),
+        packSize: hasField("packSize") ? integer(p.packSize, 1, 100000) : integer(previous.packSize || 1, 1, 100000),
+        price: hasField("price") ? integer(p.price, 0, 1e11) : integer(previous.price || 0, 0, 1e11),
+        cost: hasField("cost") ? integer(p.cost, 0, 1e11) : integer(previous.cost || 0, 0, 1e11),
+        minStock: hasField("minStock") ? integer(p.minStock ?? 0) : integer(previous.minStock || 0),
+        stock: previous.stock || 0,
         imageId,
-        imageSource: imageId ? (p.imageSource !== undefined ? (p.imageSource ? validateProductImageSource(p.imageSource) : "") : (old.data()?.imageSource || "")) : "",
-        supplierOffers: old.data()?.supplierOffers || [],
-        createdAt: old.data()?.createdAt || stamp(),
+        imageSource: imageId ? (p.imageSource !== undefined ? (p.imageSource ? validateProductImageSource(p.imageSource) : "") : (previous.imageSource || "")) : "",
+        supplierOffers: previous.supplierOffers || [],
+        createdAt: previous.createdAt || stamp(),
         updatedAt: stamp(),
       });
     } else if (action === "productIcons") {
