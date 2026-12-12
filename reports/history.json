@@ -1,253 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T21:01:44.687Z",
+  "updatedAt": "2026-12-12T21:03:12.767Z",
   "reports": [
-    {
-      "id": "48581366129-1",
-      "createdAt": "2026-12-10T15:32:38.662Z",
-      "version": "0.37.4",
-      "branch": "dev",
-      "commit": "2afa00920cdcae6e59d9d590a479240188ae5647",
-      "runId": "48581366129",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48581366129",
-      "lint": {
-        "status": "failure",
-        "errors": 8,
-        "warnings": 43,
-        "findings": [
-          {
-            "file": "functions/src/index.js",
-            "line": 915,
-            "rule": "no-undef",
-            "severity": 2,
-            "message": "'validateProductImageSource' is not defined."
-          },
-          {
-            "file": "functions/src/index.js",
-            "line": 1758,
-            "rule": "no-unused-vars",
-            "severity": 1,
-            "message": "'publicImageHosts' is assigned a value but never used. Allowed unused vars must match /^_/u."
-          },
-          {
-            "file": "functions/src/index.js",
-            "line": 1797,
-            "rule": "no-undef",
-            "severity": 2,
-            "message": "'publicProductImageUrl' is not defined."
-          },
-          {
-            "file": "functions/src/index.js",
-            "line": 1813,
-            "rule": "no-undef",
-            "severity": 2,
-            "message": "'checkProductImageAccess' is not defined."
-          },
-          {
-            "file": "functions/src/index.js",
-            "line": 1861,
-            "rule": "no-undef",
-            "severity": 2,
-            "message": "'checkProductImageAccess' is not defined."
-          },
-          {
-            "file": "functions/src/index.js",
-            "line": 1862,
-            "rule": "no-undef",
-            "severity": 2,
-            "message": "'publicProductImageUrl' is not defined."
-          },
-          {
-            "file": "functions/src/index.js",
-            "line": 1871,
-            "rule": "no-undef",
-            "severity": 2,
-            "message": "'publicProductImageUrl' is not defined."
-          },
-          {
-            "file": "src/components/ProductPicker.jsx",
-            "line": 2,
-            "rule": "no-unused-vars",
-            "severity": 1,
-            "message": "'Wine' is defined but never used. Allowed unused vars must match /^_/u."
-          },
-          {
-            "file": "src/components/ProductPicker.jsx",
-            "line": 2,
-            "rule": "no-unused-vars",
-            "severity": 1,
-            "message": "'Coffee' is defined but never used. Allowed unused vars must match /^_/u."
-          },
-          {
-            "file": "src/components/ProductPicker.jsx",
-            "line": 2,
-            "rule": "no-unused-vars",
-            "severity": 1,
-            "message": "'Milk' is defined but never used. Allowed unused vars must match /^_/u."
-          },
-          {
-            "file": "src/components/ProductPicker.jsx",
-            "line": 2,
-            "rule": "no-unused-vars",
-            "severity": 1,
-            "message": "'Tag' is defined but never used. Allowed unused vars must match /^_/u."
-          },
-          {
-            "file": "src/components/ProductPicker.jsx",
-            "line": 2,
-            "rule": "no-unused-vars",
-            "severity": 1,
-            "message": "'Box' is defined but never used. Allowed unused vars must match /^_/u."
-          },
-          {
-            "file": "src/components/ProductPicker.jsx",
-            "line": 2,
-            "rule": "no-unused-vars",
-            "severity": 1,
-            "message": "'ShoppingCart' is defined but never used. Allowed unused vars must match /^_/u."
-          },
-          {
-            "file": "src/components/ProductPicker.jsx",
-            "line": 71,
-            "rule": "no-undef",
-            "severity": 2,
-            "message": "'glyphs' is not defined."
-          },
-          {
-            "file": "src/main.jsx",
-            "line": 27,
-            "rule": "parser",
-            "severity": 2,
-            "message": "Parsing error: Expecting Unicode escape sequence \\uXXXX"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 147,
-            "rule": "react-hooks/set-state-in-effect",
-            "severity": 1,
-            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 153,
-            "rule": "react-hooks/immutability",
-            "severity": 1,
-            "message": "Error: Cannot access variable before it is declared\n\n`missingVoiceFields` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.\n\n  151 |     setVoiceResult((current) => current || {\n  152 |       proposals: [], accep"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1255,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1334,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1337,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1343,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1346,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1352,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1355,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1367,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1368,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1370,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1371,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1373,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1374,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          }
-        ]
-      },
-      "buildMetrics": null,
-      "checks": {
-        "buildMetrics": "skipped",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "failure",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "48582145829-1",
       "createdAt": "2026-12-10T15:35:59.352Z",
@@ -9225,6 +8979,113 @@
             "name": "assets/App-DXMDpODv.js",
             "bytes": 77470,
             "gzipBytes": 23845
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49025861754-1",
+      "createdAt": "2026-12-12T21:03:12.029Z",
+      "version": "0.44.0",
+      "branch": "dev",
+      "commit": "67748e7ff81e5a89b1027e7506d2588c0b468dc6",
+      "runId": "49025861754",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49025861754",
+      "lint": {
+        "status": "failure",
+        "errors": 0,
+        "warnings": 2,
+        "findings": [
+          {
+            "file": "src/components/DeveloperPortfolioEditor.jsx",
+            "line": 17,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          },
+          {
+            "file": "src/components/SessionGreeting.jsx",
+            "line": 15,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          }
+        ]
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-12T21:03:11.187Z",
+        "assetCount": 73,
+        "totalBytes": 2527987,
+        "totalGzipBytes": 749604,
+        "javascript": {
+          "assetCount": 67,
+          "bytes": 2396265,
+          "gzipBytes": 686747
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 80004,
+          "gzipBytes": 13548
+        },
+        "largestAssets": [
+          {
+            "name": "assets/firebase-Yhie4ZH4.js",
+            "bytes": 663893,
+            "gzipBytes": 154465
+          },
+          {
+            "name": "assets/main-C38iyQ6t.js",
+            "bytes": 448868,
+            "gzipBytes": 145183
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/WorkspacePages-CV85olwe.js",
+            "bytes": 211024,
+            "gzipBytes": 60019
+          },
+          {
+            "name": "assets/PartnerPortal-B3OjAqh2.js",
+            "bytes": 104136,
+            "gzipBytes": 25332
+          },
+          {
+            "name": "assets/repository-R9di43fE.js",
+            "bytes": 89046,
+            "gzipBytes": 28317
+          },
+          {
+            "name": "assets/main-DrrycBdq.css",
+            "bytes": 80004,
+            "gzipBytes": 13548
+          },
+          {
+            "name": "assets/App-rFMBK_J-.js",
+            "bytes": 77470,
+            "gzipBytes": 23840
           }
         ]
       },
