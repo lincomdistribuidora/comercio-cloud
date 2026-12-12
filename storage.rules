@@ -41,6 +41,15 @@ service firebase.storage {
         request.resource.contentType.matches('image/(png|jpeg|webp)');
     }
 
+    // A foto é gravada pelo próprio usuário. O link com token só é exposto no portfólio publicado.
+    match /profiles/{uid}/avatar {
+      allow read: if signed() && request.auth.uid == uid;
+      allow create, update: if signed() && request.auth.uid == uid &&
+        request.resource.size > 0 && request.resource.size <= 3 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(png|jpeg|webp)');
+      allow delete: if signed() && request.auth.uid == uid;
+    }
+
     match /tenants/{tid}/public/{category}/{id} {
       // A logo só é pública quando o site do próprio tenant está publicado.
       // Membros ativos também podem visualizar a logo no painel administrativo.
