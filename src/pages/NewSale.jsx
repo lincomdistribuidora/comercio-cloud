@@ -400,6 +400,8 @@ export function NewSale({
                   </div>
                 </aside>
               </form>
+              </>
+            )}
           </>
         )}
         {step === 1 && (
