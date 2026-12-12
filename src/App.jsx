@@ -276,7 +276,7 @@ export default function App() {
       <PublicSite theme={theme} toggleTheme={toggleTheme} />
     </Suspense>
   );
-  const supportReporter = <ClientErrorReporter tenantId={w.tenantId || ""} />;
+  const supportReporter = <ClientErrorReporter tenantId={w.tenantId || ""} menuOpen={mobile} />;
   async function onboard(e) {
     e.preventDefault();
     if (!onboardIndustries.length) { w.setError("Selecione pelo menos um segmento disponível."); return; }
