@@ -130,6 +130,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [uppercaseSuggestions, setUppercaseSuggestions] = useState(false),
     [submitError, setSubmitError] = useState(""),
     [voiceSessionKey, setVoiceSessionKey] = useState(0),
+    [voiceTranscriptResetSignal, setVoiceTranscriptResetSignal] = useState(0),
     [stagedImageId, setStagedImageId] = useState(""),
     [stagedImageSource, setStagedImageSource] = useState(""),
     [voiceSearchProposal, setVoiceSearchProposal] = useState(""),
@@ -1156,10 +1157,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (name === "barcode") field.value = String(proposal.value);
     const acceptedValues = readProductFormValues();
     setProductFormValues(acceptedValues);
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     syncSubmitError(acceptedValues);
     const missing = missingVoiceFields(edit, acceptedValues);
-    setVoiceListening(false);
-    setVoiceSessionKey((key) => key + 1);
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
     setSelectedVoiceProposals((current) => current.filter((selectedName) => selectedName !== name));
@@ -1195,9 +1195,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (!acceptedNames.length) return;
     const acceptedValues = readProductFormValues();
     setProductFormValues(acceptedValues);
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     syncSubmitError(acceptedValues);
-    setVoiceListening(false);
-    setVoiceSessionKey((key) => key + 1);
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
     setSelectedVoiceProposals([]);
@@ -1403,7 +1402,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Marque os campos abaixo para definir o que o Orbit deve escutar. Com campos selecionados, as sugestões só serão acrescentadas para eles; sem seleção, o modo geral continua ativo.</p>
                   
                   <div className="mt-3">
-                    <VoiceDictation floating contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key={voiceSessionKey} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
+                    <VoiceDictation floating contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
                       ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
                       transcript: "",
                       heard: "",

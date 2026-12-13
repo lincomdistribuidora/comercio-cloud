@@ -29,6 +29,7 @@ export function VoiceDictation({
   activeLabel = "Parar Orbit",
   onListeningChange,
   onNewSession,
+  clearTranscriptSignal = 0,
   member,
   tenantId = "",
   run,
@@ -51,11 +52,17 @@ export function VoiceDictation({
   const [captureProgress, setCaptureProgress] = useState({ sample: 0, seconds: 0 });
   const [modelProgress, setModelProgress] = useState(null);
   const [voicePreferenceState, setVoicePreferenceState] = useState(null);
+  const [keepListeningAfterUtterance, setKeepListeningAfterUtterance] = useState(() => {
+    const storedKey = member?.uid ? "orbita:voice-continue:" + member.uid : "";
+    try { return !storedKey || globalThis.localStorage?.getItem(storedKey) !== "off"; }
+    catch { return true; }
+  });
   const [conversation, setConversation] = useState([]);
   const [dockOpen, setDockOpen] = useState(false);
   const recognitionRef = useRef(null);
   const activeRef = useRef(false);
   const stopRequestedRef = useRef(false);
+  const keepListeningAfterUtteranceRef = useRef(keepListeningAfterUtterance);
   const transcriptRef = useRef("");
   const restartTimerRef = useRef(null);
   const stopTimerRef = useRef(null);
@@ -77,6 +84,7 @@ export function VoiceDictation({
   const requiresEnrollment = requireProfile && member?.role !== "owner";
   const hasProfile = Array.isArray(profile?.embeddings) && profile.embeddings.length >= 2;
   const preferenceKey = `orbita:voice-match:${key}`;
+  const continuousListeningPreferenceKey = member?.uid ? "orbita:voice-continue:" + member.uid : "";
   let devicePreference;
   try {
     const stored = globalThis.localStorage?.getItem(preferenceKey);
@@ -95,6 +103,20 @@ export function VoiceDictation({
       enabled: requiresEnrollment || voiceRecognitionEnabled,
     };
   }, [profile, requiresEnrollment, voiceRecognitionEnabled]);
+
+  useEffect(() => {
+    transcriptRef.current = "";
+  }, [clearTranscriptSignal]);
+
+  useEffect(() => {
+    let enabled = true;
+    try {
+      enabled = !continuousListeningPreferenceKey ||
+        globalThis.localStorage?.getItem(continuousListeningPreferenceKey) !== "off";
+    } catch { /* padrão: continuar ouvindo */ }
+    keepListeningAfterUtteranceRef.current = enabled;
+    setKeepListeningAfterUtterance(enabled);
+  }, [continuousListeningPreferenceKey]);
 
   useEffect(() => {
     const syncPreference = (event) => {
@@ -184,6 +206,16 @@ export function VoiceDictation({
       if (wasListening) dispatchVoiceListeningChange(voiceInstanceId, false);
     };
   }, [voiceInstanceId]);
+
+  function changeKeepListeningPreference(enabled) {
+    keepListeningAfterUtteranceRef.current = enabled;
+    setKeepListeningAfterUtterance(enabled);
+    try {
+      if (continuousListeningPreferenceKey) {
+        globalThis.localStorage?.setItem(continuousListeningPreferenceKey, enabled ? "on" : "off");
+      }
+    } catch { /* preferência continuará ativa nesta sessão */ }
+  }
 
   function persistVoicePreference(enabled, activeProfile = profile) {
     setVoicePreferenceState({ key, enabled });
@@ -322,9 +354,10 @@ export function VoiceDictation({
 
   function finishRecognition(recognition, sessionFinal, reportedParts, recorder, chunks) {
     return new Promise((resolve) => {
+      let delivered = false;
       const complete = async () => {
         if (recognitionRef.current === recognition) recognitionRef.current = null;
-        if (!activeRef.current) { resolve(); return; }
+        if (!activeRef.current) { resolve(false); return; }
         let accepted = true;
         const voiceState = pendingProfileRef.current || {};
         const enrolled = voiceState.profile;
@@ -351,8 +384,9 @@ export function VoiceDictation({
           const heard = [transcriptRef.current].filter(Boolean).join(" ").trim();
           onTranscript?.(heard);
           setMessage(voiceState.enabled && enrolled?.embeddings?.length ? "Voz reconhecida neste aparelho; confira a sugestão antes de salvar." : `Órbit preparou sugestões: “${heard}”`);
+          delivered = true;
         }
-        resolve();
+        resolve(delivered);
       };
       if (recorder && recorder.state !== "inactive") {
         recorder.addEventListener("stop", complete, { once: true });
@@ -502,11 +536,16 @@ export function VoiceDictation({
         finish();
         return;
       }
-      await finishRecognition(recognition, sessionFinal, reportedParts, recorder, chunks);
+      const delivered = await finishRecognition(recognition, sessionFinal, reportedParts, recorder, chunks);
       if (!activeRef.current) return;
       if (stopRequestedRef.current) {
         finish();
         setMessage("Órbit parou de escutar. O microfone foi liberado.");
+        return;
+      }
+      if (!keepListeningAfterUtteranceRef.current && delivered) {
+        finish();
+        setMessage("Sugestão preparada. O microfone foi parado conforme sua preferência.");
         return;
       }
       restartTimerRef.current = globalThis.setTimeout(startRecognition, 250);
@@ -547,6 +586,23 @@ export function VoiceDictation({
               {profileBusy || (listening && voiceRecognitionEnabled) ? <LoaderCircle size={17} className="animate-spin" /> : listening ? <MicOff size={17} /> : <Mic size={17} />}
               {listening ? activeLabel : (requiresEnrollment || voiceRecognitionEnabled) && !hasProfile ? "Cadastrar voz para ativar" : label}
             </Button>
+            {showVoicePreference && (
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-cyan-300/40 px-3 py-2 text-xs dark:border-cyan-800" title="Salvar preferência de escuta deste usuário neste aparelho">
+                <input
+                  className="h-4 w-4 shrink-0"
+                  type="checkbox"
+                  checked={keepListeningAfterUtterance}
+                  onChange={(event) => changeKeepListeningPreference(event.target.checked)}
+                  aria-label="Continuar escutando após cada sugestão"
+                />
+                <span>
+                  <span className="block font-medium">Continuar após sugestão</span>
+                  <span className="block text-[11px] text-slate-500">
+                    {keepListeningAfterUtterance ? "O microfone seguirá ouvindo após cada sugestão." : "O microfone será pausado após cada fala reconhecida."} Preferência salva neste aparelho.
+                  </span>
+                </span>
+              </label>
+            )}
             {(!requiresEnrollment || hasProfile) && (
               <Button type="button" secondary onClick={() => { setShowProfile((value) => !value); setProfileError(""); }} disabled={profileBusy}>
                 {hasProfile ? <ShieldCheck size={16} /> : <UserRoundPlus size={16} />}
