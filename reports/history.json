@@ -1,50 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T23:17:22.815Z",
+  "updatedAt": "2026-12-13T23:37:55.709Z",
   "reports": [
-    {
-      "id": "48655316139-1",
-      "createdAt": "2026-12-10T21:48:47.662Z",
-      "version": "0.37.9",
-      "branch": "dev",
-      "commit": "f0129ec182f040fc60af11eee12afa511c864fc9",
-      "runId": "48655316139",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48655316139",
-      "lint": {
-        "status": "failure",
-        "errors": 1,
-        "warnings": 0,
-        "findings": [
-          {
-            "file": "src/pages/Menus.jsx",
-            "line": 552,
-            "rule": "parser",
-            "severity": 2,
-            "message": "Parsing error: Unexpected token \"menusPage.itemsCount\""
-          }
-        ]
-      },
-      "buildMetrics": null,
-      "checks": {
-        "buildMetrics": "skipped",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "failure",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "48655658875-1",
       "createdAt": "2026-12-10T21:50:28.366Z",
@@ -9440,6 +9397,63 @@
         "functionsTests": "success",
         "functionsCheck": "success",
         "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49179797601-1",
+      "createdAt": "2026-12-13T23:37:54.980Z",
+      "version": "0.47.6",
+      "branch": "dev",
+      "commit": "3b0a4ecfc83eb7f9b757ae0250a3d8667cde7b3e",
+      "runId": "49179797601",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49179797601",
+      "lint": {
+        "status": "failure",
+        "errors": 2,
+        "warnings": 1,
+        "findings": [
+          {
+            "file": "src/App.jsx",
+            "line": 266,
+            "rule": "react-hooks/preserve-manual-memoization",
+            "severity": 2,
+            "message": "Compilation Skipped: Existing memoization could not be preserved\n\nReact Compiler has skipped optimizing this component because the existing manual memoization could not be preserved. The inferred dependencies did not match the manually specified dependencies, which could cause th"
+          },
+          {
+            "file": "src/components/VoiceDictation.jsx",
+            "line": 129,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1495,
+            "rule": "parser",
+            "severity": 2,
+            "message": "Parsing error: Expected corresponding JSX closing tag for <div>"
+          }
+        ]
+      },
+      "buildMetrics": null,
+      "checks": {
+        "buildMetrics": "skipped",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "failure",
         "securityAudit": "passed"
       },
       "vulnerabilities": {
