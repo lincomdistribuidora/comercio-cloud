@@ -1,3 +1,10 @@
+## [0.47.6] - 2026-12-13
+
+### Improved
+- Add checkboxes for selecting complete product suggestions individually or all at once.
+- Add a bulk “Aceitar selecionadas” action and allow users to deselect suggestions before applying them.
+- Remove accepted or dismissed suggestions from the bulk selection.
+
 ## [0.47.5] - 2026-12-13
 
 ### Improved

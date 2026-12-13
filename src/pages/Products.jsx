@@ -122,6 +122,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [voiceListening, setVoiceListening] = useState(false),
     [voiceEditingField, setVoiceEditingField] = useState(""),
     [expandedVoiceProposals, setExpandedVoiceProposals] = useState([]),
+    [selectedVoiceProposals, setSelectedVoiceProposals] = useState([]),
     suggestionMicReplaceRef = useRef(""),
     [selectedPendingField, setSelectedPendingField] = useState([]),
     [uppercaseSuggestions, setUppercaseSuggestions] = useState(false),
@@ -220,6 +221,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     voiceTargetFieldRef.current = [];
     voiceFocusedFieldRef.current = null;
     setExpandedVoiceProposals([]);
+    setSelectedVoiceProposals([]);
   }, [creating, edit?.id]);
   const categories = [
     ...new Set([
@@ -567,6 +569,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     resetVoiceCaptureForSelection("Filtros removidos. Modo geral ativo: fale normalmente e o Orbit vai identificar todos os campos que conseguir.");
   }
   const currentVoiceMissing = missingVoiceFields(edit, productFormValues);
+  const completeVoiceProposalNames = [...new Set((voiceResult?.proposals || [])
+    .filter((proposal) => !voiceResult?.accepted?.includes(proposal.name) && String(proposal.value ?? "").trim())
+    .map((proposal) => proposal.name))];
+  const selectedCompleteVoiceProposalNames = selectedVoiceProposals.filter((name) => completeVoiceProposalNames.includes(name));
   function pendingVoiceFieldNames(required) {
     return currentVoiceMissing
       .map((label) => trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])
@@ -1104,6 +1110,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setVoiceSessionKey((key) => key + 1);
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
+    setSelectedVoiceProposals((current) => current.filter((selectedName) => selectedName !== name));
     suggestionMicReplaceRef.current = "";
     setVoiceResult((current) => {
       if (!current) return current;
@@ -1118,7 +1125,49 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       };
     });
   }
+  function acceptSelectedVoiceProposals() {
+    const selectedNames = selectedCompleteVoiceProposalNames.filter((name) => completeVoiceProposalNames.includes(name));
+    if (!selectedNames.length) return;
+    const acceptedNames = [];
+    for (const name of selectedNames) {
+      const proposal = voiceResult?.proposals?.find((item) => item.name === name);
+      const field = formRef.current?.elements.namedItem(name);
+      if (!proposal || !field || !String(proposal.value ?? "").trim()) continue;
+      const value = name === "productColor"
+        ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value)
+        : proposal.value;
+      setVoiceFieldValue(field, value);
+      if (name === "barcode") field.value = String(value);
+      acceptedNames.push(name);
+    }
+    if (!acceptedNames.length) return;
+    const acceptedValues = readProductFormValues();
+    setProductFormValues(acceptedValues);
+    syncSubmitError(acceptedValues);
+    setVoiceListening(false);
+    setVoiceSessionKey((key) => key + 1);
+    setVoiceEditingField("");
+    setExpandedVoiceProposals([]);
+    setSelectedVoiceProposals([]);
+    suggestionMicReplaceRef.current = "";
+    const missing = missingVoiceFields(edit, acceptedValues);
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const accepted = [...new Set([...current.accepted, ...acceptedNames])];
+      return {
+        ...current,
+        accepted,
+        missing,
+        transcript: "",
+        heard: "",
+        message: acceptedNames.length === 1
+          ? "Sugestão aceita e aplicada. Os cartões foram recolhidos."
+          : acceptedNames.length + " sugestões aceitas e aplicadas. Os cartões foram recolhidos.",
+      };
+    });
+  }
   function rejectVoiceProposal(name) {
+    setSelectedVoiceProposals((current) => current.filter((selectedName) => selectedName !== name));
     setVoiceResult((current) => {
       if (!current) return current;
       const dismissed = [...new Set([...current.dismissed, name])];
@@ -1141,6 +1190,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   function clearVoiceSuggestions() {
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
+    setSelectedVoiceProposals([]);
     setVoiceResult((current) => {
       if (!current) return current;
       const missing = missingVoiceFields();
@@ -1391,13 +1441,36 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="font-semibold">Sugestões do Orbit</p>
-                      <p className="mt-1 text-xs text-slate-500">{voiceResult.proposals.length} campo(s) com sugestão. Use a seta para revisar ou aceite diretamente.</p>
+                      <p className="mt-1 text-xs text-slate-500">{voiceResult.proposals.length} campo(s) com sugestão. Marque para aceitar várias juntas, use a seta para revisar ou aceite uma por vez.</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" secondary onClick={clearVoiceSuggestions}>Apagar sugestões</Button>
                       <Button type="button" secondary onClick={startNewVoiceAttempt}>Nova tentativa de fala</Button>
                     </div>
                   </div>
+                  {completeVoiceProposalNames.length > 0 && (
+                    <div className="mt-3 flex flex-col gap-2 rounded-md border border-cyan-200 p-2 sm:flex-row sm:items-center sm:justify-between dark:border-cyan-800">
+                      <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                        <input
+                          type="checkbox"
+                          checked={selectedCompleteVoiceProposalNames.length === completeVoiceProposalNames.length}
+                          onChange={() => setSelectedVoiceProposals(
+                            selectedCompleteVoiceProposalNames.length === completeVoiceProposalNames.length
+                              ? []
+                              : completeVoiceProposalNames,
+                          )}
+                        />
+                        Selecionar todas as sugestões completas ({selectedCompleteVoiceProposalNames.length}/{completeVoiceProposalNames.length})
+                      </label>
+                      <Button
+                        type="button"
+                        disabled={busy || selectedCompleteVoiceProposalNames.length === 0}
+                        onClick={acceptSelectedVoiceProposals}
+                      >
+                        Aceitar selecionadas ({selectedCompleteVoiceProposalNames.length})
+                      </Button>
+                    </div>
+                  )}
                   {voiceResult.proposals.length > 0 && (
                     <div className="mt-3 space-y-2">
                        {voiceResult.proposals.map((proposal) => {
@@ -1408,6 +1481,17 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                          const beforeFieldValue = productFieldValue(proposal.name).trim();
                          return (
                            <div key={proposal.name} className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                             <label className="flex items-center self-start px-2 pt-1 sm:pt-3">
+                               <input
+                                 type="checkbox"
+                                 aria-label={"Selecionar sugestão de " + (voiceFieldLabels[proposal.name] || proposal.name) + " para aceite em lote"}
+                                 checked={selectedCompleteVoiceProposalNames.includes(proposal.name)}
+                                 disabled={!completeVoiceProposalNames.includes(proposal.name)}
+                                 onChange={() => setSelectedVoiceProposals((current) => current.includes(proposal.name)
+                                   ? current.filter((name) => name !== proposal.name)
+                                   : [...current, proposal.name])}
+                               />
+                             </label>
                              <details
                                id={`orbit-suggestion-${proposal.name}`}
                                open={editingSuggestion || expandedVoiceProposals.includes(proposal.name)}
