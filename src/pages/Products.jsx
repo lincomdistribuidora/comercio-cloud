@@ -1492,6 +1492,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 <p className="mt-3 text-xs text-slate-600 dark:text-slate-300"><b>Exemplo de cadastro:</b> {voiceExampleText()}</p>
                   <p className="px-3 pb-3 text-xs text-slate-500 dark:text-slate-400">{u("voiceProductHint")}</p>
                 </div>
+              </div>
               </details>
 {voiceResult && (
                     <details
