@@ -53,7 +53,7 @@ export function UserProfilePhoto({ user }) {
     } catch (error) {
       if (error.code === "storage/object-not-found") {
         await updateProfile(firebase.auth.currentUser, { photoURL: null });
-        setPhotoURL("");
+        setPhotoState({ key: userKey, url: "" });
         setMessage("Foto de perfil removida.");
       } else setMessage(error.message || "Não foi possível remover a foto.");
     } finally {
