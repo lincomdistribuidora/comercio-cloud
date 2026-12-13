@@ -163,28 +163,26 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   function voiceMissingTip(name, label) {
     const value = (fieldName) => String(productFieldValue(fieldName, "", edit, productFormValues) ?? "").trim();
-    const context = [
-      value("name") && `produto “${value("name")}”`,
-      value("category") && `categoria ${value("category")}`,
-      value("variant") && `apresentação ${value("variant")}`,
-      value("productFamily") && `marca/família ${value("productFamily")}`,
-    ].filter(Boolean).join(", ");
-    if (name === "productFamily" && value("name")) {
-      return `Você já informou ${value("name")}. Diga a marca ou linha que identifica o produto, por exemplo “marca Exemplo”.`;
+    let tip = voiceMissingTips[label] || "Informe este campo.";
+    if (name === "productFamily") {
+      tip = `Diga a marca ou linha que identifica o produto. Exemplo: “família do produto Coca-Cola”.`;
+    } else if (name === "description") {
+      tip = "Complete a descrição com características que diferenciem o produto, como tipo, modelo ou conservação.";
+    } else if (name === "invoiceName") {
+      tip = "Diga o nome que deve aparecer na nota fiscal.";
+    } else if (name === "sku") {
+      tip = "Informe um código interno curto e único, por exemplo “PRD-001”.";
+    } else if (name === "barcode") {
+      tip = "Informe o código de barras, falando os números em sequência.";
     }
-    if (name === "description" && context) {
-      return `Com ${context}, complete com características que diferenciam o item. Exemplo: “descrição do produto: Refrigerante original em lata”.`;
-    }
-    if (name === "invoiceName" && (value("name") || value("variant"))) {
-      return `Use ${[value("name"), value("variant")].filter(Boolean).join(" ")} como referência e diga o nome que deve aparecer na nota fiscal.`;
-    }
-    if (name === "sku" && value("name")) {
-      return `Para ${value("name")}, diga um código interno curto e único, por exemplo “código do produto BEB-COC-350”.`;
-    }
-    if (name === "barcode" && value("name")) {
-      return `Agora informe o código de barras de ${value("name")}, falando os números em sequência.`;
-    }
-    return voiceMissingTips[label] || "Informe este campo.";
+    const alreadyEntered = trackedVoiceFields
+      .filter(([fieldName]) => fieldName !== name)
+      .map(([fieldName, fieldLabel]) => [fieldLabel, value(fieldName)])
+      .filter(([, fieldValue]) => fieldValue);
+    const contextNote = alreadyEntered.length
+      ? `Já informado no formulário: ${alreadyEntered.map(([fieldLabel, fieldValue]) => `${fieldLabel}: “${fieldValue}”`).join("; ")}.`
+      : "Ainda não há outros campos preenchidos.";
+    return `${tip} (${contextNote})`;
   }
   function voiceValuesFromProduct(product) {
     if (!product) return {};
@@ -1385,14 +1383,18 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                          const editingSuggestion = voiceEditingField === proposal.name;
                          const beforeFieldValue = productFieldValue(proposal.name).trim();
                          return (
-                           <div id={`orbit-suggestion-${proposal.name}`} key={proposal.name} className={`rounded-lg border-l-4 border-y border-r p-3 dark:border-y-slate-700 dark:border-r-slate-700 ${state.className}`}>
-                             <div className="flex flex-wrap items-start justify-between gap-2">
-                               <p className="font-semibold">{voiceFieldLabels[proposal.name] || proposal.name}{fromOtherField ? " • a fala corresponde a outro campo" : ""}</p>
-                               <span className="rounded-full bg-white/70 px-2 py-1 text-xs font-medium dark:bg-slate-950/50">{state.label}</span>
-                               {state.recordLabel && <span className="rounded-full bg-violet-100 px-2 py-1 text-xs font-medium text-violet-900 dark:bg-violet-950/70 dark:text-violet-200">{state.recordLabel}</span>}
-                               {state.formLabel && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-950 dark:bg-amber-950/70 dark:text-amber-200">{state.formLabel}</span>}
-                             </div>
-                             {editingSuggestion && (
+                           <details id={`orbit-suggestion-${proposal.name}`} key={proposal.name} open={editingSuggestion} className={`rounded-lg border-l-4 border-y border-r dark:border-y-slate-700 dark:border-r-slate-700 ${state.className}`}>
+                             <summary className="cursor-pointer list-none p-3">
+                               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                                 <div className="min-w-0">
+                                   <p className="font-semibold">{voiceFieldLabels[proposal.name] || proposal.name}{fromOtherField ? " • a fala corresponde a outro campo" : ""}</p>
+                                   <p className="mt-1 max-w-full truncate text-xs text-slate-600 dark:text-slate-300">{String(proposal.value ?? "").trim() || "Sem valor — expanda para editar ou falar"}</p>
+                                 </div>
+                                 <span className="rounded-full bg-white/70 px-2 py-1 text-xs font-medium dark:bg-slate-950/50">{state.label}</span>
+                               </div>
+                             </summary>
+                             <div className="border-t border-slate-200 p-3 dark:border-slate-700">
+{editingSuggestion && (
                                <div className="mt-2 grid gap-2 rounded-md border border-slate-300 bg-white/60 p-2 text-sm dark:border-slate-700 dark:bg-slate-950/30 sm:grid-cols-2">
                                  <div><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Antes · formulário</span><p className="mt-1 break-words">{beforeFieldValue || "Campo vazio"}</p></div>
                                  <div><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Depois · sugestão</span><p className="mt-1 break-words">{String(proposal.value ?? "").trim() || "Sem valor — digite ou fale para sugerir"}</p></div>
@@ -1435,7 +1437,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                <Button type="button" secondary onClick={() => clearVoiceField(proposal.name)}>Limpar campo</Button>
                                {!accepted && <Button type="button" secondary onClick={() => rejectVoiceProposal(proposal.name)}>Recusar</Button>}
                              </div>
-                           </div>
+                             </div>
+                           </details>
                          );
                        })}
                      </div>

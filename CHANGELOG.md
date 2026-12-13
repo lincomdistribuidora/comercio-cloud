@@ -1,3 +1,10 @@
+## [0.47.4] - 2026-12-13
+
+### Improved
+- Keep the Coca-Cola phrase only as a concrete example in the pending brand/family field tip; use generic field placeholders in the overall voice example.
+- Append the other values currently present in the form to each pending-field tip, so accepted and manually entered values guide the next instruction.
+- Display voice suggestions as a compact list of collapsed cards; automatically expand only the card currently being edited.
+
 ## [0.47.3] - 2026-12-13
 
 ### Improved
