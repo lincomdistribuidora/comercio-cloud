@@ -24,6 +24,9 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
   const [allowNegativeStock, setAllowNegativeStock] = useState(
     d.settings.allowNegativeStock === true,
   );
+  const [requireVoiceProfile, setRequireVoiceProfile] = useState(
+    d.settings.requireVoiceProfile === true,
+  );
   if (member.role !== "owner") return <Card>{t("denied")}</Card>;
   const s = d.settings;
   return (
@@ -41,6 +44,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             await run("settings", {
               ...form(e),
               allowNegativeStock: modules.includes("stock") && allowNegativeStock,
+              requireVoiceProfile,
               sectors: industries,
               modules,
               ...(!isFirebase ? { loginMethods: methods } : {}),
@@ -155,6 +159,27 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             {t("settings.currencyHint")}
           </p>
           </div>
+          </CollapsibleSection>
+          <CollapsibleSection
+            title="Reconhecimento de voz do Órbit"
+            description="O controle começa desligado. Quando ligado, funcionários precisam cadastrar o próprio perfil antes de usar comandos pelo microfone."
+            className="sm:col-span-2"
+          >
+            <fieldset className="space-y-2 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+              <legend className="px-2 font-medium">Exigência para funcionários</legend>
+              <label className="flex items-start gap-3 text-sm font-medium">
+                <input
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded p-0"
+                  type="checkbox"
+                  checked={requireVoiceProfile}
+                  onChange={(event) => setRequireVoiceProfile(event.target.checked)}
+                />
+                Exigir cadastro individual do perfil de voz para usar o microfone do Órbit
+              </label>
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                Desativado por padrão. Esta regra não bloqueia o acesso à conta nem as funções sem microfone. O proprietário pode cadastrar o próprio perfil voluntariamente.
+              </p>
+            </fieldset>
           </CollapsibleSection>
           {!isFirebase && (
             <CollapsibleSection

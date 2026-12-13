@@ -1,6 +1,6 @@
 {
   "name": "comercio-cloud",
-  "version": "0.46.0",
+  "version": "0.47.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -20,7 +20,9 @@
     "quality:build-metrics": "node scripts/measure-build.mjs",
     "deploy:function": "node scripts/deploy-functions-sequential.mjs",
     "deploy:functions": "node scripts/deploy-functions-sequential.mjs --all",
-    "i18n:check": "node scripts/check-i18n.mjs"
+    "i18n:check": "node scripts/check-i18n.mjs",
+    "predev": "node scripts/prepare-speaker-model.mjs",
+    "prebuild": "node scripts/prepare-speaker-model.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",
@@ -30,7 +32,9 @@
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-i18next": "^15.0.0"
+    "react-i18next": "^15.0.0",
+    "@sherpaw/preloader": "0.3.0",
+    "@sherpaw/speaker-identification": "0.3.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.0",

@@ -6,6 +6,7 @@ const Storefront = lazy(() => import("./pages/Storefront.jsx").then((m) => ({ de
 const WebsiteSettings = lazy(() => import("./pages/WebsiteSettings.jsx").then((m) => ({ default: m.WebsiteSettings })));
 import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
+import { UserProfilePhoto } from "./components/UserProfilePhoto";
 import { LoadingSplash } from "./components/LoadingSplash";
 import { ConnectionStatus } from "./components/ConnectionStatus";
 import { StorageStatus } from "./components/StorageStatus";
@@ -535,6 +536,7 @@ export default function App() {
               settings={appData?.settings}
             />
           </div>
+          <UserProfilePhoto user={w.user} />
           <div className="my-5 rounded-xl bg-mist p-3" data-help-workspace>
             <p className="mb-2 text-xs text-slate-400 dark:text-slate-400">
               {w.user.platformAdmin ? "Administrador da plataforma" : t("workspace")}

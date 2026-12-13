@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff } from "lucide-react";
+import { Mic, MicOff, ShieldCheck, Trash2, UserRoundPlus } from "lucide-react";
 import { Button } from "./ui";
+import { compareVoiceEmbedding, extractVoiceEmbedding, captureVoiceClip } from "../application/voiceSpeaker";
+import { deleteLocalVoiceProfile, readLocalVoiceProfile, saveLocalVoiceProfile, voiceProfileKey } from "../application/voiceProfileStore";
+import { isFirebase } from "../infrastructure/firebase";
 
-/** Escuta contínua sem armazenar gravações; encerra a captura também quando o navegador não dispara onend. */
+const VOICE_TERMS_VERSION = "voice-profile-v1";
+const VOICE_MATCH_THRESHOLD = 0.68;
+
+/**
+ * Captura transcrição pelo navegador. Quando há um perfil, verifica localmente
+ * cada bloco de fala antes de enviar a transcrição para a tela de operação.
+ */
 export function VoiceDictation({
   onTranscript,
   onUtterance,
@@ -10,16 +19,75 @@ export function VoiceDictation({
   activeLabel = "Parar Orbit",
   onListeningChange,
   onNewSession,
+  member,
+  tenantId = "",
+  run,
+  requireProfile = false,
 }) {
   const [listening, setListening] = useState(false);
   const [message, setMessage] = useState("");
+  const [profile, setProfile] = useState(null);
+  const [profileReady, setProfileReady] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const [storageMode, setStorageMode] = useState("device");
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileProgress, setProfileProgress] = useState("");
+  const [profileError, setProfileError] = useState("");
   const recognitionRef = useRef(null);
   const activeRef = useRef(false);
   const transcriptRef = useRef("");
   const restartTimerRef = useRef(null);
   const stopTimerRef = useRef(null);
+  const verifyStreamRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const pendingProfileRef = useRef(profile);
+  const key = member?.uid && tenantId ? voiceProfileKey(tenantId, member.uid) : "";
   const SpeechRecognition =
     globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+  const requiresEnrollment = requireProfile && member?.role !== "owner";
+  const hasProfile = Array.isArray(profile?.embeddings) && profile.embeddings.length >= 2;
+
+  useEffect(() => { pendingProfileRef.current = profile; }, [profile]);
+
+  useEffect(() => {
+    let active = true;
+    setProfileReady(false);
+    setProfile(null);
+    const cloudProfile = member?.voiceProfile?.storage === "cloud" ? member.voiceProfile : null;
+    if (cloudProfile) {
+      setProfile(cloudProfile);
+      setStorageMode("cloud");
+      setProfileReady(true);
+      return () => { active = false; };
+    }
+    setStorageMode("device");
+    if (!key) {
+      setProfileReady(true);
+      return () => { active = false; };
+    }
+    readLocalVoiceProfile(key).then((saved) => {
+      if (!active) return;
+      setProfile(saved || null);
+      setProfileReady(true);
+    }).catch((error) => {
+      if (active) {
+        setProfileError(error.message || "Não foi possível abrir o perfil local.");
+        setProfileReady(true);
+      }
+    });
+    return () => { active = false; };
+  }, [key, member?.voiceProfile]);
+
+  function releaseCapture() {
+    const recorder = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    if (recorder && recorder.state !== "inactive") {
+      try { recorder.stop(); } catch { /* já encerrado */ }
+    }
+    verifyStreamRef.current?.getTracks().forEach((track) => track.stop());
+    verifyStreamRef.current = null;
+  }
 
   function finish() {
     activeRef.current = false;
@@ -28,6 +96,7 @@ export function VoiceDictation({
     restartTimerRef.current = null;
     stopTimerRef.current = null;
     recognitionRef.current = null;
+    releaseCapture();
     setListening(false);
     onListeningChange?.(false);
   }
@@ -37,14 +106,145 @@ export function VoiceDictation({
     globalThis.clearTimeout(restartTimerRef.current);
     globalThis.clearTimeout(stopTimerRef.current);
     try { recognitionRef.current?.abort(); } catch { /* já encerrado */ }
-    recognitionRef.current = null;
+    try { mediaRecorderRef.current?.stop(); } catch { /* já encerrado */ }
+    verifyStreamRef.current?.getTracks().forEach((track) => track.stop());
+    verifyStreamRef.current = null;
+    mediaRecorderRef.current = null;
   }, []);
+
+  async function enroll() {
+    if (!key || !member?.uid) {
+      setProfileError("Entre em um estabelecimento para configurar seu perfil de voz.");
+      return;
+    }
+    if (!termsAccepted) {
+      setProfileError("Aceite os termos do recurso de voz antes de cadastrar o perfil.");
+      return;
+    }
+    if (storageMode === "cloud" && !isFirebase) {
+      setProfileError("A sincronização em nuvem fica disponível no ambiente Firebase.");
+      return;
+    }
+    setProfileBusy(true);
+    setProfileError("");
+    setProfileProgress("Preparando o modelo local…");
+    try {
+      const embeddings = [];
+      for (let sample = 1; sample <= 3; sample += 1) {
+        setProfileProgress(`Gravação ${sample} de 3: fale sozinho por quatro segundos…`);
+        const clip = await captureVoiceClip({ seconds: 4 });
+        setProfileProgress(`Analisando gravação ${sample} de 3 no dispositivo…`);
+        embeddings.push(await extractVoiceEmbedding(clip));
+      }
+      const next = {
+        storage: storageMode,
+        embeddings,
+        model: "sherpaw-campplus-zh-en-advanced@5fc23543",
+        termsVersion: VOICE_TERMS_VERSION,
+        termsAcceptedAt: new Date().toISOString(),
+      };
+      if (storageMode === "cloud") {
+        await run("voiceProfile", { profile: next });
+      } else {
+        if (isFirebase) await run("voiceConsent", { accepted: true, termsVersion: VOICE_TERMS_VERSION, storage: "device" });
+        await saveLocalVoiceProfile(key, next);
+      }
+      setProfile(next);
+      setTermsAccepted(false);
+      setProfileProgress("Perfil salvo. As gravações usadas no cadastro foram descartadas.");
+    } catch (error) {
+      setProfileError(error.message || "Não foi possível cadastrar o perfil de voz.");
+      setProfileProgress("");
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
+  async function moveProfile() {
+    if (!profile || storageMode === profile.storage || profileBusy) return;
+    if (storageMode === "cloud" && !isFirebase) {
+      setProfileError("A sincronização em nuvem fica disponível no ambiente Firebase.");
+      return;
+    }
+    setProfileBusy(true);
+    setProfileError("");
+    try {
+      const next = { ...profile, storage: storageMode };
+      if (storageMode === "cloud") {
+        await run("voiceProfile", { profile: next });
+        await deleteLocalVoiceProfile(key);
+      } else {
+        await saveLocalVoiceProfile(key, next);
+        await run("voiceProfile", { remove: true, storage: "device" });
+      }
+      setProfile(next);
+      setProfileProgress(storageMode === "cloud" ? "Perfil sincronizado com sua conta." : "Perfil transferido para este aparelho.");
+    } catch (error) {
+      setProfileError(error.message || "Não foi possível mover o perfil.");
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
+  async function removeProfile() {
+    if (!profile || profileBusy) return;
+    setProfileBusy(true);
+    setProfileError("");
+    try {
+      if (profile.storage === "cloud") await run("voiceProfile", { remove: true, revokeConsent: true });
+      else {
+        await deleteLocalVoiceProfile(key);
+        if (isFirebase) await run("voiceConsent", { revoked: true });
+      }
+      setProfile(null);
+      pendingProfileRef.current = null;
+      setProfileProgress("Perfil de voz removido.");
+    } catch (error) {
+      setProfileError(error.message || "Não foi possível remover o perfil.");
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
+  function finishRecognition(recognition, sessionFinal, reportedParts, recorder, chunks) {
+    return new Promise((resolve) => {
+      const complete = async () => {
+        if (recognitionRef.current === recognition) recognitionRef.current = null;
+        if (!activeRef.current) { resolve(); return; }
+        let accepted = true;
+        const enrolled = pendingProfileRef.current;
+        if (enrolled?.embeddings?.length && sessionFinal) {
+          try {
+            const blob = new Blob(chunks, { type: recorder?.mimeType || "audio/webm" });
+            const embedding = await extractVoiceEmbedding(blob);
+            accepted = compareVoiceEmbedding(embedding, enrolled.embeddings) >= VOICE_MATCH_THRESHOLD;
+          } catch (error) {
+            accepted = false;
+            setMessage(error.message || "Não consegui validar este trecho de fala.");
+          }
+          if (!accepted) setMessage("Voz diferente ou áudio com ruído. Nenhum comando foi aplicado; fale novamente.");
+        }
+        if (accepted && sessionFinal) {
+          transcriptRef.current = [transcriptRef.current, sessionFinal].filter(Boolean).join(" ").trim();
+          for (const part of reportedParts) onUtterance?.(part);
+          const heard = [transcriptRef.current].filter(Boolean).join(" ").trim();
+          onTranscript?.(heard);
+          setMessage(enrolled?.embeddings?.length ? "Voz reconhecida localmente; confira a sugestão antes de salvar." : `Orbit interpretou: “${heard}”`);
+        }
+        resolve();
+      };
+      if (recorder && recorder.state !== "inactive") {
+        recorder.addEventListener("stop", complete, { once: true });
+        try { recorder.stop(); } catch { complete(); }
+      } else complete();
+    });
+  }
 
   function stop() {
     activeRef.current = false;
     globalThis.clearTimeout(restartTimerRef.current);
     restartTimerRef.current = null;
-    setMessage("Orbit está encerrando a escuta...");
+    setMessage("Orbit está encerrando a escuta…");
     stopTimerRef.current = globalThis.setTimeout(() => {
       try { recognitionRef.current?.abort(); } catch { /* já encerrado */ }
       finish();
@@ -63,10 +263,19 @@ export function VoiceDictation({
     }
   }
 
-  function start() {
+  async function start() {
     if (activeRef.current) return;
+    if (!profileReady) {
+      setMessage("Carregando o perfil de voz…");
+      return;
+    }
+    if (requiresEnrollment && !hasProfile) {
+      setShowProfile(true);
+      setMessage("A empresa exige o cadastro do seu perfil de voz antes de usar o Orbit pelo microfone.");
+      return;
+    }
     if (!SpeechRecognition) {
-      setMessage("Reconhecimento contínuo indisponível neste navegador. Use Chrome ou Edge atualizado.");
+      setMessage("Reconhecimento de fala indisponível neste navegador. Use Chrome ou Edge atualizado.");
       return;
     }
     activeRef.current = true;
@@ -74,85 +283,175 @@ export function VoiceDictation({
     onNewSession?.();
     setListening(true);
     onListeningChange?.(true);
-    setMessage("Orbit está escutando; suas sugestões permanecem salvas ao pausar.");
-
-    function startRecognition() {
-      if (!activeRef.current) return;
-      const recognition = new SpeechRecognition();
-      let sessionFinal = "";
-      const reportedFinalIndexes = new Set();
-      recognitionRef.current = recognition;
-      recognition.lang = "pt-BR";
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
-      recognition.onresult = (event) => {
-        const finalParts = [];
-        const interimParts = [];
-        const results = Array.from(event.results || []);
-        for (let index = 0; index < results.length; index += 1) {
-          const result = results[index];
-          const part = result[0]?.transcript?.trim();
-          if (!part) continue;
-          if (result.isFinal) {
-            finalParts.push(part);
-            if (!reportedFinalIndexes.has(index)) {
-              reportedFinalIndexes.add(index);
-              onUtterance?.(part);
-            }
-          } else interimParts.push(part);
-        }
-        sessionFinal = finalParts.join(" ");
-        const heard = [transcriptRef.current, sessionFinal, interimParts.join(" ")]
-          .filter(Boolean).join(" ").trim();
-        if (heard) {
-          onTranscript?.(heard);
-          setMessage(`Orbit está interpretando a fala e preparando sugestões: “${heard}”`);
-        }
-      };
-      recognition.onerror = (event) => {
-        if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
-          activeRef.current = false;
-          try { recognition.stop(); } catch { /* evento pode já ter parado */ }
-          finish();
-          setMessage("Não consegui acessar o microfone. Confira a permissão do navegador.");
-        } else if (event.error !== "no-speech" && event.error !== "aborted") {
-          setMessage("A escuta foi interrompida. Toque em Ativar Orbit para continuar.");
-        }
-      };
-      recognition.onend = () => {
-        if (sessionFinal) transcriptRef.current = [transcriptRef.current, sessionFinal].filter(Boolean).join(" ").trim();
-        if (recognitionRef.current === recognition) recognitionRef.current = null;
-        if (activeRef.current) {
-          restartTimerRef.current = globalThis.setTimeout(startRecognition, 250);
-        } else {
-          globalThis.clearTimeout(stopTimerRef.current);
-          stopTimerRef.current = null;
-          setListening(false);
-          onListeningChange?.(false);
-          setMessage("Orbit parou de escutar. O microfone foi liberado.");
-        }
-      };
-      try { recognition.start(); }
-      catch {
-        activeRef.current = false;
-        try { recognition.abort(); } catch { /* já encerrado */ }
+    setMessage(hasProfile ? "Orbit está escutando e validará a voz localmente…" : "Orbit está escutando; suas sugestões permanecem salvas ao pausar.");
+    if (hasProfile) {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder)
+          throw new Error("A validação local requer Chrome ou Edge atualizado em HTTPS/localhost.");
+        verifyStreamRef.current = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
+        if (!activeRef.current) { releaseCapture(); return; }
+      } catch (error) {
         finish();
-        setMessage("Não foi possível iniciar o microfone. Confira se outra aba já está usando-o.");
+        setMessage(error.message || "Não consegui abrir o microfone para validar a voz.");
+        return;
       }
     }
     startRecognition();
   }
 
+  function startRecognition() {
+    if (!activeRef.current) return;
+    const recognition = new SpeechRecognition();
+    let sessionFinal = "";
+    const reportedParts = [];
+    const reportedFinalIndexes = new Set();
+    let recorder = null;
+    const chunks = [];
+    if (pendingProfileRef.current?.embeddings?.length && verifyStreamRef.current) {
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"].find((type) => MediaRecorder.isTypeSupported(type)) || "";
+      recorder = new MediaRecorder(verifyStreamRef.current, mimeType ? { mimeType } : undefined);
+      recorder.addEventListener("dataavailable", (event) => { if (event.data?.size) chunks.push(event.data); });
+      mediaRecorderRef.current = recorder;
+      recorder.start(500);
+    }
+    recognitionRef.current = recognition;
+    recognition.lang = "pt-BR";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = (event) => {
+      const finalParts = [];
+      const interimParts = [];
+      const results = Array.from(event.results || []);
+      for (let index = 0; index < results.length; index += 1) {
+        const result = results[index];
+        const part = result[0]?.transcript?.trim();
+        if (!part) continue;
+        if (result.isFinal) {
+          finalParts.push(part);
+          if (!reportedFinalIndexes.has(index)) {
+            reportedFinalIndexes.add(index);
+            reportedParts.push(part);
+          }
+        } else interimParts.push(part);
+      }
+      sessionFinal = finalParts.join(" ");
+      if (pendingProfileRef.current?.embeddings?.length) {
+        if (sessionFinal || interimParts.length) setMessage("Fala capturada; aguardando validação local do perfil…");
+        return;
+      }
+      const heard = [transcriptRef.current, sessionFinal, interimParts.join(" ")]
+        .filter(Boolean).join(" ").trim();
+      if (heard) {
+        onTranscript?.(heard);
+        setMessage(`Orbit está interpretando a fala e preparando sugestões: “${heard}”`);
+      }
+    };
+    recognition.onerror = (event) => {
+      if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
+        activeRef.current = false;
+        try { recognition.stop(); } catch { /* evento pode já ter parado */ }
+        finish();
+        setMessage("Não consegui acessar o microfone. Confira a permissão do navegador.");
+      } else if (event.error !== "no-speech" && event.error !== "aborted") {
+        setMessage("A escuta foi interrompida. Toque em Ativar Orbit para continuar.");
+      }
+    };
+    recognition.onend = async () => {
+      if (!activeRef.current) {
+        if (recorder && recorder.state !== "inactive") {
+          const done = new Promise((resolve) => recorder.addEventListener("stop", resolve, { once: true }));
+          try { recorder.stop(); await done; } catch { /* já encerrado */ }
+        }
+        finish();
+        return;
+      }
+      await finishRecognition(recognition, sessionFinal, reportedParts, recorder, chunks);
+      if (!activeRef.current) return;
+      restartTimerRef.current = globalThis.setTimeout(startRecognition, 250);
+    };
+    try { recognition.start(); }
+    catch {
+      activeRef.current = false;
+      try { recognition.abort(); } catch { /* já encerrado */ }
+      finish();
+      setMessage("Não foi possível iniciar o microfone. Confira se outra aba já está usando-o.");
+    }
+  }
+
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Button type="button" secondary={!listening} onClick={listening ? stop : start} aria-pressed={listening}>
-        {listening ? <MicOff size={17} /> : <Mic size={17} />}
-        {listening ? activeLabel : label}
-      </Button>
-      <p className={`text-sm ${listening ? "font-semibold text-emerald-700 dark:text-emerald-300" : "text-slate-500"}`} role="status" aria-live="polite">
-        {message}
-      </p>
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" secondary={!listening} onClick={listening ? stop : start} aria-pressed={listening} disabled={!profileReady || profileBusy}>
+          {listening ? <MicOff size={17} /> : <Mic size={17} />}
+          {listening ? activeLabel : requiresEnrollment && !hasProfile ? "Cadastrar voz para ativar" : label}
+        </Button>
+        {!requiresEnrollment && !hasProfile && (
+          <Button type="button" secondary onClick={() => { setShowProfile((value) => !value); setProfileError(""); }}>
+            <UserRoundPlus size={16} /> {showProfile ? "Fechar perfil de voz" : "Cadastrar minha voz"}
+          </Button>
+        )}
+        {hasProfile && (
+          <Button type="button" secondary onClick={() => { setShowProfile((value) => !value); setProfileError(""); }}>
+            <ShieldCheck size={16} /> {showProfile ? "Fechar perfil" : "Gerenciar minha voz"}
+          </Button>
+        )}
+        <p className={`text-sm ${listening ? "font-semibold text-emerald-700 dark:text-emerald-300" : "text-slate-500"}`} role="status" aria-live="polite">
+          {message || (requiresEnrollment && !hasProfile ? "O administrador exige o cadastro do perfil de voz para usar comandos por microfone." : "")}
+        </p>
+      </div>
+      {showProfile && (
+        <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-700 dark:bg-slate-900/60" aria-label="Configuração do perfil de voz">
+          <div>
+            <h3 className="font-semibold">Perfil de voz do Orbit</h3>
+            <p className="mt-1 text-slate-600 dark:text-slate-300">As gravações de cadastro e a validação biométrica são processadas no aparelho e descartadas. O perfil numérico pode ficar só neste aparelho ou sincronizado com a conta; o registro do aceite dos termos fica no cadastro deste estabelecimento. A transcrição usa o serviço de fala do navegador, que pode processar áudio conforme as configurações e a política do próprio navegador. O modelo está em fase experimental; ele pode rejeitar sua voz ou aceitar uma voz parecida. Não use como autenticação de conta. Confirme operações importantes na tela.</p>
+          </div>
+          <label className="block">
+            <span className="mb-1 block font-medium">Onde salvar meu perfil</span>
+            <select value={storageMode} onChange={(event) => setStorageMode(event.target.value)} className="w-full sm:max-w-sm">
+              <option value="device">Somente neste aparelho</option>
+              <option value="cloud" disabled={!isFirebase}>Sincronizar com minha conta na nuvem</option>
+            </select>
+          </label>
+          {profile && profile.storage !== storageMode && (
+            <Button type="button" secondary disabled={profileBusy} onClick={moveProfile}>
+              Mover perfil {storageMode === "cloud" ? "para a nuvem" : "para este aparelho"}
+            </Button>
+          )}
+          {profile && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">Perfil salvo {profile.storage === "cloud" ? "na nuvem desta empresa" : "neste aparelho"}. O aceite fica registrado no estabelecimento.</p>
+          )}
+          {!profile && (
+            <>
+              <details className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                <summary className="cursor-pointer font-medium">Termos do recurso de voz</summary>
+                <div className="mt-2 space-y-2 text-slate-600 dark:text-slate-300">
+                  <p>Ao aceitar, você autoriza o uso de três amostras curtas para gerar um perfil biométrico de voz destinado a filtrar comandos enviados ao Orbit neste estabelecimento. As gravações não são mantidas pelo Órbita; somente os vetores do perfil e o registro do aceite são salvos no local escolhido.</p>
+                  <p>Se escolher sincronização, o perfil fica associado à sua conta neste estabelecimento e pode ser removido por você a qualquer momento. Se o administrador exigir cadastro, o microfone do Orbit ficará indisponível para você até concluir o cadastro, mas as demais funções do sistema permanecem acessíveis.</p>
+                  <p>O reconhecimento pode errar, não confirma identidade com garantia e não substitui senha, login ou conferência humana. A transcrição de fala continua dependendo do serviço de reconhecimento de fala disponível no navegador.</p>
+                </div>
+              </details>
+              <label className="flex items-start gap-2">
+                <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} />
+                <span>Li e aceito os termos do recurso de voz, incluindo o processamento biométrico descrito acima.</span>
+              </label>
+              <Button type="button" disabled={!termsAccepted || profileBusy} onClick={enroll}>
+                <Mic size={16} /> {profileBusy ? "Cadastrando…" : "Gravar três amostras e cadastrar"}
+              </Button>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Grave em local silencioso. Fale normalmente e sem outra pessoa falando ao mesmo tempo. O primeiro uso baixa o modelo e o runtime local para este aparelho (cerca de 40 MB; o navegador pode reutilizar o cache).</p>
+            </>
+          )}
+          {profileProgress && <p role="status" className="text-emerald-700 dark:text-emerald-300">{profileProgress}</p>}
+          {profileError && <p role="alert" className="text-red-700 dark:text-red-300">{profileError}</p>}
+          {profile && (
+            <Button type="button" secondary disabled={profileBusy} onClick={removeProfile}>
+              <Trash2 size={16} /> Remover meu perfil de voz
+            </Button>
+          )}
+        </section>
+      )}
     </div>
   );
 }

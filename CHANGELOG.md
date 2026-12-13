@@ -1,3 +1,14 @@
+## [0.47.0] - 2026-12-13
+
+### Added
+- Added optional distributor policy to require employees to enroll a voice profile before using Orbit microphone commands; disabled by default and never blocks account sign-in.
+- Added local on-device speaker-profile enrollment, command filtering, device-only or account-cloud storage selection, deletion and versioned terms acceptance records.
+- Added a private account-profile photo control for every workspace user and reused the account photo as the default in the developer portfolio editor.
+
+### Notes
+- Voice matching runs locally with an experimental speaker model; voice samples are discarded and only the profile vectors are retained in the selected location. The first use downloads approximately 40 MB of model/runtime assets.
+- Browser speech-to-text may use a browser provider according to its own settings. Voice matching is a best-effort filter, not authentication, and important actions still require review.
+
 ## [0.46.0] - 2026-12-13
 
 ### Added
