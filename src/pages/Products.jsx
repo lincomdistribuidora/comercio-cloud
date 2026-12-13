@@ -141,6 +141,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [manualInvoiceExpanded, setManualInvoiceExpanded] = useState(false),
     [manualPricingExpanded, setManualPricingExpanded] = useState(false),
     [orbitAssistantExpanded, setOrbitAssistantExpanded] = useState(false),
+    [orbitConversationExpanded, setOrbitConversationExpanded] = useState(false),
     [manualFieldsExpanded, setManualFieldsExpanded] = useState(false),
     [expandedVoiceProposals, setExpandedVoiceProposals] = useState([]),
     [selectedVoiceProposals, setSelectedVoiceProposals] = useState([]),
@@ -279,6 +280,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setExpandedVoiceProposals([]);
     setSelectedVoiceProposals([]);
     setOrbitAssistantExpanded(false);
+    setOrbitConversationExpanded(false);
     setManualFieldsExpanded(false);
     setIdentityVisualExpanded(false);
     setManualProductInfoExpanded(false);
@@ -1439,10 +1441,21 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <ProductDisclosureIcon open={orbitAssistantExpanded} />
               </summary>
               <div className="border-t border-cyan-300/50 p-4 dark:border-cyan-800/60">
-              <div className="flex items-start gap-3">
-                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-cyan-700 text-2xl text-white" aria-hidden="true">🤖</div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-semibold">Fale com o Órbit ou revise as sugestões</h3>
+              <details
+                open={orbitConversationExpanded}
+                onToggle={(event) => setOrbitConversationExpanded(event.currentTarget.open)}
+                className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                  <span className="min-w-0">
+                    <span className="block font-semibold">Fale com o Órbit ou revise as sugestões</span>
+                    <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Microfone, filtros de campo e orientação de fala.</span>
+                  </span>
+                  <ProductDisclosureIcon open={orbitConversationExpanded} />
+                </summary>
+                <div className="border-t border-cyan-200 dark:border-cyan-900">
+              <div className="px-3 pb-3">
+                <div>
                   <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-md border border-cyan-300 bg-white/70 p-3 text-sm font-medium dark:border-cyan-800 dark:bg-slate-950/30">
                     <input
                       type="checkbox"
@@ -1465,7 +1478,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     }))} label="Ativar Orbit" activeLabel="Parar Orbit" />
                   </div>
                 </div>
-              </div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <Button type="button" secondary onClick={selectAllVoiceFields}>{selectedPendingField.length ? "Limpar filtros e campos selecionados" : "Falar com todos os campos"}</Button>
                     <span className="text-sm text-slate-600 dark:text-slate-300">
@@ -1478,6 +1490,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   {voiceResult?.heard && <p className="mt-2 rounded-md bg-cyan-100 p-2 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
                   {voiceResult?.message && <p role="status" className="mt-2 rounded-md border border-cyan-300 bg-white/80 p-2 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
 <p className="mt-3 text-xs text-slate-600 dark:text-slate-300"><b>Exemplo de cadastro:</b> {voiceExampleText()}</p>
+                  <p className="px-3 pb-3 text-xs text-slate-500 dark:text-slate-400">{u("voiceProductHint")}</p>
+                </div>
+              </details>
 {voiceResult && (
                     <details
                       open={voiceAttentionExpanded}
@@ -1764,7 +1779,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   </div>
                 </details>
               )}
-              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{u("voiceProductHint")}</p>
               </div>
             </details>
 
