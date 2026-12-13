@@ -1,50 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-13T21:24:47.098Z",
+  "updatedAt": "2026-12-13T22:14:17.556Z",
   "reports": [
-    {
-      "id": "48654292188-1",
-      "createdAt": "2026-12-10T21:43:09.600Z",
-      "version": "0.37.9",
-      "branch": "dev",
-      "commit": "80aacb715dafea088905a23fa3244a9ea4813b62",
-      "runId": "48654292188",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48654292188",
-      "lint": {
-        "status": "failure",
-        "errors": 1,
-        "warnings": 0,
-        "findings": [
-          {
-            "file": "src/pages/Menus.jsx",
-            "line": 552,
-            "rule": "parser",
-            "severity": 2,
-            "message": "Parsing error: Unexpected token \"menusPage.itemsCount\""
-          }
-        ]
-      },
-      "buildMetrics": null,
-      "checks": {
-        "buildMetrics": "skipped",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "failure",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "48654509996-1",
       "createdAt": "2026-12-10T21:43:56.406Z",
@@ -9006,6 +8963,134 @@
             "name": "assets/App-amNV6kTK.js",
             "bytes": 83693,
             "gzipBytes": 25370
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49171001305-1",
+      "createdAt": "2026-12-13T22:14:16.892Z",
+      "version": "0.47.6",
+      "branch": "dev",
+      "commit": "0bd126d435e81da18b6a1be0e5a474e03466c60f",
+      "runId": "49171001305",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49171001305",
+      "lint": {
+        "status": "failure",
+        "errors": 1,
+        "warnings": 4,
+        "findings": [
+          {
+            "file": "src/App.jsx",
+            "line": 266,
+            "rule": "react-hooks/preserve-manual-memoization",
+            "severity": 2,
+            "message": "Compilation Skipped: Existing memoization could not be preserved\n\nReact Compiler has skipped optimizing this component because the existing manual memoization could not be preserved. The inferred dependencies did not match the manually specified dependencies, which could cause th"
+          },
+          {
+            "file": "src/components/VoiceDictation.jsx",
+            "line": 118,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 262,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1476,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1528,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          }
+        ]
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-13T22:14:16.252Z",
+        "assetCount": 77,
+        "totalBytes": 15041053,
+        "totalGzipBytes": 4161827,
+        "javascript": {
+          "assetCount": 70,
+          "bytes": 2569478,
+          "gzipBytes": 741082
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 83596,
+          "gzipBytes": 14121
+        },
+        "largestAssets": [
+          {
+            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
+            "bytes": 12336261,
+            "gzipBytes": 3357314
+          },
+          {
+            "name": "assets/firebase-BwoV5Re7.js",
+            "bytes": 663893,
+            "gzipBytes": 154465
+          },
+          {
+            "name": "assets/main-Un9B6nBM.js",
+            "bytes": 494688,
+            "gzipBytes": 159844
+          },
+          {
+            "name": "assets/WorkspacePages-DcAp69xZ.js",
+            "bytes": 249954,
+            "gzipBytes": 71388
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/PartnerPortal-CiBf-14A.js",
+            "bytes": 104350,
+            "gzipBytes": 25418
+          },
+          {
+            "name": "assets/repository-BHNmnm_I.js",
+            "bytes": 91221,
+            "gzipBytes": 28975
+          },
+          {
+            "name": "assets/App-DRRy_fen.js",
+            "bytes": 83693,
+            "gzipBytes": 25377
           }
         ]
       },
