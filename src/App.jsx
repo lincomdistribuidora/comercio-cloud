@@ -521,12 +521,12 @@ export default function App() {
           <button
             type="button"
             aria-label={t("closeMenu")}
-            className="fixed inset-y-0 left-72 right-0 z-20 bg-black/40 lg:hidden"
+            className="fixed inset-y-0 left-[min(18rem,calc(100vw-2rem))] right-0 z-20 bg-black/40 lg:hidden"
             onClick={() => setMobile(false)}
           />
         )}
         <aside
-          className={`${mobile ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-72 overflow-y-auto flex-col border-r border-slate-200 dark:border-slate-700 bg-surface p-5 lg:sticky lg:top-0 lg:flex lg:h-screen`}
+          className={`${mobile ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-[min(18rem,calc(100vw-2rem))] overflow-y-auto flex-col border-r border-slate-200 dark:border-slate-700 bg-surface p-5 lg:sticky lg:top-0 lg:flex lg:h-screen`}
         >
           <div className="px-3 py-4 text-3xl font-bold tracking-tight text-brand">
             <CompanyLogo
@@ -657,32 +657,36 @@ export default function App() {
                 <b className="font-medium text-ink">{t("nav." + page)}</b>
               </span>
             </div>
-            <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
-              <ConnectionStatus sync={w.syncStatus} contextLabel={t("nav." + effectivePage)} />
-              <StorageStatus userId={w.user?.uid} />
-              <div className="w-[42vw] max-w-[16rem] shrink-0 xl:w-56 xl:max-w-none xl:flex-none">
-                <SessionGreeting user={w.user} member={member} />
+            <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-1 sm:justify-end xl:flex-none">
+                <ConnectionStatus sync={w.syncStatus} contextLabel={t("nav." + effectivePage)} />
+                <StorageStatus userId={w.user?.uid} />
               </div>
-              <NotificationControls user={w.user} tenantId={w.tenantId} />
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
-                title={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 sm:h-auto sm:w-auto sm:p-2"
-              >
-                {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
-              </button>
-              <button
-                type="button"
-                disabled={w.busy}
-                onClick={reload}
-                aria-label={t("refresh")}
-                title={t("refresh")}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 sm:h-auto sm:w-auto sm:p-2"
-              >
-                <RefreshCw size={17} />
-              </button>
+              <div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto sm:gap-3">
+                <div className="w-[min(42vw,16rem)] min-w-0 shrink-0 xl:w-56 xl:max-w-none xl:flex-none">
+                  <SessionGreeting user={w.user} member={member} />
+                </div>
+                <NotificationControls user={w.user} tenantId={w.tenantId} />
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
+                  title={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 sm:h-auto sm:w-auto sm:p-2"
+                >
+                  {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+                </button>
+                <button
+                  type="button"
+                  disabled={w.busy}
+                  onClick={reload}
+                  aria-label={t("refresh")}
+                  title={t("refresh")}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 sm:h-auto sm:w-auto sm:p-2"
+                >
+                  <RefreshCw size={17} />
+                </button>
+              </div>
             </div>
           </header>
           <div className="w-full p-4 lg:p-6">

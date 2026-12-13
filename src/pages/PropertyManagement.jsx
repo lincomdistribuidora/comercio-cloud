@@ -11,6 +11,28 @@ import { defaultPropertyAreaBasis, emptyPropertyPricingStudy, propertyPricingStu
 const ACQUISITION_STAGES = [["new"], ["contacted"], ["visit_scheduled"], ["under_evaluation"], ["documentation"], ["authorized"], ["published"], ["closed"]];
 const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "video/mp4", "video/webm", "video/quicktime"];
 
+function makeRoomDraft(propertyId) {
+  return { propertyId, id: globalThis.crypto?.randomUUID?.() || ("room-" + Date.now()), name: "", type: "bedroom", lengthCm: "", widthCm: "", heightCm: "", floorMaterial: "", wallMaterial: "", ceilingMaterial: "", ignoredObjects: "", dimensionsConfirmed: false, surfaces: {} };
+}
+
+async function prepareRoomSurface(file) {
+  if (!file || file.size < 1 || file.size > 20 * 1024 * 1024) throw new Error("roomInvalidSize");
+  const bitmap = await createImageBitmap(file);
+  try {
+    if (bitmap.width < 320 || bitmap.height < 240) throw new Error("roomInvalidImage");
+    const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(320, Math.round(bitmap.width * scale));
+    const height = Math.max(240, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("roomProcessingError");
+    context.drawImage(bitmap, 0, 0, width, height);
+    const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("roomProcessingError")), "image/jpeg", 0.82));
+    if (blob.size > 20 * 1024 * 1024) throw new Error("roomInvalidSize");
+    return { file: new File([blob], "room-surface.jpg", { type: "image/jpeg" }), width, height };
+  } finally { bitmap.close?.(); }
+}
+
 async function prepareTourPanorama(file) {
   if (!file || file.size < 1 || file.size > 20 * 1024 * 1024) throw new Error("tourInvalidSize");
   const bitmap = await createImageBitmap(file);
@@ -39,7 +61,7 @@ function PropertyCover({ tenantId, property }) {
   useEffect(() => {
     let active = true;
     let url = "";
-    if (image?.id) propertyAttachmentStore.url(tenantId, image.id).then((value) => {
+    if (image?.id) propertyAttachmentStore.url(tenantId, image.id, property.id).then((value) => {
       url = value;
       if (active) setSrcState({ tenantId, imageId: image.id, url: value });
       else if (value.startsWith("blob:")) URL.revokeObjectURL(value);
@@ -48,7 +70,7 @@ function PropertyCover({ tenantId, property }) {
       active = false;
       if (url.startsWith("blob:")) URL.revokeObjectURL(url);
     };
-  }, [tenantId, image?.id]);
+  }, [tenantId, property.id, image?.id]);
   const src = srcState?.tenantId === tenantId && srcState.imageId === image?.id ? srcState.url : "";
   return src ? <img src={src} alt={image?.name || t("propertyManagement.propertyPhoto")} className="mb-4 h-44 w-full rounded-xl object-cover" /> : null;
 }
@@ -76,6 +98,14 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   const [sceneUploading, setSceneUploading] = useState(false);
   const [tourUploading, setTourUploading] = useState(false);
   const [tourArea, setTourArea] = useState("living-0");
+  const [roomUploading, setRoomUploading] = useState(false);
+  const [roomDrafts, setRoomDrafts] = useState({});
+  const roomDraft = roomDrafts[editing?.id] || makeRoomDraft(editing?.id);
+  const setRoomDraft = updater => setRoomDrafts(current => {
+    const base = current[editing?.id] || roomDraft;
+    const next = typeof updater === "function" ? updater(base) : updater;
+    return { ...current, [editing?.id]: next };
+  });
   const [fileError, setFileError] = useState("");
   const [geo, setGeo] = useState({});
   const [submitError, setSubmitError] = useState("");
@@ -245,10 +275,10 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     const added = [];
     try {
       for (const file of selected) {
-        const uploaded = await propertyAttachmentStore.upload(tenantId, file);
+        const uploaded = await propertyAttachmentStore.upload(tenantId, file, editing.id);
         const metadata = { id: uploaded.id, name: uploaded.name, size: uploaded.size, type: uploaded.type };
         if (!await run("propertyAttachment", { propertyId: editing.id, attachment: metadata })) {
-          await propertyAttachmentStore.remove(tenantId, uploaded.id);
+          await propertyAttachmentStore.remove(tenantId, uploaded.id, editing.id);
           throw new Error("Não foi possível vincular o arquivo ao imóvel.");
         }
         added.push({ ...metadata, date: new Date().toISOString() });
@@ -288,6 +318,59 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     }
   }
 
+  async function uploadRoomSurface(event, face) {
+    const source = event.target.files?.[0]; event.target.value = "";
+    if (!editing?.id || !source || roomUploading) return;
+    const dimensions = [roomDraft.lengthCm, roomDraft.widthCm, roomDraft.heightCm].map(Number);
+    if (!roomDraft.name.trim() || dimensions.some(value => !Number.isFinite(value) || value <= 0)) {
+      setFileError(t("propertyManagement.roomScan.measurementsRequired")); return;
+    }
+    if (roomDraft.dimensionsConfirmed !== true) {
+      setFileError(t("propertyManagement.roomScan.confirmRequired")); return;
+    }
+    setRoomUploading(true); setFileError(""); let uploaded = null;
+    try {
+      const prepared = await prepareRoomSurface(source);
+      uploaded = await propertyAttachmentStore.uploadTourPanorama(tenantId, editing.id, prepared.file);
+      const surface = { mediaId: uploaded.id, size: uploaded.size, width: prepared.width, height: prepared.height };
+      const nextRoom = { ...roomDraft, lengthCm: Math.round(dimensions[0]), widthCm: Math.round(dimensions[1]), heightCm: Math.round(dimensions[2]), surfaces: { ...(roomDraft.surfaces || {}), [face]: surface } };
+      if (!await run("propertyRoom", { propertyId: editing.id, roomId: roomDraft.id, room: nextRoom })) {
+        await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, uploaded.id).catch(() => {}); return;
+      }
+      setRoomDraft(nextRoom);
+      setEditing(current => current ? { ...current, tour: { ...(current.tour || {}), rooms: [...(current.tour?.rooms || []).filter(item => item.id !== nextRoom.id), { ...nextRoom, updatedAt: new Date().toISOString() }] } } : current);
+    } catch (error) {
+      if (uploaded?.id) await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, uploaded.id).catch(() => {});
+      setFileError(error.message?.startsWith("room") ? t("propertyManagement.roomScan." + error.message.replace("room", "").replace(/^./, c => c.toLowerCase())) : (error.message || t("propertyManagement.uploadFailed")));
+    } finally { setRoomUploading(false); }
+  }
+
+  async function saveRoomDimensions() {
+    if (!editing?.id || !(roomDraft.surfaces && Object.keys(roomDraft.surfaces).length)) return;
+    const dimensions = [roomDraft.lengthCm, roomDraft.widthCm, roomDraft.heightCm].map(Number);
+    if (!roomDraft.name.trim() || dimensions.some(value => !Number.isFinite(value) || value <= 0)) {
+      setFileError(t("propertyManagement.roomScan.measurementsRequired")); return;
+    }
+    if (roomDraft.dimensionsConfirmed !== true) {
+      setFileError(t("propertyManagement.roomScan.confirmRequired")); return;
+    }
+    const nextRoom = { ...roomDraft, lengthCm: Math.round(dimensions[0]), widthCm: Math.round(dimensions[1]), heightCm: Math.round(dimensions[2]) };
+    if (await run("propertyRoom", { propertyId: editing.id, roomId: nextRoom.id, room: nextRoom })) {
+      setRoomDraft(nextRoom);
+      setEditing(current => current ? { ...current, tour: { ...(current.tour || {}), rooms: [...(current.tour?.rooms || []).filter(item => item.id !== nextRoom.id), nextRoom] } } : current);
+    }
+  }
+
+  function selectRoomForEditing(room) {
+    setRoomDraft({ ...room, lengthCm: String(room.lengthCm || ""), widthCm: String(room.widthCm || ""), heightCm: String(room.heightCm || ""), surfaces: room.surfaces || {} });
+    setFileError("");
+  }
+
+  function createRoomDraft() {
+    setRoomDraft(makeRoomDraft(editing?.id));
+    setFileError("");
+  }
+
   async function uploadTourPanorama(event, area) {
     const source = event.target.files?.[0]; event.target.value = "";
     if (!editing?.id || !source || tourUploading) return;
@@ -298,7 +381,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
       const space = { id: area.id, type: area.type, index: area.index, mediaId: uploaded.id, size: uploaded.size, width: prepared.width, height: prepared.height, contentType: "image/jpeg", capturedAt: new Date().toISOString() };
       const previous = (editing.tour?.spaces || []).find(item => item.id === area.id);
       if (!await run("propertyTour", { propertyId: editing.id, space })) { await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, uploaded.id).catch(() => {}); return; }
-      setEditing(current => current ? { ...current, tour: { spaces: [...(current.tour?.spaces || []).filter(item => item.id !== area.id), space] } } : current);
+      setEditing(current => current ? { ...current, tour: { ...(current.tour || {}), spaces: [...(current.tour?.spaces || []).filter(item => item.id !== area.id), space] } } : current);
       if (previous?.mediaId) await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, previous.mediaId).catch(() => {});
     } catch (error) {
       if (uploaded?.id) await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, uploaded.id).catch(() => {});
@@ -310,7 +393,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     if (!confirm(t("propertyManagement.tourRemoveConfirm"))) return;
     if (await run("propertyTour", { propertyId: editing.id, removeId: space.id })) {
       await propertyAttachmentStore.removeTourPanorama(tenantId, editing.id, space.mediaId).catch(() => {});
-      setEditing(current => current ? { ...current, tour: { spaces: (current.tour?.spaces || []).filter(item => item.id !== space.id) } } : current);
+      setEditing(current => current ? { ...current, tour: { ...(current.tour || {}), spaces: (current.tour?.spaces || []).filter(item => item.id !== space.id) } } : current);
     }
   }
 
@@ -324,7 +407,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
 
   async function downloadAttachment(file) {
     try {
-      const blob = await propertyAttachmentStore.download(tenantId, file.id);
+      const blob = await propertyAttachmentStore.download(tenantId, file.id, editing.id);
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -339,7 +422,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
   async function removeAttachment(file) {
     if (!confirm(t("propertyManagement.confirmRemoveAttachment"))) return;
     if (await run("propertyAttachment", { propertyId: editing.id, removeId: file.id })) {
-      await propertyAttachmentStore.remove(tenantId, file.id);
+      await propertyAttachmentStore.remove(tenantId, file.id, editing.id);
       setEditing((current) => current ? { ...current, attachments: (current.attachments || []).filter((item) => item.id !== file.id) } : current);
     }
   }
@@ -477,6 +560,37 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
                 <div className="space-y-2">{spaces.length ? [...spaces].sort((a,b) => areas.findIndex(x => x.id === a.id) - areas.findIndex(x => x.id === b.id)).map(space => { const area = areas.find(item => item.id === space.id) || { type: space.type, index: space.index }; return <div key={space.id} className="flex items-center justify-between gap-3 rounded-xl border bg-white p-3 text-sm dark:bg-slate-900"><span className="font-medium">{areaLabel(area)} · {t("propertyManagement.tourSaved")}</span><button type="button" className="text-red-600 underline" onClick={() => removeTourPanorama(space)}>{t("propertyManagement.remove")}</button></div>; }) : <p className="rounded-xl border border-dashed p-3 text-sm text-slate-500">{t("propertyManagement.tourNoSpaces")}</p>}</div>
               </div>;
             })()}
+          </section>
+          <section className="mb-5 rounded-2xl border border-cyan-300/60 bg-cyan-50/50 p-4 dark:bg-cyan-950/10">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><h3 className="font-semibold">{t("propertyManagement.roomScan.title")}</h3><p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-300">{t("propertyManagement.roomScan.intro")}</p></div>
+              <button type="button" className="rounded-lg border px-3 py-2 text-sm" onClick={createRoomDraft}>{t("propertyManagement.roomScan.newRoom")}</button>
+            </div>
+            <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">{t("propertyManagement.roomScan.measurementNote")}</p>
+            {(editing.tour?.rooms || []).length > 0 && <div className="mt-3 flex max-w-full gap-2 overflow-x-auto pb-1">{editing.tour.rooms.map(room => <button key={room.id} type="button" className={"shrink-0 rounded-full border px-3 py-2 text-sm " + (roomDraft.id === room.id ? "border-cyan-600 bg-cyan-600 text-white" : "")} onClick={() => selectRoomForEditing(room)}>{room.name || room.type}</button>)}</div>}
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label={t("propertyManagement.roomScan.name")}><input className={form.input} value={roomDraft.name} onChange={e => setRoomDraft(v => ({ ...v, name: e.target.value }))} placeholder={t("propertyManagement.roomScan.namePlaceholder")} /></Field>
+              <Field label={t("propertyManagement.roomScan.type")}><select className={form.input} value={roomDraft.type} onChange={e => setRoomDraft(v => ({ ...v, type: e.target.value }))}>{["entrance","living","kitchen","bedroom","bathroom","office","balcony","exterior","other"].map(type => <option key={type} value={type}>{t("propertyManagement.roomScan.types." + type)}</option>)}</select></Field>
+              <Field label={t("propertyManagement.roomScan.length")}><input className={form.input} type="number" min="0.5" step="0.01" value={roomDraft.lengthCm === "" ? "" : Number(roomDraft.lengthCm) / 100} onChange={e => setRoomDraft(v => ({ ...v, lengthCm: e.target.value === "" ? "" : String(Math.round(Number(e.target.value) * 100)) }))} placeholder="m" /></Field>
+              <Field label={t("propertyManagement.roomScan.width")}><input className={form.input} type="number" min="0.5" step="0.01" value={roomDraft.widthCm === "" ? "" : Number(roomDraft.widthCm) / 100} onChange={e => setRoomDraft(v => ({ ...v, widthCm: e.target.value === "" ? "" : String(Math.round(Number(e.target.value) * 100)) }))} placeholder="m" /></Field>
+              <Field label={t("propertyManagement.roomScan.height")}><input className={form.input} type="number" min="1" step="0.01" value={roomDraft.heightCm === "" ? "" : Number(roomDraft.heightCm) / 100} onChange={e => setRoomDraft(v => ({ ...v, heightCm: e.target.value === "" ? "" : String(Math.round(Number(e.target.value) * 100)) }))} placeholder="m" /></Field>
+              <Field label={t("propertyManagement.roomScan.floorMaterial")}><input className={form.input} value={roomDraft.floorMaterial || ""} onChange={e => setRoomDraft(v => ({ ...v, floorMaterial: e.target.value }))} placeholder={t("propertyManagement.roomScan.materialPlaceholder")} /></Field>
+              <Field label={t("propertyManagement.roomScan.wallMaterial")}><input className={form.input} value={roomDraft.wallMaterial || ""} onChange={e => setRoomDraft(v => ({ ...v, wallMaterial: e.target.value }))} placeholder={t("propertyManagement.roomScan.materialPlaceholder")} /></Field>
+              <Field label={t("propertyManagement.roomScan.ceilingMaterial")}><input className={form.input} value={roomDraft.ceilingMaterial || ""} onChange={e => setRoomDraft(v => ({ ...v, ceilingMaterial: e.target.value }))} placeholder={t("propertyManagement.roomScan.materialPlaceholder")} /></Field>
+              <Field label={t("propertyManagement.roomScan.objects")}><input className={form.input} value={roomDraft.ignoredObjects || ""} onChange={e => setRoomDraft(v => ({ ...v, ignoredObjects: e.target.value }))} placeholder={t("propertyManagement.roomScan.objectsPlaceholder")} /></Field>
+            </div>
+            <label className="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" checked={roomDraft.dimensionsConfirmed === true} onChange={e => setRoomDraft(v => ({ ...v, dimensionsConfirmed: e.target.checked }))} /><span>{t("propertyManagement.roomScan.confirmDimensions")}</span></label>
+            {(roomDraft.surfaces && Object.keys(roomDraft.surfaces).length > 0) && <button type="button" className="mt-3 rounded-lg border px-3 py-2 text-sm" onClick={saveRoomDimensions} disabled={busy || roomUploading}>{t("propertyManagement.roomScan.saveMeasurements")}</button>}
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {["north","east","south","west","floor","ceiling"].map(face => {
+                const surface = roomDraft.surfaces?.[face];
+                return <label key={face} className={"flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 text-sm " + (surface ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-950/20" : "border-dashed")}>
+                  <span><b>{t("propertyManagement.roomScan.faces." + face)}</b><span className="ml-2 opacity-70">{surface ? t("propertyManagement.roomScan.captured") : t("propertyManagement.roomScan.capture")}</span></span>
+                  <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled={roomUploading || busy} onChange={e => uploadRoomSurface(e, face)} />
+                </label>;
+              })}
+            </div>
+            {roomUploading && <p className="mt-2 text-sm text-cyan-700">{t("propertyManagement.roomScan.uploading")}</p>}
           </section>
           <p className="mb-4 text-sm text-slate-500">{t("propertyManagement.mediaHelp")}</p>
           <div className="grid gap-3 sm:grid-cols-2"><Field label={t("propertyManagement.addAttachments")}><input type="file" multiple accept="image/png,image/jpeg,image/webp,.pdf,.txt,.doc,.docx" onChange={uploadAttachments} disabled={uploading || busy} /></Field><Field label={t("propertyManagement.recordTour")}><input type="file" accept="video/mp4,video/webm,video/quicktime" capture="environment" onChange={uploadAttachments} disabled={uploading || busy} /></Field></div>

@@ -43,6 +43,16 @@ service firebase.storage {
         property.status == "available" && property.archived != true;
     }
 
+    function managesProperty(tid, propertyId) {
+      let m = memberData(tid);
+      let property = firestore.get(
+        /databases/(default)/documents/tenants/$(tid)/properties/$(propertyId)
+      ).data;
+      return signed() && m.active == true &&
+        (m.role == "owner" || property.brokerUid == request.auth.uid ||
+          "properties.manage" in m.permissions);
+    }
+
     function propertyMediaSizeAllowed(category) {
       let largeMedia = category == "property-attachments" && request.resource.contentType.matches('video/(mp4|webm|quicktime)');
       return request.resource.size > 0 &&
@@ -83,13 +93,26 @@ service firebase.storage {
         : (category == "menus" && permitted(tid, "website.manage"));
     }
 
+    match /tenants/{tid}/private/property-attachments/{propertyId}/{id} {
+      allow read: if publicProperty(tid, propertyId) || managesProperty(tid, propertyId);
+      allow create, update: if managesProperty(tid, propertyId) &&
+        propertyMediaSizeAllowed("property-attachments") &&
+        request.resource.contentType in [
+          "image/png", "image/jpeg", "image/webp", "application/pdf",
+          "text/plain", "application/msword",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "video/mp4", "video/webm", "video/quicktime"
+        ];
+      allow delete: if managesProperty(tid, propertyId);
+    }
+
     match /tenants/{tid}/public/property-tours/{propertyId}/{id} {
-      allow read: if publicProperty(tid, propertyId) || permitted(tid, "properties.manage");
-      allow create, update: if permitted(tid, "properties.manage") &&
+      allow read: if publicProperty(tid, propertyId) || managesProperty(tid, propertyId);
+      allow create, update: if managesProperty(tid, propertyId) &&
         request.resource.contentType == "image/jpeg" &&
         request.resource.size > 0 &&
         request.resource.size <= 20 * 1024 * 1024;
-      allow delete: if permitted(tid, "properties.manage");
+      allow delete: if managesProperty(tid, propertyId);
     }
 
     match /tenants/{tid}/public/property-scenes/{propertyId}/{id} {

@@ -1,3 +1,23 @@
+## [0.46.0] - 2026-12-13
+
+### Added
+- Added guided room capture with broker-confirmed length, width, and ceiling-height measurements, finish details, obstruction notes, and images for four walls, floor, and ceiling.
+- Added an interactive, dimensioned 3D room model to published property pages, with room and surface selection.
+- Added Portuguese, English, and Japanese copy for room capture and the public model.
+
+### Fixed
+- Scoped property media to its property and allowed active assigned brokers to upload and manage media for their listings.
+- Preserved scoped property media in backup and restore flows.
+
+### Notes
+- Measurements are entered and confirmed by the broker. This browser flow does not automatically measure walls, remove furniture from photos, or produce a continuous walk-through reconstruction.
+
+## [0.45.1] - 2026-12-12
+
+### Fixed
+- Improved mobile layout for the workspace header, navigation drawer, and property virtual-tour controls.
+- Kept tour room selectors horizontally scrollable on small screens and added compact previous/next controls.
+
 ## [0.45.0] - 2026-12-12
 
 ### Added

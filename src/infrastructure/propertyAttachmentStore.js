@@ -9,21 +9,26 @@ async function authorize(tenantId) {
 
 /** Mídias privadas de captação e modelos 3D públicos de imóveis publicados. */
 export const propertyAttachmentStore = {
-  async upload(tenantId, file) {
+  async upload(tenantId, file, propertyId = "") {
     await authorize(tenantId);
     return isFirebase
-      ? firebaseMediaStore.upload(tenantId, file, "property-attachments", false, false)
+      ? firebaseMediaStore.upload(tenantId, file, "property-attachments", false, false, propertyId)
       : localFileStore.upload(tenantId, file);
   },
-  async download(tenantId, id) {
+  async download(tenantId, id, propertyId = "") {
     await authorize(tenantId);
-    return isFirebase
-      ? firebaseMediaStore.read(tenantId, id, "property-attachments", false)
-      : localFileStore.download(tenantId, id);
+    if (!isFirebase) return localFileStore.download(tenantId, id);
+    if (!propertyId) return firebaseMediaStore.read(tenantId, id, "property-attachments", false);
+    try { return await firebaseMediaStore.read(tenantId, id, "property-attachments", false, propertyId); }
+    catch { return firebaseMediaStore.read(tenantId, id, "property-attachments", false); }
   },
-  async url(tenantId, id) {
+  async url(tenantId, id, propertyId = "") {
     await authorize(tenantId);
-    if (isFirebase) return firebaseMediaStore.url(tenantId, id, "property-attachments", false);
+    if (isFirebase) {
+      if (!propertyId) return firebaseMediaStore.url(tenantId, id, "property-attachments", false);
+      try { return await firebaseMediaStore.url(tenantId, id, "property-attachments", false, propertyId); }
+      catch { return firebaseMediaStore.url(tenantId, id, "property-attachments", false); }
+    }
     const blob = await localFileStore.download(tenantId, id);
     return blob ? URL.createObjectURL(blob) : "";
   },
@@ -62,10 +67,11 @@ export const propertyAttachmentStore = {
       ? firebaseMediaStore.remove(tenantId, id, "property-scenes", true, propertyId)
       : localFileStore.remove(tenantId, id);
   },
-  async remove(tenantId, id) {
+  async remove(tenantId, id, propertyId = "") {
     await authorize(tenantId);
-    return isFirebase
-      ? firebaseMediaStore.remove(tenantId, id, "property-attachments", false)
-      : localFileStore.remove(tenantId, id);
+    if (!isFirebase) return localFileStore.remove(tenantId, id);
+    if (!propertyId) return firebaseMediaStore.remove(tenantId, id, "property-attachments", false);
+    try { return await firebaseMediaStore.remove(tenantId, id, "property-attachments", false, propertyId); }
+    catch { return firebaseMediaStore.remove(tenantId, id, "property-attachments", false); }
   },
 };

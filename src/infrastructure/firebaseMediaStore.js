@@ -6,6 +6,10 @@ const PROPERTY_MEDIA_LIMIT = 200 * 1024 * 1024;
 const TYPES = ["image/png","image/jpeg","image/webp","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","video/mp4","video/webm","video/quicktime","model/gltf-binary"];
 function path(tenantId, id, category, isPublic = false, scopeId = "") {
   if (!tenantId || tenantId.includes("/") || !id || !/^[a-zA-Z0-9-]{1,128}$/.test(id) || !["logo","products","menus","files","customer-attachments","property-attachments","property-scenes","property-tours"].includes(category)) throw Error("Identificador de mídia inválido.");
+  if (category === "property-attachments" && scopeId) {
+    if (!/^[a-zA-Z0-9-]{1,128}$/.test(scopeId)) throw Error("Identificador de imóvel inválido.");
+    return `tenants/${tenantId}/private/property-attachments/${scopeId}/${id}`;
+  }
   if (category === "property-scenes" || category === "property-tours") {
     if (!isPublic || !scopeId || !/^[a-zA-Z0-9-]{1,128}$/.test(scopeId)) throw Error("Identificador de imóvel inválido.");
     return `tenants/${tenantId}/public/${category}/${scopeId}/${id}`;
@@ -57,9 +61,12 @@ export const firebaseMediaStore = {
       const isPublic = category === "logo" || category === "menus";
       const prefix = ref(firebase.storage,`tenants/${tenantId}/${isPublic ? "public" : "private"}/${category}`);
       const listing = await listAll(prefix);
-      return Promise.all(listing.items.map(async item => {
+      const entries = category === "property-attachments"
+        ? [...listing.items.map(item => ({ item, scopeId: "" })), ...(await Promise.all(listing.prefixes.map(async folder => (await listAll(folder)).items.map(item => ({ item, scopeId: folder.name }))))).flat()]
+        : listing.items.map(item => ({ item, scopeId: "" }));
+      return Promise.all(entries.map(async ({ item, scopeId }) => {
         const [metadata, bytes] = await Promise.all([getMetadata(item),getBytes(item)]);
-        return {tenantId,id:item.name,name:metadata.customMetadata?.name || item.name,size:metadata.size,type:metadata.contentType,date:metadata.customMetadata?.date || metadata.timeCreated,category,public:isPublic,blob:new Blob([bytes],{type:metadata.contentType})};
+        return {tenantId,id:item.name,name:metadata.customMetadata?.name || item.name,size:metadata.size,type:metadata.contentType,date:metadata.customMetadata?.date || metadata.timeCreated,category,public:isPublic,scopeId,blob:new Blob([bytes],{type:metadata.contentType})};
       }));
     }));
     return groups.flat();
@@ -67,19 +74,19 @@ export const firebaseMediaStore = {
   async replace(tenantId, records) {
     const previous = await this.snapshot(tenantId);
     try {
-      for (const item of previous) await this.remove(tenantId,item.id,item.category,item.public);
+      for (const item of previous) await this.remove(tenantId,item.id,item.category,item.public,item.scopeId);
       for (const item of records) {
-        const target = ref(firebase.storage,path(tenantId,item.id,item.category,item.public));
-        await uploadBytes(target,item.blob,{contentType:item.type,customMetadata:{tenantId,id:item.id,category:item.category,name:item.name,date:item.date}});
+        const target = ref(firebase.storage,path(tenantId,item.id,item.category,item.public,item.scopeId || ""));
+        await uploadBytes(target,item.blob,{contentType:item.type,customMetadata:{tenantId,id:item.id,category:item.category,name:item.name,date:item.date,scopeId:item.scopeId || ""}});
       }
       await mediaCache.removeTenant(tenantId);
       return true;
     } catch (error) {
       const current = await this.snapshot(tenantId).catch(()=>[]);
-      await Promise.all(current.map(item=>this.remove(tenantId,item.id,item.category,item.public).catch(()=>{})));
+      await Promise.all(current.map(item=>this.remove(tenantId,item.id,item.category,item.public,item.scopeId).catch(()=>{})));
       for (const item of previous) {
-        const target = ref(firebase.storage,path(tenantId,item.id,item.category,item.public));
-        await uploadBytes(target,item.blob,{contentType:item.type,customMetadata:{tenantId,id:item.id,category:item.category,name:item.name,date:item.date}}).catch(()=>{});
+        const target = ref(firebase.storage,path(tenantId,item.id,item.category,item.public,item.scopeId || ""));
+        await uploadBytes(target,item.blob,{contentType:item.type,customMetadata:{tenantId,id:item.id,category:item.category,name:item.name,date:item.date,scopeId:item.scopeId || ""}}).catch(()=>{});
       }
       await mediaCache.removeTenant(tenantId);
       throw error;
