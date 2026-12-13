@@ -121,6 +121,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [voiceResult, setVoiceResult] = useState(null),
     [voiceListening, setVoiceListening] = useState(false),
     [voiceEditingField, setVoiceEditingField] = useState(""),
+    [orbitAssistantExpanded, setOrbitAssistantExpanded] = useState(false),
+    [manualFieldsExpanded, setManualFieldsExpanded] = useState(true),
     [expandedVoiceProposals, setExpandedVoiceProposals] = useState([]),
     [selectedVoiceProposals, setSelectedVoiceProposals] = useState([]),
     suggestionMicReplaceRef = useRef(""),
@@ -222,6 +224,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     voiceFocusedFieldRef.current = null;
     setExpandedVoiceProposals([]);
     setSelectedVoiceProposals([]);
+    setOrbitAssistantExpanded(false);
+    setManualFieldsExpanded(true);
   }, [creating, edit?.id]);
   const categories = [
     ...new Set([
@@ -689,6 +693,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         + (currentValue ? "Valor atual: " + currentValue + ". " : "")
         + "Exemplo: “" + command + "”. A escuta anterior foi encerrada e limpa.",
     }));
+    setOrbitAssistantExpanded(true);
     setTimeout(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
   }
   function voiceFieldAction(name) {
@@ -787,7 +792,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }, 0);
   }
   function voiceFieldVisible(name) {
-    return Boolean(productFieldValue(name).trim() || selectedPendingField.includes(name));
+    return Boolean(manualFieldsExpanded || productFieldValue(name).trim() || selectedPendingField.includes(name));
   }
   function missingRequiredVoiceFieldNames(values = productFormValues) {
     return [...requiredVoiceFieldNames].filter((name) => {
@@ -1318,11 +1323,28 @@ export function Products({ data: d, member, run, busy, tenantId }) {
              onChange={captureProductFormValues}
              className="grid gap-4 sm:grid-cols-3"
           >
-            <div id="orbit-product-assistant" className="sm:col-span-3 rounded-xl border border-cyan-300/50 bg-cyan-50 p-4 dark:border-cyan-800/60 dark:bg-cyan-950/20">
+            <details
+              id="orbit-product-assistant"
+              open={orbitAssistantExpanded}
+              onToggle={(event) => {
+                const isOpen = event.currentTarget.open;
+                setOrbitAssistantExpanded(isOpen);
+              }}
+              className="sm:col-span-3 rounded-xl border border-cyan-300/50 bg-cyan-50 dark:border-cyan-800/60 dark:bg-cyan-950/20"
+            >
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-700 text-xl text-white" aria-hidden="true">🤖</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">Preencher com o Órbit</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Expanda para conversar, revisar e aceitar sugestões.</span>
+                </span>
+                <span aria-hidden="true" className="text-sm text-cyan-800 dark:text-cyan-200">{orbitAssistantExpanded ? "Recolher" : "Expandir"}⌄</span>
+              </summary>
+              <div className="border-t border-cyan-300/50 p-4 dark:border-cyan-800/60">
               <div className="flex items-start gap-3">
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-cyan-700 text-2xl text-white" aria-hidden="true">🤖</div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="font-semibold">Converse com o Orbit para cadastrar</h3>
+                  <h3 className="font-semibold">Fale com o Órbit ou revise as sugestões</h3>
                   <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-md border border-cyan-300 bg-white/70 p-3 text-sm font-medium dark:border-cyan-800 dark:bg-slate-950/30">
                     <input
                       type="checkbox"
@@ -1584,9 +1606,24 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 </div>
               )}
               <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{u("voiceProductHint")}</p>
-            </div>
+              </div>
+            </details>
 
-            <div hidden={!voiceFieldVisible("name")}>
+            <details
+              id="manual-product-fields"
+              open={manualFieldsExpanded}
+              onToggle={(event) => {
+                const isOpen = event.currentTarget.open;
+                setManualFieldsExpanded(isOpen);
+              }}
+              className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
+            >
+              <summary className="cursor-pointer list-none rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="font-semibold">Preenchimento manual</span>
+                <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Expanda para editar os campos, imagem, cor e ícone. O salvar permanece disponível abaixo.</span>
+              </summary>
+              <div className="grid gap-4 border-t border-slate-300 p-4 sm:grid-cols-3 dark:border-slate-700">
+<div hidden={!voiceFieldVisible("name")}>
               <Field
               label={t("name")}
               name="name" action={voiceFieldAction("name")}
@@ -1917,6 +1954,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 
             />
             </div>
+            
+              </div>
+            </details>
+
             <div className="flex items-end gap-3">
               <Button disabled={busy}>{t("save")}</Button>
               {(edit || creating) && (
