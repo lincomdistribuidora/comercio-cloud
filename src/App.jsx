@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
 const Menus = lazy(() => import("./pages/Menus.jsx").then((m) => ({ default: m.Menus })));
 const TransportWorkspace = lazy(() => import("./pages/TransportWorkspace.jsx").then((m) => ({ default: m.TransportWorkspace })));
@@ -121,7 +121,6 @@ export default function App() {
       pageScrollPositions.current = {};
     }
   }, [w.user?.uid, w.user?.platformAdmin, w.tenantId]);
-
 
   useEffect(() => {
     if (!activeVoiceListening) return undefined;
@@ -264,7 +263,7 @@ export default function App() {
     }
     return () => { if (frame) window.cancelAnimationFrame(frame); };
   }, [currentUserUid, isPlatformAdmin]);
-  function commitNavigation(next) {
+  const commitNavigation = useCallback((next) => {
     if (!next || next === page) return;
     pageScrollPositions.current[page] = window.scrollY;
     if (w.data && w.user?.uid && w.tenantId) {
@@ -275,7 +274,7 @@ export default function App() {
     setPage(next);
     if (w.user?.uid) localStorage.setItem(`orbita:last-page:${w.user.uid}`, next);
     setMobile(false);
-  }
+  }, [page, w.data, w.user?.uid, w.tenantId]);
 
   function navigate(next) {
     if (!next || next === page) return;
