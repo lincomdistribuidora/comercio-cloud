@@ -19,11 +19,11 @@ import {
 } from "../domain/policy";
 import { money, form } from "./shared";
 const DEFAULT_PRODUCT_ICONS = [
+  { id: "cart", label: "Carrinho / outros produtos", glyph: "cart" },
   { id: "drink", label: "Bebidas / drinks", glyph: "drink" },
   { id: "candy", label: "Balas e doces", glyph: "candy" },
   { id: "cigarette", label: "Cigarros", glyph: "cigarette" },
   { id: "package", label: "Embalagem", glyph: "package" },
-  { id: "cart", label: "Outros produtos", glyph: "cart" },
   { id: "wine", label: "Vinho", glyph: "wine" },
 ];
 const ICON_GLYPHS = { drink: "🥤", candy: "🍬", cigarette: "🚬", package: "📦", cart: "🛒", wine: "🍷", coffee: "☕", milk: "🥛", tag: "🏷️", box: "🧰" };
@@ -147,7 +147,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (name === "barcode") return String(barcode || product?.barcode || fallback || "");
     if (name === "price" || name === "cost") return String(product ? Number(product[name] || 0) / 100 : fallback || "");
     if (name === "unit") return String(product?.unit || fallback || "un");
-    if (name === "productIcon") return String(product?.productIcon || fallback || "package");
+    if (name === "productIcon") return String(product?.productIcon || fallback || "cart");
     if (name === "productColor") return String(product?.productColor || fallback || "#0f766e");
     return String(product?.[name] ?? fallback ?? "");
   }
@@ -170,7 +170,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       value("productFamily") && `marca/família ${value("productFamily")}`,
     ].filter(Boolean).join(", ");
     if (name === "productFamily" && value("name")) {
-      return `Você já informou ${value("name")}. Diga a marca ou família que identifica esse produto, por exemplo “família Coca-Cola”.`;
+      return `Você já informou ${value("name")}. Diga a marca ou linha que identifica o produto, por exemplo “marca Exemplo”.`;
     }
     if (name === "description" && context) {
       return `Com ${context}, complete com características que diferenciam o item. Exemplo: “descrição do produto: Refrigerante original em lata”.`;
@@ -196,7 +196,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
           : product[name] ?? "";
       return [name, String(value)];
     }));
-    values.productIcon = String(product.productIcon || "package");
+    values.productIcon = String(product.productIcon || "cart");
     values.productColor = String(product.productColor || "#0f766e");
     return values;
   }
@@ -326,7 +326,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (category) putIfEmpty("category", category);
     const icon = isDrink ? "drink" : isCandy ? "candy" : isCigarette ? "cigarette" : "";
     if (icon) {
-      putIfEmpty("productIcon", icon, "package");
+      putIfEmpty("productIcon", icon, "cart");
       putIfEmpty("productColor", isDrink ? "#0ea5e9" : isCandy ? "#f59e0b" : "#64748b", "#0f766e");
     }
     const proposals = Object.entries(fields).map(([name, value]) => ({ name, value: String(value) }));
@@ -481,13 +481,13 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     minStock: "Estoque mínimo",
   };
   const voiceMissingTips = {
-    "Nome do produto": "Diga, por exemplo, “nome do produto Coca-Cola lata 350 ml”.",
-    "Código do produto": "Diga “código do produto” ou “código interno” e fale o identificador, por exemplo “BEB-COC-ORG-350”.",
+    "Nome do produto": "Diga “nome do produto” e informe como ele é conhecido pelos clientes.",
+    "Código do produto": "Diga “código do produto” ou “código interno” e informe um identificador único, por exemplo “PRD-001”.",
     "Categoria / grupo": "Diga uma categoria ampla, por exemplo “categoria bebidas”, “categoria balas” ou “categoria cigarros”.",
     "Tamanho / apresentação": "Diga, por exemplo, “lata 350 ml”.",
-    "Família / marca do produto": "Diga uma marca ou linha, por exemplo “família do produto Coca-Cola”. Categoria é o grupo amplo; família é a marca ou linha.",
-    "Descrição do produto": "Diga “descrição do produto: Refrigerante Coca-Cola Lata 350 ml Original”.",
-    "Nome do produto na nota": "Diga “nome do produto na nota Coca-Cola lata 350 ml”.",
+    "Família / marca do produto": "Diga a marca ou linha do produto. A categoria é o grupo amplo; a família identifica a marca ou linha.",
+    "Descrição do produto": "Diga “descrição do produto” e informe tipo, modelo ou característica que diferencie o item.",
+    "Nome do produto na nota": "Diga “nome do produto na nota” e informe o texto que deve aparecer na nota.",
     "Código de barras": "Diga “código de barras” e depois os números.",
     "Unidade-base": "Diga a unidade usada no estoque e nas vendas, por exemplo “unidade”.",
     "Tipo de embalagem": "Diga “tipo de embalagem caixa”, “fardo” ou “pacote”.",
@@ -613,13 +613,35 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     minStock: /^(?:estoque\s+m[ií]nimo|m[ií]nimo)\s*/i,
   };
   const voiceFieldExamples = {
-    name: "Coca-Cola lata 350 ml", sku: "código do produto BEB-COC-ORG-350", category: "Bebidas",
-    variant: "lata 350 ml", productFamily: "Coca-Cola", productColor: "Amarelo",
-    productIcon: "bebidas", description: "Refrigerante Coca-Cola Lata 350 ml Original",
-    invoiceName: "Coca-Cola lata 350 ml", barcode: "7891234567890",
+    name: "Produto exemplo 350 ml", sku: "código do produto PRD-001", category: "Bebidas",
+    variant: "350 ml", productFamily: "marca Exemplo", productColor: "Amarelo",
+    productIcon: "bebidas", description: "Produto exemplo 350 ml com característica informada",
+    invoiceName: "Produto exemplo 350 ml", barcode: "7891234567890",
     unit: "unidade", packName: "caixa", packSize: "12 unidades por embalagem",
     price: "6 reais", cost: "5 reais", minStock: "3 fardos",
   };
+  const voiceFieldExamplePlaceholders = {
+    name: "nome", sku: "código interno", category: "categoria ou grupo",
+    variant: "tamanho ou apresentação", productFamily: "marca ou linha",
+    description: "descrição", invoiceName: "nome para a nota",
+    barcode: "números do código de barras", unit: "unidade-base",
+    packName: "tipo de embalagem", packSize: "quantidade por embalagem",
+    price: "valor de venda", cost: "valor de custo", minStock: "quantidade mínima",
+  };
+  function voiceExampleText() {
+    const selected = activeVoiceTargetNames();
+    const missingNames = currentVoiceMissing
+      .map((label) => trackedVoiceFields.find(([, fieldLabel]) => fieldLabel === label)?.[0])
+      .filter((name) => name && (!selected.length || selected.includes(name)));
+    if (!missingNames.length) return "Os campos selecionados já estão preenchidos. Se quiser alterar algum, diga o nome dele e o novo valor.";
+    const parts = missingNames.map((name) => {
+      const label = voiceFieldLabels[name] || name;
+      const placeholder = voiceFieldExamplePlaceholders[name] || "valor";
+      return `${label} <${placeholder}>`;
+    });
+    const action = missingNames.includes("name") ? "Cadastrar" : "Completar o cadastro";
+    return `${action} ${parts.join(", ")}.`;
+  }
   function editProductFieldWithVoice(name) {
     const currentValue = productFieldValue(name).trim();
     const phrase = voiceFieldPhrases[name] || voiceFieldLabels[name] || name;
@@ -711,7 +733,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const namingMode = read("namingMode", edit?.namingMode || "friendly");
     const enteredColor = read("productColor", edit?.productColor || "#0f766e");
     const color = /^#[0-9a-f]{6}$/i.test(enteredColor) ? enteredColor : "#0f766e";
-    const iconId = read("productIcon", edit?.productIcon || "package");
+    const iconId = read("productIcon", edit?.productIcon || "cart");
     const iconDef = productIconOptions.find((item) => item.id === iconId);
     return {
       name: namingMode === "invoice" && invoiceName ? invoiceName : name,
@@ -792,7 +814,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   function savedVoiceFieldValue(name) {
     if (!edit) return undefined;
     if (name === "price" || name === "cost") return Number(edit[name] || 0) / 100;
-    if (name === "productIcon") return edit.productIcon || "package";
+    if (name === "productIcon") return edit.productIcon || "cart";
     if (name === "productColor") return edit.productColor || "#0f766e";
     return edit[name];
   }
@@ -1263,7 +1285,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita cada sugestão. Mudar o modo limpa apenas a fala atual e mantém as sugestões já criadas.</p>
                   {voiceResult?.heard && <p className="mt-2 rounded-md bg-cyan-100 p-2 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
                   {voiceResult?.message && <p role="status" className="mt-2 rounded-md border border-cyan-300 bg-white/80 p-2 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
-<p className="mt-3 text-xs text-slate-600 dark:text-slate-300">Exemplo: “Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”</p>
+<p className="mt-3 text-xs text-slate-600 dark:text-slate-300"><b>Exemplo para os campos pendentes:</b> {voiceExampleText()}</p>
 {voiceResult && (
                     <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm dark:border-amber-600 dark:bg-amber-950/30" aria-live="polite">
                       <p className="font-semibold text-amber-950 dark:text-amber-100">{currentVoiceMissing.length ? "Campos que ainda precisam de atenção" : "Campos do formulário conferidos"}</p>
@@ -1450,7 +1472,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               label="Código do produto"
               name="sku" action={voiceFieldAction("sku")}
               defaultValue={edit?.sku}
-              placeholder="Ex.: BEB-COC-ORG-350"
+              placeholder="Ex.: PRD-001"
               maxLength={50}
             />
             </div>
@@ -1473,17 +1495,60 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               <Field label={u("productSize")} name="variant" action={voiceFieldAction("variant")} defaultValue={edit?.variant || ""} placeholder="Ex.: 330 ml, 600 ml, 1 L" maxLength={60} />
             </div>
             <div hidden={!voiceFieldVisible("productFamily")}>
-              <Field label="Família / marca do produto" name="productFamily" action={voiceFieldAction("productFamily")} defaultValue={edit?.productFamily || ""} placeholder="Ex.: Coca-Cola ou linha Original" maxLength={80} />
+              <Field label="Família / marca do produto" name="productFamily" action={voiceFieldAction("productFamily")} defaultValue={edit?.productFamily || ""} placeholder="Ex.: Marca ou linha do produto" maxLength={80} />
             </div>
-            <div hidden={!voiceFieldVisible("productIcon")}>
+            <section className="sm:col-span-3 rounded-xl border border-cyan-200 bg-cyan-50/30 p-3 dark:border-cyan-900 dark:bg-slate-900/40">
+              <div className="mb-3">
+                <h3 className="font-semibold">Identidade visual e foto do produto</h3>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Escolha como o produto será reconhecido no cartão e adicione uma foto, se desejar.</p>
+              </div>
+              <div className="grid gap-3 lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.7fr)]">
+                <div className="space-y-3 rounded-lg border p-3">
+                  <p className="text-sm font-medium">Ícone e cor do cartão</p>
+                  <div>
               <Field label={u("productIcon")} action={voiceFieldAction("productIcon")}>
-              <select name="productIcon" defaultValue={productIconOptions.some((item) => item.id === edit?.productIcon) ? edit.productIcon : productIconOptions[0]?.id}>
+              <select name="productIcon" defaultValue={productIconOptions.some((item) => item.id === edit?.productIcon) ? edit.productIcon : productIconOptions.find((item) => item.id === "cart")?.id || productIconOptions[0]?.id}>
                 {productIconOptions.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.glyph] || ICON_GLYPHS.package} {item.label}</option>)}
               </select>
             </Field>
             </div>
-            {member.role === "owner" && (
-              <div className="sm:col-span-3">
+                  {(() => {
+                    const selectedProductIcon = productIconOptions.find((item) => item.id === productFieldValue("productIcon", "cart"));
+                    return (
+                      <div className="flex items-center gap-3 rounded-lg border bg-white/70 p-2 dark:bg-slate-950/30" aria-live="polite">
+                        <span
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-xl text-white"
+                          style={{ backgroundColor: productCardPreview().color }}
+                          aria-hidden="true"
+                        >
+                          {renderProductIcon(selectedProductIcon, selectedProductIcon?.id || "cart")}
+                        </span>
+                        <span className="text-sm">
+                          <span className="block font-medium">Prévia do ícone no cartão</span>
+                          <span className="block text-slate-600 dark:text-slate-300">{selectedProductIcon?.label || "Carrinho / outros produtos"}</span>
+                        </span>
+                      </div>
+                    );
+                  })()}
+                  <div>
+              <Field
+                label={u("productColor")}
+                name="productColor"
+                action={voiceFieldAction("productColor")}
+                type="color"
+                value={productFieldValue("productColor", edit?.productColor || "#0f766e")}
+                onChange={(event) => {
+                  setProductFormValues((current) => ({
+                    ...current,
+                    productColor: event.target.value,
+                  }));
+                  setProductPreviewRevision((revision) => revision + 1);
+                }}
+              />
+            </div>
+            
+                  {member.role === "owner" && (
+              <div>
                 <Button type="button" secondary onClick={() => setShowIconManager((open) => !open)}>
                   {showIconManager ? "Fechar gerenciamento de ícones" : "Gerenciar ou criar ícones"}
                 </Button>
@@ -1520,31 +1585,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 )}
               </div>
             )}
-            <div hidden={!voiceFieldVisible("productColor")}>
-              <Field
-                label={u("productColor")}
-                name="productColor"
-                action={voiceFieldAction("productColor")}
-                type="color"
-                value={productFieldValue("productColor", edit?.productColor || "#0f766e")}
-                onChange={(event) => {
-                  setProductFormValues((current) => ({
-                    ...current,
-                    productColor: event.target.value,
-                  }));
-                  setProductPreviewRevision((revision) => revision + 1);
-                }}
-              />
-            </div>
-            <div hidden={!voiceFieldVisible("description")}>
-              <Field
-              label={u("description")}
-              name="description" action={voiceFieldAction("description")}
-              defaultValue={edit?.description || ""}
-              maxLength={1000}
-            />
-            </div>
-            <div className="sm:col-span-3 rounded-lg border p-3">
+            
+                </div>
+                <div className="rounded-lg border p-3">
               <p className="font-medium">Imagem do produto</p>
               <p className="mt-1 text-xs text-slate-500">Pesquise uma imagem online ou anexe JPG, PNG ou WebP. Em celulares, use a câmera traseira no seletor de imagem. A foto será associada ao produto ao salvar.</p>
               <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Se o catálogo público não tiver o produto, anexe ou tire uma foto. A identificação automática da foto por IA ainda não está ativa: será opcional e dependerá de provedor e custo. Consulte a disponibilidade e os valores com um sócio representante do Órbita.</p>
@@ -1564,7 +1607,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     name="productImageSearch"
                     value={imageQueryInput}
                     onChange={(e) => setImageQueryInput(e.target.value)}
-                    placeholder="Ex.: Refrigerante Coca-Cola Lata 350 ml Original"
+                    placeholder="Informe o nome, marca e apresentação do produto"
                     autoComplete="off"
                   />
                   <Button type="button" secondary className="mt-2" disabled={imageSearchLoading} onClick={searchProductImage}>
@@ -1602,6 +1645,17 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               </div>
               {imageError && <p role="alert" className="mt-2 text-sm text-red-600">{imageError}</p>}
             </div>
+            
+              </div>
+            </section>
+            <div hidden={!voiceFieldVisible("description")}>
+              <Field
+              label={u("description")}
+              name="description" action={voiceFieldAction("description")}
+              defaultValue={edit?.description || ""}
+              maxLength={1000}
+            />
+            </div>
             {(() => {
               const preview = productCardPreview();
               const previewName = preview.name || "Nome do produto";
@@ -1636,7 +1690,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                         style={{ backgroundColor: preview.color, color: "#fff" }}
                         aria-hidden="true"
                       >
-                        {renderProductIcon(productIconOptions.find((item) => item.id === productFieldValue("productIcon", edit?.productIcon || "package")), productFieldValue("productIcon", edit?.productIcon || "package"), "text-xl")}
+                        {renderProductIcon(productIconOptions.find((item) => item.id === productFieldValue("productIcon", edit?.productIcon || "cart")), productFieldValue("productIcon", edit?.productIcon || "cart"), "text-xl")}
                       </div>
                     </div>
                     <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">

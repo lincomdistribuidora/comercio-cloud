@@ -1,3 +1,13 @@
+## [0.47.3] - 2026-12-13
+
+### Improved
+- Show the product icon selector during creation and start new products with the shopping cart icon.
+- Group card icon, identification color, and product photo controls in a single visual setup panel.
+- Replace the fixed Coca-Cola voice example with a generic example generated from the fields still missing or selected for dictation.
+
+### Fixed
+- Keep product photo upload and image search close to the card color and icon controls while creating a product.
+
 ## [0.47.2] - 2026-12-13
 
 ### Improved
