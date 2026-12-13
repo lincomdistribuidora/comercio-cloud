@@ -274,7 +274,7 @@ export default function App() {
     setPage(next);
     if (w.user?.uid) localStorage.setItem(`orbita:last-page:${w.user.uid}`, next);
     setMobile(false);
-  }, [page, w.data, w.user?.uid, w.tenantId]);
+  }, [page, w.data, w.user, w.tenantId]);
 
   function navigate(next) {
     if (!next || next === page) return;
