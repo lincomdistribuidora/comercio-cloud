@@ -126,7 +126,6 @@ export function VoiceDictation({
         globalThis.localStorage?.getItem(continuousListeningPreferenceKey) !== "off";
     } catch { /* padrão: continuar ouvindo */ }
     keepListeningAfterUtteranceRef.current = enabled;
-    setKeepListeningAfterUtterance(enabled);
   }, [continuousListeningPreferenceKey]);
 
   useEffect(() => {
