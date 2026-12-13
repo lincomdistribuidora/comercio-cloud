@@ -100,6 +100,16 @@ function sanitizeProductIconSvg(source) {
 }
 
 /** Cadastro de produto; embalagem tem fator fixo e preço é sempre por unidade-base. */
+function ProductDisclosureIcon({ open }) {
+  return (
+    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-slate-300 text-slate-700 dark:border-slate-600 dark:text-slate-200" aria-hidden="true">
+      <svg viewBox="0 0 24 24" className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+    </span>
+  );
+}
+
 export function Products({ data: d, member, run, busy, tenantId }) {
   const { t } = useTranslation();
   const [showArchived, setShowArchived] = useState(false);
@@ -123,8 +133,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [voiceEditingField, setVoiceEditingField] = useState(""),
     [voiceAttentionExpanded, setVoiceAttentionExpanded] = useState(true),
     [voiceSuggestionsExpanded, setVoiceSuggestionsExpanded] = useState(true),
+    [voiceSuggestionAction, setVoiceSuggestionAction] = useState("accept"),
+    [identityVisualExpanded, setIdentityVisualExpanded] = useState(false),
     [orbitAssistantExpanded, setOrbitAssistantExpanded] = useState(false),
-    [manualFieldsExpanded, setManualFieldsExpanded] = useState(true),
+    [manualFieldsExpanded, setManualFieldsExpanded] = useState(false),
     [expandedVoiceProposals, setExpandedVoiceProposals] = useState([]),
     [selectedVoiceProposals, setSelectedVoiceProposals] = useState([]),
     suggestionMicReplaceRef = useRef(""),
@@ -262,7 +274,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setExpandedVoiceProposals([]);
     setSelectedVoiceProposals([]);
     setOrbitAssistantExpanded(false);
-    setManualFieldsExpanded(true);
+    setManualFieldsExpanded(false);
+    setIdentityVisualExpanded(false);
+    setVoiceSuggestionAction("accept");
   }, [creating, edit?.id]);
   const categories = [
     ...new Set([
@@ -1404,7 +1418,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <span className="block font-semibold">Preencher com o Órbit</span>
                   <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Expanda para conversar, revisar e aceitar sugestões.</span>
                 </span>
-                <span aria-hidden="true" className="text-sm text-cyan-800 dark:text-cyan-200">{orbitAssistantExpanded ? "Recolher" : "Expandir"}⌄</span>
+                <ProductDisclosureIcon open={orbitAssistantExpanded} />
               </summary>
               <div className="border-t border-cyan-300/50 p-4 dark:border-cyan-800/60">
               <div className="flex items-start gap-3">
@@ -1457,7 +1471,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                           <span className="block font-semibold">{currentVoiceMissing.length ? "Campos que ainda precisam de atenção" : "Campos do formulário conferidos"}</span>
                           <span className="mt-1 block text-amber-900 dark:text-amber-100">{currentVoiceMissing.length ? "Os campos vazios abaixo ainda precisam de atenção. O preenchimento é atualizado conforme você digita; aceite uma sugestão completa para aplicá-la diretamente." : "Não há campos vazios acompanhados pelo Orbit."}</span>
                         </span>
-                        <span className="shrink-0 text-xs font-medium">{voiceAttentionExpanded ? "Recolher" : "Expandir"}</span>
+                        <ProductDisclosureIcon open={voiceAttentionExpanded} />
                       </summary>
                       <div className="px-3 pb-3" aria-live="polite">
                       {submitError && <p role="alert" className="mt-2 rounded border border-red-500 bg-red-50 p-2 font-medium text-red-800 dark:bg-red-950/30 dark:text-red-200">{submitError}</p>}
@@ -1563,7 +1577,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-cyan-200 bg-white/80 px-3 py-2 text-sm font-semibold dark:border-cyan-800 dark:bg-slate-900/70">
                     <span>Sugestões do Órbit ({voiceResult.proposals.length})</span>
-                    <span className="text-xs font-medium">{voiceSuggestionsExpanded ? "Recolher" : "Expandir"}</span>
+                    <ProductDisclosureIcon open={voiceSuggestionsExpanded} />
                   </summary>
                   <div className="mt-2 rounded-lg border border-cyan-200 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/70" aria-live="polite">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1590,22 +1604,28 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                         />
                         Selecionar todas as sugestões completas ({selectedCompleteVoiceProposalNames.length}/{completeVoiceProposalNames.length})
                       </label>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
+                      <div className="relative inline-flex">
+                        <button
                           type="button"
                           disabled={busy || selectedCompleteVoiceProposalNames.length === 0}
-                          onClick={acceptSelectedVoiceProposals}
+                          onClick={voiceSuggestionAction === "accept" ? acceptSelectedVoiceProposals : rejectSelectedVoiceProposals}
+                          className={`inline-flex items-center rounded-l-lg px-3 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`}
                         >
-                          Aceitar selecionadas ({selectedCompleteVoiceProposalNames.length})
-                        </Button>
-                        <Button
-                          type="button"
-                          secondary
-                          disabled={busy || selectedCompleteVoiceProposalNames.length === 0}
-                          onClick={rejectSelectedVoiceProposals}
-                        >
-                          Recusar selecionadas ({selectedCompleteVoiceProposalNames.length})
-                        </Button>
+                          {voiceSuggestionAction === "accept" ? "Aceitar selecionadas" : "Recusar selecionadas"} ({selectedCompleteVoiceProposalNames.length})
+                        </button>
+                        <details className="relative">
+                          <summary className={`grid h-full min-h-10 w-10 cursor-pointer list-none place-items-center rounded-r-lg border-l border-white/30 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`} aria-label="Mudar ação das sugestões selecionadas" title="Mudar ação">
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                          </summary>
+                          <div className="absolute right-0 z-30 mt-1 min-w-48 rounded-lg border border-slate-300 bg-white p-1 shadow-lg dark:border-slate-600 dark:bg-slate-900">
+                            <button type="button" aria-pressed={voiceSuggestionAction === "accept"} onClick={(event) => { setVoiceSuggestionAction("accept"); event.currentTarget.closest("details").open = false; }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
+                              Aceitar sugestões
+                            </button>
+                            <button type="button" aria-pressed={voiceSuggestionAction === "reject"} onClick={(event) => { setVoiceSuggestionAction("reject"); event.currentTarget.closest("details").open = false; }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                              Recusar sugestões
+                            </button>
+                          </div>
+                        </details>
                       </div>
                     </div>
                   )}
@@ -1692,14 +1712,18 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                {accepted && <span className="self-center text-emerald-700 dark:text-emerald-300">Sugestão aceita no formulário. A gravação ainda depende de salvar o produto.</span>}
                                {editingSuggestion ? <Button type="button" secondary onClick={() => setVoiceEditingField("")}>Concluir edição</Button> : <Button type="button" secondary onClick={() => openVoiceSuggestionEditor(proposal.name)}>Editar sugestão</Button>}
                                <Button type="button" secondary onClick={() => clearVoiceField(proposal.name)}>Limpar campo</Button>
-                               {!accepted && <Button type="button" secondary onClick={() => rejectVoiceProposal(proposal.name)}>Recusar</Button>}
                              </div>
                              </div>
                            </details>
                              {!accepted && String(proposal.value ?? "").trim() && (
-                               <Button type="button" secondary aria-label={`Aceitar sugestão de ${voiceFieldLabels[proposal.name] || proposal.name}`} onClick={() => acceptVoiceProposal(proposal.name)}>
-                                 Aceitar sugestão
-                               </Button>
+                               <button
+                                 type="button"
+                                 aria-label={`${voiceSuggestionAction === "accept" ? "Aceitar" : "Recusar"} sugestão de ${voiceFieldLabels[proposal.name] || proposal.name}`}
+                                 onClick={voiceSuggestionAction === "accept" ? () => acceptVoiceProposal(proposal.name) : () => rejectVoiceProposal(proposal.name)}
+                                 className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`}
+                               >
+                                 {voiceSuggestionAction === "accept" ? "Aceitar sugestão" : "Recusar sugestão"}
+                               </button>
                              )}
                            </div>
                          );
@@ -1735,9 +1759,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               }}
               className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
             >
-              <summary className="cursor-pointer list-none rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="font-semibold">Preenchimento manual</span>
-                <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Expanda para editar os campos, imagem, cor e ícone. O salvar permanece disponível abaixo.</span>
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="min-w-0">
+                  <span className="block font-semibold">Preenchimento manual</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Expanda para editar os campos, imagem, cor e ícone. O salvar permanece disponível abaixo.</span>
+                </span>
+                <ProductDisclosureIcon open={manualFieldsExpanded} />
               </summary>
               <div className="grid gap-4 border-t border-slate-300 p-4 sm:grid-cols-3 dark:border-slate-700">
 <div hidden={!voiceFieldVisible("name")}>
@@ -1779,12 +1806,19 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             <div hidden={!voiceFieldVisible("productFamily")}>
               <Field label="Família / marca do produto" name="productFamily" action={voiceFieldAction("productFamily")} defaultValue={edit?.productFamily || ""} placeholder="Ex.: Marca ou linha do produto" maxLength={80} />
             </div>
-            <section className="sm:col-span-3 rounded-xl border border-cyan-200 bg-cyan-50/30 p-3 dark:border-cyan-900 dark:bg-slate-900/40">
-              <div className="mb-3">
-                <h3 className="font-semibold">Identidade visual e foto do produto</h3>
-                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Escolha como o produto será reconhecido no cartão e adicione uma foto, se desejar.</p>
-              </div>
-              <div className="grid gap-3 lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.7fr)]">
+            <details
+              open={identityVisualExpanded}
+              onToggle={(event) => setIdentityVisualExpanded(event.currentTarget.open)}
+              className="sm:col-span-3 rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="min-w-0">
+                  <span className="block font-semibold">Identidade visual e foto do produto</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Escolha como o produto será reconhecido no cartão e adicione uma foto, se desejar.</span>
+                </span>
+                <ProductDisclosureIcon open={identityVisualExpanded} />
+              </summary>
+              <div className="grid gap-3 border-t border-cyan-200 p-3 lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.7fr)] dark:border-cyan-900">
                 <div className="space-y-3 rounded-lg border p-3">
                   <p className="text-sm font-medium">Ícone e cor do cartão</p>
                   <div>
@@ -1929,7 +1963,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             </div>
             
               </div>
-            </section>
+            </details>
             <div hidden={!voiceFieldVisible("description")}>
               <Field
               label={u("description")}
