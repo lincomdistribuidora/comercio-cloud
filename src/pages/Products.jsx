@@ -7,7 +7,7 @@ import { searchProducts } from "../domain/productDiscovery";
 import { ManageItem } from "../components/ManageItem";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
