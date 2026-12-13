@@ -62,6 +62,9 @@ export function VoiceDictation({
   const recognitionRef = useRef(null);
   const activeRef = useRef(false);
   const stopRequestedRef = useRef(false);
+  const clearSessionRequestedRef = useRef(false);
+  const clearTranscriptSignalRef = useRef(clearTranscriptSignal);
+  clearTranscriptSignalRef.current = clearTranscriptSignal;
   const keepListeningAfterUtteranceRef = useRef(keepListeningAfterUtterance);
   const transcriptRef = useRef("");
   const restartTimerRef = useRef(null);
@@ -106,6 +109,14 @@ export function VoiceDictation({
 
   useEffect(() => {
     transcriptRef.current = "";
+    if (!activeRef.current || !recognitionRef.current) return;
+    clearSessionRequestedRef.current = true;
+    try {
+      recognitionRef.current.abort();
+    } catch {
+      try { recognitionRef.current.stop(); }
+      catch { clearSessionRequestedRef.current = false; }
+    }
   }, [clearTranscriptSignal]);
 
   useEffect(() => {
@@ -440,6 +451,7 @@ export function VoiceDictation({
     activeRef.current = true;
     stopRequestedRef.current = false;
     transcriptRef.current = "";
+    clearSessionRequestedRef.current = false;
     onNewSession?.();
     setListening(true);
     publishListeningChange(true);
@@ -466,6 +478,7 @@ export function VoiceDictation({
 
   function startRecognition() {
     if (!activeRef.current) return;
+    const recognitionClearSignal = clearTranscriptSignalRef.current;
     const recognition = new SpeechRecognition();
     let sessionFinal = "";
     const reportedParts = [];
@@ -485,6 +498,7 @@ export function VoiceDictation({
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
     recognition.onresult = (event) => {
+      if (clearSessionRequestedRef.current || clearTranscriptSignalRef.current !== recognitionClearSignal) return;
       const finalParts = [];
       const newFinalParts = [];
       const interimParts = [];
@@ -528,6 +542,23 @@ export function VoiceDictation({
       }
     };
     recognition.onend = async () => {
+      const transcriptWasCleared = clearSessionRequestedRef.current ||
+        clearTranscriptSignalRef.current !== recognitionClearSignal;
+      if (transcriptWasCleared) {
+        clearSessionRequestedRef.current = false;
+        if (recorder && recorder.state !== "inactive") {
+          const done = new Promise((resolve) => recorder.addEventListener("stop", resolve, { once: true }));
+          try { recorder.stop(); await done; } catch { /* já encerrado */ }
+        }
+        if (!activeRef.current) { finish(); return; }
+        if (stopRequestedRef.current) {
+          finish();
+          setMessage("Órbit parou de escutar. O microfone foi liberado.");
+          return;
+        }
+        restartTimerRef.current = globalThis.setTimeout(startRecognition, 100);
+        return;
+      }
       if (!activeRef.current) {
         if (recorder && recorder.state !== "inactive") {
           const done = new Promise((resolve) => recorder.addEventListener("stop", resolve, { once: true }));
