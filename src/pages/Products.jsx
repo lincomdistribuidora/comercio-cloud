@@ -1209,7 +1209,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Marque os campos abaixo para definir o que o Orbit deve escutar. Com campos selecionados, as sugestões só serão acrescentadas para eles; sem seleção, o modo geral continua ativo.</p>
                   
                   <div className="mt-3">
-                    <VoiceDictation member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key={voiceSessionKey} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
+                    <VoiceDictation floating contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key={voiceSessionKey} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
                       ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
                       transcript: "",
                       heard: "",
@@ -1331,6 +1331,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                <div className="mt-3 rounded-md border border-cyan-300 p-2 dark:border-cyan-800">
                                  <div className="flex flex-wrap items-center gap-2">
                                    <VoiceDictation member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true}
+                                     showVoicePreference={false}
                                      key={`suggestion-mic-${proposal.name}`}
                                      onUtterance={(text) => applySuggestionVoice(proposal.name, text)}
                                      onNewSession={() => startSuggestionVoice(proposal.name)}
@@ -1731,7 +1732,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               }}
               placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras"
             />
-            <VoiceDictation member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
+            <VoiceDictation showVoicePreference={false} member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
           </div>
           <p className="mt-2 text-xs text-slate-500">Fale o que você lembra do produto. O Órbit prepara uma pesquisa geral e só aplica depois que você confirmar.</p>
           {voiceSearchProposal && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-cyan-300/40 p-2 text-sm">

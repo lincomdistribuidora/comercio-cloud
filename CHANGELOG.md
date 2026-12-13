@@ -1,3 +1,18 @@
+## [0.47.1] - 2026-12-13
+
+### Improved
+- Added guided voice enrollment with one consistent, phonetic-rich Portuguese phrase, three visible sample steps, capture countdown, model download progress, and microphone level validation.
+- Added a persistent per-user device preference to enable or bypass speaker matching when the distributor does not require it. Turning the filter off skips local embedding checks for faster dictation.
+- Added a mobile floating Orbit assistant panel with recent conversation, page context, and a quick return to the form on product and sales screens.
+
+### Fixed
+- Preserve the final spoken command when the user taps Stop; wait for final transcription and local speaker matching before releasing the microphone.
+- Warm the local voice model before filtered dictation and display progress so model initialization does not appear as a stalled command.
+
+### Notes
+- Voice preference is stored on the current browser/device; the biometric profile continues to follow the user's separate device-only or cloud storage choice.
+- Dictation helpers remain integrated with the existing product and sales suggestion flows. Other operation pages do not yet apply voice commands.
+
 ## [0.47.0] - 2026-12-13
 
 ### Added

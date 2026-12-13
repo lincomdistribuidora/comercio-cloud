@@ -8,6 +8,10 @@ function getWorker() {
   worker.addEventListener("message", ({ data }) => {
     const item = pending.get(data?.id);
     if (!item) return;
+    if (data.progress) {
+      item.onProgress?.(data.progress);
+      return;
+    }
     pending.delete(data.id);
     if (data.ok) item.resolve(data.embedding || true);
     else item.reject(new Error(data.error || "Falha no processamento de voz."));
@@ -21,13 +25,17 @@ function getWorker() {
   return worker;
 }
 
-function request(type, extra = {}, transfer = []) {
+function request(type, extra = {}, transfer = [], onProgress) {
   const instance = getWorker();
   const id = ++sequence;
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject });
+    pending.set(id, { resolve, reject, onProgress });
     instance.postMessage({ id, type, ...extra }, transfer);
   });
+}
+
+export async function prepareVoiceModel(onProgress) {
+  return request("initialize", {}, [], onProgress);
 }
 
 export async function extractVoiceEmbedding(blob) {
@@ -53,7 +61,9 @@ export async function extractVoiceEmbedding(blob) {
       const fraction = position - left;
       resampled[i] = mono[left] * (1 - fraction) + (mono[Math.min(left + 1, mono.length - 1)] || 0) * fraction;
     }
-    const ready = await request("initialize");
+    const rms = Math.sqrt(resampled.reduce((total, sample) => total + sample * sample, 0) / resampled.length);
+    if (rms < 0.006) throw new Error("Não detectei sua fala com clareza. Aproxime-se do microfone e tente novamente.");
+    const ready = await prepareVoiceModel();
     if (!ready) throw new Error("Modelo local indisponível.");
     return await request("extract", { samples: resampled.buffer, sampleRate: targetRate }, [resampled.buffer]);
   } finally {
