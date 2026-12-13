@@ -26,10 +26,10 @@ export function VoiceDictation({
 }) {
   const [listening, setListening] = useState(false);
   const [message, setMessage] = useState("");
-  const [profile, setProfile] = useState(null);
-  const [profileReady, setProfileReady] = useState(false);
+  const [localProfileState, setLocalProfileState] = useState({ key: "", profile: null, ready: false });
+  const [profileOverride, setProfileOverride] = useState(null);
   const [showProfile, setShowProfile] = useState(false);
-  const [storageMode, setStorageMode] = useState("device");
+  const [storageSelection, setStorageSelection] = useState(null);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileProgress, setProfileProgress] = useState("");
@@ -41,8 +41,17 @@ export function VoiceDictation({
   const stopTimerRef = useRef(null);
   const verifyStreamRef = useRef(null);
   const mediaRecorderRef = useRef(null);
-  const pendingProfileRef = useRef(profile);
   const key = member?.uid && tenantId ? voiceProfileKey(tenantId, member.uid) : "";
+  const cloudProfile = member?.voiceProfile?.storage === "cloud" ? member.voiceProfile : null;
+  const profileSource = `${key}:${cloudProfile ? JSON.stringify(cloudProfile.updatedAt || cloudProfile.termsAcceptedAt || "cloud") : "device"}`;
+  const profile = profileOverride?.source === profileSource
+    ? profileOverride.profile
+    : cloudProfile || (localProfileState.key === key ? localProfileState.profile : null);
+  const profileReady = Boolean(cloudProfile) || !key || (localProfileState.key === key && localProfileState.ready);
+  const storageMode = storageSelection?.source === profileSource
+    ? storageSelection.value
+    : profile?.storage || "device";
+  const pendingProfileRef = useRef(profile);
   const SpeechRecognition =
     globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
   const requiresEnrollment = requireProfile && member?.role !== "owner";
@@ -51,33 +60,19 @@ export function VoiceDictation({
   useEffect(() => { pendingProfileRef.current = profile; }, [profile]);
 
   useEffect(() => {
+    if (!key || cloudProfile) return undefined;
     let active = true;
-    setProfileReady(false);
-    setProfile(null);
-    const cloudProfile = member?.voiceProfile?.storage === "cloud" ? member.voiceProfile : null;
-    if (cloudProfile) {
-      setProfile(cloudProfile);
-      setStorageMode("cloud");
-      setProfileReady(true);
-      return () => { active = false; };
-    }
-    setStorageMode("device");
-    if (!key) {
-      setProfileReady(true);
-      return () => { active = false; };
-    }
     readLocalVoiceProfile(key).then((saved) => {
       if (!active) return;
-      setProfile(saved || null);
-      setProfileReady(true);
+      setLocalProfileState({ key, profile: saved || null, ready: true });
     }).catch((error) => {
       if (active) {
         setProfileError(error.message || "Não foi possível abrir o perfil local.");
-        setProfileReady(true);
+        setLocalProfileState({ key, profile: null, ready: true });
       }
     });
     return () => { active = false; };
-  }, [key, member?.voiceProfile]);
+  }, [key, cloudProfile]);
 
   function releaseCapture() {
     const recorder = mediaRecorderRef.current;
@@ -148,8 +143,9 @@ export function VoiceDictation({
       } else {
         if (isFirebase) await run("voiceConsent", { accepted: true, termsVersion: VOICE_TERMS_VERSION, storage: "device" });
         await saveLocalVoiceProfile(key, next);
+        setLocalProfileState({ key, profile: next, ready: true });
       }
-      setProfile(next);
+      setProfileOverride({ source: profileSource, profile: next });
       setTermsAccepted(false);
       setProfileProgress("Perfil salvo. As gravações usadas no cadastro foram descartadas.");
     } catch (error) {
@@ -175,9 +171,10 @@ export function VoiceDictation({
         await deleteLocalVoiceProfile(key);
       } else {
         await saveLocalVoiceProfile(key, next);
+        setLocalProfileState({ key, profile: next, ready: true });
         await run("voiceProfile", { remove: true, storage: "device" });
       }
-      setProfile(next);
+      setProfileOverride({ source: profileSource, profile: next });
       setProfileProgress(storageMode === "cloud" ? "Perfil sincronizado com sua conta." : "Perfil transferido para este aparelho.");
     } catch (error) {
       setProfileError(error.message || "Não foi possível mover o perfil.");
@@ -194,9 +191,10 @@ export function VoiceDictation({
       if (profile.storage === "cloud") await run("voiceProfile", { remove: true, revokeConsent: true });
       else {
         await deleteLocalVoiceProfile(key);
+        setLocalProfileState({ key, profile: null, ready: true });
         if (isFirebase) await run("voiceConsent", { revoked: true });
       }
-      setProfile(null);
+      setProfileOverride({ source: profileSource, profile: null });
       pendingProfileRef.current = null;
       setProfileProgress("Perfil de voz removido.");
     } catch (error) {
@@ -410,7 +408,7 @@ export function VoiceDictation({
           </div>
           <label className="block">
             <span className="mb-1 block font-medium">Onde salvar meu perfil</span>
-            <select value={storageMode} onChange={(event) => setStorageMode(event.target.value)} className="w-full sm:max-w-sm">
+            <select value={storageMode} onChange={(event) => setStorageSelection({ source: profileSource, value: event.target.value })} className="w-full sm:max-w-sm">
               <option value="device">Somente neste aparelho</option>
               <option value="cloud" disabled={!isFirebase}>Sincronizar com minha conta na nuvem</option>
             </select>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Camera, Trash2, UserRound } from "lucide-react";
 import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { updateProfile } from "firebase/auth";
@@ -6,12 +6,12 @@ import { firebase, isFirebase } from "../infrastructure/firebase";
 import { Button } from "./ui";
 
 export function UserProfilePhoto({ user }) {
-  const [photoURL, setPhotoURL] = useState(user?.photoURL || "");
+  const userKey = `${user?.uid || ""}:${user?.photoURL || ""}`;
+  const [photoState, setPhotoState] = useState({ key: "", url: "" });
+  const photoURL = photoState.key === userKey ? photoState.url : user?.photoURL || "";
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const inputRef = useRef(null);
-
-  useEffect(() => setPhotoURL(user?.photoURL || ""), [user?.uid, user?.photoURL]);
 
   async function savePhoto(event) {
     const file = event.target.files?.[0];
@@ -32,7 +32,7 @@ export function UserProfilePhoto({ user }) {
       await uploadBytes(destination, file, { contentType: file.type });
       const url = await getDownloadURL(destination);
       await updateProfile(firebase.auth.currentUser, { photoURL: url });
-      setPhotoURL(url);
+      setPhotoState({ key: userKey, url });
       setMessage("Foto de perfil atualizada.");
     } catch (error) {
       setMessage(error.message || "Não foi possível salvar a foto.");
@@ -48,7 +48,7 @@ export function UserProfilePhoto({ user }) {
     try {
       await deleteObject(ref(firebase.storage, `profiles/${user.uid}/avatar`));
       await updateProfile(firebase.auth.currentUser, { photoURL: null });
-      setPhotoURL("");
+      setPhotoState({ key: userKey, url: "" });
       setMessage("Foto de perfil removida.");
     } catch (error) {
       if (error.code === "storage/object-not-found") {
