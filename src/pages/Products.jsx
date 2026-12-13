@@ -1057,10 +1057,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         for (const name of proposalMap.keys()) {
           if (!selectedSet.has(name)) proposalMap.delete(name);
         }
-        accepted = accepted.filter((name) => selectedSet.has(name));
+        // Accepted fields stay protected even when the user narrows the active voice filter.
         dismissed = dismissed.filter((name) => selectedSet.has(name));
       }
       for (const proposal of scopedProposals) {
+        const explicitlyTargeted = selectedSet.has(proposal.name);
+        if (accepted.includes(proposal.name) && !explicitlyTargeted) continue;
         dismissed = dismissed.filter((name) => name !== proposal.name);
         const field = formRef.current?.elements.namedItem(proposal.name);
         if (accepted.includes(proposal.name)
@@ -1170,6 +1172,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const acceptedValues = readProductFormValues();
     setProductFormValues(acceptedValues);
     setVoiceTranscriptResetSignal((signal) => signal + 1);
+    const remainingTargets = activeVoiceTargetNames().filter((targetName) => targetName !== name);
+    voiceTargetFieldRef.current = remainingTargets;
+    setSelectedPendingField(remainingTargets);
     syncSubmitError(acceptedValues);
     const missing = missingVoiceFields(edit, acceptedValues);
     setVoiceEditingField("");
@@ -1208,6 +1213,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const acceptedValues = readProductFormValues();
     setProductFormValues(acceptedValues);
     setVoiceTranscriptResetSignal((signal) => signal + 1);
+    const remainingTargets = activeVoiceTargetNames().filter((targetName) => !acceptedNames.includes(targetName));
+    voiceTargetFieldRef.current = remainingTargets;
+    setSelectedPendingField(remainingTargets);
     syncSubmitError(acceptedValues);
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
