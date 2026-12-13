@@ -1,3 +1,13 @@
+## [0.47.2] - 2026-12-13
+
+### Improved
+- Update product field guidance from the values already entered, so the next voice tip reflects the product name, category, size, and brand.
+- Refresh the remaining-field list as the form changes and remove a field immediately after its suggestion is accepted.
+- Add an “Aceitar e preencher” action beside each complete voice suggestion in the corresponding missing-field tip.
+
+### Fixed
+- Read the current form values before recalculating missing fields after accepting a suggestion, preventing accepted values from appearing as still missing.
+
 ## [0.47.1] - 2026-12-13
 
 ### Improved

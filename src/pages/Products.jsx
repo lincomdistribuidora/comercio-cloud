@@ -161,6 +161,31 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       })
       .map(([, label]) => label);
   }
+  function voiceMissingTip(name, label) {
+    const value = (fieldName) => String(productFieldValue(fieldName, "", edit, productFormValues) ?? "").trim();
+    const context = [
+      value("name") && `produto “${value("name")}”`,
+      value("category") && `categoria ${value("category")}`,
+      value("variant") && `apresentação ${value("variant")}`,
+      value("productFamily") && `marca/família ${value("productFamily")}`,
+    ].filter(Boolean).join(", ");
+    if (name === "productFamily" && value("name")) {
+      return `Você já informou ${value("name")}. Diga a marca ou família que identifica esse produto, por exemplo “família Coca-Cola”.`;
+    }
+    if (name === "description" && context) {
+      return `Com ${context}, complete com características que diferenciam o item. Exemplo: “descrição do produto: Refrigerante original em lata”.`;
+    }
+    if (name === "invoiceName" && (value("name") || value("variant"))) {
+      return `Use ${[value("name"), value("variant")].filter(Boolean).join(" ")} como referência e diga o nome que deve aparecer na nota fiscal.`;
+    }
+    if (name === "sku" && value("name")) {
+      return `Para ${value("name")}, diga um código interno curto e único, por exemplo “código do produto BEB-COC-350”.`;
+    }
+    if (name === "barcode" && value("name")) {
+      return `Agora informe o código de barras de ${value("name")}, falando os números em sequência.`;
+    }
+    return voiceMissingTips[label] || "Informe este campo.";
+  }
   function voiceValuesFromProduct(product) {
     if (!product) return {};
     const values = Object.fromEntries(trackedVoiceFields.map(([name]) => {
@@ -539,8 +564,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     voiceFocusedFieldRef.current = null;
     resetVoiceCaptureForSelection("Filtros removidos. Modo geral ativo: fale normalmente e o Orbit vai identificar todos os campos que conseguir.");
   }
+  const currentVoiceMissing = missingVoiceFields(edit, productFormValues);
   function pendingVoiceFieldNames(required) {
-    return (voiceResult?.missing || [])
+    return currentVoiceMissing
       .map((label) => trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])
       .filter((name) => name && requiredVoiceFieldNames.has(name) === required);
   }
@@ -729,14 +755,17 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const missing = missingRequiredVoiceFieldNames(values).map((name) => voiceFieldLabels[name] || name);
     setSubmitError(missing.length ? `Não é possível salvar ainda. Preencha os campos obrigatórios: ${missing.join(", ")}.` : "");
   }
-  function captureProductFormValues() {
+  function readProductFormValues() {
     const form = formRef.current;
-    if (!form) return;
-    const values = Object.fromEntries(
+    if (!form) return productFormValues;
+    return Object.fromEntries(
       Array.from(form.elements)
         .filter((field) => field.name)
         .map((field) => [field.name, field.value]),
     );
+  }
+  function captureProductFormValues() {
+    const values = readProductFormValues();
     setProductFormValues(values);
     refreshVoiceMissing(values);
   }
@@ -1026,8 +1055,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (!field) return;
     setVoiceFieldValue(field, name === "productColor" ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value) : proposal.value);
     if (name === "barcode") field.value = String(proposal.value);
-    syncSubmitError();
-    const missing = missingVoiceFields();
+    const acceptedValues = readProductFormValues();
+    setProductFormValues(acceptedValues);
+    syncSubmitError(acceptedValues);
+    const missing = missingVoiceFields(edit, acceptedValues);
     setVoiceListening(false);
     setVoiceSessionKey((key) => key + 1);
     setVoiceEditingField((current) => current === name ? "" : current);
@@ -1235,10 +1266,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 <p className="mt-3 text-xs text-slate-600 dark:text-slate-300">Exemplo: “Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”</p>
 {voiceResult && (
                     <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm dark:border-amber-600 dark:bg-amber-950/30" aria-live="polite">
-                      <p className="font-semibold text-amber-950 dark:text-amber-100">{voiceResult.missing.length ? "Campos que ainda precisam de atenção" : "Campos do formulário conferidos"}</p>
-                      <p className="mt-1 text-amber-900 dark:text-amber-100">{voiceResult.missing.length ? "Os campos obrigatórios abaixo precisam ser preenchidos para salvar. Uma sugestão pendente não conta como preenchimento; aceite-a ou digite o valor." : "Não há campos vazios acompanhados pelo Orbit."}</p>
+                      <p className="font-semibold text-amber-950 dark:text-amber-100">{currentVoiceMissing.length ? "Campos que ainda precisam de atenção" : "Campos do formulário conferidos"}</p>
+                      <p className="mt-1 text-amber-900 dark:text-amber-100">{currentVoiceMissing.length ? "Os campos vazios abaixo ainda precisam de atenção. O preenchimento é atualizado conforme você digita; aceite uma sugestão completa para aplicá-la diretamente." : "Não há campos vazios acompanhados pelo Orbit."}</p>
                       {submitError && <p role="alert" className="mt-2 rounded border border-red-500 bg-red-50 p-2 font-medium text-red-800 dark:bg-red-950/30 dark:text-red-200">{submitError}</p>}
-                      {voiceResult.missing.length > 0 && (
+                      {currentVoiceMissing.length > 0 && (
                         <>
                           <label className="flex cursor-pointer items-center gap-2 rounded-md border border-cyan-300 px-3 py-2 text-sm font-medium dark:border-cyan-800">
                             <input
@@ -1250,14 +1281,28 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                             Selecionar todos os campos obrigatórios para falar ({pendingVoiceFieldNames(true).filter((name) => selectedPendingField.includes(name)).length}/{pendingVoiceFieldNames(true).length})
                           </label>
                           <ul className="mt-2 space-y-2">
-                            {voiceResult.missing.filter((label) => requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
+                            {currentVoiceMissing.filter((label) => requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
                               const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
-                              return <li key={label} className={`flex items-start gap-3 rounded-md p-2 ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" aria-label={`Selecionar ${label} para sugestões do Orbit`} checked={selectedPendingField.includes(name)} onChange={() => toggleVoiceTarget(name)} /><span><b>{label}:</b> {voiceMissingTips[label] || "Informe este campo."}</span></label></li>;
+                              const inlineProposal = voiceResult?.proposals?.find((proposal) => proposal.name === name && String(proposal.value ?? "").trim());
+                                  const alreadyAccepted = voiceResult?.accepted?.includes(name);
+                                  return (
+                                    <li key={label} className={`flex flex-col gap-2 rounded-md p-2 sm:flex-row sm:items-start sm:justify-between ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}>
+                                      <label className="flex min-w-0 cursor-pointer items-start gap-3">
+                                        <input type="checkbox" aria-label={`Selecionar ${label} para sugestões do Orbit`} checked={selectedPendingField.includes(name)} onChange={() => toggleVoiceTarget(name)} />
+                                        <span><b>{label}:</b> {voiceMissingTip(name, label)}</span>
+                                      </label>
+                                      {inlineProposal && !alreadyAccepted && (
+                                        <Button type="button" secondary onClick={() => acceptVoiceProposal(name)}>
+                                          Aceitar e preencher
+                                        </Button>
+                                      )}
+                                    </li>
+                                  );
                             })}
                           </ul>
-                          {voiceResult.missing.some((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])) && (
+                          {currentVoiceMissing.some((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])) && (
                             <details className="mt-2">
-                              <summary className="cursor-pointer font-medium">Ver campos opcionais ou complementares ({voiceResult.missing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).length})</summary>
+                              <summary className="cursor-pointer font-medium">Ver campos opcionais ou complementares ({currentVoiceMissing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).length})</summary>
                               <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-md border border-cyan-300 px-3 py-2 text-sm font-medium dark:border-cyan-800">
                                 <input
                                   id="voice-optional-select-all"
@@ -1268,9 +1313,23 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                 Selecionar todos os campos opcionais para falar ({pendingVoiceFieldNames(false).filter((name) => selectedPendingField.includes(name)).length}/{pendingVoiceFieldNames(false).length})
                               </label>
                               <ul className="mt-2 space-y-2">
-                                {voiceResult.missing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
+                                {currentVoiceMissing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
                                   const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
-                                  return <li key={label} className={`flex items-start gap-3 rounded-md p-2 ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" aria-label={`Selecionar ${label} para sugestões do Orbit`} checked={selectedPendingField.includes(name)} onChange={() => toggleVoiceTarget(name)} /><span><b>{label}:</b> {voiceMissingTips[label] || "Informe este campo."}</span></label></li>;
+                                  const inlineProposal = voiceResult?.proposals?.find((proposal) => proposal.name === name && String(proposal.value ?? "").trim());
+                                  const alreadyAccepted = voiceResult?.accepted?.includes(name);
+                                  return (
+                                    <li key={label} className={`flex flex-col gap-2 rounded-md p-2 sm:flex-row sm:items-start sm:justify-between ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}>
+                                      <label className="flex min-w-0 cursor-pointer items-start gap-3">
+                                        <input type="checkbox" aria-label={`Selecionar ${label} para sugestões do Orbit`} checked={selectedPendingField.includes(name)} onChange={() => toggleVoiceTarget(name)} />
+                                        <span><b>{label}:</b> {voiceMissingTip(name, label)}</span>
+                                      </label>
+                                      {inlineProposal && !alreadyAccepted && (
+                                        <Button type="button" secondary className="shrink-0" onClick={() => acceptVoiceProposal(name)}>
+                                          Aceitar e preencher
+                                        </Button>
+                                      )}
+                                    </li>
+                                  );
                                 })}
                               </ul>
                             </details>
@@ -1364,7 +1423,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   {voiceResult.dismissed.length > 0 && (
                     <p className="mt-2 text-xs text-slate-500">Sugestão recusada removida. Use “Nova tentativa de fala” para gerar outra proposta; depois ative o Orbit novamente.</p>
                   )}
-                  {voiceResult.missing.length === 0 && voiceResult.accepted.length === voiceResult.proposals.length && voiceResult.proposals.length > 0 && (
+                  {currentVoiceMissing.length === 0 && voiceResult.accepted.length === voiceResult.proposals.length && voiceResult.proposals.length > 0 && (
                     <div className="mt-3">
                       <Button type="button" disabled={busy || voiceListening} onClick={() => formRef.current?.requestSubmit()}>
                         Confirmar cadastro entendido
