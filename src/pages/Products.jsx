@@ -121,6 +121,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [voiceResult, setVoiceResult] = useState(null),
     [voiceListening, setVoiceListening] = useState(false),
     [voiceEditingField, setVoiceEditingField] = useState(""),
+    [voiceAttentionExpanded, setVoiceAttentionExpanded] = useState(true),
+    [voiceSuggestionsExpanded, setVoiceSuggestionsExpanded] = useState(true),
     [orbitAssistantExpanded, setOrbitAssistantExpanded] = useState(false),
     [manualFieldsExpanded, setManualFieldsExpanded] = useState(true),
     [expandedVoiceProposals, setExpandedVoiceProposals] = useState([]),
@@ -580,15 +582,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     return parseProductVoice(text, { packSize, packSizePending: !enteredPackSize && pendingPackSize > 0 });
   }
   function resetVoiceCaptureForSelection(message) {
-    if (voiceListening) {
-      setVoiceListening(false);
-      setVoiceSessionKey((key) => key + 1);
-    }
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     setVoiceResult((current) => current ? {
       ...current,
       transcript: "",
       heard: "",
-      message,
+      message: voiceListening ? message + " O microfone continua ativo." : message,
     } : current);
   }
   function toggleVoiceTarget(name) {
@@ -606,7 +605,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     voiceTargetFieldRef.current = [name];
     voiceFocusedFieldRef.current = null;
     setSelectedPendingField([name]);
-    resetVoiceCaptureForSelection(`A fala anterior foi limpa. O Orbit está preparado para ouvir somente: ${voiceFieldLabels[name] || name}. Ative o microfone para falar esse campo.`);
+    resetVoiceCaptureForSelection(`O Orbit está preparado para ouvir somente: ${voiceFieldLabels[name] || name}.`);
   }
   function selectAllVoiceFields() {
     voiceTargetFieldRef.current = [];
@@ -729,8 +728,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     voiceTargetFieldRef.current = [name];
     setSelectedPendingField([name]);
     voiceFocusedFieldRef.current = null;
-    setVoiceListening(false);
-    setVoiceSessionKey((key) => key + 1);
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     setVoiceResult((current) => ({
       ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
       transcript: "",
@@ -739,7 +737,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       missing: missingVoiceFields(),
       message: (edit ? "Produto existente: fale para alterar este campo. " : "Produto novo: fale para criar/preencher este campo. ")
         + (currentValue ? "Valor atual: " + currentValue + ". " : "")
-        + "Exemplo: “" + command + "”. A escuta anterior foi encerrada e limpa.",
+        + "Exemplo: “" + command + "”. A fala anterior foi limpa; o microfone permanece no estado atual.",
     }));
     setOrbitAssistantExpanded(true);
     setTimeout(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
@@ -1227,15 +1225,37 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       return { ...current, proposals, dismissed, missing };
     });
   }
+  function rejectSelectedVoiceProposals() {
+    const rejectedNames = selectedCompleteVoiceProposalNames
+      .filter((name) => completeVoiceProposalNames.includes(name));
+    if (!rejectedNames.length) return;
+    setSelectedVoiceProposals([]);
+    setExpandedVoiceProposals((current) => current.filter((name) => !rejectedNames.includes(name)));
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const proposals = current.proposals.filter((proposal) => !rejectedNames.includes(proposal.name));
+      const dismissed = [...new Set([...current.dismissed, ...rejectedNames])];
+      return {
+        ...current,
+        proposals,
+        dismissed,
+        missing: missingVoiceFields(edit, productFormValues),
+        message: rejectedNames.length === 1
+          ? "Sugestão recusada. O microfone continua no estado atual."
+          : rejectedNames.length + " sugestões recusadas. O microfone continua no estado atual.",
+      };
+    });
+  }
   function startNewVoiceAttempt() {
-    setVoiceListening(false);
     voiceFocusedFieldRef.current = null;
-    setVoiceSessionKey((key) => key + 1);
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     setVoiceResult((current) => current ? ({
       ...current,
       transcript: "",
       heard: "",
-      message: "Conversa limpa. As sugestões e os campos selecionados foram mantidos; ative o Orbit para continuar.",
+      message: voiceListening
+        ? "Fala anterior limpa. As sugestões e os campos selecionados foram mantidos; o microfone continua ouvindo."
+        : "Fala anterior limpa. As sugestões e os campos selecionados foram mantidos; ative o Orbit para continuar.",
     }) : current);
   }
   function clearVoiceSuggestions() {
@@ -1427,9 +1447,19 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   {voiceResult?.message && <p role="status" className="mt-2 rounded-md border border-cyan-300 bg-white/80 p-2 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
 <p className="mt-3 text-xs text-slate-600 dark:text-slate-300"><b>Exemplo de cadastro:</b> {voiceExampleText()}</p>
 {voiceResult && (
-                    <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm dark:border-amber-600 dark:bg-amber-950/30" aria-live="polite">
-                      <p className="font-semibold text-amber-950 dark:text-amber-100">{currentVoiceMissing.length ? "Campos que ainda precisam de atenção" : "Campos do formulário conferidos"}</p>
-                      <p className="mt-1 text-amber-900 dark:text-amber-100">{currentVoiceMissing.length ? "Os campos vazios abaixo ainda precisam de atenção. O preenchimento é atualizado conforme você digita; aceite uma sugestão completa para aplicá-la diretamente." : "Não há campos vazios acompanhados pelo Orbit."}</p>
+                    <details
+                      open={voiceAttentionExpanded}
+                      onToggle={(event) => setVoiceAttentionExpanded(event.currentTarget.open)}
+                      className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 text-sm dark:border-amber-600 dark:bg-amber-950/30"
+                    >
+                      <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-3 text-amber-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600 dark:text-amber-100">
+                        <span>
+                          <span className="block font-semibold">{currentVoiceMissing.length ? "Campos que ainda precisam de atenção" : "Campos do formulário conferidos"}</span>
+                          <span className="mt-1 block text-amber-900 dark:text-amber-100">{currentVoiceMissing.length ? "Os campos vazios abaixo ainda precisam de atenção. O preenchimento é atualizado conforme você digita; aceite uma sugestão completa para aplicá-la diretamente." : "Não há campos vazios acompanhados pelo Orbit."}</span>
+                        </span>
+                        <span className="shrink-0 text-xs font-medium">{voiceAttentionExpanded ? "Recolher" : "Expandir"}</span>
+                      </summary>
+                      <div className="px-3 pb-3" aria-live="polite">
                       {submitError && <p role="alert" className="mt-2 rounded border border-red-500 bg-red-50 p-2 font-medium text-red-800 dark:bg-red-950/30 dark:text-red-200">{submitError}</p>}
                       {currentVoiceMissing.length > 0 && (
                         <>
@@ -1521,14 +1551,24 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                           </div>
                         </>
                       )}
-                    </div>
+                      </div>
+                    </details>
                   )}
 
               {voiceResult && (
-                <div className="mt-3 rounded-lg border border-cyan-200 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/70" aria-live="polite">
+                <details
+                  open={voiceSuggestionsExpanded}
+                  onToggle={(event) => setVoiceSuggestionsExpanded(event.currentTarget.open)}
+                  className="mt-3"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-cyan-200 bg-white/80 px-3 py-2 text-sm font-semibold dark:border-cyan-800 dark:bg-slate-900/70">
+                    <span>Sugestões do Órbit ({voiceResult.proposals.length})</span>
+                    <span className="text-xs font-medium">{voiceSuggestionsExpanded ? "Recolher" : "Expandir"}</span>
+                  </summary>
+                  <div className="mt-2 rounded-lg border border-cyan-200 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/70" aria-live="polite">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="font-semibold">Sugestões do Orbit</p>
+                      <p className="font-semibold">Revisar sugestões</p>
                       <p className="mt-1 text-xs text-slate-500">{voiceResult.proposals.length} campo(s) com sugestão. Marque para aceitar várias juntas, use a seta para revisar ou aceite uma por vez.</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -1550,13 +1590,23 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                         />
                         Selecionar todas as sugestões completas ({selectedCompleteVoiceProposalNames.length}/{completeVoiceProposalNames.length})
                       </label>
-                      <Button
-                        type="button"
-                        disabled={busy || selectedCompleteVoiceProposalNames.length === 0}
-                        onClick={acceptSelectedVoiceProposals}
-                      >
-                        Aceitar selecionadas ({selectedCompleteVoiceProposalNames.length})
-                      </Button>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          disabled={busy || selectedCompleteVoiceProposalNames.length === 0}
+                          onClick={acceptSelectedVoiceProposals}
+                        >
+                          Aceitar selecionadas ({selectedCompleteVoiceProposalNames.length})
+                        </Button>
+                        <Button
+                          type="button"
+                          secondary
+                          disabled={busy || selectedCompleteVoiceProposalNames.length === 0}
+                          onClick={rejectSelectedVoiceProposals}
+                        >
+                          Recusar selecionadas ({selectedCompleteVoiceProposalNames.length})
+                        </Button>
+                      </div>
                     </div>
                   )}
                   {voiceResult.proposals.length > 0 && (
@@ -1659,7 +1709,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 
                   {voiceResult.notes.map((note) => <p key={note} className="mt-2 text-cyan-800 dark:text-cyan-200">{note}</p>)}
                   {voiceResult.dismissed.length > 0 && (
-                    <p className="mt-2 text-xs text-slate-500">Sugestão recusada removida. Use “Nova tentativa de fala” para gerar outra proposta; depois ative o Orbit novamente.</p>
+                    <p className="mt-2 text-xs text-slate-500">Sugestão recusada removida. Use “Nova tentativa de fala” para gerar outra proposta; a escuta permanece no estado atual.</p>
                   )}
                   {currentVoiceMissing.length === 0 && voiceResult.accepted.length === voiceResult.proposals.length && voiceResult.proposals.length > 0 && (
                     <div className="mt-3">
@@ -1669,7 +1719,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       {voiceListening && <p className="mt-2 text-xs">Pare a escuta do Orbit para habilitar a confirmação.</p>}
                     </div>
                   )}
-                </div>
+                  </div>
+                </details>
               )}
               <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{u("voiceProductHint")}</p>
               </div>
