@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { LoaderCircle, Mic, MicOff, MessageCircle, ShieldCheck, Trash2, UserRoundPlus, X } from "lucide-react";
 import { Button } from "./ui";
 import { compareVoiceEmbedding, extractVoiceEmbedding, prepareVoiceModel, captureVoiceClip } from "../application/voiceSpeaker";
@@ -9,6 +9,14 @@ const VOICE_TERMS_VERSION = "voice-profile-v1";
 const VOICE_MATCH_THRESHOLD = 0.68;
 const ENROLLMENT_SECONDS = 6;
 const ENROLLMENT_PHRASE = "Órbita, hoje organizo produtos, bebidas, caixas e garrafas; confira preço, código, quantidade e estoque.";
+
+function dispatchVoiceListeningChange(id, listening) {
+  try {
+    globalThis.dispatchEvent?.(new CustomEvent("orbita:voice-listening-change", {
+      detail: { id, listening },
+    }));
+  } catch { /* CustomEvent indisponível no ambiente */ }
+}
 
 /**
  * Captura transcrição pelo navegador. Quando há um perfil, verifica localmente
@@ -29,6 +37,7 @@ export function VoiceDictation({
   floating = false,
   showVoicePreference = true,
 }) {
+  const voiceInstanceId = useId();
   const [listening, setListening] = useState(false);
   const [message, setMessage] = useState("");
   const [localProfileState, setLocalProfileState] = useState({ key: "", profile: null, ready: false });
@@ -120,6 +129,11 @@ export function VoiceDictation({
     verifyStreamRef.current = null;
   }
 
+  function publishListeningChange(isListening) {
+    onListeningChange?.(isListening);
+    dispatchVoiceListeningChange(voiceInstanceId, isListening);
+  }
+
   function finish() {
     activeRef.current = false;
     stopRequestedRef.current = false;
@@ -130,19 +144,46 @@ export function VoiceDictation({
     recognitionRef.current = null;
     releaseCapture();
     setListening(false);
-    onListeningChange?.(false);
+    publishListeningChange(false);
   }
 
-  useEffect(() => () => {
-    activeRef.current = false;
-    globalThis.clearTimeout(restartTimerRef.current);
-    globalThis.clearTimeout(stopTimerRef.current);
-    try { recognitionRef.current?.abort(); } catch { /* já encerrado */ }
-    try { mediaRecorderRef.current?.stop(); } catch { /* já encerrado */ }
-    verifyStreamRef.current?.getTracks().forEach((track) => track.stop());
-    verifyStreamRef.current = null;
-    mediaRecorderRef.current = null;
-  }, []);
+  useEffect(() => {
+    const stopForNavigation = () => {
+      if (!activeRef.current) return;
+      activeRef.current = false;
+      stopRequestedRef.current = false;
+      globalThis.clearTimeout(restartTimerRef.current);
+      globalThis.clearTimeout(stopTimerRef.current);
+      restartTimerRef.current = null;
+      stopTimerRef.current = null;
+      try { recognitionRef.current?.abort(); } catch { /* já encerrado */ }
+      recognitionRef.current = null;
+      const recorder = mediaRecorderRef.current;
+      mediaRecorderRef.current = null;
+      if (recorder && recorder.state !== "inactive") {
+        try { recorder.stop(); } catch { /* já encerrado */ }
+      }
+      verifyStreamRef.current?.getTracks().forEach((track) => track.stop());
+      verifyStreamRef.current = null;
+      setListening(false);
+      setMessage("Órbit parou de escutar. O microfone foi liberado.");
+      dispatchVoiceListeningChange(voiceInstanceId, false);
+    };
+    globalThis.addEventListener?.("orbita:stop-voice", stopForNavigation);
+    return () => {
+      globalThis.removeEventListener?.("orbita:stop-voice", stopForNavigation);
+      const wasListening = activeRef.current;
+      activeRef.current = false;
+      globalThis.clearTimeout(restartTimerRef.current);
+      globalThis.clearTimeout(stopTimerRef.current);
+      try { recognitionRef.current?.abort(); } catch { /* já encerrado */ }
+      try { mediaRecorderRef.current?.stop(); } catch { /* já encerrado */ }
+      verifyStreamRef.current?.getTracks().forEach((track) => track.stop());
+      verifyStreamRef.current = null;
+      mediaRecorderRef.current = null;
+      if (wasListening) dispatchVoiceListeningChange(voiceInstanceId, false);
+    };
+  }, [voiceInstanceId]);
 
   function persistVoicePreference(enabled, activeProfile = profile) {
     setVoicePreferenceState({ key, enabled });
@@ -367,7 +408,7 @@ export function VoiceDictation({
     transcriptRef.current = "";
     onNewSession?.();
     setListening(true);
-    onListeningChange?.(true);
+    publishListeningChange(true);
     setMessage(voiceRecognitionEnabled ? "Órbit está escutando e validará sua voz neste aparelho…" : "Órbit está escutando sem filtro de voz; suas sugestões aparecem no formulário.");
     if (voiceRecognitionEnabled && hasProfile) {
       try {
