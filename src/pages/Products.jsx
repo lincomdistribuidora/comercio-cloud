@@ -237,7 +237,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       tip = "Informe o código de barras, falando os números em sequência.";
     }
 
-    const targets = activeVoiceTargetNames();
+    const targets = selectedPendingField.filter((targetName) => trackedVoiceFieldNames.has(targetName));
     const selectedOnlyThisField = targets.length === 1 && targets[0] === name;
     const valueToSay = voiceTipValue(name, label);
     const command = selectedOnlyThisField
@@ -269,14 +269,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setSubmitError("");
     setVoiceListening(false);
     setVoiceEditingField("");
-    setVoiceResult({
-      proposals: [], accepted: [], dismissed: [], notes: [],
-      missing: missingVoiceFields(product, values), transcript: "", heard: "", message: "",
-    });
-  }
-  useEffect(() => {
-    voiceTargetFieldRef.current = [];
-    voiceFocusedFieldRef.current = null;
     setExpandedVoiceProposals([]);
     setSelectedVoiceProposals([]);
     setOrbitAssistantExpanded(false);
@@ -289,7 +281,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setManualInvoiceExpanded(false);
     setManualPricingExpanded(false);
     setVoiceSuggestionAction("accept");
-  }, [creating, edit?.id]);
+    setVoiceResult({
+      proposals: [], accepted: [], dismissed: [], notes: [],
+      missing: missingVoiceFields(product, values), transcript: "", heard: "", message: "",
+    });
+  }
   const categories = [
     ...new Set([
       "Bebidas",
