@@ -1,3 +1,10 @@
+## [0.47.5] - 2026-12-13
+
+### Improved
+- Show an always-visible accept action beside each complete voice suggestion, including while its details are collapsed.
+- Collapse all suggestion cards after acceptance; users can still expand individual cards with the disclosure arrow.
+- Use the newest saved product as the voice example, with its product fields. Show the Coca-Cola sample only when the catalog has no products.
+
 ## [0.47.4] - 2026-12-13
 
 ### Improved

@@ -121,6 +121,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [voiceResult, setVoiceResult] = useState(null),
     [voiceListening, setVoiceListening] = useState(false),
     [voiceEditingField, setVoiceEditingField] = useState(""),
+    [expandedVoiceProposals, setExpandedVoiceProposals] = useState([]),
     suggestionMicReplaceRef = useRef(""),
     [selectedPendingField, setSelectedPendingField] = useState([]),
     [uppercaseSuggestions, setUppercaseSuggestions] = useState(false),
@@ -165,7 +166,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const value = (fieldName) => String(productFieldValue(fieldName, "", edit, productFormValues) ?? "").trim();
     let tip = voiceMissingTips[label] || "Informe este campo.";
     if (name === "productFamily") {
-      tip = `Diga a marca ou linha que identifica o produto. Exemplo: “família do produto Coca-Cola”.`;
+      const exampleProduct = Array.isArray(d.products) ? d.products[0] : null;
+      const brandExample = String(exampleProduct?.productFamily || exampleProduct?.name || "Coca-Cola").trim();
+      tip = "Diga a marca ou linha que identifica o produto. Exemplo: “família do produto " + brandExample + "”.";
     } else if (name === "description") {
       tip = "Complete a descrição com características que diferenciem o produto, como tipo, modelo ou conservação.";
     } else if (name === "invoiceName") {
@@ -216,6 +219,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   useEffect(() => {
     voiceTargetFieldRef.current = [];
     voiceFocusedFieldRef.current = null;
+    setExpandedVoiceProposals([]);
   }, [creating, edit?.id]);
   const categories = [
     ...new Set([
@@ -627,18 +631,35 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     price: "valor de venda", cost: "valor de custo", minStock: "quantidade mínima",
   };
   function voiceExampleText() {
-    const selected = activeVoiceTargetNames();
-    const missingNames = currentVoiceMissing
-      .map((label) => trackedVoiceFields.find(([, fieldLabel]) => fieldLabel === label)?.[0])
-      .filter((name) => name && (!selected.length || selected.includes(name)));
-    if (!missingNames.length) return "Os campos selecionados já estão preenchidos. Se quiser alterar algum, diga o nome dele e o novo valor.";
-    const parts = missingNames.map((name) => {
-      const label = voiceFieldLabels[name] || name;
-      const placeholder = voiceFieldExamplePlaceholders[name] || "valor";
-      return `${label} <${placeholder}>`;
-    });
-    const action = missingNames.includes("name") ? "Cadastrar" : "Completar o cadastro";
-    return `${action} ${parts.join(", ")}.`;
+    // workspace carrega produtos por createdAt desc; o primeiro é o último cadastrado.
+    const mostRecentProduct = Array.isArray(d.products) ? d.products[0] : null;
+    if (!mostRecentProduct) {
+      return "“Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”";
+    }
+    const productName = String(mostRecentProduct.name || mostRecentProduct.invoiceName || "produto").trim();
+    const details = [];
+    if (mostRecentProduct.category) details.push("categoria " + mostRecentProduct.category);
+    if (mostRecentProduct.productFamily) details.push("família/marca " + mostRecentProduct.productFamily);
+    const toVoiceMoney = (value) => {
+      const amount = Number(value || 0) / 100;
+      return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(amount) + (amount === 1 ? " real" : " reais");
+    };
+    if (Number(mostRecentProduct.price) > 0) details.push("venda " + toVoiceMoney(mostRecentProduct.price));
+    if (Number(mostRecentProduct.cost) > 0) details.push("custo " + toVoiceMoney(mostRecentProduct.cost));
+    if (mostRecentProduct.packName && Number(mostRecentProduct.packSize) > 0) {
+      const quantity = Number(mostRecentProduct.packSize);
+      details.push(mostRecentProduct.packName + " com " + quantity + " " + (quantity === 1 ? "unidade" : "unidades"));
+    } else if (mostRecentProduct.packName) {
+      details.push("embalagem " + mostRecentProduct.packName);
+    }
+    if (Number(mostRecentProduct.minStock) > 0) {
+      const unit = String(mostRecentProduct.unit || "un").trim();
+      details.push("estoque mínimo de " + mostRecentProduct.minStock + " " + (unit === "un" ? "unidades" : unit));
+    }
+    if (mostRecentProduct.sku) details.push("código do produto " + mostRecentProduct.sku);
+    const presentation = String(mostRecentProduct.variant || "").trim();
+    const productLabel = presentation ? productName + " " + presentation : productName;
+    return "“Cadastrar " + productLabel + (details.length ? ", " + details.join(", ") : "") + ".”";
   }
   function editProductFieldWithVoice(name) {
     const currentValue = productFieldValue(name).trim();
@@ -1081,7 +1102,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const missing = missingVoiceFields(edit, acceptedValues);
     setVoiceListening(false);
     setVoiceSessionKey((key) => key + 1);
-    setVoiceEditingField((current) => current === name ? "" : current);
+    setVoiceEditingField("");
+    setExpandedVoiceProposals([]);
     suggestionMicReplaceRef.current = "";
     setVoiceResult((current) => {
       if (!current) return current;
@@ -1117,6 +1139,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }) : current);
   }
   function clearVoiceSuggestions() {
+    setVoiceEditingField("");
+    setExpandedVoiceProposals([]);
     setVoiceResult((current) => {
       if (!current) return current;
       const missing = missingVoiceFields();
@@ -1283,7 +1307,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita cada sugestão. Mudar o modo limpa apenas a fala atual e mantém as sugestões já criadas.</p>
                   {voiceResult?.heard && <p className="mt-2 rounded-md bg-cyan-100 p-2 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
                   {voiceResult?.message && <p role="status" className="mt-2 rounded-md border border-cyan-300 bg-white/80 p-2 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
-<p className="mt-3 text-xs text-slate-600 dark:text-slate-300"><b>Exemplo para os campos pendentes:</b> {voiceExampleText()}</p>
+<p className="mt-3 text-xs text-slate-600 dark:text-slate-300"><b>Exemplo de cadastro:</b> {voiceExampleText()}</p>
 {voiceResult && (
                     <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm dark:border-amber-600 dark:bg-amber-950/30" aria-live="polite">
                       <p className="font-semibold text-amber-950 dark:text-amber-100">{currentVoiceMissing.length ? "Campos que ainda precisam de atenção" : "Campos do formulário conferidos"}</p>
@@ -1367,7 +1391,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="font-semibold">Sugestões do Orbit</p>
-                      <p className="mt-1 text-xs text-slate-500">{voiceResult.proposals.length} campo(s) com sugestão. Aceite, recuse ou peça uma nova fala.</p>
+                      <p className="mt-1 text-xs text-slate-500">{voiceResult.proposals.length} campo(s) com sugestão. Use a seta para revisar ou aceite diretamente.</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" secondary onClick={clearVoiceSuggestions}>Apagar sugestões</Button>
@@ -1383,7 +1407,18 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                          const editingSuggestion = voiceEditingField === proposal.name;
                          const beforeFieldValue = productFieldValue(proposal.name).trim();
                          return (
-                           <details id={`orbit-suggestion-${proposal.name}`} key={proposal.name} open={editingSuggestion} className={`rounded-lg border-l-4 border-y border-r dark:border-y-slate-700 dark:border-r-slate-700 ${state.className}`}>
+                           <div key={proposal.name} className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                             <details
+                               id={`orbit-suggestion-${proposal.name}`}
+                               open={editingSuggestion || expandedVoiceProposals.includes(proposal.name)}
+                               onToggle={(event) => {
+                                 const isOpen = event.currentTarget.open;
+                                 setExpandedVoiceProposals((current) => isOpen
+                                   ? [...new Set([...current, proposal.name])]
+                                   : current.filter((name) => name !== proposal.name));
+                               }}
+                               className={`min-w-0 flex-1 rounded-lg border-l-4 border-y border-r dark:border-y-slate-700 dark:border-r-slate-700 ${state.className}`}
+                             >
                              <summary className="cursor-pointer list-none p-3">
                                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                                  <div className="min-w-0">
@@ -1439,6 +1474,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                              </div>
                              </div>
                            </details>
+                             {!accepted && String(proposal.value ?? "").trim() && (
+                               <Button type="button" secondary aria-label={`Aceitar sugestão de ${voiceFieldLabels[proposal.name] || proposal.name}`} onClick={() => acceptVoiceProposal(proposal.name)}>
+                                 Aceitar
+                               </Button>
+                             )}
+                           </div>
                          );
                        })}
                      </div>
