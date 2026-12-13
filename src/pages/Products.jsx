@@ -135,6 +135,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [voiceSuggestionsExpanded, setVoiceSuggestionsExpanded] = useState(true),
     [voiceSuggestionAction, setVoiceSuggestionAction] = useState("accept"),
     [identityVisualExpanded, setIdentityVisualExpanded] = useState(false),
+    [manualProductInfoExpanded, setManualProductInfoExpanded] = useState(false),
+    [manualDescriptionExpanded, setManualDescriptionExpanded] = useState(false),
+    [manualPreviewExpanded, setManualPreviewExpanded] = useState(false),
+    [manualInvoiceExpanded, setManualInvoiceExpanded] = useState(false),
+    [manualPricingExpanded, setManualPricingExpanded] = useState(false),
     [orbitAssistantExpanded, setOrbitAssistantExpanded] = useState(false),
     [manualFieldsExpanded, setManualFieldsExpanded] = useState(false),
     [expandedVoiceProposals, setExpandedVoiceProposals] = useState([]),
@@ -276,6 +281,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setOrbitAssistantExpanded(false);
     setManualFieldsExpanded(false);
     setIdentityVisualExpanded(false);
+    setManualProductInfoExpanded(false);
+    setManualDescriptionExpanded(false);
+    setManualPreviewExpanded(false);
+    setManualInvoiceExpanded(false);
+    setManualPricingExpanded(false);
     setVoiceSuggestionAction("accept");
   }, [creating, edit?.id]);
   const categories = [
@@ -1770,11 +1780,24 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
                 <span className="min-w-0">
                   <span className="block font-semibold">Preenchimento manual</span>
-                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Expanda para editar os campos, imagem, cor e ícone. O salvar permanece disponível abaixo.</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Abra os grupos que deseja preencher. Todos começam recolhidos; o botão Salvar permanece disponível abaixo.</span>
                 </span>
                 <ProductDisclosureIcon open={manualFieldsExpanded} />
               </summary>
               <div className="grid gap-4 border-t border-slate-300 p-4 sm:grid-cols-3 dark:border-slate-700">
+              <details
+                open={manualProductInfoExpanded}
+                onToggle={(event) => setManualProductInfoExpanded(event.currentTarget.open)}
+                className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                  <span className="min-w-0">
+                    <span className="block font-semibold">Identificação e apresentação</span>
+                    <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Nome, código, categoria, tamanho e marca do produto.</span>
+                  </span>
+                  <ProductDisclosureIcon open={manualProductInfoExpanded} />
+                </summary>
+                <div className="grid gap-3 border-t border-slate-300 p-3 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-700">
 <div hidden={!voiceFieldVisible("name")}>
               <Field
               label={t("name")}
@@ -1814,6 +1837,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             <div hidden={!voiceFieldVisible("productFamily")}>
               <Field label="Família / marca do produto" name="productFamily" action={voiceFieldAction("productFamily")} defaultValue={edit?.productFamily || ""} placeholder="Ex.: Marca ou linha do produto" maxLength={80} />
             </div>
+                </div>
+              </details>
             <details
               open={identityVisualExpanded}
               onToggle={(event) => setIdentityVisualExpanded(event.currentTarget.open)}
@@ -1972,7 +1997,20 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             
               </div>
             </details>
-            <div hidden={!voiceFieldVisible("description")}>
+                        <details
+              open={manualDescriptionExpanded}
+              onToggle={(event) => setManualDescriptionExpanded(event.currentTarget.open)}
+              className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="min-w-0">
+                  <span className="block font-semibold">Descrição do produto</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Informe detalhes que ajudam a diferenciar o item.</span>
+                </span>
+                <ProductDisclosureIcon open={manualDescriptionExpanded} />
+              </summary>
+              <div className="grid gap-3 border-t border-slate-300 p-3 dark:border-slate-700">
+<div hidden={!voiceFieldVisible("description")}>
               <Field
               label={u("description")}
               name="description" action={voiceFieldAction("description")}
@@ -1980,6 +2018,21 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               maxLength={1000}
             />
             </div>
+              </div>
+            </details>
+            <details
+              open={manualPreviewExpanded}
+              onToggle={(event) => setManualPreviewExpanded(event.currentTarget.open)}
+              className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="min-w-0">
+                  <span className="block font-semibold">Prévia do cartão do produto</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Confira como cor, ícone e informações aparecerão na lista.</span>
+                </span>
+                <ProductDisclosureIcon open={manualPreviewExpanded} />
+              </summary>
+              <div className="border-t border-slate-300 p-3 dark:border-slate-700">
             {(() => {
               const preview = productCardPreview();
               const previewName = preview.name || "Nome do produto";
@@ -2025,7 +2078,22 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 </div>
               );
             })()}
-            <div hidden={!voiceFieldVisible("invoiceName")}>
+              </div>
+            </details>
+                        <details
+              open={manualInvoiceExpanded}
+              onToggle={(event) => setManualInvoiceExpanded(event.currentTarget.open)}
+              className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="min-w-0">
+                  <span className="block font-semibold">Dados fiscais e código de barras</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Defina como o produto aparece na nota e informe o código, se houver.</span>
+                </span>
+                <ProductDisclosureIcon open={manualInvoiceExpanded} />
+              </summary>
+              <div className="grid gap-3 border-t border-slate-300 p-3 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-700">
+<div hidden={!voiceFieldVisible("invoiceName")}>
               <Field
               label={u("invoiceName")}
               name="invoiceName" action={voiceFieldAction("invoiceName")}
@@ -2052,7 +2120,22 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             />
             <BarcodeCamera onRead={setBarcode} />
             </div>
-            <div hidden={!voiceFieldVisible("unit")}>
+                          </div>
+            </details>
+            <details
+              open={manualPricingExpanded}
+              onToggle={(event) => setManualPricingExpanded(event.currentTarget.open)}
+              className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="min-w-0">
+                  <span className="block font-semibold">Unidades, preços e estoque</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Configure unidade, embalagem, preço, custo e estoque mínimo.</span>
+                </span>
+                <ProductDisclosureIcon open={manualPricingExpanded} />
+              </summary>
+              <div className="grid gap-3 border-t border-slate-300 p-3 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-700">
+<div hidden={!voiceFieldVisible("unit")}>
               <Field
               label={t("products.unit")}
               name="unit" action={voiceFieldAction("unit")}
@@ -2114,6 +2197,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             />
             </div>
             
+              </div>
+            </details>
               </div>
             </details>
 
