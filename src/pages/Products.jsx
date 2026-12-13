@@ -181,14 +181,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     } else if (name === "barcode") {
       tip = "Informe o código de barras, falando os números em sequência.";
     }
-    const alreadyEntered = trackedVoiceFields
-      .filter(([fieldName]) => fieldName !== name)
-      .map(([fieldName, fieldLabel]) => [fieldLabel, value(fieldName)])
-      .filter(([, fieldValue]) => fieldValue);
-    const contextNote = alreadyEntered.length
-      ? `Já informado no formulário: ${alreadyEntered.map(([fieldLabel, fieldValue]) => `${fieldLabel}: “${fieldValue}”`).join("; ")}.`
-      : "Ainda não há outros campos preenchidos.";
-    return `${tip} (${contextNote})`;
+    const productContext = [value("name"), value("variant")].filter(Boolean).join(" ");
+    return `${tip} (${productContext ? "para " + productContext : "para completar os dados deste produto"})`;
   }
   function voiceValuesFromProduct(product) {
     if (!product) return {};
@@ -566,6 +560,13 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       ? `A fala anterior foi limpa. Agora o Orbit vai sugerir somente: ${next.map((fieldName) => voiceFieldLabels[fieldName] || fieldName).join(", ")}.`
       : "A fala anterior foi limpa. Modo geral ativo: o Orbit pode identificar qualquer campo.");
   }
+  function selectOnlyVoiceField(name) {
+    if (!trackedVoiceFieldNames.has(name)) return;
+    voiceTargetFieldRef.current = [name];
+    voiceFocusedFieldRef.current = null;
+    setSelectedPendingField([name]);
+    resetVoiceCaptureForSelection(`A fala anterior foi limpa. O Orbit está preparado para ouvir somente: ${voiceFieldLabels[name] || name}. Ative o microfone para falar esse campo.`);
+  }
   function selectAllVoiceFields() {
     voiceTargetFieldRef.current = [];
     setSelectedPendingField([]);
@@ -577,6 +578,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     .filter((proposal) => !voiceResult?.accepted?.includes(proposal.name) && String(proposal.value ?? "").trim())
     .map((proposal) => proposal.name))];
   const selectedCompleteVoiceProposalNames = selectedVoiceProposals.filter((name) => completeVoiceProposalNames.includes(name));
+  const pendingVoiceProposalNames = new Set((voiceResult?.proposals || [])
+    .filter((proposal) => !voiceResult?.accepted?.includes(proposal.name) && String(proposal.value ?? "").trim())
+    .map((proposal) => proposal.name));
+  const unidentifiedVoiceFields = currentVoiceMissing
+    .map((label) => ({ label, name: trackedVoiceFields.find(([, fieldLabel]) => fieldLabel === label)?.[0] }))
+    .filter(({ name }) => name && !pendingVoiceProposalNames.has(name));
   function pendingVoiceFieldNames(required) {
     return currentVoiceMissing
       .map((label) => trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])
@@ -1428,6 +1435,26 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                 />
                                 Selecionar todos os campos opcionais para falar ({pendingVoiceFieldNames(false).filter((name) => selectedPendingField.includes(name)).length}/{pendingVoiceFieldNames(false).length})
                               </label>
+                              {unidentifiedVoiceFields.length > 0 && (
+                                <details className="mt-2 rounded-md border border-dashed border-cyan-400 p-3 dark:border-cyan-700">
+                                  <summary className="cursor-pointer font-semibold">
+                                    Todos os campos ainda não identificados ({unidentifiedVoiceFields.length})
+                                  </summary>
+                                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+                                    Esta lista mostra campos vazios sem uma sugestão pendente. Quando o Órbit sugerir um valor, o campo sai daqui e aparece na lista de sugestões para você aceitar.
+                                  </p>
+                                  <ul className="mt-2 space-y-2">
+                                    {unidentifiedVoiceFields.map(({ name, label }) => (
+                                      <li key={name} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-white/60 px-3 py-2 text-sm dark:bg-slate-950/30">
+                                        <span><b>{label}</b></span>
+                                        <Button type="button" secondary onClick={() => selectOnlyVoiceField(name)}>
+                                          Preparar fala só deste campo
+                                        </Button>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </details>
+                              )}
                               <ul className="mt-2 space-y-2">
                                 {currentVoiceMissing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
                                   const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
