@@ -165,13 +165,47 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       })
       .map(([, label]) => label);
   }
-  function voiceMissingTip(name, label) {
+  function voiceTipValue(name, label) {
     const value = (fieldName) => String(productFieldValue(fieldName, "", edit, productFormValues) ?? "").trim();
+    const pending = voiceResult?.proposals?.find((proposal) =>
+      proposal.name === name && !voiceResult?.accepted?.includes(name) && String(proposal.value ?? "").trim()
+    );
+    if (pending) return String(pending.value).trim();
+    const current = value(name);
+    if (current) return current;
+
+    const latestProduct = Array.isArray(d.products) ? d.products[0] : null;
+    const productName = value("name") || String(latestProduct?.name || latestProduct?.invoiceName || "").trim();
+    const variant = value("variant") || String(latestProduct?.variant || "").trim();
+    if (name === "productFamily") {
+      const family = String(latestProduct?.productFamily || "").trim();
+      if (family) return family;
+      const inferredBrand = productName
+        .replace(/^mostrar\s+/i, "")
+        .replace(/\s+(?:lata|garrafa|long neck|caixa|fardo|pacote|\d+(?:[,.]\d+)?\s*(?:ml|l|g|kg))\b.*$/i, "")
+        .trim();
+      return inferredBrand || "Coca-Cola";
+    }
+    if (name === "invoiceName") return [productName, variant].filter(Boolean).join(" ") || "nome do produto na nota";
+    if (name === "description") return [productName, variant].filter(Boolean).join(" ") || "descrição do produto";
+    if (name === "variant") return variant || "350 ml";
+    if (name === "category") return String(latestProduct?.category || "").trim() || "Bebidas";
+    if (name === "sku") return "PRD-001";
+    if (name === "barcode") return "7891234567890";
+    if (name === "unit") return "unidade";
+    if (name === "packName") return "caixa";
+    if (name === "packSize") return "12 unidades";
+    if (name === "price") return "6 reais";
+    if (name === "cost") return "5 reais";
+    if (name === "minStock") return "3 unidades";
+    const fallback = String(voiceFieldExamples[name] || voiceFieldExamplePlaceholders?.[name] || label || "valor desejado");
+    return fallback.replace(/^(?:marca|família|código do produto|código interno|nome do produto|categoria|descrição|unidade-base|tipo de embalagem|cor|ícone)\s+/i, "").trim();
+  }
+  function voiceMissingTip(name, label) {
     let tip = voiceMissingTips[label] || "Informe este campo.";
     if (name === "productFamily") {
-      const exampleProduct = Array.isArray(d.products) ? d.products[0] : null;
-      const brandExample = String(exampleProduct?.productFamily || exampleProduct?.name || "Coca-Cola").trim();
-      tip = "Diga a marca ou linha que identifica o produto. Exemplo: “família do produto " + brandExample + "”.";
+      const brandExample = voiceTipValue("productFamily", label);
+      tip = "Diga a marca ou linha que identifica o produto. Exemplo: “família do produto " + brandExample + "”."; 
     } else if (name === "description") {
       tip = "Complete a descrição com características que diferenciem o produto, como tipo, modelo ou conservação.";
     } else if (name === "invoiceName") {
@@ -181,8 +215,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     } else if (name === "barcode") {
       tip = "Informe o código de barras, falando os números em sequência.";
     }
-    const productContext = [value("name"), value("variant")].filter(Boolean).join(" ");
-    return `${tip} (${productContext ? "para " + productContext : "para completar os dados deste produto"})`;
+
+    const targets = activeVoiceTargetNames();
+    const selectedOnlyThisField = targets.length === 1 && targets[0] === name;
+    const valueToSay = voiceTipValue(name, label);
+    const command = selectedOnlyThisField
+      ? valueToSay
+      : "cadastrar " + (voiceFieldPhrases[name] || label.toLowerCase()) + " " + valueToSay;
+    return `${tip} (diga: ${command})`;
   }
   function voiceValuesFromProduct(product) {
     if (!product) return {};
@@ -606,7 +646,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   const voiceFieldPhrases = {
     name: "nome do produto", sku: "código do produto", category: "categoria",
-    variant: "tamanho ou apresentação", productFamily: "família do produto",
+    variant: "tamanho ou apresentação", productFamily: "marca do produto",
     productColor: "cor de identificação", productIcon: "ícone do cartão",
     description: "descrição do produto", invoiceName: "nome do produto na nota",
     barcode: "código de barras", unit: "unidade-base", packName: "tipo de embalagem",
@@ -1600,7 +1640,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                              {edit && state.label === "Valor salvo no produto" && <p className="mt-1 text-xs text-violet-800 dark:text-violet-200">Este é o valor atualmente salvo; qualquer alteração só será gravada quando você salvar o produto.</p>}
                              {edit && state.label.includes("Alterado nesta edição") && <p className="mt-1 text-xs text-sky-800 dark:text-sky-200">O valor no formulário difere do que está salvo. Revise antes de salvar.</p>}
                              <div className="mt-2 flex flex-wrap gap-2">
-                               {accepted ? <span className="self-center text-emerald-700 dark:text-emerald-300">Sugestão aceita no formulário. A gravação ainda depende de salvar o produto.</span> : <Button type="button" secondary disabled={!String(proposal.value ?? "").trim()} onClick={() => acceptVoiceProposal(proposal.name)}>Aceitar sugestão</Button>}
+                               {accepted && <span className="self-center text-emerald-700 dark:text-emerald-300">Sugestão aceita no formulário. A gravação ainda depende de salvar o produto.</span>}
                                {editingSuggestion ? <Button type="button" secondary onClick={() => setVoiceEditingField("")}>Concluir edição</Button> : <Button type="button" secondary onClick={() => openVoiceSuggestionEditor(proposal.name)}>Editar sugestão</Button>}
                                <Button type="button" secondary onClick={() => clearVoiceField(proposal.name)}>Limpar campo</Button>
                                {!accepted && <Button type="button" secondary onClick={() => rejectVoiceProposal(proposal.name)}>Recusar</Button>}
@@ -1609,7 +1649,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                            </details>
                              {!accepted && String(proposal.value ?? "").trim() && (
                                <Button type="button" secondary aria-label={`Aceitar sugestão de ${voiceFieldLabels[proposal.name] || proposal.name}`} onClick={() => acceptVoiceProposal(proposal.name)}>
-                                 Aceitar
+                                 Aceitar sugestão
                                </Button>
                              )}
                            </div>
