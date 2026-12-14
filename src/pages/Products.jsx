@@ -1246,6 +1246,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       const proposalValue = replace || !String(existing).trim()
         ? nextPart
         : String(existing).trim() + " " + nextPart;
+      if (proposalValue.trim() !== String(existing).trim()) {
+        announceOrbitFeedback("suggestion", "O Órbit identificou uma nova sugestão para revisar.", {
+          userId: member?.uid,
+          title: "Nova sugestão do Órbit",
+        });
+      }
       const field = formRef.current?.elements.namedItem(name);
       const accepted = current.accepted.filter((item) => item !== name
         || normalizedFieldValue(name, field?.value) === normalizedFieldValue(name, proposalValue));
@@ -1307,12 +1313,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const scopedProposals = selectedNames.length
       ? newProposals.filter((proposal) => selectedSet.has(proposal.name))
       : newProposals;
-    const existingNames = new Set((voiceResult?.proposals || []).map((proposal) => proposal.name));
-    const foundNewValue = scopedProposals.some((proposal) =>
-      !existingNames.has(proposal.name) && String(proposal.value ?? "").trim()
-    );
-    if (foundNewValue && voiceListening) {
+    const existingProposals = new Map((voiceResult?.proposals || []).map((proposal) => [proposal.name, proposal]));
+    const foundNewValue = scopedProposals.some((proposal) => {
+      const nextValue = String(proposal.value ?? "").trim();
+      const previousValue = String(existingProposals.get(proposal.name)?.value ?? "").trim();
+      return nextValue && nextValue !== previousValue;
+    });
+    if (foundNewValue && (voiceListening || details.fromVoice === true)) {
       announceOrbitFeedback("suggestion", "O Órbit identificou um novo campo para revisar.", {
+        userId: member?.uid,
         title: "Nova sugestão do Órbit",
       });
     }
@@ -1430,6 +1439,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       focusedName: targetNames.length === 1 ? targetNames[0] : "",
       message,
       notes: parsed.notes,
+      fromVoice: true,
     });
   }
   function acceptVoiceProposal(name) {
@@ -1680,6 +1690,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       heard: transcript,
       message,
       notes: result.notes,
+      fromVoice: true,
     });
   }
   async function submit(e) {
