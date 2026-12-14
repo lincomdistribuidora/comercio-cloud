@@ -737,6 +737,52 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const packSize = enteredPackSize || pendingPackSize;
     return parseProductVoice(text, { packSize, packSizePending: !enteredPackSize && pendingPackSize > 0 });
   }
+  const numericProductFieldConfig = {
+    packSize: { cue: "unidades por embalagem", min: 1, max: 100000, integer: true },
+    price: { cue: "preço de venda", min: 0, decimalPlaces: 2 },
+    cost: { cue: "custo de compra", min: 0, decimalPlaces: 2 },
+    minStock: { cue: "estoque mínimo", min: 0, integer: true },
+  };
+  function parseNumericVoiceValue(name, value) {
+    const config = numericProductFieldConfig[name];
+    const spoken = String(value ?? "").trim();
+    if (!config || !spoken) return "";
+    const parsed = parseProductVoiceForForm(`${config.cue} ${spoken}`).fields[name];
+    if (parsed === undefined || parsed === null || String(parsed).trim() === "") return "";
+    const numeric = Number(String(parsed).replace(",", "."));
+    if (!Number.isFinite(numeric) || numeric < config.min
+      || (config.max !== undefined && numeric > config.max)
+      || (config.integer && !Number.isInteger(numeric))) return "";
+    if (config.decimalPlaces !== undefined) {
+      const rounded = Math.round(numeric * (10 ** config.decimalPlaces)) / (10 ** config.decimalPlaces);
+      if (rounded !== numeric) return "";
+    }
+    return String(numeric);
+  }
+  function sanitizeNumericEditorValue(name, value) {
+    const config = numericProductFieldConfig[name];
+    if (!config) return String(value ?? "");
+    let text = String(value ?? "").replace(/[^0-9.,]/g, "");
+    if (config.integer) return text.replace(/[.,].*$/, "");
+    text = text.replace(",", ".");
+    const dot = text.indexOf(".");
+    if (dot >= 0) text = text.slice(0, dot + 1) + text.slice(dot + 1).replace(/\./g, "").slice(0, config.decimalPlaces || 2);
+    return text;
+  }
+  function normalizeVoiceProposalValue(name, value) {
+    return numericProductFieldConfig[name] ? parseNumericVoiceValue(name, value) : String(value ?? "");
+  }
+  function voiceSuggestionInputProps(name) {
+    const config = numericProductFieldConfig[name];
+    if (!config) return { type: "text" };
+    return {
+      type: "number",
+      inputMode: config.integer ? "numeric" : "decimal",
+      min: String(config.min),
+      step: config.integer ? "1" : "0.01",
+      ...(config.max !== undefined ? { max: String(config.max) } : {}),
+    };
+  }
   function resetVoiceCaptureForSelection(message) {
     setVoiceTranscriptResetSignal((signal) => signal + 1);
     setVoiceResult((current) => current ? {
@@ -1127,8 +1173,19 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       })),
     } : current);
   }
-  function updateVoiceProposal(name, value) {
-    const nextValue = suggestionValue(value);
+  function updateVoiceProposal(name, value, { spoken = false } = {}) {
+    const config = numericProductFieldConfig[name];
+    const normalized = config
+      ? (spoken ? parseNumericVoiceValue(name, value) : sanitizeNumericEditorValue(name, value))
+      : value;
+    const nextValue = suggestionValue(normalized);
+    if (spoken && config && !String(nextValue).trim()) {
+      const message = name === "minStock" && /\b(caixas?|fardos?|pacotes?)\b/i.test(String(value))
+        ? "Para converter caixas, fardos ou pacotes em unidades, informe primeiro quantas unidades há em cada embalagem."
+        : `Não identifiquei um número válido para ${voiceFieldLabels[name] || name}. Fale somente a quantidade ou o valor.`;
+      setVoiceResult((current) => current ? { ...current, message } : current);
+      return;
+    }
     setVoiceResult((current) => {
       if (!current) return current;
       const field = formRef.current?.elements.namedItem(name);
@@ -1163,11 +1220,23 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   function applySuggestionVoice(name, utterance) {
     const text = String(utterance || "").trim();
     if (!text) return;
-    const parsed = parseProductVoiceForForm(text).fields;
+    const parsedResult = parseProductVoiceForForm(text);
+    const parsed = parsedResult.fields;
     let value = parsed[name];
     if (value === undefined && name === "cost" && parsed.price !== undefined) value = parsed.price;
     if (name === "productColor") value = normalizeProductFieldCommandValue(name, value ?? text) || String(value ?? text).trim();
+    else if (numericProductFieldConfig[name]) value = parseNumericVoiceValue(name, value ?? text);
     else if (value === undefined) value = text;
+    if (numericProductFieldConfig[name] && !String(value ?? "").trim()) {
+      setVoiceResult((current) => current ? {
+        ...current,
+        notes: parsedResult.notes,
+        message: name === "minStock" && /\b(caixas?|fardos?|pacotes?)\b/i.test(text)
+          ? "Para converter a quantidade em unidades, informe quantas unidades há em cada embalagem."
+          : `Não identifiquei um número válido para ${voiceFieldLabels[name] || name}. Fale somente a quantidade ou o valor.`,
+      } : current);
+      return;
+    }
     const nextPart = suggestionValue(value);
     const replace = suggestionMicReplaceRef.current === name;
     if (replace) suggestionMicReplaceRef.current = "";
@@ -1267,7 +1336,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
           && normalizedFieldValue(proposal.name, field?.value) !== normalizedFieldValue(proposal.name, proposal.value)) {
           accepted = accepted.filter((name) => name !== proposal.name);
         }
-        proposalMap.set(proposal.name, { ...proposal, value: suggestionValue(proposal.value) });
+        proposalMap.set(proposal.name, {
+          ...proposal,
+          value: suggestionValue(normalizeVoiceProposalValue(proposal.name, proposal.value)),
+        });
       }
       const proposals = [...proposalMap.values()].sort(
         (left, right) => voiceFieldOrder.indexOf(left.name) - voiceFieldOrder.indexOf(right.name),
@@ -1366,7 +1438,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const field = formRef.current?.elements.namedItem(name);
     if (!field) return;
     const previousValue = String(field.value ?? "");
-    const nextValue = name === "productColor" ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value) : name === "category" ? (categoryRecord(proposal.value)?.name || proposal.value) : proposal.value;
+    const nextValue = name === "productColor"
+      ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value)
+      : name === "category"
+        ? (categoryRecord(proposal.value)?.name || proposal.value)
+        : normalizeVoiceProposalValue(name, proposal.value);
     if (name === "category" && !categoryRecord(nextValue)) {
       openCategoryManager({ name: String(nextValue || "").trim(), forProposal: true });
       setVoiceResult((current) => current ? {
@@ -1443,7 +1519,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       if (!proposal || !field || !String(proposal.value ?? "").trim()) continue;
       const value = name === "productColor"
         ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value)
-        : proposal.value;
+        : normalizeVoiceProposalValue(name, proposal.value);
+      if (numericProductFieldConfig[name] && !String(value).trim()) continue;
       previousValues[name] = String(field.value ?? "");
       setVoiceFieldValue(field, value);
       if (name === "barcode") field.value = String(value);
@@ -1619,6 +1696,19 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         message: "O cadastro só pode ser salvo depois que todos os campos obrigatórios estiverem preenchidos.",
       }));
       focusVoiceField(missingRequired[0]);
+      return;
+    }
+    const numericChecks = [
+      ["packSize", String(f.packSize ?? "").trim(), String(f.packSize ?? "").trim() === "" || (Number.isInteger(Number(f.packSize)) && Number(f.packSize) >= 1 && Number(f.packSize) <= 100000)],
+      ["price", String(f.price ?? "").trim(), String(f.price ?? "").trim() === "" || (Number.isFinite(Number(f.price)) && Number(f.price) >= 0 && Number.isSafeInteger(Math.round(Number(f.price) * 100)))],
+      ["cost", String(f.cost ?? "").trim(), String(f.cost ?? "").trim() === "" || (Number.isFinite(Number(f.cost)) && Number(f.cost) >= 0 && Number.isSafeInteger(Math.round(Number(f.cost) * 100)))],
+      ["minStock", String(f.minStock ?? "").trim(), String(f.minStock ?? "").trim() === "" || (Number.isInteger(Number(f.minStock)) && Number(f.minStock) >= 0)],
+    ];
+    const invalidNumeric = numericChecks.find(([, , valid]) => !valid);
+    if (invalidNumeric) {
+      const name = invalidNumeric[0];
+      setSubmitError(`Confira o campo ${voiceFieldLabels[name] || name}. Informe somente um número válido.`);
+      formRef.current?.elements.namedItem(name)?.focus();
       return;
     }
     setSubmitError("");
@@ -2098,7 +2188,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                  </label>
                                  {proposal.value && !categoryRecord(proposal.value) && <Button type="button" secondary onClick={() => openCategoryManager({ name: String(proposal.value || "").trim(), forProposal: true })}>Criar categoria “{String(proposal.value).trim()}”</Button>}
                                </div>
-                             ) : <label className="mt-2 block text-sm font-medium">Editar sugestão do Orbit<input className="mt-1" type="text" aria-label={`Editar sugestão: ${voiceFieldLabels[proposal.name] || proposal.name}`} id={`orbit-suggestion-input-${proposal.name}`} value={proposal.value} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} autoComplete="off" /></label> : <p className="mt-1 break-words">{proposal.value}</p>}
+                             ) : <label className="mt-2 block text-sm font-medium">Editar sugestão do Orbit<input className="mt-1" id={`orbit-suggestion-input-${proposal.name}`} value={proposal.value} {...voiceSuggestionInputProps(proposal.name)} aria-label={`Editar sugestão: ${voiceFieldLabels[proposal.name] || proposal.name}`} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} autoComplete="off" /></label> : <p className="mt-1 break-words">{proposal.value}</p>}
                              {editingSuggestion && (
                                <div className="mt-3 rounded-md border border-cyan-300 p-2 dark:border-cyan-800">
                                  <div className="flex flex-wrap items-center gap-2">
@@ -2110,7 +2200,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                      formatTranscript={suggestionValue}
                                      acceptRecognitionIconOnly
                                      onAcceptRecognition={(recognizedText) => {
-                                       updateVoiceProposal(proposal.name, recognizedText);
+                                       updateVoiceProposal(proposal.name, recognizedText, { spoken: true });
                                        suggestionMicReplaceRef.current = "";
                                        setVoiceListening(false);
                                        setVoiceEditingField("");
