@@ -203,14 +203,15 @@ export default function App() {
     return () => { delete document.documentElement.dataset.colorVision; };
   }, [appData?.settings?.accessibilityProfile]);
   const { t } = useTranslation();
+  const [feedback, setFeedback] = useState(null);
   useEffect(() => {
-    if (!w.error && !w.notice) return undefined;
-    const timer = window.setTimeout(() => {
-      if (w.error) w.setError("");
-      if (w.notice) w.setNotice(null);
-    }, 2000);
-    return () => window.clearTimeout(timer);
-  }, [w.error, w.notice, w.setError, w.setNotice]);
+    if (w.error) setFeedback({ kind: "error", text: w.error });
+    else if (w.notice)
+      setFeedback({
+        kind: "success",
+        text: t(w.notice.key, w.notice.values),
+      });
+  }, [w.error, w.notice, t]);
   const backRegistry = useBackRegistry();
   const [onboardIndustries, setOnboardIndustries] = useState([]);
   const [onboardModules, setOnboardModules] = useState([]);
@@ -839,6 +840,18 @@ export default function App() {
                 })}
               </span>
             </div>
+            {feedback && (
+              <div
+                role={feedback.kind === "error" ? "alert" : "status"}
+                aria-live={feedback.kind === "error" ? "assertive" : "polite"}
+                className={`fixed left-3 right-3 top-16 z-[100] mx-auto flex max-w-2xl items-start justify-between gap-4 rounded-xl border p-4 text-sm shadow-xl sm:left-auto sm:right-6 ${feedback.kind === "error" ? "border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200" : "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100"}`}
+              >
+                <span className="min-w-0 break-words">{feedback.text}</span>
+                <button type="button" className="shrink-0 rounded-lg px-3 py-2 font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={() => setFeedback(null)}>
+                  {t("close")}
+                </button>
+              </div>
+            )}
             {w.error && (
               <div
                 role="alert"
