@@ -1,5 +1,7 @@
 {
   "brand": "Órbita",
+  "sidebarCollapse": "Recolher menu lateral",
+  "sidebarExpand": "Expandir menu lateral",
   "empty": "Nenhum registro por aqui. Comece pelo cadastro.",
   "loading": "Carregando…",
   "email": "E-mail",
