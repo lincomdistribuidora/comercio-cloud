@@ -991,7 +991,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             productId: product.id,
             product: product.name,
             delta: line.units,
-            reason: "Nota " + receipt.number + " • " + receipt.supplier,
+            reason: receipt.noInvoice ? "Compra sem nota" : "Nota " + receipt.number + " • " + receipt.supplier,
             receiptId: rid,
             date,
           });
@@ -1005,7 +1005,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         d.entries.unshift({
           id: id(),
           description:
-            "Compra • Nota " + receipt.number + " • " + receipt.supplier,
+            receipt.noInvoice ? "Compra sem nota • " + receipt.lines.map((line) => line.product).join(", ") : "Compra • Nota " + receipt.number + " • " + receipt.supplier,
           kind: "expense",
           category: "variable",
           status: receipt.paid ? "paid" : "planned",
