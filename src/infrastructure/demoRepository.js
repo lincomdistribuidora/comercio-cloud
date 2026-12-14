@@ -983,8 +983,9 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           const product = d.products.find((p) => p.id === line.productId);
           if (!Number.isSafeInteger(product.stock + line.units))
             throw Error("Estoque excede limite.");
+          const oldValue = product.stock * (product.cost || 0);
+          product.cost = Math.round((oldValue + line.amount) / (product.stock + line.units));
           product.stock += line.units;
-          product.cost = line.baseCost;
           d.movements.unshift({
             id: id(),
             productId: product.id,
