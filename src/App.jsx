@@ -298,11 +298,11 @@ export default function App() {
     }
     commitNavigation(next, returnTo);
   }
-  function commitPendingVoiceNavigation(next) {
+  const commitPendingVoiceNavigation = useCallback((next) => {
     const returnTo = pendingVoiceReturnRef.current;
     pendingVoiceReturnRef.current = null;
     commitNavigation(next, returnTo);
-  }
+  }, [commitNavigation]);
   useEffect(() => {
     const onVoiceListeningChange = (event) => {
       const { id, listening } = event.detail || {};
@@ -319,7 +319,7 @@ export default function App() {
     };
     globalThis.addEventListener?.("orbita:voice-listening-change", onVoiceListeningChange);
     return () => globalThis.removeEventListener?.("orbita:voice-listening-change", onVoiceListeningChange);
-  }, [commitNavigation]);
+  }, [commitNavigation, commitPendingVoiceNavigation]);
 
   function goBack() {
     if (backRegistry.back) {
