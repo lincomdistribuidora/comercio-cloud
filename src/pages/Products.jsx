@@ -966,6 +966,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   function clearVoiceProposal(name) {
     suggestionMicReplaceRef.current = name;
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     updateVoiceProposal(name, "");
     setVoiceResult((current) => current ? ({
       ...current,
@@ -1249,18 +1250,20 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   function rejectVoiceProposal(name) {
     setSelectedVoiceProposals((current) => current.filter((selectedName) => selectedName !== name));
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     setVoiceResult((current) => {
       if (!current) return current;
       const dismissed = [...new Set([...current.dismissed, name])];
       const proposals = current.proposals.filter((proposal) => proposal.name !== name);
       const missing = missingVoiceFields();
-      return { ...current, proposals, dismissed, missing };
+      return { ...current, proposals, dismissed, missing, transcript: "", heard: "" };
     });
   }
   function rejectSelectedVoiceProposals() {
     const rejectedNames = selectedCompleteVoiceProposalNames
       .filter((name) => completeVoiceProposalNames.includes(name));
     if (!rejectedNames.length) return;
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     setSelectedVoiceProposals([]);
     setExpandedVoiceProposals((current) => current.filter((name) => !rejectedNames.includes(name)));
     setVoiceResult((current) => {
@@ -1272,6 +1275,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         proposals,
         dismissed,
         missing: missingVoiceFields(edit, productFormValues),
+        transcript: "",
+        heard: "",
         message: rejectedNames.length === 1
           ? "Sugestão recusada. O microfone continua no estado atual."
           : rejectedNames.length + " sugestões recusadas. O microfone continua no estado atual.",
@@ -1291,6 +1296,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }) : current);
   }
   function clearVoiceSuggestions() {
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
     setSelectedVoiceProposals([]);
@@ -1303,6 +1309,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         accepted: [],
         dismissed: [],
         missing,
+        transcript: "",
+        heard: "",
         message: "Sugestões apagadas. Os campos que faltam continuam destacados.",
       };
     });
@@ -1756,16 +1764,25 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                              </div>
                              </div>
                            </details>
-                             {!accepted && String(proposal.value ?? "").trim() && (
+                             <div className="flex shrink-0 flex-wrap gap-2">
                                <button
                                  type="button"
-                                 aria-label={`${voiceSuggestionAction === "accept" ? "Aceitar" : "Recusar"} sugestão de ${voiceFieldLabels[proposal.name] || proposal.name}`}
-                                 onClick={voiceSuggestionAction === "accept" ? () => acceptVoiceProposal(proposal.name) : () => rejectVoiceProposal(proposal.name)}
-                                 className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`}
+                                 aria-label={`Aceitar sugestão de ${voiceFieldLabels[proposal.name] || proposal.name}`}
+                                 disabled={busy || !String(proposal.value ?? "").trim()}
+                                 onClick={() => acceptVoiceProposal(proposal.name)}
+                                 className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50"
                                >
-                                 {voiceSuggestionAction === "accept" ? "Aceitar sugestão" : "Recusar sugestão"}
+                                 Aceitar sugestão
                                </button>
-                             )}
+                               <button
+                                 type="button"
+                                 aria-label={`Recusar sugestão de ${voiceFieldLabels[proposal.name] || proposal.name}`}
+                                 onClick={() => rejectVoiceProposal(proposal.name)}
+                                 className="rounded-lg bg-rose-700 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+                               >
+                                 Recusar sugestão
+                               </button>
+                             </div>
                            </div>
                          );
                        })}
