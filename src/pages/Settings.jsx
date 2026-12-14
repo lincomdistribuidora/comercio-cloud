@@ -24,6 +24,9 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
   const [allowNegativeStock, setAllowNegativeStock] = useState(
     d.settings.allowNegativeStock === true,
   );
+  const [allowUninvoicedPurchases, setAllowUninvoicedPurchases] = useState(
+    d.settings.allowUninvoicedPurchases !== false,
+  );
   const [requireVoiceProfile, setRequireVoiceProfile] = useState(
     d.settings.requireVoiceProfile === true,
   );
@@ -44,6 +47,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             await run("settings", {
               ...form(e),
               allowNegativeStock: modules.includes("stock") && allowNegativeStock,
+              allowUninvoicedPurchases,
               requireVoiceProfile,
               sectors: industries,
               modules,
@@ -146,6 +150,16 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             <p className="text-xs text-slate-600 dark:text-slate-300">
               Desmarcada: o backend bloqueia a venda sem saldo suficiente, inclusive se alguém
               tentar ignorar a validação da tela.
+            </p>
+          </fieldset>}
+          {modules.includes("stock") && <fieldset className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-800 dark:bg-emerald-950/30 sm:col-span-2">
+            <legend className="px-2 font-medium">Compras sem nota</legend>
+            <label className="flex items-start gap-3 text-sm font-medium">
+              <input className="mt-0.5 h-4 w-4 shrink-0 rounded p-0" type="checkbox" checked={allowUninvoicedPurchases} onChange={(e) => setAllowUninvoicedPurchases(e.target.checked)} />
+              Permitir registrar mercadorias sem informar nota fiscal
+            </label>
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              Ativada por padrão. Ao desativar, o sistema bloqueia esse tipo de compra para todos os usuários da empresa, inclusive quem tem acesso ao estoque.
             </p>
           </fieldset>}
           <Field label={t("settings.currency")}>
