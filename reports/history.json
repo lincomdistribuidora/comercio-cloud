@@ -1,99 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T02:46:36.937Z",
+  "updatedAt": "2026-12-14T03:20:36.708Z",
   "reports": [
-    {
-      "id": "48658906996-1",
-      "createdAt": "2026-12-10T22:09:34.196Z",
-      "version": "0.37.9",
-      "branch": "dev",
-      "commit": "48cc257781bbbc28e69bba88909cfaa17dcb6349",
-      "runId": "48658906996",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48658906996",
-      "lint": {
-        "status": "success",
-        "errors": 0,
-        "warnings": 0,
-        "findings": []
-      },
-      "buildMetrics": {
-        "measuredAt": "2026-12-10T22:09:33.197Z",
-        "assetCount": 78,
-        "totalBytes": 2401360,
-        "totalGzipBytes": 725512,
-        "javascript": {
-          "assetCount": 72,
-          "bytes": 2271546,
-          "gzipBytes": 662924
-        },
-        "styles": {
-          "assetCount": 1,
-          "bytes": 78208,
-          "gzipBytes": 13319
-        },
-        "largestAssets": [
-          {
-            "name": "assets/main-CvOniAVr.js",
-            "bytes": 353065,
-            "gzipBytes": 119291
-          },
-          {
-            "name": "assets/firebase-firestore-DJASYxUd.js",
-            "bytes": 340228,
-            "gzipBytes": 80604
-          },
-          {
-            "name": "assets/react-CycvGi9z.js",
-            "bytes": 223223,
-            "gzipBytes": 69089
-          },
-          {
-            "name": "assets/WorkspacePages-JaLaNs0p.js",
-            "bytes": 205314,
-            "gzipBytes": 58291
-          },
-          {
-            "name": "assets/firebase-core-5V6_Zwd3.js",
-            "bytes": 163887,
-            "gzipBytes": 42411
-          },
-          {
-            "name": "assets/firebase-auth-CD7dprbp.js",
-            "bytes": 125860,
-            "gzipBytes": 25690
-          },
-          {
-            "name": "assets/PartnerPortal-tr2-5Z3V.js",
-            "bytes": 102098,
-            "gzipBytes": 26678
-          },
-          {
-            "name": "assets/repository-B0ZPiayM.js",
-            "bytes": 88153,
-            "gzipBytes": 28075
-          }
-        ]
-      },
-      "checks": {
-        "buildMetrics": "success",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "success",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "48660379672-1",
       "createdAt": "2026-12-10T22:16:10.156Z",
@@ -9447,6 +9355,106 @@
           },
           {
             "name": "assets/repository-D03gFCVJ.js",
+            "bytes": 91269,
+            "gzipBytes": 28987
+          },
+          {
+            "name": "assets/main-BXHUF_hq.css",
+            "bytes": 85516,
+            "gzipBytes": 14358
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49204532630-1",
+      "createdAt": "2026-12-14T03:20:35.852Z",
+      "version": "0.47.6",
+      "branch": "dev",
+      "commit": "73d5bc8a67d5eda78394a51e864a1881db82921c",
+      "runId": "49204532630",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49204532630",
+      "lint": {
+        "status": "failure",
+        "errors": 0,
+        "warnings": 1,
+        "findings": [
+          {
+            "file": "src/App.jsx",
+            "line": 322,
+            "rule": "react-hooks/exhaustive-deps",
+            "severity": 1,
+            "message": "React Hook useEffect has a missing dependency: 'commitPendingVoiceNavigation'. Either include it or remove the dependency array."
+          }
+        ]
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-14T03:20:34.975Z",
+        "assetCount": 77,
+        "totalBytes": 15059302,
+        "totalGzipBytes": 4165534,
+        "javascript": {
+          "assetCount": 70,
+          "bytes": 2585807,
+          "gzipBytes": 744553
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 85516,
+          "gzipBytes": 14358
+        },
+        "largestAssets": [
+          {
+            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
+            "bytes": 12336261,
+            "gzipBytes": 3357314
+          },
+          {
+            "name": "assets/firebase-BwoV5Re7.js",
+            "bytes": 663893,
+            "gzipBytes": 154465
+          },
+          {
+            "name": "assets/main-6OotnmTZ.js",
+            "bytes": 495021,
+            "gzipBytes": 159958
+          },
+          {
+            "name": "assets/WorkspacePages-D17-g08N.js",
+            "bytes": 262337,
+            "gzipBytes": 73593
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/PartnerPortal-Dkg-zLR2.js",
+            "bytes": 104350,
+            "gzipBytes": 25416
+          },
+          {
+            "name": "assets/repository-ukv0_dnD.js",
             "bytes": 91269,
             "gzipBytes": 28987
           },
