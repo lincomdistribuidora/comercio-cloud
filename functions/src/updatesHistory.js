@@ -79,6 +79,7 @@ async function githubFetch(url, token) {
 
 export const updatesHistory = onCall({
   region: "southamerica-east1",
+  cors: true,
   timeoutSeconds: 30,
   minInstances: 0,
   maxInstances: 2,
