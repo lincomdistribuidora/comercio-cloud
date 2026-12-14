@@ -145,6 +145,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [manualPricingExpanded, setManualPricingExpanded] = useState(false),
     [orbitAssistantExpanded, setOrbitAssistantExpanded] = useState(false),
     [orbitConversationExpanded, setOrbitConversationExpanded] = useState(false),
+    [voiceMicrophoneExpanded, setVoiceMicrophoneExpanded] = useState(true),
+    [voiceConfigurationExpanded, setVoiceConfigurationExpanded] = useState(false),
+    [voiceExampleExpanded, setVoiceExampleExpanded] = useState(true),
+    [voiceGuidanceExpanded, setVoiceGuidanceExpanded] = useState(false),
     [manualFieldsExpanded, setManualFieldsExpanded] = useState(false),
     [expandedVoiceProposals, setExpandedVoiceProposals] = useState([]),
     [selectedVoiceProposals, setSelectedVoiceProposals] = useState([]),
@@ -714,35 +718,21 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     price: "valor de venda", cost: "valor de custo", minStock: "quantidade mínima",
   };
   function voiceExampleText() {
-    // workspace carrega produtos por createdAt desc; o primeiro é o último cadastrado.
+    // O exemplo usa somente os dados necessários para cadastrar um produto.
     const mostRecentProduct = Array.isArray(d.products) ? d.products[0] : null;
-    if (!mostRecentProduct) {
-      return "“Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”";
-    }
-    const productName = String(mostRecentProduct.name || mostRecentProduct.invoiceName || "produto").trim();
-    const details = [];
-    if (mostRecentProduct.category) details.push("categoria " + mostRecentProduct.category);
-    if (mostRecentProduct.productFamily) details.push("família/marca " + mostRecentProduct.productFamily);
-    const toVoiceMoney = (value) => {
+    const productName = String(mostRecentProduct?.name || "Coca-Cola").trim();
+    const packageName = String(mostRecentProduct?.packName || "caixa").trim();
+    const packageSize = Number(mostRecentProduct?.packSize) > 0 ? Number(mostRecentProduct.packSize) : 12;
+    const toVoiceMoney = (value, fallback) => {
       const amount = Number(value || 0) / 100;
-      return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(amount) + (amount === 1 ? " real" : " reais");
+      return amount > 0
+        ? new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(amount) + (amount === 1 ? " real" : " reais")
+        : fallback;
     };
-    if (Number(mostRecentProduct.price) > 0) details.push("venda " + toVoiceMoney(mostRecentProduct.price));
-    if (Number(mostRecentProduct.cost) > 0) details.push("custo " + toVoiceMoney(mostRecentProduct.cost));
-    if (mostRecentProduct.packName && Number(mostRecentProduct.packSize) > 0) {
-      const quantity = Number(mostRecentProduct.packSize);
-      details.push(mostRecentProduct.packName + " com " + quantity + " " + (quantity === 1 ? "unidade" : "unidades"));
-    } else if (mostRecentProduct.packName) {
-      details.push("embalagem " + mostRecentProduct.packName);
-    }
-    if (Number(mostRecentProduct.minStock) > 0) {
-      const unit = String(mostRecentProduct.unit || "un").trim();
-      details.push("estoque mínimo de " + mostRecentProduct.minStock + " " + (unit === "un" ? "unidades" : unit));
-    }
-    if (mostRecentProduct.sku) details.push("código do produto " + mostRecentProduct.sku);
-    const presentation = String(mostRecentProduct.variant || "").trim();
-    const productLabel = presentation ? productName + " " + presentation : productName;
-    return "“Cadastrar " + productLabel + (details.length ? ", " + details.join(", ") : "") + ".”";
+    const salePrice = toVoiceMoney(mostRecentProduct?.price, "6 reais");
+    const purchaseCost = toVoiceMoney(mostRecentProduct?.cost, "5 reais");
+    const minimumStock = Number(mostRecentProduct?.minStock) > 0 ? Number(mostRecentProduct.minStock) : 3;
+    return `“Cadastrar ${productName}, embalagem ${packageName} com ${packageSize} unidades, preço de venda ${salePrice}, custo de compra ${purchaseCost} e estoque mínimo de ${minimumStock} unidades.”`;
   }
   function editProductFieldWithVoice(name) {
     const currentValue = productFieldValue(name).trim();
@@ -1462,47 +1452,86 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   </span>
                   <ProductDisclosureIcon open={orbitConversationExpanded} />
                 </summary>
-                <div className="border-t border-cyan-200 dark:border-cyan-900">
-              <div className="px-3 pb-3">
-                <div>
-                  <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-md border border-cyan-300 bg-white/70 p-3 text-sm font-medium dark:border-cyan-800 dark:bg-slate-950/30">
-                    <input
-                      type="checkbox"
-                      checked={uppercaseSuggestions}
-                      onChange={(event) => setUppercaseSuggestionMode(event.target.checked)}
-                    />
-                    <span>Sugestão somente em letras maiúsculas</span>
-                  </label>
-                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Marque os campos abaixo para definir o que o Orbit deve escutar. Com campos selecionados, as sugestões só serão acrescentadas para eles; sem seleção, o modo geral continua ativo.</p>
-                  
-                  <div className="mt-3">
-                    <VoiceDictation floating contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
-                      ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
-                      transcript: "",
-                      heard: "",
-                      missing: missingVoiceFields(),
-                      message: selectedPendingField.length
-                        ? "Nova fala iniciada. Modo individual ativo; as sugestões anteriores foram mantidas."
-                        : "Orbit ativo no modo geral. Fale os dados naturalmente; as sugestões anteriores serão mantidas.",
-                    }))} label="Ativar Orbit" activeLabel="Parar Orbit" />
-                  </div>
+                <div className="border-t border-cyan-200 p-3 dark:border-cyan-900 space-y-3">
+                  <details
+                    open={voiceConfigurationExpanded}
+                    onToggle={(event) => setVoiceConfigurationExpanded(event.currentTarget.open)}
+                    className="rounded-xl border border-slate-300 bg-white/70 dark:border-slate-700 dark:bg-slate-950/30"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                      <span>Configurar fala e campos</span>
+                      <ProductDisclosureIcon open={voiceConfigurationExpanded} />
+                    </summary>
+                    <div className="space-y-3 border-t border-slate-200 p-3 dark:border-slate-700">
+                      <label className="flex cursor-pointer items-start gap-2 rounded-md border border-cyan-300 bg-cyan-50 p-3 text-sm font-medium dark:border-cyan-800 dark:bg-cyan-950/30">
+                        <input type="checkbox" checked={uppercaseSuggestions} onChange={(event) => setUppercaseSuggestionMode(event.target.checked)} />
+                        <span>Sugestão somente em letras maiúsculas</span>
+                      </label>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">Marque os campos que deseja preencher por voz. Com campos selecionados, o Órbit sugere valores somente para eles; sem seleção, identifica todos os campos que conseguir.</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button type="button" secondary onClick={selectAllVoiceFields}>{selectedPendingField.length ? "Limpar filtros e campos selecionados" : "Falar com todos os campos"}</Button>
+                        <span className="text-sm text-slate-600 dark:text-slate-300">
+                          {selectedPendingField.length
+                            ? `Modo individual: ${selectedPendingField.map((name) => voiceFieldLabels[name] || name).join(", ")}.`
+                            : "Modo geral ativo."}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita uma sugestão. Mudar o modo limpa a fala atual e mantém as sugestões já criadas.</p>
+                    </div>
+                  </details>
+
+                  <details
+                    open={voiceMicrophoneExpanded}
+                    onToggle={(event) => setVoiceMicrophoneExpanded(event.currentTarget.open)}
+                    className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                      <span>Microfone e conversa com o Órbit</span>
+                      <ProductDisclosureIcon open={voiceMicrophoneExpanded} />
+                    </summary>
+                    <div className="space-y-3 border-t border-cyan-200 p-3 dark:border-cyan-900">
+                      <VoiceDictation floating contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
+                        ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
+                        transcript: "",
+                        heard: "",
+                        missing: missingVoiceFields(),
+                        message: selectedPendingField.length
+                          ? "Nova fala iniciada. Modo individual ativo; as sugestões anteriores foram mantidas."
+                          : "Órbit ativo no modo geral. Fale naturalmente; as sugestões anteriores serão mantidas.",
+                      }))} label="Ativar Orbit" activeLabel="Parar Orbit" />
+                      {voiceResult?.heard && <p className="rounded-md bg-cyan-100 p-3 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
+                      {voiceResult?.message && <p role="status" className="rounded-md border border-cyan-300 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
+                    </div>
+                  </details>
+
+                  <details
+                    open={voiceExampleExpanded}
+                    onToggle={(event) => setVoiceExampleExpanded(event.currentTarget.open)}
+                    className="rounded-xl border-2 border-emerald-500 bg-emerald-50 text-sm dark:border-emerald-700 dark:bg-emerald-950/30"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold text-emerald-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 dark:text-emerald-100">
+                      <span>Exemplo de fala · somente itens obrigatórios</span>
+                      <ProductDisclosureIcon open={voiceExampleExpanded} />
+                    </summary>
+                    <div className="space-y-2 border-t border-emerald-300 p-3 dark:border-emerald-800">
+                      <p className="text-emerald-950 dark:text-emerald-100">Esta frase é um exemplo para cadastrar apenas os dados obrigatórios do produto. Categoria, marca, descrição e outros complementos podem ser informados depois.</p>
+                      <p className="rounded-lg border border-emerald-300 bg-white p-3 font-semibold text-slate-900 dark:border-emerald-800 dark:bg-slate-900 dark:text-slate-100"><span className="block text-xs font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Diga assim</span><span className="mt-1 block">{voiceExampleText()}</span></p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">A unidade-base é definida automaticamente como unidade quando a embalagem e sua quantidade são reconhecidas.</p>
+                    </div>
+                  </details>
+
+                  <details
+                    open={voiceGuidanceExpanded}
+                    onToggle={(event) => setVoiceGuidanceExpanded(event.currentTarget.open)}
+                    className="rounded-xl border border-slate-300 bg-white/70 dark:border-slate-700 dark:bg-slate-950/30"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                      <span>Orientações adicionais</span>
+                      <ProductDisclosureIcon open={voiceGuidanceExpanded} />
+                    </summary>
+                    <p className="border-t border-slate-200 p-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">{u("voiceProductHint")}</p>
+                  </details>
                 </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <Button type="button" secondary onClick={selectAllVoiceFields}>{selectedPendingField.length ? "Limpar filtros e campos selecionados" : "Falar com todos os campos"}</Button>
-                    <span className="text-sm text-slate-600 dark:text-slate-300">
-                      {selectedPendingField.length
-                        ? `Modo individual: ${selectedPendingField.map((name) => voiceFieldLabels[name] || name).join(", ")}. Clique em “Limpar filtros e campos selecionados” para voltar ao modo geral.`
-                        : "Modo geral ativo: o Orbit identifica todos os campos. Marque os checkboxes para limitar as sugestões aos campos selecionados."}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita cada sugestão. Mudar o modo limpa apenas a fala atual e mantém as sugestões já criadas.</p>
-                  {voiceResult?.heard && <p className="mt-2 rounded-md bg-cyan-100 p-2 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
-                  {voiceResult?.message && <p role="status" className="mt-2 rounded-md border border-cyan-300 bg-white/80 p-2 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
-<p className="mt-3 text-xs text-slate-600 dark:text-slate-300"><b>Exemplo de cadastro:</b> {voiceExampleText()}</p>
-                  <p className="px-3 pb-3 text-xs text-slate-500 dark:text-slate-400">{u("voiceProductHint")}</p>
-                </div>
-              </div>
-              </details>
 {voiceResult && (
                     <details
                       open={voiceAttentionExpanded}
@@ -1681,8 +1710,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                          const editingSuggestion = voiceEditingField === proposal.name;
                          const beforeFieldValue = productFieldValue(proposal.name).trim();
                          return (
-                           <div key={proposal.name} className="flex flex-col gap-2 sm:flex-row sm:items-start">
-                             <label className="flex items-center self-start px-2 pt-1 sm:pt-3">
+                           <div key={proposal.name} className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 rounded-xl border-y border-r border-l-4 p-2 dark:border-y-slate-700 dark:border-r-slate-700 sm:grid-cols-[auto_minmax(0,1fr)_minmax(9rem,auto)] ${state.className}`}>
+                             <label className="flex items-start justify-center px-1 pt-3">
                                <input
                                  type="checkbox"
                                  aria-label={"Selecionar sugestão de " + (voiceFieldLabels[proposal.name] || proposal.name) + " para aceite em lote"}
@@ -1702,7 +1731,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                    ? [...new Set([...current, proposal.name])]
                                    : current.filter((name) => name !== proposal.name));
                                }}
-                               className={`min-w-0 flex-1 rounded-lg border-l-4 border-y border-r dark:border-y-slate-700 dark:border-r-slate-700 ${state.className}`}
+                               className="min-w-0"
                              >
                              <summary className="cursor-pointer list-none p-3">
                                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -1771,7 +1800,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                              </div>
                              </div>
                            </details>
-                             <div className="flex shrink-0 flex-col items-stretch gap-2">
+                             <div className="col-start-2 flex flex-col items-stretch gap-2 sm:col-start-3 sm:row-start-1 sm:justify-center">
                                <button
                                  type="button"
                                  aria-label={`Aceitar sugestão de ${voiceFieldLabels[proposal.name] || proposal.name}`}
@@ -1813,6 +1842,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   </div>
                 </details>
               )}
+              </details>
               </div>
             </details>
 
