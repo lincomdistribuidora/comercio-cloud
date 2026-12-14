@@ -372,9 +372,8 @@ export function Procurement({ data, member, run, busy, tenantId, onOpenProducts,
                 className="flex flex-wrap items-center gap-3 text-sm"
               >
                 <span>
-                  {products.find((p) => p.id === l.productId)?.name} •{" "}
-                  {l.quantity} × {l.factor} = {l.quantity * l.factor} un •{" "}
-                  {m(l.cost * l.quantity)} • {m(l.baseCost)} por unidade-base
+                  {products.find((p) => p.id === l.productId)?.name} • {l.quantity} × {l.factor} = {l.quantity * l.factor} un •{" "}
+                  {m((l.costBasis === "unit" ? l.cost * l.factor : l.cost) * l.quantity)} total • {m(l.costBasis === "unit" ? l.cost : Math.round(l.cost / l.factor))} por unidade-base
                 </span>
                 <Button
                   secondary
@@ -386,13 +385,13 @@ export function Procurement({ data, member, run, busy, tenantId, onOpenProducts,
             ))}
           </div>
           <form
-            className="grid gap-4 sm:grid-cols-3"
+            className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4"
             onSubmit={(e) => {
               e.preventDefault();
               try {
                 const f = Object.fromEntries(new FormData(e.currentTarget));
                 setReview(
-                  prepareReceipt(safeData, { ...f, paid: f.paid === "on", lines }),
+                  prepareReceipt(safeData, { ...f, noInvoice, paid: f.paid === "on", lines }),
                 );
                 setError("");
               } catch (e) {
