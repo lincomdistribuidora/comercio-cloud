@@ -1,50 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T03:36:32.806Z",
+  "updatedAt": "2026-12-14T04:05:03.880Z",
   "reports": [
-    {
-      "id": "48669330966-1",
-      "createdAt": "2026-12-10T23:09:05.306Z",
-      "version": "0.38.0",
-      "branch": "dev",
-      "commit": "db5d8e1ef5232f194f4181fd164f6cc6a9c38ea6",
-      "runId": "48669330966",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48669330966",
-      "lint": {
-        "status": "failure",
-        "errors": 1,
-        "warnings": 0,
-        "findings": [
-          {
-            "file": "src/pages/PartnerPortal.jsx",
-            "line": 344,
-            "rule": "parser",
-            "severity": 2,
-            "message": "Parsing error: JSX value should be either an expression or a quoted JSX text"
-          }
-        ]
-      },
-      "buildMetrics": null,
-      "checks": {
-        "buildMetrics": "skipped",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "failure",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "48669596340-1",
       "createdAt": "2026-12-10T23:10:26.482Z",
@@ -9617,6 +9574,106 @@
             "name": "assets/main-BXHUF_hq.css",
             "bytes": 85516,
             "gzipBytes": 14358
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49209651381-1",
+      "createdAt": "2026-12-14T04:05:03.381Z",
+      "version": "0.47.6",
+      "branch": "dev",
+      "commit": "0951a6ae4d7be3411600781dc030d14a04767fdf",
+      "runId": "49209651381",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49209651381",
+      "lint": {
+        "status": "failure",
+        "errors": 0,
+        "warnings": 1,
+        "findings": [
+          {
+            "file": "src/App.jsx",
+            "line": 213,
+            "rule": "react-hooks/exhaustive-deps",
+            "severity": 1,
+            "message": "React Hook useEffect has a missing dependency: 'w'. Either include it or remove the dependency array."
+          }
+        ]
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-14T04:05:02.560Z",
+        "assetCount": 77,
+        "totalBytes": 15062061,
+        "totalGzipBytes": 4166253,
+        "javascript": {
+          "assetCount": 70,
+          "bytes": 2588374,
+          "gzipBytes": 745236
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 85708,
+          "gzipBytes": 14392
+        },
+        "largestAssets": [
+          {
+            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
+            "bytes": 12336261,
+            "gzipBytes": 3357314
+          },
+          {
+            "name": "assets/firebase-BwoV5Re7.js",
+            "bytes": 663893,
+            "gzipBytes": 154465
+          },
+          {
+            "name": "assets/main-C8xm24Kd.js",
+            "bytes": 495210,
+            "gzipBytes": 160035
+          },
+          {
+            "name": "assets/WorkspacePages-CidNxHum.js",
+            "bytes": 262491,
+            "gzipBytes": 73645
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/PartnerPortal-ClbD3zf3.js",
+            "bytes": 104350,
+            "gzipBytes": 25419
+          },
+          {
+            "name": "assets/repository-c8QVjQT5.js",
+            "bytes": 91269,
+            "gzipBytes": 28987
+          },
+          {
+            "name": "assets/App-CHyQLfBk.js",
+            "bytes": 87664,
+            "gzipBytes": 26327
           }
         ]
       },
