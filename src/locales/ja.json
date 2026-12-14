@@ -1,5 +1,7 @@
 {
   "brand": "オルビタ",
+  "sidebarCollapse": "サイドバーを折りたたむ",
+  "sidebarExpand": "サイドバーを展開",
   "empty": "まだ記録がありません。登録を始めましょう。",
   "loading": "読み込み中…",
   "email": "メールアドレス",
