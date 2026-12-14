@@ -37,6 +37,8 @@ export function VoiceDictation({
   contextLabel = "esta operação",
   floating = false,
   showVoicePreference = true,
+  formatTranscript = (text) => text,
+  onAcceptRecognition,
 }) {
   const voiceInstanceId = useId();
   const [listening, setListening] = useState(false);
@@ -389,7 +391,7 @@ export function VoiceDictation({
           transcriptRef.current = [transcriptRef.current, sessionFinal].filter(Boolean).join(" ").trim();
           for (const part of reportedParts) onUtterance?.(part);
           if (voiceState.enabled && enrolled?.embeddings?.length) {
-            setConversation((items) => [...items, { role: "user", text: sessionFinal }, { role: "orbit", text: "Voz reconhecida. Preparei a sugestão no formulário; confira antes de salvar." }].slice(-8));
+            setConversation((items) => [...items, { role: "user", text: formatTranscript(sessionFinal) }, { role: "orbit", text: "Voz reconhecida. Preparei a sugestão no formulário; confira antes de salvar." }].slice(-8));
           }
           const heard = [transcriptRef.current].filter(Boolean).join(" ").trim();
           onTranscript?.(heard);
@@ -521,7 +523,7 @@ export function VoiceDictation({
         return;
       }
       if (newFinalParts.length) {
-        setConversation((items) => [...items, { role: "user", text: newFinalParts.join(" ") }].slice(-8));
+        setConversation((items) => [...items, { role: "user", text: formatTranscript(newFinalParts.join(" ")) }].slice(-8));
       }
       const heard = [transcriptRef.current, sessionFinal, interimParts.join(" ")]
         .filter(Boolean).join(" ").trim();
@@ -671,11 +673,20 @@ export function VoiceDictation({
             </p>
             {conversation.length > 0 ? (
               <ol className="mt-2 max-h-36 space-y-2 overflow-y-auto" aria-label="Conversa recente com o Órbit">
-                {conversation.map((item, index) => (
-                  <li key={index + "-" + item.role} className={item.role === "user" ? "rounded-lg bg-white px-3 py-2 text-slate-800 dark:bg-slate-800 dark:text-slate-100" : "rounded-lg bg-cyan-50 px-3 py-2 text-cyan-950 dark:bg-cyan-950/50 dark:text-cyan-100"}>
-                    <span className="mr-1 font-semibold">{item.role === "user" ? "Você:" : "Órbit:"}</span>{item.text}
-                  </li>
-                ))}
+                {conversation.map((item, index) => {
+                  const isLatestUserMessage = item.role === "user"
+                    && index === conversation.reduce((latestIndex, entry, entryIndex) => entry.role === "user" ? entryIndex : latestIndex, -1);
+                  return (
+                    <li key={index + "-" + item.role} className={item.role === "user" ? "rounded-lg bg-white px-3 py-2 text-slate-800 dark:bg-slate-800 dark:text-slate-100" : "rounded-lg bg-cyan-50 px-3 py-2 text-cyan-950 dark:bg-cyan-950/50 dark:text-cyan-100"}>
+                      <p><span className="mr-1 font-semibold">{item.role === "user" ? "Você:" : "Órbit:"}</span>{item.role === "user" ? formatTranscript(item.text) : item.text}</p>
+                      {isLatestUserMessage && onAcceptRecognition && (
+                        <Button type="button" secondary className="mt-2 px-3 py-1.5 text-xs" onClick={() => onAcceptRecognition(item.text)}>
+                          Aceitar este reconhecimento de fala
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
               </ol>
             ) : (
               <p className="mt-2 text-xs text-slate-500">Ainda não há falas nesta conversa. O formulário continua visível atrás deste painel.</p>
