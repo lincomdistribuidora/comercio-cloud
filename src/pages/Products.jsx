@@ -1727,6 +1727,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                      showVoicePreference={false}
                                      key={`suggestion-mic-${proposal.name}`}
                                      onUtterance={(text) => applySuggestionVoice(proposal.name, text)}
+                                     formatTranscript={suggestionValue}
+                                     onAcceptRecognition={(recognizedText) => {
+                                       updateVoiceProposal(proposal.name, recognizedText);
+                                       suggestionMicReplaceRef.current = "";
+                                       setVoiceListening(false);
+                                       setVoiceEditingField("");
+                                       setExpandedVoiceProposals((current) => current.filter((name) => name !== proposal.name));
+                                     }}
                                      onNewSession={() => startSuggestionVoice(proposal.name)}
                                      label="Limpar e falar"
                                      activeLabel="Parar áudio"
