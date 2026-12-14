@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Camera, Pencil, Trash2, UserRound } from "lucide-react";
 import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { updateProfile } from "firebase/auth";
@@ -14,23 +14,6 @@ export function UserProfilePhoto({ user }) {
   const [message, setMessage] = useState("");
   const inputRef = useRef(null);
   const photoURL = photoState.uid === uid ? photoState.url : user?.photoURL || "";
-
-  useEffect(() => {
-    let active = true;
-    if (!uid || !isFirebase) return () => { active = false; };
-
-    getDownloadURL(ref(firebase.storage, `profiles/${uid}/avatar`))
-      .then((url) => {
-        if (active) setPhotoState({ uid, url });
-      })
-      .catch((error) => {
-        if (error.code !== "storage/object-not-found" && active) {
-          setMessage("Não foi possível carregar sua foto de perfil.");
-        }
-      });
-
-    return () => { active = false; };
-  }, [uid]);
 
   async function savePhoto(event) {
     const file = event.target.files?.[0];
