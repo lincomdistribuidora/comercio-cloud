@@ -1931,11 +1931,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     {productIconOptions.length > 0 ? (
                       <ul className="mt-3 space-y-2 text-sm">
                         {productIconOptions.map((item) => (
-                          <li key={item.id} className="grid gap-2 rounded-lg border p-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:items-center">
+                          <li key={item.id} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-lg border p-3">
                             <span className="grid h-10 w-10 place-items-center rounded-md bg-slate-100 text-xl dark:bg-slate-800" aria-hidden="true">{renderProductIcon(item, item.id)}</span>
-                            <Field label={'Nome do ícone: ' + item.label} name={'iconLabel-' + item.id} value={iconLabelDrafts[item.id] ?? item.label} onChange={(e) => setIconLabelDrafts((current) => ({ ...current, [item.id]: e.target.value }))} maxLength={40} />
-                            <Button type="button" secondary disabled={iconManagerBusy || !(iconLabelDrafts[item.id] ?? item.label).trim() || (iconLabelDrafts[item.id] ?? item.label).trim() === item.label} onClick={() => updateProductIconLabel(item.id)}>Salvar nome</Button>
-                            <Button type="button" secondary disabled={iconManagerBusy || productIconOptions.length <= 1} onClick={() => removeProductIcon(item.id)}>Excluir</Button>
+                            <div className="min-w-0">
+                              <Field label={'Nome do ícone: ' + item.label} name={'iconLabel-' + item.id} value={iconLabelDrafts[item.id] ?? item.label} onChange={(e) => setIconLabelDrafts((current) => ({ ...current, [item.id]: e.target.value }))} maxLength={40} />
+                            </div>
+                            <div className="col-span-2 flex min-w-0 flex-wrap gap-2 sm:col-start-2 sm:col-span-1">
+                              <Button type="button" secondary disabled={iconManagerBusy || !(iconLabelDrafts[item.id] ?? item.label).trim() || (iconLabelDrafts[item.id] ?? item.label).trim() === item.label} onClick={() => updateProductIconLabel(item.id)}>Salvar nome</Button>
+                              <Button type="button" secondary disabled={iconManagerBusy || productIconOptions.length <= 1} onClick={() => removeProductIcon(item.id)}>Excluir</Button>
+                            </div>
                           </li>
                         ))}
                       </ul>
