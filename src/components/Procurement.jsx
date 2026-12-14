@@ -16,6 +16,7 @@ export function Procurement({ data, member, run, busy, tenantId, onOpenProducts,
   const [mode, setMode] = useState("plan"),
     [noInvoice, setNoInvoice] = useState(false),
     [period, setPeriod] = useState("month"),
+    [receiptStatus, setReceiptStatus] = useState("all"),
     [lines, setLines] = useState([]),
     [selected, setSelected] = useState(""),
     [error, setError] = useState(""),
@@ -33,6 +34,9 @@ export function Procurement({ data, member, run, busy, tenantId, onOpenProducts,
     suppliers = safeData.suppliers.filter((s) => !s.archived);
   const product = products.find((p) => p.id === selected),
     m = (n) => money(n, safeData.settings.currency);
+  const receiptMatches = (r) =>
+    (period === "month" ? String(r.date || "").slice(0, 7) === localDateKey().slice(0, 7) : String(r.date || "").slice(0, 4) === localDateKey().slice(0, 4)) &&
+    (receiptStatus === "all" || (receiptStatus === "paid" ? r.paid === true : r.paid !== true));
   const productCreateAction = onOpenProducts ? (
     <Button type="button" secondary aria-label="Cadastrar produto" title="Cadastrar produto" onClick={onOpenProducts}>
       <Plus size={17} aria-hidden="true" />
@@ -82,7 +86,7 @@ export function Procurement({ data, member, run, busy, tenantId, onOpenProducts,
       }))}
     />
   );
-  if (!can(member, "stock.adjust")) return null;
+  if (!can(member, "stock.adjust") || !can(member, "finance.manage")) return null;
   return (
     <Card title={u("purchasing")} collapsible description={u("planningHint")}>
       <div className="mb-5 flex flex-wrap gap-3">
@@ -435,9 +439,12 @@ export function Procurement({ data, member, run, busy, tenantId, onOpenProducts,
             <select aria-label="Período das compras" value={period} onChange={(e) => setPeriod(e.target.value)} className="w-auto">
               <option value="month">Este mês</option><option value="year">Este ano</option>
             </select>
+            <select aria-label="Situação das compras" value={receiptStatus} onChange={(e) => setReceiptStatus(e.target.value)} className="w-auto">
+              <option value="all">Todas</option><option value="pending">A vencer</option><option value="paid">Pagas</option>
+            </select>
           </div>
-          <Table headers={["Data", "Fornecedor", "Nota", "Vencimento", "Situação", "Total"]} empty={!safeData.receipts.some((r) => (period === "month" ? String(r.date || "").slice(0,7) === localDateKey().slice(0,7) : String(r.date || "").slice(0,4) === localDateKey().slice(0,4)))}>
-            {safeData.receipts.filter((r) => period === "month" ? String(r.date || "").slice(0,7) === localDateKey().slice(0,7) : String(r.date || "").slice(0,4) === localDateKey().slice(0,4)).sort((a,b) => String(b.date).localeCompare(String(a.date))).map((r) => <tr key={r.id}><Cell>{r.date}</Cell><Cell>{r.supplier || "Compra sem nota"}</Cell><Cell>{r.number || "—"}</Cell><Cell>{r.due || r.date}</Cell><Cell>{r.paid ? t("status.paid") : t("status.planned")}</Cell><Cell>{m(r.total)}</Cell></tr>)}
+          <Table headers={["Data", "Fornecedor", "Nota", "Vencimento", "Situação", "Total"]} empty={!safeData.receipts.some(receiptMatches)}>
+            {safeData.receipts.filter(receiptMatches).sort((a,b) => String(b.date).localeCompare(String(a.date))).map((r) => <tr key={r.id}><Cell>{r.date}</Cell><Cell>{r.supplier || "Compra sem nota"}</Cell><Cell>{r.number || "—"}</Cell><Cell>{r.due || r.date}</Cell><Cell>{r.paid ? t("status.paid") : t("status.planned")}</Cell><Cell>{m(r.total)}</Cell></tr>)}
           </Table>
         </section>
     </Card>
