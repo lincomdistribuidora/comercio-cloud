@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { LoaderCircle, Mic, MicOff, MessageCircle, ShieldCheck, Trash2, UserRoundPlus, X } from "lucide-react";
+import { Check, LoaderCircle, Mic, MicOff, MessageCircle, ShieldCheck, Trash2, UserRoundPlus, X } from "lucide-react";
 import { Button } from "./ui";
 import { compareVoiceEmbedding, extractVoiceEmbedding, prepareVoiceModel, captureVoiceClip } from "../application/voiceSpeaker";
 import { deleteLocalVoiceProfile, readLocalVoiceProfile, saveLocalVoiceProfile, voiceProfileKey } from "../application/voiceProfileStore";
@@ -39,6 +39,7 @@ export function VoiceDictation({
   showVoicePreference = true,
   formatTranscript = (text) => text,
   onAcceptRecognition,
+  acceptRecognitionIconOnly = false,
   onClearRecognition,
 }) {
   const voiceInstanceId = useId();
@@ -680,8 +681,15 @@ export function VoiceDictation({
                     {item.role === "user" && (onAcceptRecognition || onClearRecognition) && (
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         {onAcceptRecognition && (
-                          <Button type="button" secondary className="px-3 py-1.5 text-xs" onClick={() => onAcceptRecognition(item.text)}>
-                            Aceitar este reconhecimento de fala
+                          <Button
+                            type="button"
+                            secondary
+                            className={acceptRecognitionIconOnly ? "h-8 w-8 p-1.5" : "px-3 py-1.5 text-xs"}
+                            aria-label="Aceitar este reconhecimento de fala"
+                            title="Aceitar este reconhecimento de fala"
+                            onClick={() => onAcceptRecognition(item.text)}
+                          >
+                            {acceptRecognitionIconOnly ? <Check size={16} aria-hidden="true" /> : "Aceitar este reconhecimento de fala"}
                           </Button>
                         )}
                         {onClearRecognition && (
