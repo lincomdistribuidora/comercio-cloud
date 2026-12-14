@@ -970,7 +970,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           return true;
         const receipt = prepareReceipt(d, payload);
         if (
-          d.receipts.some(
+          !receipt.noInvoice && d.receipts.some(
             (r) =>
               r.supplierId === receipt.supplierId &&
               r.number === receipt.number,
@@ -1572,6 +1572,8 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           typeof payload.allowNegativeStock !== "boolean"
         )
           throw Error("Configuração de estoque inválida.");
+        if (payload.allowUninvoicedPurchases !== undefined && typeof payload.allowUninvoicedPurchases !== "boolean")
+          throw Error("Configuração de compras sem nota inválida.");
         if (payload.loginMethods) {
           const methods = validateLoginMethods(payload.loginMethods);
           if (
