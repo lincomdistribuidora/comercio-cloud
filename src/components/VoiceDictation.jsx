@@ -213,8 +213,31 @@ export function VoiceDictation({
       setMessage("Órbit parou de escutar. O microfone foi liberado.");
       dispatchVoiceListeningChange(voiceInstanceId, false);
     };
+    const stopForOtherInstance = (event) => {
+      if (event.detail?.id === voiceInstanceId || !activeRef.current) return;
+      activeRef.current = false;
+      stopRequestedRef.current = false;
+      globalThis.clearTimeout(restartTimerRef.current);
+      globalThis.clearTimeout(stopTimerRef.current);
+      restartTimerRef.current = null;
+      stopTimerRef.current = null;
+      try { recognitionRef.current?.abort(); } catch { /* já encerrado */ }
+      recognitionRef.current = null;
+      const recorder = mediaRecorderRef.current;
+      mediaRecorderRef.current = null;
+      if (recorder && recorder.state !== "inactive") {
+        try { recorder.stop(); } catch { /* já encerrado */ }
+      }
+      verifyStreamRef.current?.getTracks().forEach((track) => track.stop());
+      verifyStreamRef.current = null;
+      setListening(false);
+      setMessage("O microfone foi transferido para outra operação.");
+      dispatchVoiceListeningChange(voiceInstanceId, false);
+    };
+    globalThis.addEventListener?.("orbita:exclusive-voice", stopForOtherInstance);
     globalThis.addEventListener?.("orbita:stop-voice", stopForNavigation);
     return () => {
+      globalThis.removeEventListener?.("orbita:exclusive-voice", stopForOtherInstance);
       globalThis.removeEventListener?.("orbita:stop-voice", stopForNavigation);
       const wasListening = activeRef.current;
       activeRef.current = false;
@@ -467,6 +490,7 @@ export function VoiceDictation({
       setMessage("Reconhecimento de fala indisponível neste navegador. Use Chrome ou Edge atualizado.");
       return;
     }
+    globalThis.dispatchEvent?.(new CustomEvent("orbita:exclusive-voice", { detail: { id: voiceInstanceId } }));
     activeRef.current = true;
     stopRequestedRef.current = false;
     transcriptRef.current = "";

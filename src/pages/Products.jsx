@@ -1242,7 +1242,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const foundNewValue = scopedProposals.some((proposal) =>
       !existingNames.has(proposal.name) && String(proposal.value ?? "").trim()
     );
-    if (foundNewValue) {
+    if (foundNewValue && voiceListening) {
       announceOrbitFeedback("suggestion", "O Órbit identificou um novo campo para revisar.", {
         title: "Nova sugestão do Órbit",
       });

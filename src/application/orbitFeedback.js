@@ -5,6 +5,7 @@ const DEFAULT_PREFERENCES = {
   soundsEnabled: false,
   sounds: { suggestion: true, success: true, error: true },
 };
+let lastSuggestionSoundAt = 0;
 const soundFiles = {
   suggestion: "/sounds/orbita-suggestion.wav",
   success: "/sounds/orbita-success.wav",
@@ -35,6 +36,11 @@ export function saveOrbitFeedbackPreferences(next, userId) {
 export function playOrbitSound(kind, userId) {
   const preferences = getOrbitFeedbackPreferences(userId);
   if (!preferences.soundsEnabled || preferences.sounds?.[kind] === false) return;
+  if (kind === "suggestion") {
+    const now = Date.now();
+    if (now - lastSuggestionSoundAt < 1400) return;
+    lastSuggestionSoundAt = now;
+  }
   const source = soundFiles[kind];
   if (!source || typeof Audio === "undefined") return;
   try {
