@@ -28,6 +28,23 @@ const DEFAULT_PRODUCT_ICONS = [
   { id: "wine", label: "Vinho", glyph: "wine" },
 ];
 const ICON_GLYPHS = { drink: "🥤", candy: "🍬", cigarette: "🚬", package: "📦", cart: "🛒", wine: "🍷", coffee: "☕", milk: "🥛", tag: "🏷️", box: "🧰" };
+const DEFAULT_PRODUCT_CATEGORIES = [
+  { name: "Bebidas", description: "Bebidas em geral, incluindo água, sucos e refrigerantes.", iconId: "drink", isDefault: true },
+  { name: "Comidas", description: "Alimentos, refeições e acompanhamentos.", iconId: "package", isDefault: true },
+  { name: "Balas", description: "Balas e doces embalados.", iconId: "candy", isDefault: true },
+  { name: "Cigarros", description: "Cigarros e produtos relacionados.", iconId: "cigarette", isDefault: true },
+  { name: "Cervejas", description: "Cervejas, long neck e chopp.", iconId: "drink", isDefault: true },
+  { name: "Whisky", description: "Uísques e destilados similares.", iconId: "wine", isDefault: true },
+  { name: "Drinks", description: "Drinks e bebidas preparadas.", iconId: "drink", isDefault: true },
+  { name: "Vinho", description: "Vinhos e espumantes.", iconId: "wine", isDefault: true },
+  { name: "Salgadinhos", description: "Salgadinhos e snacks.", iconId: "package", isDefault: true },
+  { name: "Amendoim", description: "Amendoim e petiscos.", iconId: "package", isDefault: true },
+  { name: "Seda para tabaco", description: "Sedas para enrolar tabaco.", iconId: "cigarette", isDefault: true },
+  { name: "Tabaco", description: "Tabaco e fumo.", iconId: "cigarette", isDefault: true },
+  { name: "Piteira", description: "Piteiras para tabaco.", iconId: "cigarette", isDefault: true },
+  { name: "Refrigerantes", description: "Refrigerantes em garrafa ou lata.", iconId: "drink", isDefault: true },
+];
+const normalizeCategoryKey = (value) => String(value || "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLocaleLowerCase("pt-BR");
 const normalizedVoice = (value) => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
 
 const PRODUCT_ICON_SVG_NS = "http://www.w3.org/2000/svg";
@@ -175,8 +192,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [iconLabelDrafts, setIconLabelDrafts] = useState({}),
     [iconManagerError, setIconManagerError] = useState(""),
     [iconManagerBusy, setIconManagerBusy] = useState(false),
-    [categoryIconBusy, setCategoryIconBusy] = useState(false),
-    [categoryIconMessage, setCategoryIconMessage] = useState("");
+    [showCategoryManager, setShowCategoryManager] = useState(false),
+    [categoryDraftName, setCategoryDraftName] = useState(""),
+    [categoryDraftDescription, setCategoryDraftDescription] = useState(""),
+    [categoryDraftIcon, setCategoryDraftIcon] = useState("cart"),
+    [categoryEditingName, setCategoryEditingName] = useState(""),
+    [categoryManagerBusy, setCategoryManagerBusy] = useState(false),
+    [categoryManagerError, setCategoryManagerError] = useState(""),
+    [categoryManagerMessage, setCategoryManagerMessage] = useState(""),
+    [categoryManagerReturnToProposal, setCategoryManagerReturnToProposal] = useState(false);
   const [productFormValues, setProductFormValues] = useState({});
   const u = (key) => t("upgrade." + key);
   function productFieldValue(name, fallback = "", product = edit, values = productFormValues) {
@@ -298,15 +322,18 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       missing: missingVoiceFields(product, values), transcript: "", heard: "", message: "",
     });
   }
-  const categories = [
-    ...new Set([
-      "Bebidas",
-      "Comidas",
-      "Cigarros",
-      "Balas",
-      ...d.products.map((p) => p.category).filter(Boolean),
-    ]),
-  ].sort();
+  const storedProductCategories = Array.isArray(d.settings.productCategories) ? d.settings.productCategories : [];
+  const categoryMap = new Map(DEFAULT_PRODUCT_CATEGORIES.map((item) => [normalizeCategoryKey(item.name), item]));
+  for (const item of storedProductCategories) {
+    if (!item?.name) continue;
+    const key = normalizeCategoryKey(item.name);
+    categoryMap.set(key, { ...(categoryMap.get(key) || {}), ...item, isDefault: categoryMap.get(key)?.isDefault === true });
+  }
+  const productCategoryRecords = [...categoryMap.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const categories = [...new Set([
+    ...productCategoryRecords.map((item) => item.name),
+    ...d.products.map((product) => String(product.category || "").trim()).filter(Boolean),
+  ])].sort((a, b) => a.localeCompare(b, "pt-BR"));
   const filtered = searchProducts(
     d.products.map((p) => (showArchived ? { ...p, archived: false } : p)),
     search,
@@ -330,13 +357,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }).filter(Boolean),
     ...customProductIcons.filter((item) => !defaultProductIconIds.has(item.id) && !item.deleted),
   ];
-  const productCategoryIcons = Array.isArray(d.settings.productCategoryIcons) ? d.settings.productCategoryIcons : [];
-  function normalizeCategoryKey(value) {
-    return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
+  function categoryRecord(value) {
+    const key = normalizeCategoryKey(value);
+    return key ? productCategoryRecords.find((item) => normalizeCategoryKey(item.name) === key) || null : null;
   }
   function categoryIconAssociation(value) {
-    const key = normalizeCategoryKey(value);
-    return key ? productCategoryIcons.find((item) => normalizeCategoryKey(item.category) === key) || null : null;
+    return categoryRecord(value);
   }
   function applyCategoryIconAssociation(value) {
     const association = categoryIconAssociation(value);
@@ -346,21 +372,83 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       setVoiceFieldValue(iconField, association.iconId);
     }
   }
-  async function saveCategoryIconAssociation(iconId) {
-    const categoryName = productFieldValue("category").trim();
-    if (!categoryName) {
-      setCategoryIconMessage("Informe uma categoria antes de vincular um ícone.");
+  function openCategoryManager({ name = "", editingName = "", forProposal = false } = {}) {
+    const current = categoryRecord(editingName || name);
+    setCategoryDraftName(name || current?.name || "");
+    setCategoryDraftDescription(current?.description || "");
+    setCategoryDraftIcon(current?.iconId || productIconOptions.find((item) => item.id === "cart")?.id || productIconOptions[0]?.id || "cart");
+    setCategoryEditingName(editingName || "");
+    setCategoryManagerReturnToProposal(forProposal);
+    setManualFieldsExpanded(true);
+    setManualProductInfoExpanded(true);
+    setCategoryManagerError("");
+    setCategoryManagerMessage("");
+    setShowCategoryManager(true);
+  }
+  async function saveProductCategory() {
+    const name = categoryDraftName.trim();
+    const description = categoryDraftDescription.trim();
+    if (!name) {
+      setCategoryManagerError("Informe o nome da categoria.");
       return;
     }
-    setCategoryIconBusy(true);
-    setCategoryIconMessage("");
+    if (name.length > 60 || description.length > 140) {
+      setCategoryManagerError("Use até 60 caracteres no nome e 140 na descrição.");
+      return;
+    }
+    const targetKey = normalizeCategoryKey(categoryEditingName);
+    const duplicate = productCategoryRecords.find((item) => normalizeCategoryKey(item.name) === normalizeCategoryKey(name));
+    if (duplicate && (!categoryEditingName || normalizeCategoryKey(duplicate.name) !== targetKey)) {
+      setCategoryManagerError("Essa categoria já está cadastrada. Selecione-a na lista para editar.");
+      return;
+    }
+    if (categoryEditingName && duplicate?.isDefault && normalizeCategoryKey(name) !== targetKey) {
+      setCategoryManagerError("As categorias padrão podem ser personalizadas, mas não renomeadas.");
+      return;
+    }
+    const next = productCategoryRecords.map((item) =>
+      normalizeCategoryKey(item.name) === targetKey && categoryEditingName
+        ? { ...item, name: item.isDefault ? item.name : name, description, iconId: categoryDraftIcon }
+        : item
+    );
+    if (!categoryEditingName) next.push({ name, description, iconId: categoryDraftIcon, isDefault: false });
+    setCategoryManagerBusy(true);
+    setCategoryManagerError("");
+    setCategoryManagerMessage("");
     try {
-      await run("productCategoryIcon", { category: categoryName, iconId });
-      setCategoryIconMessage(iconId ? "Ícone vinculado à categoria." : "Vínculo de ícone removido.");
+      await run("productCategories", { categories: next.map(({ name: categoryName, description: categoryDescription, iconId, isDefault }) => ({ name: categoryName, description: categoryDescription || "", iconId: iconId || "", isDefault: isDefault === true })) });
+      if (categoryManagerReturnToProposal) {
+        updateVoiceProposal("category", name);
+      } else {
+        const field = formRef.current?.elements.namedItem("category");
+        if (field) {
+          setVoiceFieldValue(field, name);
+          captureProductFormValues();
+        }
+      }
+      setCategoryManagerMessage("Categoria salva com sucesso.");
+      setShowCategoryManager(false);
+      setCategoryEditingName("");
+      setCategoryManagerReturnToProposal(false);
     } catch (error) {
-      setCategoryIconMessage(error?.message || "Não foi possível atualizar o ícone da categoria.");
+      setCategoryManagerError(error?.message || "Não foi possível salvar a categoria.");
     } finally {
-      setCategoryIconBusy(false);
+      setCategoryManagerBusy(false);
+    }
+  }
+  async function removeProductCategory(name) {
+    const target = categoryRecord(name);
+    if (!target || target.isDefault) return;
+    setCategoryManagerBusy(true);
+    setCategoryManagerError("");
+    try {
+      const next = productCategoryRecords.filter((item) => normalizeCategoryKey(item.name) !== normalizeCategoryKey(name));
+      await run("productCategories", { categories: next.map(({ name: categoryName, description, iconId, isDefault }) => ({ name: categoryName, description: description || "", iconId: iconId || "", isDefault: isDefault === true })) });
+      setCategoryManagerMessage("Categoria removida da lista. Produtos já cadastrados mantêm o texto salvo.");
+    } catch (error) {
+      setCategoryManagerError(error?.message || "Não foi possível remover a categoria.");
+    } finally {
+      setCategoryManagerBusy(false);
     }
   }
   function clearProductImageSearch() {
@@ -774,38 +862,55 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     return `“Cadastrar ${productName}, embalagem ${packageName} com ${packageSize} unidades, preço de venda ${salePrice}, custo de compra ${purchaseCost} e estoque mínimo de ${minimumStock} unidades.”`;
   }
   function selectedVoiceExample() {
-    const names = activeVoiceTargetNames();
-    if (!names.length) return null;
-    const labels = Object.fromEntries(trackedVoiceFields);
+    const selectedNames = activeVoiceTargetNames();
+    if (!selectedNames.length) return null;
+    const names = selectedNames.filter((name) => !productFieldValue(name).trim());
+    if (!names.length) return { count: 0, context: [], onlyDescription: false, text: "" };
+    const fieldPrompts = {
+      name: "o nome pelo qual o produto é conhecido",
+      sku: "um código interno curto e único",
+      category: "uma categoria da lista",
+      variant: "o tamanho ou a apresentação",
+      productFamily: "a família ou marca do produto",
+      description: "características novas do produto",
+      invoiceName: "o nome que deve aparecer na nota fiscal",
+      barcode: "os números do código de barras em sequência",
+      unit: "a unidade-base",
+      packName: "o tipo de embalagem",
+      packSize: "quantas unidades vêm em cada embalagem",
+      price: "o preço de venda",
+      cost: "o custo de compra",
+      minStock: "a quantidade mínima em estoque",
+    };
+    const fieldLabels = Object.fromEntries(trackedVoiceFields);
+    const identificationFields = [
+      ["name", "nome do produto"], ["sku", "código do produto"],
+      ["category", "categoria"], ["variant", "apresentação"],
+      ["productFamily", "família ou marca"],
+    ];
+    const identificationReady = identificationFields.every(([name]) => productFieldValue(name).trim());
+    const onlyDescription = names.length === 1 && names[0] === "description" && identificationReady;
+    const identity = identificationFields
+      .map(([name, label]) => [label, productFieldValue(name).trim()])
+      .filter(([, value]) => value);
+    const lines = onlyDescription
+      ? [
+          `Cadastrar ${identity.map(([label, value]) => `${label} ${value}`).join(", ")}.`,
+          "Diga somente características novas para a descrição, sem repetir a identificação acima.",
+        ]
+      : names.map((name) => `Cadastrar ${fieldLabels[name] || voiceFieldLabels[name] || name}: diga ${fieldPrompts[name] || "o valor que deseja cadastrar"}.`);
     const contextFields = [
       ["name", "Nome"], ["variant", "Apresentação"], ["category", "Categoria"],
-      ["productFamily", "Marca / família"], ["description", "Descrição atual"],
+      ["productFamily", "Família / marca"],
     ];
-    const context = contextFields
+    const context = onlyDescription ? [] : contextFields
       .map(([name, label]) => [label, productFieldValue(name).trim()])
       .filter(([, value]) => value)
       .map(([label, value]) => `${label}: ${value}`);
-    const identificationReady = ["name", "variant", "category", "productFamily"]
-      .every((name) => productFieldValue(name).trim());
-    const onlyDescription = names.length === 1 && names[0] === "description" && identificationReady;
-    const examples = names.map((name) => {
-      const label = labels[name] || voiceFieldLabels[name] || name;
-      const phrase = voiceFieldPhrases[name] || label.toLocaleLowerCase("pt-BR");
-      const current = productFieldValue(name).trim();
-      const sample = current || voiceFieldExamples[name] || voiceFieldExamplePlaceholders[name] || "valor desejado";
-      return `${phrase} ${sample}`;
-    });
-    const identification = [
-      ["name", "nome do produto"], ["variant", "apresentação"],
-      ["category", "categoria"], ["productFamily", "marca"],
-    ].map(([name, label]) => [label, productFieldValue(name).trim()]).filter(([, value]) => value);
-    const text = onlyDescription
-      ? `“Cadastrar ${identification.map(([label, value]) => `${label} ${value}`).join(", ")} e descrição do produto [informe detalhes novos sem repetir nome, apresentação, categoria ou marca].”`
-      : `“Cadastrar ${examples.join(", ")}.”`;
     return {
-      context: onlyDescription ? [] : context,
+      context,
       onlyDescription,
-      text,
+      lines,
       count: names.length,
     };
   }
@@ -1251,7 +1356,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const field = formRef.current?.elements.namedItem(name);
     if (!field) return;
     const previousValue = String(field.value ?? "");
-    const nextValue = name === "productColor" ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value) : proposal.value;
+    const nextValue = name === "productColor" ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value) : name === "category" ? (categoryRecord(proposal.value)?.name || proposal.value) : proposal.value;
+    if (name === "category" && !categoryRecord(nextValue)) {
+      openCategoryManager({ name: String(nextValue || "").trim(), forProposal: true });
+      setVoiceResult((current) => current ? {
+        ...current,
+        message: "Essa categoria ainda não está cadastrada. Revise o nome e salve-a na lista antes de aceitar a sugestão.",
+      } : current);
+      return;
+    }
     setVoiceAcceptedPreviousValues((current) => ({ ...current, [name]: previousValue }));
     setVoiceFieldValue(field, nextValue);
     if (name === "barcode") field.value = String(nextValue);
@@ -1681,22 +1794,30 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       className="rounded-xl border border-cyan-400 bg-cyan-50 text-sm dark:border-cyan-700 dark:bg-cyan-950/25"
                     >
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold text-cyan-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-700 dark:text-cyan-100">
-                        <span>Exemplo de fala · campos selecionados ({selectedVoiceExample().count})</span>
+                        <span>Exemplo de fala · {selectedVoiceExample().count ? `${selectedVoiceExample().count} campo(s) faltando` : "campos selecionados já preenchidos"}</span>
                         <ProductDisclosureIcon open={voiceSelectedExampleExpanded} />
                       </summary>
                       <div className="space-y-2 border-t border-cyan-300 p-3 dark:border-cyan-800">
-                        <p>Este exemplo considera os campos selecionados e mostra os dados que já estão preenchidos para ajudar a continuar a fala sem repetir informações.</p>
+                        {selectedVoiceExample().count === 0 ? (
+                          <p>Todos os campos selecionados já estão preenchidos. Selecione outros campos para ver novas instruções de fala.</p>
+                        ) : (
+                        <>
+                        <p>O exemplo abaixo mostra somente os campos selecionados que ainda estão vazios. Os exemplos são orientações; diga os valores reais do produto.</p>
                         {selectedVoiceExample().context.length > 0 && (
                           <p className="rounded-lg border border-cyan-300 bg-white p-3 dark:border-cyan-800 dark:bg-slate-900">
                             <span className="block text-xs font-bold uppercase tracking-wide text-cyan-800 dark:text-cyan-300">Já informado no formulário</span>
                             <span className="mt-1 block">{selectedVoiceExample().context.join(" · ")}</span>
                           </p>
                         )}
-                        <p className="rounded-lg border border-cyan-300 bg-white p-3 font-semibold text-slate-900 dark:border-cyan-800 dark:bg-slate-900 dark:text-slate-100">
+                        <div className="rounded-lg border border-cyan-300 bg-white p-3 text-slate-900 dark:border-cyan-800 dark:bg-slate-900 dark:text-slate-100">
                           <span className="block text-xs font-bold uppercase tracking-wide text-cyan-800 dark:text-cyan-300">Diga assim</span>
-                          <span className="mt-1 block">{selectedVoiceExample().text}</span>
-                        </p>
-                        {selectedVoiceExample().onlyDescription && <p className="text-xs">A descrição está selecionada sozinha. Fale apenas os detalhes complementares; os dados de identificação acima não serão repetidos.</p>}
+                          <ul className="mt-1 space-y-1 font-semibold">
+                            {selectedVoiceExample().lines.map((line, index) => <li key={index}>{line}</li>)}
+                          </ul>
+                        </div>
+                        {selectedVoiceExample().onlyDescription && <p className="text-xs">A identificação aparece como contexto; fale somente características novas para evitar repetir a descrição.</p>}
+                        </>
+                        )}
                       </div>
                     </details>
                   )}
@@ -1945,6 +2066,28 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                    <input className="mt-1 h-11 w-20 cursor-pointer rounded-md border border-slate-300 bg-transparent p-1 dark:border-slate-600" type="color" aria-label="Selecionar cor na paleta" value={normalizeProductFieldCommandValue("productColor", proposal.value) || "#0f766e"} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} />
                                  </label>
                                </div>
+                             ) : proposal.name === "category" ? (
+                               <div className="mt-2 space-y-2">
+                                 <label className="block text-sm font-medium">Selecionar categoria
+                                   <select
+                                     className="mt-1 w-full"
+                                     aria-label="Selecionar categoria para a sugestão do Órbit"
+                                     value={categoryRecord(proposal.value)?.name || ""}
+                                     onChange={(event) => {
+                                       if (event.target.value === "__create_category__") {
+                                         openCategoryManager({ name: String(proposal.value || "").trim(), forProposal: true });
+                                       } else {
+                                         updateVoiceProposal(proposal.name, event.target.value);
+                                       }
+                                     }}
+                                   >
+                                     <option value="">Selecione uma categoria</option>
+                                     {productCategoryRecords.map((item) => <option key={normalizeCategoryKey(item.name)} value={item.name}>{ICON_GLYPHS[productIconOptions.find((icon) => icon.id === item.iconId)?.glyph] || ICON_GLYPHS.package} {item.name}{item.description ? ` — ${item.description}` : ""}</option>)}
+                                     <option value="__create_category__">＋ Criar nova categoria…</option>
+                                   </select>
+                                 </label>
+                                 {proposal.value && !categoryRecord(proposal.value) && <Button type="button" secondary onClick={() => openCategoryManager({ name: String(proposal.value || "").trim(), forProposal: true })}>Criar categoria “{String(proposal.value).trim()}”</Button>}
+                               </div>
                              ) : <label className="mt-2 block text-sm font-medium">Editar sugestão do Orbit<input className="mt-1" type="text" aria-label={`Editar sugestão: ${voiceFieldLabels[proposal.name] || proposal.name}`} id={`orbit-suggestion-input-${proposal.name}`} value={proposal.value} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} autoComplete="off" /></label> : <p className="mt-1 break-words">{proposal.value}</p>}
                              {editingSuggestion && (
                                <div className="mt-3 rounded-md border border-cyan-300 p-2 dark:border-cyan-800">
@@ -2084,20 +2227,76 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             />
             </div>
             <div hidden={!voiceFieldVisible("category")}>
-              <Field
-              label="Categoria / grupo"
-              name="category" action={voiceFieldAction("category")}
-              list="product-categories"
-              defaultValue={edit?.category || ""}
-              placeholder="Ex.: Bebidas, Balas, Cigarros ou Comidas"
-              maxLength={60}
-            />
+              <Field label="Categoria / grupo" action={voiceFieldAction("category")}>
+                <select
+                  name="category"
+                  defaultValue={edit?.category || ""}
+                  aria-label="Selecionar categoria ou grupo do produto"
+                  onChange={(event) => {
+                    if (event.target.value === "__create_category__") {
+                      event.target.value = productFieldValue("category", "", edit);
+                      openCategoryManager();
+                    }
+                  }}
+                >
+                  <option value="">Selecione uma categoria</option>
+                  {edit?.category && !productCategoryRecords.some((item) => normalizeCategoryKey(item.name) === normalizeCategoryKey(edit.category)) && <option value={edit.category}>{ICON_GLYPHS.package} {edit.category} — categoria antiga; cadastre-a para reutilizá-la</option>}
+                  {productCategoryRecords.map((item) => {
+                    const icon = productIconOptions.find((option) => option.id === item.iconId);
+                    return <option key={normalizeCategoryKey(item.name)} value={item.name}>{ICON_GLYPHS[icon?.glyph] || ICON_GLYPHS.package} {item.name}{item.description ? ` — ${item.description}` : ""}</option>;
+                  })}
+                  <option value="__create_category__">＋ Criar nova categoria…</option>
+                </select>
+              </Field>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Button type="button" secondary onClick={() => openCategoryManager()}>Gerenciar categorias</Button>
+                {categoryManagerMessage && !showCategoryManager && <span role="status" className="text-xs text-emerald-700 dark:text-emerald-300">{categoryManagerMessage}</span>}
+              </div>
+              {showCategoryManager && (
+                <section className="mt-3 space-y-3 rounded-xl border border-cyan-300/60 bg-cyan-50/50 p-3 dark:border-cyan-800 dark:bg-cyan-950/20" aria-label="Gerenciar categorias de produto">
+                  <div>
+                    <h3 className="font-semibold">{categoryEditingName ? `Editar categoria: ${categoryEditingName}` : "Criar nova categoria"}</h3>
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">As categorias padrão já vêm com descrição e ícone. Você pode personalizar esses dados e adicionar categorias próprias.</p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm font-medium">Nome da categoria
+                      <input className="mt-1 w-full" value={categoryDraftName} maxLength={60} disabled={categoryManagerBusy || Boolean(categoryEditingName && categoryRecord(categoryEditingName)?.isDefault)} onChange={(event) => setCategoryDraftName(event.target.value)} placeholder="Ex.: Mercearia" />
+                    </label>
+                    <label className="block text-sm font-medium">Descrição
+                      <input className="mt-1 w-full" value={categoryDraftDescription} maxLength={140} disabled={categoryManagerBusy} onChange={(event) => setCategoryDraftDescription(event.target.value)} placeholder="Explique quais produtos entram nesta categoria" />
+                    </label>
+                    <label className="block text-sm font-medium sm:col-span-2">Ícone da categoria
+                      <select className="mt-1 w-full" value={categoryDraftIcon} disabled={categoryManagerBusy} onChange={(event) => setCategoryDraftIcon(event.target.value)}>
+                        {productIconOptions.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.glyph] || ICON_GLYPHS.package} {item.label}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" disabled={categoryManagerBusy} onClick={saveProductCategory}>{categoryManagerBusy ? "Salvando…" : categoryEditingName ? "Salvar alterações" : "Criar categoria"}</Button>
+                    <Button type="button" secondary disabled={categoryManagerBusy} onClick={() => { setShowCategoryManager(false); setCategoryEditingName(""); setCategoryManagerError(""); }}>Fechar</Button>
+                  </div>
+                  {categoryManagerError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{categoryManagerError}</p>}
+                  {categoryManagerMessage && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{categoryManagerMessage}</p>}
+                  <details className="rounded-lg border border-slate-300 p-2 dark:border-slate-700">
+                    <summary className="cursor-pointer font-medium">Categorias disponíveis ({productCategoryRecords.length})</summary>
+                    <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto">
+                      {productCategoryRecords.map((item) => (
+                        <li key={normalizeCategoryKey(item.name)} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-2 dark:border-slate-700">
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-medium">{ICON_GLYPHS[productIconOptions.find((icon) => icon.id === item.iconId)?.glyph] || ICON_GLYPHS.package} {item.name}</span>
+                            {item.description && <span className="block text-xs text-slate-500">{item.description}</span>}
+                          </span>
+                          <span className="flex shrink-0 gap-2">
+                            <Button type="button" secondary disabled={categoryManagerBusy} onClick={() => openCategoryManager({ editingName: item.name })}>Editar</Button>
+                            {!item.isDefault && <Button type="button" secondary disabled={categoryManagerBusy} onClick={() => removeProductCategory(item.name)}>Remover</Button>}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </section>
+              )}
             </div>
-            <datalist id="product-categories">
-              {categories.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
             <div hidden={!voiceFieldVisible("variant")}>
               <Field label={u("productSize")} name="variant" action={voiceFieldAction("variant")} defaultValue={edit?.variant || ""} placeholder="Ex.: 330 ml, 600 ml, 1 L" maxLength={60} />
             </div>
@@ -2150,32 +2349,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                           <span className="block font-medium">Prévia do ícone no cartão</span>
                           <span className="block text-slate-600 dark:text-slate-300">{selectedProductIcon?.label || "Carrinho / outros produtos"}</span>
                         </span>
-                      </div>
-                    );
-                  })()}
-                  {(() => {
-                    const categoryName = productFieldValue("category").trim();
-                    const association = categoryIconAssociation(categoryName);
-                    const selectedIcon = productIconOptions.find((item) => item.id === productFieldValue("productIcon", "cart"));
-                    return (
-                      <div className="space-y-2 rounded-lg border border-slate-300 p-3 dark:border-slate-700 sm:col-span-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {association ? (
-                            <span className="inline-flex items-center gap-2 text-sm">
-                              <span aria-hidden="true">{ICON_GLYPHS[productIconOptions.find((item) => item.id === association.iconId)?.glyph] || ICON_GLYPHS.package}</span>
-                              Categoria <strong>{categoryName || association.category}</strong> usa o ícone <strong>{productIconOptions.find((item) => item.id === association.iconId)?.label || association.iconId}</strong>.
-                            </span>
-                          ) : (
-                            <span className="text-sm text-slate-600 dark:text-slate-300">Associe opcionalmente o ícone atual a esta categoria para sugeri-lo nos próximos produtos.</span>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <Button type="button" secondary disabled={!categoryName || !selectedIcon || categoryIconBusy} onClick={() => saveCategoryIconAssociation(selectedIcon?.id || "")}>
-                            {categoryIconBusy ? "Salvando vínculo…" : association ? "Atualizar ícone da categoria" : "Vincular ícone atual à categoria"}
-                          </Button>
-                          {association && <Button type="button" secondary disabled={categoryIconBusy} onClick={() => saveCategoryIconAssociation("")}>Remover vínculo</Button>}
-                        </div>
-                        {categoryIconMessage && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{categoryIconMessage}</p>}
                       </div>
                     );
                   })()}
