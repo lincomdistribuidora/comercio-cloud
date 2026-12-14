@@ -685,7 +685,7 @@ export function VoiceDictation({
               </button>
               <button
                 type="button"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-slate-300 bg-white p-0 leading-none text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 [&_svg]:block"
                 aria-label="Limpar todo o histórico da conversa"
                 title="Limpar todo o histórico da conversa"
                 disabled={!conversation.length}
@@ -733,12 +733,12 @@ export function VoiceDictation({
                             </Button>
                           )
                         )}
-                        <Button type="button" secondary className="grid h-8 w-8 place-items-center p-0" aria-label="Limpar mensagem do histórico" title="Limpar mensagem do histórico" onClick={() => {
+                        <button type="button" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-slate-300 bg-white p-0 leading-none text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 [&_svg]:block" aria-label="Limpar mensagem do histórico" title="Limpar mensagem do histórico" onClick={() => {
                           setConversation((items) => items.filter((_, messageIndex) => messageIndex !== index && !(item.role === "user" && messageIndex === index + 1 && items[messageIndex]?.role === "orbit")));
                           if (item.role === "user") onClearRecognition?.(item.text);
                         }}>
-                          <Trash2 size={15} aria-hidden="true" />
-                        </Button>
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
                       </div>
                   </li>
                 ))}
