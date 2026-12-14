@@ -1,38 +1,59 @@
-import { useRef, useState } from "react";
-import { Camera, Trash2, UserRound } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Camera, Pencil, Trash2, UserRound } from "lucide-react";
 import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { updateProfile } from "firebase/auth";
 import { firebase, isFirebase } from "../infrastructure/firebase";
-import { Button } from "./ui";
+
+const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 export function UserProfilePhoto({ user }) {
-  const userKey = `${user?.uid || ""}:${user?.photoURL || ""}`;
-  const [photoState, setPhotoState] = useState({ key: "", url: "" });
-  const photoURL = photoState.key === userKey ? photoState.url : user?.photoURL || "";
+  const uid = user?.uid || "";
+  const [photoState, setPhotoState] = useState({ uid: "", url: "" });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const inputRef = useRef(null);
+  const photoURL = photoState.uid === uid ? photoState.url : user?.photoURL || "";
+
+  useEffect(() => {
+    let active = true;
+    if (!uid || !isFirebase) return () => { active = false; };
+
+    getDownloadURL(ref(firebase.storage, `profiles/${uid}/avatar`))
+      .then((url) => {
+        if (active) setPhotoState({ uid, url });
+      })
+      .catch((error) => {
+        if (error.code !== "storage/object-not-found" && active) {
+          setMessage("Não foi possível carregar sua foto de perfil.");
+        }
+      });
+
+    return () => { active = false; };
+  }, [uid]);
 
   async function savePhoto(event) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (!isFirebase || !firebase.auth?.currentUser || !user?.uid) {
+    const currentUser = firebase.auth?.currentUser;
+    if (!isFirebase || !currentUser || currentUser.uid !== uid) {
       setMessage("Entre novamente para alterar sua foto de perfil.");
       return;
     }
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 3 * 1024 * 1024) {
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type) || file.size > MAX_AVATAR_BYTES) {
       setMessage("Escolha PNG, JPEG ou WebP de até 3 MB.");
       return;
     }
+
     setBusy(true);
     setMessage("");
     try {
-      const destination = ref(firebase.storage, `profiles/${user.uid}/avatar`);
+      const destination = ref(firebase.storage, `profiles/${uid}/avatar`);
       await uploadBytes(destination, file, { contentType: file.type });
       const url = await getDownloadURL(destination);
-      await updateProfile(firebase.auth.currentUser, { photoURL: url });
-      setPhotoState({ key: userKey, url });
+      await updateProfile(currentUser, { photoURL: url });
+      setPhotoState({ uid, url });
       setMessage("Foto de perfil atualizada.");
     } catch (error) {
       setMessage(error.message || "Não foi possível salvar a foto.");
@@ -42,40 +63,68 @@ export function UserProfilePhoto({ user }) {
   }
 
   async function removePhoto() {
-    if (!isFirebase || !firebase.auth?.currentUser || !user?.uid) return;
+    const currentUser = firebase.auth?.currentUser;
+    if (!isFirebase || !currentUser || currentUser.uid !== uid) return;
     setBusy(true);
     setMessage("");
     try {
-      await deleteObject(ref(firebase.storage, `profiles/${user.uid}/avatar`));
-      await updateProfile(firebase.auth.currentUser, { photoURL: null });
-      setPhotoState({ key: userKey, url: "" });
+      await deleteObject(ref(firebase.storage, `profiles/${uid}/avatar`));
+    } catch (error) {
+      if (error.code !== "storage/object-not-found") {
+        setMessage(error.message || "Não foi possível remover a foto.");
+        setBusy(false);
+        return;
+      }
+    }
+    try {
+      await updateProfile(currentUser, { photoURL: null });
+      setPhotoState({ uid, url: "" });
       setMessage("Foto de perfil removida.");
     } catch (error) {
-      if (error.code === "storage/object-not-found") {
-        await updateProfile(firebase.auth.currentUser, { photoURL: null });
-        setPhotoState({ key: userKey, url: "" });
-        setMessage("Foto de perfil removida.");
-      } else setMessage(error.message || "Não foi possível remover a foto.");
+      setMessage(error.message || "Não foi possível atualizar o perfil.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-      <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-        {photoURL ? <img src={photoURL} alt="" className="h-full w-full object-cover" /> : <UserRound size={23} aria-hidden="true" />}
-      </div>
+    <div className="flex min-w-0 items-center gap-3 py-1">
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="sr-only"
+        onChange={savePhoto}
+        aria-label="Escolher foto de perfil"
+      />
+      <button
+        type="button"
+        disabled={busy || !isFirebase}
+        onClick={() => inputRef.current?.click()}
+        aria-label={photoURL ? "Editar foto de perfil" : "Adicionar foto de perfil"}
+        title={photoURL ? "Editar foto de perfil" : "Adicionar foto de perfil"}
+        className="group relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-slate-500 ring-1 ring-slate-300 transition hover:ring-2 hover:ring-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-600"
+      >
+        {photoURL
+          ? <img src={photoURL} alt="" className="h-full w-full object-cover" />
+          : <UserRound size={24} aria-hidden="true" />}
+        <span className="absolute bottom-0 right-0 grid h-6 w-6 place-items-center rounded-full border-2 border-surface bg-brand text-white">
+          {busy ? <span className="text-[10px]" aria-hidden="true">…</span> : photoURL ? <Pencil size={12} aria-hidden="true" /> : <Camera size={12} aria-hidden="true" />}
+        </span>
+      </button>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{user?.displayName || user?.name || "Meu perfil"}</p>
-        <div className="mt-1 flex flex-wrap gap-2">
-          <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={savePhoto} aria-label="Escolher foto de perfil" />
-          <Button type="button" secondary className="px-2 py-1 text-xs" disabled={busy || !isFirebase} onClick={() => inputRef.current?.click()}>
-            <Camera size={14} /> {busy ? "Salvando…" : photoURL ? "Trocar foto" : "Adicionar foto"}
-          </Button>
-          {photoURL && <Button type="button" secondary className="px-2 py-1 text-xs" disabled={busy} onClick={removePhoto} aria-label="Remover foto de perfil"><Trash2 size={14} /> Remover</Button>}
-        </div>
         {message && <p role="status" className="mt-1 text-xs text-slate-500 dark:text-slate-400">{message}</p>}
+        {photoURL && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={removePhoto}
+            className="mt-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-red-600 disabled:opacity-50 dark:text-slate-400"
+          >
+            <Trash2 size={12} aria-hidden="true" /> Remover foto
+          </button>
+        )}
       </div>
     </div>
   );
