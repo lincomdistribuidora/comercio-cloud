@@ -104,6 +104,8 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("services")) names.push("serviceVisits");
   if (enabled.has("loyalty")) names.push("loyaltyVisits");
   if (enabled.has("appointments")) names.push("appointments");
+  const canAdjustStock = member.role === "owner" || member.permissions?.includes("stock.adjust");
+  if (enabled.has("stock") && canAdjustStock) names.push("receipts");
   const page = typeof req.data?.page === "string" ? req.data.page : "overview";
   const pageCollections = {
     overview: ["products", "properties", "sales"],
@@ -111,8 +113,8 @@ export async function workspaceSnapshot(db, req, meter) {
     products: ["products"],
     properties: ["properties", "employees"],
     stock: ["products", "movements"],
-    purchases: ["products", "suppliers", "movements"],
-    reports: ["properties", "employees", "products", "serviceVisits", "appointments"],
+    purchases: ["products", "suppliers", "movements", "receipts"],
+    reports: ["properties", "employees", "products", "serviceVisits", "appointments", "receipts"],
     sales: ["sales", "customers", "products"],
     customers: ["customers", "customerLedger", "sales"],
     services: ["customers", "serviceVisits", "appointments", "employees"],
