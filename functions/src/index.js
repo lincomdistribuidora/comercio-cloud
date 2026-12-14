@@ -1079,35 +1079,47 @@ async function handleCommand(req, meter) {
         fail("Data de vencimento inválida.");
       let receiptTotal = 0;
       const receiptLines = [];
+      const productSnapshots = new Map();
+      const stockUpdates = new Map();
       for (const line of p.lines) {
         const productId = identifier(line.productId);
-        const productRef = ref("products", productId);
-        const productSnap = await meteredGet(tx, productRef);
-        if (!productSnap.exists || productSnap.get("archived") === true)
-          fail("Produto não encontrado.");
-        const product = productSnap.data();
+        let product = productSnapshots.get(productId);
+        if (!product) {
+          const productSnap = await meteredGet(tx, ref("products", productId));
+          if (!productSnap.exists || productSnap.get("archived") === true)
+            fail("Produto não encontrado.");
+          product = { ...productSnap.data(), id: productId };
+          productSnapshots.set(productId, product);
+        }
         const quantity = integer(line.quantity, 1, 100000);
         const factor = integer(line.factor, 1, 100000);
         const units = integer(line.units, 1, 1e9);
         const amount = integer(line.amount, 0, 1e11);
+        const cost = integer(line.cost, 0, 1e11);
         const baseCost = integer(line.baseCost, 0, 1e11);
-        if (units !== quantity * factor || amount !== integer(line.cost, 0, 1e11) * quantity)
+        if (units !== quantity * factor || amount !== cost * quantity)
           fail("Os valores do item da compra não conferem.");
         receiptTotal += amount;
-        if (!Number.isSafeInteger(product.stock + units)) fail("Estoque excede o limite.");
-        set(productRef, { stock: product.stock + units, cost: baseCost, updatedAt: stamp() }, true);
-        set(ref("movements"), {
-          productId, product: product.name, delta: units,
-          reason: noInvoice ? "Compra sem nota" : "Nota " + number + " • " + supplierSnap.get("name"),
-          receiptId: requestId, date: date + "T12:00:00", actorUid: uid, createdAt: stamp(),
-        });
+        const nextStock = (stockUpdates.get(productId)?.stock ?? product.stock) + units;
+        if (!Number.isSafeInteger(nextStock)) fail("Estoque excede o limite.");
+        stockUpdates.set(productId, { product, stock: nextStock });
         receiptLines.push({
           productId, product: product.name, invoiceName: text(line.invoiceName || product.name, 200),
-          quantity, factor, units, cost: integer(line.cost, 0, 1e11), amount, baseCost,
+          quantity, factor, units, cost, amount, baseCost,
         });
       }
       if (!Number.isSafeInteger(receiptTotal) || receiptTotal <= 0 || receiptTotal > 1e11)
         fail("Total da compra inválido.");
+      for (const [productId, update] of stockUpdates) {
+        set(ref("products", productId), { stock: update.stock, cost: receiptLines.filter((line) => line.productId === productId).at(-1).baseCost, updatedAt: stamp() }, true);
+      }
+      for (const line of receiptLines) {
+        set(ref("movements"), {
+          productId: line.productId, product: line.product, delta: line.units,
+          reason: noInvoice ? "Compra sem nota" : "Nota " + number + " • " + supplierSnap.get("name"),
+          receiptId: requestId, date: date + "T12:00:00", actorUid: uid, createdAt: stamp(),
+        });
+      }
       const supplierName = supplierSnap?.get("name") || "Compra sem nota";
       set(receiptRef, {
         supplierId, supplier: supplierName, number, noInvoice, date, due,
