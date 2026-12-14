@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
+import { Wrench } from "lucide-react";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
 import { Button } from "./ui";
@@ -59,6 +60,22 @@ export function ClientErrorReporter({ tenantId = "", menuOpen = false }) {
         <label className="block text-sm">O que aconteceu?{errors.length ? " (opcional)" : " (obrigatório)"}<textarea required={!errors.length} maxLength={1500} rows={3} value={description} onChange={event => setDescription(event.target.value)} className="mt-1 w-full rounded-lg border bg-transparent p-2"/></label>
         <div className="flex gap-2"><Button disabled={busy || (!errors.length && !description.trim())}>{busy ? "Enviando…" : "Enviar relatório"}</Button><Button type="button" secondary onClick={() => setOpen(false)}>Cancelar</Button></div>
       </form>
-    </section> : <Button type="button" style={{ pointerEvents: "auto" }} onClick={() => { setFeedback(""); setOpen(true); }}>{errors.length ? `Reportar erro (${errors.length})` : "Reportar problema"}</Button>}
+    </section> : <button
+      type="button"
+      aria-label={errors.length ? `Reportar problema. ${errors.length} erro(s) detectado(s)` : "Reportar problema"}
+      title="Reportar problema"
+      onClick={() => { setFeedback(""); setOpen(true); }}
+      className="group pointer-events-auto relative flex h-12 w-12 items-center justify-start overflow-visible rounded-full bg-brand px-3 text-white shadow-lg transition-[width] duration-200 hover:w-48 focus-visible:w-48 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+    >
+      <Wrench size={20} className="shrink-0" aria-hidden="true" />
+      <span className="max-w-0 overflow-hidden whitespace-nowrap text-sm font-semibold opacity-0 transition-all duration-200 group-hover:ml-2 group-hover:max-w-40 group-hover:opacity-100 group-focus-visible:ml-2 group-focus-visible:max-w-40 group-focus-visible:opacity-100">
+        Reportar problema
+      </span>
+      {errors.length > 0 && (
+        <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full border-2 border-surface bg-rose-600 px-1 text-[10px] font-bold leading-none text-white">
+          {errors.length > 99 ? "99+" : errors.length}
+        </span>
+      )}
+    </button>}
   </div>;
 }
