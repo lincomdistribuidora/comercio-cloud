@@ -133,6 +133,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [voiceListening, setVoiceListening] = useState(false),
     [voiceEditingField, setVoiceEditingField] = useState(""),
     [voiceAttentionExpanded, setVoiceAttentionExpanded] = useState(true),
+    [voiceSelectedExampleExpanded, setVoiceSelectedExampleExpanded] = useState(true),
     [voiceSuggestionsExpanded, setVoiceSuggestionsExpanded] = useState(true),
     [voiceSuggestionAction, setVoiceSuggestionAction] = useState("accept"),
     [identityVisualExpanded, setIdentityVisualExpanded] = useState(false),
@@ -173,7 +174,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [customIconSvg, setCustomIconSvg] = useState(""),
     [iconLabelDrafts, setIconLabelDrafts] = useState({}),
     [iconManagerError, setIconManagerError] = useState(""),
-    [iconManagerBusy, setIconManagerBusy] = useState(false);
+    [iconManagerBusy, setIconManagerBusy] = useState(false),
+    [categoryIconBusy, setCategoryIconBusy] = useState(false),
+    [categoryIconMessage, setCategoryIconMessage] = useState("");
   const [productFormValues, setProductFormValues] = useState({});
   const u = (key) => t("upgrade." + key);
   function productFieldValue(name, fallback = "", product = edit, values = productFormValues) {
@@ -327,6 +330,39 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }).filter(Boolean),
     ...customProductIcons.filter((item) => !defaultProductIconIds.has(item.id) && !item.deleted),
   ];
+  const productCategoryIcons = Array.isArray(d.settings.productCategoryIcons) ? d.settings.productCategoryIcons : [];
+  function normalizeCategoryKey(value) {
+    return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
+  }
+  function categoryIconAssociation(value) {
+    const key = normalizeCategoryKey(value);
+    return key ? productCategoryIcons.find((item) => normalizeCategoryKey(item.category) === key) || null : null;
+  }
+  function applyCategoryIconAssociation(value) {
+    const association = categoryIconAssociation(value);
+    if (!association?.iconId) return;
+    const iconField = formRef.current?.elements.namedItem("productIcon");
+    if (iconField && productIconOptions.some((item) => item.id === association.iconId)) {
+      setVoiceFieldValue(iconField, association.iconId);
+    }
+  }
+  async function saveCategoryIconAssociation(iconId) {
+    const categoryName = productFieldValue("category").trim();
+    if (!categoryName) {
+      setCategoryIconMessage("Informe uma categoria antes de vincular um ícone.");
+      return;
+    }
+    setCategoryIconBusy(true);
+    setCategoryIconMessage("");
+    try {
+      await run("productCategoryIcon", { category: categoryName, iconId });
+      setCategoryIconMessage(iconId ? "Ícone vinculado à categoria." : "Vínculo de ícone removido.");
+    } catch (error) {
+      setCategoryIconMessage(error?.message || "Não foi possível atualizar o ícone da categoria.");
+    } finally {
+      setCategoryIconBusy(false);
+    }
+  }
   function clearProductImageSearch() {
     setImageSearch({ query: "", page: 1, results: [], index: 0, total: 0 });
     setImageQueryInput("");
@@ -737,6 +773,42 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const minimumStock = Number(mostRecentProduct?.minStock) > 0 ? Number(mostRecentProduct.minStock) : 3;
     return `“Cadastrar ${productName}, embalagem ${packageName} com ${packageSize} unidades, preço de venda ${salePrice}, custo de compra ${purchaseCost} e estoque mínimo de ${minimumStock} unidades.”`;
   }
+  function selectedVoiceExample() {
+    const names = activeVoiceTargetNames();
+    if (!names.length) return null;
+    const labels = Object.fromEntries(trackedVoiceFields);
+    const contextFields = [
+      ["name", "Nome"], ["variant", "Apresentação"], ["category", "Categoria"],
+      ["productFamily", "Marca / família"], ["description", "Descrição atual"],
+    ];
+    const context = contextFields
+      .map(([name, label]) => [label, productFieldValue(name).trim()])
+      .filter(([, value]) => value)
+      .map(([label, value]) => `${label}: ${value}`);
+    const identificationReady = ["name", "variant", "category", "productFamily"]
+      .every((name) => productFieldValue(name).trim());
+    const onlyDescription = names.length === 1 && names[0] === "description" && identificationReady;
+    const examples = names.map((name) => {
+      const label = labels[name] || voiceFieldLabels[name] || name;
+      const phrase = voiceFieldPhrases[name] || label.toLocaleLowerCase("pt-BR");
+      const current = productFieldValue(name).trim();
+      const sample = current || voiceFieldExamples[name] || voiceFieldExamplePlaceholders[name] || "valor desejado";
+      return `${phrase} ${sample}`;
+    });
+    const identification = [
+      ["name", "nome do produto"], ["variant", "apresentação"],
+      ["category", "categoria"], ["productFamily", "marca"],
+    ].map(([name, label]) => [label, productFieldValue(name).trim()]).filter(([, value]) => value);
+    const text = onlyDescription
+      ? `“Cadastrar ${identification.map(([label, value]) => `${label} ${value}`).join(", ")} e descrição do produto [informe detalhes novos sem repetir nome, apresentação, categoria ou marca].”`
+      : `“Cadastrar ${examples.join(", ")}.”`;
+    return {
+      context: onlyDescription ? [] : context,
+      onlyDescription,
+      text,
+      count: names.length,
+    };
+  }
   function editProductFieldWithVoice(name) {
     const currentValue = productFieldValue(name).trim();
     const phrase = voiceFieldPhrases[name] || voiceFieldLabels[name] || name;
@@ -886,6 +958,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setProductFormValues(values);
     refreshVoiceMissing(values);
   }
+  function handleProductFormChange(event) {
+    captureProductFormValues();
+    if (event.target?.name === "category") applyCategoryIconAssociation(event.target.value);
+  }
   function refreshVoiceMissing(values = productFormValues) {
     setProductPreviewRevision((revision) => revision + 1);
     syncSubmitError(values);
@@ -1032,6 +1108,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     else field.value = normalizedValue;
     setProductFormValues((current) => ({ ...current, [field.name]: normalizedValue }));
     setProductPreviewRevision((revision) => revision + 1);
+    if (field.name === "category") applyCategoryIconAssociation(normalizedValue);
   }
   function continueWithOrbitSuggestion() {
     const pending = new Set((voiceResult?.missing || [])
@@ -1493,7 +1570,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                }
              }}
              onInput={captureProductFormValues}
-             onChange={captureProductFormValues}
+             onChange={handleProductFormChange}
              className="grid gap-4 sm:grid-cols-3"
           >
             <details
@@ -1596,6 +1673,33 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       <p className="text-xs text-slate-600 dark:text-slate-300">A unidade-base é definida automaticamente como unidade quando a embalagem e sua quantidade são reconhecidas.</p>
                     </div>
                   </details>
+
+                  {selectedVoiceExample() && (
+                    <details
+                      open={voiceSelectedExampleExpanded}
+                      onToggle={(event) => setVoiceSelectedExampleExpanded(event.currentTarget.open)}
+                      className="rounded-xl border border-cyan-400 bg-cyan-50 text-sm dark:border-cyan-700 dark:bg-cyan-950/25"
+                    >
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold text-cyan-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-700 dark:text-cyan-100">
+                        <span>Exemplo de fala · campos selecionados ({selectedVoiceExample().count})</span>
+                        <ProductDisclosureIcon open={voiceSelectedExampleExpanded} />
+                      </summary>
+                      <div className="space-y-2 border-t border-cyan-300 p-3 dark:border-cyan-800">
+                        <p>Este exemplo considera os campos selecionados e mostra os dados que já estão preenchidos para ajudar a continuar a fala sem repetir informações.</p>
+                        {selectedVoiceExample().context.length > 0 && (
+                          <p className="rounded-lg border border-cyan-300 bg-white p-3 dark:border-cyan-800 dark:bg-slate-900">
+                            <span className="block text-xs font-bold uppercase tracking-wide text-cyan-800 dark:text-cyan-300">Já informado no formulário</span>
+                            <span className="mt-1 block">{selectedVoiceExample().context.join(" · ")}</span>
+                          </p>
+                        )}
+                        <p className="rounded-lg border border-cyan-300 bg-white p-3 font-semibold text-slate-900 dark:border-cyan-800 dark:bg-slate-900 dark:text-slate-100">
+                          <span className="block text-xs font-bold uppercase tracking-wide text-cyan-800 dark:text-cyan-300">Diga assim</span>
+                          <span className="mt-1 block">{selectedVoiceExample().text}</span>
+                        </p>
+                        {selectedVoiceExample().onlyDescription && <p className="text-xs">A descrição está selecionada sozinha. Fale apenas os detalhes complementares; os dados de identificação acima não serão repetidos.</p>}
+                      </div>
+                    </details>
+                  )}
 
                   <details
                     open={voiceGuidanceExpanded}
@@ -2046,6 +2150,32 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                           <span className="block font-medium">Prévia do ícone no cartão</span>
                           <span className="block text-slate-600 dark:text-slate-300">{selectedProductIcon?.label || "Carrinho / outros produtos"}</span>
                         </span>
+                      </div>
+                    );
+                  })()}
+                  {(() => {
+                    const categoryName = productFieldValue("category").trim();
+                    const association = categoryIconAssociation(categoryName);
+                    const selectedIcon = productIconOptions.find((item) => item.id === productFieldValue("productIcon", "cart"));
+                    return (
+                      <div className="space-y-2 rounded-lg border border-slate-300 p-3 dark:border-slate-700 sm:col-span-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {association ? (
+                            <span className="inline-flex items-center gap-2 text-sm">
+                              <span aria-hidden="true">{ICON_GLYPHS[productIconOptions.find((item) => item.id === association.iconId)?.glyph] || ICON_GLYPHS.package}</span>
+                              Categoria <strong>{categoryName || association.category}</strong> usa o ícone <strong>{productIconOptions.find((item) => item.id === association.iconId)?.label || association.iconId}</strong>.
+                            </span>
+                          ) : (
+                            <span className="text-sm text-slate-600 dark:text-slate-300">Associe opcionalmente o ícone atual a esta categoria para sugeri-lo nos próximos produtos.</span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Button type="button" secondary disabled={!categoryName || !selectedIcon || categoryIconBusy} onClick={() => saveCategoryIconAssociation(selectedIcon?.id || "")}>
+                            {categoryIconBusy ? "Salvando vínculo…" : association ? "Atualizar ícone da categoria" : "Vincular ícone atual à categoria"}
+                          </Button>
+                          {association && <Button type="button" secondary disabled={categoryIconBusy} onClick={() => saveCategoryIconAssociation("")}>Remover vínculo</Button>}
+                        </div>
+                        {categoryIconMessage && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{categoryIconMessage}</p>}
                       </div>
                     );
                   })()}
