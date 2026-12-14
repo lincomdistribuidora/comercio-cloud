@@ -1,50 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T03:25:04.063Z",
+  "updatedAt": "2026-12-14T03:36:32.806Z",
   "reports": [
-    {
-      "id": "48669174287-1",
-      "createdAt": "2026-12-10T23:07:50.808Z",
-      "version": "0.37.9",
-      "branch": "dev",
-      "commit": "18e472b12ee52ef1251505f19969c5c1361ea4b7",
-      "runId": "48669174287",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48669174287",
-      "lint": {
-        "status": "failure",
-        "errors": 1,
-        "warnings": 0,
-        "findings": [
-          {
-            "file": "src/pages/PartnerPortal.jsx",
-            "line": 344,
-            "rule": "parser",
-            "severity": 2,
-            "message": "Parsing error: JSX value should be either an expression or a quoted JSX text"
-          }
-        ]
-      },
-      "buildMetrics": null,
-      "checks": {
-        "buildMetrics": "skipped",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "failure",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "48669330966-1",
       "createdAt": "2026-12-10T23:09:05.306Z",
@@ -9561,6 +9518,98 @@
           },
           {
             "name": "assets/repository-DQr2AM7U.js",
+            "bytes": 91269,
+            "gzipBytes": 28986
+          },
+          {
+            "name": "assets/main-BXHUF_hq.css",
+            "bytes": 85516,
+            "gzipBytes": 14358
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49206382074-1",
+      "createdAt": "2026-12-14T03:36:32.181Z",
+      "version": "0.47.6",
+      "branch": "dev",
+      "commit": "a6bf3d5b5cea46efdd7a2a26cbf2a9fd09961917",
+      "runId": "49206382074",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49206382074",
+      "lint": {
+        "status": "success",
+        "errors": 0,
+        "warnings": 0,
+        "findings": []
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-14T03:36:31.271Z",
+        "assetCount": 77,
+        "totalBytes": 15059345,
+        "totalGzipBytes": 4165498,
+        "javascript": {
+          "assetCount": 70,
+          "bytes": 2585850,
+          "gzipBytes": 744517
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 85516,
+          "gzipBytes": 14358
+        },
+        "largestAssets": [
+          {
+            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
+            "bytes": 12336261,
+            "gzipBytes": 3357314
+          },
+          {
+            "name": "assets/firebase-BwoV5Re7.js",
+            "bytes": 663893,
+            "gzipBytes": 154465
+          },
+          {
+            "name": "assets/main-OZfrcjwe.js",
+            "bytes": 495042,
+            "gzipBytes": 159954
+          },
+          {
+            "name": "assets/WorkspacePages-CeCsBdOv.js",
+            "bytes": 262337,
+            "gzipBytes": 73594
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/PartnerPortal-DA014tqz.js",
+            "bytes": 104350,
+            "gzipBytes": 25417
+          },
+          {
+            "name": "assets/repository-BrMPbfvH.js",
             "bytes": 91269,
             "gzipBytes": 28986
           },
