@@ -17,11 +17,12 @@ export function useWorkspace(activePage = "overview") {
     [salesListenerLimits, setSalesListenerLimits] = useState({});
   const activeUserUid = useRef("");
   const pageKey = activePage || "overview";
-  const setError = useCallback((message) => {
-    if (typeof message === "string" && message.trim()) {
-      recordClientError(message, { kind: "application", page: `#/${pageKey}` });
+  const setError = useCallback((message, source = "") => {
+    const errorMessage = typeof message === "string" ? message : message?.message || String(message || "");
+    if (errorMessage.trim()) {
+      recordClientError(errorMessage, { kind: "application", page: `#/${pageKey}`, source });
     }
-    setErrorState(message);
+    setErrorState(errorMessage);
   }, [pageKey]);
   const currentPageKey = `${user?.uid || ""}:${tenantId}:${pageKey}`;
   const salesScopeKey = `${user?.uid || ""}:${tenantId}`;
@@ -29,7 +30,7 @@ export function useWorkspace(activePage = "overview") {
   const retainedSalesLimit = salesListenerLimits[salesScopeKey] || 8;
   const liveSalesLimit = Math.max(requestedSalesLimit, retainedSalesLimit);
   const shouldListenSales = isFirebase && Boolean(user?.uid && tenantId) &&
-    (["overview", "reports", "sales"].includes(pageKey) || retainedSalesLimit > 8);
+    ["reports", "sales"].includes(pageKey);
   const userUid = user?.uid;
   const data = pageDataByKey[currentPageKey] || null;
   const syncStatus = syncByKey[currentPageKey] || null;
@@ -80,7 +81,7 @@ export function useWorkspace(activePage = "overview") {
         );
       })
       .catch((e) => {
-        if (active) setError(e.message);
+        if (active) setError(e, "memberships.load");
       })
       .finally(() => {
         if (active) setMembershipsLoading(false);
@@ -131,7 +132,7 @@ export function useWorkspace(activePage = "overview") {
         }
         return next;
       });
-    }, (error) => { if (active && activeUserUid.current === userUid) setError(error.message); }, liveSalesLimit);
+    }, (error) => { if (active && activeUserUid.current === userUid) setError(error, "sales.subscribe"); }, liveSalesLimit);
     return () => {
       active = false;
       if (typeof stopSales === "function") stopSales();
@@ -165,7 +166,7 @@ export function useWorkspace(activePage = "overview") {
       })
       .catch((e) => {
         if (!active || activeUserUid.current !== userUid) return;
-        setError(e.message);
+        setError(e, "workspace.read");
         setSyncByKey((current) => ({ ...current, [currentPageKey]: { ...(current[currentPageKey] || {}), status: "failed", failedSince: current[currentPageKey]?.failedSince || Date.now() } }));
         setReadyPageKey(currentPageKey);
       });
