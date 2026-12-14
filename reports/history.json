@@ -1,121 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T13:07:17.670Z",
+  "updatedAt": "2026-12-14T14:02:16.880Z",
   "reports": [
-    {
-      "id": "48988558717-1",
-      "createdAt": "2026-12-12T14:59:32.101Z",
-      "version": "0.38.6",
-      "branch": "dev",
-      "commit": "fd4774b5832737fe3d2236190ba6413ccfe5d304",
-      "runId": "48988558717",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48988558717",
-      "lint": {
-        "status": "failure",
-        "errors": 0,
-        "warnings": 3,
-        "findings": [
-          {
-            "file": "src/pages/NewSale.jsx",
-            "line": 26,
-            "rule": "no-unused-vars",
-            "severity": 1,
-            "message": "'onOpenServices' is defined but never used. Allowed unused args must match /^_/u."
-          },
-          {
-            "file": "src/pages/NewSale.jsx",
-            "line": 27,
-            "rule": "no-unused-vars",
-            "severity": 1,
-            "message": "'onOpenSettings' is defined but never used. Allowed unused args must match /^_/u."
-          },
-          {
-            "file": "src/pages/NewSale.jsx",
-            "line": 39,
-            "rule": "no-unused-vars",
-            "severity": 1,
-            "message": "'isBarbershop' is assigned a value but never used. Allowed unused vars must match /^_/u."
-          }
-        ]
-      },
-      "buildMetrics": {
-        "measuredAt": "2026-12-12T14:59:31.216Z",
-        "assetCount": 74,
-        "totalBytes": 2483538,
-        "totalGzipBytes": 742125,
-        "javascript": {
-          "assetCount": 68,
-          "bytes": 2352956,
-          "gzipBytes": 679403
-        },
-        "styles": {
-          "assetCount": 1,
-          "bytes": 78976,
-          "gzipBytes": 13456
-        },
-        "largestAssets": [
-          {
-            "name": "assets/firebase-CNeLtkDN.js",
-            "bytes": 662195,
-            "gzipBytes": 154316
-          },
-          {
-            "name": "assets/main-CQSd8ICB.js",
-            "bytes": 441867,
-            "gzipBytes": 145244
-          },
-          {
-            "name": "assets/react-CycvGi9z.js",
-            "bytes": 223223,
-            "gzipBytes": 69089
-          },
-          {
-            "name": "assets/WorkspacePages-HRCVRg63.js",
-            "bytes": 209901,
-            "gzipBytes": 59865
-          },
-          {
-            "name": "assets/PartnerPortal-DDYqWPTR.js",
-            "bytes": 98940,
-            "gzipBytes": 24158
-          },
-          {
-            "name": "assets/repository-DaInfkmd.js",
-            "bytes": 87991,
-            "gzipBytes": 28026
-          },
-          {
-            "name": "assets/main-B4UI4dJS.css",
-            "bytes": 78976,
-            "gzipBytes": 13456
-          },
-          {
-            "name": "assets/App-CmZ0v_GP.js",
-            "bytes": 75987,
-            "gzipBytes": 23339
-          }
-        ]
-      },
-      "checks": {
-        "buildMetrics": "success",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "success",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "48996397869-1",
       "createdAt": "2026-12-12T16:16:42.149Z",
@@ -10920,6 +10806,162 @@
             "name": "assets/App-BXkXPPT3.js",
             "bytes": 89795,
             "gzipBytes": 26867
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49303617784-1",
+      "createdAt": "2026-12-14T14:02:16.276Z",
+      "version": "0.47.6",
+      "branch": "dev",
+      "commit": "45ddf9bb23c46ba5000ee9303651160655befee0",
+      "runId": "49303617784",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49303617784",
+      "lint": {
+        "status": "failure",
+        "errors": 7,
+        "warnings": 2,
+        "findings": [
+          {
+            "file": "src/App.jsx",
+            "line": 208,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 195,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'periodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 195,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'setPeriodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 199,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'periodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 201,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'year' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 201,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'setYear' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 206,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'periodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 210,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'periodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1465,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          }
+        ]
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-14T14:02:15.325Z",
+        "assetCount": 78,
+        "totalBytes": 15081419,
+        "totalGzipBytes": 4171078,
+        "javascript": {
+          "assetCount": 71,
+          "bytes": 2606189,
+          "gzipBytes": 749811
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 87251,
+          "gzipBytes": 14641
+        },
+        "largestAssets": [
+          {
+            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
+            "bytes": 12336261,
+            "gzipBytes": 3357314
+          },
+          {
+            "name": "assets/firebase-BwoV5Re7.js",
+            "bytes": 663893,
+            "gzipBytes": 154465
+          },
+          {
+            "name": "assets/main-CZUSk8k6.js",
+            "bytes": 495315,
+            "gzipBytes": 160070
+          },
+          {
+            "name": "assets/WorkspacePages-BH4yxeBM.js",
+            "bytes": 269520,
+            "gzipBytes": 74484
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/PartnerPortal-Dde5n4OG.js",
+            "bytes": 104350,
+            "gzipBytes": 25418
+          },
+          {
+            "name": "assets/repository-BPjd3bsq.js",
+            "bytes": 92272,
+            "gzipBytes": 29287
+          },
+          {
+            "name": "assets/App-DoW1GoOM.js",
+            "bytes": 89795,
+            "gzipBytes": 26862
           }
         ]
       },
