@@ -34,6 +34,9 @@ export default defineConfig(({ mode }) => {
       }),
     ],
     build: {
+      // O SDK Firebase fica agrupado para evitar ciclos de inicialização;
+      // o bundle atual tem ~664 kB sem gzip (cerca de 155 kB com gzip).
+      chunkSizeWarningLimit: 700,
       rollupOptions: {
         output: {
           manualChunks(id) {
