@@ -42,7 +42,7 @@ export function StockInventory({ products, locale, attentionOnly = false }) {
   }
   return (
     <div id="current-stock" className="scroll-mt-40">
-      <Card title={u("currentStock")}>
+      <Card title={u("currentStock")} collapsible>
         <p className="mb-4 text-sm text-slate-500 dark:text-slate-300">
           {u("currentHint")}
         </p>
