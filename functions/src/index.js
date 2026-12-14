@@ -928,7 +928,7 @@ async function handleCommand(req, meter) {
     const compatibleModuleIds = compatibleModulesForSectors(sectors);
     const enabledModules = new Set((Array.isArray(settings.enabledModules) ? settings.enabledModules : modulesForSectors(sectors)).filter((module) => compatibleModuleIds.includes(module)));
     const actionModules = {
-      product: "products", productImage: "products", productIcons: "products",
+      product: "products", productImage: "products", productIcons: "products", productCategoryIcon: "products",
       sale: "sales", approve: "sales",
       movement: "stock", stockReceipt: "stock",
       menuSave: "menus", menuDelete: "menus",
@@ -1024,6 +1024,22 @@ async function handleCommand(req, meter) {
       });
       if (new Set(icons.map((item) => item.id)).size !== icons.length) fail("Existem ícones repetidos.");
       set(tenant, { productIcons: icons }, true);
+    } else if (action === "productCategoryIcon") {
+      need("products.write");
+      const categoryName = text(p.category, 60).trim();
+      const iconId = p.iconId ? text(p.iconId, 48) : "";
+      if (!categoryName) fail("Informe uma categoria válida.");
+      const builtInProductIcons = ["drink", "candy", "cigarette", "package", "cart", "wine", "coffee", "milk", "tag", "box"];
+      const savedIcons = Array.isArray(settings.productIcons) ? settings.productIcons : [];
+      const iconExists = builtInProductIcons.includes(iconId) || savedIcons.some((item) => item.id === iconId && !item.deleted);
+      if (iconId && !iconExists) fail("O ícone selecionado não está disponível.");
+      const normalizeCategory = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
+      const categoryKey = normalizeCategory(categoryName);
+      const existingLinks = Array.isArray(settings.productCategoryIcons) ? settings.productCategoryIcons : [];
+      const nextLinks = existingLinks.filter((item) => normalizeCategory(item.category) !== categoryKey);
+      if (iconId) nextLinks.push({ category: categoryName, iconId });
+      if (nextLinks.length > 100) fail("O limite de categorias com ícone foi atingido.");
+      set(tenant, { productCategoryIcons: nextLinks }, true);
     } else if (action === "productImage") {
       need("products.write");
       const productRef = ref("products", identifier(p.id));
