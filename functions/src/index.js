@@ -1053,6 +1053,72 @@ async function handleCommand(req, meter) {
       const version = previous.get("version") || 0;
       if (version !== integer(p.expectedVersion,0,1e9)) fail("Este cardápio foi alterado em outra sessão. Atualize a tela antes de salvar.", "aborted");
       set(menuRef, {...menu, version:version+1, createdAt:previous.get("createdAt") || stamp(), updatedAt:stamp()});
+    } else if (action === "stockReceipt") {
+      need("stock.adjust");
+      need("finance.manage");
+      const noInvoice = p.noInvoice === true;
+      if (noInvoice && settings.allowUninvoicedPurchases === false)
+        fail("A empresa desativou o lançamento de compras sem nota.", "failed-precondition");
+      const supplierId = noInvoice ? "" : identifier(p.supplierId);
+      const number = noInvoice ? "" : text(p.number, 80);
+      const date = text(p.date, 10);
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || new Date(date + "T12:00:00Z").toISOString().slice(0, 10) !== date)
+        fail("Data da compra inválida.");
+      if (!noInvoice && (!supplierId || !number)) fail("Informe fornecedor e número da nota.");
+      const supplierSnap = supplierId ? await meteredGet(tx, ref("suppliers", supplierId)) : null;
+      if (supplierId && (!supplierSnap?.exists || supplierSnap.get("archived") === true))
+        fail("Fornecedor não encontrado.");
+      const requestId = identifier(p.requestId);
+      const receiptRef = ref("receipts", requestId);
+      const previousReceipt = await meteredGet(tx, receiptRef);
+      if (previousReceipt.exists) return { ok: true, replayed: true };
+      if (!Array.isArray(p.lines) || !p.lines.length || p.lines.length > 100)
+        fail("Inclua de 1 a 100 produtos na compra.");
+      const due = p.paid === true ? date : text(p.due || date, 10);
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(due) || new Date(due + "T12:00:00Z").toISOString().slice(0, 10) !== due)
+        fail("Data de vencimento inválida.");
+      let receiptTotal = 0;
+      const receiptLines = [];
+      for (const line of p.lines) {
+        const productId = identifier(line.productId);
+        const productRef = ref("products", productId);
+        const productSnap = await meteredGet(tx, productRef);
+        if (!productSnap.exists || productSnap.get("archived") === true)
+          fail("Produto não encontrado.");
+        const product = productSnap.data();
+        const quantity = integer(line.quantity, 1, 100000);
+        const factor = integer(line.factor, 1, 100000);
+        const units = integer(line.units, 1, 1e9);
+        const amount = integer(line.amount, 0, 1e11);
+        const baseCost = integer(line.baseCost, 0, 1e11);
+        if (units !== quantity * factor || amount !== integer(line.cost, 0, 1e11) * quantity)
+          fail("Os valores do item da compra não conferem.");
+        receiptTotal += amount;
+        if (!Number.isSafeInteger(product.stock + units)) fail("Estoque excede o limite.");
+        set(productRef, { stock: product.stock + units, cost: baseCost, updatedAt: stamp() }, true);
+        set(ref("movements"), {
+          productId, product: product.name, delta: units,
+          reason: noInvoice ? "Compra sem nota" : "Nota " + number + " • " + supplierSnap.get("name"),
+          receiptId: requestId, date: date + "T12:00:00", actorUid: uid, createdAt: stamp(),
+        });
+        receiptLines.push({
+          productId, product: product.name, invoiceName: text(line.invoiceName || product.name, 200),
+          quantity, factor, units, cost: integer(line.cost, 0, 1e11), amount, baseCost,
+        });
+      }
+      if (!Number.isSafeInteger(receiptTotal) || receiptTotal <= 0 || receiptTotal > 1e11)
+        fail("Total da compra inválido.");
+      const supplierName = supplierSnap?.get("name") || "Compra sem nota";
+      set(receiptRef, {
+        supplierId, supplier: supplierName, number, noInvoice, date, due,
+        paid: p.paid === true, total: receiptTotal, lines: receiptLines,
+        requestId, createdAt: stamp(), actorUid: uid,
+      });
+      set(ref("entries", requestId + "-expense"), {
+        description: noInvoice ? "Compra sem nota • " + receiptLines.map((item) => item.product).join(", ") : "Compra • Nota " + number + " • " + supplierName,
+        kind: "expense", category: "variable", status: p.paid === true ? "paid" : "planned",
+        amount: receiptTotal, due, receiptId: requestId, createdAt: stamp(),
+      });
     } else if (action === "movement") {
       need("stock.adjust");
       const r = ref("products", identifier(p.productId)),
@@ -1835,6 +1901,8 @@ async function handleCommand(req, meter) {
       const transportProfile = sectors.includes("public_transport") ? normalizeTransportProfile(p.transportProfile || settings.transportProfile, text(p.name || settings.name, 120)) : null;
       if (p.allowNegativeStock !== undefined && typeof p.allowNegativeStock !== "boolean")
         fail("Configuração de estoque inválida.");
+      if (p.allowUninvoicedPurchases !== undefined && typeof p.allowUninvoicedPurchases !== "boolean")
+        fail("Configuração de compras sem nota inválida.");
       if (p.requireVoiceProfile !== undefined && typeof p.requireVoiceProfile !== "boolean")
         fail("Configuração de voz inválida.");
       const allowNegativeStock = enabledModules.includes("stock") && (p.allowNegativeStock === undefined
@@ -1898,6 +1966,9 @@ async function handleCommand(req, meter) {
           website: text(p.website || "", 300, false),
           salePolicy,
           allowNegativeStock,
+          allowUninvoicedPurchases: p.allowUninvoicedPurchases === undefined
+            ? settings.allowUninvoicedPurchases !== false
+            : p.allowUninvoicedPurchases,
           requireVoiceProfile: p.requireVoiceProfile === true,
           ...(typeof p.promoteOnOrbita === "boolean" ? {
             sponsorPromotionEnabled: p.promoteOnOrbita,
