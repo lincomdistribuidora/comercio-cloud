@@ -9,7 +9,7 @@ import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef } from "react";
 import { VoiceDictation } from "../components/VoiceDictation";
-import { Check, X as XIcon } from "lucide-react";
+import { Check, Eraser, X as XIcon } from "lucide-react";
 import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { useTranslation } from "react-i18next";
@@ -158,6 +158,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [submitError, setSubmitError] = useState(""),
     [voiceSessionKey, setVoiceSessionKey] = useState(0),
     [voiceTranscriptResetSignal, setVoiceTranscriptResetSignal] = useState(0),
+    [voiceAcceptedPreviousValues, setVoiceAcceptedPreviousValues] = useState({}),
     [suggestionVoiceTranscriptResetSignal, setSuggestionVoiceTranscriptResetSignal] = useState(0),
     [stagedImageId, setStagedImageId] = useState(""),
     [stagedImageSource, setStagedImageSource] = useState(""),
@@ -645,12 +646,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   const currentVoiceMissing = missingVoiceFields(edit, productFormValues);
   const completeVoiceProposalNames = [...new Set((voiceResult?.proposals || [])
-    .filter((proposal) => !voiceResult?.accepted?.includes(proposal.name) && String(proposal.value ?? "").trim())
+    .filter((proposal) => String(proposal.value ?? "").trim())
     .map((proposal) => proposal.name))];
-  const selectedCompleteVoiceProposalNames = selectedVoiceProposals.filter((name) => completeVoiceProposalNames.includes(name));
   const pendingVoiceProposalNames = new Set((voiceResult?.proposals || [])
     .filter((proposal) => !voiceResult?.accepted?.includes(proposal.name) && String(proposal.value ?? "").trim())
     .map((proposal) => proposal.name));
+  const selectedCompleteVoiceProposalNames = selectedVoiceProposals.filter((name) => completeVoiceProposalNames.includes(name));
+  const selectedPendingVoiceProposalNames = selectedCompleteVoiceProposalNames.filter((name) => pendingVoiceProposalNames.has(name));
+  const selectedAcceptedVoiceProposalNames = selectedCompleteVoiceProposalNames.filter((name) => voiceResult?.accepted?.includes(name));
   const unidentifiedVoiceFields = currentVoiceMissing
     .map((label) => ({ label, name: trackedVoiceFields.find(([, fieldLabel]) => fieldLabel === label)?.[0] }))
     .filter(({ name }) => name && !pendingVoiceProposalNames.has(name));
@@ -1170,8 +1173,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (!proposal) return;
     const field = formRef.current?.elements.namedItem(name);
     if (!field) return;
-    setVoiceFieldValue(field, name === "productColor" ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value) : proposal.value);
-    if (name === "barcode") field.value = String(proposal.value);
+    const previousValue = String(field.value ?? "");
+    const nextValue = name === "productColor" ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value) : proposal.value;
+    setVoiceAcceptedPreviousValues((current) => ({ ...current, [name]: previousValue }));
+    setVoiceFieldValue(field, nextValue);
+    if (name === "barcode") field.value = String(nextValue);
     const acceptedValues = readProductFormValues();
     setProductFormValues(acceptedValues);
     setVoiceTranscriptResetSignal((signal) => signal + 1);
@@ -1193,14 +1199,44 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         missing,
         transcript: "",
         heard: "",
-        message: "Sugestão aceita e aplicada. A conversa foi limpa para a próxima fala; as demais sugestões foram mantidas.",
+        message: "Sugestão aceita e aplicada. Use “Limpar sugestão” para restaurar o valor anterior.",
       };
     });
   }
+  function clearAcceptedVoiceProposal(name) {
+    if (!voiceResult?.accepted?.includes(name)) return;
+    const field = formRef.current?.elements.namedItem(name);
+    if (!field) return;
+    const previousValue = Object.prototype.hasOwnProperty.call(voiceAcceptedPreviousValues, name)
+      ? voiceAcceptedPreviousValues[name]
+      : "";
+    setVoiceFieldValue(field, previousValue);
+    if (name === "barcode") field.value = String(previousValue);
+    const acceptedValues = readProductFormValues();
+    setProductFormValues(acceptedValues);
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
+    syncSubmitError(acceptedValues);
+    const missing = missingVoiceFields(edit, acceptedValues);
+    setSelectedVoiceProposals((current) => current.filter((selectedName) => selectedName !== name));
+    setVoiceAcceptedPreviousValues((current) => {
+      const next = { ...current };
+      delete next[name];
+      return next;
+    });
+    setVoiceResult((current) => current ? ({
+      ...current,
+      accepted: current.accepted.filter((acceptedName) => acceptedName !== name),
+      missing,
+      transcript: "",
+      heard: "",
+      message: "Sugestão limpa. O valor anterior do formulário foi restaurado.",
+    }) : current);
+  }
   function acceptSelectedVoiceProposals() {
-    const selectedNames = selectedCompleteVoiceProposalNames.filter((name) => completeVoiceProposalNames.includes(name));
+    const selectedNames = selectedPendingVoiceProposalNames;
     if (!selectedNames.length) return;
     const acceptedNames = [];
+    const previousValues = {};
     for (const name of selectedNames) {
       const proposal = voiceResult?.proposals?.find((item) => item.name === name);
       const field = formRef.current?.elements.namedItem(name);
@@ -1208,11 +1244,13 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       const value = name === "productColor"
         ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value)
         : proposal.value;
+      previousValues[name] = String(field.value ?? "");
       setVoiceFieldValue(field, value);
       if (name === "barcode") field.value = String(value);
       acceptedNames.push(name);
     }
     if (!acceptedNames.length) return;
+    setVoiceAcceptedPreviousValues((current) => ({ ...current, ...previousValues }));
     const acceptedValues = readProductFormValues();
     setProductFormValues(acceptedValues);
     setVoiceTranscriptResetSignal((signal) => signal + 1);
@@ -1222,7 +1260,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     syncSubmitError(acceptedValues);
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
-    setSelectedVoiceProposals([]);
+    setSelectedVoiceProposals((current) => current.filter((name) => !acceptedNames.includes(name)));
     suggestionMicReplaceRef.current = "";
     const missing = missingVoiceFields(edit, acceptedValues);
     setVoiceResult((current) => {
@@ -1242,13 +1280,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   function rejectVoiceProposal(name) {
     setSelectedVoiceProposals((current) => current.filter((selectedName) => selectedName !== name));
+    setVoiceAcceptedPreviousValues((current) => { const next = { ...current }; delete next[name]; return next; });
     setVoiceTranscriptResetSignal((signal) => signal + 1);
     setVoiceResult((current) => {
       if (!current) return current;
       const dismissed = [...new Set([...current.dismissed, name])];
       const proposals = current.proposals.filter((proposal) => proposal.name !== name);
       const missing = missingVoiceFields();
-      return { ...current, proposals, dismissed, missing, transcript: "", heard: "" };
+      return { ...current, proposals, accepted: current.accepted.filter((acceptedName) => acceptedName !== name), dismissed, missing, transcript: "", heard: "" };
     });
   }
   function rejectSelectedVoiceProposals() {
@@ -1256,6 +1295,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       .filter((name) => completeVoiceProposalNames.includes(name));
     if (!rejectedNames.length) return;
     setVoiceTranscriptResetSignal((signal) => signal + 1);
+    setVoiceAcceptedPreviousValues((current) => Object.fromEntries(Object.entries(current).filter(([name]) => !rejectedNames.includes(name))));
     setSelectedVoiceProposals([]);
     setExpandedVoiceProposals((current) => current.filter((name) => !rejectedNames.includes(name)));
     setVoiceResult((current) => {
@@ -1265,6 +1305,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       return {
         ...current,
         proposals,
+        accepted: current.accepted.filter((name) => !rejectedNames.includes(name)),
         dismissed,
         missing: missingVoiceFields(edit, productFormValues),
         transcript: "",
@@ -1274,6 +1315,36 @@ export function Products({ data: d, member, run, busy, tenantId }) {
           : rejectedNames.length + " sugestões recusadas. O microfone continua no estado atual.",
       };
     });
+  }
+  function clearSelectedAcceptedVoiceProposals() {
+    const names = [...selectedAcceptedVoiceProposalNames];
+    if (!names.length) return;
+    for (const name of names) {
+      const field = formRef.current?.elements.namedItem(name);
+      if (!field) continue;
+      const previousValue = Object.prototype.hasOwnProperty.call(voiceAcceptedPreviousValues, name)
+        ? voiceAcceptedPreviousValues[name]
+        : "";
+      setVoiceFieldValue(field, previousValue);
+      if (name === "barcode") field.value = String(previousValue);
+    }
+    const acceptedValues = readProductFormValues();
+    setProductFormValues(acceptedValues);
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
+    syncSubmitError(acceptedValues);
+    const missing = missingVoiceFields(edit, acceptedValues);
+    setSelectedVoiceProposals((current) => current.filter((name) => !names.includes(name)));
+    setVoiceAcceptedPreviousValues((current) => Object.fromEntries(Object.entries(current).filter(([name]) => !names.includes(name))));
+    setVoiceResult((current) => current ? ({
+      ...current,
+      accepted: current.accepted.filter((name) => !names.includes(name)),
+      missing,
+      transcript: "",
+      heard: "",
+      message: names.length === 1
+        ? "Sugestão limpa. O valor anterior do formulário foi restaurado."
+        : names.length + " sugestões limpas. Os valores anteriores do formulário foram restaurados.",
+    }) : current);
   }
   function startNewVoiceAttempt() {
     voiceFocusedFieldRef.current = null;
@@ -1288,6 +1359,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }) : current);
   }
   function clearVoiceSuggestions() {
+    setVoiceAcceptedPreviousValues({});
     setVoiceTranscriptResetSignal((signal) => signal + 1);
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
@@ -1372,6 +1444,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       el.reset();
       setEdit(null);
       setCreating(false);
+      setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);
       setVoiceListening(false);
     }
@@ -1380,6 +1453,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     () => {
       setEdit(null);
       setCreating(false);
+      setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);
       setVoiceListening(false);
       discardStagedImage();
@@ -1435,11 +1509,41 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-700 text-xl text-white" aria-hidden="true">🤖</span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Preencher com o Órbit</span>
-                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Expanda para conversar, revisar e aceitar sugestões.</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Configure a fala e depois revise as sugestões antes de aplicar.</span>
                 </span>
                 <ProductDisclosureIcon open={orbitAssistantExpanded} />
               </summary>
-              <div className="border-t border-cyan-300/50 p-4 dark:border-cyan-800/60">
+              <div className="space-y-3 border-t border-cyan-300/50 p-4 dark:border-cyan-800/60">
+              <details
+                open={voiceConfigurationExpanded}
+                onToggle={(event) => setVoiceConfigurationExpanded(event.currentTarget.open)}
+                className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                  <span className="min-w-0">
+                    <span className="block font-semibold">1. Configurações da fala</span>
+                    <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Defina caixa alta e escolha quais campos o Órbit deve considerar.</span>
+                  </span>
+                  <ProductDisclosureIcon open={voiceConfigurationExpanded} />
+                </summary>
+                <div className="space-y-3 border-t border-cyan-200 p-3 dark:border-cyan-900">
+                  <label className="flex cursor-pointer items-start gap-2 rounded-md border border-cyan-300 bg-cyan-50 p-3 text-sm font-medium dark:border-cyan-800 dark:bg-cyan-950/30">
+                    <input type="checkbox" checked={uppercaseSuggestions} onChange={(event) => setUppercaseSuggestionMode(event.target.checked)} />
+                    <span>Sugestão somente em letras maiúsculas</span>
+                  </label>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">Marque os campos que deseja preencher por voz. Com campos selecionados, o Órbit sugere valores somente para eles; sem seleção, identifica todos os campos que conseguir.</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" secondary onClick={selectAllVoiceFields}>{selectedPendingField.length ? "Limpar filtros e campos selecionados" : "Falar com todos os campos"}</Button>
+                    <span className="text-sm text-slate-600 dark:text-slate-300">
+                      {selectedPendingField.length
+                        ? `Modo individual: ${selectedPendingField.map((name) => voiceFieldLabels[name] || name).join(", ")}.`
+                        : "Modo geral ativo."}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita uma sugestão. Mudar o modo limpa a fala atual e mantém as sugestões já criadas.</p>
+                </div>
+              </details>
+
               <details
                 open={orbitConversationExpanded}
                 onToggle={(event) => setOrbitConversationExpanded(event.currentTarget.open)}
@@ -1447,40 +1551,13 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
                   <span className="min-w-0">
-                    <span className="block font-semibold">Fale com o Órbit ou revise as sugestões</span>
-                    <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Microfone, filtros de campo e orientação de fala.</span>
+                    <span className="block font-semibold">2. Operações e sugestões</span>
+                    <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Fale com o Órbit, confira o que ele reconheceu e revise os campos antes de aplicar.</span>
                   </span>
                   <ProductDisclosureIcon open={orbitConversationExpanded} />
                 </summary>
-                <div className="border-t border-cyan-200 p-3 dark:border-cyan-900 space-y-3">
-                  <details
-                    open={voiceConfigurationExpanded}
-                    onToggle={(event) => setVoiceConfigurationExpanded(event.currentTarget.open)}
-                    className="rounded-xl border border-slate-300 bg-white/70 dark:border-slate-700 dark:bg-slate-950/30"
-                  >
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                      <span>Configurar fala e campos</span>
-                      <ProductDisclosureIcon open={voiceConfigurationExpanded} />
-                    </summary>
-                    <div className="space-y-3 border-t border-slate-200 p-3 dark:border-slate-700">
-                      <label className="flex cursor-pointer items-start gap-2 rounded-md border border-cyan-300 bg-cyan-50 p-3 text-sm font-medium dark:border-cyan-800 dark:bg-cyan-950/30">
-                        <input type="checkbox" checked={uppercaseSuggestions} onChange={(event) => setUppercaseSuggestionMode(event.target.checked)} />
-                        <span>Sugestão somente em letras maiúsculas</span>
-                      </label>
-                      <p className="text-xs text-slate-600 dark:text-slate-300">Marque os campos que deseja preencher por voz. Com campos selecionados, o Órbit sugere valores somente para eles; sem seleção, identifica todos os campos que conseguir.</p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button type="button" secondary onClick={selectAllVoiceFields}>{selectedPendingField.length ? "Limpar filtros e campos selecionados" : "Falar com todos os campos"}</Button>
-                        <span className="text-sm text-slate-600 dark:text-slate-300">
-                          {selectedPendingField.length
-                            ? `Modo individual: ${selectedPendingField.map((name) => voiceFieldLabels[name] || name).join(", ")}.`
-                            : "Modo geral ativo."}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita uma sugestão. Mudar o modo limpa a fala atual e mantém as sugestões já criadas.</p>
-                    </div>
-                  </details>
-
-                  <details
+                <div className="space-y-3 border-t border-cyan-200 p-3 dark:border-cyan-900">
+<details
                     open={voiceMicrophoneExpanded}
                     onToggle={(event) => setVoiceMicrophoneExpanded(event.currentTarget.open)}
                     className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
@@ -1655,7 +1732,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="font-semibold">Revisar sugestões</p>
-                      <p className="mt-1 text-xs text-slate-500">{voiceResult.proposals.length} campo(s) com sugestão. Marque para aceitar várias juntas, use a seta para revisar ou aceite uma por vez.</p>
+                      <p className="mt-1 text-xs text-slate-500">{voiceResult.proposals.length} campo(s) com sugestão. Marque itens pendentes para aceitar em lote ou itens aceitos para limpar; use a seta para revisar um por vez.</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" secondary onClick={clearVoiceSuggestions}>Apagar sugestões</Button>
@@ -1676,28 +1753,34 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                         />
                         Selecionar todas as sugestões completas ({selectedCompleteVoiceProposalNames.length}/{completeVoiceProposalNames.length})
                       </label>
-                      <div className="relative inline-flex">
-                        <button
-                          type="button"
-                          disabled={busy || selectedCompleteVoiceProposalNames.length === 0}
-                          onClick={voiceSuggestionAction === "accept" ? acceptSelectedVoiceProposals : rejectSelectedVoiceProposals}
-                          className={`inline-flex items-center rounded-l-lg px-3 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`}
-                        >
-                          {voiceSuggestionAction === "accept" ? "Aceitar selecionadas" : "Recusar selecionadas"} ({selectedCompleteVoiceProposalNames.length})
-                        </button>
-                        <details className="relative">
-                          <summary className={`grid h-full min-h-10 w-10 cursor-pointer list-none place-items-center rounded-r-lg border-l border-white/30 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`} aria-label="Mudar ação das sugestões selecionadas" title="Mudar ação">
-                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                          </summary>
-                          <div className="absolute right-0 z-30 mt-1 min-w-48 rounded-lg border border-slate-300 bg-white p-1 shadow-lg dark:border-slate-600 dark:bg-slate-900">
-                            <button type="button" aria-pressed={voiceSuggestionAction === "accept"} onClick={(event) => { setVoiceSuggestionAction("accept"); event.currentTarget.closest("details").open = false; }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
-                              Aceitar sugestões
-                            </button>
-                            <button type="button" aria-pressed={voiceSuggestionAction === "reject"} onClick={(event) => { setVoiceSuggestionAction("reject"); event.currentTarget.closest("details").open = false; }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-rose-50 dark:hover:bg-rose-950/40">
-                              Recusar sugestões
-                            </button>
-                          </div>
-                        </details>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="relative inline-flex">
+                          <button
+                            type="button"
+                            disabled={busy || (voiceSuggestionAction === "accept" ? selectedPendingVoiceProposalNames.length === 0 : selectedCompleteVoiceProposalNames.length === 0)}
+                            onClick={voiceSuggestionAction === "accept" ? acceptSelectedVoiceProposals : rejectSelectedVoiceProposals}
+                            className={`inline-flex items-center rounded-l-lg px-3 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`}
+                          >
+                            {voiceSuggestionAction === "accept" ? "Aceitar selecionadas" : "Recusar selecionadas"} ({voiceSuggestionAction === "accept" ? selectedPendingVoiceProposalNames.length : selectedCompleteVoiceProposalNames.length})
+                          </button>
+                          <details className="relative">
+                            <summary className={`grid h-full min-h-10 w-10 cursor-pointer list-none place-items-center rounded-r-lg border-l border-white/30 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`} aria-label="Mudar ação das sugestões selecionadas" title="Mudar ação">
+                              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                            </summary>
+                            <div className="absolute right-0 z-30 mt-1 min-w-48 rounded-lg border border-slate-300 bg-white p-1 shadow-lg dark:border-slate-600 dark:bg-slate-900">
+                              <button type="button" aria-pressed={voiceSuggestionAction === "accept"} onClick={(event) => { setVoiceSuggestionAction("accept"); event.currentTarget.closest("details").open = false; }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
+                                Aceitar sugestões
+                              </button>
+                              <button type="button" aria-pressed={voiceSuggestionAction === "reject"} onClick={(event) => { setVoiceSuggestionAction("reject"); event.currentTarget.closest("details").open = false; }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                                Recusar sugestões
+                              </button>
+                            </div>
+                          </details>
+                        </div>
+                        <Button type="button" secondary disabled={busy || selectedAcceptedVoiceProposalNames.length === 0} onClick={clearSelectedAcceptedVoiceProposals}>
+                          <Eraser size={16} aria-hidden="true" />
+                          Limpar aceitas selecionadas ({selectedAcceptedVoiceProposalNames.length})
+                        </Button>
                       </div>
                     </div>
                   )}
@@ -1768,6 +1851,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                      clearTranscriptSignal={suggestionVoiceTranscriptResetSignal}
                                      onUtterance={(text) => applySuggestionVoice(proposal.name, text)}
                                      formatTranscript={suggestionValue}
+                                     acceptRecognitionIconOnly
                                      onAcceptRecognition={(recognizedText) => {
                                        updateVoiceProposal(proposal.name, recognizedText);
                                        suggestionMicReplaceRef.current = "";
@@ -1803,13 +1887,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                              <div className="col-start-2 flex flex-col items-stretch gap-2 sm:col-start-3 sm:row-start-1 sm:justify-center">
                                <button
                                  type="button"
-                                 aria-label={`Aceitar sugestão de ${voiceFieldLabels[proposal.name] || proposal.name}`}
-                                 disabled={busy || !String(proposal.value ?? "").trim()}
-                                 onClick={() => acceptVoiceProposal(proposal.name)}
-                                 className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                 aria-label={`${accepted ? "Limpar sugestão" : "Aceitar sugestão"} de ${voiceFieldLabels[proposal.name] || proposal.name}`}
+                                 title={accepted ? "Limpar sugestão" : "Aceitar sugestão"}
+                                 disabled={busy || (!accepted && !String(proposal.value ?? "").trim())}
+                                 onClick={accepted ? () => clearAcceptedVoiceProposal(proposal.name) : () => acceptVoiceProposal(proposal.name)}
+                                 className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${accepted ? "bg-amber-700 hover:bg-amber-800 focus-visible:outline-amber-600" : "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600"}`}
                                >
-                                 <Check size={16} aria-hidden="true" />
-                                 Aceitar sugestão
+                                 {accepted ? <Eraser size={16} aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
+                                 {accepted ? "Limpar sugestão" : "Aceitar sugestão"}
                                </button>
                                <button
                                  type="button"
@@ -2313,7 +2398,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   onClick={() => {
                     setEdit(null);
                     setCreating(false);
-                    setVoiceResult(null);
+                    setVoiceAcceptedPreviousValues({});
+      setVoiceResult(null);
                     setVoiceListening(false);
                     discardStagedImage();
                     clearProductImageSearch();
