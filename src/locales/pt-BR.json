@@ -1300,7 +1300,7 @@
     "photo": "Foto",
     "document": "Documento",
     "noMedia": "Nenhuma mídia anexada.",
-        "roomScan": {
+    "roomScan": {
       "title": "Escaneamento guiado do cômodo",
       "intro": "Meça o comprimento, a largura e o pé-direito. Depois fotografe as quatro paredes, o piso e o teto. Essas imagens formam um modelo 3D dimensionado para o visitante explorar.",
       "newRoom": "Novo cômodo",
@@ -1330,8 +1330,8 @@
       "capture": "Fotografar",
       "uploading": "Salvando imagem do cômodo…",
       "measurementsRequired": "Preencha o nome e as três medidas antes de fotografar.",
-    "confirmRequired": "Confirme que você mediu o cômodo no local antes de enviar as imagens.",
-    "saveMeasurements": "Salvar medidas e acabamentos",
+      "confirmRequired": "Confirme que você mediu o cômodo no local antes de enviar as imagens.",
+      "saveMeasurements": "Salvar medidas e acabamentos",
       "invalidSize": "A foto precisa ter até 20 MB.",
       "invalidImage": "A imagem precisa ter no mínimo 320 × 240 pixels.",
       "processingError": "Não foi possível preparar a foto.",
@@ -1347,7 +1347,7 @@
         "other": "Outro"
       }
     },
-"tourTitle": "Visita virtual 360°",
+    "tourTitle": "Visita virtual 360°",
     "tourIntro": "Monte uma visita por ambientes. Cada panorama é um ponto de observação; o visitante gira a imagem e escolhe para qual ambiente ir.",
     "tourMapLinked": "Visita vinculada ao endereço e ao ponto marcado no mapa.",
     "tourMapMissing": "Marque primeiro a localização do imóvel para registrar a referência do tour.",
@@ -2462,7 +2462,9 @@
     "clientAreaLabel": "Área do cliente Órbita",
     "clientEmailTitle": "Entre ou crie sua conta Órbita",
     "clientEmailHint": "Informe seu e-mail. Vamos identificar se você já tem cadastro e mostrar o próximo passo.",
-    "clientGoogle": "Entrar ou cadastrar como cliente com Google"
+    "clientGoogle": "Entrar ou cadastrar como cliente com Google",
+    "googleLoginCancelled": "O login com Google foi cancelado. Você pode tentar novamente quando quiser.",
+    "ok": "OK"
   },
   "referral": {
     "invitedBy": "Indicação de {{name}}",
@@ -2631,11 +2633,11 @@
     "sceneLoading": "Carregando a visita 3D…",
     "sceneTitle": "Explore este imóvel em 3D",
     "sceneAlt": "Modelo 3D de {{title}}",
-        "roomModelTitle": "Modelo 3D do imóvel",
+    "roomModelTitle": "Modelo 3D do imóvel",
     "roomModelHelp": "Arraste o modelo para observar a geometria do cômodo; selecione uma face para ver a imagem em detalhe.",
     "roomDimensions": "{{length}} m × {{width}} m × {{height}} m",
     "roomUnscanned": "Este imóvel ainda não tem cômodos escaneados.",
-"tourTitle": "Visita virtual",
+    "tourTitle": "Visita virtual",
     "tourIntro": "Explore cada ambiente arrastando a imagem e selecione outro cômodo para continuar.",
     "tourLoading": "Carregando panorama…",
     "tourUnavailable": "Este panorama não está disponível.",
