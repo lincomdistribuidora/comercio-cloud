@@ -1068,15 +1068,15 @@ async function handleCommand(req, meter) {
       const supplierSnap = supplierId ? await meteredGet(tx, ref("suppliers", supplierId)) : null;
       if (supplierId && (!supplierSnap?.exists || supplierSnap.get("archived") === true))
         fail("Fornecedor não encontrado.");
+      const requestId = identifier(p.requestId);
+      const receiptRef = ref("receipts", requestId);
+      const previousReceipt = await meteredGet(tx, receiptRef);
+      if (previousReceipt.exists) return { ok: true, replayed: true };
       if (!noInvoice) {
         const previousInvoices = await meteredGet(tx, tenant.collection("receipts").where("supplierId", "==", supplierId).limit(500));
         if (previousInvoices.docs.some((doc) => doc.get("number") === number))
           fail("Nota desse fornecedor já registrada.", "already-exists");
       }
-      const requestId = identifier(p.requestId);
-      const receiptRef = ref("receipts", requestId);
-      const previousReceipt = await meteredGet(tx, receiptRef);
-      if (previousReceipt.exists) return { ok: true, replayed: true };
       if (!Array.isArray(p.lines) || !p.lines.length || p.lines.length > 100)
         fail("Inclua de 1 a 100 produtos na compra.");
       const due = p.paid === true ? date : text(p.due || date, 10);
