@@ -9,6 +9,7 @@ import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef } from "react";
 import { VoiceDictation } from "../components/VoiceDictation";
+import { announceOrbitFeedback } from "../application/orbitFeedback";
 import { Check, Eraser, X as XIcon } from "lucide-react";
 import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
@@ -1237,6 +1238,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const scopedProposals = selectedNames.length
       ? newProposals.filter((proposal) => selectedSet.has(proposal.name))
       : newProposals;
+    const existingNames = new Set((voiceResult?.proposals || []).map((proposal) => proposal.name));
+    const foundNewValue = scopedProposals.some((proposal) =>
+      !existingNames.has(proposal.name) && String(proposal.value ?? "").trim()
+    );
+    if (foundNewValue) {
+      announceOrbitFeedback("suggestion", "O Órbit identificou um novo campo para revisar.", {
+        title: "Nova sugestão do Órbit",
+      });
+    }
     setVoiceResult((current) => {
       let accepted = current?.accepted || [];
       let dismissed = current?.dismissed || [];

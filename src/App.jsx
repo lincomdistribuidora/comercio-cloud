@@ -34,6 +34,7 @@ const Files = lazy(() => import("./pages/Files.jsx").then((m) => ({ default: m.F
 import { useTheme } from "./application/useTheme";
 import { Preferences } from "./components/Preferences";
 import { NotificationControls } from "./components/NotificationControls";
+import { announceOrbitFeedback } from "./application/orbitFeedback";
 import { DemoSessionSwitch } from "./components/DemoSessionSwitch";
 
 import { useTranslation } from "react-i18next";
@@ -204,14 +205,24 @@ export default function App() {
   }, [appData?.settings?.accessibilityProfile]);
   const { t } = useTranslation();
   const [feedback, setFeedback] = useState(null);
+  const lastFeedbackKeyRef = useRef("");
   useEffect(() => {
-    if (w.error) setFeedback({ kind: "error", text: w.error });
-    else if (w.notice)
-      setFeedback({
-        kind: "success",
-        text: t(w.notice.key, w.notice.values),
-      });
-  }, [w.error, w.notice, t]);
+    const next = w.error
+      ? { kind: "error", text: w.error, key: `error:${w.error}` }
+      : w.notice
+        ? { kind: "success", text: t(w.notice.key, w.notice.values), key: `success:${w.notice.key}:${JSON.stringify(w.notice.values || {})}` }
+        : null;
+    if (!next) {
+      setFeedback(null);
+      lastFeedbackKeyRef.current = "";
+      return;
+    }
+    setFeedback(next);
+    if (lastFeedbackKeyRef.current !== next.key) {
+      lastFeedbackKeyRef.current = next.key;
+      announceOrbitFeedback(next.kind, next.text, { userId: w.user?.uid });
+    }
+  }, [w.error, w.notice, w.user?.uid, t]);
   const backRegistry = useBackRegistry();
   const [onboardIndustries, setOnboardIndustries] = useState([]);
   const [onboardModules, setOnboardModules] = useState([]);
@@ -847,7 +858,17 @@ export default function App() {
                 className={`fixed left-3 right-3 top-16 z-[100] mx-auto flex max-w-2xl items-start justify-between gap-4 rounded-xl border p-4 text-sm shadow-xl sm:left-auto sm:right-6 ${feedback.kind === "error" ? "border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200" : "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100"}`}
               >
                 <span className="min-w-0 break-words">{feedback.text}</span>
-                <button type="button" className="shrink-0 rounded-lg px-3 py-2 font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={() => setFeedback(null)}>
+                <button type="button" className="shrink-0 rounded-lg px-3 py-2 font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+                  setFeedback(null);
+                  w.setNotice(null);
+                  w.setError("");
+                  const normalize = (value) => String(value || "").replace(/fechar/gi, "").replace(/\s+/g, " ").trim().toLocaleLowerCase("pt-BR");
+                  const target = normalize(feedback.text);
+                  document.querySelectorAll('[role="alert"], [role="status"]').forEach((node) => {
+                    if (node !== document.activeElement && normalize(node.textContent).includes(target)) node.hidden = true;
+                  });
+                  window.dispatchEvent(new CustomEvent("orbita:feedback-dismiss", { detail: { text: feedback.text } }));
+                }}>
                   {t("close")}
                 </button>
               </div>

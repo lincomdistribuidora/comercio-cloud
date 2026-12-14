@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { getApp } from "firebase/app";
 import { httpsCallable } from "firebase/functions";
 import { firebase, isFirebase } from "../infrastructure/firebase";
-import { Bell, BellOff, Check, LoaderCircle } from "lucide-react";
+import { Bell, BellOff, Check, LoaderCircle, Volume2, VolumeX } from "lucide-react";
+import { getOrbitFeedbackPreferences, saveOrbitFeedbackPreferences, playOrbitSound } from "../application/orbitFeedback";
 
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY || "";
 const USE_EMULATORS = import.meta.env.VITE_USE_EMULATORS === "true";
@@ -36,6 +37,7 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [feedbackPreferences, setFeedbackPreferences] = useState(() => getOrbitFeedbackPreferences());
   const visibleOptions = supportOnly ? OPTIONS.filter(([key]) => key === "support") : OPTIONS;
 
   const readDeviceToken = useCallback(async () => {
@@ -113,6 +115,34 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
     })();
     return () => { active = false; unsubscribe(); };
   }, [currentDeviceEnabled, supported]);
+
+  function updateFeedbackPreferences(patch) {
+    const next = saveOrbitFeedbackPreferences(patch);
+    setFeedbackPreferences(next);
+  }
+
+  async function requestBrowserPermission() {
+    if (typeof Notification === "undefined") {
+      setError("Este navegador não oferece notificações.");
+      return;
+    }
+    try {
+      const result = await Notification.requestPermission();
+      setPermission(result);
+      if (result === "granted") {
+        updateFeedbackPreferences({ browserNotifications: true });
+        setNotice("Avisos do Órbita permitidos neste navegador.");
+        setError("");
+      } else {
+        updateFeedbackPreferences({ browserNotifications: false });
+        setError(result === "denied"
+          ? "A permissão está bloqueada. Altere-a nas configurações do site no navegador."
+          : "A permissão para avisos não foi concedida.");
+      }
+    } catch (e) {
+      setError(e.message || "Não foi possível solicitar a permissão do navegador.");
+    }
+  }
 
   async function enable() {
     setBusy(true); setError(""); setNotice("");
@@ -214,6 +244,37 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
         : <button type="button" disabled={busy || iosNeedsInstall} onClick={enable} className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-cyan-200 disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin"/> : <Bell size={16}/>}Permitir notificações neste dispositivo</button>}
       {currentDeviceEnabled && <span className="inline-flex items-center gap-1 self-center text-xs text-emerald-700 dark:text-emerald-300"><Check size={14}/>Permissão concedida</span>}
     </div>}
+    <div className="space-y-3 rounded-xl border border-cyan-200/70 bg-cyan-50/60 p-3 dark:border-cyan-900 dark:bg-cyan-950/20">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 font-semibold"><Bell size={16}/>Avisos e sons das ações</div>
+        {feedbackPreferences.browserNotifications
+          ? <span className="text-xs text-emerald-700 dark:text-emerald-300">Avisos permitidos neste navegador</span>
+          : <button type="button" onClick={requestBrowserPermission} className="rounded-lg border border-cyan-700/40 px-3 py-1.5 text-xs font-semibold hover:bg-cyan-100 dark:hover:bg-cyan-900/40">Permitir avisos neste navegador</button>}
+      </div>
+      <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">O Órbita mantém as mensagens na tela e, se ela estiver em segundo plano, também pode mostrar um aviso do navegador. A escolha é salva neste dispositivo para sua conta.</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white/70 px-3 py-2 dark:border-slate-700 dark:bg-slate-900/60">
+          <input type="checkbox" checked={feedbackPreferences.browserNotifications} onChange={(event) => updateFeedbackPreferences({ browserNotifications: event.target.checked })}/>
+          <span>Notificações dos eventos do Órbita</span>
+        </label>
+        <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white/70 px-3 py-2 dark:border-slate-700 dark:bg-slate-900/60">
+          <input type="checkbox" checked={feedbackPreferences.soundsEnabled} onChange={(event) => updateFeedbackPreferences({ soundsEnabled: event.target.checked })}/>
+          {feedbackPreferences.soundsEnabled ? <Volume2 size={16}/> : <VolumeX size={16}/>}
+          <span>Sons do Órbita</span>
+        </label>
+      </div>
+      <fieldset className="grid gap-2 sm:grid-cols-3" disabled={!feedbackPreferences.soundsEnabled}>
+        <legend className="mb-1 text-xs font-semibold text-slate-600 dark:text-slate-300">Escolha quais sons tocar</legend>
+        {[["suggestion", "Nova sugestão"], ["success", "Cadastro concluído"], ["error", "Falha ou erro"]].map(([key, label]) => (
+          <label key={key} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white/70 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900/60">
+            <input type="checkbox" checked={feedbackPreferences.sounds?.[key] !== false} onChange={(event) => updateFeedbackPreferences({ sounds: { [key]: event.target.checked } })}/>
+            <span className="min-w-0 flex-1">{label}</span>
+            <button type="button" aria-label={`Ouvir som: ${label}`} title={`Ouvir som: ${label}`} onClick={(event) => { event.preventDefault(); playOrbitSound(key); }} className="rounded-md border border-slate-300 px-2 py-1 font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">Ouvir</button>
+          </label>
+        ))}
+      </fieldset>
+      {permission === "denied" && <p className="text-xs text-amber-700 dark:text-amber-300">O navegador bloqueou as notificações. Reative-as nas permissões do site e depois marque a opção acima.</p>}
+    </div>
     <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy || !isFirebase}>
       <legend className="mb-2 text-sm font-semibold">Quais alertas você quer receber?</legend>
       {visibleOptions.map(([key, label]) => <label key={key} className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">
