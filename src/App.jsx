@@ -485,6 +485,8 @@ export default function App() {
     tenantName: w.tenant.name,
     onRestored: w.reload,
     onOpenServices: () => { navigate("services"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenProducts: () => { navigate("products"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenSuppliers: () => { navigate("suppliers"); setMobile(false); window.scrollTo({ top: 0 }); },
     onOpenSettings: () => { navigate("settings"); setMobile(false); window.scrollTo({ top: 0 }); },
     user: w.user,
     saleContext,
