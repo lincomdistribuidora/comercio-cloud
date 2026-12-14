@@ -2,6 +2,9 @@ import { Autocomplete } from "../components/Autocomplete";
 import { StockInventory } from "../components/StockInventory";
 import { StockHistory } from "../components/StockHistory";
 import { stockStatus } from "../domain/inventoryReports";
+import { Plus } from "lucide-react";
+import { ProductIcon } from "../components/ProductPicker";
+import { ProductImage } from "../components/ProductImage";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card } from "../components/ui";
@@ -10,14 +13,17 @@ import {
 } from "../domain/policy";
 import {  form, Packaging } from "./shared";
 /** Registra entrada com conversão explícita de embalagem em unidades. */
-export function Stock({ data: d, member, run, busy }) {
+export function Stock({ data: d, member, run, busy, tenantId, onOpenProducts }) {
   const { t } = useTranslation();
+  const products = Array.isArray(d?.products) ? d.products : [];
+  const settings = d?.settings || {};
+  const activeProducts = products.filter((product) => !product.archived);
   const [productId, setProduct] = useState(""),
     [pack, setPack] = useState("package"),
     [quantity, setQuantity] = useState(1);
-  const p = d.products.find((p) => p.id === productId);
-  const attention = d.products.filter(
-    (p) => !p.archived && stockStatus(p) !== "normal",
+  const p = activeProducts.find((product) => product.id === productId);
+  const attention = activeProducts.filter(
+    (product) => stockStatus(product) !== "normal",
   );
   const [attentionVersion, setAttentionVersion] = useState(0);
   return (
@@ -42,12 +48,19 @@ export function Stock({ data: d, member, run, busy }) {
       )}
       <StockInventory
         key={attentionVersion}
-        products={d.products}
-        locale={d.settings.locale}
+        products={products}
+        locale={settings.locale}
         attentionOnly={!!attention.length}
+        onOpenProducts={onOpenProducts}
       />
       {can(member, "stock.adjust") && (
-        <Card title={t("stockPage.entry")} collapsible description="Abra para registrar uma entrada ou ajuste manual de estoque.">
+        <Card title={t("stockPage.entry")} collapsible defaultOpen={!activeProducts.length} description="Abra para registrar uma entrada ou ajuste manual de estoque.">
+          {!activeProducts.length ? (
+            <div className="rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
+              <p className="font-semibold">Ainda não há produtos cadastrados para registrar entrada de mercadoria.</p>
+              <Button type="button" secondary className="mt-3" onClick={onOpenProducts}>Cadastrar produto</Button>
+            </div>
+          ) : (
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -65,19 +78,47 @@ export function Stock({ data: d, member, run, busy }) {
                 required
                 value={productId}
                 onChange={setProduct}
-                options={d.products
-                  .filter((p) => !p.archived)
-                  .map((p) => ({
-                    value: p.id,
-                    label: p.name,
-                    searchText: [
-                      p.sku,
-                      p.barcode,
-                      p.invoiceName,
-                      p.category,
-                    ].join(" "),
-                    description: `${p.stock} ${p.unit}`,
-                  }))}
+                trailingAction={
+                  <Button
+                    type="button"
+                    secondary
+                    aria-label="Cadastrar produto"
+                    title="Cadastrar produto"
+                    onClick={onOpenProducts}
+                  >
+                    <Plus size={17} aria-hidden="true" />
+                  </Button>
+                }
+                options={activeProducts.map((product) => ({
+                  value: product.id,
+                  label: product.name,
+                  product,
+                  searchText: [
+                    product.sku,
+                    product.barcode,
+                    product.invoiceName,
+                    product.category,
+                  ].join(" "),
+                  description: `${product.stock} ${product.unit}`,
+                }))}
+                renderOption={(option) => {
+                  const product = option.product;
+                  return (
+                    <span className="flex items-center gap-3">
+                      {product.imageId ? (
+                        <ProductImage tenantId={tenantId} product={product} className="h-10 w-10" fallback={<ProductIcon product={product} settings={settings} />} />
+                      ) : (
+                        <ProductIcon product={product} settings={settings} />
+                      )}
+                      <span className="min-w-0">
+                        <span className="block break-words font-medium">{product.name}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-300">
+                          {product.category || product.sku || "Produto"} • {product.stock} {product.unit}
+                        </span>
+                      </span>
+                    </span>
+                  );
+                }}
               />
             </Field>
             <Packaging t={t} pack={pack} setPack={setPack} p={p} />
@@ -101,9 +142,10 @@ export function Stock({ data: d, member, run, busy }) {
             </p>
             <Button disabled={busy || !p}>{t("stockPage.confirm")}</Button>
           </form>
+          )}
         </Card>
       )}
-      <StockHistory movements={d.movements} locale={d.settings.locale} />
+      <StockHistory movements={Array.isArray(d?.movements) ? d.movements : []} locale={settings.locale} />
     </div>
   );
 }
