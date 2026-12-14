@@ -1,50 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T04:06:17.153Z",
+  "updatedAt": "2026-12-14T04:26:54.893Z",
   "reports": [
-    {
-      "id": "48669613264-1",
-      "createdAt": "2026-12-10T23:11:35.362Z",
-      "version": "0.38.0",
-      "branch": "dev",
-      "commit": "75edc02d1e98a4643bcbaf3e159d4f60a397b5b5",
-      "runId": "48669613264",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48669613264",
-      "lint": {
-        "status": "failure",
-        "errors": 1,
-        "warnings": 0,
-        "findings": [
-          {
-            "file": "src/pages/PartnerPortal.jsx",
-            "line": 344,
-            "rule": "parser",
-            "severity": 2,
-            "message": "Parsing error: JSX value should be either an expression or a quoted JSX text"
-          }
-        ]
-      },
-      "buildMetrics": null,
-      "checks": {
-        "buildMetrics": "skipped",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "failure",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "48670120840-1",
       "createdAt": "2026-12-10T23:13:42.086Z",
@@ -9731,6 +9688,113 @@
             "name": "assets/App-CwqxVe3i.js",
             "bytes": 87664,
             "gzipBytes": 26323
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49212243179-1",
+      "createdAt": "2026-12-14T04:26:54.162Z",
+      "version": "0.47.6",
+      "branch": "dev",
+      "commit": "686be49cec99c84037e951483d4548eab4a05767",
+      "runId": "49212243179",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49212243179",
+      "lint": {
+        "status": "failure",
+        "errors": 0,
+        "warnings": 2,
+        "findings": [
+          {
+            "file": "src/App.jsx",
+            "line": 213,
+            "rule": "react-hooks/exhaustive-deps",
+            "severity": 1,
+            "message": "React Hook useEffect has a missing dependency: 'w'. Either include it or remove the dependency array."
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1391,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          }
+        ]
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-14T04:26:53.330Z",
+        "assetCount": 77,
+        "totalBytes": 15063162,
+        "totalGzipBytes": 4166455,
+        "javascript": {
+          "assetCount": 70,
+          "bytes": 2589452,
+          "gzipBytes": 745434
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 85731,
+          "gzipBytes": 14396
+        },
+        "largestAssets": [
+          {
+            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
+            "bytes": 12336261,
+            "gzipBytes": 3357314
+          },
+          {
+            "name": "assets/firebase-BwoV5Re7.js",
+            "bytes": 663893,
+            "gzipBytes": 154465
+          },
+          {
+            "name": "assets/main-JyZZVFgi.js",
+            "bytes": 495315,
+            "gzipBytes": 160079
+          },
+          {
+            "name": "assets/WorkspacePages-C5NfYjf6.js",
+            "bytes": 263379,
+            "gzipBytes": 73765
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/PartnerPortal-DahSiqE_.js",
+            "bytes": 104350,
+            "gzipBytes": 25418
+          },
+          {
+            "name": "assets/repository-B7T2vmZG.js",
+            "bytes": 91269,
+            "gzipBytes": 28987
+          },
+          {
+            "name": "assets/App-C98LHm0p.js",
+            "bytes": 87664,
+            "gzipBytes": 26333
           }
         ]
       },
