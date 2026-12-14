@@ -2230,7 +2230,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               <Field label="Categoria / grupo" action={voiceFieldAction("category")}>
                 <select
                   name="category"
-                  defaultValue={edit?.category || ""}
+                  value={productFieldValue("category", edit?.category || "")}
                   aria-label="Selecionar categoria ou grupo do produto"
                   onChange={(event) => {
                     if (event.target.value === "__create_category__") {
