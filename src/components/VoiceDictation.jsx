@@ -681,7 +681,7 @@ export function VoiceDictation({
                     {item.role === "user" && (onAcceptRecognition || onClearRecognition) && (
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         {onAcceptRecognition && (
-                          {acceptRecognitionIconOnly ? (
+                          acceptRecognitionIconOnly ? (
                             <button
                               type="button"
                               className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-slate-300 bg-white p-0 text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
@@ -702,7 +702,7 @@ export function VoiceDictation({
                             >
                               Aceitar este reconhecimento de fala
                             </Button>
-                          )}
+                          )
                         )}
                         {onClearRecognition && (
                           <Button type="button" secondary className="px-2 py-1.5 text-xs" aria-label="Limpar esta fala e a sugestão identificada" title="Limpar esta fala e a sugestão identificada" onClick={() => {
