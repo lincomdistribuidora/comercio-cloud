@@ -93,6 +93,8 @@ export default function App() {
   const [visitedPages, setVisitedPages] = useState(["overview"]);
   const [activeVoiceListening, setActiveVoiceListening] = useState(false);
   const [pendingVoiceNavigation, setPendingVoiceNavigation] = useState(null);
+  const [shortcutReturn, setShortcutReturn] = useState(null);
+  const pendingVoiceReturnRef = useRef(null);
   const activeVoiceInstancesRef = useRef(new Set());
   const closeVoiceNavigationRef = useRef(null);
   const [pageSnapshots, setPageSnapshots] = useState({});
@@ -263,7 +265,7 @@ export default function App() {
     }
     return () => { if (frame) window.cancelAnimationFrame(frame); };
   }, [currentUserUid, isPlatformAdmin]);
-  const commitNavigation = useCallback((next) => {
+  const commitNavigation = useCallback((next, returnTo = null) => {
     if (!next || next === page) return;
     pageScrollPositions.current[page] = window.scrollY;
     if (w.data && w.user?.uid && w.tenantId) {
@@ -272,17 +274,34 @@ export default function App() {
     }
     setVisitedPages((current) => [...new Set([...current, page, next])]);
     setPage(next);
+    setShortcutReturn(returnTo ? { ...returnTo, destination: next } : null);
     if (w.user?.uid) localStorage.setItem(`orbita:last-page:${w.user.uid}`, next);
     setMobile(false);
   }, [page, w.data, w.user, w.tenantId]);
 
   function navigate(next) {
     if (!next || next === page) return;
+    pendingVoiceReturnRef.current = null;
     if (activeVoiceInstancesRef.current.size > 0) {
       setPendingVoiceNavigation(next);
       return;
     }
     commitNavigation(next);
+  }
+  function navigateFromCurrentPage(next) {
+    if (!next || next === page) return;
+    const returnTo = { page, scrollY: window.scrollY };
+    if (activeVoiceInstancesRef.current.size > 0) {
+      pendingVoiceReturnRef.current = returnTo;
+      setPendingVoiceNavigation(next);
+      return;
+    }
+    commitNavigation(next, returnTo);
+  }
+  function commitPendingVoiceNavigation(next) {
+    const returnTo = pendingVoiceReturnRef.current;
+    pendingVoiceReturnRef.current = null;
+    commitNavigation(next, returnTo);
   }
   useEffect(() => {
     const onVoiceListeningChange = (event) => {
@@ -295,7 +314,7 @@ export default function App() {
       if (activeInstances.size === 0 && closeVoiceNavigationRef.current) {
         const next = closeVoiceNavigationRef.current;
         closeVoiceNavigationRef.current = null;
-        commitNavigation(next);
+        commitPendingVoiceNavigation(next);
       }
     };
     globalThis.addEventListener?.("orbita:voice-listening-change", onVoiceListeningChange);
@@ -303,9 +322,15 @@ export default function App() {
   }, [commitNavigation]);
 
   function goBack() {
-    if (!backRegistry.back) return;
-    backRegistry.back();
-    window.scrollTo({ top: 0 });
+    if (backRegistry.back) {
+      backRegistry.back();
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    if (shortcutReturn?.destination !== page) return;
+    const { page: destination, scrollY } = shortcutReturn;
+    pageScrollPositions.current[destination] = scrollY;
+    commitNavigation(destination);
   }
   if (storefrontRoute(window.location))
     return (
@@ -484,16 +509,16 @@ export default function App() {
     tenantId: w.tenantId,
     tenantName: w.tenant.name,
     onRestored: w.reload,
-    onOpenServices: () => { navigate("services"); setMobile(false); window.scrollTo({ top: 0 }); },
-    onOpenProducts: () => { navigate("products"); setMobile(false); window.scrollTo({ top: 0 }); },
-    onOpenSuppliers: () => { navigate("suppliers"); setMobile(false); window.scrollTo({ top: 0 }); },
-    onOpenSettings: () => { navigate("settings"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenServices: () => { navigateFromCurrentPage("services"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenProducts: () => { navigateFromCurrentPage("products"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenSuppliers: () => { navigateFromCurrentPage("suppliers"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenSettings: () => { navigateFromCurrentPage("settings"); setMobile(false); window.scrollTo({ top: 0 }); },
     user: w.user,
     saleContext,
     onNewSale: (customerId) => {
       setSaleContext({ customerId, token: crypto.randomUUID() });
       pageScrollPositions.current.sales = 0;
-      navigate("sales");
+      navigateFromCurrentPage("sales");
       setMobile(false);
       window.scrollTo({ top: 0 });
     },
@@ -678,7 +703,7 @@ export default function App() {
             className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"
           >
             <div className="flex min-w-0 w-full flex-1 basis-full items-center gap-1.5 sm:gap-3 xl:basis-auto">
-              {backRegistry.back && (
+              {(backRegistry.back || shortcutReturn?.destination === page) && (
                 <button
                   type="button"
                   aria-label={t("header.backLabel")}
@@ -832,35 +857,37 @@ export default function App() {
                       aria-hidden={!isActive}
                       style={{ display: isActive ? undefined : "none" }}
                     >
-                      <PageLoadBoundary
-                        pageName={pageKey}
-                        key={w.tenantId + ":" + pageKey}
-                        onReturn={() => navigate(w.user.platformAdmin ? "platform" : "overview")}
-                      >
-                        <Suspense fallback={<Card>{t("loading")}</Card>}>
-                          {Page ? (
-                            <Page
-                              section={pageKey === "platform" ? "overview" : pageKey.replace("platform", "").toLowerCase()}
-                              key={
-                                w.tenantId +
-                                ":" +
-                                (pageKey === "sales"
-                                  ? saleContext?.token || "default"
-                                  : pageKey)
-                              }
-                              {...viewProps}
-                            />
-                          ) : pageKey === "usage" ? (
-                            <Usage {...viewProps} platform={platform} loadPlatform={loadPlatform} />
-                          ) : (
-                            <Contacts
-                              key={w.tenantId + ":" + pageKey}
-                              {...viewProps}
-                              type={pageKey === "customers" ? "customer" : "supplier"}
-                            />
-                          )}
-                        </Suspense>
-                      </PageLoadBoundary>
+                      <PanelBackContext.Provider value={isActive ? backRegistry.register : null}>
+                        <PageLoadBoundary
+                          pageName={pageKey}
+                          key={w.tenantId + ":" + pageKey}
+                          onReturn={() => navigate(w.user.platformAdmin ? "platform" : "overview")}
+                        >
+                          <Suspense fallback={<Card>{t("loading")}</Card>}>
+                            {Page ? (
+                              <Page
+                                section={pageKey === "platform" ? "overview" : pageKey.replace("platform", "").toLowerCase()}
+                                key={
+                                  w.tenantId +
+                                  ":" +
+                                  (pageKey === "sales"
+                                    ? saleContext?.token || "default"
+                                    : pageKey)
+                                }
+                                {...viewProps}
+                              />
+                            ) : pageKey === "usage" ? (
+                              <Usage {...viewProps} platform={platform} loadPlatform={loadPlatform} />
+                            ) : (
+                              <Contacts
+                                key={w.tenantId + ":" + pageKey}
+                                {...viewProps}
+                                type={pageKey === "customers" ? "customer" : "supplier"}
+                              />
+                            )}
+                          </Suspense>
+                        </PageLoadBoundary>
+                      </PanelBackContext.Provider>
                     </section>
                   );
                 })}
@@ -901,7 +928,7 @@ export default function App() {
                   closeVoiceNavigationRef.current = next;
                   if (activeVoiceInstancesRef.current.size === 0) {
                     closeVoiceNavigationRef.current = null;
-                    commitNavigation(next);
+                    commitPendingVoiceNavigation(next);
                     return;
                   }
                   globalThis.dispatchEvent?.(new CustomEvent("orbita:stop-voice"));
@@ -915,12 +942,12 @@ export default function App() {
                 onClick={() => {
                   const next = pendingVoiceNavigation;
                   setPendingVoiceNavigation(null);
-                  commitNavigation(next);
+                  commitPendingVoiceNavigation(next);
                 }}
               >
                 Navegar mantendo microfone aberto
               </Button>
-              <Button type="button" secondary onClick={() => setPendingVoiceNavigation(null)}>
+              <Button type="button" secondary onClick={() => { pendingVoiceReturnRef.current = null; setPendingVoiceNavigation(null); }}>
                 Cancelar e permanecer nesta página
               </Button>
             </div>
