@@ -1,5 +1,7 @@
 {
   "brand": "Orbita",
+  "sidebarCollapse": "Collapse sidebar",
+  "sidebarExpand": "Expand sidebar",
   "empty": "No records yet. Start by adding one.",
   "loading": "Loading…",
   "email": "Email",
