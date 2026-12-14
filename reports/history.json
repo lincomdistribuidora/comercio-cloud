@@ -1,121 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T01:17:27.684Z",
+  "updatedAt": "2026-12-14T01:18:34.960Z",
   "reports": [
-    {
-      "id": "48657649492-1",
-      "createdAt": "2026-12-10T22:01:57.277Z",
-      "version": "0.37.9",
-      "branch": "dev",
-      "commit": "d6468427b252d58bbfb1557801ae7e52d214b99f",
-      "runId": "48657649492",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48657649492",
-      "lint": {
-        "status": "failure",
-        "errors": 0,
-        "warnings": 3,
-        "findings": [
-          {
-            "file": "src/pages/PropertyManagement.jsx",
-            "line": 36,
-            "rule": "no-unused-vars",
-            "severity": 1,
-            "message": "'locale' is assigned a value but never used. Allowed unused vars must match /^_/u."
-          },
-          {
-            "file": "src/pages/TransportWorkspace.jsx",
-            "line": 124,
-            "rule": "react-hooks/exhaustive-deps",
-            "severity": 1,
-            "message": "React Hook useEffect has a missing dependency: 't'. Either include it or remove the dependency array."
-          },
-          {
-            "file": "src/pages/TransportWorkspace.jsx",
-            "line": 130,
-            "rule": "react-hooks/exhaustive-deps",
-            "severity": 1,
-            "message": "React Hook useEffect has a missing dependency: 't'. Either include it or remove the dependency array."
-          }
-        ]
-      },
-      "buildMetrics": {
-        "measuredAt": "2026-12-10T22:01:56.428Z",
-        "assetCount": 78,
-        "totalBytes": 2358773,
-        "totalGzipBytes": 711063,
-        "javascript": {
-          "assetCount": 72,
-          "bytes": 2228959,
-          "gzipBytes": 648477
-        },
-        "styles": {
-          "assetCount": 1,
-          "bytes": 78208,
-          "gzipBytes": 13319
-        },
-        "largestAssets": [
-          {
-            "name": "assets/firebase-firestore-DJASYxUd.js",
-            "bytes": 340228,
-            "gzipBytes": 80604
-          },
-          {
-            "name": "assets/main-s7q19lcE.js",
-            "bytes": 310435,
-            "gzipBytes": 104808
-          },
-          {
-            "name": "assets/react-CycvGi9z.js",
-            "bytes": 223223,
-            "gzipBytes": 69089
-          },
-          {
-            "name": "assets/WorkspacePages-zMFojj51.js",
-            "bytes": 205314,
-            "gzipBytes": 58291
-          },
-          {
-            "name": "assets/firebase-core-5V6_Zwd3.js",
-            "bytes": 163887,
-            "gzipBytes": 42411
-          },
-          {
-            "name": "assets/firebase-auth-CD7dprbp.js",
-            "bytes": 125860,
-            "gzipBytes": 25690
-          },
-          {
-            "name": "assets/PartnerPortal-BTf3OANE.js",
-            "bytes": 102098,
-            "gzipBytes": 26678
-          },
-          {
-            "name": "assets/repository-BakPmx-A.js",
-            "bytes": 88153,
-            "gzipBytes": 28075
-          }
-        ]
-      },
-      "checks": {
-        "buildMetrics": "success",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "success",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "48657790845-1",
       "createdAt": "2026-12-10T22:02:51.935Z",
@@ -9453,6 +9339,98 @@
       },
       "buildMetrics": {
         "measuredAt": "2026-12-14T01:17:25.955Z",
+        "assetCount": 77,
+        "totalBytes": 15056349,
+        "totalGzipBytes": 4164683,
+        "javascript": {
+          "assetCount": 70,
+          "bytes": 2583557,
+          "gzipBytes": 743789
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 84813,
+          "gzipBytes": 14269
+        },
+        "largestAssets": [
+          {
+            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
+            "bytes": 12336261,
+            "gzipBytes": 3357314
+          },
+          {
+            "name": "assets/firebase-BwoV5Re7.js",
+            "bytes": 663893,
+            "gzipBytes": 154465
+          },
+          {
+            "name": "assets/main-CRIIVyVq.js",
+            "bytes": 494688,
+            "gzipBytes": 159848
+          },
+          {
+            "name": "assets/WorkspacePages-CGN34pAR.js",
+            "bytes": 262277,
+            "gzipBytes": 73574
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/PartnerPortal-CfcBVy6G.js",
+            "bytes": 104350,
+            "gzipBytes": 25417
+          },
+          {
+            "name": "assets/repository-CgrS-SHv.js",
+            "bytes": 91221,
+            "gzipBytes": 28975
+          },
+          {
+            "name": "assets/main-Bd_sZkzQ.css",
+            "bytes": 84813,
+            "gzipBytes": 14269
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49190605375-1",
+      "createdAt": "2026-12-14T01:18:34.308Z",
+      "version": "0.47.6",
+      "branch": "dev",
+      "commit": "b6e402780487613ad39269d67c36cb341ca488d6",
+      "runId": "49190605375",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49190605375",
+      "lint": {
+        "status": "success",
+        "errors": 0,
+        "warnings": 0,
+        "findings": []
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-14T01:18:33.418Z",
         "assetCount": 77,
         "totalBytes": 15056349,
         "totalGzipBytes": 4164683,
