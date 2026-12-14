@@ -1,99 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T04:55:42.409Z",
+  "updatedAt": "2026-12-14T04:57:02.715Z",
   "reports": [
-    {
-      "id": "48707089610-1",
-      "createdAt": "2026-12-11T03:37:32.871Z",
-      "version": "0.38.1",
-      "branch": "dev",
-      "commit": "3c39967fdba371ef89ca9517d8e2b311d517d6b6",
-      "runId": "48707089610",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/48707089610",
-      "lint": {
-        "status": "success",
-        "errors": 0,
-        "warnings": 0,
-        "findings": []
-      },
-      "buildMetrics": {
-        "measuredAt": "2026-12-11T03:37:32.072Z",
-        "assetCount": 78,
-        "totalBytes": 2460540,
-        "totalGzipBytes": 739250,
-        "javascript": {
-          "assetCount": 72,
-          "bytes": 2330749,
-          "gzipBytes": 676678
-        },
-        "styles": {
-          "assetCount": 1,
-          "bytes": 78185,
-          "gzipBytes": 13305
-        },
-        "largestAssets": [
-          {
-            "name": "assets/main-CjC6Vvzu.js",
-            "bytes": 418452,
-            "gzipBytes": 138251
-          },
-          {
-            "name": "assets/firebase-firestore-DJASYxUd.js",
-            "bytes": 340228,
-            "gzipBytes": 80604
-          },
-          {
-            "name": "assets/react-CycvGi9z.js",
-            "bytes": 223223,
-            "gzipBytes": 69089
-          },
-          {
-            "name": "assets/WorkspacePages-CeibIHsC.js",
-            "bytes": 205314,
-            "gzipBytes": 58288
-          },
-          {
-            "name": "assets/firebase-core-5V6_Zwd3.js",
-            "bytes": 163887,
-            "gzipBytes": 42411
-          },
-          {
-            "name": "assets/firebase-auth-CD7dprbp.js",
-            "bytes": 125860,
-            "gzipBytes": 25690
-          },
-          {
-            "name": "assets/PartnerPortal-BPMrAcFu.js",
-            "bytes": 99092,
-            "gzipBytes": 24213
-          },
-          {
-            "name": "assets/repository-CNEnFBl_.js",
-            "bytes": 88153,
-            "gzipBytes": 28076
-          }
-        ]
-      },
-      "checks": {
-        "buildMetrics": "success",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "success",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "48713358208-1",
       "createdAt": "2026-12-11T04:28:27.088Z",
@@ -9790,6 +9698,113 @@
             "name": "assets/App-58c_-ryN.js",
             "bytes": 87664,
             "gzipBytes": 26330
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49215722190-1",
+      "createdAt": "2026-12-14T04:57:02.181Z",
+      "version": "0.47.6",
+      "branch": "dev",
+      "commit": "d55d6e1e6a1ee4dd4c705d04a74839c202794d1d",
+      "runId": "49215722190",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49215722190",
+      "lint": {
+        "status": "failure",
+        "errors": 0,
+        "warnings": 2,
+        "findings": [
+          {
+            "file": "src/App.jsx",
+            "line": 213,
+            "rule": "react-hooks/exhaustive-deps",
+            "severity": 1,
+            "message": "React Hook useEffect has a missing dependency: 'w'. Either include it or remove the dependency array."
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1391,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          }
+        ]
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-14T04:57:01.277Z",
+        "assetCount": 77,
+        "totalBytes": 15068426,
+        "totalGzipBytes": 4168196,
+        "javascript": {
+          "assetCount": 70,
+          "bytes": 2594582,
+          "gzipBytes": 747152
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 85865,
+          "gzipBytes": 14418
+        },
+        "largestAssets": [
+          {
+            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
+            "bytes": 12336261,
+            "gzipBytes": 3357314
+          },
+          {
+            "name": "assets/firebase-BwoV5Re7.js",
+            "bytes": 663893,
+            "gzipBytes": 154465
+          },
+          {
+            "name": "assets/main-C1H4WjPK.js",
+            "bytes": 495315,
+            "gzipBytes": 160079
+          },
+          {
+            "name": "assets/WorkspacePages-CVeDSC9l.js",
+            "bytes": 261434,
+            "gzipBytes": 72922
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/PartnerPortal-CvNObGLz.js",
+            "bytes": 104350,
+            "gzipBytes": 25418
+          },
+          {
+            "name": "assets/repository-Dx18vq7x.js",
+            "bytes": 91440,
+            "gzipBytes": 29038
+          },
+          {
+            "name": "assets/App-DD1PTZs3.js",
+            "bytes": 87664,
+            "gzipBytes": 26306
           }
         ]
       },
