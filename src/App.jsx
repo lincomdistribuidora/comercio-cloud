@@ -782,7 +782,7 @@ export default function App() {
               </div>
               <div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto sm:gap-3">
                 <div className="w-[min(42vw,16rem)] min-w-0 shrink-0 xl:w-56 xl:max-w-none xl:flex-none">
-                  <SessionGreeting user={w.user} member={member} />
+                  <SessionGreeting user={w.user} member={member} showPhoto={compactSidebar} />
                 </div>
                 <NotificationControls user={w.user} tenantId={w.tenantId} />
                 <button

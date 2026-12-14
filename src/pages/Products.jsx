@@ -1831,6 +1831,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita uma sugestão. Mudar o modo limpa a fala atual e mantém as sugestões já criadas.</p>
+                  <div id="product-voice-settings" className="space-y-3" />
                 </div>
               </details>
 
@@ -1857,7 +1858,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       <ProductDisclosureIcon open={voiceMicrophoneExpanded} />
                     </summary>
                     <div className="space-y-3 border-t border-cyan-200 p-3 dark:border-cyan-900">
-                      <VoiceDictation floating contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
+                      <VoiceDictation floating contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} settingsPortalId="product-voice-settings" onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
                         ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
                         transcript: "",
                         heard: "",
@@ -2194,6 +2195,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                  <div className="flex flex-wrap items-center gap-2">
                                    <VoiceDictation member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true}
                                      showVoicePreference={false}
+                                     hideVoiceSettings
+                                     onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)}
                                      key={`suggestion-mic-${proposal.name}`}
                                      clearTranscriptSignal={suggestionVoiceTranscriptResetSignal}
                                      onUtterance={(text) => applySuggestionVoice(proposal.name, text)}
@@ -2850,7 +2853,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               }}
               placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras"
             />
-            <VoiceDictation showVoicePreference={false} member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
+            <VoiceDictation showVoicePreference={false} hideVoiceSettings onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)} member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
           </div>
           <p className="mt-2 text-xs text-slate-500">Fale o que você lembra do produto. O Órbit prepara uma pesquisa geral e só aplica depois que você confirmar.</p>
           {voiceSearchProposal && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-cyan-300/40 p-2 text-sm">

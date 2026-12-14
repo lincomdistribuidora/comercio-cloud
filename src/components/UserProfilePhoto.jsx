@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Camera, Pencil, Trash2, UserRound } from "lucide-react";
 import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { updateProfile } from "firebase/auth";
 import { firebase, isFirebase } from "../infrastructure/firebase";
+import { publishProfilePhoto, readProfilePhoto, subscribeProfilePhoto } from "../domain/profilePhotoSync";
 
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -13,7 +14,10 @@ export function UserProfilePhoto({ user }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const inputRef = useRef(null);
-  const photoURL = photoState.uid === uid ? photoState.url : user?.photoURL || "";
+  const photoURL = photoState.uid === uid ? photoState.url : readProfilePhoto(uid, user?.photoURL || "");
+  useEffect(() => subscribeProfilePhoto(({ uid: changedUid, url }) => {
+    if (changedUid === uid) setPhotoState({ uid, url });
+  }), [uid]);
 
   async function savePhoto(event) {
     const file = event.target.files?.[0];
@@ -37,6 +41,7 @@ export function UserProfilePhoto({ user }) {
       const url = await getDownloadURL(destination);
       await updateProfile(currentUser, { photoURL: url });
       setPhotoState({ uid, url });
+      publishProfilePhoto(uid, url);
       setMessage("Foto de perfil atualizada.");
     } catch (error) {
       setMessage(error.message || "Não foi possível salvar a foto.");
@@ -62,6 +67,7 @@ export function UserProfilePhoto({ user }) {
     try {
       await updateProfile(currentUser, { photoURL: null });
       setPhotoState({ uid, url: "" });
+      publishProfilePhoto(uid, "");
       setMessage("Foto de perfil removida.");
     } catch (error) {
       setMessage(error.message || "Não foi possível atualizar o perfil.");
