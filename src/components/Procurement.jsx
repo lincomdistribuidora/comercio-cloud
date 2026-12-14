@@ -161,11 +161,12 @@ export function Procurement({ data, member, run, busy, tenantId, onOpenProducts,
               <Field label={t("product")}>{productSelect("productId")}</Field>
               <Field label={t("nav.suppliers")}>{supplierSelect}</Field>
               <Field
+                key={selected}
                 name="packSize"
-                label={t("products.factor")}
+                label="Unidades por embalagem (cadastradas no produto)"
                 type="number"
-                min="1"
-                defaultValue="1"
+                value={product?.packSize || ""}
+                readOnly
                 required
               />
               <Field
