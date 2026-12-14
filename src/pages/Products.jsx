@@ -1599,7 +1599,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     </details>
                   )}
 
-              {voiceResult && (
+              {voiceResult?.proposals?.length > 0 && (
                 <details
                   open={voiceSuggestionsExpanded}
                   onToggle={(event) => setVoiceSuggestionsExpanded(event.currentTarget.open)}
