@@ -15,6 +15,11 @@ export function Sales(props) {
   const { data: d, member, busy, saleContext } = props,
     customers = Array.isArray(d?.customers) ? d.customers : [],
     products = Array.isArray(d?.products) ? d.products : [],
+    settings = d?.settings || {},
+    modules = new Set(Array.isArray(settings.enabledModules) ? settings.enabledModules : []),
+    hasProducts = modules.has("products") && products.some((item) => !item.archived),
+    hasPricedServices = modules.has("services") && (settings.barbershop?.services || []).some((item) => item.active !== false && Number.isSafeInteger(item.priceCents) && item.priceCents > 0),
+    hasSaleCatalog = hasProducts || hasPricedServices,
     { t } = useTranslation(),
     u = (k) => t("salesUX." + k);
   const draftKey = `orbita-sale-draft:${props.tenantId}:${props.user?.uid || member.uid}`;
@@ -22,7 +27,7 @@ export function Sales(props) {
     () => !!readSaleDraft(globalThis.sessionStorage, draftKey),
   );
   const [view, setView] = useState(
-      saleContext?.customerId && !hasDraft ? "new" : "list",
+      saleContext?.customerId && !hasDraft && hasSaleCatalog ? "new" : "list",
     ),
     [detailOrigin, setDetailOrigin] = useState("list"),
     [selected, setSelected] = useState(""),
@@ -49,6 +54,7 @@ export function Sales(props) {
     invalidPeriod = !dateStart || !dateEnd || dateStart > dateEnd,
     p = (key) => t("salesPeriod." + key);
   function start() {
+    if (!hasSaleCatalog) return;
     setSaved(false);
     setView("new");
   }
@@ -66,6 +72,7 @@ export function Sales(props) {
         onBack={back}
         onOpenServices={props.onOpenServices}
         onOpenSettings={props.onOpenSettings}
+        onOpenProducts={props.onOpenProducts}
         onSaved={() => {
           setHasDraft(false);
           setSaved(true);
@@ -137,12 +144,19 @@ export function Sales(props) {
             {u("listHint")}
           </p>
         </div>
-        {can(member, "sales.create") && !hasDraft && (
+        {can(member, "sales.create") && !hasDraft && hasSaleCatalog && (
           <Button disabled={busy} onClick={start}>
-            {u(hasDraft ? "resume" : "new")}
+            {u("new")}
           </Button>
         )}
       </div>
+      {can(member, "sales.create") && !hasSaleCatalog && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+          <p className="font-semibold">Ainda não há produtos ou serviços disponíveis para venda.</p>
+          <p className="mt-1">Cadastre pelo menos um item no catálogo para iniciar uma venda.</p>
+          <Button type="button" secondary className="mt-3" onClick={props.onOpenProducts}>Cadastrar produto</Button>
+        </div>
+      )}
       <Button secondary onClick={() => setView("tables")}>
         {t("tables.title")} (
         {(d.tables || []).filter((table) => table.status === "open").length})

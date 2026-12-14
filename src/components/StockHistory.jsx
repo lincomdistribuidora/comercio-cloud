@@ -31,7 +31,7 @@ export function StockHistory({ movements, locale = "pt-BR" }) {
     );
   }
   return (
-    <Card title={t("stockPage.history")}>
+    <Card title={t("stockPage.history")} collapsible>
       <p className="mb-4 text-sm text-slate-500 dark:text-slate-300">
         {u("movementHint")}
       </p>

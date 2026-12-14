@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
 const Menus = lazy(() => import("./pages/Menus.jsx").then((m) => ({ default: m.Menus })));
 const TransportWorkspace = lazy(() => import("./pages/TransportWorkspace.jsx").then((m) => ({ default: m.TransportWorkspace })));
@@ -6,6 +6,7 @@ const Storefront = lazy(() => import("./pages/Storefront.jsx").then((m) => ({ de
 const WebsiteSettings = lazy(() => import("./pages/WebsiteSettings.jsx").then((m) => ({ default: m.WebsiteSettings })));
 import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
+import { UserProfilePhoto } from "./components/UserProfilePhoto";
 import { LoadingSplash } from "./components/LoadingSplash";
 import { ConnectionStatus } from "./components/ConnectionStatus";
 import { StorageStatus } from "./components/StorageStatus";
@@ -90,6 +91,10 @@ import { recordClientError } from "./observability/clientErrors";
 export default function App() {
   const [page, setPage] = useState("overview");
   const [visitedPages, setVisitedPages] = useState(["overview"]);
+  const [activeVoiceListening, setActiveVoiceListening] = useState(false);
+  const [pendingVoiceNavigation, setPendingVoiceNavigation] = useState(null);
+  const activeVoiceInstancesRef = useRef(new Set());
+  const closeVoiceNavigationRef = useRef(null);
   const [pageSnapshots, setPageSnapshots] = useState({});
   const pageScrollPositions = useRef({});
   const workspaceScope = useRef("");
@@ -116,6 +121,17 @@ export default function App() {
       pageScrollPositions.current = {};
     }
   }, [w.user?.uid, w.user?.platformAdmin, w.tenantId]);
+
+  useEffect(() => {
+    if (!activeVoiceListening) return undefined;
+    const warnBeforeLeaving = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    globalThis.addEventListener?.("beforeunload", warnBeforeLeaving);
+    return () => globalThis.removeEventListener?.("beforeunload", warnBeforeLeaving);
+  }, [activeVoiceListening]);
+
   useLayoutEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       window.scrollTo({ top: pageScrollPositions.current[page] || 0, left: 0 });
@@ -247,7 +263,8 @@ export default function App() {
     }
     return () => { if (frame) window.cancelAnimationFrame(frame); };
   }, [currentUserUid, isPlatformAdmin]);
-  function navigate(next) {
+  const commitNavigation = useCallback((next) => {
+    if (!next || next === page) return;
     pageScrollPositions.current[page] = window.scrollY;
     if (w.data && w.user?.uid && w.tenantId) {
       const key = `${w.user.uid}:${w.tenantId}:${page}`;
@@ -257,7 +274,34 @@ export default function App() {
     setPage(next);
     if (w.user?.uid) localStorage.setItem(`orbita:last-page:${w.user.uid}`, next);
     setMobile(false);
+  }, [page, w.data, w.user, w.tenantId]);
+
+  function navigate(next) {
+    if (!next || next === page) return;
+    if (activeVoiceInstancesRef.current.size > 0) {
+      setPendingVoiceNavigation(next);
+      return;
+    }
+    commitNavigation(next);
   }
+  useEffect(() => {
+    const onVoiceListeningChange = (event) => {
+      const { id, listening } = event.detail || {};
+      if (!id) return;
+      const activeInstances = activeVoiceInstancesRef.current;
+      if (listening) activeInstances.add(id);
+      else activeInstances.delete(id);
+      setActiveVoiceListening(activeInstances.size > 0);
+      if (activeInstances.size === 0 && closeVoiceNavigationRef.current) {
+        const next = closeVoiceNavigationRef.current;
+        closeVoiceNavigationRef.current = null;
+        commitNavigation(next);
+      }
+    };
+    globalThis.addEventListener?.("orbita:voice-listening-change", onVoiceListeningChange);
+    return () => globalThis.removeEventListener?.("orbita:voice-listening-change", onVoiceListeningChange);
+  }, [commitNavigation]);
+
   function goBack() {
     if (!backRegistry.back) return;
     backRegistry.back();
@@ -441,6 +485,8 @@ export default function App() {
     tenantName: w.tenant.name,
     onRestored: w.reload,
     onOpenServices: () => { navigate("services"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenProducts: () => { navigate("products"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenSuppliers: () => { navigate("suppliers"); setMobile(false); window.scrollTo({ top: 0 }); },
     onOpenSettings: () => { navigate("settings"); setMobile(false); window.scrollTo({ top: 0 }); },
     user: w.user,
     saleContext,
@@ -535,6 +581,7 @@ export default function App() {
               settings={appData?.settings}
             />
           </div>
+          <UserProfilePhoto user={w.user} />
           <div className="my-5 rounded-xl bg-mist p-3" data-help-workspace>
             <p className="mb-2 text-xs text-slate-400 dark:text-slate-400">
               {w.user.platformAdmin ? "Administrador da plataforma" : t("workspace")}
@@ -832,6 +879,54 @@ export default function App() {
           </footer>
         </main>
       </div>
+      {pendingVoiceNavigation && (
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/70 p-4" role="presentation">
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="voice-navigation-title"
+            aria-describedby="voice-navigation-description"
+            className="w-full max-w-lg rounded-2xl border border-cyan-300 bg-surface p-5 text-ink shadow-2xl dark:border-cyan-800 dark:bg-slate-900 dark:text-slate-100"
+          >
+            <h2 id="voice-navigation-title" className="text-lg font-bold">O Órbit está usando o microfone</h2>
+            <p id="voice-navigation-description" className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              Escolha o que fazer antes de abrir outra página. Você pode fechar a escuta e navegar, continuar com o microfone aberto ou cancelar e permanecer nesta página.
+            </p>
+            <div className="mt-5 grid gap-2 sm:grid-cols-1">
+              <Button
+                type="button"
+                onClick={() => {
+                  const next = pendingVoiceNavigation;
+                  setPendingVoiceNavigation(null);
+                  closeVoiceNavigationRef.current = next;
+                  if (activeVoiceInstancesRef.current.size === 0) {
+                    closeVoiceNavigationRef.current = null;
+                    commitNavigation(next);
+                    return;
+                  }
+                  globalThis.dispatchEvent?.(new CustomEvent("orbita:stop-voice"));
+                }}
+              >
+                Fechar microfone e navegar
+              </Button>
+              <Button
+                type="button"
+                secondary
+                onClick={() => {
+                  const next = pendingVoiceNavigation;
+                  setPendingVoiceNavigation(null);
+                  commitNavigation(next);
+                }}
+              >
+                Navegar mantendo microfone aberto
+              </Button>
+              <Button type="button" secondary onClick={() => setPendingVoiceNavigation(null)}>
+                Cancelar e permanecer nesta página
+              </Button>
+            </div>
+          </section>
+        </div>
+      )}
     </PanelBackContext.Provider>
   );
 }

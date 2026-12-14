@@ -7,7 +7,7 @@ import { searchProducts } from "../domain/productDiscovery";
 import { ManageItem } from "../components/ManageItem";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
@@ -19,11 +19,11 @@ import {
 } from "../domain/policy";
 import { money, form } from "./shared";
 const DEFAULT_PRODUCT_ICONS = [
+  { id: "cart", label: "Carrinho / outros produtos", glyph: "cart" },
   { id: "drink", label: "Bebidas / drinks", glyph: "drink" },
   { id: "candy", label: "Balas e doces", glyph: "candy" },
   { id: "cigarette", label: "Cigarros", glyph: "cigarette" },
   { id: "package", label: "Embalagem", glyph: "package" },
-  { id: "cart", label: "Outros produtos", glyph: "cart" },
   { id: "wine", label: "Vinho", glyph: "wine" },
 ];
 const ICON_GLYPHS = { drink: "🥤", candy: "🍬", cigarette: "🚬", package: "📦", cart: "🛒", wine: "🍷", coffee: "☕", milk: "🥛", tag: "🏷️", box: "🧰" };
@@ -100,6 +100,16 @@ function sanitizeProductIconSvg(source) {
 }
 
 /** Cadastro de produto; embalagem tem fator fixo e preço é sempre por unidade-base. */
+function ProductDisclosureIcon({ open }) {
+  return (
+    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-slate-300 text-slate-700 dark:border-slate-600 dark:text-slate-200" aria-hidden="true">
+      <svg viewBox="0 0 24 24" className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+    </span>
+  );
+}
+
 export function Products({ data: d, member, run, busy, tenantId }) {
   const { t } = useTranslation();
   const [showArchived, setShowArchived] = useState(false);
@@ -121,11 +131,26 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [voiceResult, setVoiceResult] = useState(null),
     [voiceListening, setVoiceListening] = useState(false),
     [voiceEditingField, setVoiceEditingField] = useState(""),
+    [voiceAttentionExpanded, setVoiceAttentionExpanded] = useState(true),
+    [voiceSuggestionsExpanded, setVoiceSuggestionsExpanded] = useState(true),
+    [voiceSuggestionAction, setVoiceSuggestionAction] = useState("accept"),
+    [identityVisualExpanded, setIdentityVisualExpanded] = useState(false),
+    [manualProductInfoExpanded, setManualProductInfoExpanded] = useState(false),
+    [manualDescriptionExpanded, setManualDescriptionExpanded] = useState(false),
+    [manualPreviewExpanded, setManualPreviewExpanded] = useState(false),
+    [manualInvoiceExpanded, setManualInvoiceExpanded] = useState(false),
+    [manualPricingExpanded, setManualPricingExpanded] = useState(false),
+    [orbitAssistantExpanded, setOrbitAssistantExpanded] = useState(false),
+    [orbitConversationExpanded, setOrbitConversationExpanded] = useState(false),
+    [manualFieldsExpanded, setManualFieldsExpanded] = useState(false),
+    [expandedVoiceProposals, setExpandedVoiceProposals] = useState([]),
+    [selectedVoiceProposals, setSelectedVoiceProposals] = useState([]),
     suggestionMicReplaceRef = useRef(""),
     [selectedPendingField, setSelectedPendingField] = useState([]),
     [uppercaseSuggestions, setUppercaseSuggestions] = useState(false),
     [submitError, setSubmitError] = useState(""),
     [voiceSessionKey, setVoiceSessionKey] = useState(0),
+    [voiceTranscriptResetSignal, setVoiceTranscriptResetSignal] = useState(0),
     [stagedImageId, setStagedImageId] = useState(""),
     [stagedImageSource, setStagedImageSource] = useState(""),
     [voiceSearchProposal, setVoiceSearchProposal] = useState(""),
@@ -147,7 +172,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (name === "barcode") return String(barcode || product?.barcode || fallback || "");
     if (name === "price" || name === "cost") return String(product ? Number(product[name] || 0) / 100 : fallback || "");
     if (name === "unit") return String(product?.unit || fallback || "un");
-    if (name === "productIcon") return String(product?.productIcon || fallback || "package");
+    if (name === "productIcon") return String(product?.productIcon || fallback || "cart");
     if (name === "productColor") return String(product?.productColor || fallback || "#0f766e");
     return String(product?.[name] ?? fallback ?? "");
   }
@@ -161,6 +186,65 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       })
       .map(([, label]) => label);
   }
+  function voiceTipValue(name, label) {
+    const value = (fieldName) => String(productFieldValue(fieldName, "", edit, productFormValues) ?? "").trim();
+    const pending = voiceResult?.proposals?.find((proposal) =>
+      proposal.name === name && !voiceResult?.accepted?.includes(name) && String(proposal.value ?? "").trim()
+    );
+    if (pending) return String(pending.value).trim();
+    const current = value(name);
+    if (current) return current;
+
+    const latestProduct = Array.isArray(d.products) ? d.products[0] : null;
+    const productName = value("name") || String(latestProduct?.name || latestProduct?.invoiceName || "").trim();
+    const variant = value("variant") || String(latestProduct?.variant || "").trim();
+    if (name === "productFamily") {
+      const family = String(latestProduct?.productFamily || "").trim();
+      if (family) return family;
+      const inferredBrand = productName
+        .replace(/^mostrar\s+/i, "")
+        .replace(/\s+(?:lata|garrafa|long neck|caixa|fardo|pacote|\d+(?:[,.]\d+)?\s*(?:ml|l|g|kg))\b.*$/i, "")
+        .trim();
+      return inferredBrand || "Coca-Cola";
+    }
+    if (name === "invoiceName") return [productName, variant].filter(Boolean).join(" ") || "nome do produto na nota";
+    if (name === "description") return [productName, variant].filter(Boolean).join(" ") || "descrição do produto";
+    if (name === "variant") return variant || "350 ml";
+    if (name === "category") return String(latestProduct?.category || "").trim() || "Bebidas";
+    if (name === "sku") return "PRD-001";
+    if (name === "barcode") return "7891234567890";
+    if (name === "unit") return "unidade";
+    if (name === "packName") return "caixa";
+    if (name === "packSize") return "12 unidades";
+    if (name === "price") return "6 reais";
+    if (name === "cost") return "5 reais";
+    if (name === "minStock") return "3 unidades";
+    const fallback = String(voiceFieldExamples[name] || voiceFieldExamplePlaceholders?.[name] || label || "valor desejado");
+    return fallback.replace(/^(?:marca|família|código do produto|código interno|nome do produto|categoria|descrição|unidade-base|tipo de embalagem|cor|ícone)\s+/i, "").trim();
+  }
+  function voiceMissingTip(name, label) {
+    let tip = voiceMissingTips[label] || "Informe este campo.";
+    if (name === "productFamily") {
+      const brandExample = voiceTipValue("productFamily", label);
+      tip = "Diga a marca ou linha que identifica o produto. Exemplo: “família do produto " + brandExample + "”."; 
+    } else if (name === "description") {
+      tip = "Complete a descrição com características que diferenciem o produto, como tipo, modelo ou conservação.";
+    } else if (name === "invoiceName") {
+      tip = "Diga o nome que deve aparecer na nota fiscal.";
+    } else if (name === "sku") {
+      tip = "Informe um código interno curto e único, por exemplo “PRD-001”.";
+    } else if (name === "barcode") {
+      tip = "Informe o código de barras, falando os números em sequência.";
+    }
+
+    const targets = selectedPendingField.filter((targetName) => trackedVoiceFieldNames.has(targetName));
+    const selectedOnlyThisField = targets.length === 1 && targets[0] === name;
+    const valueToSay = voiceTipValue(name, label);
+    const command = selectedOnlyThisField
+      ? valueToSay
+      : "cadastrar " + (voiceFieldPhrases[name] || label.toLowerCase()) + " " + valueToSay;
+    return `${tip} (diga: ${command})`;
+  }
   function voiceValuesFromProduct(product) {
     if (!product) return {};
     const values = Object.fromEntries(trackedVoiceFields.map(([name]) => {
@@ -171,7 +255,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
           : product[name] ?? "";
       return [name, String(value)];
     }));
-    values.productIcon = String(product.productIcon || "package");
+    values.productIcon = String(product.productIcon || "cart");
     values.productColor = String(product.productColor || "#0f766e");
     return values;
   }
@@ -185,15 +269,23 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setSubmitError("");
     setVoiceListening(false);
     setVoiceEditingField("");
+    setExpandedVoiceProposals([]);
+    setSelectedVoiceProposals([]);
+    setOrbitAssistantExpanded(false);
+    setOrbitConversationExpanded(false);
+    setManualFieldsExpanded(false);
+    setIdentityVisualExpanded(false);
+    setManualProductInfoExpanded(false);
+    setManualDescriptionExpanded(false);
+    setManualPreviewExpanded(false);
+    setManualInvoiceExpanded(false);
+    setManualPricingExpanded(false);
+    setVoiceSuggestionAction("accept");
     setVoiceResult({
       proposals: [], accepted: [], dismissed: [], notes: [],
       missing: missingVoiceFields(product, values), transcript: "", heard: "", message: "",
     });
   }
-  useEffect(() => {
-    voiceTargetFieldRef.current = [];
-    voiceFocusedFieldRef.current = null;
-  }, [creating, edit?.id]);
   const categories = [
     ...new Set([
       "Bebidas",
@@ -301,7 +393,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (category) putIfEmpty("category", category);
     const icon = isDrink ? "drink" : isCandy ? "candy" : isCigarette ? "cigarette" : "";
     if (icon) {
-      putIfEmpty("productIcon", icon, "package");
+      putIfEmpty("productIcon", icon, "cart");
       putIfEmpty("productColor", isDrink ? "#0ea5e9" : isCandy ? "#f59e0b" : "#64748b", "#0f766e");
     }
     const proposals = Object.entries(fields).map(([name, value]) => ({ name, value: String(value) }));
@@ -456,13 +548,13 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     minStock: "Estoque mínimo",
   };
   const voiceMissingTips = {
-    "Nome do produto": "Diga, por exemplo, “nome do produto Coca-Cola lata 350 ml”.",
-    "Código do produto": "Diga “código do produto” ou “código interno” e fale o identificador, por exemplo “BEB-COC-ORG-350”.",
+    "Nome do produto": "Diga “nome do produto” e informe como ele é conhecido pelos clientes.",
+    "Código do produto": "Diga “código do produto” ou “código interno” e informe um identificador único, por exemplo “PRD-001”.",
     "Categoria / grupo": "Diga uma categoria ampla, por exemplo “categoria bebidas”, “categoria balas” ou “categoria cigarros”.",
     "Tamanho / apresentação": "Diga, por exemplo, “lata 350 ml”.",
-    "Família / marca do produto": "Diga uma marca ou linha, por exemplo “família do produto Coca-Cola”. Categoria é o grupo amplo; família é a marca ou linha.",
-    "Descrição do produto": "Diga “descrição do produto: Refrigerante Coca-Cola Lata 350 ml Original”.",
-    "Nome do produto na nota": "Diga “nome do produto na nota Coca-Cola lata 350 ml”.",
+    "Família / marca do produto": "Diga a marca ou linha do produto. A categoria é o grupo amplo; a família identifica a marca ou linha.",
+    "Descrição do produto": "Diga “descrição do produto” e informe tipo, modelo ou característica que diferencie o item.",
+    "Nome do produto na nota": "Diga “nome do produto na nota” e informe o texto que deve aparecer na nota.",
     "Código de barras": "Diga “código de barras” e depois os números.",
     "Unidade-base": "Diga a unidade usada no estoque e nas vendas, por exemplo “unidade”.",
     "Tipo de embalagem": "Diga “tipo de embalagem caixa”, “fardo” ou “pacote”.",
@@ -512,15 +604,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     return parseProductVoice(text, { packSize, packSizePending: !enteredPackSize && pendingPackSize > 0 });
   }
   function resetVoiceCaptureForSelection(message) {
-    if (voiceListening) {
-      setVoiceListening(false);
-      setVoiceSessionKey((key) => key + 1);
-    }
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     setVoiceResult((current) => current ? {
       ...current,
       transcript: "",
       heard: "",
-      message,
+      message: voiceListening ? message + " O microfone continua ativo." : message,
     } : current);
   }
   function toggleVoiceTarget(name) {
@@ -533,14 +622,32 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       ? `A fala anterior foi limpa. Agora o Orbit vai sugerir somente: ${next.map((fieldName) => voiceFieldLabels[fieldName] || fieldName).join(", ")}.`
       : "A fala anterior foi limpa. Modo geral ativo: o Orbit pode identificar qualquer campo.");
   }
+  function selectOnlyVoiceField(name) {
+    if (!trackedVoiceFieldNames.has(name)) return;
+    voiceTargetFieldRef.current = [name];
+    voiceFocusedFieldRef.current = null;
+    setSelectedPendingField([name]);
+    resetVoiceCaptureForSelection(`O Orbit está preparado para ouvir somente: ${voiceFieldLabels[name] || name}.`);
+  }
   function selectAllVoiceFields() {
     voiceTargetFieldRef.current = [];
     setSelectedPendingField([]);
     voiceFocusedFieldRef.current = null;
     resetVoiceCaptureForSelection("Filtros removidos. Modo geral ativo: fale normalmente e o Orbit vai identificar todos os campos que conseguir.");
   }
+  const currentVoiceMissing = missingVoiceFields(edit, productFormValues);
+  const completeVoiceProposalNames = [...new Set((voiceResult?.proposals || [])
+    .filter((proposal) => !voiceResult?.accepted?.includes(proposal.name) && String(proposal.value ?? "").trim())
+    .map((proposal) => proposal.name))];
+  const selectedCompleteVoiceProposalNames = selectedVoiceProposals.filter((name) => completeVoiceProposalNames.includes(name));
+  const pendingVoiceProposalNames = new Set((voiceResult?.proposals || [])
+    .filter((proposal) => !voiceResult?.accepted?.includes(proposal.name) && String(proposal.value ?? "").trim())
+    .map((proposal) => proposal.name));
+  const unidentifiedVoiceFields = currentVoiceMissing
+    .map((label) => ({ label, name: trackedVoiceFields.find(([, fieldLabel]) => fieldLabel === label)?.[0] }))
+    .filter(({ name }) => name && !pendingVoiceProposalNames.has(name));
   function pendingVoiceFieldNames(required) {
-    return (voiceResult?.missing || [])
+    return currentVoiceMissing
       .map((label) => trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])
       .filter((name) => name && requiredVoiceFieldNames.has(name) === required);
   }
@@ -561,7 +668,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   const voiceFieldPhrases = {
     name: "nome do produto", sku: "código do produto", category: "categoria",
-    variant: "tamanho ou apresentação", productFamily: "família do produto",
+    variant: "tamanho ou apresentação", productFamily: "marca do produto",
     productColor: "cor de identificação", productIcon: "ícone do cartão",
     description: "descrição do produto", invoiceName: "nome do produto na nota",
     barcode: "código de barras", unit: "unidade-base", packName: "tipo de embalagem",
@@ -587,13 +694,52 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     minStock: /^(?:estoque\s+m[ií]nimo|m[ií]nimo)\s*/i,
   };
   const voiceFieldExamples = {
-    name: "Coca-Cola lata 350 ml", sku: "código do produto BEB-COC-ORG-350", category: "Bebidas",
-    variant: "lata 350 ml", productFamily: "Coca-Cola", productColor: "Amarelo",
-    productIcon: "bebidas", description: "Refrigerante Coca-Cola Lata 350 ml Original",
-    invoiceName: "Coca-Cola lata 350 ml", barcode: "7891234567890",
+    name: "Produto exemplo 350 ml", sku: "código do produto PRD-001", category: "Bebidas",
+    variant: "350 ml", productFamily: "marca Exemplo", productColor: "Amarelo",
+    productIcon: "bebidas", description: "Produto exemplo 350 ml com característica informada",
+    invoiceName: "Produto exemplo 350 ml", barcode: "7891234567890",
     unit: "unidade", packName: "caixa", packSize: "12 unidades por embalagem",
     price: "6 reais", cost: "5 reais", minStock: "3 fardos",
   };
+  const voiceFieldExamplePlaceholders = {
+    name: "nome", sku: "código interno", category: "categoria ou grupo",
+    variant: "tamanho ou apresentação", productFamily: "marca ou linha",
+    description: "descrição", invoiceName: "nome para a nota",
+    barcode: "números do código de barras", unit: "unidade-base",
+    packName: "tipo de embalagem", packSize: "quantidade por embalagem",
+    price: "valor de venda", cost: "valor de custo", minStock: "quantidade mínima",
+  };
+  function voiceExampleText() {
+    // workspace carrega produtos por createdAt desc; o primeiro é o último cadastrado.
+    const mostRecentProduct = Array.isArray(d.products) ? d.products[0] : null;
+    if (!mostRecentProduct) {
+      return "“Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”";
+    }
+    const productName = String(mostRecentProduct.name || mostRecentProduct.invoiceName || "produto").trim();
+    const details = [];
+    if (mostRecentProduct.category) details.push("categoria " + mostRecentProduct.category);
+    if (mostRecentProduct.productFamily) details.push("família/marca " + mostRecentProduct.productFamily);
+    const toVoiceMoney = (value) => {
+      const amount = Number(value || 0) / 100;
+      return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(amount) + (amount === 1 ? " real" : " reais");
+    };
+    if (Number(mostRecentProduct.price) > 0) details.push("venda " + toVoiceMoney(mostRecentProduct.price));
+    if (Number(mostRecentProduct.cost) > 0) details.push("custo " + toVoiceMoney(mostRecentProduct.cost));
+    if (mostRecentProduct.packName && Number(mostRecentProduct.packSize) > 0) {
+      const quantity = Number(mostRecentProduct.packSize);
+      details.push(mostRecentProduct.packName + " com " + quantity + " " + (quantity === 1 ? "unidade" : "unidades"));
+    } else if (mostRecentProduct.packName) {
+      details.push("embalagem " + mostRecentProduct.packName);
+    }
+    if (Number(mostRecentProduct.minStock) > 0) {
+      const unit = String(mostRecentProduct.unit || "un").trim();
+      details.push("estoque mínimo de " + mostRecentProduct.minStock + " " + (unit === "un" ? "unidades" : unit));
+    }
+    if (mostRecentProduct.sku) details.push("código do produto " + mostRecentProduct.sku);
+    const presentation = String(mostRecentProduct.variant || "").trim();
+    const productLabel = presentation ? productName + " " + presentation : productName;
+    return "“Cadastrar " + productLabel + (details.length ? ", " + details.join(", ") : "") + ".”";
+  }
   function editProductFieldWithVoice(name) {
     const currentValue = productFieldValue(name).trim();
     const phrase = voiceFieldPhrases[name] || voiceFieldLabels[name] || name;
@@ -604,8 +750,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     voiceTargetFieldRef.current = [name];
     setSelectedPendingField([name]);
     voiceFocusedFieldRef.current = null;
-    setVoiceListening(false);
-    setVoiceSessionKey((key) => key + 1);
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     setVoiceResult((current) => ({
       ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
       transcript: "",
@@ -614,8 +759,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       missing: missingVoiceFields(),
       message: (edit ? "Produto existente: fale para alterar este campo. " : "Produto novo: fale para criar/preencher este campo. ")
         + (currentValue ? "Valor atual: " + currentValue + ". " : "")
-        + "Exemplo: “" + command + "”. A escuta anterior foi encerrada e limpa.",
+        + "Exemplo: “" + command + "”. A fala anterior foi limpa; o microfone permanece no estado atual.",
     }));
+    setOrbitAssistantExpanded(true);
     setTimeout(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
   }
   function voiceFieldAction(name) {
@@ -685,7 +831,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const namingMode = read("namingMode", edit?.namingMode || "friendly");
     const enteredColor = read("productColor", edit?.productColor || "#0f766e");
     const color = /^#[0-9a-f]{6}$/i.test(enteredColor) ? enteredColor : "#0f766e";
-    const iconId = read("productIcon", edit?.productIcon || "package");
+    const iconId = read("productIcon", edit?.productIcon || "cart");
     const iconDef = productIconOptions.find((item) => item.id === iconId);
     return {
       name: namingMode === "invoice" && invoiceName ? invoiceName : name,
@@ -714,7 +860,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }, 0);
   }
   function voiceFieldVisible(name) {
-    return Boolean(productFieldValue(name).trim() || selectedPendingField.includes(name));
+    return Boolean(manualFieldsExpanded || productFieldValue(name).trim() || selectedPendingField.includes(name));
   }
   function missingRequiredVoiceFieldNames(values = productFormValues) {
     return [...requiredVoiceFieldNames].filter((name) => {
@@ -729,14 +875,17 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const missing = missingRequiredVoiceFieldNames(values).map((name) => voiceFieldLabels[name] || name);
     setSubmitError(missing.length ? `Não é possível salvar ainda. Preencha os campos obrigatórios: ${missing.join(", ")}.` : "");
   }
-  function captureProductFormValues() {
+  function readProductFormValues() {
     const form = formRef.current;
-    if (!form) return;
-    const values = Object.fromEntries(
+    if (!form) return productFormValues;
+    return Object.fromEntries(
       Array.from(form.elements)
         .filter((field) => field.name)
         .map((field) => [field.name, field.value]),
     );
+  }
+  function captureProductFormValues() {
+    const values = readProductFormValues();
     setProductFormValues(values);
     refreshVoiceMissing(values);
   }
@@ -763,7 +912,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   function savedVoiceFieldValue(name) {
     if (!edit) return undefined;
     if (name === "price" || name === "cost") return Number(edit[name] || 0) / 100;
-    if (name === "productIcon") return edit.productIcon || "package";
+    if (name === "productIcon") return edit.productIcon || "cart";
     if (name === "productColor") return edit.productColor || "#0f766e";
     return edit[name];
   }
@@ -916,10 +1065,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         for (const name of proposalMap.keys()) {
           if (!selectedSet.has(name)) proposalMap.delete(name);
         }
-        accepted = accepted.filter((name) => selectedSet.has(name));
+        // Accepted fields stay protected even when the user narrows the active voice filter.
         dismissed = dismissed.filter((name) => selectedSet.has(name));
       }
       for (const proposal of scopedProposals) {
+        const explicitlyTargeted = selectedSet.has(proposal.name);
+        if (accepted.includes(proposal.name) && !explicitlyTargeted) continue;
         dismissed = dismissed.filter((name) => name !== proposal.name);
         const field = formRef.current?.elements.namedItem(proposal.name);
         if (accepted.includes(proposal.name)
@@ -1026,11 +1177,17 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (!field) return;
     setVoiceFieldValue(field, name === "productColor" ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value) : proposal.value);
     if (name === "barcode") field.value = String(proposal.value);
-    syncSubmitError();
-    const missing = missingVoiceFields();
-    setVoiceListening(false);
-    setVoiceSessionKey((key) => key + 1);
-    setVoiceEditingField((current) => current === name ? "" : current);
+    const acceptedValues = readProductFormValues();
+    setProductFormValues(acceptedValues);
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
+    const remainingTargets = activeVoiceTargetNames().filter((targetName) => targetName !== name);
+    voiceTargetFieldRef.current = remainingTargets;
+    setSelectedPendingField(remainingTargets);
+    syncSubmitError(acceptedValues);
+    const missing = missingVoiceFields(edit, acceptedValues);
+    setVoiceEditingField("");
+    setExpandedVoiceProposals([]);
+    setSelectedVoiceProposals((current) => current.filter((selectedName) => selectedName !== name));
     suggestionMicReplaceRef.current = "";
     setVoiceResult((current) => {
       if (!current) return current;
@@ -1045,7 +1202,51 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       };
     });
   }
+  function acceptSelectedVoiceProposals() {
+    const selectedNames = selectedCompleteVoiceProposalNames.filter((name) => completeVoiceProposalNames.includes(name));
+    if (!selectedNames.length) return;
+    const acceptedNames = [];
+    for (const name of selectedNames) {
+      const proposal = voiceResult?.proposals?.find((item) => item.name === name);
+      const field = formRef.current?.elements.namedItem(name);
+      if (!proposal || !field || !String(proposal.value ?? "").trim()) continue;
+      const value = name === "productColor"
+        ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value)
+        : proposal.value;
+      setVoiceFieldValue(field, value);
+      if (name === "barcode") field.value = String(value);
+      acceptedNames.push(name);
+    }
+    if (!acceptedNames.length) return;
+    const acceptedValues = readProductFormValues();
+    setProductFormValues(acceptedValues);
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
+    const remainingTargets = activeVoiceTargetNames().filter((targetName) => !acceptedNames.includes(targetName));
+    voiceTargetFieldRef.current = remainingTargets;
+    setSelectedPendingField(remainingTargets);
+    syncSubmitError(acceptedValues);
+    setVoiceEditingField("");
+    setExpandedVoiceProposals([]);
+    setSelectedVoiceProposals([]);
+    suggestionMicReplaceRef.current = "";
+    const missing = missingVoiceFields(edit, acceptedValues);
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const accepted = [...new Set([...current.accepted, ...acceptedNames])];
+      return {
+        ...current,
+        accepted,
+        missing,
+        transcript: "",
+        heard: "",
+        message: acceptedNames.length === 1
+          ? "Sugestão aceita e aplicada. Os cartões foram recolhidos."
+          : acceptedNames.length + " sugestões aceitas e aplicadas. Os cartões foram recolhidos.",
+      };
+    });
+  }
   function rejectVoiceProposal(name) {
+    setSelectedVoiceProposals((current) => current.filter((selectedName) => selectedName !== name));
     setVoiceResult((current) => {
       if (!current) return current;
       const dismissed = [...new Set([...current.dismissed, name])];
@@ -1054,18 +1255,43 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       return { ...current, proposals, dismissed, missing };
     });
   }
+  function rejectSelectedVoiceProposals() {
+    const rejectedNames = selectedCompleteVoiceProposalNames
+      .filter((name) => completeVoiceProposalNames.includes(name));
+    if (!rejectedNames.length) return;
+    setSelectedVoiceProposals([]);
+    setExpandedVoiceProposals((current) => current.filter((name) => !rejectedNames.includes(name)));
+    setVoiceResult((current) => {
+      if (!current) return current;
+      const proposals = current.proposals.filter((proposal) => !rejectedNames.includes(proposal.name));
+      const dismissed = [...new Set([...current.dismissed, ...rejectedNames])];
+      return {
+        ...current,
+        proposals,
+        dismissed,
+        missing: missingVoiceFields(edit, productFormValues),
+        message: rejectedNames.length === 1
+          ? "Sugestão recusada. O microfone continua no estado atual."
+          : rejectedNames.length + " sugestões recusadas. O microfone continua no estado atual.",
+      };
+    });
+  }
   function startNewVoiceAttempt() {
-    setVoiceListening(false);
     voiceFocusedFieldRef.current = null;
-    setVoiceSessionKey((key) => key + 1);
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     setVoiceResult((current) => current ? ({
       ...current,
       transcript: "",
       heard: "",
-      message: "Conversa limpa. As sugestões e os campos selecionados foram mantidos; ative o Orbit para continuar.",
+      message: voiceListening
+        ? "Fala anterior limpa. As sugestões e os campos selecionados foram mantidos; o microfone continua ouvindo."
+        : "Fala anterior limpa. As sugestões e os campos selecionados foram mantidos; ative o Orbit para continuar.",
     }) : current);
   }
   function clearVoiceSuggestions() {
+    setVoiceEditingField("");
+    setExpandedVoiceProposals([]);
+    setSelectedVoiceProposals([]);
     setVoiceResult((current) => {
       if (!current) return current;
       const missing = missingVoiceFields();
@@ -1193,11 +1419,39 @@ export function Products({ data: d, member, run, busy, tenantId }) {
              onChange={captureProductFormValues}
              className="grid gap-4 sm:grid-cols-3"
           >
-            <div id="orbit-product-assistant" className="sm:col-span-3 rounded-xl border border-cyan-300/50 bg-cyan-50 p-4 dark:border-cyan-800/60 dark:bg-cyan-950/20">
-              <div className="flex items-start gap-3">
-                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-cyan-700 text-2xl text-white" aria-hidden="true">🤖</div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-semibold">Converse com o Orbit para cadastrar</h3>
+            <details
+              id="orbit-product-assistant"
+              open={orbitAssistantExpanded}
+              onToggle={(event) => {
+                const isOpen = event.currentTarget.open;
+                setOrbitAssistantExpanded(isOpen);
+              }}
+              className="sm:col-span-3 rounded-xl border border-cyan-300/50 bg-cyan-50 dark:border-cyan-800/60 dark:bg-cyan-950/20"
+            >
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-700 text-xl text-white" aria-hidden="true">🤖</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">Preencher com o Órbit</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Expanda para conversar, revisar e aceitar sugestões.</span>
+                </span>
+                <ProductDisclosureIcon open={orbitAssistantExpanded} />
+              </summary>
+              <div className="border-t border-cyan-300/50 p-4 dark:border-cyan-800/60">
+              <details
+                open={orbitConversationExpanded}
+                onToggle={(event) => setOrbitConversationExpanded(event.currentTarget.open)}
+                className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                  <span className="min-w-0">
+                    <span className="block font-semibold">Fale com o Órbit ou revise as sugestões</span>
+                    <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Microfone, filtros de campo e orientação de fala.</span>
+                  </span>
+                  <ProductDisclosureIcon open={orbitConversationExpanded} />
+                </summary>
+                <div className="border-t border-cyan-200 dark:border-cyan-900">
+              <div className="px-3 pb-3">
+                <div>
                   <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-md border border-cyan-300 bg-white/70 p-3 text-sm font-medium dark:border-cyan-800 dark:bg-slate-950/30">
                     <input
                       type="checkbox"
@@ -1209,7 +1463,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Marque os campos abaixo para definir o que o Orbit deve escutar. Com campos selecionados, as sugestões só serão acrescentadas para eles; sem seleção, o modo geral continua ativo.</p>
                   
                   <div className="mt-3">
-                    <VoiceDictation key={voiceSessionKey} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
+                    <VoiceDictation floating contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
                       ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
                       transcript: "",
                       heard: "",
@@ -1220,7 +1474,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     }))} label="Ativar Orbit" activeLabel="Parar Orbit" />
                   </div>
                 </div>
-              </div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <Button type="button" secondary onClick={selectAllVoiceFields}>{selectedPendingField.length ? "Limpar filtros e campos selecionados" : "Falar com todos os campos"}</Button>
                     <span className="text-sm text-slate-600 dark:text-slate-300">
@@ -1232,13 +1485,27 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita cada sugestão. Mudar o modo limpa apenas a fala atual e mantém as sugestões já criadas.</p>
                   {voiceResult?.heard && <p className="mt-2 rounded-md bg-cyan-100 p-2 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
                   {voiceResult?.message && <p role="status" className="mt-2 rounded-md border border-cyan-300 bg-white/80 p-2 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
-<p className="mt-3 text-xs text-slate-600 dark:text-slate-300">Exemplo: “Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”</p>
+<p className="mt-3 text-xs text-slate-600 dark:text-slate-300"><b>Exemplo de cadastro:</b> {voiceExampleText()}</p>
+                  <p className="px-3 pb-3 text-xs text-slate-500 dark:text-slate-400">{u("voiceProductHint")}</p>
+                </div>
+              </div>
+              </details>
 {voiceResult && (
-                    <div className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm dark:border-amber-600 dark:bg-amber-950/30" aria-live="polite">
-                      <p className="font-semibold text-amber-950 dark:text-amber-100">{voiceResult.missing.length ? "Campos que ainda precisam de atenção" : "Campos do formulário conferidos"}</p>
-                      <p className="mt-1 text-amber-900 dark:text-amber-100">{voiceResult.missing.length ? "Os campos obrigatórios abaixo precisam ser preenchidos para salvar. Uma sugestão pendente não conta como preenchimento; aceite-a ou digite o valor." : "Não há campos vazios acompanhados pelo Orbit."}</p>
+                    <details
+                      open={voiceAttentionExpanded}
+                      onToggle={(event) => setVoiceAttentionExpanded(event.currentTarget.open)}
+                      className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 text-sm dark:border-amber-600 dark:bg-amber-950/30"
+                    >
+                      <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-3 text-amber-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600 dark:text-amber-100">
+                        <span>
+                          <span className="block font-semibold">{currentVoiceMissing.length ? "Campos que ainda precisam de atenção" : "Campos do formulário conferidos"}</span>
+                          <span className="mt-1 block text-amber-900 dark:text-amber-100">{currentVoiceMissing.length ? "Os campos vazios abaixo ainda precisam de atenção. O preenchimento é atualizado conforme você digita; aceite uma sugestão completa para aplicá-la diretamente." : "Não há campos vazios acompanhados pelo Orbit."}</span>
+                        </span>
+                        <ProductDisclosureIcon open={voiceAttentionExpanded} />
+                      </summary>
+                      <div className="px-3 pb-3" aria-live="polite">
                       {submitError && <p role="alert" className="mt-2 rounded border border-red-500 bg-red-50 p-2 font-medium text-red-800 dark:bg-red-950/30 dark:text-red-200">{submitError}</p>}
-                      {voiceResult.missing.length > 0 && (
+                      {currentVoiceMissing.length > 0 && (
                         <>
                           <label className="flex cursor-pointer items-center gap-2 rounded-md border border-cyan-300 px-3 py-2 text-sm font-medium dark:border-cyan-800">
                             <input
@@ -1250,14 +1517,28 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                             Selecionar todos os campos obrigatórios para falar ({pendingVoiceFieldNames(true).filter((name) => selectedPendingField.includes(name)).length}/{pendingVoiceFieldNames(true).length})
                           </label>
                           <ul className="mt-2 space-y-2">
-                            {voiceResult.missing.filter((label) => requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
+                            {currentVoiceMissing.filter((label) => requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
                               const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
-                              return <li key={label} className={`flex items-start gap-3 rounded-md p-2 ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" aria-label={`Selecionar ${label} para sugestões do Orbit`} checked={selectedPendingField.includes(name)} onChange={() => toggleVoiceTarget(name)} /><span><b>{label}:</b> {voiceMissingTips[label] || "Informe este campo."}</span></label></li>;
+                              const inlineProposal = voiceResult?.proposals?.find((proposal) => proposal.name === name && String(proposal.value ?? "").trim());
+                                  const alreadyAccepted = voiceResult?.accepted?.includes(name);
+                                  return (
+                                    <li key={label} className={`flex flex-col gap-2 rounded-md p-2 sm:flex-row sm:items-start sm:justify-between ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}>
+                                      <label className="flex min-w-0 cursor-pointer items-start gap-3">
+                                        <input type="checkbox" aria-label={`Selecionar ${label} para sugestões do Orbit`} checked={selectedPendingField.includes(name)} onChange={() => toggleVoiceTarget(name)} />
+                                        <span><b>{label}:</b> {voiceMissingTip(name, label)}</span>
+                                      </label>
+                                      {inlineProposal && !alreadyAccepted && (
+                                        <Button type="button" secondary onClick={() => acceptVoiceProposal(name)}>
+                                          Aceitar e preencher
+                                        </Button>
+                                      )}
+                                    </li>
+                                  );
                             })}
                           </ul>
-                          {voiceResult.missing.some((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])) && (
+                          {currentVoiceMissing.some((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])) && (
                             <details className="mt-2">
-                              <summary className="cursor-pointer font-medium">Ver campos opcionais ou complementares ({voiceResult.missing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).length})</summary>
+                              <summary className="cursor-pointer font-medium">Ver campos opcionais ou complementares ({currentVoiceMissing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).length})</summary>
                               <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-md border border-cyan-300 px-3 py-2 text-sm font-medium dark:border-cyan-800">
                                 <input
                                   id="voice-optional-select-all"
@@ -1267,10 +1548,44 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                 />
                                 Selecionar todos os campos opcionais para falar ({pendingVoiceFieldNames(false).filter((name) => selectedPendingField.includes(name)).length}/{pendingVoiceFieldNames(false).length})
                               </label>
+                              {unidentifiedVoiceFields.length > 0 && (
+                                <details className="mt-2 rounded-md border border-dashed border-cyan-400 p-3 dark:border-cyan-700">
+                                  <summary className="cursor-pointer font-semibold">
+                                    Todos os campos ainda não identificados ({unidentifiedVoiceFields.length})
+                                  </summary>
+                                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+                                    Esta lista mostra campos vazios sem uma sugestão pendente. Quando o Órbit sugerir um valor, o campo sai daqui e aparece na lista de sugestões para você aceitar.
+                                  </p>
+                                  <ul className="mt-2 space-y-2">
+                                    {unidentifiedVoiceFields.map(({ name, label }) => (
+                                      <li key={name} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-white/60 px-3 py-2 text-sm dark:bg-slate-950/30">
+                                        <span><b>{label}</b></span>
+                                        <Button type="button" secondary onClick={() => selectOnlyVoiceField(name)}>
+                                          Preparar fala só deste campo
+                                        </Button>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </details>
+                              )}
                               <ul className="mt-2 space-y-2">
-                                {voiceResult.missing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
+                                {currentVoiceMissing.filter((label) => !requiredVoiceFieldNames.has(trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0])).map((label) => {
                                   const name = trackedVoiceFields.find(([, itemLabel]) => itemLabel === label)?.[0];
-                                  return <li key={label} className={`flex items-start gap-3 rounded-md p-2 ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" aria-label={`Selecionar ${label} para sugestões do Orbit`} checked={selectedPendingField.includes(name)} onChange={() => toggleVoiceTarget(name)} /><span><b>{label}:</b> {voiceMissingTips[label] || "Informe este campo."}</span></label></li>;
+                                  const inlineProposal = voiceResult?.proposals?.find((proposal) => proposal.name === name && String(proposal.value ?? "").trim());
+                                  const alreadyAccepted = voiceResult?.accepted?.includes(name);
+                                  return (
+                                    <li key={label} className={`flex flex-col gap-2 rounded-md p-2 sm:flex-row sm:items-start sm:justify-between ${selectedPendingField.includes(name) ? "bg-cyan-100 ring-1 ring-cyan-500 dark:bg-cyan-950/50" : ""}`}>
+                                      <label className="flex min-w-0 cursor-pointer items-start gap-3">
+                                        <input type="checkbox" aria-label={`Selecionar ${label} para sugestões do Orbit`} checked={selectedPendingField.includes(name)} onChange={() => toggleVoiceTarget(name)} />
+                                        <span><b>{label}:</b> {voiceMissingTip(name, label)}</span>
+                                      </label>
+                                      {inlineProposal && !alreadyAccepted && (
+                                        <Button type="button" secondary className="shrink-0" onClick={() => acceptVoiceProposal(name)}>
+                                          Aceitar e preencher
+                                        </Button>
+                                      )}
+                                    </li>
+                                  );
                                 })}
                               </ul>
                             </details>
@@ -1280,21 +1595,70 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                           </div>
                         </>
                       )}
-                    </div>
+                      </div>
+                    </details>
                   )}
 
               {voiceResult && (
-                <div className="mt-3 rounded-lg border border-cyan-200 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/70" aria-live="polite">
+                <details
+                  open={voiceSuggestionsExpanded}
+                  onToggle={(event) => setVoiceSuggestionsExpanded(event.currentTarget.open)}
+                  className="mt-3"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-cyan-200 bg-white/80 px-3 py-2 text-sm font-semibold dark:border-cyan-800 dark:bg-slate-900/70">
+                    <span>Sugestões do Órbit ({voiceResult.proposals.length})</span>
+                    <ProductDisclosureIcon open={voiceSuggestionsExpanded} />
+                  </summary>
+                  <div className="mt-2 rounded-lg border border-cyan-200 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/70" aria-live="polite">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="font-semibold">Sugestões do Orbit</p>
-                      <p className="mt-1 text-xs text-slate-500">{voiceResult.proposals.length} campo(s) com sugestão. Aceite, recuse ou peça uma nova fala.</p>
+                      <p className="font-semibold">Revisar sugestões</p>
+                      <p className="mt-1 text-xs text-slate-500">{voiceResult.proposals.length} campo(s) com sugestão. Marque para aceitar várias juntas, use a seta para revisar ou aceite uma por vez.</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" secondary onClick={clearVoiceSuggestions}>Apagar sugestões</Button>
                       <Button type="button" secondary onClick={startNewVoiceAttempt}>Nova tentativa de fala</Button>
                     </div>
                   </div>
+                  {completeVoiceProposalNames.length > 0 && (
+                    <div className="mt-3 flex flex-col gap-2 rounded-md border border-cyan-200 p-2 sm:flex-row sm:items-center sm:justify-between dark:border-cyan-800">
+                      <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                        <input
+                          type="checkbox"
+                          checked={selectedCompleteVoiceProposalNames.length === completeVoiceProposalNames.length}
+                          onChange={() => setSelectedVoiceProposals(
+                            selectedCompleteVoiceProposalNames.length === completeVoiceProposalNames.length
+                              ? []
+                              : completeVoiceProposalNames,
+                          )}
+                        />
+                        Selecionar todas as sugestões completas ({selectedCompleteVoiceProposalNames.length}/{completeVoiceProposalNames.length})
+                      </label>
+                      <div className="relative inline-flex">
+                        <button
+                          type="button"
+                          disabled={busy || selectedCompleteVoiceProposalNames.length === 0}
+                          onClick={voiceSuggestionAction === "accept" ? acceptSelectedVoiceProposals : rejectSelectedVoiceProposals}
+                          className={`inline-flex items-center rounded-l-lg px-3 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`}
+                        >
+                          {voiceSuggestionAction === "accept" ? "Aceitar selecionadas" : "Recusar selecionadas"} ({selectedCompleteVoiceProposalNames.length})
+                        </button>
+                        <details className="relative">
+                          <summary className={`grid h-full min-h-10 w-10 cursor-pointer list-none place-items-center rounded-r-lg border-l border-white/30 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`} aria-label="Mudar ação das sugestões selecionadas" title="Mudar ação">
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                          </summary>
+                          <div className="absolute right-0 z-30 mt-1 min-w-48 rounded-lg border border-slate-300 bg-white p-1 shadow-lg dark:border-slate-600 dark:bg-slate-900">
+                            <button type="button" aria-pressed={voiceSuggestionAction === "accept"} onClick={(event) => { setVoiceSuggestionAction("accept"); event.currentTarget.closest("details").open = false; }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
+                              Aceitar sugestões
+                            </button>
+                            <button type="button" aria-pressed={voiceSuggestionAction === "reject"} onClick={(event) => { setVoiceSuggestionAction("reject"); event.currentTarget.closest("details").open = false; }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                              Recusar sugestões
+                            </button>
+                          </div>
+                        </details>
+                      </div>
+                    </div>
+                  )}
                   {voiceResult.proposals.length > 0 && (
                     <div className="mt-3 space-y-2">
                        {voiceResult.proposals.map((proposal) => {
@@ -1304,14 +1668,40 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                          const editingSuggestion = voiceEditingField === proposal.name;
                          const beforeFieldValue = productFieldValue(proposal.name).trim();
                          return (
-                           <div id={`orbit-suggestion-${proposal.name}`} key={proposal.name} className={`rounded-lg border-l-4 border-y border-r p-3 dark:border-y-slate-700 dark:border-r-slate-700 ${state.className}`}>
-                             <div className="flex flex-wrap items-start justify-between gap-2">
-                               <p className="font-semibold">{voiceFieldLabels[proposal.name] || proposal.name}{fromOtherField ? " • a fala corresponde a outro campo" : ""}</p>
-                               <span className="rounded-full bg-white/70 px-2 py-1 text-xs font-medium dark:bg-slate-950/50">{state.label}</span>
-                               {state.recordLabel && <span className="rounded-full bg-violet-100 px-2 py-1 text-xs font-medium text-violet-900 dark:bg-violet-950/70 dark:text-violet-200">{state.recordLabel}</span>}
-                               {state.formLabel && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-950 dark:bg-amber-950/70 dark:text-amber-200">{state.formLabel}</span>}
-                             </div>
-                             {editingSuggestion && (
+                           <div key={proposal.name} className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                             <label className="flex items-center self-start px-2 pt-1 sm:pt-3">
+                               <input
+                                 type="checkbox"
+                                 aria-label={"Selecionar sugestão de " + (voiceFieldLabels[proposal.name] || proposal.name) + " para aceite em lote"}
+                                 checked={selectedCompleteVoiceProposalNames.includes(proposal.name)}
+                                 disabled={!completeVoiceProposalNames.includes(proposal.name)}
+                                 onChange={() => setSelectedVoiceProposals((current) => current.includes(proposal.name)
+                                   ? current.filter((name) => name !== proposal.name)
+                                   : [...current, proposal.name])}
+                               />
+                             </label>
+                             <details
+                               id={`orbit-suggestion-${proposal.name}`}
+                               open={editingSuggestion || expandedVoiceProposals.includes(proposal.name)}
+                               onToggle={(event) => {
+                                 const isOpen = event.currentTarget.open;
+                                 setExpandedVoiceProposals((current) => isOpen
+                                   ? [...new Set([...current, proposal.name])]
+                                   : current.filter((name) => name !== proposal.name));
+                               }}
+                               className={`min-w-0 flex-1 rounded-lg border-l-4 border-y border-r dark:border-y-slate-700 dark:border-r-slate-700 ${state.className}`}
+                             >
+                             <summary className="cursor-pointer list-none p-3">
+                               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                                 <div className="min-w-0">
+                                   <p className="font-semibold">{voiceFieldLabels[proposal.name] || proposal.name}{fromOtherField ? " • a fala corresponde a outro campo" : ""}</p>
+                                   <p className="mt-1 max-w-full truncate text-xs text-slate-600 dark:text-slate-300">{String(proposal.value ?? "").trim() || "Sem valor — expanda para editar ou falar"}</p>
+                                 </div>
+                                 <span className="rounded-full bg-white/70 px-2 py-1 text-xs font-medium dark:bg-slate-950/50">{state.label}</span>
+                               </div>
+                             </summary>
+                             <div className="border-t border-slate-200 p-3 dark:border-slate-700">
+{editingSuggestion && (
                                <div className="mt-2 grid gap-2 rounded-md border border-slate-300 bg-white/60 p-2 text-sm dark:border-slate-700 dark:bg-slate-950/30 sm:grid-cols-2">
                                  <div><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Antes · formulário</span><p className="mt-1 break-words">{beforeFieldValue || "Campo vazio"}</p></div>
                                  <div><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Depois · sugestão</span><p className="mt-1 break-words">{String(proposal.value ?? "").trim() || "Sem valor — digite ou fale para sugerir"}</p></div>
@@ -1330,7 +1720,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                              {editingSuggestion && (
                                <div className="mt-3 rounded-md border border-cyan-300 p-2 dark:border-cyan-800">
                                  <div className="flex flex-wrap items-center gap-2">
-                                   <VoiceDictation
+                                   <VoiceDictation member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true}
+                                     showVoicePreference={false}
                                      key={`suggestion-mic-${proposal.name}`}
                                      onUtterance={(text) => applySuggestionVoice(proposal.name, text)}
                                      onNewSession={() => startSuggestionVoice(proposal.name)}
@@ -1348,11 +1739,22 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                              {edit && state.label === "Valor salvo no produto" && <p className="mt-1 text-xs text-violet-800 dark:text-violet-200">Este é o valor atualmente salvo; qualquer alteração só será gravada quando você salvar o produto.</p>}
                              {edit && state.label.includes("Alterado nesta edição") && <p className="mt-1 text-xs text-sky-800 dark:text-sky-200">O valor no formulário difere do que está salvo. Revise antes de salvar.</p>}
                              <div className="mt-2 flex flex-wrap gap-2">
-                               {accepted ? <span className="self-center text-emerald-700 dark:text-emerald-300">Sugestão aceita no formulário. A gravação ainda depende de salvar o produto.</span> : <Button type="button" secondary disabled={!String(proposal.value ?? "").trim()} onClick={() => acceptVoiceProposal(proposal.name)}>Aceitar sugestão</Button>}
+                               {accepted && <span className="self-center text-emerald-700 dark:text-emerald-300">Sugestão aceita no formulário. A gravação ainda depende de salvar o produto.</span>}
                                {editingSuggestion ? <Button type="button" secondary onClick={() => setVoiceEditingField("")}>Concluir edição</Button> : <Button type="button" secondary onClick={() => openVoiceSuggestionEditor(proposal.name)}>Editar sugestão</Button>}
                                <Button type="button" secondary onClick={() => clearVoiceField(proposal.name)}>Limpar campo</Button>
-                               {!accepted && <Button type="button" secondary onClick={() => rejectVoiceProposal(proposal.name)}>Recusar</Button>}
                              </div>
+                             </div>
+                           </details>
+                             {!accepted && String(proposal.value ?? "").trim() && (
+                               <button
+                                 type="button"
+                                 aria-label={`${voiceSuggestionAction === "accept" ? "Aceitar" : "Recusar"} sugestão de ${voiceFieldLabels[proposal.name] || proposal.name}`}
+                                 onClick={voiceSuggestionAction === "accept" ? () => acceptVoiceProposal(proposal.name) : () => rejectVoiceProposal(proposal.name)}
+                                 className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`}
+                               >
+                                 {voiceSuggestionAction === "accept" ? "Aceitar sugestão" : "Recusar sugestão"}
+                               </button>
+                             )}
                            </div>
                          );
                        })}
@@ -1361,9 +1763,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 
                   {voiceResult.notes.map((note) => <p key={note} className="mt-2 text-cyan-800 dark:text-cyan-200">{note}</p>)}
                   {voiceResult.dismissed.length > 0 && (
-                    <p className="mt-2 text-xs text-slate-500">Sugestão recusada removida. Use “Nova tentativa de fala” para gerar outra proposta; depois ative o Orbit novamente.</p>
+                    <p className="mt-2 text-xs text-slate-500">Sugestão recusada removida. Use “Nova tentativa de fala” para gerar outra proposta; a escuta permanece no estado atual.</p>
                   )}
-                  {voiceResult.missing.length === 0 && voiceResult.accepted.length === voiceResult.proposals.length && voiceResult.proposals.length > 0 && (
+                  {currentVoiceMissing.length === 0 && voiceResult.accepted.length === voiceResult.proposals.length && voiceResult.proposals.length > 0 && (
                     <div className="mt-3">
                       <Button type="button" disabled={busy || voiceListening} onClick={() => formRef.current?.requestSubmit()}>
                         Confirmar cadastro entendido
@@ -1371,12 +1773,43 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       {voiceListening && <p className="mt-2 text-xs">Pare a escuta do Orbit para habilitar a confirmação.</p>}
                     </div>
                   )}
-                </div>
+                  </div>
+                </details>
               )}
-              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{u("voiceProductHint")}</p>
-            </div>
+              </div>
+            </details>
 
-            <div hidden={!voiceFieldVisible("name")}>
+            <details
+              id="manual-product-fields"
+              open={manualFieldsExpanded}
+              onToggle={(event) => {
+                const isOpen = event.currentTarget.open;
+                setManualFieldsExpanded(isOpen);
+              }}
+              className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="min-w-0">
+                  <span className="block font-semibold">Preenchimento manual</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Abra os grupos que deseja preencher. Todos começam recolhidos; o botão Salvar permanece disponível abaixo.</span>
+                </span>
+                <ProductDisclosureIcon open={manualFieldsExpanded} />
+              </summary>
+              <div className="grid gap-4 border-t border-slate-300 p-4 sm:grid-cols-3 dark:border-slate-700">
+              <details
+                open={manualProductInfoExpanded}
+                onToggle={(event) => setManualProductInfoExpanded(event.currentTarget.open)}
+                className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                  <span className="min-w-0">
+                    <span className="block font-semibold">Identificação e apresentação</span>
+                    <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Nome, código, categoria, tamanho e marca do produto.</span>
+                  </span>
+                  <ProductDisclosureIcon open={manualProductInfoExpanded} />
+                </summary>
+                <div className="grid gap-3 border-t border-slate-300 p-3 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-700">
+<div hidden={!voiceFieldVisible("name")}>
               <Field
               label={t("name")}
               name="name" action={voiceFieldAction("name")}
@@ -1390,7 +1823,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               label="Código do produto"
               name="sku" action={voiceFieldAction("sku")}
               defaultValue={edit?.sku}
-              placeholder="Ex.: BEB-COC-ORG-350"
+              placeholder="Ex.: PRD-001"
               maxLength={50}
             />
             </div>
@@ -1413,17 +1846,69 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               <Field label={u("productSize")} name="variant" action={voiceFieldAction("variant")} defaultValue={edit?.variant || ""} placeholder="Ex.: 330 ml, 600 ml, 1 L" maxLength={60} />
             </div>
             <div hidden={!voiceFieldVisible("productFamily")}>
-              <Field label="Família / marca do produto" name="productFamily" action={voiceFieldAction("productFamily")} defaultValue={edit?.productFamily || ""} placeholder="Ex.: Coca-Cola ou linha Original" maxLength={80} />
+              <Field label="Família / marca do produto" name="productFamily" action={voiceFieldAction("productFamily")} defaultValue={edit?.productFamily || ""} placeholder="Ex.: Marca ou linha do produto" maxLength={80} />
             </div>
-            <div hidden={!voiceFieldVisible("productIcon")}>
+                </div>
+              </details>
+            <details
+              open={identityVisualExpanded}
+              onToggle={(event) => setIdentityVisualExpanded(event.currentTarget.open)}
+              className="sm:col-span-3 rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="min-w-0">
+                  <span className="block font-semibold">Identidade visual e foto do produto</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Escolha como o produto será reconhecido no cartão e adicione uma foto, se desejar.</span>
+                </span>
+                <ProductDisclosureIcon open={identityVisualExpanded} />
+              </summary>
+              <div className="grid gap-3 border-t border-cyan-200 p-3 lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.7fr)] dark:border-cyan-900">
+                <div className="space-y-3 rounded-lg border p-3">
+                  <p className="text-sm font-medium">Ícone e cor do cartão</p>
+                  <div>
               <Field label={u("productIcon")} action={voiceFieldAction("productIcon")}>
-              <select name="productIcon" defaultValue={productIconOptions.some((item) => item.id === edit?.productIcon) ? edit.productIcon : productIconOptions[0]?.id}>
+              <select name="productIcon" defaultValue={productIconOptions.some((item) => item.id === edit?.productIcon) ? edit.productIcon : productIconOptions.find((item) => item.id === "cart")?.id || productIconOptions[0]?.id}>
                 {productIconOptions.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.glyph] || ICON_GLYPHS.package} {item.label}</option>)}
               </select>
             </Field>
             </div>
-            {member.role === "owner" && (
-              <div className="sm:col-span-3">
+                  {(() => {
+                    const selectedProductIcon = productIconOptions.find((item) => item.id === productFieldValue("productIcon", "cart"));
+                    return (
+                      <div className="flex items-center gap-3 rounded-lg border bg-white/70 p-2 dark:bg-slate-950/30" aria-live="polite">
+                        <span
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-xl text-white"
+                          style={{ backgroundColor: productCardPreview().color }}
+                          aria-hidden="true"
+                        >
+                          {renderProductIcon(selectedProductIcon, selectedProductIcon?.id || "cart")}
+                        </span>
+                        <span className="text-sm">
+                          <span className="block font-medium">Prévia do ícone no cartão</span>
+                          <span className="block text-slate-600 dark:text-slate-300">{selectedProductIcon?.label || "Carrinho / outros produtos"}</span>
+                        </span>
+                      </div>
+                    );
+                  })()}
+                  <div>
+              <Field
+                label={u("productColor")}
+                name="productColor"
+                action={voiceFieldAction("productColor")}
+                type="color"
+                value={productFieldValue("productColor", edit?.productColor || "#0f766e")}
+                onChange={(event) => {
+                  setProductFormValues((current) => ({
+                    ...current,
+                    productColor: event.target.value,
+                  }));
+                  setProductPreviewRevision((revision) => revision + 1);
+                }}
+              />
+            </div>
+            
+                  {member.role === "owner" && (
+              <div>
                 <Button type="button" secondary onClick={() => setShowIconManager((open) => !open)}>
                   {showIconManager ? "Fechar gerenciamento de ícones" : "Gerenciar ou criar ícones"}
                 </Button>
@@ -1460,31 +1945,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 )}
               </div>
             )}
-            <div hidden={!voiceFieldVisible("productColor")}>
-              <Field
-                label={u("productColor")}
-                name="productColor"
-                action={voiceFieldAction("productColor")}
-                type="color"
-                value={productFieldValue("productColor", edit?.productColor || "#0f766e")}
-                onChange={(event) => {
-                  setProductFormValues((current) => ({
-                    ...current,
-                    productColor: event.target.value,
-                  }));
-                  setProductPreviewRevision((revision) => revision + 1);
-                }}
-              />
-            </div>
-            <div hidden={!voiceFieldVisible("description")}>
-              <Field
-              label={u("description")}
-              name="description" action={voiceFieldAction("description")}
-              defaultValue={edit?.description || ""}
-              maxLength={1000}
-            />
-            </div>
-            <div className="sm:col-span-3 rounded-lg border p-3">
+            
+                </div>
+                <div className="rounded-lg border p-3">
               <p className="font-medium">Imagem do produto</p>
               <p className="mt-1 text-xs text-slate-500">Pesquise uma imagem online ou anexe JPG, PNG ou WebP. Em celulares, use a câmera traseira no seletor de imagem. A foto será associada ao produto ao salvar.</p>
               <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Se o catálogo público não tiver o produto, anexe ou tire uma foto. A identificação automática da foto por IA ainda não está ativa: será opcional e dependerá de provedor e custo. Consulte a disponibilidade e os valores com um sócio representante do Órbita.</p>
@@ -1504,7 +1967,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     name="productImageSearch"
                     value={imageQueryInput}
                     onChange={(e) => setImageQueryInput(e.target.value)}
-                    placeholder="Ex.: Refrigerante Coca-Cola Lata 350 ml Original"
+                    placeholder="Informe o nome, marca e apresentação do produto"
                     autoComplete="off"
                   />
                   <Button type="button" secondary className="mt-2" disabled={imageSearchLoading} onClick={searchProductImage}>
@@ -1542,6 +2005,45 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               </div>
               {imageError && <p role="alert" className="mt-2 text-sm text-red-600">{imageError}</p>}
             </div>
+            
+              </div>
+            </details>
+                        <details
+              open={manualDescriptionExpanded}
+              onToggle={(event) => setManualDescriptionExpanded(event.currentTarget.open)}
+              className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="min-w-0">
+                  <span className="block font-semibold">Descrição do produto</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Informe detalhes que ajudam a diferenciar o item.</span>
+                </span>
+                <ProductDisclosureIcon open={manualDescriptionExpanded} />
+              </summary>
+              <div className="grid gap-3 border-t border-slate-300 p-3 dark:border-slate-700">
+<div hidden={!voiceFieldVisible("description")}>
+              <Field
+              label={u("description")}
+              name="description" action={voiceFieldAction("description")}
+              defaultValue={edit?.description || ""}
+              maxLength={1000}
+            />
+            </div>
+              </div>
+            </details>
+            <details
+              open={manualPreviewExpanded}
+              onToggle={(event) => setManualPreviewExpanded(event.currentTarget.open)}
+              className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="min-w-0">
+                  <span className="block font-semibold">Prévia do cartão do produto</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Confira como cor, ícone e informações aparecerão na lista.</span>
+                </span>
+                <ProductDisclosureIcon open={manualPreviewExpanded} />
+              </summary>
+              <div className="border-t border-slate-300 p-3 dark:border-slate-700">
             {(() => {
               const preview = productCardPreview();
               const previewName = preview.name || "Nome do produto";
@@ -1576,7 +2078,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                         style={{ backgroundColor: preview.color, color: "#fff" }}
                         aria-hidden="true"
                       >
-                        {renderProductIcon(productIconOptions.find((item) => item.id === productFieldValue("productIcon", edit?.productIcon || "package")), productFieldValue("productIcon", edit?.productIcon || "package"), "text-xl")}
+                        {renderProductIcon(productIconOptions.find((item) => item.id === productFieldValue("productIcon", edit?.productIcon || "cart")), productFieldValue("productIcon", edit?.productIcon || "cart"), "text-xl")}
                       </div>
                     </div>
                     <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
@@ -1587,7 +2089,22 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 </div>
               );
             })()}
-            <div hidden={!voiceFieldVisible("invoiceName")}>
+              </div>
+            </details>
+                        <details
+              open={manualInvoiceExpanded}
+              onToggle={(event) => setManualInvoiceExpanded(event.currentTarget.open)}
+              className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="min-w-0">
+                  <span className="block font-semibold">Dados fiscais e código de barras</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Defina como o produto aparece na nota e informe o código, se houver.</span>
+                </span>
+                <ProductDisclosureIcon open={manualInvoiceExpanded} />
+              </summary>
+              <div className="grid gap-3 border-t border-slate-300 p-3 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-700">
+<div hidden={!voiceFieldVisible("invoiceName")}>
               <Field
               label={u("invoiceName")}
               name="invoiceName" action={voiceFieldAction("invoiceName")}
@@ -1614,7 +2131,22 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             />
             <BarcodeCamera onRead={setBarcode} />
             </div>
-            <div hidden={!voiceFieldVisible("unit")}>
+                          </div>
+            </details>
+            <details
+              open={manualPricingExpanded}
+              onToggle={(event) => setManualPricingExpanded(event.currentTarget.open)}
+              className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                <span className="min-w-0">
+                  <span className="block font-semibold">Unidades, preços e estoque</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Configure unidade, embalagem, preço, custo e estoque mínimo.</span>
+                </span>
+                <ProductDisclosureIcon open={manualPricingExpanded} />
+              </summary>
+              <div className="grid gap-3 border-t border-slate-300 p-3 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-700">
+<div hidden={!voiceFieldVisible("unit")}>
               <Field
               label={t("products.unit")}
               name="unit" action={voiceFieldAction("unit")}
@@ -1675,6 +2207,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 
             />
             </div>
+            
+              </div>
+            </details>
+              </div>
+            </details>
+
             <div className="flex items-end gap-3">
               <Button disabled={busy}>{t("save")}</Button>
               {(edit || creating) && (
@@ -1731,7 +2269,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               }}
               placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras"
             />
-            <VoiceDictation key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
+            <VoiceDictation showVoicePreference={false} member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
           </div>
           <p className="mt-2 text-xs text-slate-500">Fale o que você lembra do produto. O Órbit prepara uma pesquisa geral e só aplica depois que você confirmar.</p>
           {voiceSearchProposal && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-cyan-300/40 p-2 text-sm">

@@ -13,6 +13,8 @@ export function Autocomplete({
   placeholder,
   id,
   onPendingChange,
+  renderOption,
+  trailingAction,
   "aria-label": ariaLabel,
   "aria-labelledby": labelledBy,
 }) {
@@ -69,7 +71,7 @@ export function Autocomplete({
       {name && (
         <input type="hidden" name={name} value={selected?.value || ""} />
       )}
-      <div className="flex items-center gap-1">
+      <div className="flex min-w-0 items-center gap-2">
         <input
           ref={input}
           id={id || uid}
@@ -82,6 +84,7 @@ export function Autocomplete({
           aria-activedescendant={
             open && active >= 0 ? listId + "-" + active : undefined
           }
+          className="min-w-0 flex-1"
           autoComplete="off"
           disabled={disabled}
           required={required}
@@ -135,6 +138,7 @@ export function Autocomplete({
             ×
           </button>
         )}
+        {trailingAction}
       </div>
       {open && (
         <div
@@ -152,11 +156,15 @@ export function Autocomplete({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => choose(option)}
             >
-              <span className="block break-words">{option.label}</span>
-              {option.description && (
-                <span className="text-xs text-slate-500 dark:text-slate-300">
-                  {option.description}
-                </span>
+              {renderOption ? renderOption(option) : (
+                <>
+                  <span className="block break-words">{option.label}</span>
+                  {option.description && (
+                    <span className="text-xs text-slate-500 dark:text-slate-300">
+                      {option.description}
+                    </span>
+                  )}
+                </>
               )}
             </div>
           ))}

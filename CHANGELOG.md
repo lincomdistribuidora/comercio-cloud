@@ -1,3 +1,70 @@
+## [0.47.6] - 2026-12-13
+
+### Improved
+- Add checkboxes for selecting complete product suggestions individually or all at once.
+- Add a bulk “Aceitar selecionadas” action and allow users to deselect suggestions before applying them.
+- Remove accepted or dismissed suggestions from the bulk selection.
+
+## [0.47.5] - 2026-12-13
+
+### Improved
+- Show an always-visible accept action beside each complete voice suggestion, including while its details are collapsed.
+- Collapse all suggestion cards after acceptance; users can still expand individual cards with the disclosure arrow.
+- Use the newest saved product as the voice example, with its product fields. Show the Coca-Cola sample only when the catalog has no products.
+
+## [0.47.4] - 2026-12-13
+
+### Improved
+- Keep the Coca-Cola phrase only as a concrete example in the pending brand/family field tip; use generic field placeholders in the overall voice example.
+- Append the other values currently present in the form to each pending-field tip, so accepted and manually entered values guide the next instruction.
+- Display voice suggestions as a compact list of collapsed cards; automatically expand only the card currently being edited.
+
+## [0.47.3] - 2026-12-13
+
+### Improved
+- Show the product icon selector during creation and start new products with the shopping cart icon.
+- Group card icon, identification color, and product photo controls in a single visual setup panel.
+- Replace the fixed Coca-Cola voice example with a generic example generated from the fields still missing or selected for dictation.
+
+### Fixed
+- Keep product photo upload and image search close to the card color and icon controls while creating a product.
+
+## [0.47.2] - 2026-12-13
+
+### Improved
+- Update product field guidance from the values already entered, so the next voice tip reflects the product name, category, size, and brand.
+- Refresh the remaining-field list as the form changes and remove a field immediately after its suggestion is accepted.
+- Add an “Aceitar e preencher” action beside each complete voice suggestion in the corresponding missing-field tip.
+
+### Fixed
+- Read the current form values before recalculating missing fields after accepting a suggestion, preventing accepted values from appearing as still missing.
+
+## [0.47.1] - 2026-12-13
+
+### Improved
+- Added guided voice enrollment with one consistent, phonetic-rich Portuguese phrase, three visible sample steps, capture countdown, model download progress, and microphone level validation.
+- Added a persistent per-user device preference to enable or bypass speaker matching when the distributor does not require it. Turning the filter off skips local embedding checks for faster dictation.
+- Added a mobile floating Orbit assistant panel with recent conversation, page context, and a quick return to the form on product and sales screens.
+
+### Fixed
+- Preserve the final spoken command when the user taps Stop; wait for final transcription and local speaker matching before releasing the microphone.
+- Warm the local voice model before filtered dictation and display progress so model initialization does not appear as a stalled command.
+
+### Notes
+- Voice preference is stored on the current browser/device; the biometric profile continues to follow the user's separate device-only or cloud storage choice.
+- Dictation helpers remain integrated with the existing product and sales suggestion flows. Other operation pages do not yet apply voice commands.
+
+## [0.47.0] - 2026-12-13
+
+### Added
+- Added optional distributor policy to require employees to enroll a voice profile before using Orbit microphone commands; disabled by default and never blocks account sign-in.
+- Added local on-device speaker-profile enrollment, command filtering, device-only or account-cloud storage selection, deletion and versioned terms acceptance records.
+- Added a private account-profile photo control for every workspace user and reused the account photo as the default in the developer portfolio editor.
+
+### Notes
+- Voice matching runs locally with an experimental speaker model; voice samples are discarded and only the profile vectors are retained in the selected location. The first use downloads approximately 40 MB of model/runtime assets.
+- Browser speech-to-text may use a browser provider according to its own settings. Voice matching is a best-effort filter, not authentication, and important actions still require review.
+
 ## [0.46.0] - 2026-12-13
 
 ### Added

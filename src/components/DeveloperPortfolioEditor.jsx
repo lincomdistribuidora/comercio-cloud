@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Camera, Save } from "lucide-react";
 import { firebase } from "../infrastructure/firebase";
 
-const initial = profile => ({ ...(profile?.portfolio || {}), published: profile?.portfolio?.published === true });
+const initial = profile => ({ photoURL: profile?.portfolio?.photoURL || firebase.auth?.currentUser?.photoURL || "", ...(profile?.portfolio || {}), published: profile?.portfolio?.published === true });
 
 export function DeveloperPortfolioEditor({ profile, onSaved }) {
   const { t } = useTranslation();

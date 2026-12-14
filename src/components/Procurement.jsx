@@ -1,5 +1,5 @@
 import { Autocomplete } from "./Autocomplete";
-import { ChevronDown, Truck } from "lucide-react";
+import { ChevronDown, Plus, Truck } from "lucide-react";
 import { stockStatus } from "../domain/inventoryReports";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,7 +9,7 @@ import { replenishment, prepareReceipt } from "../domain/procurement";
 import { localDateKey } from "../domain/saleDateFilter";
 import { money } from "../pages/shared";
 /** Entrada manual a partir da nota, conferida antes de movimentar estoque e contas a pagar. */
-export function Procurement({ data, member, run, busy }) {
+export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSuppliers }) {
   const { t } = useTranslation(),
     u = (k) => t("upgrade." + k);
   const [mode, setMode] = useState("plan"),
@@ -29,6 +29,16 @@ export function Procurement({ data, member, run, busy }) {
     suppliers = safeData.suppliers.filter((s) => !s.archived);
   const product = products.find((p) => p.id === selected),
     m = (n) => money(n, safeData.settings.currency);
+  const productCreateAction = onOpenProducts ? (
+    <Button type="button" secondary aria-label="Cadastrar produto" title="Cadastrar produto" onClick={onOpenProducts}>
+      <Plus size={17} aria-hidden="true" />
+    </Button>
+  ) : null;
+  const supplierCreateAction = onOpenSuppliers ? (
+    <Button type="button" secondary aria-label="Cadastrar fornecedor" title="Cadastrar fornecedor" onClick={onOpenSuppliers}>
+      <Plus size={17} aria-hidden="true" />
+    </Button>
+  ) : null;
   function productSelect(name, onChange, value) {
     return (
       <Autocomplete
@@ -38,6 +48,7 @@ export function Procurement({ data, member, run, busy }) {
         onChange={
           onChange ? (id) => onChange({ target: { value: id } }) : undefined
         }
+        trailingAction={productCreateAction}
         options={products.map((p) => ({
           value: p.id,
           label: p.name,
@@ -50,6 +61,7 @@ export function Procurement({ data, member, run, busy }) {
     <Autocomplete
       name="supplierId"
       required
+      trailingAction={supplierCreateAction}
       options={suppliers.map((s) => ({
         value: s.id,
         label: s.name,
@@ -59,7 +71,7 @@ export function Procurement({ data, member, run, busy }) {
   );
   if (!can(member, "stock.adjust")) return null;
   return (
-    <Card title={u("purchasing")}>
+    <Card title={u("purchasing")} collapsible description={u("planningHint")}>
       <div className="mb-5 flex flex-wrap gap-3">
         <Button secondary={mode !== "plan"} onClick={() => setMode("plan")}>
           {u("purchasePlan")}
@@ -71,6 +83,22 @@ export function Procurement({ data, member, run, busy }) {
           {u("invoiceEntry")}
         </Button>
       </div>
+      {(!products.length || !suppliers.length) && (
+        <div className="mb-4 grid gap-3 sm:grid-cols-2">
+          {!products.length && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+              <span className="font-semibold">Ainda não há produtos cadastrados.</span>
+              <Button type="button" secondary onClick={onOpenProducts}>Cadastrar produto</Button>
+            </div>
+          )}
+          {!suppliers.length && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
+              <span className="font-semibold">Cadastre um fornecedor para registrar ofertas e notas de compra.</span>
+              <Button type="button" secondary onClick={onOpenSuppliers}>Cadastrar fornecedor</Button>
+            </div>
+          )}
+        </div>
+      )}
       {error && (
         <p role="alert" className="mb-4 text-red-700 dark:text-red-400">
           {error}
@@ -78,9 +106,6 @@ export function Procurement({ data, member, run, busy }) {
       )}
       {mode === "plan" ? (
         <>
-          <p className="mb-4 text-sm text-slate-500 dark:text-slate-300">
-            {u("planningHint")}
-          </p>
           <details className="group mb-5 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 shadow-sm transition dark:border-slate-700 dark:bg-slate-900/40">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-4 transition hover:bg-slate-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500 dark:hover:bg-slate-800/70 [&::-webkit-details-marker]:hidden">
               <span className="flex min-w-0 items-center gap-3">

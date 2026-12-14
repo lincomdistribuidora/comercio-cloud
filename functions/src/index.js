@@ -1835,6 +1835,8 @@ async function handleCommand(req, meter) {
       const transportProfile = sectors.includes("public_transport") ? normalizeTransportProfile(p.transportProfile || settings.transportProfile, text(p.name || settings.name, 120)) : null;
       if (p.allowNegativeStock !== undefined && typeof p.allowNegativeStock !== "boolean")
         fail("Configuração de estoque inválida.");
+      if (p.requireVoiceProfile !== undefined && typeof p.requireVoiceProfile !== "boolean")
+        fail("Configuração de voz inválida.");
       const allowNegativeStock = enabledModules.includes("stock") && (p.allowNegativeStock === undefined
         ? settings.allowNegativeStock === true
         : p.allowNegativeStock);
@@ -1896,6 +1898,7 @@ async function handleCommand(req, meter) {
           website: text(p.website || "", 300, false),
           salePolicy,
           allowNegativeStock,
+          requireVoiceProfile: p.requireVoiceProfile === true,
           ...(typeof p.promoteOnOrbita === "boolean" ? {
             sponsorPromotionEnabled: p.promoteOnOrbita,
             sponsorPromotionUntil: p.promoteOnOrbita ? Timestamp.fromMillis(sponsorPromotion.until) : FieldValue.delete(),
@@ -1903,6 +1906,82 @@ async function handleCommand(req, meter) {
         },
         true,
       );
+    } else if (action === "voiceProfile") {
+      const profileRef = tenant.collection("members").doc(uid);
+      if (p.remove === true) {
+        set(profileRef, { voiceProfile: FieldValue.delete() }, true);
+        const previousConsent = member.voiceConsent || {};
+        if (p.revokeConsent === true) {
+          set(profileRef, {
+            voiceConsent: {
+              ...previousConsent,
+              status: "revoked",
+              revokedAt: stamp(),
+              updatedAt: stamp(),
+            },
+          }, true);
+        } else if (p.storage === "device" && previousConsent.status === "accepted") {
+          set(profileRef, {
+            voiceConsent: { ...previousConsent, storage: "device", updatedAt: stamp() },
+          }, true);
+        }
+      } else {
+        const profile = p.profile;
+        if (!profile || profile.storage !== "cloud" || profile.termsVersion !== "voice-profile-v1" || typeof profile.termsAcceptedAt !== "string")
+          fail("O aceite dos termos do perfil de voz é obrigatório.", "failed-precondition");
+        if (!Array.isArray(profile.embeddings) || profile.embeddings.length < 2 || profile.embeddings.length > 5)
+          fail("O perfil precisa conter de duas a cinco amostras de voz.", "invalid-argument");
+        const embeddings = profile.embeddings.map((embedding) => {
+          if (!Array.isArray(embedding) || embedding.length !== 192 ||
+              embedding.some((value) => typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > 1.5))
+            fail("A amostra do perfil de voz é inválida.", "invalid-argument");
+          return embedding;
+        });
+        set(profileRef, {
+          voiceProfile: {
+            storage: "cloud",
+            embeddings,
+            model: text(profile.model || "", 100),
+            termsVersion: "voice-profile-v1",
+            termsAcceptedAt: stamp(),
+            updatedAt: stamp(),
+          },
+          voiceConsent: {
+            status: "accepted",
+            storage: "cloud",
+            termsVersion: "voice-profile-v1",
+            acceptedAt: member.voiceConsent?.status === "accepted" && member.voiceConsent?.termsVersion === "voice-profile-v1"
+              ? member.voiceConsent.acceptedAt
+              : stamp(),
+            updatedAt: stamp(),
+          },
+        }, true);
+      }
+    } else if (action === "voiceConsent") {
+      const profileRef = tenant.collection("members").doc(uid);
+      if (p.accepted === true) {
+        if (p.termsVersion !== "voice-profile-v1" || !["device", "cloud"].includes(p.storage))
+          fail("O aceite dos termos do perfil de voz é inválido.", "failed-precondition");
+        set(profileRef, {
+          voiceConsent: {
+            status: "accepted",
+            storage: p.storage,
+            termsVersion: "voice-profile-v1",
+            acceptedAt: stamp(),
+            updatedAt: stamp(),
+          },
+        }, true);
+      } else if (p.revoked === true) {
+        const previousConsent = member.voiceConsent || {};
+        set(profileRef, {
+          voiceConsent: {
+            ...previousConsent,
+            status: "revoked",
+            revokedAt: stamp(),
+            updatedAt: stamp(),
+          },
+        }, true);
+      } else fail("Informe se o aceite foi concedido ou revogado.", "invalid-argument");
     } else fail("Comando desconhecido.");
     set(ref("audit"), { action, actorUid: uid, date: now, createdAt: stamp() });
     tx.set(

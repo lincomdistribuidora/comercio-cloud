@@ -25,6 +25,7 @@ export function NewSale({
   onSaved,
   onOpenServices,
   onOpenSettings,
+  onOpenProducts,
 }) {
   const products = Array.isArray(d?.products) ? d.products : [];
   const customers = Array.isArray(d?.customers) ? d.customers : [];
@@ -320,12 +321,15 @@ export function NewSale({
             )}
             {(availableProducts.length > 0 || pricedServices.length > 0) && (
               <>
-              <div className="my-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
-                <VoiceDictation label="Ativar Orbit" activeLabel="Parar Orbit" onTranscript={setVoiceText} />
-                <p className="mt-2 text-xs text-slate-500">Fale o produto, a quantidade, o cliente e/ou o pagamento. O Orbit só preenche este rascunho; confira e confirme a venda manualmente.</p>
-                {voiceText && <div className="mt-3 flex flex-wrap items-end gap-3"><Field label="Comando reconhecido" value={voiceText} onChange={(e) => setVoiceText(e.target.value)} /><Button type="button" secondary onClick={applyVoiceCommand}>Aplicar ao rascunho</Button></div>}
-              </div>
-              <form onSubmit={add} className="my-4 grid gap-4 lg:grid-cols-12">
+              <Card title="Fale com o Órbit" collapsible description="Dite os itens e confira as informações antes de confirmar a venda.">
+                <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                  <VoiceDictation floating contextLabel="vendas" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} label="Ativar Órbit" activeLabel="Parar Orbit" onTranscript={setVoiceText} />
+                  <p className="mt-2 text-xs text-slate-500">Fale o produto, a quantidade, o cliente e/ou o pagamento. O Orbit só preenche este rascunho; confira e confirme a venda manualmente.</p>
+                  {voiceText && <div className="mt-3 flex flex-wrap items-end gap-3"><Field label="Comando reconhecido" value={voiceText} onChange={(e) => setVoiceText(e.target.value)} /><Button type="button" secondary onClick={applyVoiceCommand}>Aplicar ao rascunho</Button></div>}
+                </div>
+              </Card>
+              <Card title="Lançamento manual" collapsible description="Pesquise o produto ou serviço, informe a quantidade e revise os itens adicionados.">
+                <form onSubmit={add} className="grid gap-4 lg:grid-cols-12">
                 <div className="space-y-4 lg:col-span-7">
                   {itemType === "product" && availableProducts.length > 0 && <ProductPicker
                     data={{ ...d, products: availableProducts, sales: Array.isArray(d?.sales) ? d.sales : [] }}
@@ -399,7 +403,8 @@ export function NewSale({
                     </p>
                   </div>
                 </aside>
-              </form>
+                </form>
+              </Card>
               </>
             )}
           </>
@@ -420,6 +425,13 @@ export function NewSale({
           <div className="my-4 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
             <p>Nenhum produto cadastrado. Você pode lançar a venda de um serviço.</p>
             <Button type="button" secondary className="mt-3" onClick={() => setItemType("service")}>Adicionar serviço</Button>
+          </div>
+        )}
+        {!isBarbershop && !availableProducts.length && !pricedServices.length && (
+          <div className="my-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+            <p className="font-semibold">Cadastre ao menos um produto antes de lançar uma venda.</p>
+            <p className="mt-1">Depois de salvar o produto, volte para Vendas e inicie a operação.</p>
+            <Button type="button" secondary className="mt-3" onClick={onOpenProducts}>Cadastrar produto</Button>
           </div>
         )}
         {step === 1 && (

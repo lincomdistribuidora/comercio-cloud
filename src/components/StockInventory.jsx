@@ -4,13 +4,14 @@ import { stockStatus } from "../domain/inventoryReports";
 import { sortTableRows } from "../domain/tableTools";
 import { Card, Field, Button, Table, Cell } from "./ui";
 /** Saldo atual do catálogo, separado dos movimentos; alerta e filtro usam a mesma regra. */
-export function StockInventory({ products, locale, attentionOnly = false }) {
+export function StockInventory({ products, locale, attentionOnly = false, onOpenProducts }) {
   const { t } = useTranslation(),
     u = (key, values) => t("stockUX." + key, values);
   const [filter, setFilter] = useState(attentionOnly ? "attention" : "all"),
     [search, setSearch] = useState(""),
     [sort, setSort] = useState({ key: "stock", direction: "asc" }),
     [page, setPage] = useState(1);
+  const activeProducts = products.filter((product) => !product.archived);
   const normalized = (s) =>
     String(s)
       .normalize("NFD")
@@ -42,7 +43,15 @@ export function StockInventory({ products, locale, attentionOnly = false }) {
   }
   return (
     <div id="current-stock" className="scroll-mt-40">
-      <Card title={u("currentStock")}>
+      <Card title={u("currentStock")} collapsible defaultOpen={!activeProducts.length}>
+        {!activeProducts.length ? (
+          <div className="rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
+            <p className="font-semibold">Ainda não há produtos cadastrados para controlar o estoque.</p>
+            <p className="mt-1 text-slate-500 dark:text-slate-300">Cadastre os produtos da empresa para consultar saldos e movimentações.</p>
+            <Button type="button" secondary className="mt-3" onClick={onOpenProducts}>Cadastrar produto</Button>
+          </div>
+        ) : (
+          <>
         <p className="mb-4 text-sm text-slate-500 dark:text-slate-300">
           {u("currentHint")}
         </p>
@@ -135,6 +144,8 @@ export function StockInventory({ products, locale, attentionOnly = false }) {
             {t("upgrade.next")}
           </Button>
         </div>
+          </>
+        )}
       </Card>
     </div>
   );
