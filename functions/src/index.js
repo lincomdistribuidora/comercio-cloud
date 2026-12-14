@@ -1105,9 +1105,11 @@ async function handleCommand(req, meter) {
         if (units !== quantity * factor || amount !== cost * quantity)
           fail("Os valores do item da compra não conferem.");
         receiptTotal += amount;
-        const nextStock = (stockUpdates.get(productId)?.stock ?? product.stock) + units;
-        if (!Number.isSafeInteger(nextStock)) fail("Estoque excede o limite.");
-        stockUpdates.set(productId, { product, stock: nextStock });
+        const previousUpdate = stockUpdates.get(productId);
+        const nextStock = (previousUpdate?.stock ?? product.stock) + units;
+        const totalCost = (previousUpdate?.totalCost || 0) + amount;
+        if (!Number.isSafeInteger(nextStock) || !Number.isSafeInteger(totalCost)) fail("Estoque ou custo excede o limite.");
+        stockUpdates.set(productId, { product, stock: nextStock, totalCost });
         receiptLines.push({
           productId, product: product.name, invoiceName: text(line.invoiceName || product.name, 200),
           quantity, factor, units, cost, amount, baseCost,
@@ -1116,7 +1118,9 @@ async function handleCommand(req, meter) {
       if (!Number.isSafeInteger(receiptTotal) || receiptTotal <= 0 || receiptTotal > 1e11)
         fail("Total da compra inválido.");
       for (const [productId, update] of stockUpdates) {
-        set(ref("products", productId), { stock: update.stock, cost: receiptLines.filter((line) => line.productId === productId).at(-1).baseCost, updatedAt: stamp() }, true);
+        const oldValue = update.product.stock * (update.product.cost || 0);
+        const cost = update.stock > 0 ? Math.round((oldValue + update.totalCost) / update.stock) : 0;
+        set(ref("products", productId), { stock: update.stock, cost, updatedAt: stamp() }, true);
       }
       for (const line of receiptLines) {
         set(ref("movements"), {
