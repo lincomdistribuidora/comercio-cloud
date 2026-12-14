@@ -2337,7 +2337,7 @@ export { billingAdministration, billingCycle, partnerTestTrialCycle } from "./bi
 export { qualityManagement } from "./qualityManagement.js";
 
 /** Lista empresas que optaram pela divulgação e ainda têm patrocínio válido. */
-export const getPublicSponsorCarousel = onCall({ region: "southamerica-east1" }, async (req) => {
+export const getPublicSponsorCarousel = onCall({ region: "southamerica-east1", cors: true }, async (req) => {
   const requestedCursor = Number.isSafeInteger(req.data?.cursor) && req.data.cursor >= 0 ? req.data.cursor : 0;
   const pageSize = 12;
   const now = Date.now();
