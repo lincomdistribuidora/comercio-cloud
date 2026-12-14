@@ -135,6 +135,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [voiceSuggestionsExpanded, setVoiceSuggestionsExpanded] = useState(true),
     [voiceSuggestionAction, setVoiceSuggestionAction] = useState("accept"),
     [identityVisualExpanded, setIdentityVisualExpanded] = useState(false),
+    [productIconExpanded, setProductIconExpanded] = useState(true),
+    [productImageExpanded, setProductImageExpanded] = useState(true),
     [manualProductInfoExpanded, setManualProductInfoExpanded] = useState(false),
     [manualDescriptionExpanded, setManualDescriptionExpanded] = useState(false),
     [manualPreviewExpanded, setManualPreviewExpanded] = useState(false),
@@ -1386,6 +1388,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     !!edit || creating,
     10,
   );
+  const missingRequiredProductFields = missingRequiredVoiceFieldNames(readProductFormValues());
   return (
     <div className="space-y-6">
       <OrbitAIStatus />
@@ -1863,8 +1866,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <ProductDisclosureIcon open={identityVisualExpanded} />
               </summary>
               <div className="grid gap-3 border-t border-cyan-200 p-3 lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.7fr)] dark:border-cyan-900">
-                <div className="space-y-3 rounded-lg border p-3">
-                  <p className="text-sm font-medium">Ícone e cor do cartão</p>
+                <details
+                  open={productIconExpanded}
+                  onToggle={(event) => setProductIconExpanded(event.currentTarget.open)}
+                  className="min-w-0 space-y-3 rounded-lg border p-3"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                    <span className="text-sm font-semibold">Ícone e cor do cartão</span>
+                    <ProductDisclosureIcon open={productIconExpanded} />
+                  </summary>
                   <div>
               <Field label={u("productIcon")} action={voiceFieldAction("productIcon")}>
               <select name="productIcon" defaultValue={productIconOptions.some((item) => item.id === edit?.productIcon) ? edit.productIcon : productIconOptions.find((item) => item.id === "cart")?.id || productIconOptions[0]?.id}>
@@ -1950,9 +1960,16 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               </div>
             )}
             
-                </div>
-                <div className="rounded-lg border p-3">
-              <p className="font-medium">Imagem do produto</p>
+                </details>
+                <details
+                  open={productImageExpanded}
+                  onToggle={(event) => setProductImageExpanded(event.currentTarget.open)}
+                  className="min-w-0 space-y-3 rounded-lg border p-3"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                    <span className="text-sm font-semibold">Imagem do produto</span>
+                    <ProductDisclosureIcon open={productImageExpanded} />
+                  </summary>
               <p className="mt-1 text-xs text-slate-500">Pesquise uma imagem online ou anexe JPG, PNG ou WebP. Em celulares, use a câmera traseira no seletor de imagem. A foto será associada ao produto ao salvar.</p>
               <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Se o catálogo público não tiver o produto, anexe ou tire uma foto. A identificação automática da foto por IA ainda não está ativa: será opcional e dependerá de provedor e custo. Consulte a disponibilidade e os valores com um sócio representante do Órbita.</p>
               <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -2008,7 +2025,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 }}>{u("removePhoto")}</Button>}
               </div>
               {imageError && <p role="alert" className="mt-2 text-sm text-red-600">{imageError}</p>}
-            </div>
+                </details>
             
               </div>
             </details>
@@ -2217,8 +2234,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               </div>
             </details>
 
-            <div className="flex items-end gap-3">
-              <Button disabled={busy}>{t("save")}</Button>
+            <div className="sm:col-span-3 space-y-2">
+              {missingRequiredProductFields.length > 0 && (
+                <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
+                  Preencha os campos obrigatórios para habilitar o salvamento: {missingRequiredProductFields.map((name) => voiceFieldLabels[name] || name).join(", ")}.
+                </p>
+              )}
+              <div className="flex items-end gap-3">
+                <Button disabled={busy || missingRequiredProductFields.length > 0}>{t("save")}</Button>
               {(edit || creating) && (
                 <Button
                   secondary
@@ -2235,6 +2258,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   {t("cancel")}
                 </Button>
               )}
+              </div>
             </div>
           </form>
 
