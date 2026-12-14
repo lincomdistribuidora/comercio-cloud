@@ -59,6 +59,6 @@ export function ClientErrorReporter({ tenantId = "", menuOpen = false }) {
         <label className="block text-sm">O que aconteceu?{errors.length ? " (opcional)" : " (obrigatório)"}<textarea required={!errors.length} maxLength={1500} rows={3} value={description} onChange={event => setDescription(event.target.value)} className="mt-1 w-full rounded-lg border bg-transparent p-2"/></label>
         <div className="flex gap-2"><Button disabled={busy || (!errors.length && !description.trim())}>{busy ? "Enviando…" : "Enviar relatório"}</Button><Button type="button" secondary onClick={() => setOpen(false)}>Cancelar</Button></div>
       </form>
-    </section> : <Button type="button" className="pointer-events-auto" onClick={() => { setFeedback(""); setOpen(true); }}>{errors.length ? `Reportar erro (${errors.length})` : "Reportar problema"}</Button>}
+    </section> : <Button type="button" style={{ pointerEvents: "auto" }} onClick={() => { setFeedback(""); setOpen(true); }}>{errors.length ? `Reportar erro (${errors.length})` : "Reportar problema"}</Button>}
   </div>;
 }
