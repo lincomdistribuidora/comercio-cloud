@@ -1,50 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T14:03:33.730Z",
+  "updatedAt": "2026-12-14T16:32:46.447Z",
   "reports": [
-    {
-      "id": "49006277236-1",
-      "createdAt": "2026-12-12T17:51:51.584Z",
-      "version": "0.38.6",
-      "branch": "dev",
-      "commit": "9eaf9d9bf3caf34d4a69636ada0d93f2c9cc8c24",
-      "runId": "49006277236",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49006277236",
-      "lint": {
-        "status": "failure",
-        "errors": 0,
-        "warnings": 1,
-        "findings": [
-          {
-            "file": "src/components/SessionGreeting.jsx",
-            "line": 15,
-            "rule": "react-hooks/set-state-in-effect",
-            "severity": 1,
-            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
-          }
-        ]
-      },
-      "buildMetrics": null,
-      "checks": {
-        "buildMetrics": "skipped",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "failure",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "49006312950-1",
       "createdAt": "2026-12-12T17:52:40.414Z",
@@ -11035,6 +10992,112 @@
         "functionsTests": "success",
         "functionsCheck": "success",
         "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49335846196-1",
+      "createdAt": "2026-12-14T16:32:45.638Z",
+      "version": "0.47.6",
+      "branch": "dev",
+      "commit": "6d53b410d11adce096d7eca34911b35e2eedd704",
+      "runId": "49335846196",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49335846196",
+      "lint": {
+        "status": "failure",
+        "errors": 8,
+        "warnings": 2,
+        "findings": [
+          {
+            "file": "src/App.jsx",
+            "line": 208,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          },
+          {
+            "file": "src/components/VoiceDictation.jsx",
+            "line": 684,
+            "rule": "parser",
+            "severity": 2,
+            "message": "Parsing error: Unexpected token ?"
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 195,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'periodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 195,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'setPeriodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 199,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'periodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 201,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'year' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 201,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'setYear' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 206,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'periodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 210,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'periodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1465,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          }
+        ]
+      },
+      "buildMetrics": null,
+      "checks": {
+        "buildMetrics": "skipped",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "failure",
         "securityAudit": "passed"
       },
       "vulnerabilities": {
