@@ -78,7 +78,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             currency: "BRL",
             locale: "pt-BR",
             salePolicy: "automatic",
-            allowNegativeStock: false,
+            allowNegativeStock: false,\n            allowUninvoicedPurchases: true,
             loginMethods: ["email", "phone", "username"],
             location: "",
             website: "",
@@ -106,7 +106,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         "phone",
         "username",
       ];
-      state.data[tenant.id].settings.allowNegativeStock ??= false;
+      state.data[tenant.id].settings.allowNegativeStock ??= false;\n      state.data[tenant.id].settings.allowUninvoicedPurchases ??= true;
     }
     for (const d of Object.values(state.data)) {
       d.properties ||= [];
@@ -482,7 +482,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             location: settings.location || "",
             website: settings.website || "",
             salePolicy: settings.salePolicy || "automatic",
-            allowNegativeStock: settings.allowNegativeStock === true,
+            allowNegativeStock: settings.allowNegativeStock === true,\n            allowUninvoicedPurchases: settings.allowUninvoicedPurchases !== false,
           };
         });
     },
