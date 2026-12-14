@@ -9,7 +9,7 @@ import { replenishment, prepareReceipt } from "../domain/procurement";
 import { localDateKey } from "../domain/saleDateFilter";
 import { money } from "../pages/shared";
 /** Entrada manual a partir da nota, conferida antes de movimentar estoque e contas a pagar. */
-export function Procurement({ data, member, run, busy }) {
+export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSuppliers }) {
   const { t } = useTranslation(),
     u = (k) => t("upgrade." + k);
   const [mode, setMode] = useState("plan"),
@@ -59,7 +59,7 @@ export function Procurement({ data, member, run, busy }) {
   );
   if (!can(member, "stock.adjust")) return null;
   return (
-    <Card title={u("purchasing")}>
+    <Card title={u("purchasing")} collapsible description={u("planningHint")}>
       <div className="mb-5 flex flex-wrap gap-3">
         <Button secondary={mode !== "plan"} onClick={() => setMode("plan")}>
           {u("purchasePlan")}
@@ -71,6 +71,18 @@ export function Procurement({ data, member, run, busy }) {
           {u("invoiceEntry")}
         </Button>
       </div>
+      {!products.length && (
+        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+          <p className="font-semibold">Ainda não há produtos cadastrados para planejar compras ou receber notas.</p>
+          <Button type="button" secondary className="mt-3" onClick={onOpenProducts}>Cadastrar produto</Button>
+        </div>
+      )}
+      {!suppliers.length && (
+        <div className="mb-4 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
+          <p className="font-semibold">Cadastre um fornecedor para registrar ofertas e notas de compra.</p>
+          <Button type="button" secondary className="mt-3" onClick={onOpenSuppliers}>Cadastrar fornecedor</Button>
+        </div>
+      )}
       {error && (
         <p role="alert" className="mb-4 text-red-700 dark:text-red-400">
           {error}
@@ -116,8 +128,8 @@ export function Procurement({ data, member, run, busy }) {
                 if (ok) setError("");
               }}
             >
-              <Field label={t("product")}>{productSelect("productId")}</Field>
-              <Field label={t("nav.suppliers")}>{supplierSelect}</Field>
+              <Field label={t("product")} action={onOpenProducts ? <Button type="button" secondary onClick={onOpenProducts}>Cadastrar produto</Button> : null}>{productSelect("productId")}</Field>
+              <Field label={t("nav.suppliers")} action={onOpenSuppliers ? <Button type="button" secondary onClick={onOpenSuppliers}>Cadastrar fornecedor</Button> : null}>{supplierSelect}</Field>
               <Field
                 name="packSize"
                 label={t("products.factor")}
@@ -283,7 +295,7 @@ export function Procurement({ data, member, run, busy }) {
               }
             }}
           >
-            <Field label={t("product")}>
+            <Field label={t("product")} action={onOpenProducts ? <Button type="button" secondary onClick={onOpenProducts}>Cadastrar produto</Button> : null}>
               {productSelect(
                 "productId",
                 (e) => setSelected(e.target.value),
@@ -361,7 +373,7 @@ export function Procurement({ data, member, run, busy }) {
               }
             }}
           >
-            <Field label={t("nav.suppliers")}>{supplierSelect}</Field>
+            <Field label={t("nav.suppliers")} action={onOpenSuppliers ? <Button type="button" secondary onClick={onOpenSuppliers}>Cadastrar fornecedor</Button> : null}>{supplierSelect}</Field>
             <Field name="number" label={u("invoiceNumber")} required />
             <Field
               name="date"
