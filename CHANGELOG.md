@@ -1,3 +1,20 @@
+## [0.48.0] - 2026-12-15
+
+### Added
+- Add purchase receipts with optional invoices, unit cost calculations, receipt history and expense summaries.
+- Add a collapsible sidebar, product category management and customizable icons.
+- Add optional sounds for new suggestions, successful actions and errors.
+
+### Improved
+- Organize voice settings and product suggestions, including numeric normalization and voice recognition feedback.
+- Synchronize profile photos between the sidebar and header.
+- Improve purchase selection, stock valuation, navigation and feedback messages.
+- Translate sponsor and login messages and adjust Firebase callable CORS for local use.
+
+### Fixed
+- Correct date validation for purchase receipts and property pricing samples.
+- Improve workspace sales loading and Google login cancellation handling.
+
 ## [0.47.6] - 2026-12-13
 
 ### Improved
