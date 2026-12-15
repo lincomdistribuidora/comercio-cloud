@@ -1,4 +1,5 @@
 import { Autocomplete } from "./Autocomplete";
+import { ProductImage } from "./ProductImage";
 import { ChevronDown, Plus, Truck } from "lucide-react";
 import { stockStatus } from "../domain/inventoryReports";
 import { useState } from "react";
@@ -9,10 +10,13 @@ import { replenishment, prepareReceipt } from "../domain/procurement";
 import { localDateKey } from "../domain/saleDateFilter";
 import { money } from "../pages/shared";
 /** Entrada manual a partir da nota, conferida antes de movimentar estoque e contas a pagar. */
-export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSuppliers }) {
+export function Procurement({ data, member, run, busy, tenantId, onOpenProducts, onOpenSuppliers }) {
   const { t } = useTranslation(),
     u = (k) => t("upgrade." + k);
   const [mode, setMode] = useState("plan"),
+    [noInvoice, setNoInvoice] = useState(false),
+    [period, setPeriod] = useState("month"),
+    [receiptStatus, setReceiptStatus] = useState("all"),
     [lines, setLines] = useState([]),
     [selected, setSelected] = useState(""),
     [error, setError] = useState(""),
@@ -21,6 +25,7 @@ export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSup
   const safeData = {
     ...(data || {}),
     products: Array.isArray(data?.products) ? data.products : [],
+    receipts: Array.isArray(data?.receipts) ? data.receipts : [],
     suppliers: Array.isArray(data?.suppliers) ? data.suppliers : [],
     sales: Array.isArray(data?.sales) ? data.sales : [],
     settings: data?.settings || {},
@@ -29,6 +34,9 @@ export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSup
     suppliers = safeData.suppliers.filter((s) => !s.archived);
   const product = products.find((p) => p.id === selected),
     m = (n) => money(n, safeData.settings.currency);
+  const receiptMatches = (r) =>
+    (period === "month" ? String(r.date || "").slice(0, 7) === localDateKey().slice(0, 7) : String(r.date || "").slice(0, 4) === localDateKey().slice(0, 4)) &&
+    (receiptStatus === "all" || (receiptStatus === "paid" ? r.paid === true : r.paid !== true));
   const productCreateAction = onOpenProducts ? (
     <Button type="button" secondary aria-label="Cadastrar produto" title="Cadastrar produto" onClick={onOpenProducts}>
       <Plus size={17} aria-hidden="true" />
@@ -40,27 +48,36 @@ export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSup
     </Button>
   ) : null;
   function productSelect(name, onChange, value) {
+    const selectedProduct = products.find((item) => item.id === (value ?? selected));
+    const glyph = ({ drink: "🥤", candy: "🍬", cigarette: "🚬", package: "📦", wine: "🍷", coffee: "☕", milk: "🥛", tag: "🏷️", cart: "🛒", box: "📦" })[selectedProduct?.productIcon] || "📦";
     return (
+      <>
       <Autocomplete
         name={name}
         required
-        value={value}
-        onChange={
-          onChange ? (id) => onChange({ target: { value: id } }) : undefined
-        }
+        value={value ?? selected}
+        onChange={(id) => { setSelected(id); onChange?.({ target: { value: id } }); }}
         trailingAction={productCreateAction}
         options={products.map((p) => ({
           value: p.id,
           label: p.name,
           searchText: [p.sku, p.barcode, p.invoiceName].join(" "),
+          product: p,
         }))}
+        renderOption={(option) => {
+          const item = option.product;
+          const glyph = ({ drink: "🥤", candy: "🍬", cigarette: "🚬", package: "📦", wine: "🍷", coffee: "☕", milk: "🥛", tag: "🏷️", cart: "🛒", box: "📦" })[item.productIcon] || "📦";
+          return <div className="flex min-w-0 items-center gap-3"><ProductImage tenantId={tenantId || data?.tenantId || ""} product={item} className="h-10 w-10" fallback={<span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-lg text-white" style={{ backgroundColor: item.productColor || "#0f766e" }}>{glyph}</span>} /><span className="min-w-0"><b className="block truncate">{item.name}</b><small className="text-slate-500">Estoque: {item.stock} {item.unit || "un"}{item.sku ? " • " + item.sku : ""}</small></span></div>;
+        }}
       />
+      {selectedProduct && <div className="mt-2 flex min-w-0 items-center gap-3 rounded-lg border border-slate-200 p-2 dark:border-slate-700"><ProductImage tenantId={tenantId || data?.tenantId || ""} product={selectedProduct} className="h-11 w-11" fallback={<span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-lg text-white" style={{ backgroundColor: selectedProduct.productColor || "#0f766e" }}>{glyph}</span>} /><span className="min-w-0"><b className="block truncate">{selectedProduct.name}</b><small className="text-slate-500">Estoque atual: {selectedProduct.stock} {selectedProduct.unit || "un"}</small></span></div>}
+      </>
     );
   }
   const supplierSelect = (
     <Autocomplete
       name="supplierId"
-      required
+      required={!noInvoice}
       trailingAction={supplierCreateAction}
       options={suppliers.map((s) => ({
         value: s.id,
@@ -69,7 +86,7 @@ export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSup
       }))}
     />
   );
-  if (!can(member, "stock.adjust")) return null;
+  if (!can(member, "stock.adjust") || !can(member, "finance.manage")) return null;
   return (
     <Card title={u("purchasing")} collapsible description={u("planningHint")}>
       <div className="mb-5 flex flex-wrap gap-3">
@@ -127,7 +144,7 @@ export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSup
             </summary>
             <div className="border-t border-slate-200 p-4 sm:p-5 dark:border-slate-700">
             <form
-              className="grid gap-4 sm:grid-cols-3"
+              className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4"
               onSubmit={async (e) => {
                 e.preventDefault();
                 const f = Object.fromEntries(new FormData(e.currentTarget));
@@ -144,11 +161,12 @@ export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSup
               <Field label={t("product")}>{productSelect("productId")}</Field>
               <Field label={t("nav.suppliers")}>{supplierSelect}</Field>
               <Field
+                key={selected}
                 name="packSize"
-                label={t("products.factor")}
+                label="Unidades por embalagem (cadastradas no produto)"
                 type="number"
-                min="1"
-                defaultValue="1"
+                value={product?.packSize || ""}
+                readOnly
                 required
               />
               <Field
@@ -281,7 +299,7 @@ export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSup
         <>
           <p className="mb-4 text-sm">{u("manualInvoice")}</p>
           <form
-            className="grid gap-4 sm:grid-cols-4"
+            className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3"
             onSubmit={(e) => {
               e.preventDefault();
               const f = Object.fromEntries(new FormData(e.currentTarget));
@@ -292,6 +310,7 @@ export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSup
                   quantity: Number(f.quantity),
                   factor: Number(f.factor),
                   cost: cents(f.cost),
+                  costBasis: f.costBasis || "package",
                   invoiceName: f.invoiceName || "",
                 };
                 if (
@@ -341,14 +360,14 @@ export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSup
               defaultValue={product?.invoiceName || ""}
               maxLength={200}
             />
-            <Field
-              name="cost"
-              label={u("invoiceCost")}
-              type="number"
-              min="0.01"
-              step="0.01"
-              required
-            />
+            <Field name="cost" label="Custo informado" type="number" min="0" step="0.01" required />
+            <Field label="Valor corresponde a">
+              <select name="costBasis" defaultValue="package">
+                <option value="package">Embalagem da compra</option>
+                <option value="unit">Cada unidade-base</option>
+              </select>
+            </Field>
+            {product && <p className="rounded-lg bg-mist p-3 text-sm sm:col-span-2 xl:col-span-3">Após adicionar: quantidade × fator = unidades no estoque. O sistema calcula o custo por unidade-base e atualiza o estoque.</p>}
             <Button disabled={!product}>{u("addInvoiceLine")}</Button>
           </form>
           <div className="my-4 space-y-2">
@@ -358,9 +377,8 @@ export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSup
                 className="flex flex-wrap items-center gap-3 text-sm"
               >
                 <span>
-                  {products.find((p) => p.id === l.productId)?.name} •{" "}
-                  {l.quantity} × {l.factor} = {l.quantity * l.factor} •{" "}
-                  {m(l.cost * l.quantity)}
+                  {products.find((p) => p.id === l.productId)?.name} • {l.quantity} × {l.factor} = {l.quantity * l.factor} un •{" "}
+                  {m((l.costBasis === "unit" ? l.cost * l.factor : l.cost) * l.quantity)} total • {m(l.costBasis === "unit" ? l.cost : Math.round(l.cost / l.factor))} por unidade-base
                 </span>
                 <Button
                   secondary
@@ -372,13 +390,13 @@ export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSup
             ))}
           </div>
           <form
-            className="grid gap-4 sm:grid-cols-3"
+            className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4"
             onSubmit={(e) => {
               e.preventDefault();
               try {
                 const f = Object.fromEntries(new FormData(e.currentTarget));
                 setReview(
-                  prepareReceipt(safeData, { ...f, paid: f.paid === "on", lines }),
+                  prepareReceipt(safeData, { ...f, noInvoice, paid: f.paid === "on", lines }),
                 );
                 setError("");
               } catch (e) {
@@ -386,8 +404,12 @@ export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSup
               }
             }}
           >
-            <Field label={t("nav.suppliers")}>{supplierSelect}</Field>
-            <Field name="number" label={u("invoiceNumber")} required />
+            <label className="flex items-center gap-2 text-sm sm:col-span-2 xl:col-span-4">
+              <input type="checkbox" className="w-auto" checked={noInvoice} disabled={safeData.settings.allowUninvoicedPurchases === false} onChange={(e) => setNoInvoice(e.target.checked)} />
+              Registrar compra sem nota fiscal
+            </label>
+            {!noInvoice && <Field label={t("nav.suppliers")}>{supplierSelect}</Field>}
+            {!noInvoice && <Field name="number" label={u("invoiceNumber")} required />}
             <Field
               name="date"
               label={t("date")}
@@ -412,6 +434,20 @@ export function Procurement({ data, member, run, busy, onOpenProducts, onOpenSup
           </form>
         </>
       )}
+        <section className="mt-6 space-y-3 border-t border-slate-200 pt-5 dark:border-slate-700">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="font-semibold">Compras pagas e a vencer</h3>
+            <select aria-label="Período das compras" value={period} onChange={(e) => setPeriod(e.target.value)} className="w-auto">
+              <option value="month">Este mês</option><option value="year">Este ano</option>
+            </select>
+            <select aria-label="Situação das compras" value={receiptStatus} onChange={(e) => setReceiptStatus(e.target.value)} className="w-auto">
+              <option value="all">Todas</option><option value="pending">A vencer</option><option value="paid">Pagas</option>
+            </select>
+          </div>
+          <Table headers={["Data", "Fornecedor", "Nota", "Vencimento", "Situação", "Total"]} empty={!safeData.receipts.some(receiptMatches)}>
+            {safeData.receipts.filter(receiptMatches).sort((a,b) => String(b.date).localeCompare(String(a.date))).map((r) => <tr key={r.id}><Cell>{r.date}</Cell><Cell>{r.supplier || "Compra sem nota"}</Cell><Cell>{r.number || "—"}</Cell><Cell>{r.due || r.date}</Cell><Cell>{r.paid ? t("status.paid") : t("status.planned")}</Cell><Cell>{m(r.total)}</Cell></tr>)}
+          </Table>
+        </section>
     </Card>
   );
 }

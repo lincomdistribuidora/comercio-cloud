@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { LoaderCircle, Mic, MicOff, MessageCircle, ShieldCheck, Trash2, UserRoundPlus, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Check, ChevronDown, LoaderCircle, Mic, MicOff, MessageCircle, ShieldCheck, Trash2, UserRoundPlus, X } from "lucide-react";
 import { Button } from "./ui";
 import { compareVoiceEmbedding, extractVoiceEmbedding, prepareVoiceModel, captureVoiceClip } from "../application/voiceSpeaker";
 import { deleteLocalVoiceProfile, readLocalVoiceProfile, saveLocalVoiceProfile, voiceProfileKey } from "../application/voiceProfileStore";
@@ -9,6 +10,14 @@ const VOICE_TERMS_VERSION = "voice-profile-v1";
 const VOICE_MATCH_THRESHOLD = 0.68;
 const ENROLLMENT_SECONDS = 6;
 const ENROLLMENT_PHRASE = "Órbita, hoje organizo produtos, bebidas, caixas e garrafas; confira preço, código, quantidade e estoque.";
+
+function VoiceDisclosureIcon({ open }) {
+  return (
+    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-slate-300 text-slate-700 dark:border-slate-600 dark:text-slate-200" aria-hidden="true">
+      <ChevronDown size={16} className={`transition-transform ${open ? "rotate-180" : ""}`} />
+    </span>
+  );
+}
 
 function dispatchVoiceListeningChange(id, listening) {
   try {
@@ -37,6 +46,14 @@ export function VoiceDictation({
   contextLabel = "esta operação",
   floating = false,
   showVoicePreference = true,
+  settingsPortalId = "",
+  settingsPortalTarget = null,
+  hideVoiceSettings = false,
+  onRequestVoiceSettings,
+  formatTranscript = (text) => text,
+  onAcceptRecognition,
+  acceptRecognitionIconOnly = false,
+  onClearRecognition,
 }) {
   const voiceInstanceId = useId();
   const [listening, setListening] = useState(false);
@@ -58,6 +75,8 @@ export function VoiceDictation({
     catch { return true; }
   });
   const [conversation, setConversation] = useState([]);
+  const [conversationExpanded, setConversationExpanded] = useState(true);
+  const [voiceSettingsExpanded, setVoiceSettingsExpanded] = useState(false);
   const [dockOpen, setDockOpen] = useState(false);
   const recognitionRef = useRef(null);
   const activeRef = useRef(false);
@@ -99,13 +118,32 @@ export function VoiceDictation({
       ? voicePreferenceState.enabled
       : member?.voiceRecognitionEnabled ?? devicePreference ?? hasProfile
   );
+  const [operationVoiceFilterOverride, setOperationVoiceFilterOverride] = useState(null);
+  const operationVoiceFilterEnabled = operationVoiceFilterOverride?.key === key &&
+    operationVoiceFilterOverride.defaultEnabled === voiceRecognitionEnabled
+    ? operationVoiceFilterOverride.enabled
+    : voiceRecognitionEnabled;
+  const setOperationVoiceFilterEnabled = (enabled) =>
+    setOperationVoiceFilterOverride({ key, defaultEnabled: voiceRecognitionEnabled, enabled });
+  const voiceFilterForOperation = requiresEnrollment || operationVoiceFilterEnabled;
+
+  useEffect(() => {
+    if (!settingsPortalId) return undefined;
+    const openProfile = () => {
+      onRequestVoiceSettings?.();
+      setShowProfile(true);
+      setVoiceSettingsExpanded(true);
+    };
+    globalThis.addEventListener?.("orbita:voice-open-profile-settings", openProfile);
+    return () => globalThis.removeEventListener?.("orbita:voice-open-profile-settings", openProfile);
+  }, [settingsPortalId, onRequestVoiceSettings]);
 
   useEffect(() => {
     pendingProfileRef.current = {
       profile,
-      enabled: requiresEnrollment || voiceRecognitionEnabled,
+      enabled: voiceFilterForOperation,
     };
-  }, [profile, requiresEnrollment, voiceRecognitionEnabled]);
+  }, [profile, voiceFilterForOperation]);
 
   useEffect(() => {
     transcriptRef.current = "";
@@ -201,8 +239,31 @@ export function VoiceDictation({
       setMessage("Órbit parou de escutar. O microfone foi liberado.");
       dispatchVoiceListeningChange(voiceInstanceId, false);
     };
+    const stopForOtherInstance = (event) => {
+      if (event.detail?.id === voiceInstanceId || !activeRef.current) return;
+      activeRef.current = false;
+      stopRequestedRef.current = false;
+      globalThis.clearTimeout(restartTimerRef.current);
+      globalThis.clearTimeout(stopTimerRef.current);
+      restartTimerRef.current = null;
+      stopTimerRef.current = null;
+      try { recognitionRef.current?.abort(); } catch { /* já encerrado */ }
+      recognitionRef.current = null;
+      const recorder = mediaRecorderRef.current;
+      mediaRecorderRef.current = null;
+      if (recorder && recorder.state !== "inactive") {
+        try { recorder.stop(); } catch { /* já encerrado */ }
+      }
+      verifyStreamRef.current?.getTracks().forEach((track) => track.stop());
+      verifyStreamRef.current = null;
+      setListening(false);
+      setMessage("O microfone foi transferido para outra operação.");
+      dispatchVoiceListeningChange(voiceInstanceId, false);
+    };
+    globalThis.addEventListener?.("orbita:exclusive-voice", stopForOtherInstance);
     globalThis.addEventListener?.("orbita:stop-voice", stopForNavigation);
     return () => {
+      globalThis.removeEventListener?.("orbita:exclusive-voice", stopForOtherInstance);
       globalThis.removeEventListener?.("orbita:stop-voice", stopForNavigation);
       const wasListening = activeRef.current;
       activeRef.current = false;
@@ -243,9 +304,18 @@ export function VoiceDictation({
     persistVoicePreference(enabled);
     if (!enabled && activeRef.current) stop();
     if (enabled && !hasProfile) {
-      setShowProfile(true);
-      setProfileError("");
+      requestVoiceProfileSettings();
       setMessage("Cadastre seu perfil de voz para ativar o filtro.");
+    }
+  }
+
+  function requestVoiceProfileSettings() {
+    setShowProfile(true);
+    setVoiceSettingsExpanded(true);
+    setProfileError("");
+    onRequestVoiceSettings?.();
+    if (hideVoiceSettings) {
+      globalThis.dispatchEvent?.(new CustomEvent("orbita:voice-open-profile-settings"));
     }
   }
 
@@ -388,9 +458,16 @@ export function VoiceDictation({
         if (accepted && sessionFinal) {
           transcriptRef.current = [transcriptRef.current, sessionFinal].filter(Boolean).join(" ").trim();
           for (const part of reportedParts) onUtterance?.(part);
-          if (voiceState.enabled && enrolled?.embeddings?.length) {
-            setConversation((items) => [...items, { role: "user", text: sessionFinal }, { role: "orbit", text: "Voz reconhecida. Preparei a sugestão no formulário; confira antes de salvar." }].slice(-8));
-          }
+          setConversation((items) => [
+            ...items,
+            { role: "user", text: formatTranscript(sessionFinal) },
+            {
+              role: "orbit",
+              text: voiceState.enabled && enrolled?.embeddings?.length
+                ? "Voz reconhecida. Preparei a sugestão no formulário; confira antes de salvar."
+                : "Fala reconhecida. Preparei a sugestão no formulário; confira antes de salvar.",
+            },
+          ].slice(-8));
           const heard = [transcriptRef.current].filter(Boolean).join(" ").trim();
           onTranscript?.(heard);
           setMessage(voiceState.enabled && enrolled?.embeddings?.length ? "Voz reconhecida neste aparelho; confira a sugestão antes de salvar." : `Órbit preparou sugestões: “${heard}”`);
@@ -436,8 +513,8 @@ export function VoiceDictation({
       setMessage("Carregando o perfil de voz…");
       return;
     }
-    if ((requiresEnrollment || voiceRecognitionEnabled) && !hasProfile) {
-      setShowProfile(true);
+    if (voiceFilterForOperation && !hasProfile) {
+      requestVoiceProfileSettings();
       setMessage(requiresEnrollment
         ? "A empresa exige o cadastro do perfil de voz antes de usar o Orbit pelo microfone."
         : "O filtro de voz está ativado. Cadastre seu perfil ou desative o filtro para continuar sem essa etapa.");
@@ -447,6 +524,7 @@ export function VoiceDictation({
       setMessage("Reconhecimento de fala indisponível neste navegador. Use Chrome ou Edge atualizado.");
       return;
     }
+    globalThis.dispatchEvent?.(new CustomEvent("orbita:exclusive-voice", { detail: { id: voiceInstanceId } }));
     activeRef.current = true;
     stopRequestedRef.current = false;
     transcriptRef.current = "";
@@ -454,8 +532,8 @@ export function VoiceDictation({
     onNewSession?.();
     setListening(true);
     publishListeningChange(true);
-    setMessage(voiceRecognitionEnabled ? "Órbit está escutando e validará sua voz neste aparelho…" : "Órbit está escutando sem filtro de voz; suas sugestões aparecem no formulário.");
-    if (voiceRecognitionEnabled && hasProfile) {
+    setMessage(voiceFilterForOperation ? "Órbit está escutando e validará sua voz neste aparelho…" : "Órbit está escutando sem filtro de voz; suas sugestões aparecem no formulário.");
+    if (voiceFilterForOperation && hasProfile) {
       try {
         setMessage("Preparando o filtro de voz neste aparelho…");
         await prepareVoiceModel((progress) => setMessage(progress.message));
@@ -521,7 +599,7 @@ export function VoiceDictation({
         return;
       }
       if (newFinalParts.length) {
-        setConversation((items) => [...items, { role: "user", text: newFinalParts.join(" ") }].slice(-8));
+        setConversation((items) => [...items, { role: "user", text: formatTranscript(newFinalParts.join(" ")) }].slice(-8));
       }
       const heard = [transcriptRef.current, sessionFinal, interimParts.join(" ")]
         .filter(Boolean).join(" ").trim();
@@ -593,95 +671,43 @@ export function VoiceDictation({
     ? Math.round(((captureProgress.sample - 1 + captureProgress.seconds / ENROLLMENT_SECONDS) / 3) * 100)
     : 0;
 
-  return (
-    <div className={floating
-      ? "fixed bottom-16 right-3 z-50 w-[min(32rem,calc(100vw-1.5rem))] md:static md:w-auto md:max-h-none md:overflow-visible md:border-0 md:bg-transparent md:p-0 md:shadow-none " + (dockOpen ? "max-h-[72vh] overflow-y-auto rounded-2xl border border-cyan-300/40 bg-slate-950 p-3 shadow-2xl" : "max-h-14 overflow-hidden rounded-full border border-cyan-300/50 bg-slate-950 p-1.5 shadow-xl")
-      : "space-y-3"}>
-      {floating && (
-        <div className="flex items-center justify-between gap-3 md:hidden">
-          <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-white">
-            {listening ? <LoaderCircle size={18} className="shrink-0 animate-spin text-cyan-300" /> : <MessageCircle size={18} className="shrink-0 text-cyan-300" />}
-            <span className="truncate">{listening ? "Órbit está ouvindo" : "Ajuda do Órbit · " + contextLabel}</span>
-          </div>
-          <Button type="button" secondary className="shrink-0 px-2 py-1 text-xs" onClick={() => setDockOpen((open) => !open)} disabled={profileBusy} aria-expanded={dockOpen} aria-label={dockOpen ? "Minimizar ajuda do Órbit" : "Abrir ajuda do Órbit"}>
-            {dockOpen ? <X size={16} /> : <Mic size={16} />}
-            {dockOpen ? "Minimizar" : "Falar"}
-          </Button>
-        </div>
-      )}
-      <div className={floating && !dockOpen ? "hidden md:block" : ""}>
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" secondary={!listening} onClick={listening ? stop : start} aria-pressed={listening} disabled={!profileReady || profileBusy}>
-              {profileBusy || (listening && voiceRecognitionEnabled) ? <LoaderCircle size={17} className="animate-spin" /> : listening ? <MicOff size={17} /> : <Mic size={17} />}
-              {listening ? activeLabel : (requiresEnrollment || voiceRecognitionEnabled) && !hasProfile ? "Cadastrar voz para ativar" : label}
-            </Button>
-            {showVoicePreference && (
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-cyan-300/40 px-3 py-2 text-xs dark:border-cyan-800" title="Salvar preferência de escuta deste usuário neste aparelho">
-                <input
-                  className="h-4 w-4 shrink-0"
-                  type="checkbox"
-                  checked={keepListeningAfterUtterance}
-                  onChange={(event) => changeKeepListeningPreference(event.target.checked)}
-                  aria-label="Continuar escutando após cada sugestão"
-                />
-                <span>
-                  <span className="block font-medium">Continuar após sugestão</span>
-                  <span className="block text-[11px] text-slate-500">
-                    {keepListeningAfterUtterance ? "O microfone seguirá ouvindo após cada sugestão." : "O microfone será pausado após cada fala reconhecida."} Preferência salva neste aparelho.
+  const voiceSettingsPanel = (
+          <details
+            open={voiceSettingsExpanded}
+            onToggle={(event) => setVoiceSettingsExpanded(event.currentTarget.open)}
+            className="rounded-xl border border-cyan-300/40 bg-cyan-50/40 text-sm dark:border-cyan-800 dark:bg-cyan-950/20"
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+              <span>Configurações de voz</span>
+              <VoiceDisclosureIcon open={voiceSettingsExpanded} />
+            </summary>
+            <div className="space-y-3 border-t border-cyan-300/40 p-3 dark:border-cyan-800">
+              {showVoicePreference && (
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-cyan-300/30 bg-white/70 p-3 text-sm dark:bg-slate-950/30">
+                  <input
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    type="checkbox"
+                    checked={voiceRecognitionEnabled}
+                    disabled={requiresEnrollment || profileBusy}
+                    onChange={(event) => changeVoicePreference(event.target.checked)}
+                  />
+                  <span>
+                    <span className="block font-semibold">{requiresEnrollment ? "Reconhecimento de voz obrigatório pela empresa" : "Usar reconhecimento de voz por padrão"}</span>
+                    <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">
+                      {requiresEnrollment
+                        ? "O filtro fica ligado para funcionários e não pode ser desativado nesta empresa."
+                        : "Preferência salva neste aparelho. O controle ao lado do microfone pode ser desativado somente para a operação atual."}
+                    </span>
                   </span>
-                </span>
-              </label>
-            )}
-            {(!requiresEnrollment || hasProfile) && (
-              <Button type="button" secondary onClick={() => { setShowProfile((value) => !value); setProfileError(""); }} disabled={profileBusy}>
-                {hasProfile ? <ShieldCheck size={16} /> : <UserRoundPlus size={16} />}
-                {showProfile ? "Fechar perfil de voz" : hasProfile ? "Gerenciar minha voz" : "Cadastrar minha voz"}
-              </Button>
-            )}
-            <p className={`text-sm ${listening ? "font-semibold text-emerald-700 dark:text-emerald-300" : "text-slate-500"}`} role="status" aria-live="polite">
-              {!profileReady ? <span className="inline-flex items-center gap-2"><LoaderCircle size={14} className="animate-spin" /> Carregando seu perfil de voz…</span> : message || (requiresEnrollment && !hasProfile ? "A empresa exige o cadastro do perfil de voz para usar o microfone." : "")}
-            </p>
-          </div>
-          {showVoicePreference && (
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-cyan-300/30 bg-cyan-50/50 p-3 text-sm dark:bg-cyan-950/20">
-              <input
-                className="mt-0.5 h-4 w-4 shrink-0"
-                type="checkbox"
-                checked={voiceRecognitionEnabled}
-                disabled={requiresEnrollment || profileBusy}
-                onChange={(event) => changeVoicePreference(event.target.checked)}
-              />
-              <span>
-                <span className="block font-semibold">{requiresEnrollment ? "Reconhecimento de voz exigido pela empresa" : "Ativar filtro para reconhecer minha voz"}</span>
-                <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">
-                  {requiresEnrollment
-                    ? "O filtro fica ligado para funcionários. O cadastro do perfil pode ser removido apenas conforme a regra do administrador."
-                    : "Desmarcado, o Órbit usa a fala sem o filtro biométrico e responde mais rápido. Sua escolha fica salva neste aparelho."}
-                </span>
-              </span>
-            </label>
-          )}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-900/60">
-            <p className="font-medium">Conversa com o Órbit · {contextLabel}</p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-              {voiceRecognitionEnabled
-                ? "Sua fala será conferida no aparelho antes de virar sugestão."
-                : "Fale naturalmente; as sugestões aparecerão no formulário para você revisar."}
-            </p>
-            {conversation.length > 0 ? (
-              <ol className="mt-2 max-h-36 space-y-2 overflow-y-auto" aria-label="Conversa recente com o Órbit">
-                {conversation.map((item, index) => (
-                  <li key={index + "-" + item.role} className={item.role === "user" ? "rounded-lg bg-white px-3 py-2 text-slate-800 dark:bg-slate-800 dark:text-slate-100" : "rounded-lg bg-cyan-50 px-3 py-2 text-cyan-950 dark:bg-cyan-950/50 dark:text-cyan-100"}>
-                    <span className="mr-1 font-semibold">{item.role === "user" ? "Você:" : "Órbit:"}</span>{item.text}
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="mt-2 text-xs text-slate-500">Ainda não há falas nesta conversa. O formulário continua visível atrás deste painel.</p>
-            )}
-            {floating && <Button type="button" secondary className="mt-2 px-3 py-1.5 text-xs md:hidden" onClick={() => setDockOpen(false)}>Ver formulário</Button>}
-          </div>
+                </label>
+              )}
+              {(!requiresEnrollment || hasProfile) && (
+                <Button type="button" secondary onClick={() => { setShowProfile((value) => !value); setProfileError(""); }} disabled={profileBusy}>
+                  {hasProfile ? <ShieldCheck size={16} /> : <UserRoundPlus size={16} />}
+                  {showProfile ? "Fechar cadastro de voz" : hasProfile ? "Gerenciar minha voz" : "Cadastrar minha voz"}
+                </Button>
+              )}
+            </div>
           {showProfile && (
             <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-700 dark:bg-slate-900/60" aria-label="Configuração do perfil de voz">
               <div>
@@ -760,6 +786,147 @@ export function VoiceDictation({
               )}
             </section>
           )}
+          </details>
+  );
+
+  return (
+    <div className={floating
+      ? "fixed bottom-16 right-3 z-50 w-[min(32rem,calc(100vw-1.5rem))] md:static md:w-auto md:max-h-none md:overflow-visible md:border-0 md:bg-transparent md:p-0 md:shadow-none " + (dockOpen ? "max-h-[72vh] overflow-y-auto rounded-2xl border border-cyan-300/40 bg-slate-950 p-3 shadow-2xl" : "max-h-14 overflow-hidden rounded-full border border-cyan-300/50 bg-slate-950 p-1.5 shadow-xl")
+      : "space-y-3"}>
+      {floating && (
+        <div className="flex items-center justify-between gap-3 md:hidden">
+          <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-white">
+            {listening ? <LoaderCircle size={18} className="shrink-0 animate-spin text-cyan-300" /> : <MessageCircle size={18} className="shrink-0 text-cyan-300" />}
+            <span className="truncate">{listening ? "Órbit está ouvindo" : "Ajuda do Órbit · " + contextLabel}</span>
+          </div>
+          <Button type="button" secondary className="shrink-0 px-2 py-1 text-xs" onClick={() => setDockOpen((open) => !open)} disabled={profileBusy} aria-expanded={dockOpen} aria-label={dockOpen ? "Minimizar ajuda do Órbit" : "Abrir ajuda do Órbit"}>
+            {dockOpen ? <X size={16} /> : <Mic size={16} />}
+            {dockOpen ? "Minimizar" : "Falar"}
+          </Button>
+        </div>
+      )}
+      <div className={floating && !dockOpen ? "hidden md:block" : ""}>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" secondary={!listening} onClick={listening ? stop : start} aria-pressed={listening} disabled={!profileReady || profileBusy}>
+              {profileBusy || (listening && voiceFilterForOperation) ? <LoaderCircle size={17} className="animate-spin" /> : listening ? <MicOff size={17} /> : <Mic size={17} />}
+              {listening ? activeLabel : voiceFilterForOperation && !hasProfile ? "Cadastrar voz para ativar" : label}
+            </Button>
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-cyan-300/40 px-3 py-2 text-xs dark:border-cyan-800" title="Usa por padrão a preferência salva; desmarque para falar sem o filtro biométrico nesta operação">
+              <input
+                className="h-4 w-4 shrink-0"
+                type="checkbox"
+                checked={voiceFilterForOperation}
+                disabled={requiresEnrollment || profileBusy}
+                onChange={(event) => {
+                  const enabled = event.target.checked;
+                  setOperationVoiceFilterEnabled(enabled);
+                  if (!enabled && activeRef.current) stop();
+                  if (enabled && !hasProfile) {
+                    requestVoiceProfileSettings();
+                    setMessage("Cadastre seu perfil de voz ou desative o filtro para esta operação.");
+                  }
+                }}
+                aria-label="Usar reconhecimento de voz nesta operação"
+              />
+              <span>Usar reconhecimento nesta operação</span>
+            </label>
+            {showVoicePreference && (
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs dark:border-slate-700" title="Preferência salva neste aparelho">
+                <input
+                  className="h-4 w-4 shrink-0"
+                  type="checkbox"
+                  checked={keepListeningAfterUtterance}
+                  onChange={(event) => changeKeepListeningPreference(event.target.checked)}
+                  aria-label="Continuar escutando após cada sugestão"
+                />
+                <span>Continuar após sugestão</span>
+              </label>
+            )}
+            <p className={`text-sm ${listening ? "font-semibold text-emerald-700 dark:text-emerald-300" : "text-slate-500"}`} role="status" aria-live="polite">
+              {!profileReady ? <span className="inline-flex items-center gap-2"><LoaderCircle size={14} className="animate-spin" /> Carregando seu perfil de voz…</span> : message || (requiresEnrollment && !hasProfile ? "A empresa exige o cadastro do perfil de voz para usar o microfone." : "")}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 text-sm dark:border-slate-700 dark:bg-slate-900/60">
+            <div className="flex items-center justify-between gap-2 rounded-xl p-2">
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg p-1 text-left font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600"
+                aria-expanded={conversationExpanded}
+                onClick={() => setConversationExpanded((open) => !open)}
+              >
+                <span>Conversa com o Órbit · {contextLabel}</span>
+                <span aria-hidden="true">{conversationExpanded ? "⌃" : "⌄"}</span>
+              </button>
+              <button
+                type="button"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-slate-300 bg-white p-0 leading-none text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 [&_svg]:block"
+                aria-label="Limpar todo o histórico da conversa"
+                title="Limpar todo o histórico da conversa"
+                disabled={!conversation.length}
+                onClick={() => {
+                  setConversation([]);
+                  transcriptRef.current = "";
+                }}
+              >
+                <Trash2 size={16} aria-hidden="true" />
+              </button>
+            </div>
+            {conversationExpanded && <div className="border-t border-slate-200 p-3 dark:border-slate-700">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              {voiceFilterForOperation
+                ? "Sua fala será conferida no aparelho antes de virar sugestão."
+                : "Fale naturalmente; as sugestões aparecerão no formulário para você revisar."}
+            </p>
+            {conversation.length > 0 ? (
+              <ol className="mt-2 max-h-36 space-y-2 overflow-y-auto" aria-label="Conversa recente com o Órbit">
+                {conversation.map((item, index) => (
+                  <li key={index + "-" + item.role} className={item.role === "user" ? "rounded-lg bg-white px-3 py-2 text-slate-800 dark:bg-slate-800 dark:text-slate-100" : "rounded-lg bg-cyan-50 px-3 py-2 text-cyan-950 dark:bg-cyan-950/50 dark:text-cyan-100"}>
+                    <p><span className="mr-1 font-semibold">{item.role === "user" ? "Você:" : "Órbit:"}</span>{item.role === "user" ? formatTranscript(item.text) : item.text}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {item.role === "user" && onAcceptRecognition && (
+                          acceptRecognitionIconOnly ? (
+                            <button
+                              type="button"
+                              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-slate-300 bg-white p-0 text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                              aria-label="Aceitar este reconhecimento de fala"
+                              title="Aceitar este reconhecimento de fala"
+                              onClick={() => onAcceptRecognition(item.text)}
+                            >
+                              <Check size={16} aria-hidden="true" />
+                            </button>
+                          ) : (
+                            <Button
+                              type="button"
+                              secondary
+                              className="px-3 py-1.5 text-xs"
+                              aria-label="Aceitar este reconhecimento de fala"
+                              title="Aceitar este reconhecimento de fala"
+                              onClick={() => onAcceptRecognition(item.text)}
+                            >
+                              Aceitar este reconhecimento de fala
+                            </Button>
+                          )
+                        )}
+                        <button type="button" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-slate-300 bg-white p-0 leading-none text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 [&_svg]:block" aria-label="Limpar mensagem do histórico" title="Limpar mensagem do histórico" onClick={() => {
+                          setConversation((items) => items.filter((_, messageIndex) => messageIndex !== index && !(item.role === "user" && messageIndex === index + 1 && items[messageIndex]?.role === "orbit")));
+                          if (item.role === "user") onClearRecognition?.(item.text);
+                        }}>
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-2 text-xs text-slate-500">Ainda não há falas nesta conversa. O formulário continua visível atrás deste painel.</p>
+            )}
+            {floating && <Button type="button" secondary className="mt-2 px-3 py-1.5 text-xs md:hidden" onClick={() => setDockOpen(false)}>Ver formulário</Button>}
+            </div>}
+          </div>
+          {!hideVoiceSettings && (settingsPortalId
+            ? settingsPortalTarget ? createPortal(voiceSettingsPanel, settingsPortalTarget) : null
+            : voiceSettingsPanel)}
         </div>
       </div>
     </div>

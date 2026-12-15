@@ -28,6 +28,8 @@ const EXPENSE_PRESETS = [
 export function Finance({ data: d, member, run, busy }) {
   const { t } = useTranslation();
   const [month, setMonth] = useState(localDateKey().slice(0, 7));
+  const [periodMode, setPeriodMode] = useState("month");
+  const [year, setYear] = useState(localDateKey().slice(0, 4));
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("fixed");
   const [supplierId, setSupplierId] = useState("");
@@ -36,9 +38,12 @@ export function Finance({ data: d, member, run, busy }) {
   const [showSupplierModal, setShowSupplierModal] = useState(false);
   if (!can(member, "finance.manage")) return <Card>{t("denied")}</Card>;
   const suppliers = (d.suppliers || []).filter((supplier) => !supplier.archived);
-  const entries = d.entries.filter((e) => e.due.startsWith(month));
+  const entries = d.entries.filter((e) => e.due.startsWith(periodMode === "year" ? year : month));
   const paid = entries.filter((e) => e.status === "paid");
   const net = paid.reduce((s, e) => s + (e.kind === "income" ? e.amount : -e.amount), 0);
+  const paidIncome = paid.filter((e) => e.kind === "income").reduce((s, e) => s + e.amount, 0);
+  const fixedCosts = paid.filter((e) => e.kind === "expense" && e.category === "fixed").reduce((s, e) => s + e.amount, 0);
+  const variableCosts = paid.filter((e) => e.kind === "expense" && e.category === "variable").reduce((s, e) => s + e.amount, 0);
   const projection = forecast(entries.filter((e) => e.status === "planned"), net);
 
   async function saveEntry(e) {
@@ -188,14 +193,26 @@ export function Finance({ data: d, member, run, busy }) {
       )}
       <Card title={t("finance.summary")}>
         <div className="flex flex-wrap items-center gap-6">
-          <input aria-label={t("upgrade.reportMonth")} className="max-w-48" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
-          <p>{t("finance.realized")}: <b>{money(net, d.settings.currency)}</b></p>
-          <p>{t("finance.projected")}: <b>{money(projection.at(-1)?.balance ?? net, d.settings.currency)}</b></p>
+          <label className="text-sm">Período
+            <select className="ml-2 w-auto" value={periodMode} onChange={(e) => setPeriodMode(e.target.value)}>
+              <option value="month">Mensal</option><option value="year">Anual</option>
+            </select>
+          </label>
+          {periodMode === "month"
+            ? <input aria-label={t("upgrade.reportMonth")} className="max-w-48" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+            : <input aria-label="Ano do relatório" className="max-w-32" type="number" min="2000" max="2100" value={year} onChange={(e) => setYear(e.target.value)} />}
+          <p>Receitas pagas: <b>{money(paidIncome, d.settings.currency)}</b></p>
+          <p>Custos fixos pagos: <b>{money(fixedCosts, d.settings.currency)}</b></p>
+          <p>Custos variáveis pagos: <b>{money(variableCosts, d.settings.currency)}</b></p>
+          <p>Lucro líquido realizado: <b>{money(net, d.settings.currency)}</b></p>
+          {periodMode === "month" && <p>{t("finance.projected")}: <b>{money(projection.at(-1)?.balance ?? net, d.settings.currency)}</b></p>}
         </div>
         <p className="mt-4 text-xs text-slate-500 dark:text-slate-300">{t("finance.hint")}</p>
       </Card>
-      <CommercialAnalytics data={d} month={month} />
-      <FinanceInsights data={d} month={month} />
+      {periodMode === "month" && <>
+        <CommercialAnalytics data={d} month={month} />
+        <FinanceInsights data={d} month={month} />
+      </>}
       <Card title={t("finance.entries")}>
         <Table headers={[t("description"), t("finance.supplier"), t("finance.category"), t("finance.due"), t("total"), t("statusLabel"), t("actions")]} empty={!entries.length}>
           {entries.map((e) => (

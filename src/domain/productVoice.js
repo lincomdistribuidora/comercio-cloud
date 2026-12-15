@@ -138,7 +138,8 @@ export function parseProductVoice(transcript = "", context = {}) {
   const explicitSale = text.match(/\b(?:pre[cç]o|valor)\s*(?:de\s*)?vendas?\s*(?:de|por|:)?\s*r?\$?\s*(\d+(?:[.,]\d{1,2})?)/i)?.[1];
   const explicitCost = text.match(/\b(?:custos?|compras?)\s*(?:de|por|:)?\s*r?\$?\s*(\d+(?:[.,]\d{1,2})?)/i)?.[1]
     || text.match(/\bvalor\s+de\s+custo\s*(?:de|:)?\s*r?\$?\s*(\d+(?:[.,]\d{1,2})?)/i)?.[1];
-  if (explicitSale || amounts.length) fields.price = numberValue(explicitSale || amounts[0]);
+  if (explicitSale) fields.price = numberValue(explicitSale);
+  else if (amounts.length > (explicitCost ? 1 : 0)) fields.price = numberValue(amounts[0]);
   if (explicitCost) fields.cost = numberValue(explicitCost);
   else if (amounts.length > 1) {
     fields.cost = numberValue(amounts[1]);

@@ -63,6 +63,8 @@ if ($stillListening.Count -gt 0) {
   exit 1
 }
 
+$env:FUNCTIONS_DISCOVERY_TIMEOUT = "60"
+Write-Host "Prazo de descoberta das Functions configurado para 60 segundos."
 Write-Host "Iniciando os emuladores locais..."
 & firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage
 exit $LASTEXITCODE

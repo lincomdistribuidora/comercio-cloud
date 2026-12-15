@@ -2,11 +2,12 @@ import { Children, cloneElement, isValidElement, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 /** Ação principal compartilhada, com bloqueio durante requisições. */
-export function Button({ children, secondary = false, ...props }) {
+export function Button({ children, secondary = false, className = "", disabled = false, ...props }) {
   return (
     <button
       {...props}
-      className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${secondary ? "border border-slate-200 dark:border-slate-700 bg-surface hover:bg-slate-50 dark:hover:bg-slate-800" : "bg-[#147d64] text-white hover:bg-emerald-800"}`}
+      disabled={disabled}
+      className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${secondary ? "border border-slate-200 dark:border-slate-700 bg-surface hover:bg-slate-50 dark:hover:bg-slate-800" : "bg-[#147d64] text-white hover:bg-emerald-800"} ${disabled ? "cursor-not-allowed opacity-50" : ""} ${className}`}
     >
       {children}
     </button>

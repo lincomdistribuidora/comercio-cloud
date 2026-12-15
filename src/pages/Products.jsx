@@ -9,6 +9,8 @@ import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef } from "react";
 import { VoiceDictation } from "../components/VoiceDictation";
+import { announceOrbitFeedback } from "../application/orbitFeedback";
+import { Check, Eraser, X as XIcon } from "lucide-react";
 import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { useTranslation } from "react-i18next";
@@ -27,6 +29,23 @@ const DEFAULT_PRODUCT_ICONS = [
   { id: "wine", label: "Vinho", glyph: "wine" },
 ];
 const ICON_GLYPHS = { drink: "🥤", candy: "🍬", cigarette: "🚬", package: "📦", cart: "🛒", wine: "🍷", coffee: "☕", milk: "🥛", tag: "🏷️", box: "🧰" };
+const DEFAULT_PRODUCT_CATEGORIES = [
+  { name: "Bebidas", description: "Bebidas em geral, incluindo água, sucos e refrigerantes.", iconId: "drink", isDefault: true },
+  { name: "Comidas", description: "Alimentos, refeições e acompanhamentos.", iconId: "package", isDefault: true },
+  { name: "Balas", description: "Balas e doces embalados.", iconId: "candy", isDefault: true },
+  { name: "Cigarros", description: "Cigarros e produtos relacionados.", iconId: "cigarette", isDefault: true },
+  { name: "Cervejas", description: "Cervejas, long neck e chopp.", iconId: "drink", isDefault: true },
+  { name: "Whisky", description: "Uísques e destilados similares.", iconId: "wine", isDefault: true },
+  { name: "Drinks", description: "Drinks e bebidas preparadas.", iconId: "drink", isDefault: true },
+  { name: "Vinho", description: "Vinhos e espumantes.", iconId: "wine", isDefault: true },
+  { name: "Salgadinhos", description: "Salgadinhos e snacks.", iconId: "package", isDefault: true },
+  { name: "Amendoim", description: "Amendoim e petiscos.", iconId: "package", isDefault: true },
+  { name: "Seda para tabaco", description: "Sedas para enrolar tabaco.", iconId: "cigarette", isDefault: true },
+  { name: "Tabaco", description: "Tabaco e fumo.", iconId: "cigarette", isDefault: true },
+  { name: "Piteira", description: "Piteiras para tabaco.", iconId: "cigarette", isDefault: true },
+  { name: "Refrigerantes", description: "Refrigerantes em garrafa ou lata.", iconId: "drink", isDefault: true },
+];
+const normalizeCategoryKey = (value) => String(value || "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLocaleLowerCase("pt-BR");
 const normalizedVoice = (value) => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
 
 const PRODUCT_ICON_SVG_NS = "http://www.w3.org/2000/svg";
@@ -132,9 +151,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [voiceListening, setVoiceListening] = useState(false),
     [voiceEditingField, setVoiceEditingField] = useState(""),
     [voiceAttentionExpanded, setVoiceAttentionExpanded] = useState(true),
+    [voiceSelectedExampleExpanded, setVoiceSelectedExampleExpanded] = useState(true),
     [voiceSuggestionsExpanded, setVoiceSuggestionsExpanded] = useState(true),
     [voiceSuggestionAction, setVoiceSuggestionAction] = useState("accept"),
     [identityVisualExpanded, setIdentityVisualExpanded] = useState(false),
+    [productIconExpanded, setProductIconExpanded] = useState(true),
+    [productImageExpanded, setProductImageExpanded] = useState(true),
     [manualProductInfoExpanded, setManualProductInfoExpanded] = useState(false),
     [manualDescriptionExpanded, setManualDescriptionExpanded] = useState(false),
     [manualPreviewExpanded, setManualPreviewExpanded] = useState(false),
@@ -142,6 +164,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [manualPricingExpanded, setManualPricingExpanded] = useState(false),
     [orbitAssistantExpanded, setOrbitAssistantExpanded] = useState(false),
     [orbitConversationExpanded, setOrbitConversationExpanded] = useState(false),
+    [voiceMicrophoneExpanded, setVoiceMicrophoneExpanded] = useState(true),
+    [voiceConfigurationExpanded, setVoiceConfigurationExpanded] = useState(false),
+    [voiceExampleExpanded, setVoiceExampleExpanded] = useState(true),
+    [voiceGuidanceExpanded, setVoiceGuidanceExpanded] = useState(false),
     [manualFieldsExpanded, setManualFieldsExpanded] = useState(false),
     [expandedVoiceProposals, setExpandedVoiceProposals] = useState([]),
     [selectedVoiceProposals, setSelectedVoiceProposals] = useState([]),
@@ -151,6 +177,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [submitError, setSubmitError] = useState(""),
     [voiceSessionKey, setVoiceSessionKey] = useState(0),
     [voiceTranscriptResetSignal, setVoiceTranscriptResetSignal] = useState(0),
+    [voiceAcceptedPreviousValues, setVoiceAcceptedPreviousValues] = useState({}),
+    [suggestionVoiceTranscriptResetSignal, setSuggestionVoiceTranscriptResetSignal] = useState(0),
     [stagedImageId, setStagedImageId] = useState(""),
     [stagedImageSource, setStagedImageSource] = useState(""),
     [voiceSearchProposal, setVoiceSearchProposal] = useState(""),
@@ -164,8 +192,18 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [customIconSvg, setCustomIconSvg] = useState(""),
     [iconLabelDrafts, setIconLabelDrafts] = useState({}),
     [iconManagerError, setIconManagerError] = useState(""),
-    [iconManagerBusy, setIconManagerBusy] = useState(false);
+    [iconManagerBusy, setIconManagerBusy] = useState(false),
+    [showCategoryManager, setShowCategoryManager] = useState(false),
+    [categoryDraftName, setCategoryDraftName] = useState(""),
+    [categoryDraftDescription, setCategoryDraftDescription] = useState(""),
+    [categoryDraftIcon, setCategoryDraftIcon] = useState("cart"),
+    [categoryEditingName, setCategoryEditingName] = useState(""),
+    [categoryManagerBusy, setCategoryManagerBusy] = useState(false),
+    [categoryManagerError, setCategoryManagerError] = useState(""),
+    [categoryManagerMessage, setCategoryManagerMessage] = useState(""),
+    [categoryManagerReturnToProposal, setCategoryManagerReturnToProposal] = useState(false);
   const [productFormValues, setProductFormValues] = useState({});
+  const [productVoiceSettingsTarget, setProductVoiceSettingsTarget] = useState(null);
   const u = (key) => t("upgrade." + key);
   function productFieldValue(name, fallback = "", product = edit, values = productFormValues) {
     if (Object.prototype.hasOwnProperty.call(values, name)) return String(values[name] ?? "");
@@ -286,15 +324,18 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       missing: missingVoiceFields(product, values), transcript: "", heard: "", message: "",
     });
   }
-  const categories = [
-    ...new Set([
-      "Bebidas",
-      "Comidas",
-      "Cigarros",
-      "Balas",
-      ...d.products.map((p) => p.category).filter(Boolean),
-    ]),
-  ].sort();
+  const storedProductCategories = Array.isArray(d.settings.productCategories) ? d.settings.productCategories : [];
+  const categoryMap = new Map(DEFAULT_PRODUCT_CATEGORIES.map((item) => [normalizeCategoryKey(item.name), item]));
+  for (const item of storedProductCategories) {
+    if (!item?.name) continue;
+    const key = normalizeCategoryKey(item.name);
+    categoryMap.set(key, { ...(categoryMap.get(key) || {}), ...item, isDefault: categoryMap.get(key)?.isDefault === true });
+  }
+  const productCategoryRecords = [...categoryMap.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const categories = [...new Set([
+    ...productCategoryRecords.map((item) => item.name),
+    ...d.products.map((product) => String(product.category || "").trim()).filter(Boolean),
+  ])].sort((a, b) => a.localeCompare(b, "pt-BR"));
   const filtered = searchProducts(
     d.products.map((p) => (showArchived ? { ...p, archived: false } : p)),
     search,
@@ -318,6 +359,100 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }).filter(Boolean),
     ...customProductIcons.filter((item) => !defaultProductIconIds.has(item.id) && !item.deleted),
   ];
+  function categoryRecord(value) {
+    const key = normalizeCategoryKey(value);
+    return key ? productCategoryRecords.find((item) => normalizeCategoryKey(item.name) === key) || null : null;
+  }
+  function categoryIconAssociation(value) {
+    return categoryRecord(value);
+  }
+  function applyCategoryIconAssociation(value) {
+    const association = categoryIconAssociation(value);
+    if (!association?.iconId) return;
+    const iconField = formRef.current?.elements.namedItem("productIcon");
+    if (iconField && productIconOptions.some((item) => item.id === association.iconId)) {
+      setVoiceFieldValue(iconField, association.iconId);
+    }
+  }
+  function openCategoryManager({ name = "", editingName = "", forProposal = false } = {}) {
+    const current = categoryRecord(editingName || name);
+    setCategoryDraftName(name || current?.name || "");
+    setCategoryDraftDescription(current?.description || "");
+    setCategoryDraftIcon(current?.iconId || productIconOptions.find((item) => item.id === "cart")?.id || productIconOptions[0]?.id || "cart");
+    setCategoryEditingName(editingName || "");
+    setCategoryManagerReturnToProposal(forProposal);
+    setManualFieldsExpanded(true);
+    setManualProductInfoExpanded(true);
+    setCategoryManagerError("");
+    setCategoryManagerMessage("");
+    setShowCategoryManager(true);
+  }
+  async function saveProductCategory() {
+    const name = categoryDraftName.trim();
+    const description = categoryDraftDescription.trim();
+    if (!name) {
+      setCategoryManagerError("Informe o nome da categoria.");
+      return;
+    }
+    if (name.length > 60 || description.length > 140) {
+      setCategoryManagerError("Use até 60 caracteres no nome e 140 na descrição.");
+      return;
+    }
+    const targetKey = normalizeCategoryKey(categoryEditingName);
+    const duplicate = productCategoryRecords.find((item) => normalizeCategoryKey(item.name) === normalizeCategoryKey(name));
+    if (duplicate && (!categoryEditingName || normalizeCategoryKey(duplicate.name) !== targetKey)) {
+      setCategoryManagerError("Essa categoria já está cadastrada. Selecione-a na lista para editar.");
+      return;
+    }
+    if (categoryEditingName && duplicate?.isDefault && normalizeCategoryKey(name) !== targetKey) {
+      setCategoryManagerError("As categorias padrão podem ser personalizadas, mas não renomeadas.");
+      return;
+    }
+    const next = productCategoryRecords.map((item) =>
+      normalizeCategoryKey(item.name) === targetKey && categoryEditingName
+        ? { ...item, name: item.isDefault ? item.name : name, description, iconId: categoryDraftIcon }
+        : item
+    );
+    if (!categoryEditingName) next.push({ name, description, iconId: categoryDraftIcon, isDefault: false });
+    setCategoryManagerBusy(true);
+    setCategoryManagerError("");
+    setCategoryManagerMessage("");
+    try {
+      await run("productCategories", { categories: next.map(({ name: categoryName, description: categoryDescription, iconId, isDefault }) => ({ name: categoryName, description: categoryDescription || "", iconId: iconId || "", isDefault: isDefault === true })) });
+      if (categoryManagerReturnToProposal) {
+        updateVoiceProposal("category", name);
+      } else {
+        const field = formRef.current?.elements.namedItem("category");
+        if (field) {
+          setVoiceFieldValue(field, name);
+          captureProductFormValues();
+        }
+      }
+      setCategoryManagerMessage("Categoria salva com sucesso.");
+      setShowCategoryManager(false);
+      setCategoryEditingName("");
+      setCategoryManagerReturnToProposal(false);
+    } catch (error) {
+      setCategoryManagerError(error?.message || "Não foi possível salvar a categoria.");
+    } finally {
+      setCategoryManagerBusy(false);
+    }
+  }
+  async function removeProductCategory(name) {
+    const target = categoryRecord(name);
+    if (!target || target.isDefault) return;
+    setCategoryManagerBusy(true);
+    setCategoryManagerError("");
+    try {
+      const next = productCategoryRecords.filter((item) => normalizeCategoryKey(item.name) !== normalizeCategoryKey(name));
+      await run("productCategories", { categories: next.map(({ name: categoryName, description, iconId, isDefault }) => ({ name: categoryName, description: description || "", iconId: iconId || "", isDefault: isDefault === true })) });
+      setCategoryManagerMessage("Categoria removida da lista. Produtos já cadastrados mantêm o texto salvo.");
+    } catch (error) {
+      setCategoryManagerError(error?.message || "Não foi possível remover a categoria.");
+    } finally {
+      setCategoryManagerBusy(false);
+    }
+  }
   function clearProductImageSearch() {
     setImageSearch({ query: "", page: 1, results: [], index: 0, total: 0 });
     setImageQueryInput("");
@@ -603,6 +738,52 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const packSize = enteredPackSize || pendingPackSize;
     return parseProductVoice(text, { packSize, packSizePending: !enteredPackSize && pendingPackSize > 0 });
   }
+  const numericProductFieldConfig = {
+    packSize: { cue: "unidades por embalagem", min: 1, max: 100000, integer: true },
+    price: { cue: "preço de venda", min: 0, decimalPlaces: 2 },
+    cost: { cue: "custo de compra", min: 0, decimalPlaces: 2 },
+    minStock: { cue: "estoque mínimo", min: 0, integer: true },
+  };
+  function parseNumericVoiceValue(name, value) {
+    const config = numericProductFieldConfig[name];
+    const spoken = String(value ?? "").trim();
+    if (!config || !spoken) return "";
+    const parsed = parseProductVoiceForForm(`${config.cue} ${spoken}`).fields[name];
+    if (parsed === undefined || parsed === null || String(parsed).trim() === "") return "";
+    const numeric = Number(String(parsed).replace(",", "."));
+    if (!Number.isFinite(numeric) || numeric < config.min
+      || (config.max !== undefined && numeric > config.max)
+      || (config.integer && !Number.isInteger(numeric))) return "";
+    if (config.decimalPlaces !== undefined) {
+      const rounded = Math.round(numeric * (10 ** config.decimalPlaces)) / (10 ** config.decimalPlaces);
+      if (rounded !== numeric) return "";
+    }
+    return String(numeric);
+  }
+  function sanitizeNumericEditorValue(name, value) {
+    const config = numericProductFieldConfig[name];
+    if (!config) return String(value ?? "");
+    let text = String(value ?? "").replace(/[^0-9.,]/g, "");
+    if (config.integer) return text.replace(/[.,].*$/, "");
+    text = text.replace(",", ".");
+    const dot = text.indexOf(".");
+    if (dot >= 0) text = text.slice(0, dot + 1) + text.slice(dot + 1).replace(/\./g, "").slice(0, config.decimalPlaces || 2);
+    return text;
+  }
+  function normalizeVoiceProposalValue(name, value) {
+    return numericProductFieldConfig[name] ? parseNumericVoiceValue(name, value) : String(value ?? "");
+  }
+  function voiceSuggestionInputProps(name) {
+    const config = numericProductFieldConfig[name];
+    if (!config) return { type: "text" };
+    return {
+      type: "number",
+      inputMode: config.integer ? "numeric" : "decimal",
+      min: String(config.min),
+      step: config.integer ? "1" : "0.01",
+      ...(config.max !== undefined ? { max: String(config.max) } : {}),
+    };
+  }
   function resetVoiceCaptureForSelection(message) {
     setVoiceTranscriptResetSignal((signal) => signal + 1);
     setVoiceResult((current) => current ? {
@@ -637,12 +818,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   const currentVoiceMissing = missingVoiceFields(edit, productFormValues);
   const completeVoiceProposalNames = [...new Set((voiceResult?.proposals || [])
-    .filter((proposal) => !voiceResult?.accepted?.includes(proposal.name) && String(proposal.value ?? "").trim())
+    .filter((proposal) => String(proposal.value ?? "").trim())
     .map((proposal) => proposal.name))];
-  const selectedCompleteVoiceProposalNames = selectedVoiceProposals.filter((name) => completeVoiceProposalNames.includes(name));
   const pendingVoiceProposalNames = new Set((voiceResult?.proposals || [])
     .filter((proposal) => !voiceResult?.accepted?.includes(proposal.name) && String(proposal.value ?? "").trim())
     .map((proposal) => proposal.name));
+  const selectedCompleteVoiceProposalNames = selectedVoiceProposals.filter((name) => completeVoiceProposalNames.includes(name));
+  const selectedPendingVoiceProposalNames = selectedCompleteVoiceProposalNames.filter((name) => pendingVoiceProposalNames.has(name));
+  const selectedAcceptedVoiceProposalNames = selectedCompleteVoiceProposalNames.filter((name) => voiceResult?.accepted?.includes(name));
   const unidentifiedVoiceFields = currentVoiceMissing
     .map((label) => ({ label, name: trackedVoiceFields.find(([, fieldLabel]) => fieldLabel === label)?.[0] }))
     .filter(({ name }) => name && !pendingVoiceProposalNames.has(name));
@@ -710,35 +893,74 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     price: "valor de venda", cost: "valor de custo", minStock: "quantidade mínima",
   };
   function voiceExampleText() {
-    // workspace carrega produtos por createdAt desc; o primeiro é o último cadastrado.
+    // O exemplo usa somente os dados necessários para cadastrar um produto.
     const mostRecentProduct = Array.isArray(d.products) ? d.products[0] : null;
-    if (!mostRecentProduct) {
-      return "“Cadastrar Coca-Cola lata 350 ml, categoria Bebidas, venda 6 reais, custo 5 reais, caixa com 12 unidades e estoque mínimo de 3 fardos.”";
-    }
-    const productName = String(mostRecentProduct.name || mostRecentProduct.invoiceName || "produto").trim();
-    const details = [];
-    if (mostRecentProduct.category) details.push("categoria " + mostRecentProduct.category);
-    if (mostRecentProduct.productFamily) details.push("família/marca " + mostRecentProduct.productFamily);
-    const toVoiceMoney = (value) => {
+    const productName = String(mostRecentProduct?.name || "Coca-Cola").trim();
+    const packageName = String(mostRecentProduct?.packName || "caixa").trim();
+    const packageSize = Number(mostRecentProduct?.packSize) > 0 ? Number(mostRecentProduct.packSize) : 12;
+    const toVoiceMoney = (value, fallback) => {
       const amount = Number(value || 0) / 100;
-      return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(amount) + (amount === 1 ? " real" : " reais");
+      return amount > 0
+        ? new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(amount) + (amount === 1 ? " real" : " reais")
+        : fallback;
     };
-    if (Number(mostRecentProduct.price) > 0) details.push("venda " + toVoiceMoney(mostRecentProduct.price));
-    if (Number(mostRecentProduct.cost) > 0) details.push("custo " + toVoiceMoney(mostRecentProduct.cost));
-    if (mostRecentProduct.packName && Number(mostRecentProduct.packSize) > 0) {
-      const quantity = Number(mostRecentProduct.packSize);
-      details.push(mostRecentProduct.packName + " com " + quantity + " " + (quantity === 1 ? "unidade" : "unidades"));
-    } else if (mostRecentProduct.packName) {
-      details.push("embalagem " + mostRecentProduct.packName);
-    }
-    if (Number(mostRecentProduct.minStock) > 0) {
-      const unit = String(mostRecentProduct.unit || "un").trim();
-      details.push("estoque mínimo de " + mostRecentProduct.minStock + " " + (unit === "un" ? "unidades" : unit));
-    }
-    if (mostRecentProduct.sku) details.push("código do produto " + mostRecentProduct.sku);
-    const presentation = String(mostRecentProduct.variant || "").trim();
-    const productLabel = presentation ? productName + " " + presentation : productName;
-    return "“Cadastrar " + productLabel + (details.length ? ", " + details.join(", ") : "") + ".”";
+    const salePrice = toVoiceMoney(mostRecentProduct?.price, "6 reais");
+    const purchaseCost = toVoiceMoney(mostRecentProduct?.cost, "5 reais");
+    const minimumStock = Number(mostRecentProduct?.minStock) > 0 ? Number(mostRecentProduct.minStock) : 3;
+    return `“Cadastrar ${productName}, embalagem ${packageName} com ${packageSize} unidades, preço de venda ${salePrice}, custo de compra ${purchaseCost} e estoque mínimo de ${minimumStock} unidades.”`;
+  }
+  function selectedVoiceExample() {
+    const selectedNames = selectedPendingField.filter((name) => trackedVoiceFieldNames.has(name));
+    if (!selectedNames.length) return null;
+    const names = selectedNames.filter((name) => !productFieldValue(name).trim());
+    if (!names.length) return { count: 0, context: [], onlyDescription: false, text: "" };
+    const fieldPrompts = {
+      name: "o nome pelo qual o produto é conhecido",
+      sku: "um código interno curto e único",
+      category: "uma categoria da lista",
+      variant: "o tamanho ou a apresentação",
+      productFamily: "a família ou marca do produto",
+      description: "características novas do produto",
+      invoiceName: "o nome que deve aparecer na nota fiscal",
+      barcode: "os números do código de barras em sequência",
+      unit: "a unidade-base",
+      packName: "o tipo de embalagem",
+      packSize: "quantas unidades vêm em cada embalagem",
+      price: "o preço de venda",
+      cost: "o custo de compra",
+      minStock: "a quantidade mínima em estoque",
+    };
+    const fieldLabels = Object.fromEntries(trackedVoiceFields);
+    const identificationFields = [
+      ["name", "nome do produto"], ["sku", "código do produto"],
+      ["category", "categoria"], ["variant", "apresentação"],
+      ["productFamily", "família ou marca"],
+    ];
+    const identificationReady = identificationFields.every(([name]) => productFieldValue(name).trim());
+    const onlyDescription = names.length === 1 && names[0] === "description" && identificationReady;
+    const identity = identificationFields
+      .map(([name, label]) => [label, productFieldValue(name).trim()])
+      .filter(([, value]) => value);
+    const lines = onlyDescription
+      ? [
+          `Cadastrar ${identity.map(([label, value]) => `${label} ${value}`).join(", ")}.`,
+          "Diga somente características novas para a descrição, sem repetir a identificação acima.",
+        ]
+      : names.map((name) => `Cadastrar ${fieldLabels[name] || voiceFieldLabels[name] || name}: diga ${fieldPrompts[name] || "o valor que deseja cadastrar"}.`);
+    const contextFields = [
+      ["name", "Nome"], ["variant", "Apresentação"], ["category", "Categoria"],
+      ["productFamily", "Família / marca"],
+    ];
+    const context = onlyDescription ? [] : contextFields
+      .map(([name, label]) => [label, productFieldValue(name).trim()])
+      .filter(([, value]) => value)
+      .map(([label, value]) => `${label}: ${value}`);
+    return {
+      context,
+      onlyDescription,
+      lines,
+      count: names.length,
+    };
   }
   function editProductFieldWithVoice(name) {
     const currentValue = productFieldValue(name).trim();
@@ -889,6 +1111,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setProductFormValues(values);
     refreshVoiceMissing(values);
   }
+  function handleProductFormChange(event) {
+    captureProductFormValues();
+    if (event.target?.name === "category") applyCategoryIconAssociation(event.target.value);
+  }
   function refreshVoiceMissing(values = productFormValues) {
     setProductPreviewRevision((revision) => revision + 1);
     syncSubmitError(values);
@@ -948,8 +1174,19 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       })),
     } : current);
   }
-  function updateVoiceProposal(name, value) {
-    const nextValue = suggestionValue(value);
+  function updateVoiceProposal(name, value, { spoken = false } = {}) {
+    const config = numericProductFieldConfig[name];
+    const normalized = config
+      ? (spoken ? parseNumericVoiceValue(name, value) : sanitizeNumericEditorValue(name, value))
+      : value;
+    const nextValue = suggestionValue(normalized);
+    if (spoken && config && !String(nextValue).trim()) {
+      const message = name === "minStock" && /\b(caixas?|fardos?|pacotes?)\b/i.test(String(value))
+        ? "Para converter caixas, fardos ou pacotes em unidades, informe primeiro quantas unidades há em cada embalagem."
+        : `Não identifiquei um número válido para ${voiceFieldLabels[name] || name}. Fale somente a quantidade ou o valor.`;
+      setVoiceResult((current) => current ? { ...current, message } : current);
+      return;
+    }
     setVoiceResult((current) => {
       if (!current) return current;
       const field = formRef.current?.elements.namedItem(name);
@@ -964,6 +1201,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   function clearVoiceProposal(name) {
     suggestionMicReplaceRef.current = name;
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     updateVoiceProposal(name, "");
     setVoiceResult((current) => current ? ({
       ...current,
@@ -983,11 +1221,23 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   function applySuggestionVoice(name, utterance) {
     const text = String(utterance || "").trim();
     if (!text) return;
-    const parsed = parseProductVoiceForForm(text).fields;
+    const parsedResult = parseProductVoiceForForm(text);
+    const parsed = parsedResult.fields;
     let value = parsed[name];
     if (value === undefined && name === "cost" && parsed.price !== undefined) value = parsed.price;
     if (name === "productColor") value = normalizeProductFieldCommandValue(name, value ?? text) || String(value ?? text).trim();
+    else if (numericProductFieldConfig[name]) value = parseNumericVoiceValue(name, value ?? text);
     else if (value === undefined) value = text;
+    if (numericProductFieldConfig[name] && !String(value ?? "").trim()) {
+      setVoiceResult((current) => current ? {
+        ...current,
+        notes: parsedResult.notes,
+        message: name === "minStock" && /\b(caixas?|fardos?|pacotes?)\b/i.test(text)
+          ? "Para converter a quantidade em unidades, informe quantas unidades há em cada embalagem."
+          : `Não identifiquei um número válido para ${voiceFieldLabels[name] || name}. Fale somente a quantidade ou o valor.`,
+      } : current);
+      return;
+    }
     const nextPart = suggestionValue(value);
     const replace = suggestionMicReplaceRef.current === name;
     if (replace) suggestionMicReplaceRef.current = "";
@@ -997,6 +1247,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       const proposalValue = replace || !String(existing).trim()
         ? nextPart
         : String(existing).trim() + " " + nextPart;
+      if (proposalValue.trim() !== String(existing).trim()) {
+        announceOrbitFeedback("suggestion", "O Órbit identificou uma nova sugestão para revisar.", {
+          userId: member?.uid,
+          title: "Nova sugestão do Órbit",
+        });
+      }
       const field = formRef.current?.elements.namedItem(name);
       const accepted = current.accepted.filter((item) => item !== name
         || normalizedFieldValue(name, field?.value) === normalizedFieldValue(name, proposalValue));
@@ -1034,6 +1290,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     else field.value = normalizedValue;
     setProductFormValues((current) => ({ ...current, [field.name]: normalizedValue }));
     setProductPreviewRevision((revision) => revision + 1);
+    if (field.name === "category") applyCategoryIconAssociation(normalizedValue);
   }
   function continueWithOrbitSuggestion() {
     const pending = new Set((voiceResult?.missing || [])
@@ -1057,6 +1314,18 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const scopedProposals = selectedNames.length
       ? newProposals.filter((proposal) => selectedSet.has(proposal.name))
       : newProposals;
+    const existingProposals = new Map((voiceResult?.proposals || []).map((proposal) => [proposal.name, proposal]));
+    const foundNewValue = scopedProposals.some((proposal) => {
+      const nextValue = String(proposal.value ?? "").trim();
+      const previousValue = String(existingProposals.get(proposal.name)?.value ?? "").trim();
+      return nextValue && nextValue !== previousValue;
+    });
+    if (foundNewValue && (voiceListening || details.fromVoice === true)) {
+      announceOrbitFeedback("suggestion", "O Órbit identificou um novo campo para revisar.", {
+        userId: member?.uid,
+        title: "Nova sugestão do Órbit",
+      });
+    }
     setVoiceResult((current) => {
       let accepted = current?.accepted || [];
       let dismissed = current?.dismissed || [];
@@ -1077,7 +1346,10 @@ export function Products({ data: d, member, run, busy, tenantId }) {
           && normalizedFieldValue(proposal.name, field?.value) !== normalizedFieldValue(proposal.name, proposal.value)) {
           accepted = accepted.filter((name) => name !== proposal.name);
         }
-        proposalMap.set(proposal.name, { ...proposal, value: suggestionValue(proposal.value) });
+        proposalMap.set(proposal.name, {
+          ...proposal,
+          value: suggestionValue(normalizeVoiceProposalValue(proposal.name, proposal.value)),
+        });
       }
       const proposals = [...proposalMap.values()].sort(
         (left, right) => voiceFieldOrder.indexOf(left.name) - voiceFieldOrder.indexOf(right.name),
@@ -1168,6 +1440,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       focusedName: targetNames.length === 1 ? targetNames[0] : "",
       message,
       notes: parsed.notes,
+      fromVoice: true,
     });
   }
   function acceptVoiceProposal(name) {
@@ -1175,8 +1448,23 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (!proposal) return;
     const field = formRef.current?.elements.namedItem(name);
     if (!field) return;
-    setVoiceFieldValue(field, name === "productColor" ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value) : proposal.value);
-    if (name === "barcode") field.value = String(proposal.value);
+    const previousValue = String(field.value ?? "");
+    const nextValue = name === "productColor"
+      ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value)
+      : name === "category"
+        ? (categoryRecord(proposal.value)?.name || proposal.value)
+        : normalizeVoiceProposalValue(name, proposal.value);
+    if (name === "category" && !categoryRecord(nextValue)) {
+      openCategoryManager({ name: String(nextValue || "").trim(), forProposal: true });
+      setVoiceResult((current) => current ? {
+        ...current,
+        message: "Essa categoria ainda não está cadastrada. Revise o nome e salve-a na lista antes de aceitar a sugestão.",
+      } : current);
+      return;
+    }
+    setVoiceAcceptedPreviousValues((current) => ({ ...current, [name]: previousValue }));
+    setVoiceFieldValue(field, nextValue);
+    if (name === "barcode") field.value = String(nextValue);
     const acceptedValues = readProductFormValues();
     setProductFormValues(acceptedValues);
     setVoiceTranscriptResetSignal((signal) => signal + 1);
@@ -1198,26 +1486,59 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         missing,
         transcript: "",
         heard: "",
-        message: "Sugestão aceita e aplicada. A conversa foi limpa para a próxima fala; as demais sugestões foram mantidas.",
+        message: "Sugestão aceita e aplicada. Use “Limpar sugestão” para restaurar o valor anterior.",
       };
     });
   }
+  function clearAcceptedVoiceProposal(name) {
+    if (!voiceResult?.accepted?.includes(name)) return;
+    const field = formRef.current?.elements.namedItem(name);
+    if (!field) return;
+    const previousValue = Object.prototype.hasOwnProperty.call(voiceAcceptedPreviousValues, name)
+      ? voiceAcceptedPreviousValues[name]
+      : "";
+    setVoiceFieldValue(field, previousValue);
+    if (name === "barcode") field.value = String(previousValue);
+    const acceptedValues = readProductFormValues();
+    setProductFormValues(acceptedValues);
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
+    syncSubmitError(acceptedValues);
+    const missing = missingVoiceFields(edit, acceptedValues);
+    setSelectedVoiceProposals((current) => current.filter((selectedName) => selectedName !== name));
+    setVoiceAcceptedPreviousValues((current) => {
+      const next = { ...current };
+      delete next[name];
+      return next;
+    });
+    setVoiceResult((current) => current ? ({
+      ...current,
+      accepted: current.accepted.filter((acceptedName) => acceptedName !== name),
+      missing,
+      transcript: "",
+      heard: "",
+      message: "Sugestão limpa. O valor anterior do formulário foi restaurado.",
+    }) : current);
+  }
   function acceptSelectedVoiceProposals() {
-    const selectedNames = selectedCompleteVoiceProposalNames.filter((name) => completeVoiceProposalNames.includes(name));
+    const selectedNames = selectedPendingVoiceProposalNames;
     if (!selectedNames.length) return;
     const acceptedNames = [];
+    const previousValues = {};
     for (const name of selectedNames) {
       const proposal = voiceResult?.proposals?.find((item) => item.name === name);
       const field = formRef.current?.elements.namedItem(name);
       if (!proposal || !field || !String(proposal.value ?? "").trim()) continue;
       const value = name === "productColor"
         ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value)
-        : proposal.value;
+        : normalizeVoiceProposalValue(name, proposal.value);
+      if (numericProductFieldConfig[name] && !String(value).trim()) continue;
+      previousValues[name] = String(field.value ?? "");
       setVoiceFieldValue(field, value);
       if (name === "barcode") field.value = String(value);
       acceptedNames.push(name);
     }
     if (!acceptedNames.length) return;
+    setVoiceAcceptedPreviousValues((current) => ({ ...current, ...previousValues }));
     const acceptedValues = readProductFormValues();
     setProductFormValues(acceptedValues);
     setVoiceTranscriptResetSignal((signal) => signal + 1);
@@ -1227,7 +1548,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     syncSubmitError(acceptedValues);
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
-    setSelectedVoiceProposals([]);
+    setSelectedVoiceProposals((current) => current.filter((name) => !acceptedNames.includes(name)));
     suggestionMicReplaceRef.current = "";
     const missing = missingVoiceFields(edit, acceptedValues);
     setVoiceResult((current) => {
@@ -1247,18 +1568,22 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   }
   function rejectVoiceProposal(name) {
     setSelectedVoiceProposals((current) => current.filter((selectedName) => selectedName !== name));
+    setVoiceAcceptedPreviousValues((current) => { const next = { ...current }; delete next[name]; return next; });
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     setVoiceResult((current) => {
       if (!current) return current;
       const dismissed = [...new Set([...current.dismissed, name])];
       const proposals = current.proposals.filter((proposal) => proposal.name !== name);
       const missing = missingVoiceFields();
-      return { ...current, proposals, dismissed, missing };
+      return { ...current, proposals, accepted: current.accepted.filter((acceptedName) => acceptedName !== name), dismissed, missing, transcript: "", heard: "" };
     });
   }
   function rejectSelectedVoiceProposals() {
     const rejectedNames = selectedCompleteVoiceProposalNames
       .filter((name) => completeVoiceProposalNames.includes(name));
     if (!rejectedNames.length) return;
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
+    setVoiceAcceptedPreviousValues((current) => Object.fromEntries(Object.entries(current).filter(([name]) => !rejectedNames.includes(name))));
     setSelectedVoiceProposals([]);
     setExpandedVoiceProposals((current) => current.filter((name) => !rejectedNames.includes(name)));
     setVoiceResult((current) => {
@@ -1268,13 +1593,46 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       return {
         ...current,
         proposals,
+        accepted: current.accepted.filter((name) => !rejectedNames.includes(name)),
         dismissed,
         missing: missingVoiceFields(edit, productFormValues),
+        transcript: "",
+        heard: "",
         message: rejectedNames.length === 1
           ? "Sugestão recusada. O microfone continua no estado atual."
           : rejectedNames.length + " sugestões recusadas. O microfone continua no estado atual.",
       };
     });
+  }
+  function clearSelectedAcceptedVoiceProposals() {
+    const names = [...selectedAcceptedVoiceProposalNames];
+    if (!names.length) return;
+    for (const name of names) {
+      const field = formRef.current?.elements.namedItem(name);
+      if (!field) continue;
+      const previousValue = Object.prototype.hasOwnProperty.call(voiceAcceptedPreviousValues, name)
+        ? voiceAcceptedPreviousValues[name]
+        : "";
+      setVoiceFieldValue(field, previousValue);
+      if (name === "barcode") field.value = String(previousValue);
+    }
+    const acceptedValues = readProductFormValues();
+    setProductFormValues(acceptedValues);
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
+    syncSubmitError(acceptedValues);
+    const missing = missingVoiceFields(edit, acceptedValues);
+    setSelectedVoiceProposals((current) => current.filter((name) => !names.includes(name)));
+    setVoiceAcceptedPreviousValues((current) => Object.fromEntries(Object.entries(current).filter(([name]) => !names.includes(name))));
+    setVoiceResult((current) => current ? ({
+      ...current,
+      accepted: current.accepted.filter((name) => !names.includes(name)),
+      missing,
+      transcript: "",
+      heard: "",
+      message: names.length === 1
+        ? "Sugestão limpa. O valor anterior do formulário foi restaurado."
+        : names.length + " sugestões limpas. Os valores anteriores do formulário foram restaurados.",
+    }) : current);
   }
   function startNewVoiceAttempt() {
     voiceFocusedFieldRef.current = null;
@@ -1289,6 +1647,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }) : current);
   }
   function clearVoiceSuggestions() {
+    setVoiceAcceptedPreviousValues({});
+    setVoiceTranscriptResetSignal((signal) => signal + 1);
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
     setSelectedVoiceProposals([]);
@@ -1301,6 +1661,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         accepted: [],
         dismissed: [],
         missing,
+        transcript: "",
+        heard: "",
         message: "Sugestões apagadas. Os campos que faltam continuam destacados.",
       };
     });
@@ -1329,6 +1691,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       heard: transcript,
       message,
       notes: result.notes,
+      fromVoice: true,
     });
   }
   async function submit(e) {
@@ -1345,6 +1708,19 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         message: "O cadastro só pode ser salvo depois que todos os campos obrigatórios estiverem preenchidos.",
       }));
       focusVoiceField(missingRequired[0]);
+      return;
+    }
+    const numericChecks = [
+      ["packSize", String(f.packSize ?? "").trim(), String(f.packSize ?? "").trim() === "" || (Number.isInteger(Number(f.packSize)) && Number(f.packSize) >= 1 && Number(f.packSize) <= 100000)],
+      ["price", String(f.price ?? "").trim(), String(f.price ?? "").trim() === "" || (Number.isFinite(Number(f.price)) && Number(f.price) >= 0 && Number.isSafeInteger(Math.round(Number(f.price) * 100)))],
+      ["cost", String(f.cost ?? "").trim(), String(f.cost ?? "").trim() === "" || (Number.isFinite(Number(f.cost)) && Number(f.cost) >= 0 && Number.isSafeInteger(Math.round(Number(f.cost) * 100)))],
+      ["minStock", String(f.minStock ?? "").trim(), String(f.minStock ?? "").trim() === "" || (Number.isInteger(Number(f.minStock)) && Number(f.minStock) >= 0)],
+    ];
+    const invalidNumeric = numericChecks.find(([, , valid]) => !valid);
+    if (invalidNumeric) {
+      const name = invalidNumeric[0];
+      setSubmitError(`Confira o campo ${voiceFieldLabels[name] || name}. Informe somente um número válido.`);
+      formRef.current?.elements.namedItem(name)?.focus();
       return;
     }
     setSubmitError("");
@@ -1370,6 +1746,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       el.reset();
       setEdit(null);
       setCreating(false);
+      setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);
       setVoiceListening(false);
     }
@@ -1378,6 +1755,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     () => {
       setEdit(null);
       setCreating(false);
+      setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);
       setVoiceListening(false);
       discardStagedImage();
@@ -1386,6 +1764,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     !!edit || creating,
     10,
   );
+  const missingRequiredProductFields = missingRequiredVoiceFieldNames(productFormValues);
+  const selectedExample = selectedVoiceExample();
   return (
     <div className="space-y-6">
       <OrbitAIStatus />
@@ -1416,7 +1796,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                }
              }}
              onInput={captureProductFormValues}
-             onChange={captureProductFormValues}
+             onChange={handleProductFormChange}
              className="grid gap-4 sm:grid-cols-3"
           >
             <details
@@ -1432,11 +1812,42 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-700 text-xl text-white" aria-hidden="true">🤖</span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Preencher com o Órbit</span>
-                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Expanda para conversar, revisar e aceitar sugestões.</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Configure a fala e depois revise as sugestões antes de aplicar.</span>
                 </span>
                 <ProductDisclosureIcon open={orbitAssistantExpanded} />
               </summary>
-              <div className="border-t border-cyan-300/50 p-4 dark:border-cyan-800/60">
+              <div className="space-y-3 border-t border-cyan-300/50 p-4 dark:border-cyan-800/60">
+              <details
+                open={voiceConfigurationExpanded}
+                onToggle={(event) => setVoiceConfigurationExpanded(event.currentTarget.open)}
+                className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                  <span className="min-w-0">
+                    <span className="block font-semibold">1. Configurações da fala</span>
+                    <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Defina caixa alta e escolha quais campos o Órbit deve considerar.</span>
+                  </span>
+                  <ProductDisclosureIcon open={voiceConfigurationExpanded} />
+                </summary>
+                <div className="space-y-3 border-t border-cyan-200 p-3 dark:border-cyan-900">
+                  <label className="flex cursor-pointer items-start gap-2 rounded-md border border-cyan-300 bg-cyan-50 p-3 text-sm font-medium dark:border-cyan-800 dark:bg-cyan-950/30">
+                    <input type="checkbox" checked={uppercaseSuggestions} onChange={(event) => setUppercaseSuggestionMode(event.target.checked)} />
+                    <span>Sugestão somente em letras maiúsculas</span>
+                  </label>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">Marque os campos que deseja preencher por voz. Com campos selecionados, o Órbit sugere valores somente para eles; sem seleção, identifica todos os campos que conseguir.</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" secondary onClick={selectAllVoiceFields}>{selectedPendingField.length ? "Limpar filtros e campos selecionados" : "Falar com todos os campos"}</Button>
+                    <span className="text-sm text-slate-600 dark:text-slate-300">
+                      {selectedPendingField.length
+                        ? `Modo individual: ${selectedPendingField.map((name) => voiceFieldLabels[name] || name).join(", ")}.`
+                        : "Modo geral ativo."}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita uma sugestão. Mudar o modo limpa a fala atual e mantém as sugestões já criadas.</p>
+                  <div id="product-voice-settings" ref={setProductVoiceSettingsTarget} className="space-y-3" />
+                </div>
+              </details>
+
               <details
                 open={orbitConversationExpanded}
                 onToggle={(event) => setOrbitConversationExpanded(event.currentTarget.open)}
@@ -1444,52 +1855,99 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
                   <span className="min-w-0">
-                    <span className="block font-semibold">Fale com o Órbit ou revise as sugestões</span>
-                    <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Microfone, filtros de campo e orientação de fala.</span>
+                    <span className="block font-semibold">2. Operações e sugestões</span>
+                    <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Fale com o Órbit, confira o que ele reconheceu e revise os campos antes de aplicar.</span>
                   </span>
                   <ProductDisclosureIcon open={orbitConversationExpanded} />
                 </summary>
-                <div className="border-t border-cyan-200 dark:border-cyan-900">
-              <div className="px-3 pb-3">
-                <div>
-                  <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-md border border-cyan-300 bg-white/70 p-3 text-sm font-medium dark:border-cyan-800 dark:bg-slate-950/30">
-                    <input
-                      type="checkbox"
-                      checked={uppercaseSuggestions}
-                      onChange={(event) => setUppercaseSuggestionMode(event.target.checked)}
-                    />
-                    <span>Sugestão somente em letras maiúsculas</span>
-                  </label>
-                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Marque os campos abaixo para definir o que o Orbit deve escutar. Com campos selecionados, as sugestões só serão acrescentadas para eles; sem seleção, o modo geral continua ativo.</p>
-                  
-                  <div className="mt-3">
-                    <VoiceDictation floating contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
-                      ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
-                      transcript: "",
-                      heard: "",
-                      missing: missingVoiceFields(),
-                      message: selectedPendingField.length
-                        ? "Nova fala iniciada. Modo individual ativo; as sugestões anteriores foram mantidas."
-                        : "Orbit ativo no modo geral. Fale os dados naturalmente; as sugestões anteriores serão mantidas.",
-                    }))} label="Ativar Orbit" activeLabel="Parar Orbit" />
-                  </div>
+                <div className="space-y-3 border-t border-cyan-200 p-3 dark:border-cyan-900">
+<details
+                    open={voiceMicrophoneExpanded}
+                    onToggle={(event) => setVoiceMicrophoneExpanded(event.currentTarget.open)}
+                    className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                      <span>Microfone e conversa com o Órbit</span>
+                      <ProductDisclosureIcon open={voiceMicrophoneExpanded} />
+                    </summary>
+                    <div className="space-y-3 border-t border-cyan-200 p-3 dark:border-cyan-900">
+                      <VoiceDictation floating contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} settingsPortalId="product-voice-settings" settingsPortalTarget={productVoiceSettingsTarget} onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
+                        ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
+                        transcript: "",
+                        heard: "",
+                        missing: missingVoiceFields(),
+                        message: selectedPendingField.length
+                          ? "Nova fala iniciada. Modo individual ativo; as sugestões anteriores foram mantidas."
+                          : "Órbit ativo no modo geral. Fale naturalmente; as sugestões anteriores serão mantidas.",
+                      }))} label="Ativar Orbit" activeLabel="Parar Orbit" />
+                      {voiceResult?.heard && <p className="rounded-md bg-cyan-100 p-3 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
+                      {voiceResult?.message && <p role="status" className="rounded-md border border-cyan-300 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
+                    </div>
+                  </details>
+
+                  <details
+                    open={voiceExampleExpanded}
+                    onToggle={(event) => setVoiceExampleExpanded(event.currentTarget.open)}
+                    className="rounded-xl border-2 border-emerald-500 bg-emerald-50 text-sm dark:border-emerald-700 dark:bg-emerald-950/30"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold text-emerald-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 dark:text-emerald-100">
+                      <span>Exemplo de fala · somente itens obrigatórios</span>
+                      <ProductDisclosureIcon open={voiceExampleExpanded} />
+                    </summary>
+                    <div className="space-y-2 border-t border-emerald-300 p-3 dark:border-emerald-800">
+                      <p className="text-emerald-950 dark:text-emerald-100">Esta frase é um exemplo para cadastrar apenas os dados obrigatórios do produto. Categoria, marca, descrição e outros complementos podem ser informados depois.</p>
+                      <p className="rounded-lg border border-emerald-300 bg-white p-3 font-semibold text-slate-900 dark:border-emerald-800 dark:bg-slate-900 dark:text-slate-100"><span className="block text-xs font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Diga assim</span><span className="mt-1 block">{voiceExampleText()}</span></p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">A unidade-base é definida automaticamente como unidade quando a embalagem e sua quantidade são reconhecidas.</p>
+                    </div>
+                  </details>
+
+                  {selectedExample && (
+                    <details
+                      open={voiceSelectedExampleExpanded}
+                      onToggle={(event) => setVoiceSelectedExampleExpanded(event.currentTarget.open)}
+                      className="rounded-xl border border-cyan-400 bg-cyan-50 text-sm dark:border-cyan-700 dark:bg-cyan-950/25"
+                    >
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold text-cyan-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-700 dark:text-cyan-100">
+                        <span>Exemplo de fala · {selectedExample.count ? `${selectedExample.count} campo(s) faltando` : "campos selecionados já preenchidos"}</span>
+                        <ProductDisclosureIcon open={voiceSelectedExampleExpanded} />
+                      </summary>
+                      <div className="space-y-2 border-t border-cyan-300 p-3 dark:border-cyan-800">
+                        {selectedExample.count === 0 ? (
+                          <p>Todos os campos selecionados já estão preenchidos. Selecione outros campos para ver novas instruções de fala.</p>
+                        ) : (
+                        <>
+                        <p>O exemplo abaixo mostra somente os campos selecionados que ainda estão vazios. Os exemplos são orientações; diga os valores reais do produto.</p>
+                        {selectedExample.context.length > 0 && (
+                          <p className="rounded-lg border border-cyan-300 bg-white p-3 dark:border-cyan-800 dark:bg-slate-900">
+                            <span className="block text-xs font-bold uppercase tracking-wide text-cyan-800 dark:text-cyan-300">Já informado no formulário</span>
+                            <span className="mt-1 block">{selectedExample.context.join(" · ")}</span>
+                          </p>
+                        )}
+                        <div className="rounded-lg border border-cyan-300 bg-white p-3 text-slate-900 dark:border-cyan-800 dark:bg-slate-900 dark:text-slate-100">
+                          <span className="block text-xs font-bold uppercase tracking-wide text-cyan-800 dark:text-cyan-300">Diga assim</span>
+                          <ul className="mt-1 space-y-1 font-semibold">
+                            {selectedExample.lines.map((line, index) => <li key={index}>{line}</li>)}
+                          </ul>
+                        </div>
+                        {selectedExample.onlyDescription && <p className="text-xs">A identificação aparece como contexto; fale somente características novas para evitar repetir a descrição.</p>}
+                        </>
+                        )}
+                      </div>
+                    </details>
+                  )}
+
+                  <details
+                    open={voiceGuidanceExpanded}
+                    onToggle={(event) => setVoiceGuidanceExpanded(event.currentTarget.open)}
+                    className="rounded-xl border border-slate-300 bg-white/70 dark:border-slate-700 dark:bg-slate-950/30"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                      <span>Orientações adicionais</span>
+                      <ProductDisclosureIcon open={voiceGuidanceExpanded} />
+                    </summary>
+                    <p className="border-t border-slate-200 p-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">{u("voiceProductHint")}</p>
+                  </details>
                 </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <Button type="button" secondary onClick={selectAllVoiceFields}>{selectedPendingField.length ? "Limpar filtros e campos selecionados" : "Falar com todos os campos"}</Button>
-                    <span className="text-sm text-slate-600 dark:text-slate-300">
-                      {selectedPendingField.length
-                        ? `Modo individual: ${selectedPendingField.map((name) => voiceFieldLabels[name] || name).join(", ")}. Clique em “Limpar filtros e campos selecionados” para voltar ao modo geral.`
-                        : "Modo geral ativo: o Orbit identifica todos os campos. Marque os checkboxes para limitar as sugestões aos campos selecionados."}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita cada sugestão. Mudar o modo limpa apenas a fala atual e mantém as sugestões já criadas.</p>
-                  {voiceResult?.heard && <p className="mt-2 rounded-md bg-cyan-100 p-2 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
-                  {voiceResult?.message && <p role="status" className="mt-2 rounded-md border border-cyan-300 bg-white/80 p-2 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
-<p className="mt-3 text-xs text-slate-600 dark:text-slate-300"><b>Exemplo de cadastro:</b> {voiceExampleText()}</p>
-                  <p className="px-3 pb-3 text-xs text-slate-500 dark:text-slate-400">{u("voiceProductHint")}</p>
-                </div>
-              </div>
-              </details>
 {voiceResult && (
                     <details
                       open={voiceAttentionExpanded}
@@ -1599,7 +2057,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     </details>
                   )}
 
-              {voiceResult && (
+              {voiceResult?.proposals?.length > 0 && (
                 <details
                   open={voiceSuggestionsExpanded}
                   onToggle={(event) => setVoiceSuggestionsExpanded(event.currentTarget.open)}
@@ -1613,7 +2071,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="font-semibold">Revisar sugestões</p>
-                      <p className="mt-1 text-xs text-slate-500">{voiceResult.proposals.length} campo(s) com sugestão. Marque para aceitar várias juntas, use a seta para revisar ou aceite uma por vez.</p>
+                      <p className="mt-1 text-xs text-slate-500">{voiceResult.proposals.length} campo(s) com sugestão. Marque itens pendentes para aceitar em lote ou itens aceitos para limpar; use a seta para revisar um por vez.</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" secondary onClick={clearVoiceSuggestions}>Apagar sugestões</Button>
@@ -1634,28 +2092,34 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                         />
                         Selecionar todas as sugestões completas ({selectedCompleteVoiceProposalNames.length}/{completeVoiceProposalNames.length})
                       </label>
-                      <div className="relative inline-flex">
-                        <button
-                          type="button"
-                          disabled={busy || selectedCompleteVoiceProposalNames.length === 0}
-                          onClick={voiceSuggestionAction === "accept" ? acceptSelectedVoiceProposals : rejectSelectedVoiceProposals}
-                          className={`inline-flex items-center rounded-l-lg px-3 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`}
-                        >
-                          {voiceSuggestionAction === "accept" ? "Aceitar selecionadas" : "Recusar selecionadas"} ({selectedCompleteVoiceProposalNames.length})
-                        </button>
-                        <details className="relative">
-                          <summary className={`grid h-full min-h-10 w-10 cursor-pointer list-none place-items-center rounded-r-lg border-l border-white/30 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`} aria-label="Mudar ação das sugestões selecionadas" title="Mudar ação">
-                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                          </summary>
-                          <div className="absolute right-0 z-30 mt-1 min-w-48 rounded-lg border border-slate-300 bg-white p-1 shadow-lg dark:border-slate-600 dark:bg-slate-900">
-                            <button type="button" aria-pressed={voiceSuggestionAction === "accept"} onClick={(event) => { setVoiceSuggestionAction("accept"); event.currentTarget.closest("details").open = false; }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
-                              Aceitar sugestões
-                            </button>
-                            <button type="button" aria-pressed={voiceSuggestionAction === "reject"} onClick={(event) => { setVoiceSuggestionAction("reject"); event.currentTarget.closest("details").open = false; }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-rose-50 dark:hover:bg-rose-950/40">
-                              Recusar sugestões
-                            </button>
-                          </div>
-                        </details>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="relative inline-flex">
+                          <button
+                            type="button"
+                            disabled={busy || (voiceSuggestionAction === "accept" ? selectedPendingVoiceProposalNames.length === 0 : selectedCompleteVoiceProposalNames.length === 0)}
+                            onClick={voiceSuggestionAction === "accept" ? acceptSelectedVoiceProposals : rejectSelectedVoiceProposals}
+                            className={`inline-flex items-center rounded-l-lg px-3 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`}
+                          >
+                            {voiceSuggestionAction === "accept" ? "Aceitar selecionadas" : "Recusar selecionadas"} ({voiceSuggestionAction === "accept" ? selectedPendingVoiceProposalNames.length : selectedCompleteVoiceProposalNames.length})
+                          </button>
+                          <details className="relative">
+                            <summary className={`grid h-full min-h-10 w-10 cursor-pointer list-none place-items-center rounded-r-lg border-l border-white/30 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`} aria-label="Mudar ação das sugestões selecionadas" title="Mudar ação">
+                              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                            </summary>
+                            <div className="absolute right-0 z-30 mt-1 min-w-48 rounded-lg border border-slate-300 bg-white p-1 shadow-lg dark:border-slate-600 dark:bg-slate-900">
+                              <button type="button" aria-pressed={voiceSuggestionAction === "accept"} onClick={(event) => { setVoiceSuggestionAction("accept"); event.currentTarget.closest("details").open = false; }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
+                                Aceitar sugestões
+                              </button>
+                              <button type="button" aria-pressed={voiceSuggestionAction === "reject"} onClick={(event) => { setVoiceSuggestionAction("reject"); event.currentTarget.closest("details").open = false; }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                                Recusar sugestões
+                              </button>
+                            </div>
+                          </details>
+                        </div>
+                        <Button type="button" secondary disabled={busy || selectedAcceptedVoiceProposalNames.length === 0} onClick={clearSelectedAcceptedVoiceProposals}>
+                          <Eraser size={16} aria-hidden="true" />
+                          Limpar aceitas selecionadas ({selectedAcceptedVoiceProposalNames.length})
+                        </Button>
                       </div>
                     </div>
                   )}
@@ -1668,8 +2132,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                          const editingSuggestion = voiceEditingField === proposal.name;
                          const beforeFieldValue = productFieldValue(proposal.name).trim();
                          return (
-                           <div key={proposal.name} className="flex flex-col gap-2 sm:flex-row sm:items-start">
-                             <label className="flex items-center self-start px-2 pt-1 sm:pt-3">
+                           <div key={proposal.name} className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 rounded-xl border-y border-r border-l-4 p-2 dark:border-y-slate-700 dark:border-r-slate-700 sm:grid-cols-[auto_minmax(0,1fr)_minmax(9rem,auto)] ${state.className}`}>
+                             <label className="flex items-start justify-center px-1 pt-3">
                                <input
                                  type="checkbox"
                                  aria-label={"Selecionar sugestão de " + (voiceFieldLabels[proposal.name] || proposal.name) + " para aceite em lote"}
@@ -1689,7 +2153,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                    ? [...new Set([...current, proposal.name])]
                                    : current.filter((name) => name !== proposal.name));
                                }}
-                               className={`min-w-0 flex-1 rounded-lg border-l-4 border-y border-r dark:border-y-slate-700 dark:border-r-slate-700 ${state.className}`}
+                               className="min-w-0"
                              >
                              <summary className="cursor-pointer list-none p-3">
                                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -1716,14 +2180,52 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                                    <input className="mt-1 h-11 w-20 cursor-pointer rounded-md border border-slate-300 bg-transparent p-1 dark:border-slate-600" type="color" aria-label="Selecionar cor na paleta" value={normalizeProductFieldCommandValue("productColor", proposal.value) || "#0f766e"} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} />
                                  </label>
                                </div>
-                             ) : <label className="mt-2 block text-sm font-medium">Editar sugestão do Orbit<input className="mt-1" type="text" aria-label={`Editar sugestão: ${voiceFieldLabels[proposal.name] || proposal.name}`} id={`orbit-suggestion-input-${proposal.name}`} value={proposal.value} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} autoComplete="off" /></label> : <p className="mt-1 break-words">{proposal.value}</p>}
+                             ) : proposal.name === "category" ? (
+                               <div className="mt-2 space-y-2">
+                                 <label className="block text-sm font-medium">Selecionar categoria
+                                   <select
+                                     className="mt-1 w-full"
+                                     aria-label="Selecionar categoria para a sugestão do Órbit"
+                                     value={categoryRecord(proposal.value)?.name || ""}
+                                     onChange={(event) => {
+                                       if (event.target.value === "__create_category__") {
+                                         openCategoryManager({ name: String(proposal.value || "").trim(), forProposal: true });
+                                       } else {
+                                         updateVoiceProposal(proposal.name, event.target.value);
+                                       }
+                                     }}
+                                   >
+                                     <option value="">Selecione uma categoria</option>
+                                     {productCategoryRecords.map((item) => <option key={normalizeCategoryKey(item.name)} value={item.name}>{ICON_GLYPHS[productIconOptions.find((icon) => icon.id === item.iconId)?.glyph] || ICON_GLYPHS.package} {item.name}{item.description ? ` — ${item.description}` : ""}</option>)}
+                                     <option value="__create_category__">＋ Criar nova categoria…</option>
+                                   </select>
+                                 </label>
+                                 {proposal.value && !categoryRecord(proposal.value) && <Button type="button" secondary onClick={() => openCategoryManager({ name: String(proposal.value || "").trim(), forProposal: true })}>Criar categoria “{String(proposal.value).trim()}”</Button>}
+                               </div>
+                             ) : <label className="mt-2 block text-sm font-medium">Editar sugestão do Orbit<input className="mt-1" id={`orbit-suggestion-input-${proposal.name}`} value={proposal.value} {...voiceSuggestionInputProps(proposal.name)} aria-label={`Editar sugestão: ${voiceFieldLabels[proposal.name] || proposal.name}`} onChange={(event) => updateVoiceProposal(proposal.name, event.target.value)} autoComplete="off" /></label> : <p className="mt-1 break-words">{proposal.value}</p>}
                              {editingSuggestion && (
                                <div className="mt-3 rounded-md border border-cyan-300 p-2 dark:border-cyan-800">
                                  <div className="flex flex-wrap items-center gap-2">
                                    <VoiceDictation member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true}
                                      showVoicePreference={false}
+                                     hideVoiceSettings
+                                     onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)}
                                      key={`suggestion-mic-${proposal.name}`}
+                                     clearTranscriptSignal={suggestionVoiceTranscriptResetSignal}
                                      onUtterance={(text) => applySuggestionVoice(proposal.name, text)}
+                                     formatTranscript={suggestionValue}
+                                     acceptRecognitionIconOnly
+                                     onAcceptRecognition={(recognizedText) => {
+                                       updateVoiceProposal(proposal.name, recognizedText, { spoken: true });
+                                       suggestionMicReplaceRef.current = "";
+                                       setVoiceListening(false);
+                                       setVoiceEditingField("");
+                                       setExpandedVoiceProposals((current) => current.filter((name) => name !== proposal.name));
+                                     }}
+                                     onClearRecognition={() => {
+                                       clearVoiceProposal(proposal.name);
+                                       setSuggestionVoiceTranscriptResetSignal((signal) => signal + 1);
+                                     }}
                                      onNewSession={() => startSuggestionVoice(proposal.name)}
                                      label="Limpar e falar"
                                      activeLabel="Parar áudio"
@@ -1745,16 +2247,28 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                              </div>
                              </div>
                            </details>
-                             {!accepted && String(proposal.value ?? "").trim() && (
+                             <div className="col-start-2 flex flex-col items-stretch gap-2 sm:col-start-3 sm:row-start-1 sm:justify-center">
                                <button
                                  type="button"
-                                 aria-label={`${voiceSuggestionAction === "accept" ? "Aceitar" : "Recusar"} sugestão de ${voiceFieldLabels[proposal.name] || proposal.name}`}
-                                 onClick={voiceSuggestionAction === "accept" ? () => acceptVoiceProposal(proposal.name) : () => rejectVoiceProposal(proposal.name)}
-                                 className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${voiceSuggestionAction === "accept" ? "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600" : "bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-600"}`}
+                                 aria-label={`${accepted ? "Limpar sugestão" : "Aceitar sugestão"} de ${voiceFieldLabels[proposal.name] || proposal.name}`}
+                                 title={accepted ? "Limpar sugestão" : "Aceitar sugestão"}
+                                 disabled={busy || (!accepted && !String(proposal.value ?? "").trim())}
+                                 onClick={accepted ? () => clearAcceptedVoiceProposal(proposal.name) : () => acceptVoiceProposal(proposal.name)}
+                                 className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${accepted ? "bg-amber-700 hover:bg-amber-800 focus-visible:outline-amber-600" : "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-600"}`}
                                >
-                                 {voiceSuggestionAction === "accept" ? "Aceitar sugestão" : "Recusar sugestão"}
+                                 {accepted ? <Eraser size={16} aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
+                                 {accepted ? "Limpar sugestão" : "Aceitar sugestão"}
                                </button>
-                             )}
+                               <button
+                                 type="button"
+                                 aria-label={`Recusar sugestão de ${voiceFieldLabels[proposal.name] || proposal.name}`}
+                                 onClick={() => rejectVoiceProposal(proposal.name)}
+                                 className="inline-flex items-center justify-center gap-2 rounded-lg bg-rose-700 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+                               >
+                                 <XIcon size={16} aria-hidden="true" />
+                                 Recusar sugestão
+                               </button>
+                             </div>
                            </div>
                          );
                        })}
@@ -1776,6 +2290,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   </div>
                 </details>
               )}
+              </details>
               </div>
             </details>
 
@@ -1828,20 +2343,76 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             />
             </div>
             <div hidden={!voiceFieldVisible("category")}>
-              <Field
-              label="Categoria / grupo"
-              name="category" action={voiceFieldAction("category")}
-              list="product-categories"
-              defaultValue={edit?.category || ""}
-              placeholder="Ex.: Bebidas, Balas, Cigarros ou Comidas"
-              maxLength={60}
-            />
+              <Field label="Categoria / grupo" action={voiceFieldAction("category")}>
+                <select
+                  name="category"
+                  value={productFieldValue("category", edit?.category || "")}
+                  aria-label="Selecionar categoria ou grupo do produto"
+                  onChange={(event) => {
+                    if (event.target.value === "__create_category__") {
+                      event.target.value = productFieldValue("category", "", edit);
+                      openCategoryManager();
+                    }
+                  }}
+                >
+                  <option value="">Selecione uma categoria</option>
+                  {edit?.category && !productCategoryRecords.some((item) => normalizeCategoryKey(item.name) === normalizeCategoryKey(edit.category)) && <option value={edit.category}>{ICON_GLYPHS.package} {edit.category} — categoria antiga; cadastre-a para reutilizá-la</option>}
+                  {productCategoryRecords.map((item) => {
+                    const icon = productIconOptions.find((option) => option.id === item.iconId);
+                    return <option key={normalizeCategoryKey(item.name)} value={item.name}>{ICON_GLYPHS[icon?.glyph] || ICON_GLYPHS.package} {item.name}{item.description ? ` — ${item.description}` : ""}</option>;
+                  })}
+                  <option value="__create_category__">＋ Criar nova categoria…</option>
+                </select>
+              </Field>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Button type="button" secondary onClick={() => openCategoryManager()}>Gerenciar categorias</Button>
+                {categoryManagerMessage && !showCategoryManager && <span role="status" className="text-xs text-emerald-700 dark:text-emerald-300">{categoryManagerMessage}</span>}
+              </div>
+              {showCategoryManager && (
+                <section className="mt-3 space-y-3 rounded-xl border border-cyan-300/60 bg-cyan-50/50 p-3 dark:border-cyan-800 dark:bg-cyan-950/20" aria-label="Gerenciar categorias de produto">
+                  <div>
+                    <h3 className="font-semibold">{categoryEditingName ? `Editar categoria: ${categoryEditingName}` : "Criar nova categoria"}</h3>
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">As categorias padrão já vêm com descrição e ícone. Você pode personalizar esses dados e adicionar categorias próprias.</p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm font-medium">Nome da categoria
+                      <input className="mt-1 w-full" value={categoryDraftName} maxLength={60} disabled={categoryManagerBusy || Boolean(categoryEditingName && categoryRecord(categoryEditingName)?.isDefault)} onChange={(event) => setCategoryDraftName(event.target.value)} placeholder="Ex.: Mercearia" />
+                    </label>
+                    <label className="block text-sm font-medium">Descrição
+                      <input className="mt-1 w-full" value={categoryDraftDescription} maxLength={140} disabled={categoryManagerBusy} onChange={(event) => setCategoryDraftDescription(event.target.value)} placeholder="Explique quais produtos entram nesta categoria" />
+                    </label>
+                    <label className="block text-sm font-medium sm:col-span-2">Ícone da categoria
+                      <select className="mt-1 w-full" value={categoryDraftIcon} disabled={categoryManagerBusy} onChange={(event) => setCategoryDraftIcon(event.target.value)}>
+                        {productIconOptions.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.glyph] || ICON_GLYPHS.package} {item.label}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" disabled={categoryManagerBusy} onClick={saveProductCategory}>{categoryManagerBusy ? "Salvando…" : categoryEditingName ? "Salvar alterações" : "Criar categoria"}</Button>
+                    <Button type="button" secondary disabled={categoryManagerBusy} onClick={() => { setShowCategoryManager(false); setCategoryEditingName(""); setCategoryManagerError(""); }}>Fechar</Button>
+                  </div>
+                  {categoryManagerError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{categoryManagerError}</p>}
+                  {categoryManagerMessage && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{categoryManagerMessage}</p>}
+                  <details className="rounded-lg border border-slate-300 p-2 dark:border-slate-700">
+                    <summary className="cursor-pointer font-medium">Categorias disponíveis ({productCategoryRecords.length})</summary>
+                    <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto">
+                      {productCategoryRecords.map((item) => (
+                        <li key={normalizeCategoryKey(item.name)} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-2 dark:border-slate-700">
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-medium">{ICON_GLYPHS[productIconOptions.find((icon) => icon.id === item.iconId)?.glyph] || ICON_GLYPHS.package} {item.name}</span>
+                            {item.description && <span className="block text-xs text-slate-500">{item.description}</span>}
+                          </span>
+                          <span className="flex shrink-0 gap-2">
+                            <Button type="button" secondary disabled={categoryManagerBusy} onClick={() => openCategoryManager({ editingName: item.name })}>Editar</Button>
+                            {!item.isDefault && <Button type="button" secondary disabled={categoryManagerBusy} onClick={() => removeProductCategory(item.name)}>Remover</Button>}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </section>
+              )}
             </div>
-            <datalist id="product-categories">
-              {categories.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
             <div hidden={!voiceFieldVisible("variant")}>
               <Field label={u("productSize")} name="variant" action={voiceFieldAction("variant")} defaultValue={edit?.variant || ""} placeholder="Ex.: 330 ml, 600 ml, 1 L" maxLength={60} />
             </div>
@@ -1863,8 +2434,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <ProductDisclosureIcon open={identityVisualExpanded} />
               </summary>
               <div className="grid gap-3 border-t border-cyan-200 p-3 lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.7fr)] dark:border-cyan-900">
-                <div className="space-y-3 rounded-lg border p-3">
-                  <p className="text-sm font-medium">Ícone e cor do cartão</p>
+                <details
+                  open={productIconExpanded}
+                  onToggle={(event) => setProductIconExpanded(event.currentTarget.open)}
+                  className="min-w-0 space-y-3 rounded-lg border p-3"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                    <span className="text-sm font-semibold">Ícone e cor do cartão</span>
+                    <ProductDisclosureIcon open={productIconExpanded} />
+                  </summary>
                   <div>
               <Field label={u("productIcon")} action={voiceFieldAction("productIcon")}>
               <select name="productIcon" defaultValue={productIconOptions.some((item) => item.id === edit?.productIcon) ? edit.productIcon : productIconOptions.find((item) => item.id === "cart")?.id || productIconOptions[0]?.id}>
@@ -1931,11 +2509,15 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     {productIconOptions.length > 0 ? (
                       <ul className="mt-3 space-y-2 text-sm">
                         {productIconOptions.map((item) => (
-                          <li key={item.id} className="grid gap-2 rounded-lg border p-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:items-center">
+                          <li key={item.id} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-lg border p-3">
                             <span className="grid h-10 w-10 place-items-center rounded-md bg-slate-100 text-xl dark:bg-slate-800" aria-hidden="true">{renderProductIcon(item, item.id)}</span>
-                            <Field label={'Nome do ícone: ' + item.label} name={'iconLabel-' + item.id} value={iconLabelDrafts[item.id] ?? item.label} onChange={(e) => setIconLabelDrafts((current) => ({ ...current, [item.id]: e.target.value }))} maxLength={40} />
-                            <Button type="button" secondary disabled={iconManagerBusy || !(iconLabelDrafts[item.id] ?? item.label).trim() || (iconLabelDrafts[item.id] ?? item.label).trim() === item.label} onClick={() => updateProductIconLabel(item.id)}>Salvar nome</Button>
-                            <Button type="button" secondary disabled={iconManagerBusy || productIconOptions.length <= 1} onClick={() => removeProductIcon(item.id)}>Excluir</Button>
+                            <div className="min-w-0">
+                              <Field label={'Nome do ícone: ' + item.label} name={'iconLabel-' + item.id} value={iconLabelDrafts[item.id] ?? item.label} onChange={(e) => setIconLabelDrafts((current) => ({ ...current, [item.id]: e.target.value }))} maxLength={40} />
+                            </div>
+                            <div className="col-span-2 flex min-w-0 flex-wrap gap-2 sm:col-start-2 sm:col-span-1">
+                              <Button type="button" secondary disabled={iconManagerBusy || !(iconLabelDrafts[item.id] ?? item.label).trim() || (iconLabelDrafts[item.id] ?? item.label).trim() === item.label} onClick={() => updateProductIconLabel(item.id)}>Salvar nome</Button>
+                              <Button type="button" secondary disabled={iconManagerBusy || productIconOptions.length <= 1} onClick={() => removeProductIcon(item.id)}>Excluir</Button>
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -1946,9 +2528,16 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               </div>
             )}
             
-                </div>
-                <div className="rounded-lg border p-3">
-              <p className="font-medium">Imagem do produto</p>
+                </details>
+                <details
+                  open={productImageExpanded}
+                  onToggle={(event) => setProductImageExpanded(event.currentTarget.open)}
+                  className="min-w-0 space-y-3 rounded-lg border p-3"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
+                    <span className="text-sm font-semibold">Imagem do produto</span>
+                    <ProductDisclosureIcon open={productImageExpanded} />
+                  </summary>
               <p className="mt-1 text-xs text-slate-500">Pesquise uma imagem online ou anexe JPG, PNG ou WebP. Em celulares, use a câmera traseira no seletor de imagem. A foto será associada ao produto ao salvar.</p>
               <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Se o catálogo público não tiver o produto, anexe ou tire uma foto. A identificação automática da foto por IA ainda não está ativa: será opcional e dependerá de provedor e custo. Consulte a disponibilidade e os valores com um sócio representante do Órbita.</p>
               <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -2004,7 +2593,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 }}>{u("removePhoto")}</Button>}
               </div>
               {imageError && <p role="alert" className="mt-2 text-sm text-red-600">{imageError}</p>}
-            </div>
+                </details>
             
               </div>
             </details>
@@ -2213,8 +2802,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               </div>
             </details>
 
-            <div className="flex items-end gap-3">
-              <Button disabled={busy}>{t("save")}</Button>
+            <div className="sm:col-span-3 space-y-2">
+              {missingRequiredProductFields.length > 0 && (
+                <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
+                  Preencha os campos obrigatórios para habilitar o salvamento: {missingRequiredProductFields.map((name) => voiceFieldLabels[name] || name).join(", ")}.
+                </p>
+              )}
+              <div className="flex items-end gap-3">
+                <Button disabled={busy || missingRequiredProductFields.length > 0}>{t("save")}</Button>
               {(edit || creating) && (
                 <Button
                   secondary
@@ -2222,7 +2817,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   onClick={() => {
                     setEdit(null);
                     setCreating(false);
-                    setVoiceResult(null);
+                    setVoiceAcceptedPreviousValues({});
+      setVoiceResult(null);
                     setVoiceListening(false);
                     discardStagedImage();
                     clearProductImageSearch();
@@ -2231,6 +2827,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   {t("cancel")}
                 </Button>
               )}
+              </div>
             </div>
           </form>
 
@@ -2269,7 +2866,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               }}
               placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras"
             />
-            <VoiceDictation showVoicePreference={false} member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
+            <VoiceDictation showVoicePreference={false} hideVoiceSettings onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)} member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
           </div>
           <p className="mt-2 text-xs text-slate-500">Fale o que você lembra do produto. O Órbit prepara uma pesquisa geral e só aplica depois que você confirmar.</p>
           {voiceSearchProposal && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-cyan-300/40 p-2 text-sm">

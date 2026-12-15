@@ -104,15 +104,17 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("services")) names.push("serviceVisits");
   if (enabled.has("loyalty")) names.push("loyaltyVisits");
   if (enabled.has("appointments")) names.push("appointments");
+  const canAdjustStock = member.role === "owner" || member.permissions?.includes("stock.adjust");
+  if (enabled.has("stock") && canAdjustStock) names.push("receipts");
   const page = typeof req.data?.page === "string" ? req.data.page : "overview";
   const pageCollections = {
-    overview: ["products", "properties"],
+    overview: ["products", "properties", "sales"],
     website: [],
     products: ["products"],
     properties: ["properties", "employees"],
     stock: ["products", "movements"],
-    purchases: ["products", "suppliers", "movements"],
-    reports: ["properties", "employees", "products", "serviceVisits", "appointments"],
+    purchases: ["products", "suppliers", "movements", "receipts"],
+    reports: ["properties", "employees", "products", "serviceVisits", "appointments", "receipts"],
     sales: ["sales", "customers", "products"],
     customers: ["customers", "customerLedger", "sales"],
     services: ["customers", "serviceVisits", "appointments", "employees"],
@@ -130,7 +132,7 @@ export async function workspaceSnapshot(db, req, meter) {
     requestedNames.map(async (name) => {
       // StructuredQuery do Firestore permite no máximo 10.000 documentos por consulta.
       // Listas operacionais continuam limitadas a 100.
-      const limit = name === "sales" || name === "customerLedger" || name === "employeeLedger" ? 10_000 : 100;
+      const limit = name === "sales" ? (page === "overview" ? 8 : 10_000) : name === "customerLedger" || name === "employeeLedger" ? 10_000 : 100;
       const collection = tenant.collection(name);
       let q;
       if ((name === "properties" && member.role !== "owner") || (name === "customers" && member.role === "broker")) {

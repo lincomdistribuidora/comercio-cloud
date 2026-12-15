@@ -34,6 +34,7 @@ const Files = lazy(() => import("./pages/Files.jsx").then((m) => ({ default: m.F
 import { useTheme } from "./application/useTheme";
 import { Preferences } from "./components/Preferences";
 import { NotificationControls } from "./components/NotificationControls";
+import { announceOrbitFeedback } from "./application/orbitFeedback";
 import { DemoSessionSwitch } from "./components/DemoSessionSwitch";
 
 import { useTranslation } from "react-i18next";
@@ -52,6 +53,8 @@ import {
   Contact,
   Truck,
   Menu,
+  ChevronLeft,
+  ChevronRight,
   ShieldCheck,
   FolderOpen,
   Building2,
@@ -93,6 +96,8 @@ export default function App() {
   const [visitedPages, setVisitedPages] = useState(["overview"]);
   const [activeVoiceListening, setActiveVoiceListening] = useState(false);
   const [pendingVoiceNavigation, setPendingVoiceNavigation] = useState(null);
+  const [shortcutReturn, setShortcutReturn] = useState(null);
+  const pendingVoiceReturnRef = useRef(null);
   const activeVoiceInstancesRef = useRef(new Set());
   const closeVoiceNavigationRef = useRef(null);
   const [pageSnapshots, setPageSnapshots] = useState({});
@@ -199,6 +204,22 @@ export default function App() {
     return () => { delete document.documentElement.dataset.colorVision; };
   }, [appData?.settings?.accessibilityProfile]);
   const { t } = useTranslation();
+  const feedback = useMemo(() => w.error
+    ? { kind: "error", text: w.error, key: `error:${w.error}` }
+    : w.notice
+      ? { kind: "success", text: t(w.notice.key, w.notice.values), key: `success:${w.notice.key}:${JSON.stringify(w.notice.values || {})}` }
+      : null, [w.error, w.notice, t]);
+  const lastFeedbackKeyRef = useRef("");
+  useEffect(() => {
+    if (!feedback) {
+      lastFeedbackKeyRef.current = "";
+      return;
+    }
+    if (lastFeedbackKeyRef.current !== feedback.key) {
+      lastFeedbackKeyRef.current = feedback.key;
+      announceOrbitFeedback(feedback.kind, feedback.text, { userId: w.user?.uid });
+    }
+  }, [feedback, w.user?.uid]);
   const backRegistry = useBackRegistry();
   const [onboardIndustries, setOnboardIndustries] = useState([]);
   const [onboardModules, setOnboardModules] = useState([]);
@@ -229,7 +250,12 @@ export default function App() {
   }
   const [mobile, setMobile] = useState(false),
     [platformState, setPlatformState] = useState(null),
-    [showBusinesses, setShowBusinesses] = useState(false);
+    [showBusinesses, setShowBusinesses] = useState(false),
+    [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("orbita:sidebar-collapsed") === "true");
+  const compactSidebar = sidebarCollapsed && !mobile;
+  useEffect(() => {
+    localStorage.setItem("orbita:sidebar-collapsed", String(sidebarCollapsed));
+  }, [sidebarCollapsed]);
   const platform = platformState && platformState.uid === w.user?.uid ? platformState.value : null;
   const currentUserUid = w.user?.uid;
   const isPlatformAdmin = w.user?.platformAdmin === true;
@@ -263,7 +289,7 @@ export default function App() {
     }
     return () => { if (frame) window.cancelAnimationFrame(frame); };
   }, [currentUserUid, isPlatformAdmin]);
-  const commitNavigation = useCallback((next) => {
+  const commitNavigation = useCallback((next, returnTo = null) => {
     if (!next || next === page) return;
     pageScrollPositions.current[page] = window.scrollY;
     if (w.data && w.user?.uid && w.tenantId) {
@@ -272,18 +298,35 @@ export default function App() {
     }
     setVisitedPages((current) => [...new Set([...current, page, next])]);
     setPage(next);
+    setShortcutReturn(returnTo ? { ...returnTo, destination: next } : null);
     if (w.user?.uid) localStorage.setItem(`orbita:last-page:${w.user.uid}`, next);
     setMobile(false);
   }, [page, w.data, w.user, w.tenantId]);
 
   function navigate(next) {
     if (!next || next === page) return;
+    pendingVoiceReturnRef.current = null;
     if (activeVoiceInstancesRef.current.size > 0) {
       setPendingVoiceNavigation(next);
       return;
     }
     commitNavigation(next);
   }
+  function navigateFromCurrentPage(next) {
+    if (!next || next === page) return;
+    const returnTo = { page, scrollY: window.scrollY };
+    if (activeVoiceInstancesRef.current.size > 0) {
+      pendingVoiceReturnRef.current = returnTo;
+      setPendingVoiceNavigation(next);
+      return;
+    }
+    commitNavigation(next, returnTo);
+  }
+  const commitPendingVoiceNavigation = useCallback((next) => {
+    const returnTo = pendingVoiceReturnRef.current;
+    pendingVoiceReturnRef.current = null;
+    commitNavigation(next, returnTo);
+  }, [commitNavigation]);
   useEffect(() => {
     const onVoiceListeningChange = (event) => {
       const { id, listening } = event.detail || {};
@@ -295,17 +338,23 @@ export default function App() {
       if (activeInstances.size === 0 && closeVoiceNavigationRef.current) {
         const next = closeVoiceNavigationRef.current;
         closeVoiceNavigationRef.current = null;
-        commitNavigation(next);
+        commitPendingVoiceNavigation(next);
       }
     };
     globalThis.addEventListener?.("orbita:voice-listening-change", onVoiceListeningChange);
     return () => globalThis.removeEventListener?.("orbita:voice-listening-change", onVoiceListeningChange);
-  }, [commitNavigation]);
+  }, [commitNavigation, commitPendingVoiceNavigation]);
 
   function goBack() {
-    if (!backRegistry.back) return;
-    backRegistry.back();
-    window.scrollTo({ top: 0 });
+    if (backRegistry.back) {
+      backRegistry.back();
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    if (shortcutReturn?.destination !== page) return;
+    const { page: destination, scrollY } = shortcutReturn;
+    pageScrollPositions.current[destination] = scrollY;
+    commitNavigation(destination);
   }
   if (storefrontRoute(window.location))
     return (
@@ -484,16 +533,16 @@ export default function App() {
     tenantId: w.tenantId,
     tenantName: w.tenant.name,
     onRestored: w.reload,
-    onOpenServices: () => { navigate("services"); setMobile(false); window.scrollTo({ top: 0 }); },
-    onOpenProducts: () => { navigate("products"); setMobile(false); window.scrollTo({ top: 0 }); },
-    onOpenSuppliers: () => { navigate("suppliers"); setMobile(false); window.scrollTo({ top: 0 }); },
-    onOpenSettings: () => { navigate("settings"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenServices: () => { navigateFromCurrentPage("services"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenProducts: () => { navigateFromCurrentPage("products"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenSuppliers: () => { navigateFromCurrentPage("suppliers"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenSettings: () => { navigateFromCurrentPage("settings"); setMobile(false); window.scrollTo({ top: 0 }); },
     user: w.user,
     saleContext,
     onNewSale: (customerId) => {
       setSaleContext({ customerId, token: crypto.randomUUID() });
       pageScrollPositions.current.sales = 0;
-      navigate("sales");
+      navigateFromCurrentPage("sales");
       setMobile(false);
       window.scrollTo({ top: 0 });
     },
@@ -572,17 +621,30 @@ export default function App() {
           />
         )}
         <aside
-          className={`${mobile ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-[min(18rem,calc(100vw-2rem))] overflow-y-auto flex-col border-r border-slate-200 dark:border-slate-700 bg-surface p-5 lg:sticky lg:top-0 lg:flex lg:h-screen`}
+          className={`${mobile ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-[min(18rem,calc(100vw-2rem))] overflow-y-auto flex-col border-r border-slate-200 dark:border-slate-700 bg-surface p-5 lg:sticky lg:top-0 lg:flex lg:h-screen ${sidebarCollapsed ? "lg:w-20 lg:p-3" : "lg:w-72"}`}
         >
-          <div className="px-3 py-4 text-3xl font-bold tracking-tight text-brand">
-            <CompanyLogo
-              key={w.tenantId + ":" + (appData?.settings?.logoId || "")}
-              tenantId={w.tenantId}
-              settings={appData?.settings}
-            />
+          <div className={`flex items-center py-4 ${compactSidebar ? "justify-center" : "justify-between px-2"}`}>
+            {compactSidebar ? (
+              <span className="text-3xl font-bold tracking-tight text-brand" title={t("brand")} aria-label={t("brand")}>◉</span>
+            ) : (
+              <CompanyLogo
+                key={w.tenantId + ":" + (appData?.settings?.logoId || "")}
+                tenantId={w.tenantId}
+                settings={appData?.settings}
+              />
+            )}
+            <button
+              type="button"
+              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700 dark:text-slate-300 lg:flex"
+              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+              aria-label={t(sidebarCollapsed ? "sidebarExpand" : "sidebarCollapse")}
+              title={t(sidebarCollapsed ? "sidebarExpand" : "sidebarCollapse")}
+            >
+              {sidebarCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+            </button>
           </div>
-          <UserProfilePhoto user={w.user} />
-          <div className="my-5 rounded-xl bg-mist p-3" data-help-workspace>
+          {!compactSidebar && <UserProfilePhoto user={w.user} />}
+          {!compactSidebar && <div className="my-5 rounded-xl bg-mist p-3" data-help-workspace>
             <p className="mb-2 text-xs text-slate-400 dark:text-slate-400">
               {w.user.platformAdmin ? "Administrador da plataforma" : t("workspace")}
             </p>
@@ -606,34 +668,36 @@ export default function App() {
             <p className="mt-2 text-xs text-brand">
               {t("plans." + w.tenant.plan)} · {t("roles." + member.role)}
             </p>
-          </div>
-          <div className="mb-3 rounded-xl border border-slate-200 bg-mist px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-300">
+          </div>}
+          {!compactSidebar && <div className="mb-3 rounded-xl border border-slate-200 bg-mist px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-300">
             <span className="font-semibold">Menus dos segmentos:</span>{" "}
             {segmentNames.length ? segmentNames.join(", ") : "Geral"}
-          </div>
+          </div>}
           <nav className="space-y-1">
             {visiblePages.map(([key, Icon]) => (
               <Fragment key={key}>
-              {w.user.platformAdmin && key === "platform" && <p className="px-3 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-slate-400">Administração da Órbita</p>}
+              {w.user.platformAdmin && key === "platform" && !compactSidebar && <p className="px-3 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-slate-400">Administração da Órbita</p>}
               <button
                 onClick={() => {
                   setSaleContext(null);
                   navigate(key);
                   setMobile(false);
                 }}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
+                title={t("nav." + key)}
+                aria-label={t("nav." + key)}
+                className={`flex w-full items-center rounded-xl py-3 text-sm ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"} ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
               >
-                <Icon size={18} />
-                {key === "platformDevelopers" ? "Desenvolvedores" : key === "platformTransport" ? "Transporte coletivo" : t("nav." + key)}
+                <Icon size={18} className="shrink-0" />
+                <span className={compactSidebar ? "sr-only" : ""}>{key === "platformDevelopers" ? "Desenvolvedores" : key === "platformTransport" ? "Transporte coletivo" : t("nav." + key)}</span>
               </button>
               </Fragment>
             ))}
-            {isFirebase && <a href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className="flex w-full items-center rounded-xl px-3 py-3 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300">{partnerAccess.status === "loading" ? "Verificando perfil de sócio…" : partnerAccess.enrolled ? "Acessar área de sócio" : "Conhecer programa de sócios"}</a>}
-            <a href="/#/patrocinador" className="flex w-full items-center rounded-xl px-3 py-3 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300">Quero patrocinar a Órbita</a>
-            <a href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className="flex w-full items-center rounded-xl px-3 py-3 text-sm text-slate-500 hover:bg-mist dark:text-slate-300">Central de suporte</a>
+            {isFirebase && <a title="Área de sócios" aria-label="Área de sócios" href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className={`flex w-full items-center rounded-xl py-3 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Award size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{partnerAccess.status === "loading" ? "Verificando perfil de sócio…" : partnerAccess.enrolled ? "Acessar área de sócio" : "Conhecer programa de sócios"}</span></a>}
+            <a title="Quero patrocinar a Órbita" aria-label="Quero patrocinar a Órbita" href="/#/patrocinador" className={`flex w-full items-center rounded-xl py-3 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><ShieldCheck size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>Quero patrocinar a Órbita</span></a>
+            <a title="Central de suporte" aria-label="Central de suporte" href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className={`flex w-full items-center rounded-xl py-3 text-sm text-slate-500 hover:bg-mist dark:text-slate-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Contact size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>Central de suporte</span></a>
           </nav>
           <div className="mt-auto pt-5">
-            {!isFirebase &&
+            {!compactSidebar && !isFirebase &&
               !sharedLocal &&
               import.meta.env.VITE_ENABLE_DEMO_SWITCHER === "true" && (
                 <DemoSessionSwitch
@@ -647,6 +711,8 @@ export default function App() {
                   busy={w.busy}
                 />
               )}
+            {!compactSidebar && (
+              <div>
             <HelpTour
               key={effectivePage + ":" + w.tenantId}
               page={effectivePage}
@@ -662,13 +728,15 @@ export default function App() {
             <p className="mt-1 px-3 text-xs text-slate-500 dark:text-slate-400">
               <AppVersion />
             </p>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => repository.logout()}
-              className="mt-4 flex w-full items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-left text-sm font-semibold text-red-700 transition hover:border-red-300 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300 dark:hover:border-red-800 dark:hover:bg-red-950"
+              className={`mt-4 flex w-full items-center rounded-xl border border-red-200 bg-red-50 py-3 text-left text-sm font-semibold text-red-700 transition hover:border-red-300 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300 dark:hover:border-red-800 dark:hover:bg-red-950 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`} title={t("logout")} aria-label={t("logout")}
             >
               <LogOut size={18} className="shrink-0" />
-              {t("logout")}
+              <span className={compactSidebar ? "sr-only" : ""}>{t("logout")}</span>
             </button>
           </div>
         </aside>
@@ -678,7 +746,7 @@ export default function App() {
             className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"
           >
             <div className="flex min-w-0 w-full flex-1 basis-full items-center gap-1.5 sm:gap-3 xl:basis-auto">
-              {backRegistry.back && (
+              {(backRegistry.back || shortcutReturn?.destination === page) && (
                 <button
                   type="button"
                   aria-label={t("header.backLabel")}
@@ -711,7 +779,7 @@ export default function App() {
               </div>
               <div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto sm:gap-3">
                 <div className="w-[min(42vw,16rem)] min-w-0 shrink-0 xl:w-56 xl:max-w-none xl:flex-none">
-                  <SessionGreeting user={w.user} member={member} />
+                  <SessionGreeting user={w.user} member={member} showPhoto={compactSidebar} />
                 </div>
                 <NotificationControls user={w.user} tenantId={w.tenantId} />
                 <button
@@ -780,6 +848,27 @@ export default function App() {
                 })}
               </span>
             </div>
+            {feedback && (
+              <div
+                role={feedback.kind === "error" ? "alert" : "status"}
+                aria-live={feedback.kind === "error" ? "assertive" : "polite"}
+                className={`fixed left-3 right-3 top-16 z-[100] mx-auto flex max-w-2xl items-start justify-between gap-4 rounded-xl border p-4 text-sm shadow-xl sm:left-auto sm:right-6 ${feedback.kind === "error" ? "border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200" : "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100"}`}
+              >
+                <span className="min-w-0 break-words">{feedback.text}</span>
+                <button type="button" className="shrink-0 rounded-lg px-3 py-2 font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+                  w.setNotice(null);
+                  w.setError("");
+                  const normalize = (value) => String(value || "").replace(/fechar/gi, "").replace(/\s+/g, " ").trim().toLocaleLowerCase("pt-BR");
+                  const target = normalize(feedback.text);
+                  document.querySelectorAll('[role="alert"], [role="status"]').forEach((node) => {
+                    if (node !== document.activeElement && normalize(node.textContent).includes(target)) node.hidden = true;
+                  });
+                  window.dispatchEvent(new CustomEvent("orbita:feedback-dismiss", { detail: { text: feedback.text } }));
+                }}>
+                  {t("close")}
+                </button>
+              </div>
+            )}
             {w.error && (
               <div
                 role="alert"
@@ -832,35 +921,37 @@ export default function App() {
                       aria-hidden={!isActive}
                       style={{ display: isActive ? undefined : "none" }}
                     >
-                      <PageLoadBoundary
-                        pageName={pageKey}
-                        key={w.tenantId + ":" + pageKey}
-                        onReturn={() => navigate(w.user.platformAdmin ? "platform" : "overview")}
-                      >
-                        <Suspense fallback={<Card>{t("loading")}</Card>}>
-                          {Page ? (
-                            <Page
-                              section={pageKey === "platform" ? "overview" : pageKey.replace("platform", "").toLowerCase()}
-                              key={
-                                w.tenantId +
-                                ":" +
-                                (pageKey === "sales"
-                                  ? saleContext?.token || "default"
-                                  : pageKey)
-                              }
-                              {...viewProps}
-                            />
-                          ) : pageKey === "usage" ? (
-                            <Usage {...viewProps} platform={platform} loadPlatform={loadPlatform} />
-                          ) : (
-                            <Contacts
-                              key={w.tenantId + ":" + pageKey}
-                              {...viewProps}
-                              type={pageKey === "customers" ? "customer" : "supplier"}
-                            />
-                          )}
-                        </Suspense>
-                      </PageLoadBoundary>
+                      <PanelBackContext.Provider value={isActive ? backRegistry.register : null}>
+                        <PageLoadBoundary
+                          pageName={pageKey}
+                          key={w.tenantId + ":" + pageKey}
+                          onReturn={() => navigate(w.user.platformAdmin ? "platform" : "overview")}
+                        >
+                          <Suspense fallback={<Card>{t("loading")}</Card>}>
+                            {Page ? (
+                              <Page
+                                section={pageKey === "platform" ? "overview" : pageKey.replace("platform", "").toLowerCase()}
+                                key={
+                                  w.tenantId +
+                                  ":" +
+                                  (pageKey === "sales"
+                                    ? saleContext?.token || "default"
+                                    : pageKey)
+                                }
+                                {...viewProps}
+                              />
+                            ) : pageKey === "usage" ? (
+                              <Usage {...viewProps} platform={platform} loadPlatform={loadPlatform} />
+                            ) : (
+                              <Contacts
+                                key={w.tenantId + ":" + pageKey}
+                                {...viewProps}
+                                type={pageKey === "customers" ? "customer" : "supplier"}
+                              />
+                            )}
+                          </Suspense>
+                        </PageLoadBoundary>
+                      </PanelBackContext.Provider>
                     </section>
                   );
                 })}
@@ -901,7 +992,7 @@ export default function App() {
                   closeVoiceNavigationRef.current = next;
                   if (activeVoiceInstancesRef.current.size === 0) {
                     closeVoiceNavigationRef.current = null;
-                    commitNavigation(next);
+                    commitPendingVoiceNavigation(next);
                     return;
                   }
                   globalThis.dispatchEvent?.(new CustomEvent("orbita:stop-voice"));
@@ -915,12 +1006,12 @@ export default function App() {
                 onClick={() => {
                   const next = pendingVoiceNavigation;
                   setPendingVoiceNavigation(null);
-                  commitNavigation(next);
+                  commitPendingVoiceNavigation(next);
                 }}
               >
                 Navegar mantendo microfone aberto
               </Button>
-              <Button type="button" secondary onClick={() => setPendingVoiceNavigation(null)}>
+              <Button type="button" secondary onClick={() => { pendingVoiceReturnRef.current = null; setPendingVoiceNavigation(null); }}>
                 Cancelar e permanecer nesta página
               </Button>
             </div>

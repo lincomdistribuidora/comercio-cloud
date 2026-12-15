@@ -115,6 +115,7 @@ export const firebaseRepository = {
           uid: user.uid,
           name: user.displayName || "",
           email: user.email,
+          photoURL: user.photoURL || "",
           platformAdmin: isPlatformOperator(token.claims),
         });
       } catch {
@@ -122,6 +123,7 @@ export const firebaseRepository = {
           uid: user.uid,
           name: user.displayName || "",
           email: user.email,
+          photoURL: user.photoURL || "",
           platformAdmin: false,
         });
       }

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { getApp } from "firebase/app";
 import { httpsCallable } from "firebase/functions";
 import { firebase, isFirebase } from "../infrastructure/firebase";
-import { Bell, BellOff, Check, LoaderCircle } from "lucide-react";
+import { Bell, BellOff, Check, LoaderCircle, Volume2, VolumeX } from "lucide-react";
+import { getOrbitFeedbackPreferences, saveOrbitFeedbackPreferences, playOrbitSound } from "../application/orbitFeedback";
 
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY || "";
 const USE_EMULATORS = import.meta.env.VITE_USE_EMULATORS === "true";
@@ -36,6 +37,7 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [feedbackPreferences, setFeedbackPreferences] = useState(() => getOrbitFeedbackPreferences());
   const visibleOptions = supportOnly ? OPTIONS.filter(([key]) => key === "support") : OPTIONS;
 
   const readDeviceToken = useCallback(async () => {
@@ -114,6 +116,40 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
     return () => { active = false; unsubscribe(); };
   }, [currentDeviceEnabled, supported]);
 
+  function updateFeedbackPreferences(patch) {
+    const next = saveOrbitFeedbackPreferences(patch);
+    setFeedbackPreferences(next);
+  }
+
+  async function setBrowserNotifications(enabled) {
+    if (!enabled) {
+      updateFeedbackPreferences({ browserNotifications: false });
+      setNotice("");
+      setError("");
+      return;
+    }
+    if (typeof Notification === "undefined") {
+      setError("Este navegador não oferece notificações.");
+      return;
+    }
+    try {
+      const result = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+      setPermission(result);
+      if (result === "granted") {
+        updateFeedbackPreferences({ browserNotifications: true });
+        setNotice("Avisos do Órbita permitidos neste navegador.");
+        setError("");
+      } else {
+        updateFeedbackPreferences({ browserNotifications: false });
+        setError(result === "denied"
+          ? "A permissão está bloqueada. Altere-a nas configurações do site no navegador."
+          : "A permissão para avisos não foi concedida.");
+      }
+    } catch (e) {
+      setError(e.message || "Não foi possível solicitar a permissão do navegador.");
+    }
+  }
+
   async function enable() {
     setBusy(true); setError(""); setNotice("");
     try {
@@ -188,18 +224,18 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
 
   const iosNeedsInstall = isAppleMobile() && !isStandalone();
   const statusText = currentDeviceEnabled
-    ? "Ativas neste dispositivo"
+    ? "Push ativo neste dispositivo"
     : permission === "denied"
       ? "Bloqueadas nas configurações do navegador"
       : enabledDevices
-        ? "Ativas em " + enabledDevices + " dispositivo(s) da sua conta"
-        : "Ainda não ativadas neste dispositivo";
+        ? "Push ativo em " + enabledDevices + " dispositivo(s) da sua conta"
+        : "Push ainda não ativado neste dispositivo";
 
   return <section className={compact ? "space-y-3 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700" : "space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6"}>
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex items-start gap-3">
         <Bell className="mt-1 shrink-0 text-cyan-600 dark:text-cyan-300" size={20}/>
-        <div><h2 className="font-semibold">{supportOnly ? "Notificações dos chamados" : "Notificações do Órbita"}</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{supportOnly ? "Ative os avisos de respostas e mudanças de situação dos seus chamados." : "A permissão é por dispositivo. Escolha também quais tipos de aviso deseja receber."}</p></div>
+        <div><h2 className="font-semibold">{supportOnly ? "Notificações dos chamados" : "Notificações do Órbita"}</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{supportOnly ? "Ative os avisos de respostas e mudanças de situação dos seus chamados." : "Configure avisos push enviados pela sua conta Órbita e escolha as categorias que deseja receber."}</p></div>
       </div>
       <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold dark:bg-slate-800">{statusText}</span>
     </div>
@@ -210,10 +246,40 @@ export function NotificationPreferences({ compact = false, supportOnly = false }
     {USE_EMULATORS && isFirebase && <p className="text-xs text-slate-500">No emulador local, você pode testar a permissão do navegador; o envio push real continua ativo no ambiente publicado.</p>}
     {supported && (USE_EMULATORS || VAPID_KEY) && <div className="flex flex-wrap gap-2">
       {currentDeviceEnabled
-        ? <button type="button" disabled={busy} onClick={disable} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"><BellOff size={16}/>{busy ? "Salvando…" : "Desativar neste dispositivo"}</button>
-        : <button type="button" disabled={busy || iosNeedsInstall} onClick={enable} className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-cyan-200 disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin"/> : <Bell size={16}/>}Permitir notificações neste dispositivo</button>}
+        ? <button type="button" disabled={busy} onClick={disable} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"><BellOff size={16}/>{busy ? "Salvando…" : "Desativar notificações push"}</button>
+        : <button type="button" disabled={busy || iosNeedsInstall} onClick={enable} className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-cyan-200 disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin"/> : <Bell size={16}/>}Ativar notificações push da conta</button>}
       {currentDeviceEnabled && <span className="inline-flex items-center gap-1 self-center text-xs text-emerald-700 dark:text-emerald-300"><Check size={14}/>Permissão concedida</span>}
     </div>}
+    <div className="space-y-3 rounded-xl border border-cyan-200/70 bg-cyan-50/60 p-3 dark:border-cyan-900 dark:bg-cyan-950/20">
+      <div className="flex items-center gap-2 font-semibold"><Bell size={16}/>Avisos e sons das ações</div>
+      <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">As mensagens continuam no Órbita. Com a permissão do navegador, os avisos também aparecem quando a aba fica em segundo plano.</p>
+      <div className="space-y-2">
+        <label className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white/70 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-900/60">
+          <input type="checkbox" checked={feedbackPreferences.browserNotifications} onChange={(event) => { void setBrowserNotifications(event.target.checked); }}/>
+          <span className="min-w-0 flex-1 text-sm">Avisos do navegador para eventos do Órbita</span>
+          {feedbackPreferences.browserNotifications && <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-300">Ativos</span>}
+        </label>
+        <label className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white/70 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-900/60">
+          <input type="checkbox" checked={feedbackPreferences.soundsEnabled} onChange={(event) => updateFeedbackPreferences({ soundsEnabled: event.target.checked })}/>
+          {feedbackPreferences.soundsEnabled ? <Volume2 size={16} className="shrink-0"/> : <VolumeX size={16} className="shrink-0"/>}
+          <span className="min-w-0 flex-1 text-sm">Sons do Órbita</span>
+          <span className="shrink-0 text-xs text-slate-500">{feedbackPreferences.soundsEnabled ? "Ativos" : "Desativados"}</span>
+        </label>
+      </div>
+      <fieldset className="space-y-2" disabled={!feedbackPreferences.soundsEnabled}>
+        <legend className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">Sons por evento</legend>
+        {[["suggestion", "Nova sugestão"], ["success", "Cadastro concluído"], ["error", "Falha ou erro"]].map(([key, label]) => (
+          <div key={key} className="flex min-h-11 items-center gap-3 rounded-lg border border-slate-200 bg-white/70 px-3 py-2 dark:border-slate-700 dark:bg-slate-900/60">
+            <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+              <input className="shrink-0" type="checkbox" checked={feedbackPreferences.sounds?.[key] !== false} onChange={(event) => updateFeedbackPreferences({ sounds: { [key]: event.target.checked } })}/>
+              <span className="min-w-0">{label}</span>
+            </label>
+            <button type="button" aria-label={`Ouvir som: ${label}`} title={`Ouvir som: ${label}`} onClick={() => playOrbitSound(key)} className="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">Ouvir</button>
+          </div>
+        ))}
+      </fieldset>
+      {permission === "denied" && <p className="text-xs text-amber-700 dark:text-amber-300">O navegador bloqueou as notificações. Reative-as nas permissões do site e depois marque a opção acima.</p>}
+    </div>
     <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy || !isFirebase}>
       <legend className="mb-2 text-sm font-semibold">Quais alertas você quer receber?</legend>
       {visibleOptions.map(([key, label]) => <label key={key} className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">

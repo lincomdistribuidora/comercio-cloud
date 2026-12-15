@@ -79,6 +79,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             locale: "pt-BR",
             salePolicy: "automatic",
             allowNegativeStock: false,
+            allowUninvoicedPurchases: true,
             loginMethods: ["email", "phone", "username"],
             location: "",
             website: "",
@@ -107,6 +108,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         "username",
       ];
       state.data[tenant.id].settings.allowNegativeStock ??= false;
+      state.data[tenant.id].settings.allowUninvoicedPurchases ??= true;
     }
     for (const d of Object.values(state.data)) {
       d.properties ||= [];
@@ -483,6 +485,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             website: settings.website || "",
             salePolicy: settings.salePolicy || "automatic",
             allowNegativeStock: settings.allowNegativeStock === true,
+            allowUninvoicedPurchases: settings.allowUninvoicedPurchases !== false,
           };
         });
     },
@@ -967,7 +970,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           return true;
         const receipt = prepareReceipt(d, payload);
         if (
-          d.receipts.some(
+          !receipt.noInvoice && d.receipts.some(
             (r) =>
               r.supplierId === receipt.supplierId &&
               r.number === receipt.number,
@@ -980,14 +983,15 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           const product = d.products.find((p) => p.id === line.productId);
           if (!Number.isSafeInteger(product.stock + line.units))
             throw Error("Estoque excede limite.");
+          const oldValue = product.stock * (product.cost || 0);
+          product.cost = Math.round((oldValue + line.amount) / (product.stock + line.units));
           product.stock += line.units;
-          product.cost = line.baseCost;
           d.movements.unshift({
             id: id(),
             productId: product.id,
             product: product.name,
             delta: line.units,
-            reason: "Nota " + receipt.number + " • " + receipt.supplier,
+            reason: receipt.noInvoice ? "Compra sem nota" : "Nota " + receipt.number + " • " + receipt.supplier,
             receiptId: rid,
             date,
           });
@@ -1001,7 +1005,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         d.entries.unshift({
           id: id(),
           description:
-            "Compra • Nota " + receipt.number + " • " + receipt.supplier,
+            receipt.noInvoice ? "Compra sem nota • " + receipt.lines.map((line) => line.product).join(", ") : "Compra • Nota " + receipt.number + " • " + receipt.supplier,
           kind: "expense",
           category: "variable",
           status: receipt.paid ? "paid" : "planned",
@@ -1569,6 +1573,8 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           typeof payload.allowNegativeStock !== "boolean"
         )
           throw Error("Configuração de estoque inválida.");
+        if (payload.allowUninvoicedPurchases !== undefined && typeof payload.allowUninvoicedPurchases !== "boolean")
+          throw Error("Configuração de compras sem nota inválida.");
         if (payload.loginMethods) {
           const methods = validateLoginMethods(payload.loginMethods);
           if (

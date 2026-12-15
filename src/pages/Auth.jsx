@@ -24,6 +24,7 @@ export default function Auth({ initialRegister = false, partner = false, default
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingGoogleLink, setPendingGoogleLink] = useState(false);
+  const [googleLoginCancelled, setGoogleLoginCancelled] = useState(false);
 
   if (!isFirebase) return <DemoAccess />;
 
@@ -79,6 +80,8 @@ export default function Auth({ initialRegister = false, partner = false, default
 
   async function continueWithGoogle() {
     setBusy(true);
+    setGoogleLoginCancelled(false);
+    setNotice("");
     setError("");
     try {
       const user = await repository.loginWithGoogle();
@@ -94,10 +97,15 @@ export default function Auth({ initialRegister = false, partner = false, default
         onPartnerEnrolled?.(data);
       }
     } catch (e) {
-      if (e.code === "auth/account-exists-with-different-credential" && e.customData?.email) {
+      if (["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(e.code)) {
+        setGoogleLoginCancelled(true);
+        setNotice(t("authPage.googleLoginCancelled"));
+        setError("");
+      } else if (e.code === "auth/account-exists-with-different-credential" && e.customData?.email) {
         setEmail(e.customData.email);
         setRegister(false);
         setPendingGoogleLink(true);
+        setGoogleLoginCancelled(false);
         setStep("password");
         setNotice(t("authPage.googleLinkPassword"));
       } else {
@@ -112,6 +120,7 @@ export default function Auth({ initialRegister = false, partner = false, default
     setStep("email");
     setEmail("");
     setNotice("");
+    setGoogleLoginCancelled(false);
     setError("");
   }
 
@@ -190,7 +199,7 @@ export default function Auth({ initialRegister = false, partner = false, default
               <Field label={t("authPage.phoneWithAreaCode")} name="partnerPhone" type="tel" autoComplete="tel" placeholder={t("authPage.phonePlaceholder")} value={partnerPhone} onChange={e=>setPartnerPhone(e.target.value)} required/>
             </>}
             {step === "password" && <Field label={t("password")} name="password" type="password" minLength={register ? 8 : undefined} autoComplete={register ? "new-password" : "current-password"} autoFocus required/>}
-            {notice && <p role="status" className="text-sm text-slate-300">{notice}</p>}
+            {notice && <div role="status" className="rounded-xl border border-cyan-300/20 bg-cyan-300/5 p-3 text-sm text-slate-200"><p>{notice}</p>{googleLoginCancelled && <button type="button" className="mt-2 rounded-lg border border-white/20 px-3 py-1.5 font-semibold hover:bg-white/5" onClick={() => { setNotice(""); setGoogleLoginCancelled(false); }}>{t("authPage.ok")}</button>}</div>}
             {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
             <button type="submit" disabled={busy || (step === "password" && partner && register && ((!partnerProfiles.commercial && !partnerProfiles.developer) || !partnerName.trim() || partnerPhone.replace(/\D/g, "").length < 10))} className={primaryAction}>{busy ? t("authPage.pleaseWait") : actionLabel}</button>
             {step === "password" && <button type="button" className={`block text-sm ${accentText}`} onClick={backToEmail}>{t("authPage.useAnotherEmail")}</button>}
