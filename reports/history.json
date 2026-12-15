@@ -1,114 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T15:12:53.550Z",
+  "updatedAt": "2026-12-15T15:13:54.246Z",
   "reports": [
-    {
-      "id": "49025672477-1",
-      "createdAt": "2026-12-12T21:01:43.812Z",
-      "version": "0.44.0",
-      "branch": "dev",
-      "commit": "6839df989211f7bf66081bf02d4b4d79c333f02a",
-      "runId": "49025672477",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49025672477",
-      "lint": {
-        "status": "failure",
-        "errors": 0,
-        "warnings": 2,
-        "findings": [
-          {
-            "file": "src/components/DeveloperPortfolioEditor.jsx",
-            "line": 17,
-            "rule": "react-hooks/set-state-in-effect",
-            "severity": 1,
-            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
-          },
-          {
-            "file": "src/components/SessionGreeting.jsx",
-            "line": 15,
-            "rule": "react-hooks/set-state-in-effect",
-            "severity": 1,
-            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
-          }
-        ]
-      },
-      "buildMetrics": {
-        "measuredAt": "2026-12-12T21:01:42.836Z",
-        "assetCount": 73,
-        "totalBytes": 2527950,
-        "totalGzipBytes": 749555,
-        "javascript": {
-          "assetCount": 67,
-          "bytes": 2396228,
-          "gzipBytes": 686696
-        },
-        "styles": {
-          "assetCount": 1,
-          "bytes": 80004,
-          "gzipBytes": 13548
-        },
-        "largestAssets": [
-          {
-            "name": "assets/firebase-Yhie4ZH4.js",
-            "bytes": 663893,
-            "gzipBytes": 154465
-          },
-          {
-            "name": "assets/main-BMGMGFey.js",
-            "bytes": 448868,
-            "gzipBytes": 145174
-          },
-          {
-            "name": "assets/react-CycvGi9z.js",
-            "bytes": 223223,
-            "gzipBytes": 69089
-          },
-          {
-            "name": "assets/WorkspacePages-DfdX0DFG.js",
-            "bytes": 211024,
-            "gzipBytes": 60018
-          },
-          {
-            "name": "assets/PartnerPortal-BFQ8Mytq.js",
-            "bytes": 104136,
-            "gzipBytes": 25329
-          },
-          {
-            "name": "assets/repository-ApWOPZ5z.js",
-            "bytes": 89009,
-            "gzipBytes": 28310
-          },
-          {
-            "name": "assets/main-DrrycBdq.css",
-            "bytes": 80004,
-            "gzipBytes": 13548
-          },
-          {
-            "name": "assets/App-DXMDpODv.js",
-            "bytes": 77470,
-            "gzipBytes": 23845
-          }
-        ]
-      },
-      "checks": {
-        "buildMetrics": "success",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "success",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "49025861754-1",
       "createdAt": "2026-12-12T21:03:12.029Z",
@@ -12615,6 +12508,232 @@
             "name": "assets/App-CC20wHBc.js",
             "bytes": 91213,
             "gzipBytes": 27355
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "49572869214-1",
+      "createdAt": "2026-12-15T15:13:53.201Z",
+      "version": "0.48.0",
+      "branch": "dev",
+      "commit": "c3d458bcbafa2c69b288dcb411e1c2cde9ed8bc2",
+      "runId": "49572869214",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49572869214",
+      "lint": {
+        "status": "failure",
+        "errors": 7,
+        "warnings": 12,
+        "findings": [
+          {
+            "file": "src/App.jsx",
+            "line": 216,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          },
+          {
+            "file": "src/components/VoiceDictation.jsx",
+            "line": 126,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          },
+          {
+            "file": "src/components/VoiceDictation.jsx",
+            "line": 144,
+            "rule": "react-hooks/set-state-in-effect",
+            "severity": 1,
+            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 195,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'periodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 195,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'setPeriodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 199,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'periodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 201,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'year' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 201,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'setYear' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 206,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'periodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Finance.jsx",
+            "line": 210,
+            "rule": "no-undef",
+            "severity": 2,
+            "message": "'periodMode' is not defined."
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1766,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1902,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1909,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1909,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1913,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1918,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1921,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1927,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          },
+          {
+            "file": "src/pages/Products.jsx",
+            "line": 1930,
+            "rule": "react-hooks/refs",
+            "severity": 1,
+            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
+          }
+        ]
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-15T15:13:52.366Z",
+        "assetCount": 81,
+        "totalBytes": 15185967,
+        "totalGzipBytes": 4237971,
+        "javascript": {
+          "assetCount": 71,
+          "bytes": 2644420,
+          "gzipBytes": 759719
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 87506,
+          "gzipBytes": 14676
+        },
+        "largestAssets": [
+          {
+            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
+            "bytes": 12336261,
+            "gzipBytes": 3357314
+          },
+          {
+            "name": "assets/firebase-BwoV5Re7.js",
+            "bytes": 663893,
+            "gzipBytes": 154465
+          },
+          {
+            "name": "assets/main-C6f0TFy1.js",
+            "bytes": 504783,
+            "gzipBytes": 163119
+          },
+          {
+            "name": "assets/WorkspacePages-BPTJbr2U.js",
+            "bytes": 290916,
+            "gzipBytes": 79477
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/PartnerPortal-ChXyP5gO.js",
+            "bytes": 104350,
+            "gzipBytes": 25412
+          },
+          {
+            "name": "assets/repository-D5iqqlZ2.js",
+            "bytes": 92272,
+            "gzipBytes": 29286
+          },
+          {
+            "name": "assets/App-CsvLmBY4.js",
+            "bytes": 91213,
+            "gzipBytes": 27359
           }
         ]
       },
