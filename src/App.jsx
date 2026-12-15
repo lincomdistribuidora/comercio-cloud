@@ -204,11 +204,11 @@ export default function App() {
     return () => { delete document.documentElement.dataset.colorVision; };
   }, [appData?.settings?.accessibilityProfile]);
   const { t } = useTranslation();
-  const feedback = w.error
+  const feedback = useMemo(() => w.error
     ? { kind: "error", text: w.error, key: `error:${w.error}` }
     : w.notice
       ? { kind: "success", text: t(w.notice.key, w.notice.values), key: `success:${w.notice.key}:${JSON.stringify(w.notice.values || {})}` }
-      : null;
+      : null, [w.error, w.notice, t]);
   const lastFeedbackKeyRef = useRef("");
   useEffect(() => {
     if (!feedback) {
