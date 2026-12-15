@@ -47,6 +47,7 @@ export function VoiceDictation({
   floating = false,
   showVoicePreference = true,
   settingsPortalId = "",
+  settingsPortalTarget = null,
   hideVoiceSettings = false,
   onRequestVoiceSettings,
   formatTranscript = (text) => text,
@@ -76,7 +77,6 @@ export function VoiceDictation({
   const [conversation, setConversation] = useState([]);
   const [conversationExpanded, setConversationExpanded] = useState(true);
   const [voiceSettingsExpanded, setVoiceSettingsExpanded] = useState(false);
-  const [settingsPortalTarget, setSettingsPortalTarget] = useState(null);
   const [dockOpen, setDockOpen] = useState(false);
   const recognitionRef = useRef(null);
   const activeRef = useRef(false);
@@ -118,16 +118,14 @@ export function VoiceDictation({
       ? voicePreferenceState.enabled
       : member?.voiceRecognitionEnabled ?? devicePreference ?? hasProfile
   );
-  const [operationVoiceFilterEnabled, setOperationVoiceFilterEnabled] = useState(voiceRecognitionEnabled);
+  const [operationVoiceFilterOverride, setOperationVoiceFilterOverride] = useState(null);
+  const operationVoiceFilterEnabled = operationVoiceFilterOverride?.key === key &&
+    operationVoiceFilterOverride.defaultEnabled === voiceRecognitionEnabled
+    ? operationVoiceFilterOverride.enabled
+    : voiceRecognitionEnabled;
+  const setOperationVoiceFilterEnabled = (enabled) =>
+    setOperationVoiceFilterOverride({ key, defaultEnabled: voiceRecognitionEnabled, enabled });
   const voiceFilterForOperation = requiresEnrollment || operationVoiceFilterEnabled;
-
-  useEffect(() => {
-    if (!settingsPortalId || typeof document === "undefined") {
-      setSettingsPortalTarget(null);
-      return;
-    }
-    setSettingsPortalTarget(document.getElementById(settingsPortalId));
-  }, [settingsPortalId]);
 
   useEffect(() => {
     if (!settingsPortalId) return undefined;
@@ -139,10 +137,6 @@ export function VoiceDictation({
     globalThis.addEventListener?.("orbita:voice-open-profile-settings", openProfile);
     return () => globalThis.removeEventListener?.("orbita:voice-open-profile-settings", openProfile);
   }, [settingsPortalId, onRequestVoiceSettings]);
-
-  useEffect(() => {
-    setOperationVoiceFilterEnabled(voiceRecognitionEnabled);
-  }, [key, voiceRecognitionEnabled]);
 
   useEffect(() => {
     pendingProfileRef.current = {

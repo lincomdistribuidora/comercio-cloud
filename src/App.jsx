@@ -204,25 +204,22 @@ export default function App() {
     return () => { delete document.documentElement.dataset.colorVision; };
   }, [appData?.settings?.accessibilityProfile]);
   const { t } = useTranslation();
-  const [feedback, setFeedback] = useState(null);
+  const feedback = w.error
+    ? { kind: "error", text: w.error, key: `error:${w.error}` }
+    : w.notice
+      ? { kind: "success", text: t(w.notice.key, w.notice.values), key: `success:${w.notice.key}:${JSON.stringify(w.notice.values || {})}` }
+      : null;
   const lastFeedbackKeyRef = useRef("");
   useEffect(() => {
-    const next = w.error
-      ? { kind: "error", text: w.error, key: `error:${w.error}` }
-      : w.notice
-        ? { kind: "success", text: t(w.notice.key, w.notice.values), key: `success:${w.notice.key}:${JSON.stringify(w.notice.values || {})}` }
-        : null;
-    if (!next) {
-      setFeedback(null);
+    if (!feedback) {
       lastFeedbackKeyRef.current = "";
       return;
     }
-    setFeedback(next);
-    if (lastFeedbackKeyRef.current !== next.key) {
-      lastFeedbackKeyRef.current = next.key;
-      announceOrbitFeedback(next.kind, next.text, { userId: w.user?.uid });
+    if (lastFeedbackKeyRef.current !== feedback.key) {
+      lastFeedbackKeyRef.current = feedback.key;
+      announceOrbitFeedback(feedback.kind, feedback.text, { userId: w.user?.uid });
     }
-  }, [w.error, w.notice, w.user?.uid, t]);
+  }, [feedback, w.user?.uid]);
   const backRegistry = useBackRegistry();
   const [onboardIndustries, setOnboardIndustries] = useState([]);
   const [onboardModules, setOnboardModules] = useState([]);
@@ -859,7 +856,6 @@ export default function App() {
               >
                 <span className="min-w-0 break-words">{feedback.text}</span>
                 <button type="button" className="shrink-0 rounded-lg px-3 py-2 font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={() => {
-                  setFeedback(null);
                   w.setNotice(null);
                   w.setError("");
                   const normalize = (value) => String(value || "").replace(/fechar/gi, "").replace(/\s+/g, " ").trim().toLocaleLowerCase("pt-BR");

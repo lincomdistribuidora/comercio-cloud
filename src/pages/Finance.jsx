@@ -28,6 +28,8 @@ const EXPENSE_PRESETS = [
 export function Finance({ data: d, member, run, busy }) {
   const { t } = useTranslation();
   const [month, setMonth] = useState(localDateKey().slice(0, 7));
+  const [periodMode, setPeriodMode] = useState("month");
+  const [year, setYear] = useState(localDateKey().slice(0, 4));
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("fixed");
   const [supplierId, setSupplierId] = useState("");
@@ -36,7 +38,7 @@ export function Finance({ data: d, member, run, busy }) {
   const [showSupplierModal, setShowSupplierModal] = useState(false);
   if (!can(member, "finance.manage")) return <Card>{t("denied")}</Card>;
   const suppliers = (d.suppliers || []).filter((supplier) => !supplier.archived);
-  const entries = d.entries.filter((e) => e.due.startsWith(month));
+  const entries = d.entries.filter((e) => e.due.startsWith(periodMode === "year" ? year : month));
   const paid = entries.filter((e) => e.status === "paid");
   const net = paid.reduce((s, e) => s + (e.kind === "income" ? e.amount : -e.amount), 0);
   const paidIncome = paid.filter((e) => e.kind === "income").reduce((s, e) => s + e.amount, 0);

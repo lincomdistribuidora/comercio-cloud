@@ -203,6 +203,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [categoryManagerMessage, setCategoryManagerMessage] = useState(""),
     [categoryManagerReturnToProposal, setCategoryManagerReturnToProposal] = useState(false);
   const [productFormValues, setProductFormValues] = useState({});
+  const [productVoiceSettingsTarget, setProductVoiceSettingsTarget] = useState(null);
   const u = (key) => t("upgrade." + key);
   function productFieldValue(name, fallback = "", product = edit, values = productFormValues) {
     if (Object.prototype.hasOwnProperty.call(values, name)) return String(values[name] ?? "");
@@ -909,7 +910,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     return `“Cadastrar ${productName}, embalagem ${packageName} com ${packageSize} unidades, preço de venda ${salePrice}, custo de compra ${purchaseCost} e estoque mínimo de ${minimumStock} unidades.”`;
   }
   function selectedVoiceExample() {
-    const selectedNames = activeVoiceTargetNames();
+    const selectedNames = selectedPendingField.filter((name) => trackedVoiceFieldNames.has(name));
     if (!selectedNames.length) return null;
     const names = selectedNames.filter((name) => !productFieldValue(name).trim());
     if (!names.length) return { count: 0, context: [], onlyDescription: false, text: "" };
@@ -1763,7 +1764,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     !!edit || creating,
     10,
   );
-  const missingRequiredProductFields = missingRequiredVoiceFieldNames(readProductFormValues());
+  const missingRequiredProductFields = missingRequiredVoiceFieldNames(productFormValues);
+  const selectedExample = selectedVoiceExample();
   return (
     <div className="space-y-6">
       <OrbitAIStatus />
@@ -1842,7 +1844,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita uma sugestão. Mudar o modo limpa a fala atual e mantém as sugestões já criadas.</p>
-                  <div id="product-voice-settings" className="space-y-3" />
+                  <div id="product-voice-settings" ref={setProductVoiceSettingsTarget} className="space-y-3" />
                 </div>
               </details>
 
@@ -1869,7 +1871,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       <ProductDisclosureIcon open={voiceMicrophoneExpanded} />
                     </summary>
                     <div className="space-y-3 border-t border-cyan-200 p-3 dark:border-cyan-900">
-                      <VoiceDictation floating contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} settingsPortalId="product-voice-settings" onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
+                      <VoiceDictation floating contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} settingsPortalId="product-voice-settings" settingsPortalTarget={productVoiceSettingsTarget} onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
                         ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
                         transcript: "",
                         heard: "",
@@ -1899,35 +1901,35 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     </div>
                   </details>
 
-                  {selectedVoiceExample() && (
+                  {selectedExample && (
                     <details
                       open={voiceSelectedExampleExpanded}
                       onToggle={(event) => setVoiceSelectedExampleExpanded(event.currentTarget.open)}
                       className="rounded-xl border border-cyan-400 bg-cyan-50 text-sm dark:border-cyan-700 dark:bg-cyan-950/25"
                     >
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold text-cyan-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-700 dark:text-cyan-100">
-                        <span>Exemplo de fala · {selectedVoiceExample().count ? `${selectedVoiceExample().count} campo(s) faltando` : "campos selecionados já preenchidos"}</span>
+                        <span>Exemplo de fala · {selectedExample.count ? `${selectedExample.count} campo(s) faltando` : "campos selecionados já preenchidos"}</span>
                         <ProductDisclosureIcon open={voiceSelectedExampleExpanded} />
                       </summary>
                       <div className="space-y-2 border-t border-cyan-300 p-3 dark:border-cyan-800">
-                        {selectedVoiceExample().count === 0 ? (
+                        {selectedExample.count === 0 ? (
                           <p>Todos os campos selecionados já estão preenchidos. Selecione outros campos para ver novas instruções de fala.</p>
                         ) : (
                         <>
                         <p>O exemplo abaixo mostra somente os campos selecionados que ainda estão vazios. Os exemplos são orientações; diga os valores reais do produto.</p>
-                        {selectedVoiceExample().context.length > 0 && (
+                        {selectedExample.context.length > 0 && (
                           <p className="rounded-lg border border-cyan-300 bg-white p-3 dark:border-cyan-800 dark:bg-slate-900">
                             <span className="block text-xs font-bold uppercase tracking-wide text-cyan-800 dark:text-cyan-300">Já informado no formulário</span>
-                            <span className="mt-1 block">{selectedVoiceExample().context.join(" · ")}</span>
+                            <span className="mt-1 block">{selectedExample.context.join(" · ")}</span>
                           </p>
                         )}
                         <div className="rounded-lg border border-cyan-300 bg-white p-3 text-slate-900 dark:border-cyan-800 dark:bg-slate-900 dark:text-slate-100">
                           <span className="block text-xs font-bold uppercase tracking-wide text-cyan-800 dark:text-cyan-300">Diga assim</span>
                           <ul className="mt-1 space-y-1 font-semibold">
-                            {selectedVoiceExample().lines.map((line, index) => <li key={index}>{line}</li>)}
+                            {selectedExample.lines.map((line, index) => <li key={index}>{line}</li>)}
                           </ul>
                         </div>
-                        {selectedVoiceExample().onlyDescription && <p className="text-xs">A identificação aparece como contexto; fale somente características novas para evitar repetir a descrição.</p>}
+                        {selectedExample.onlyDescription && <p className="text-xs">A identificação aparece como contexto; fale somente características novas para evitar repetir a descrição.</p>}
                         </>
                         )}
                       </div>
