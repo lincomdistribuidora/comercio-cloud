@@ -289,7 +289,7 @@ function normalizePropertyPricingStudy(value, targetArea, targetPropertyType = "
     const area = Number(sample.area || 0);
     if (!Number.isFinite(area) || area < 0 || area > 1e7) fail("Área de amostra inválida.");
     const observedDate = text(sample.observedDate || "", 10, false);
-    if (observedDate && !/^\d{4}-\\d{2}-\\d{2}$/.test(observedDate)) fail("Data da amostra inválida.");
+    if (observedDate && !/^\d{4}-\d{2}-\d{2}$/.test(observedDate)) fail("Data da amostra inválida.");
     return {
       propertyType: sampleType,
       areaBasis: one(sample.areaBasis || (["land", "lot"].includes(sampleType) ? "land" : "built"), areaBases),
@@ -1082,7 +1082,7 @@ async function handleCommand(req, meter) {
       const supplierId = noInvoice ? "" : identifier(p.supplierId);
       const number = noInvoice ? "" : text(p.number, 80);
       const date = text(p.date, 10);
-      if (!/^\d{4}-\\d{2}-\\d{2}$/.test(date) || new Date(date + "T12:00:00Z").toISOString().slice(0, 10) !== date)
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + "T12:00:00Z").toISOString().slice(0, 10) !== date)
         fail("Data da compra inválida.");
       if (!noInvoice && (!supplierId || !number)) fail("Informe fornecedor e número da nota.");
       const supplierSnap = supplierId ? await meteredGet(tx, ref("suppliers", supplierId)) : null;
@@ -1100,7 +1100,7 @@ async function handleCommand(req, meter) {
       if (!Array.isArray(p.lines) || !p.lines.length || p.lines.length > 100)
         fail("Inclua de 1 a 100 produtos na compra.");
       const due = p.paid === true ? date : text(p.due || date, 10);
-      if (!/^\d{4}-\\d{2}-\\d{2}$/.test(due) || new Date(due + "T12:00:00Z").toISOString().slice(0, 10) !== due)
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || new Date(due + "T12:00:00Z").toISOString().slice(0, 10) !== due)
         fail("Data de vencimento inválida.");
       let receiptTotal = 0;
       const receiptLines = [];
