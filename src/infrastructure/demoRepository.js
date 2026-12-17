@@ -1056,7 +1056,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           throw Error("Embalagem inválida.");
         const minStock = stockNumber(payload.minStock ?? 0, "Estoque mínimo");
         payload = { ...payload, minStock };
-        if (payload.paymentPrices !== undefined) validatePaymentPrices(payload.paymentPrices);
+        if (payload.paymentPrices !== undefined) validatePaymentPrices(payload.paymentPrices, payload.price);
         const old = d.products.find((x) => x.id === payload.id);
         if (payload.openingInventory) {
           need("stock.adjust");
@@ -1140,7 +1140,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           throw new Error("Total da venda inválido.");
         const inputPayments = payload.payments ??
           (payload.payment === "credit" ? [] : [{ method:payload.payment || "cash", amount:total }]);
-        const choices = paymentChoices(d.products).map(row => row.id);
+        const choices = paymentChoices(d.products, d.settings).map(row => row.id);
         if (!Array.isArray(inputPayments) || inputPayments.length > 30 ||
             inputPayments.some(row => !choices.includes(row.method) || !Number.isSafeInteger(row.amount) || row.amount <= 0 || row.amount > 1e11))
           throw Error("Pagamentos inválidos.");

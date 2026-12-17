@@ -1,3 +1,9 @@
+## 0.52.1
+
+- Preços e descontos compactos dentro das unidades do produto.
+- Formas de pagamento configuráveis por empresa.
+- Conversão de preço entre embalagem e unidade-base.
+
 ## 0.52.0
 
 - Preços por forma de pagamento e formas personalizadas por produto.

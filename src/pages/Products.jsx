@@ -2812,14 +2812,19 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             />
             </div>
             
+            <ProductPaymentPrices key={edit?.id || "new"} initial={edit?.paymentPrices}
+              settings={d.settings} basePrice={productFormValues.price ?? (edit ? edit.price / 100 : "")}
+              packSize={productFormValues.packSize ?? edit?.packSize}
+              onUnitPriceChange={value => {
+                const field = formRef.current?.elements.namedItem("price");
+                if (field) setVoiceFieldValue(field, value);
+              }} />
               </div>
             </details>
               </div>
             </details>
 
-            <div className="sm:col-span-3">
-              <ProductPaymentPrices key={edit?.id || "new"} initial={edit?.paymentPrices} />
-            </div>
+
             {!edit && can(member, "stock.adjust") && d.settings?.enabledModules?.includes("stock") && <div className="space-y-3 rounded-xl border border-slate-300 p-4 sm:col-span-3 dark:border-slate-700">
               <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="w-auto" checked={openInventory} onChange={e => setOpenInventory(e.target.checked)} /> Abrir inventário inicial deste produto</label>
               {openInventory && <InventoryCountFields opening />}

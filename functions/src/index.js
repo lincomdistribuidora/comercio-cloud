@@ -1,4 +1,4 @@
-import { validatePaymentPrices, productUnitPrice, paymentChoices, customPaymentId } from "./domain/paymentPrices.js";
+import { validatePaymentPrices, productUnitPrice, paymentChoices, customPaymentId, validatePaymentMethods } from "./domain/paymentPrices.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { OFFLINE_COMMANDS, validCommandId } from "./domain/offlineCommands.js";
 import { defineSecret } from "firebase-functions/params";
@@ -995,8 +995,9 @@ async function handleCommand(req, meter) {
         openingInventory = { counted:integer(p.openingInventory.counted, 0, 1e12), reason:text(p.openingInventory.reason, 200) };
       }
       let paymentPrices = previous.paymentPrices || [];
-      if (hasField("paymentPrices")) {
-        try { paymentPrices = validatePaymentPrices(p.paymentPrices); } catch (error) { fail(error.message); }
+      if (hasField("paymentPrices") || hasField("price")) {
+        try { paymentPrices = validatePaymentPrices(hasField("paymentPrices") ? p.paymentPrices : paymentPrices,
+          hasField("price") ? integer(p.price, 0, 1e11) : previous.price || 0); } catch (error) { fail(error.message); }
       }
       set(r, {
         paymentPrices,
@@ -1237,8 +1238,9 @@ async function handleCommand(req, meter) {
       const saleRef = ref("sales", identifier(p.requestId));
       const existing = await meteredGet(tx, saleRef);
       if (existing.exists) return { id: saleRef.id, replayed: true };
-      if (p.priceMethod && !paymentChoices([]).some(row => row.id === p.priceMethod) &&
-          !/^custom-[a-z0-9-]{1,60}$/.test(p.priceMethod)) fail("Tabela de preço inválida.");
+      if (p.priceMethod && !paymentChoices([], settings).some(row => row.id === p.priceMethod) &&
+          (Array.isArray(settings.paymentMethods) || !/^custom-[a-z0-9-]{1,60}$/.test(p.priceMethod)))
+        fail("Forma de pagamento desativada ou tabela de preço inválida.");
       const rawItems = p.items;
       if (!Array.isArray(rawItems) || !rawItems.length || rawItems.length > 100)
         fail("Adicione ao menos um produto ou serviço à venda.");
@@ -1315,9 +1317,9 @@ async function handleCommand(req, meter) {
         ? (p.payment === "credit" ? [] : [{ method: p.payment || "cash", amount: total }])
         : (() => {
             if (!Array.isArray(p.payments) || p.payments.length > 30) fail("Pagamentos inválidos.");
-            const choices = paymentChoices([...productById.values()].map(snap => snap.data()));
+            const choices = paymentChoices([...productById.values()].map(snap => snap.data()), settings);
             return p.payments.map((payment) => {
-              const custom = typeof payment.label === "string" && payment.label.length <= 60 &&
+              const custom = !Array.isArray(settings.paymentMethods) && typeof payment.label === "string" && payment.label.length <= 60 &&
                 payment.method?.startsWith("custom-") && customPaymentId(payment.label) === payment.method;
               const method = custom ? payment.method : one(payment.method, choices.map(choice => choice.id));
               return { method, amount:integer(payment.amount, 1, 1e11), ...(custom ? { label:payment.label.trim() } : {}) };
@@ -2005,6 +2007,10 @@ async function handleCommand(req, meter) {
           "Apenas o proprietário pode configurar a loja.",
           "permission-denied",
         );
+      let paymentMethods = settings.paymentMethods;
+      if (p.paymentMethods !== undefined) {
+        try { paymentMethods = validatePaymentMethods(p.paymentMethods); } catch (error) { fail(error.message); }
+      }
       const currency = one(p.currency, ["BRL", "USD", "EUR"]);
       const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, settings.sectors || (settings.sector === "distributor" ? ["distributor"] : settings.sector === "snack" ? ["snack_bar"] : ["independent_seller"]));
       if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
@@ -2077,6 +2083,7 @@ async function handleCommand(req, meter) {
           location: text(p.location || "", 300, false),
           website: text(p.website || "", 300, false),
           salePolicy,
+          ...(paymentMethods ? { paymentMethods } : {}),
           allowNegativeStock,
           allowUninvoicedPurchases: p.allowUninvoicedPurchases === undefined
             ? settings.allowUninvoicedPurchases !== false

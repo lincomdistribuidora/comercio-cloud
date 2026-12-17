@@ -26,3 +26,27 @@ test("contagem offline substitui saldo projetado", () => {
   }]);
   assert.equal(result.products[0].stock,7);
 });
+
+import { discountPrice, unitFromPackage, validatePaymentMethods } from "../functions/src/domain/paymentPrices.js";
+
+test("desconto de Pix e dinheiro acompanha o preço base e usa centavos", () => {
+  const rows = validatePaymentPrices([
+    { id:"cash", label:"Dinheiro", price:550, discount:{ type:"amount", value:50 } },
+    { id:"pix", label:"Pix", price:550, discount:{ type:"percent", value:833 } },
+  ],600);
+  assert.equal(productUnitPrice({ price:600, paymentPrices:rows },"cash"),550);
+  assert.equal(productUnitPrice({ price:600, paymentPrices:rows },"pix"),550);
+  assert.equal(productUnitPrice({ price:700, paymentPrices:rows },"cash"),650);
+  assert.equal(productUnitPrice({ price:600, paymentPrices:rows },"credit_card"),600);
+  assert.equal(unitFromPackage(7200,12),600);
+  assert.throws(() => discountPrice(600,{ type:"amount", value:601 }));
+  assert.throws(() => discountPrice(600,{ type:"percent", value:10001 }));
+});
+test("formas ativas da empresa controlam a lista de venda", () => {
+  const methods = validatePaymentMethods([
+    { id:"pix", label:"Pix", active:true }, { id:"cash", label:"Dinheiro", active:false },
+    { id:"custom-vale", label:"Vale", active:true },
+  ]);
+  assert.deepEqual(paymentChoices([], { paymentMethods:methods }).map(row => row.id),["pix","custom-vale"]);
+  assert.throws(() => validatePaymentMethods([{ id:"pix", label:"Pix", active:false }]));
+});

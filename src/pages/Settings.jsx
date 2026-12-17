@@ -1,3 +1,5 @@
+import { PaymentMethodsSettings, initialPaymentMethods } from "../components/PaymentMethodsSettings";
+import { validatePaymentMethods } from "../../functions/src/domain/paymentPrices.js";
 import { CollapsibleSection } from "../components/CollapsibleSection";
 import { IndustrySetupFields } from "../components/IndustrySetupFields";
 import { normalizeModulesForIndustries } from "../domain/industryCatalog";
@@ -18,6 +20,9 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
   );
   const [industries, setIndustries] = useState(d.settings.sectors?.length ? d.settings.sectors : d.settings.sector === "distributor" ? ["distributor"] : d.settings.sector === "snack" ? ["snack_bar"] : ["independent_seller"]);
   const [modules, setModules] = useState(() => normalizeModulesForIndustries(d.settings.enabledModules, industries));
+  const [paymentMethods, setPaymentMethods] = useState(() => initialPaymentMethods(d.settings));
+  const [paymentError, setPaymentError] = useState("");
+  const [paymentMethodsChanged, setPaymentMethodsChanged] = useState(false);
   const [cancelMessage, setCancelMessage] = useState("");
   const [cancelError, setCancelError] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
@@ -44,8 +49,11 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            try { validatePaymentMethods(paymentMethods); setPaymentError(""); }
+            catch (error) { setPaymentError(error.message); return; }
             await run("settings", {
               ...form(e),
+              ...(paymentMethodsChanged ? { paymentMethods } : {}),
               allowNegativeStock: modules.includes("stock") && allowNegativeStock,
               allowUninvoicedPurchases,
               requireVoiceProfile,
@@ -124,6 +132,10 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             readOnly
             type="url"
           />
+          {modules.includes("sales") && <div className="sm:col-span-2">
+            <PaymentMethodsSettings value={paymentMethods} onChange={value => { setPaymentMethods(value); setPaymentMethodsChanged(true); }} />
+            {paymentError && <p role="alert" className="text-sm text-red-600">{paymentError}</p>}
+          </div>}
           {modules.includes("sales") && <Field label={t("settings.policy")}>
             <select name="salePolicy" defaultValue={s.salePolicy}>
               <option value="automatic">{t("settings.automatic")}</option>
@@ -261,3 +273,4 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
     </div>
   );
 }
+

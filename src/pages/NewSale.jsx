@@ -37,8 +37,9 @@ export function NewSale({
   const services = servicesEnabled && Array.isArray(settings.barbershop?.services)
     ? settings.barbershop.services.filter((item) => item.active !== false)
     : [];
-  const priceChoices = paymentChoices(availableProducts);
-  const methodLabel = (id) => priceChoices.find(row => row.id === id)?.id.startsWith("custom-") ? priceChoices.find(row => row.id === id).label : f(id);
+  const priceChoices = paymentChoices(availableProducts, settings);
+  const methodLabel = id => priceChoices.find(row => row.id === id)?.label || id;
+  const defaultMethod = priceChoices.find(row => row.id === "pix")?.id || priceChoices[0]?.id || "";
   const pricedServices = services.filter((item) => Number.isSafeInteger(item.priceCents) && item.priceCents > 0);
   const isBarbershop = Array.isArray(settings.sectors) && settings.sectors.includes("barbershop");
   const { t } = useTranslation(),
@@ -50,7 +51,7 @@ export function NewSale({
       return (
         readSaleDraft(globalThis.sessionStorage, draftKey) || {
           items: [],
-          priceMethod: "pix",
+          priceMethod: defaultMethod,
           payments: [],
           customerId: saleContext?.customerId || "",
           requestId: crypto.randomUUID(),
@@ -59,7 +60,7 @@ export function NewSale({
     } catch {
       return {
         items: [],
-        priceMethod: "pix",
+        priceMethod: defaultMethod,
         payments: [],
         customerId: saleContext?.customerId || "",
         requestId: crypto.randomUUID(),
@@ -73,7 +74,7 @@ export function NewSale({
     [itemType, setItemType] = useState(() => availableProducts.length ? "product" : "service"),
     [quantity, setQuantity] = useState(1),
     [pack, setPack] = useState("unit"),
-    [method, setMethod] = useState(draft.priceMethod || "pix"),
+    [method, setMethod] = useState(draft.priceMethod || defaultMethod),
     [amount, setAmount] = useState(""),
     [error, setError] = useState(""),
     [accepted, setAccepted] = useState(false),
@@ -303,7 +304,7 @@ export function NewSale({
         </p>
       )}
       {step === 0 && availableProducts.length > 0 && <Field label="Tabela de preço da venda">
-        <select value={draft.priceMethod || ""} disabled={draft.items.length > 0 || draft.payments.length > 0}
+        <select value={draft.priceMethod || ""} disabled={draft.payments.length > 0}
           onChange={e => { setDraft({ ...draft, priceMethod:e.target.value }); if (e.target.value) setMethod(e.target.value); }}>
           <option value="">Preço padrão</option>
           {priceChoices.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}
