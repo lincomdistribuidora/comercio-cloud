@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { paymentChoices, validatePaymentPrices, discountPrice, unitFromPackage, productDiscountEnabled } from "../../functions/src/domain/paymentPrices.js";
+import { paymentChoices, validatePaymentPrices, unitFromPackage, productDiscountEnabled, adjustmentValue, adjustmentPrice, convertAdjustment } from "../../functions/src/domain/paymentPrices.js";
 import { Card, Field } from "./ui";
 
 const numberText = cents => (cents / 100).toFixed(2);
@@ -18,14 +18,14 @@ export function ProductPaymentPrices({ initial = [], product, canManage, setting
   let error = "";
   for (const [id, entry] of Object.entries(rows)) {
     if (entry.value === "") continue;
-    const value = Math.round(Number(entry.value) * 100);
+    
     const label = methods.find(method => method.id === id)?.label || entry.label;
     try {
-      if (!Number.isFinite(Number(entry.value)) || value < 0) throw Error();
+      const value = adjustmentValue(entry.value);
       const discount = entry.mode === "price" ? null : { type:entry.mode, value };
-      const price = discount ? discountPrice(base, discount) : value;
+      const price = adjustmentPrice(base, entry.mode, value);
       encoded.push({ id, label, price, ...(discount ? { discount } : {}) });
-    } catch { error = "Confira o desconto e o preço original."; }
+    } catch { error = "Confira o preço original e o ajuste. O percentual deve estar entre 0 e 100 e o preço final não pode superar o original."; }
   }
   try { validatePaymentPrices(encoded, base); } catch { error = "Confira os valores de pagamento."; }
   function changePackage(value) {
@@ -63,11 +63,16 @@ export function ProductPaymentPrices({ initial = [], product, canManage, setting
           const price = encoded.find(item => item.id === method.id)?.price ?? base;
           return <section key={method.id} className="grid items-end gap-2 rounded-lg border border-slate-300 p-2 sm:grid-cols-[1fr_1fr_1fr_1fr] dark:border-slate-700">
             <p className="self-center font-semibold">{method.label}</p>
-            <Field label="Tipo de ajuste"><select value={row.mode} onChange={e => update(method.id, { mode:e.target.value, value:"" })}>
+            <Field label="Tipo de ajuste"><select value={row.mode} onChange={e => {
+              const mode = e.target.value;
+              update(method.id, { mode, value:convertAdjustment(base, row.mode, row.value, mode) });
+            }}>
               <option value="amount">Desconto em R$</option><option value="percent">Desconto em %</option><option value="price">Preço final em R$</option>
             </select></Field>
-            <Field label={row.mode === "price" ? "Preço final" : "Desconto"} type="number" min="0" max={row.mode === "percent" ? "100" : undefined}
-              step="0.01" value={row.value} placeholder="Sem ajuste" onChange={e => update(method.id, { value:e.target.value })} />
+            <Field label={row.mode === "price" ? "Preço final" : row.mode === "percent" ? "Desconto (%)" : "Desconto (R$)"}>
+              <input type="text" inputMode="decimal" value={row.value} placeholder="Sem ajuste"
+                onChange={e => update(method.id, { value:e.target.value })} />
+            </Field>
             <p className="self-center text-sm">{enabled ? "Aplicado" : "Se habilitado"} <b>{price != null && Number.isSafeInteger(price) ? "R$ " + numberText(price).replace(".", ",") : "—"}</b></p>
           </section>;
         })}

@@ -75,3 +75,32 @@ export function salePageSize(value) {
   const n = Number(value);
   return Number.isSafeInteger(n) && n >= 1 && n <= 100 ? n : 20;
 }
+
+// O texto digitado pode usar vírgula ou ponto decimal. Valores internos usam centavos
+// ou centésimos de percentual.
+export function adjustmentValue(text) {
+  const input = String(text ?? "").trim();
+  if (!input) return null;
+  if (!/^\d+(?:[.,]\d{0,2})?$/.test(input)) throw Error("Valor inválido.");
+  const value = Math.round(Number(input.replace(",", ".")) * 100);
+  if (!Number.isSafeInteger(value) || value > 1e11) throw Error("Valor inválido.");
+  return value;
+}
+export function adjustmentPrice(base, mode, value) {
+  if (!Number.isSafeInteger(base) || base < 0 || !Number.isSafeInteger(value) || value < 0)
+    throw Error("Informe o preço original e um ajuste válido.");
+  if (mode === "price") {
+    if (value > base) throw Error("O preço com desconto não pode superar o original.");
+    return value;
+  }
+  return discountPrice(base, { type:mode, value });
+}
+export function convertAdjustment(base, oldMode, text, newMode) {
+  if (oldMode === newMode || !text) return text;
+  try {
+    const final = adjustmentPrice(base, oldMode, adjustmentValue(text));
+    const value = newMode === "price" ? final : newMode === "amount" ? base - final
+      : base === 0 ? 0 : Math.round((base - final) * 10000 / base);
+    return (value / 100).toFixed(2).replace(".", ",");
+  } catch { return ""; }
+}

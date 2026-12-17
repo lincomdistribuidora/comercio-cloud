@@ -1,3 +1,7 @@
+## 0.53.1
+
+- Corrige ajustes percentuais e preços finais por pagamento, com entrada decimal em vírgula ou ponto e conversão ao trocar o tipo.
+
 ## 0.53.0
 
 - Preço original e descontos ativáveis por produto em cards separados.

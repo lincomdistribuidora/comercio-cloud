@@ -82,3 +82,18 @@ test("paginação usa 20 por padrão e valida a configuração", () => {
   assert.equal(salePageSize(101),20);
   assert.equal(salePageSize(0),20);
 });
+
+import { adjustmentValue, adjustmentPrice, convertAdjustment } from "../functions/src/domain/paymentPrices.js";
+test("ajustes percentuais e preço final aceitam vírgula e mantêm o valor ao trocar o tipo", () => {
+  assert.equal(adjustmentValue("10,50"), 1050);
+  assert.equal(adjustmentValue("5.50"), 550);
+  assert.equal(adjustmentValue(""), null);
+  assert.throws(() => adjustmentValue("5,5x"));
+  assert.equal(adjustmentPrice(600, "percent", adjustmentValue("10")), 540);
+  assert.equal(adjustmentPrice(600, "price", adjustmentValue("5,50")), 550);
+  assert.equal(convertAdjustment(600, "amount", "0,60", "percent"), "10,00");
+  assert.equal(convertAdjustment(600, "percent", "10", "price"), "5,40");
+  assert.equal(convertAdjustment(600, "price", "5,50", "amount"), "0,50");
+  assert.throws(() => adjustmentPrice(600, "percent", 10001));
+  assert.throws(() => adjustmentPrice(600, "price", 601));
+});
