@@ -1,3 +1,8 @@
+## 0.52.2
+
+- Exibe as formas de pagamento diretamente no produto, com desconto individual opcional.
+- Mantém as quatro formas padrão para empresas sem configuração.
+
 ## 0.52.1
 
 - Preços e descontos compactos dentro das unidades do produto.

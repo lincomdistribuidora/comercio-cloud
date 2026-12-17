@@ -21,7 +21,7 @@ export function validatePaymentMethods(value) {
   return rows;
 }
 export function paymentChoices(products = [], settings = {}) {
-  if (Array.isArray(settings.paymentMethods))
+  if (Array.isArray(settings.paymentMethods) && settings.paymentMethods.length)
     return settings.paymentMethods.filter(row => row.active !== false);
   const choices = new Map(STANDARD_PAYMENT_METHODS.map(row => [row.id, row]));
   for (const product of products) for (const row of product.paymentPrices || [])

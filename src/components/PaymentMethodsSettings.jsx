@@ -18,5 +18,5 @@ export function PaymentMethodsSettings({ value, onChange }) {
   </Card>;
 }
 export function initialPaymentMethods(settings) {
-  return Array.isArray(settings?.paymentMethods) ? settings.paymentMethods : STANDARD_PAYMENT_METHODS.map(row => ({ ...row, active:true }));
+  return Array.isArray(settings?.paymentMethods) && settings.paymentMethods.length ? settings.paymentMethods : STANDARD_PAYMENT_METHODS.map(row => ({ ...row, active:true }));
 }

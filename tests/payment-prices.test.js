@@ -50,3 +50,15 @@ test("formas ativas da empresa controlam a lista de venda", () => {
   assert.deepEqual(paymentChoices([], { paymentMethods:methods }).map(row => row.id),["pix","custom-vale"]);
   assert.throws(() => validatePaymentMethods([{ id:"pix", label:"Pix", active:false }]));
 });
+
+
+test("primeiro produto recebe as quatro formas padrão mesmo sem configuração", () => {
+  const ids = ["cash", "pix", "debit_card", "credit_card"];
+  assert.deepEqual(paymentChoices([], {}).map(row => row.id), ids);
+  assert.deepEqual(paymentChoices([], { paymentMethods:[] }).map(row => row.id), ids);
+  const product = { price:600, paymentPrices:validatePaymentPrices([
+    { id:"cash", label:"Dinheiro", price:550, discount:{ type:"amount", value:50 } },
+    { id:"pix", label:"Pix", price:550, discount:{ type:"amount", value:50 } },
+  ], 600) };
+  assert.deepEqual(ids.map(id => productUnitPrice(product,id)), [550,550,600,600]);
+});
