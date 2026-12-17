@@ -1,0 +1,91 @@
+import { OFFLINE_COMMANDS } from "../../functions/src/domain/offlineCommands.js";
+import { syncStore, syncTransaction } from "../infrastructure/syncStore.js";
+
+export const isNetworkFailure = (error) => [
+  "functions/unavailable", "functions/deadline-exceeded", "unavailable",
+  "deadline-exceeded", "auth/network-request-failed", "network-request-failed",
+].includes(error?.code);
+export const offlineEnabledKey = (uid, tenantId) => `sync-prefs:${uid}:${tenantId}`;
+const scope = (uid, tenantId) => `${uid}:${tenantId}`;
+const announce = () => globalThis.dispatchEvent?.(new Event("orbita:queue-updated"));
+export const isQueueable = (action) => OFFLINE_COMMANDS.has(action);
+export async function queueItems(uid, tenantId) {
+  return (await syncStore.all()).filter((r) => r.scope === scope(uid, tenantId));
+}
+export async function queueCommand(uid, tenantId, action, payload, baseRevision) {
+  if (!uid || !tenantId || !isQueueable(action)) throw Error("Operação indisponível offline.");
+  const seq = await syncStore.add({
+    scope: scope(uid, tenantId), uid, tenantId, action, payload: structuredClone(payload || {}),
+    commandId: crypto.randomUUID(), baseRevision, createdAt: new Date().toISOString(), status: "pending",
+  });
+  announce();
+  return seq;
+}
+// A concessão em IndexedDB serializa as abas. O servidor também deduplica cada comando.
+async function acquire(key, token) {
+  const dbKey = "lease:" + key;
+  return new Promise((resolve, reject) => {
+    void syncTransaction("meta", "readwrite", (store) => {
+      const request = store.get(dbKey);
+      request.onsuccess = () => {
+        const lease = request.result?.value;
+        if (!lease || lease.expires < Date.now() || lease.token === token) {
+          store.put({ key: dbKey, value: { token, expires: Date.now() + 180000 } });
+          resolve(true);
+        } else resolve(false);
+      };
+      return null;
+    }).catch(reject);
+  });
+}
+async function release(key, token) {
+  await syncTransaction("meta", "readwrite", (store) => {
+    const request = store.get("lease:" + key);
+    request.onsuccess = () => {
+      if (request.result?.value?.token === token) store.delete("lease:" + key);
+    };
+    return null;
+  });
+}
+export async function flushQueue(uid, tenantId, send, currentUid) {
+  if (!uid || !tenantId || globalThis.navigator?.onLine === false) return;
+  const key = scope(uid, tenantId), token = crypto.randomUUID();
+  if (!(await acquire(key, token))) return;
+  let renewal = setInterval(() => { void acquire(key, token).catch(() => {}); }, 30000);
+  try {
+    for (const item of await queueItems(uid, tenantId)) {
+      if (currentUid() !== uid) break;
+      if (item.status === "synced") {
+        if (Date.now() - Date.parse(item.syncedAt) > 7 * 86400000) await syncStore.remove(item.seq);
+        continue;
+      }
+      if (item.status === "failed") break;
+      try {
+        const result = await send(item);
+        await syncStore.update({ ...item, status: "synced", result, syncedAt: new Date().toISOString() });
+        announce();
+      } catch (error) {
+        if (currentUid() !== uid) break;
+        if (isNetworkFailure(error)) break;
+        await syncStore.update({ ...item, status: "failed", error: error.message || String(error), errorCode: error.code || "" });
+        announce();
+        break;
+      }
+    }
+  } finally {
+    clearInterval(renewal);
+    await release(key, token);
+  }
+}
+export async function retryQueueItem(uid, tenantId, seq) {
+  const item = await syncStore.item(seq);
+  if (item?.scope !== scope(uid, tenantId) || item.status !== "failed") throw Error("Operação inválida.");
+  await syncStore.update({ ...item, status: "pending", error: "" });
+  announce();
+}
+export async function discardQueueItem(uid, tenantId, seq) {
+  const item = await syncStore.item(seq);
+  if (item?.scope !== scope(uid, tenantId) || item.status !== "failed") throw Error("Somente operações com falha podem ser descartadas.");
+  await syncStore.remove(seq);
+  announce();
+}

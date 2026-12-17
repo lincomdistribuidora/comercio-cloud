@@ -4,12 +4,8 @@ import { isFirebase } from "../infrastructure/firebase";
 import { localFileStore } from "../infrastructure/localFileStore";
 import { createArchive, readArchive } from "../infrastructure/backupArchive";
 import { validateBackup } from "../domain/backup";
-/** Coordena dados e blobs separadamente. A porta Firebase será integrada com Storage posteriormente. */
+/** Coordena a exportação autorizada de dados e mídias locais. */
 async function authorize(tenantId) {
-  if (isFirebase)
-    throw Error(
-      "Backup completo disponível no modo local; integração Firebase/Storage pendente.",
-    );
   await repository.assertOwner(tenantId);
 }
 export const backupService = {
@@ -25,6 +21,8 @@ export const backupService = {
       };
     if (options.format === "csv")
       options = { ...options, json: false, csv: true, includeMedia: false };
+    if (isFirebase && options.includeMedia)
+      throw Error("A exportação de mídias do Firebase ainda não está disponível. Exporte o JSON sem mídias.");
     const media = options.includeMedia
       ? await localFileStore.snapshot(tenantId)
       : [];
@@ -50,6 +48,7 @@ export const backupService = {
   },
   /** Em erro de gravação dos dados, compensa mídias para o retrato anterior. */
   async restore(tenantId, prepared) {
+    if (isFirebase) throw Error("A restauração no Firebase exige um procedimento de importação validado. Nenhum dado foi alterado.");
     await authorize(tenantId);
     validateBackup(prepared.backup);
     const original = await repository.exportBackup(tenantId),
@@ -74,3 +73,4 @@ export const backupService = {
     return true;
   },
 };
+

@@ -7,6 +7,8 @@ import { backupService } from "../application/backupService";
 import { usePanelBack } from "../application/usePanelBack";
 import { repository } from "../application/repository";
 import { useEffect } from "react";
+import { DeviceSyncPanel } from "../components/DeviceSyncPanel";
+import { isFirebase } from "../infrastructure/firebase";
 /** Exportação seletiva e restauração conferida, exclusivas do dono da unidade atual. */
 export function BackupRestore({
   tenantId,
@@ -23,7 +25,7 @@ export function BackupRestore({
     [format, setFormat] = useState("zip"),
     [json, setJSON] = useState(true),
     [csv, setCSV] = useState(true),
-    [media, setMedia] = useState(true),
+    [media, setMedia] = useState(!isFirebase),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -48,7 +50,8 @@ export function BackupRestore({
     tab === "restore" || tab === "cleanup",
     10,
   );
-  if (member?.role !== "owner" && !platformAdmin) return <Card>{t("denied")}</Card>;
+  if (member?.role !== "owner" && !platformAdmin)
+    return <DeviceSyncPanel uid={user?.uid} tenantId={tenantId} owner={false} />;
   async function exportFile() {
     setBusy(true);
     setError("");
@@ -106,6 +109,7 @@ export function BackupRestore({
     );
   return (
     <div className="space-y-5">
+      <DeviceSyncPanel key={user?.uid + ":" + tenantId} uid={user?.uid} tenantId={tenantId} owner={member?.role === "owner"} />
       <p>
         {f("unit")}: <b>{tenantName}</b>
       </p>
@@ -187,7 +191,7 @@ export function BackupRestore({
                     className="h-4 w-4 shrink-0"
                     type="checkbox"
                     checked={checked}
-                    disabled={busy}
+                    disabled={busy || (isFirebase && key === "media")}
                     onChange={(e) => set(e.target.checked)}
                   />
                   {f(key)}
@@ -207,6 +211,7 @@ export function BackupRestore({
       ) : (
         <Card title={f("restoreTitle")}>
           <p className="mb-5 text-sm">{f("restoreHint")}</p>
+          {isFirebase && <p role="status" className="mb-4 text-sm">A restauração no Firebase ainda não está disponível. Você pode conferir um backup antes de restaurar no modo local.</p>}
           <Field
             label={f("file")}
             type="file"
@@ -254,7 +259,7 @@ export function BackupRestore({
                 onChange={(e) => setConfirmation(e.target.value)}
               />
               <Button
-                disabled={busy || confirmation !== tenantName}
+                disabled={busy || confirmation !== tenantName || isFirebase}
                 onClick={async () => {
                   setBusy(true);
                   setError("");
@@ -279,3 +284,4 @@ export function BackupRestore({
     </div>
   );
 }
+

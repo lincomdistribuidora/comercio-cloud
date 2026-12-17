@@ -517,6 +517,7 @@ export default function App() {
     ...(hasModule("employee_vouchers") && (member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (appData?.employeeLedger?.length || 0) > 0) ? [["vouchers", Wallet]] : []),
     ...(can(member, "files.manage") && !isFirebase ? [["files", FolderOpen]] : []),
     ...(w.user.platformAdmin ? [["platform", ShieldCheck]] : []),
+    ...(member.role !== "owner" && !w.user.platformAdmin ? [["backup", FolderOpen]] : []),
     ...(member.role === "owner" || w.user.platformAdmin ? [
       ...(w.user.platformAdmin && legacyExportMenuVisible(import.meta.env, window.location.hostname) ? [["legacyExport", FolderOpen]] : []),
       ["backup", FolderOpen],
@@ -1021,3 +1022,4 @@ export default function App() {
     </PanelBackContext.Provider>
   );
 }
+

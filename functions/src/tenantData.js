@@ -6,6 +6,18 @@ export const TENANT_DATA_COLLECTIONS = [
   "employees", "customerLedger", "employeeLedger", "imports", "receipts", "tables", "menus", "serviceVisits", "appointments",
   "migrationState",
 ];
+const BACKUP_COLLECTIONS = [
+  "products", "customers", "suppliers", "sales", "movements", "entries",
+  "employees", "customerLedger", "employeeLedger", "imports", "receipts", "tables", "menus",
+  "properties", "serviceVisits", "appointments", "loyaltyVisits",
+];
+const BACKUP_SETTINGS = [
+  "name", "sector", "sectors", "enabledModules", "currency", "locale", "salePolicy",
+  "allowNegativeStock", "allowUninvoicedPurchases", "loginMethods", "location", "website",
+  "tablesEnabled", "logoId", "publicSite", "productIcons", "productCategories",
+  "requireVoiceProfile", "fontFamily", "accessibilityProfile", "backgroundColor", "accentColor",
+  "accountSlug", "storeSlug",
+];
 const PAGE_SIZE = 100;
 const MAX_SELECTED_IDS = 5000;
 
@@ -121,8 +133,33 @@ async function deleteCollection(db, tenant, uid, name, selection, meter) {
 
 /** Resumo, paginação e exclusão permanente com autorização de proprietário no servidor. */
 export async function tenantData(db, req, meter) {
-  const { tenant, tid, uid } = await authorizeOwner(db, req, meter);
+  const { tenant, tid, uid, settings } = await authorizeOwner(db, req, meter);
   const action = req.data?.action;
+  if (action === "backupInfo") {
+    return {
+      tenantId: tid, name: settings.name, revision: Number(settings.workspaceRevision) || 0,
+      settings: Object.fromEntries(BACKUP_SETTINGS.filter((key) => settings[key] !== undefined).map((key) => [key, settings[key]])),
+    };
+  }
+  if (action === "backupPage") {
+    const name = req.data?.collection, cursor = req.data?.cursor;
+    if (!BACKUP_COLLECTIONS.includes(name) || (cursor != null && !validTenantId(cursor)))
+      fail("Página de backup inválida.", "invalid-argument");
+    let query = tenant.collection(name).orderBy(FieldPath.documentId()).limit(PAGE_SIZE);
+    if (cursor) query = query.startAfter(cursor);
+    const page = await query.get();
+    meter.firestoreReads += Math.max(1, page.size);
+    return {
+      records: page.docs.map((doc) => {
+        const record = doc.data();
+        if (name !== "employees") return { ...record, id: doc.id };
+        const { password: _password, credential: _credential, hasLocalPassword: _localPassword,
+          voiceProfile: _voiceProfile, voiceConsent: _voiceConsent, uid: _uid, ...safe } = record;
+        return { ...safe, id: doc.id };
+      }),
+      nextCursor: page.size === PAGE_SIZE ? page.docs.at(-1).id : null,
+    };
+  }
   if (action === "summary") {
     const counts = await Promise.all(TENANT_DATA_COLLECTIONS.map(async (name) => {
       if (name === "migrationState") {
@@ -204,8 +241,10 @@ export async function tenantData(db, req, meter) {
       deleted,
       createdAt: FieldValue.serverTimestamp(),
     });
-    meter.firestoreWrites++;
+    await tenant.update({ workspaceRevision: FieldValue.increment(1) });
+    meter.firestoreWrites += 2;
     return { ok: true, deleted, total: Object.values(deleted).reduce((sum, value) => sum + value, 0) };
   }
   fail("Ação de gerenciamento de dados desconhecida.", "invalid-argument");
 }
+

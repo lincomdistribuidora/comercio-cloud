@@ -1,6 +1,7 @@
 const isLocalDevelopment = ["localhost", "127.0.0.1"].includes(window.location.hostname);
 
 async function clearLegacyLocalServiceWorker() {
+  if (import.meta.env.PROD && import.meta.env.VITE_ENABLE_OFFLINE_SHELL === "true") return;
   if (!isLocalDevelopment || !("serviceWorker" in navigator)) return;
 
   try {
@@ -28,3 +29,4 @@ async function clearLegacyLocalServiceWorker() {
   await clearLegacyLocalServiceWorker();
   await import("./main.jsx");
 })();
+

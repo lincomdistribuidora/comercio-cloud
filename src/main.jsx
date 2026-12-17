@@ -78,10 +78,11 @@ renderApplication();
 
 // O service worker disponibiliza o shell estático da aplicação após a primeira visita.
 // Dados comerciais, autenticação e chamadas Firebase permanecem fora do cache.
-if (import.meta.env.PROD && import.meta.env.VITE_USE_EMULATORS !== "true" && "serviceWorker" in navigator) {
+if (import.meta.env.PROD && (import.meta.env.VITE_USE_EMULATORS !== "true" || import.meta.env.VITE_ENABLE_OFFLINE_SHELL === "true") && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => {
       // A aplicação continua utilizável mesmo se o navegador bloquear o service worker.
     });
   });
 }
+

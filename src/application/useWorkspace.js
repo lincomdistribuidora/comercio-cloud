@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { repository } from "./repository";
 import { isFirebase } from "../infrastructure/firebase";
 import { recordClientError } from "../observability/clientErrors";
+import { syncDevice } from "./deviceSync.js";
+import { queueItems } from "./offlineSync.js";
+import { projectPendingArchives } from "../domain/offlineProjection.js";
 /** Orquestra sessão, seleção de estabelecimento e mutações com erro visível. */
 export function useWorkspace(activePage = "overview") {
   const [user, setUser] = useState(undefined),
@@ -15,6 +18,7 @@ export function useWorkspace(activePage = "overview") {
     [notice, setNotice] = useState(null),
     [readyPageKey, setReadyPageKey] = useState(""),
     [salesListenerLimits, setSalesListenerLimits] = useState({});
+  const [queuedChanges, setQueuedChanges] = useState([]);
   const activeUserUid = useRef("");
   const pageKey = activePage || "overview";
   const setError = useCallback((message, source = "") => {
@@ -32,7 +36,8 @@ export function useWorkspace(activePage = "overview") {
   const shouldListenSales = isFirebase && Boolean(user?.uid && tenantId) &&
     ["reports", "sales"].includes(pageKey);
   const userUid = user?.uid;
-  const data = pageDataByKey[currentPageKey] || null;
+  const data = projectPendingArchives(pageDataByKey[currentPageKey] || null,
+    queuedChanges.filter((item) => item.uid === userUid && item.tenantId === tenantId));
   const syncStatus = syncByKey[currentPageKey] || null;
   function mergePageData(key, patch) {
     setPageDataByKey((current) => ({
@@ -89,6 +94,50 @@ export function useWorkspace(activePage = "overview") {
     return () => { active = false; };
   }, [userUid, setError]);
   const tenant = tenants.find((x) => x.id === tenantId);
+
+  useEffect(() => {
+    if (!isFirebase || !userUid || !tenantId) return undefined;
+    let active = true;
+    const update = () => {
+      void queueItems(userUid, tenantId).then((items) => {
+        if (active) setQueuedChanges(items);
+      }).catch(() => {});
+    };
+    update();
+    window.addEventListener("orbita:queue-updated", update);
+    return () => { active = false; window.removeEventListener("orbita:queue-updated", update); };
+  }, [userUid, tenantId]);
+
+  useEffect(() => {
+    if (!isFirebase || !userUid || !tenantId) return undefined;
+    const flush = () => { void repository.flushOffline(tenantId).catch(() => {}); };
+    flush();
+    const timer = window.setInterval(flush, 15000);
+    window.addEventListener("online", flush);
+    return () => { window.clearInterval(timer); window.removeEventListener("online", flush); };
+  }, [userUid, tenantId]);
+
+  useEffect(() => {
+    if (!isFirebase || !userUid || !tenantId || tenant?.member?.role !== "owner") return undefined;
+    let timer;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        void syncDevice(userUid, tenantId, repository).catch((error) => {
+          window.dispatchEvent(new CustomEvent("orbita:device-sync-error", { detail: { uid: userUid, tenantId, message: error.message } }));
+        });
+      }, 1500);
+    };
+    const events = ["online", "offline", "orbita:queue-updated", "orbita:offline-synced", "orbita:device-sync-settings"];
+    for (const event of events) window.addEventListener(event, schedule);
+    schedule();
+    const interval = window.setInterval(schedule, 300000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearInterval(interval);
+      for (const event of events) window.removeEventListener(event, schedule);
+    };
+  }, [userUid, tenantId, tenant?.member?.role]);
 
   useEffect(() => {
     let active = true;
@@ -152,6 +201,19 @@ export function useWorkspace(activePage = "overview") {
     };
     window.addEventListener("orbita:workspace-updated", onWorkspaceUpdate);
     window.addEventListener("orbita:workspace-sync", onWorkspaceSync);
+    const onAccessDenied = (event) => {
+      if (event.detail?.uid !== userUid || event.detail?.tenantId !== tenantId) return;
+      setPageDataByKey((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${userUid}:${tenantId}:`))));
+      setError(event.detail.message, "workspace.access");
+    };
+    window.addEventListener("orbita:access-denied", onAccessDenied);
+    const onOfflineSynced = (event) => {
+      if (!active || event.detail?.uid !== userUid || event.detail?.tenantId !== tenantId) return;
+      repository.read(tenantId, tenant.member, pageKey).then((partial) => {
+        if (active && activeUserUid.current === userUid) mergePageData(currentPageKey, partial || {});
+      }).catch(() => {});
+    };
+    window.addEventListener("orbita:offline-synced", onOfflineSynced);
     const validate = () => {
       if (active && userUid && activeUserUid.current === userUid && isFirebase && globalThis.navigator?.onLine !== false && document.visibilityState === "visible")
         void repository.validateWorkspace(tenantId, tenant.member, pageKey).catch(() => {});
@@ -174,6 +236,8 @@ export function useWorkspace(activePage = "overview") {
       active = false;
       window.removeEventListener("orbita:workspace-updated", onWorkspaceUpdate);
       window.removeEventListener("orbita:workspace-sync", onWorkspaceSync);
+      window.removeEventListener("orbita:access-denied", onAccessDenied);
+      window.removeEventListener("orbita:offline-synced", onOfflineSynced);
       window.removeEventListener("focus", validate);
       if (validationTimer) window.clearInterval(validationTimer);
     };
@@ -183,8 +247,15 @@ export function useWorkspace(activePage = "overview") {
     setBusy(true);
     setError("");
     setNotice(null);
+    let result, completed = false;
     try {
-      const result = await repository.command(targetTenantId, action, payload);
+      result = await repository.command(targetTenantId, action, payload,
+        isFirebase ? { baseRevision: data?.revision } : undefined);
+      completed = result !== false;
+      if (result?.queued) {
+        setNotice({ key: "offline.queued" });
+        return result;
+      }
       if (result !== false) setNotice({ key: "saved" });
       if (targetTenantId === tenantId && targetTenantId) forgetTenantPages(targetTenantId);
       if (["archiveEstablishment", "restoreBackup", "setPlan", "onboard", "settings", "employee", "createEstablishment"].includes(action)) {
@@ -204,8 +275,8 @@ export function useWorkspace(activePage = "overview") {
       }
       return result;
     } catch (e) {
-      setError(e.message);
-      return false;
+      setError(completed ? `Operação salva. Não foi possível atualizar a tela: ${e.message}` : e.message);
+      return completed ? result : false;
     } finally {
       setBusy(false);
     }
@@ -249,3 +320,4 @@ export function useWorkspace(activePage = "overview") {
     setNotice,
   };
 }
+

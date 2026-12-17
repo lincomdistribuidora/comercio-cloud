@@ -16,6 +16,10 @@ export const BACKUP_COLLECTIONS = [
   "receipts",
   "tables",
   "menus",
+  "properties",
+  "serviceVisits",
+  "appointments",
+  "loyaltyVisits",
 ];
 const integer = (n, signed = false) =>
   Number.isSafeInteger(n) && (signed || n >= 0) && Math.abs(n) <= 1e14;
@@ -31,6 +35,7 @@ export function validateBackup(input) {
   d.menus ||= [];
   d.receipts ||= []; // Backups anteriores não possuíam entradas de nota.
   d.employeeLedger ||= []; // Backups anteriores não possuíam extrato de vales.
+  for (const key of ["properties", "serviceVisits", "appointments", "loyaltyVisits"]) d[key] ||= [];
   for (const key of BACKUP_COLLECTIONS) {
     if (!Array.isArray(d[key]) || d[key].length > 20000) fail("coleção " + key);
     const ids = new Set();
@@ -230,3 +235,4 @@ export function makeBackup(data, source) {
     data: clean,
   };
 }
+

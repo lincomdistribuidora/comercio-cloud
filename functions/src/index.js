@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { OFFLINE_COMMANDS, validCommandId } from "./domain/offlineCommands.js";
 import { defineSecret } from "firebase-functions/params";
 import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayout.js";
 export { commercialPlans } from "./planCatalog.js";
@@ -903,6 +904,26 @@ async function handleCommand(req, meter) {
       fail("A assinatura está sem acesso. Consulte a situação financeira ou fale com a administração.", "permission-denied");
     if (settings.legacyMigration?.status === "running")
       fail("Migração em andamento. Retome o mesmo JSON em Backup e restauração antes de alterar dados.", "failed-precondition");
+    const commandId = req.data?.commandId;
+    let commandReceipt = null;
+    let commandHash = "";
+    if (commandId !== undefined) {
+      if (req.data?.actorUid !== uid)
+        fail("A sessão mudou. Entre novamente para sincronizar esta operação.", "permission-denied");
+      if (!validCommandId(commandId) || !OFFLINE_COMMANDS.has(action))
+        fail("Identificador de operação inválido.", "invalid-argument");
+      commandReceipt = tenant.collection("commandReceipts").doc(commandId);
+      commandHash = createHash("sha256").update(JSON.stringify({ uid, action, payload: p, baseRevision: req.data?.baseRevision })).digest("hex");
+      const receipt = await meteredGet(tx, commandReceipt);
+      if (receipt.exists) {
+        if (receipt.get("hash") !== commandHash)
+          fail("Identificador de operação já utilizado.", "already-exists");
+        return receipt.get("result");
+      }
+      if (["product", "property"].includes(action) && p.id && Number.isSafeInteger(req.data?.baseRevision) &&
+          req.data.baseRevision !== (Number(settings.workspaceRevision) || 0))
+        fail("A empresa mudou desde a edição. Atualize os dados e revise o cadastro antes de reenviar.", "failed-precondition");
+    }
     meter.authorized = true;
     meter.tenantId = tid;
     meter.uid = uid;
@@ -1820,6 +1841,16 @@ async function handleCommand(req, meter) {
       if (!appointmentSnap.exists) fail("Agendamento não encontrado.", "not-found");
       if (appointmentSnap.get("status") !== "scheduled") fail("Este agendamento não está mais ativo.", "failed-precondition");
       set(appointmentRef, { status: "canceled", canceledAt: now, canceledBy: uid }, true);
+    } else if (action === "deleteItem" || action === "unarchiveItem") {
+      if (member.role !== "owner") fail("Apenas o proprietário pode gerenciar estes cadastros.", "permission-denied");
+      if (!["products", "customers", "suppliers"].includes(p.collection)) fail("Cadastro inválido.");
+      const itemRef = ref(p.collection, identifier(p.id));
+      const item = await meteredGet(tx, itemRef);
+      if (!item.exists) fail("Cadastro não encontrado.", "not-found");
+      // Arquivar preserva vínculos com vendas, notas e lançamentos históricos.
+      set(itemRef, action === "deleteItem"
+        ? { archived: true, archivedAt: now }
+        : { archived: false, archivedAt: FieldValue.delete() }, true);
     } else if (action === "customer" || action === "supplier") {
       need("sales.create");
       const customer = action === "customer";
@@ -2109,7 +2140,12 @@ async function handleCommand(req, meter) {
     if (action === "settings" || action === "companyLogo")
       tx.set(db.doc(`users/${uid}`), { ownedRevision: FieldValue.increment(1) }, { merge: true });
     meter.firestoreWrites += writes + 2 + (action === "settings" || action === "companyLogo" ? 1 : 0);
-    return { ok: true, employeeCreated, ...(createdSupplierId ? { supplierId: createdSupplierId } : {}) };
+    const result = { ok: true, employeeCreated, ...(createdSupplierId ? { supplierId: createdSupplierId } : {}) };
+    if (commandReceipt) {
+      tx.create(commandReceipt, { hash: commandHash, result, actorUid: uid, createdAt: stamp() });
+      meter.firestoreWrites++;
+    }
+    return result;
   });
 }
 const publicImageHosts = new Set(["images.openfoodfacts.org", "static.openfoodfacts.org"]);
@@ -2418,3 +2454,4 @@ export const partnerPublicCatalog = onCall(async req => {
   const contact = partner.get("contact") || {};
   return { name: text(contact.name || "Parceiro Órbita", 80), phone: catalog.showPhone === true ? (contact.phone || "") : "", headline: catalog.headline || "Conheça a Órbita", description: catalog.description || "", items: Array.isArray(catalog.items) ? catalog.items.slice(0, 8) : [] };
 });
+

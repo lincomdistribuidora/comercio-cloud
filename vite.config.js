@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from "vite";
 import { resolve as resolvePath } from "node:path";
 import react from "@vitejs/plugin-react";
 import { localDevelopmentServer } from "./server/localDevelopmentServer.js";
+import { offlineBuildPlugin } from "./scripts/offline-build-plugin.js";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
@@ -24,6 +25,7 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
+      offlineBuildPlugin(),
       localDevelopmentServer({
         instagramConfig: {
           appId: env.META_APP_ID,
@@ -59,3 +61,4 @@ export default defineConfig(({ mode }) => {
     },
   };
 });
+

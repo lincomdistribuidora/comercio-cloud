@@ -8,6 +8,30 @@
   "password": "Senha",
   "save": "Salvar",
   "saved": "Dados registrados com sucesso.",
+  "offline": {
+    "queued": "Operação salva neste dispositivo e aguardando sincronização.",
+    "title": "Sincronização e dados offline",
+    "description": "Acompanhe a conexão, a fila de operações e as cópias deste dispositivo.",
+    "connection": "Conexão",
+    "online": "Navegador conectado",
+    "offline": "Navegador sem conexão",
+    "order": "O Firebase é a fonte principal. Sem conexão, o Órbita consulta o cache e a cópia local autorizada. A fila de operações permanece no navegador.",
+    "cache": "Manter cópia dos dados no cache deste navegador",
+    "folder": "Sincronização com pasta local",
+    "chooseFolder": "Selecionar pasta",
+    "grant": "Autorizar pasta novamente",
+    "syncNow": "Sincronizar agora",
+    "last": "Última sincronização",
+    "scope": "O JSON contém dados operacionais do backup e operações pendentes. Mídias, credenciais, dados globais e módulos externos ao backup não são incluídos. Proteja a pasta em um dispositivo confiável.",
+    "queue": "Operações pendentes",
+    "empty": "Nenhuma operação pendente neste dispositivo.",
+    "failed": "Falha",
+    "pending": "Aguardando envio",
+    "retry": "Tentar novamente",
+    "discard": "Descartar",
+    "discardConfirm": "Descartar esta operação com falha? Confira antes se ela foi aplicada no servidor.",
+    "send": "Enviar fila"
+  },
   "cancel": "Cancelar",
   "edit": "Editar",
   "name": "Nome",
@@ -663,7 +687,7 @@
   },
   "management": {
     "delete": "Excluir / arquivar",
-    "hint": "Confirmar exclui o cadastro sem histórico. Se houver vendas ou movimentações vinculadas, ele será arquivado para preservar o histórico e os saldos.",
+    "hint": "O cadastro será removido da lista ativa. O histórico e os vínculos serão preservados. Você poderá reativá-lo.",
     "confirm": "Confirmar exclusão / arquivo",
     "reactivate": "Reativar",
     "showArchived": "Incluir arquivados na lista"
@@ -2809,3 +2833,4 @@
     "webhookLabel": "Webhook de pedidos:"
   }
 }
+

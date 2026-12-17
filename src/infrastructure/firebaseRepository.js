@@ -12,9 +12,12 @@ import {
   sendEmailVerification,
 } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
-import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 import { firebase } from "./firebase";
 import { canStoreLocally, reportStorageProblem, refreshStorageStatus } from "./clientStorage";
+import { syncStore } from "./syncStore.js";
+import { flushQueue, isNetworkFailure, isQueueable, queueCommand } from "../application/offlineSync.js";
+import { BACKUP_COLLECTIONS, makeBackup } from "../domain/backup.js";
+import { readDeviceBackup, syncPreferences } from "../application/deviceSync.js";
 
 const MEMBERSHIPS_CACHE_TTL_MS = 15_000;
 const INSTAGRAM_STATUS_CACHE_TTL_MS = 5 * 60_000;
@@ -100,6 +103,36 @@ function invalidateWorkspace(tenantId = "") {
 function invalidateMemberships() { membershipsCache.clear(); membershipsInflight.clear(); }
 function invalidateAfterWrite(tenantId) { invalidateWorkspace(tenantId); invalidateMemberships(); }
 export const firebaseRepository = {
+  currentUid() { return firebase.auth.currentUser?.uid || ""; },
+  async assertOwner(tenantId) {
+    const rows = await this.memberships();
+    if (!rows.some((row) => row.id === tenantId && row.member?.role === "owner"))
+      throw Error("Apenas o proprietário pode gerenciar o backup.");
+  },
+  async backupInfo(tenantId) {
+    return (await httpsCallable(firebase.functions, "tenantData")({ tenantId, action: "backupInfo" })).data;
+  },
+  async exportBackup(tenantId) {
+    if (globalThis.navigator?.onLine === false) throw Error("Conecte-se para gerar um novo backup do Firebase.");
+    const call = httpsCallable(firebase.functions, "tenantData", { timeout: 120000 });
+    const info = async () => (await call({ tenantId, action: "backupInfo" })).data;
+    const first = await info();
+    const data = { settings: first.settings };
+    for (const collection of BACKUP_COLLECTIONS) {
+      const rows = [];
+      let cursor = null;
+      do {
+        const page = (await call({ tenantId, action: "backupPage", collection, cursor })).data;
+        rows.push(...page.records);
+        if (rows.length > 20000) throw Error("A coleção excede o limite de 20.000 registros do backup.");
+        cursor = page.nextCursor;
+      } while (cursor);
+      data[collection] = rows;
+    }
+    if ((await info()).revision !== first.revision)
+      throw Error("Os dados mudaram durante o backup. Tente novamente.");
+    return makeBackup(data, first);
+  },
   /** Assina mudanças de sessão autenticadas pelo Firebase Auth. */
   observe(cb) {
     return onAuthStateChanged(firebase.auth, async (user) => {
@@ -159,14 +192,30 @@ export const firebaseRepository = {
   /** Recupera associações pelo servidor, sem consultas globais de empresas. */
   async memberships() {
     const uid = firebase.auth.currentUser?.uid || "anonymous";
+    if (globalThis.navigator?.onLine === false) {
+      const saved = await persistentGet(`memberships:${uid}`);
+      if (saved && firebase.auth.currentUser?.uid === uid) return saved.data;
+      throw Error("Sem conexão e sem associações salvas neste dispositivo.");
+    }
     const cached = membershipsCache.get(uid);
     if (cached && cached.expiresAt > Date.now()) return cached.value;
     if (membershipsInflight.has(uid)) return membershipsInflight.get(uid);
     const request = httpsCallable(firebase.functions, "memberships")({})
-      .then(({ data }) => {
+      .then(async ({ data }) => {
         membershipsCache.set(uid, { value: data, expiresAt: Date.now() + MEMBERSHIPS_CACHE_TTL_MS });
+        const safe = data.map((row) => {
+          const { voiceProfile: _voiceProfile, voiceConsent: _voiceConsent, ...member } = row.member || {};
+          return { ...row, member };
+        });
+        await persistentPut({ key: `memberships:${uid}`, data: safe, validatedAt: Date.now() });
         trimMap(membershipsCache, 8);
         return data;
+      })
+      .catch(async (error) => {
+        if (!isNetworkFailure(error) || firebase.auth.currentUser?.uid !== uid) throw error;
+        const saved = await persistentGet(`memberships:${uid}`);
+        if (!saved || firebase.auth.currentUser?.uid !== uid) throw error;
+        return saved.data;
       })
       .finally(() => { if (membershipsInflight.get(uid) === request) membershipsInflight.delete(uid); });
     membershipsInflight.set(uid, request);
@@ -221,22 +270,41 @@ export const firebaseRepository = {
     if (!uid) return null;
     const key = `${uid}:${tenantId}:${page}`;
     let cached = workspaceCache.get(key);
-    if (!cached) {
+    const preferences = await syncPreferences(uid, tenantId);
+    if (!cached && preferences.cache) {
       const saved = await persistentGet(`workspace:${key}`);
       if (firebase.auth.currentUser?.uid !== uid) return null;
       if (saved) { cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0, updatedAt: saved.updatedAt || saved.validatedAt || 0 }; workspaceCache.set(key, cached); trimMap(workspaceCache); }
     }
     if (firebase.auth.currentUser?.uid !== uid) return null;
     if (cached) {
+      if (globalThis.navigator?.onLine !== false) {
+        try { return await this.validateWorkspace(tenantId, _member, page, true); }
+        catch (error) { if (!isNetworkFailure(error)) throw error; }
+      }
       emit("orbita:workspace-sync", {
         key,
-        status: cached.lastValidationFailed ? "failed" : "ok",
+        status: globalThis.navigator?.onLine === false ? "cached" : cached.lastValidationFailed ? "failed" : "ok",
         checkedAt: cached.validatedAt || 0,
         lastUpdatedAt: cached.updatedAt || cached.validatedAt || 0,
         failedSince: cached.failedSince || 0,
       });
       if (Date.now() - cached.validatedAt >= WORKSPACE_REVALIDATE_MS) void this.validateWorkspace(tenantId, _member, page).catch(() => {});
       return cached.value;
+    }
+    if (_member?.role === "owner") {
+      try {
+        if (globalThis.navigator?.onLine === false) {
+          const backup = await readDeviceBackup(uid, tenantId);
+          if (backup) return { ...backup.data, revision: backup.source.revision };
+        }
+        return await this.fetchWorkspace(tenantId, page, key);
+      } catch (error) {
+        if (!isNetworkFailure(error)) throw error;
+        const backup = await readDeviceBackup(uid, tenantId);
+        if (backup) return { ...backup.data, revision: backup.source.revision };
+        throw error;
+      }
     }
     return this.fetchWorkspace(tenantId, page, key);
   },
@@ -252,7 +320,8 @@ export const firebaseRepository = {
         const fetchedAt = Date.now();
         const entry = { value: data, revision: Number(data.revision) || 0, validatedAt: fetchedAt, updatedAt: fetchedAt, lastValidationFailed: false, failedSince: 0 };
         workspaceCache.set(requestKey, entry); trimMap(workspaceCache);
-        await persistentPut({ key: `workspace:${requestKey}`, data, revision: entry.revision, validatedAt: entry.validatedAt, updatedAt: entry.updatedAt });
+        if ((await syncPreferences(uid, tenantId)).cache)
+          await persistentPut({ key: `workspace:${requestKey}`, data, revision: entry.revision, validatedAt: entry.validatedAt, updatedAt: entry.updatedAt });
         emit("orbita:workspace-sync", { key: requestKey, status: "ok", checkedAt: fetchedAt, lastUpdatedAt: fetchedAt, failedSince: 0 });
       }
       return data;
@@ -266,7 +335,7 @@ export const firebaseRepository = {
     if (validationInflight.has(key)) return validationInflight.get(key);
     const request = (async () => {
       let cached = workspaceCache.get(key);
-      if (!cached) {
+      if (!cached && (await syncPreferences(uid, tenantId)).cache) {
         const saved = await persistentGet("workspace:" + key);
         if (firebase.auth.currentUser?.uid !== uid) return null;
         if (!saved) return this.fetchWorkspace(tenantId, page, key);
@@ -292,11 +361,17 @@ export const firebaseRepository = {
         cached.validatedAt = Date.now();
         cached.lastValidationFailed = false;
         cached.failedSince = 0;
-        await persistentPut({ key: "workspace:" + key, data: cached.value, revision, validatedAt: cached.validatedAt, updatedAt: cached.updatedAt || cached.validatedAt });
+        if ((await syncPreferences(uid, tenantId)).cache)
+          await persistentPut({ key: "workspace:" + key, data: cached.value, revision, validatedAt: cached.validatedAt, updatedAt: cached.updatedAt || cached.validatedAt });
         emit("orbita:workspace-sync", { key, status: "ok", checkedAt: cached.validatedAt, lastUpdatedAt: cached.updatedAt || cached.validatedAt, failedSince: 0 });
         return cached.value;
       } catch (error) {
         if (firebase.auth.currentUser?.uid !== uid) return cached.value;
+        if (["functions/permission-denied", "functions/unauthenticated"].includes(error?.code)) {
+          invalidateWorkspace(tenantId);
+          emit("orbita:access-denied", { uid, tenantId, message: error.message });
+          throw error;
+        }
         cached.lastValidationFailed = true;
         cached.failedSince = cached.failedSince || Date.now();
         workspaceCache.set(key, cached);
@@ -307,9 +382,36 @@ export const firebaseRepository = {
     validationInflight.set(key, request);
     return request;
   },
-  subscribeSales(tenantId, onData, onError, maxRows = 20_000) {
-    const salesQuery = query(collection(firebase.db, `tenants/${tenantId}/sales`), orderBy("createdAt", "desc"), limit(maxRows));
-    return onSnapshot(salesQuery, { includeMetadataChanges: true }, (snapshot) => onData(snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id })), { fromCache: snapshot.metadata.fromCache }), onError);
+  subscribeSales(tenantId, onData, onError, _maxRows = 20_000) {
+    // A projeção autorizada da Function aplica as mesmas permissões do workspace.
+    let active = true, running = false;
+    const uid = firebase.auth.currentUser?.uid;
+    const refresh = async () => {
+      if (!active || running || globalThis.navigator?.onLine === false || document.visibilityState !== "visible") return;
+      running = true;
+      try {
+        const { data } = await httpsCallable(firebase.functions, "workspace")({ tenantId, page: "sales" });
+        if (active && uid === firebase.auth.currentUser?.uid) onData(data.sales || [], { fromCache: false });
+      } catch (error) {
+        if (active && !isNetworkFailure(error)) onError(error);
+      } finally { running = false; }
+    };
+    void refresh();
+    const timer = setInterval(refresh, 300000);
+    window.addEventListener("online", refresh);
+    return () => { active = false; clearInterval(timer); window.removeEventListener("online", refresh); };
+  },
+  async flushOffline(tenantId) {
+    const uid = firebase.auth.currentUser?.uid;
+    await flushQueue(uid, tenantId, async (item) => {
+      const { data } = await httpsCallable(firebase.functions, "command", { timeout: 120000 })({
+        tenantId: item.tenantId, action: item.action, payload: item.payload, commandId: item.commandId,
+        actorUid: item.uid, ...(Number.isSafeInteger(item.baseRevision) ? { baseRevision: item.baseRevision } : {}),
+      });
+      invalidateAfterWrite(tenantId);
+      emit("orbita:offline-synced", { uid, tenantId });
+      return data;
+    }, () => firebase.auth.currentUser?.uid);
   },
   invalidateWorkspace(tenantId) { invalidateWorkspace(tenantId); },
   async publicSponsorCarousel(cursor = 0) {
@@ -374,7 +476,29 @@ export const firebaseRepository = {
     ).data;
   },
   /** Todas as escritas passam pelo backend, que valida usuário, empresa e capacidade. */
-  async command(tenantId, action, payload) {
+  async command(tenantId, action, payload, options = {}) {
+    if (isQueueable(action)) {
+      const uid = firebase.auth.currentUser?.uid;
+      let seq;
+      try { seq = await queueCommand(uid, tenantId, action, payload, options.baseRevision); }
+      catch (error) {
+        if (globalThis.navigator?.onLine === false) throw error;
+        // Sem IndexedDB, a operação online continua disponível sem fila local.
+        const { data } = await httpsCallable(firebase.functions, "command", { timeout: 120000 })({ tenantId, action, payload });
+        invalidateAfterWrite(tenantId);
+        return data;
+      }
+      await this.flushOffline(tenantId);
+      const item = await syncStore.item(seq);
+      if (item?.status === "failed") {
+        if (["functions/invalid-argument", "functions/failed-precondition", "functions/permission-denied", "functions/not-found", "functions/already-exists"].includes(item.errorCode)) {
+          await syncStore.remove(seq);
+          globalThis.dispatchEvent?.(new Event("orbita:queue-updated"));
+        }
+        throw Error(item.error);
+      }
+      return item?.status === "synced" ? item.result : { queued: true };
+    }
     if (action === "tenantData") {
       const result = (await httpsCallable(firebase.functions, "tenantData", { timeout: 540000 })({
         tenantId,
@@ -408,8 +532,6 @@ export const firebaseRepository = {
         "supplierOffer",
         "importLegacy",
         "restoreBackup",
-        "deleteItem",
-        "unarchiveItem",
         "setPlan",
         "appendSale",
         "customerPayment",
@@ -439,3 +561,4 @@ export const firebaseRepository = {
     return (await httpsCallable(firebase.functions, "platformUsage")({})).data;
   },
 };
+
