@@ -1,3 +1,7 @@
+## 0.53.4
+
+- Corrige o indicador de abertura dos cards recolhíveis, inclusive quando aninhados.
+
 ## 0.53.3
 
 - Adiciona seleção e gerenciamento de motivos de entrada de mercadoria por empresa.
