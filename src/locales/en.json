@@ -22,7 +22,7 @@
     "grant": "Authorize folder again",
     "syncNow": "Synchronize now",
     "last": "Last synchronization",
-    "scope": "The JSON contains operational backup data and pending operations. Media, credentials, global data and modules outside the backup are excluded. Protect the folder on a trusted device.",
+    "scope": "The JSON, Excel workbook and available media are saved in the selected folder. Pending data is identified in the JSON. Protect the folder on a trusted device. Credentials and global data are excluded.",
     "queue": "Pending operations",
     "empty": "No pending operations on this device.",
     "failed": "Failed",
@@ -30,7 +30,8 @@
     "retry": "Retry",
     "discard": "Discard",
     "discardConfirm": "Discard this failed operation? First check whether the server applied it.",
-    "send": "Send queue"
+    "send": "Send queue",
+    "mediaPending": "Media awaiting synchronization"
   },
   "cancel": "Cancel",
   "edit": "Edit",
@@ -3137,4 +3138,3 @@
     "activeSince": "Active since {{date}}"
   }
 }
-

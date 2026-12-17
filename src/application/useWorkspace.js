@@ -3,6 +3,7 @@ import { repository } from "./repository";
 import { isFirebase } from "../infrastructure/firebase";
 import { recordClientError } from "../observability/clientErrors";
 import { syncDevice } from "./deviceSync.js";
+import { warmWorkspaceMedia } from "./warmWorkspaceMedia.js";
 import { queueItems } from "./offlineSync.js";
 import { projectPendingArchives } from "../domain/offlineProjection.js";
 /** Orquestra sessão, seleção de estabelecimento e mutações com erro visível. */
@@ -108,6 +109,13 @@ export function useWorkspace(activePage = "overview") {
     return () => { active = false; window.removeEventListener("orbita:queue-updated", update); };
   }, [userUid, tenantId]);
 
+  const loadedPageData = pageDataByKey[currentPageKey];
+  useEffect(() => {
+    if (!isFirebase || !userUid || !tenantId || !loadedPageData) return undefined;
+    const timer = window.setTimeout(() => { void warmWorkspaceMedia(tenantId,userUid,loadedPageData).catch(() => {}); }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [userUid, tenantId, loadedPageData]);
+
   useEffect(() => {
     if (!isFirebase || !userUid || !tenantId) return undefined;
     const flush = () => { void repository.flushOffline(tenantId).catch(() => {}); };
@@ -128,7 +136,7 @@ export function useWorkspace(activePage = "overview") {
         });
       }, 1500);
     };
-    const events = ["online", "offline", "orbita:queue-updated", "orbita:offline-synced", "orbita:device-sync-settings"];
+    const events = ["online", "offline", "orbita:queue-updated", "orbita:offline-synced", "orbita:device-sync-settings", "orbita:media-updated"];
     for (const event of events) window.addEventListener(event, schedule);
     schedule();
     const interval = window.setInterval(schedule, 300000);

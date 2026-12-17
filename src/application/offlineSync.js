@@ -14,9 +14,12 @@ export async function queueItems(uid, tenantId) {
 }
 export async function queueCommand(uid, tenantId, action, payload, baseRevision) {
   if (!uid || !tenantId || !isQueueable(action)) throw Error("Operação indisponível offline.");
+  const draft = structuredClone(payload || {});
+  const creatingProduct = action === "product" && !draft.id;
+  if (creatingProduct) draft.id = crypto.randomUUID();
   const seq = await syncStore.add({
-    scope: scope(uid, tenantId), uid, tenantId, action, payload: structuredClone(payload || {}),
-    commandId: crypto.randomUUID(), baseRevision, createdAt: new Date().toISOString(), status: "pending",
+    scope: scope(uid, tenantId), uid, tenantId, action, payload: draft,
+    commandId: crypto.randomUUID(), baseRevision: creatingProduct ? undefined : baseRevision, createdAt: new Date().toISOString(), status: "pending",
   });
   announce();
   return seq;

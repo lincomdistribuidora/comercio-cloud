@@ -4,6 +4,10 @@ import { isFirebase } from "../infrastructure/firebase";
 import { localFileStore } from "../infrastructure/localFileStore";
 import { createArchive, readArchive } from "../infrastructure/backupArchive";
 import { validateBackup } from "../domain/backup";
+import { createWorkbook } from "../infrastructure/backupWorkbook.js";
+import { firebaseMediaStore } from "../infrastructure/firebaseMediaStore.js";
+import { offlineMediaStore } from "../infrastructure/offlineMediaStore.js";
+import { firebase } from "../infrastructure/firebase";
 /** Coordena a exportação autorizada de dados e mídias locais. */
 async function authorize(tenantId) {
   await repository.assertOwner(tenantId);
@@ -12,6 +16,8 @@ export const backupService = {
   async create(tenantId, options) {
     await authorize(tenantId);
     const backup = await repository.exportBackup(tenantId);
+    if (options.format === "xlsx")
+      return { blob: new Blob([createWorkbook(backup)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), name: "orbita-dados.xlsx" };
     if (options.format === "json")
       return {
         blob: new Blob([JSON.stringify(backup, null, 2)], {
@@ -21,11 +27,12 @@ export const backupService = {
       };
     if (options.format === "csv")
       options = { ...options, json: false, csv: true, includeMedia: false };
-    if (isFirebase && options.includeMedia)
-      throw Error("A exportação de mídias do Firebase ainda não está disponível. Exporte o JSON sem mídias.");
-    const media = options.includeMedia
-      ? await localFileStore.snapshot(tenantId)
-      : [];
+    let media = [];
+    if (options.includeMedia && isFirebase) {
+      await firebaseMediaStore.cacheAll(tenantId, backup);
+      media = (await offlineMediaStore.list(firebase.auth.currentUser.uid, tenantId))
+        .filter(item => item.status === "saved" && item.blob);
+    } else if (options.includeMedia) media = await localFileStore.snapshot(tenantId);
     const bytes = await createArchive(backup, media, options);
     return {
       blob: new Blob([bytes], { type: "application/zip" }),

@@ -8,6 +8,7 @@ import {
   selectSyncFolder, syncDevice, syncPreferences,
 } from "../application/deviceSync";
 import { discardQueueItem, queueItems, retryQueueItem } from "../application/offlineSync";
+import { offlineMediaStore } from "../infrastructure/offlineMediaStore.js";
 
 export function DeviceSyncPanel({ uid, tenantId, owner }) {
   const { t } = useTranslation();
@@ -16,13 +17,14 @@ export function DeviceSyncPanel({ uid, tenantId, owner }) {
   const [busy, setBusy] = useState(false);
   const [online, setOnline] = useState(() => globalThis.navigator?.onLine !== false);
   const refresh = useCallback(async () => {
-    const [items, prefs, folder, status] = await Promise.all([
+    const [items, prefs, folder, status, media] = await Promise.all([
       queueItems(uid, tenantId),
       owner ? syncPreferences(uid, tenantId) : null,
       owner ? folderStatus(uid, tenantId) : null,
       owner ? deviceSyncStatus(uid, tenantId) : null,
+      offlineMediaStore.list(uid, tenantId),
     ]);
-    setView({ items, prefs, folder, status });
+    setView({ items, prefs, folder, status, media });
     setOnline(globalThis.navigator?.onLine !== false);
   }, [uid, tenantId, owner]);
   useEffect(() => {
@@ -31,7 +33,7 @@ export function DeviceSyncPanel({ uid, tenantId, owner }) {
     const onError = (event) => {
       if (event.detail?.uid === uid && event.detail?.tenantId === tenantId) setMessage(event.detail.message);
     };
-    const events = ["online", "offline", "orbita:queue-updated", "orbita:device-sync-settings"];
+    const events = ["online", "offline", "orbita:queue-updated", "orbita:device-sync-settings", "orbita:media-updated"];
     update();
     for (const event of events) window.addEventListener(event, update);
     window.addEventListener("orbita:device-sync-error", onError);
@@ -60,6 +62,7 @@ export function DeviceSyncPanel({ uid, tenantId, owner }) {
     <Card title={t("offline.title")} collapsible description={t("offline.description")}>
       <div className="space-y-4">
         <p role="status" className="text-sm font-semibold">{t("offline.connection")} · {t(online ? "offline.online" : "offline.offline")}</p>
+        {view?.status?.error && <p role="alert" className="rounded-xl border p-3 text-sm">{view.status.error}</p>}
         {message && <p role="alert" className="rounded-xl border p-3 text-sm">{message}</p>}
         {owner && view?.prefs && <>
           <p className="text-sm">{t("offline.order")}</p>
@@ -83,6 +86,13 @@ export function DeviceSyncPanel({ uid, tenantId, owner }) {
           <p className="text-xs">{t("offline.folder")}: {view.folder?.name || "—"} · {t("offline.last")}: {view.status?.at ? new Date(view.status.at).toLocaleString() : "—"}</p>
           <p className="text-xs">{t("offline.scope")}</p>
         </>}
+        {(view?.media || []).filter(item => item.status !== "saved").map(item => (
+          <p key={item.id} role={item.failed ? "alert" : "status"} className="rounded-xl border p-3 text-sm">
+            {t("offline.mediaPending")} · {item.name || item.id} · {item.error || t("offline.pending")}
+          </p>
+        ))}
+        {(view?.media || []).some(item => item.status !== "saved") &&
+          <Button secondary disabled={busy || !online} onClick={() => void perform(() => repository.flushOffline(tenantId))}>{t("offline.send")}</Button>}
         <h3 className="font-semibold">{t("offline.queue")} ({pending.length})</h3>
         {pending.length === 0 && <p className="text-sm">{t("offline.empty")}</p>}
         {pending.map((item) => (

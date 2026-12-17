@@ -1,5 +1,9 @@
 import { syncStore } from "../infrastructure/syncStore.js";
 import { isNetworkFailure, offlineEnabledKey, queueItems } from "./offlineSync.js";
+import { firebaseMediaStore } from "../infrastructure/firebaseMediaStore.js";
+import { offlineMediaStore } from "../infrastructure/offlineMediaStore.js";
+import { exportFolder } from "./folderExport.js";
+import { readFolderBackup } from "../infrastructure/folderReader.js";
 
 const key = (kind, uid, tenant) => `${kind}:${uid}:${tenant}`;
 const defaults = { cache: true, folder: false };
@@ -9,6 +13,12 @@ export async function syncPreferences(uid, tenant) {
 export async function saveSyncPreferences(uid, tenant, preferences) {
   await syncStore.put(offlineEnabledKey(uid, tenant), { cache: preferences.cache === true, folder: preferences.folder === true });
   if (!preferences.cache) await syncStore.delete(key("snapshot", uid, tenant));
+  if (!preferences.cache && !preferences.folder) {
+    for (const item of await offlineMediaStore.list(uid,tenant)) {
+      if (item.status === "saved") await offlineMediaStore.remove(uid,tenant,item.category,item.scopeId,item.id);
+    }
+    await syncStore.delete(key("media-revision",uid,tenant));
+  }
   globalThis.dispatchEvent?.(new Event("orbita:device-sync-settings"));
 }
 export async function selectSyncFolder(uid, tenant) {
@@ -31,19 +41,11 @@ export async function folderStatus(uid, tenant) {
   if (!handle) return { name: "", permission: "missing" };
   return { name: handle.name, permission: await handle.queryPermission({ mode: "readwrite" }) };
 }
-const filename = (tenant) => `orbita-${String(tenant).replace(/[^a-zA-Z0-9_-]/g, "_")}.json`;
 export async function readDeviceBackup(uid, tenant) {
   const prefs = await syncPreferences(uid, tenant);
   const cached = prefs.cache && (await syncStore.get(key("snapshot", uid, tenant)))?.value;
   if (cached?.source?.tenantId === tenant) return cached;
-  if (!prefs.folder) return null;
-  const handle = (await syncStore.get(key("folder", uid, tenant)))?.value;
-  if (!handle || await handle.queryPermission({ mode: "read" }) !== "granted") return null;
-  try {
-    const file = await (await handle.getFileHandle(filename(tenant))).getFile();
-    const backup = JSON.parse(await file.text());
-    return backup.format === "orbita-backup-v1" && backup.source?.tenantId === tenant ? backup : null;
-  } catch { return null; }
+  return prefs.folder ? readFolderBackup(uid,tenant) : null;
 }
 const running = new Map();
 export function syncDevice(uid, tenant, repository, force = false) {
@@ -67,29 +69,36 @@ export function syncDevice(uid, tenant, repository, force = false) {
       }
     }
     if (!backup || repository.currentUid() !== uid) return;
+    if (globalThis.navigator?.onLine !== false) {
+      const mediaRevision = (await syncStore.get(key("media-revision", uid, tenant)))?.value;
+      if (force || mediaRevision !== backup.source.revision) {
+        await firebaseMediaStore.cacheAll(tenant, backup);
+        if (repository.currentUid() !== uid) return;
+        await syncStore.put(key("media-revision", uid, tenant), backup.source.revision);
+      }
+    }
+    const media = await offlineMediaStore.list(uid, tenant);
     const pendingOperations = (await queueItems(uid, tenant)).filter((item) => item.status !== "synced")
       .map(({ commandId, action, payload, baseRevision, createdAt, status, error }) => ({ commandId, action, payload, baseRevision, createdAt, status, error }));
     if (prefs.folder) {
       const handle = (await syncStore.get(key("folder", uid, tenant)))?.value;
       if (!handle || await handle.queryPermission({ mode: "readwrite" }) !== "granted")
         throw Error("Autorize novamente o acesso à pasta para atualizar o JSON.");
-      const signature = JSON.stringify([backup.source.revision, pendingOperations]);
+      const signature = JSON.stringify([backup.source.revision, pendingOperations,
+        media.map(({ id, category, scopeId, status }) => [id, category, scopeId, status])]);
       const previous = (await syncStore.get(key("file-signature", uid, tenant)))?.value;
       if (force || previous !== signature) {
-        const file = await handle.getFileHandle(filename(tenant), { create: true });
-        const writer = await file.createWritable();
-        try {
-          await writer.write(JSON.stringify({ ...backup, pendingOperations }, null, 2));
-          await writer.close();
-        } catch (error) {
-          await writer.abort().catch(() => {});
-          throw error;
-        }
+        await exportFolder(handle, backup, pendingOperations, media);
         await syncStore.put(key("file-signature", uid, tenant), signature);
       }
     }
     await syncStore.put(key("device-status", uid, tenant), { at: new Date().toISOString(), revision: backup.source.revision });
-  })().finally(() => running.delete(scope));
+  })().catch(async (error) => {
+    const statusKey = key("device-status",uid,tenant);
+    const previous = (await syncStore.get(statusKey))?.value || {};
+    await syncStore.put(statusKey, { ...previous, error:error.message });
+    throw error;
+  }).finally(() => running.delete(scope));
   running.set(scope, task);
   return task;
 }

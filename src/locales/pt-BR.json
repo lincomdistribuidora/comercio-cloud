@@ -22,7 +22,7 @@
     "grant": "Autorizar pasta novamente",
     "syncNow": "Sincronizar agora",
     "last": "Última sincronização",
-    "scope": "O JSON contém dados operacionais do backup e operações pendentes. Mídias, credenciais, dados globais e módulos externos ao backup não são incluídos. Proteja a pasta em um dispositivo confiável.",
+    "scope": "O JSON, a planilha Excel e as mídias disponíveis são salvos na pasta escolhida. Dados pendentes ficam identificados no JSON. Proteja a pasta em um dispositivo confiável. Credenciais e dados globais ficam de fora.",
     "queue": "Operações pendentes",
     "empty": "Nenhuma operação pendente neste dispositivo.",
     "failed": "Falha",
@@ -30,7 +30,8 @@
     "retry": "Tentar novamente",
     "discard": "Descartar",
     "discardConfirm": "Descartar esta operação com falha? Confira antes se ela foi aplicada no servidor.",
-    "send": "Enviar fila"
+    "send": "Enviar fila",
+    "mediaPending": "Mídia aguardando sincronização"
   },
   "cancel": "Cancelar",
   "edit": "Editar",
@@ -2833,4 +2834,3 @@
     "webhookLabel": "Webhook de pedidos:"
   }
 }
-

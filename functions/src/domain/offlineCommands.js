@@ -1,6 +1,6 @@
 // Comandos transacionais que podem ser reenviados com o mesmo identificador.
 export const OFFLINE_COMMANDS = new Set([
-  "product", "productIcons", "productCategories", "movement", "stockReceipt",
+  "product", "productImage", "companyLogo", "productIcons", "productCategories", "movement", "stockReceipt",
   "sale", "approve", "customer", "supplier", "customerStage", "customerInteraction",
   "financeSupplier", "entry", "settle", "menuSave", "menuDelete",
   "deleteItem", "unarchiveItem", "property", "propertyAttachment", "propertyScene",

@@ -176,6 +176,7 @@ export function BackupRestore({
             >
               <option value="zip">ZIP</option>
               <option value="json">JSON</option>
+              <option value="xlsx">Excel (.xlsx)</option>
               <option value="csv">CSV (tabelas em ZIP)</option>
             </select>
           </Field>
@@ -191,7 +192,7 @@ export function BackupRestore({
                     className="h-4 w-4 shrink-0"
                     type="checkbox"
                     checked={checked}
-                    disabled={busy || (isFirebase && key === "media")}
+                    disabled={busy}
                     onChange={(e) => set(e.target.checked)}
                   />
                   {f(key)}

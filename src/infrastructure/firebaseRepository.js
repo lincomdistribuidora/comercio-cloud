@@ -18,6 +18,7 @@ import { syncStore } from "./syncStore.js";
 import { flushQueue, isNetworkFailure, isQueueable, queueCommand } from "../application/offlineSync.js";
 import { BACKUP_COLLECTIONS, makeBackup } from "../domain/backup.js";
 import { readDeviceBackup, syncPreferences } from "../application/deviceSync.js";
+import { flushMedia, isMediaNetworkFailure } from "./firebaseMediaStore.js";
 
 const MEMBERSHIPS_CACHE_TTL_MS = 15_000;
 const INSTAGRAM_STATUS_CACHE_TTL_MS = 5 * 60_000;
@@ -403,6 +404,8 @@ export const firebaseRepository = {
   },
   async flushOffline(tenantId) {
     const uid = firebase.auth.currentUser?.uid;
+    try { await flushMedia(tenantId); }
+    catch (error) { if (isMediaNetworkFailure(error)) return; throw error; }
     await flushQueue(uid, tenantId, async (item) => {
       const { data } = await httpsCallable(firebase.functions, "command", { timeout: 120000 })({
         tenantId: item.tenantId, action: item.action, payload: item.payload, commandId: item.commandId,
