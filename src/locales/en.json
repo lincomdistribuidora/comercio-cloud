@@ -3136,5 +3136,23 @@
     "portfolio": "Portfolio",
     "email": "Email",
     "activeSince": "Active since {{date}}"
+  },
+  "connection": {
+    "online": "Online",
+    "offline": "Server unavailable",
+    "manual": "Working offline",
+    "description": "Prepare data on this device before working offline. Pending operations are sent after reconnecting.",
+    "updated": "Last update",
+    "preparation": "Offline preparation",
+    "preparing": "Preparing",
+    "ready": "Ready",
+    "failed": "Failed",
+    "workOffline": "Work offline",
+    "retry": "Try connecting",
+    "prepare": "Prepare offline data",
+    "needOnline": "Connect to prepare data.",
+    "unreachable": "Could not connect to Firebase. You can continue offline.",
+    "partial": "Partially ready",
+    "mediaFailures": "media pending"
   }
 }

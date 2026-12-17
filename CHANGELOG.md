@@ -1,3 +1,13 @@
+## [0.51.0] - 2026-12-17
+
+### Added
+- Add manual offline mode and resumable synchronization of queued operations.
+- Prepare authorized workspace collections for offline access with progress and retry controls.
+
+### Fixed
+- Bound Firebase verification waits and open cached pages immediately when the server is unavailable.
+- Project pending product sales and stock changes locally.
+
 ## [0.50.1] - 2026-12-17
 
 ### Fixed

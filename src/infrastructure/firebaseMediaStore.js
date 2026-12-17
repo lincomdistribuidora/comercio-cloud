@@ -4,6 +4,7 @@ import { mediaCache } from "./mediaCache";
 import { offlineMediaStore } from "./offlineMediaStore.js";
 import { readFolderMedia } from "./folderReader.js";
 import { isNetworkFailure } from "../application/offlineSync.js";
+import { connectionState } from "../application/connectionMode.js";
 const DEFAULT_LIMIT = 20 * 1024 * 1024;
 const PROPERTY_MEDIA_LIMIT = 200 * 1024 * 1024;
 const TYPES = ["image/png","image/jpeg","image/webp","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","video/mp4","video/webm","video/quicktime","model/gltf-binary"];
@@ -37,7 +38,7 @@ export const isMediaNetworkFailure = (error) => isNetworkFailure(error) ||
 
 export async function flushMedia(tenantId) {
   const uid = currentUid();
-  if (!uid || globalThis.navigator?.onLine === false) return;
+  if (!uid || connectionState() !== "online") return;
   // Serialize per account and tenant; uploads complete before records refer to them.
   const lock = JSON.stringify([uid, tenantId]);
   if (mediaRuns.has(lock)) return mediaRuns.get(lock);
@@ -79,7 +80,7 @@ export const firebaseMediaStore = {
     // Persistência concluída antes de confirmar o cadastro ao usuário.
     await offlineMediaStore.put(uid, tenantId, item);
     changed();
-    if (globalThis.navigator?.onLine !== false) {
+    if (connectionState() === "online") {
       try { await flushMedia(tenantId); }
       catch (error) {
         if (!isMediaNetworkFailure(error)) {
@@ -99,7 +100,7 @@ export const firebaseMediaStore = {
     const local = uid && await offlineMediaStore.get(uid,tenantId,category,scopeId,id);
     if (local?.status === "delete") return null;
     if (local?.blob) return local.blob;
-    if (uid && globalThis.navigator?.onLine === false) {
+    if (uid && connectionState() !== "online") {
       const file = await readFolderMedia(uid,tenantId,category,scopeId,id);
       if (file) return file;
     }
@@ -110,6 +111,7 @@ export const firebaseMediaStore = {
         date:new Date().toISOString(),type:cached.type,size:cached.size,blob:cached,status:"saved"});
       return cached;
     }
+    if (connectionState() !== "online") throw Error("Mídia ainda não disponível neste dispositivo.");
     const target = ref(firebase.storage,path(tenantId,id,category,isPublic,scopeId));
     const [metadata,bytes] = await Promise.all([getMetadata(target),getBytes(target)]);
     const blob = new Blob([bytes],{type:metadata.contentType || "application/octet-stream"});
@@ -123,8 +125,8 @@ export const firebaseMediaStore = {
   async url(tenantId,id,category,isPublic = false,scopeId = "") {
     const uid = currentUid();
     const local = uid && await offlineMediaStore.get(uid,tenantId,category,scopeId,id);
-    if (local?.blob && (local.status === "upload" || globalThis.navigator?.onLine === false)) return URL.createObjectURL(local.blob);
-    if (globalThis.navigator?.onLine === false) {
+    if (local?.blob && (local.status === "upload" || connectionState() !== "online")) return URL.createObjectURL(local.blob);
+    if (connectionState() !== "online") {
       const blob = await this.read(tenantId,id,category,isPublic,scopeId);
       return blob ? URL.createObjectURL(blob) : "";
     }
@@ -135,11 +137,11 @@ export const firebaseMediaStore = {
     if (!uid) throw Error("Entre na conta para excluir a mídia.");
     path(tenantId,id,category,isPublic,scopeId);
     const local = await offlineMediaStore.get(uid,tenantId,category,scopeId,id);
-    if (local?.status === "upload" && globalThis.navigator?.onLine === false) {
+    if (local?.status === "upload" && connectionState() !== "online") {
       await offlineMediaStore.remove(uid,tenantId,category,scopeId,id);
     } else {
       await offlineMediaStore.put(uid,tenantId,{id,category,public:isPublic,scopeId,status:"delete"});
-      if (globalThis.navigator?.onLine !== false) await flushMedia(tenantId);
+      if (connectionState() === "online") await flushMedia(tenantId);
     }
     await mediaCache.removeObject(tenantId,id,category,isPublic);
     changed();

@@ -1,70 +1,71 @@
-import { useEffect, useState } from "react";
-import { useClock } from "../application/useClock";
-import { AlertTriangle, LoaderCircle, Wifi, WifiOff } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
+import { Wifi, WifiOff, RefreshCw } from "lucide-react";
+import { connectionState, subscribeConnection, setManualOffline } from "../application/connectionMode.js";
+import { offlinePreparationStatus } from "../application/offlineWorkspace.js";
+import { repository } from "../application/repository";
 
-const WARNING_AFTER_MS = 30_000;
-
-function clockLabel(value) {
-  if (!value) return "";
-  return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(value));
-}
-
-/** Status da conectividade e da última atualização do contexto atualmente aberto. */
-export function ConnectionStatus({ sync, contextLabel = "esta página" }) {
-  const [browserOnline, setBrowserOnline] = useState(() => globalThis.navigator?.onLine !== false);
-  const clock = useClock();
-
+export function ConnectionStatus({ sync, tenantId, firebase }) {
+  const { t } = useTranslation();
+  const mode = useSyncExternalStore(subscribeConnection, connectionState, () => "online");
+  const [busy,setBusy] = useState(false);
+  const [message,setMessage] = useState("");
+  const [preparation,setPreparation] = useState(null);
+  const details = useRef(null);
   useEffect(() => {
-    const onOnline = () => setBrowserOnline(true);
-    const onOffline = () => setBrowserOnline(false);
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-    return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
+    if (!firebase || !tenantId) return undefined;
+    const update = event => {
+      if (event.detail?.tenant === tenantId) setPreparation(event.detail);
     };
-  }, []);
-
-  const offline = !browserOnline;
-  const failedFor = sync?.failedSince ? Math.max(0, clock - sync.failedSince) : 0;
-  const verificationDelayed = sync?.status === "failed" && failedFor >= WARNING_AFTER_MS;
-  const updatedAt = clockLabel(sync?.lastUpdatedAt);
-  const label = offline
-    ? "Sem internet"
-    : verificationDelayed
-      ? "Falha ao atualizar"
-      : updatedAt
-        ? "Atualizado " + updatedAt
-        : sync?.status === "failed"
-          ? "Verificando dados"
-          : "Carregando contexto";
-  const Icon = offline ? WifiOff : verificationDelayed ? AlertTriangle : sync?.status === "failed" && !updatedAt ? LoaderCircle : Wifi;
-  const color = offline
-    ? "border-red-300 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
-    : verificationDelayed
-      ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
-      : sync?.status === "failed"
-        ? "border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-        : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300";
-  const title = offline
-    ? "Este dispositivo está sem conexão de rede."
-    : verificationDelayed
-      ? "O Órbita não consegue confirmar atualizações de " + contextLabel + " há mais de 30 segundos. Últimos dados disponíveis: " + (updatedAt || "nenhum dado carregado") + "."
-      : updatedAt
-        ? "Última atualização de " + contextLabel + ": " + updatedAt + (sync?.status === "failed" ? ". Tentando verificar novamente." : ".")
-        : "Carregando os dados de " + contextLabel + ".";
-
+    window.addEventListener("orbita:offline-preparation",update);
+    return () => window.removeEventListener("orbita:offline-preparation",update);
+  }, [tenantId, firebase]);
+  if (!firebase) return null;
+  async function reconnect() {
+    setBusy(true); setMessage("");
+    try { await repository.reconnect(tenantId); if (details.current) details.current.open = false; }
+    catch { setMessage(t("connection.unreachable")); }
+    finally { setBusy(false); }
+  }
+  async function prepare() {
+    setBusy(true); setMessage("");
+    try {
+      const ready = await repository.prepareOffline(tenantId,true);
+      setMessage(ready ? t("connection.ready") : t("connection.needOnline"));
+    } catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
+  }
+  async function showStatus(event) {
+    if (!event.currentTarget.open || !tenantId) return;
+    const uid = repository.currentUid();
+    if (uid) {
+      const snapshot = await offlinePreparationStatus(uid,tenantId).catch(() => null);
+      if (snapshot && !preparation) setPreparation({ status:snapshot.mediaFailures ? "partial" : "ready", at:snapshot.preparedAt, mediaFailures:snapshot.mediaFailures });
+    }
+  }
+  const Icon = mode === "online" ? Wifi : WifiOff;
+  const label = mode === "manual" ? t("connection.manual") : mode === "offline" ? t("connection.offline") : t("connection.online");
   return (
-    <span role="status" aria-live="polite" title={title}
-      className={"inline-flex max-w-[42vw] shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold sm:gap-2 sm:px-2.5 sm:text-xs " + color}>
-      <Icon size={14} aria-hidden="true" className={sync?.status === "failed" && !updatedAt && !offline ? "animate-spin" : ""} />
-      <span className="truncate">{label}</span>
-    </span>
+    <details ref={details} className="relative shrink-0" onToggle={showStatus}>
+      <summary className={"flex cursor-pointer list-none items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold " +
+        (mode === "online" ? "border-emerald-700 text-emerald-500" : "border-amber-600 text-amber-500")}>
+        <Icon size={15} aria-hidden="true" />{label}
+      </summary>
+      <div className="absolute right-0 z-50 mt-2 w-64 space-y-3 rounded-xl border border-slate-500 bg-surface p-4 text-sm shadow-xl">
+        <p>{t("connection.description")}</p>
+        {sync?.lastUpdatedAt && <p className="text-xs">{t("connection.updated")}: {new Date(sync.lastUpdatedAt).toLocaleString()}</p>}
+        {preparation && <p role="status" className="text-xs">{t("connection.preparation")}: {t("connection." + preparation.status)} {preparation.count ?? ""} {preparation.mediaFailures ? `· ${preparation.mediaFailures} ${t("connection.mediaFailures")}` : ""}</p>}
+        {message && <p role="status">{message}</p>}
+        {mode !== "manual" &&
+          <button type="button" className="block w-full rounded-lg border p-2" onClick={() => {
+            setManualOffline(true); setMessage(""); if (details.current) details.current.open = false;
+          }}>{t("connection.workOffline")}</button>}
+        {mode !== "online" &&
+          <button type="button" disabled={busy || !tenantId} className="flex w-full items-center justify-center gap-2 rounded-lg border p-2" onClick={() => void reconnect()}>
+            <RefreshCw size={15}/>{t("connection.retry")}
+          </button>}
+        {mode === "online" && <button type="button" disabled={busy || !tenantId} className="block w-full rounded-lg border p-2" onClick={() => void prepare()}>{t("connection.prepare")}</button>}
+      </div>
+    </details>
   );
 }

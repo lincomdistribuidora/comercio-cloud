@@ -775,7 +775,7 @@ export default function App() {
             </div>
             <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-1 sm:justify-end xl:flex-none">
-                <ConnectionStatus sync={w.syncStatus} contextLabel={t("nav." + effectivePage)} />
+                <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
                 <StorageStatus userId={w.user?.uid} />
               </div>
               <div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto sm:gap-3">
@@ -909,7 +909,8 @@ export default function App() {
                   if (!viewData) {
                     return isActive ? (
                       <section key={pageKey} aria-live="polite">
-                        <Card><span role="status">{w.pageLoading ? "Carregando dados desta tela…" : t("loading")}</span></Card>
+                        <Card><span role="status">{w.pageLoading ? "Carregando dados desta tela…" : w.error || "Dados desta tela indisponíveis."}</span>
+                          {!w.pageLoading && <button type="button" className="mt-3 underline" onClick={() => window.location.reload()}>Tentar novamente</button>}</Card>
                       </section>
                     ) : null;
                   }

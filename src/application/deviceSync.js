@@ -3,6 +3,7 @@ import { isNetworkFailure, offlineEnabledKey, queueItems } from "./offlineSync.j
 import { firebaseMediaStore } from "../infrastructure/firebaseMediaStore.js";
 import { offlineMediaStore } from "../infrastructure/offlineMediaStore.js";
 import { exportFolder } from "./folderExport.js";
+import { connectionState } from "./connectionMode.js";
 import { readFolderBackup } from "../infrastructure/folderReader.js";
 
 const key = (kind, uid, tenant) => `${kind}:${uid}:${tenant}`;
@@ -12,7 +13,10 @@ export async function syncPreferences(uid, tenant) {
 }
 export async function saveSyncPreferences(uid, tenant, preferences) {
   await syncStore.put(offlineEnabledKey(uid, tenant), { cache: preferences.cache === true, folder: preferences.folder === true });
-  if (!preferences.cache) await syncStore.delete(key("snapshot", uid, tenant));
+  if (!preferences.cache) {
+    await syncStore.delete(key("snapshot", uid, tenant));
+    await syncStore.delete(`offline-workspace:${uid}:${tenant}`);
+  }
   if (!preferences.cache && !preferences.folder) {
     for (const item of await offlineMediaStore.list(uid,tenant)) {
       if (item.status === "saved") await offlineMediaStore.remove(uid,tenant,item.category,item.scopeId,item.id);
@@ -56,7 +60,7 @@ export function syncDevice(uid, tenant, repository, force = false) {
     const prefs = await syncPreferences(uid, tenant);
     if (!prefs.cache && !prefs.folder) return;
     let backup = await readDeviceBackup(uid, tenant);
-    if (globalThis.navigator?.onLine !== false) {
+    if (connectionState() === "online") {
       try {
         const info = await repository.backupInfo(tenant);
         if (force || !backup || backup.source?.revision !== info.revision) {
@@ -69,7 +73,7 @@ export function syncDevice(uid, tenant, repository, force = false) {
       }
     }
     if (!backup || repository.currentUid() !== uid) return;
-    if (globalThis.navigator?.onLine !== false) {
+    if (connectionState() === "online") {
       const mediaRevision = (await syncStore.get(key("media-revision", uid, tenant)))?.value;
       if (force || mediaRevision !== backup.source.revision) {
         await firebaseMediaStore.cacheAll(tenant, backup);

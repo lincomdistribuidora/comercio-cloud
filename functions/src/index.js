@@ -920,7 +920,7 @@ async function handleCommand(req, meter) {
           fail("Identificador de operação já utilizado.", "already-exists");
         return receipt.get("result");
       }
-      if (["product", "property"].includes(action) && p.id && Number.isSafeInteger(req.data?.baseRevision) &&
+      if ((["product", "property"].includes(action) && p.id || ["settings","websiteSettings","barbershopSettings"].includes(action)) && Number.isSafeInteger(req.data?.baseRevision) &&
           req.data.baseRevision !== (Number(settings.workspaceRevision) || 0))
         fail("A empresa mudou desde a edição. Atualize os dados e revise o cadastro antes de reenviar.", "failed-precondition");
     }
@@ -1854,7 +1854,7 @@ async function handleCommand(req, meter) {
     } else if (action === "customer" || action === "supplier") {
       need("sales.create");
       const customer = action === "customer";
-      set(ref(customer ? "customers" : "suppliers"), {
+      set(ref(customer ? "customers" : "suppliers", commandId || undefined), {
         name: text(p.name),
         email: text(p.email || "", 254, false),
         phone: text(p.phone || "", 50, false),
@@ -1905,7 +1905,7 @@ async function handleCommand(req, meter) {
       const name = text(p.name, 120);
       const phone = text(p.phone || "", 50, false);
       const email = text(p.email || "", 254, false);
-      const supplierRef = ref("suppliers");
+      const supplierRef = ref("suppliers", commandId || undefined);
       createdSupplierId = supplierRef.id;
       set(supplierRef, { name, email, phone, createdAt: stamp() });
     } else if (action === "entry") {
@@ -1920,7 +1920,7 @@ async function handleCommand(req, meter) {
         if (!supplierSnap.exists) fail("Fornecedor não encontrado.", "not-found");
         supplierName = text(supplierSnap.get("name"), 120);
       }
-      set(ref("entries"), {
+      set(ref("entries", commandId || undefined), {
         description: text(p.description, 200),
         amount: integer(p.amount, 1, 1e11),
         due,

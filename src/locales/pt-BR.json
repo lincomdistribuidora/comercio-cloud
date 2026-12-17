@@ -2832,5 +2832,23 @@
     },
     "statusLabel": "Situação",
     "webhookLabel": "Webhook de pedidos:"
+  },
+  "connection": {
+    "online": "Online",
+    "offline": "Servidor indisponível",
+    "manual": "Trabalho offline",
+    "description": "Prepare os dados neste dispositivo antes de trabalhar offline. As operações pendentes serão enviadas ao reconectar.",
+    "updated": "Última atualização",
+    "preparation": "Preparação offline",
+    "preparing": "Preparando",
+    "ready": "Pronto",
+    "failed": "Falhou",
+    "workOffline": "Trabalhar offline",
+    "retry": "Tentar conectar",
+    "prepare": "Preparar dados offline",
+    "needOnline": "Conecte-se para preparar os dados.",
+    "unreachable": "Não foi possível conectar ao Firebase. Você pode continuar offline.",
+    "partial": "Parcialmente pronto",
+    "mediaFailures": "mídias pendentes"
   }
 }

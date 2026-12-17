@@ -19,6 +19,10 @@ import { flushQueue, isNetworkFailure, isQueueable, queueCommand } from "../appl
 import { BACKUP_COLLECTIONS, makeBackup } from "../domain/backup.js";
 import { readDeviceBackup, syncPreferences } from "../application/deviceSync.js";
 import { flushMedia, isMediaNetworkFailure } from "./firebaseMediaStore.js";
+import { connectionState, markUnavailable, setManualOffline, withDeadline } from "../application/connectionMode.js";
+import { readOfflinePage } from "../application/offlineWorkspace.js";
+import { prepareOfflineWorkspace } from "../application/prepareOffline.js";
+import { warmWorkspaceMedia } from "../application/warmWorkspaceMedia.js";
 
 const MEMBERSHIPS_CACHE_TTL_MS = 15_000;
 const INSTAGRAM_STATUS_CACHE_TTL_MS = 5 * 60_000;
@@ -88,7 +92,6 @@ async function persistentDelete(predicate) {
 }
 function emit(name, detail) { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(name, { detail })); }
 function invalidateWorkspace(tenantId = "") {
-  const uid = firebase.auth.currentUser?.uid || "anonymous";
   if (!tenantId) {
     workspaceCache.clear(); workspaceInflight.clear(); workspaceEpoch.clear(); validationInflight.clear();
     ownedCache.clear(); ownedInflight.clear();
@@ -98,8 +101,7 @@ function invalidateWorkspace(tenantId = "") {
   const marker = `:${tenantId}:`;
   for (const key of workspaceCache.keys()) if (key.includes(marker)) workspaceCache.delete(key);
   for (const key of workspaceInflight.keys()) if (key.includes(marker)) workspaceInflight.delete(key);
-  const prefix = `workspace:${uid}:${tenantId}:`;
-  void persistentDelete((key) => key.startsWith(prefix));
+  // A cópia persistente permanece disponível até a próxima validação autorizada.
 }
 function invalidateMemberships() { membershipsCache.clear(); membershipsInflight.clear(); }
 function invalidateAfterWrite(tenantId) { invalidateWorkspace(tenantId); invalidateMemberships(); }
@@ -143,24 +145,15 @@ export const firebaseRepository = {
         cb(null);
         return;
       }
+      const session = { uid:user.uid, name:user.displayName || "", email:user.email,
+        photoURL:user.photoURL || "", platformAdmin:false };
+      cb(session);
+      if (connectionState() !== "online") return;
       try {
-        const token = await getIdTokenResult(user);
-        cb({
-          uid: user.uid,
-          name: user.displayName || "",
-          email: user.email,
-          photoURL: user.photoURL || "",
-          platformAdmin: isPlatformOperator(token.claims),
-        });
-      } catch {
-        cb({
-          uid: user.uid,
-          name: user.displayName || "",
-          email: user.email,
-          photoURL: user.photoURL || "",
-          platformAdmin: false,
-        });
-      }
+        const token = await withDeadline(getIdTokenResult(user));
+        if (firebase.auth.currentUser?.uid === user.uid && isPlatformOperator(token.claims))
+          cb({ ...session, platformAdmin:true });
+      } catch { /* A sessão local continua disponível sem validar privilégios globais. */ }
     });
   },
   /** Autentica ou cria uma conta real; associação de loja ocorre separadamente. */
@@ -193,7 +186,7 @@ export const firebaseRepository = {
   /** Recupera associações pelo servidor, sem consultas globais de empresas. */
   async memberships() {
     const uid = firebase.auth.currentUser?.uid || "anonymous";
-    if (globalThis.navigator?.onLine === false) {
+    if (connectionState() !== "online") {
       const saved = await persistentGet(`memberships:${uid}`);
       if (saved && firebase.auth.currentUser?.uid === uid) return saved.data;
       throw Error("Sem conexão e sem associações salvas neste dispositivo.");
@@ -201,7 +194,7 @@ export const firebaseRepository = {
     const cached = membershipsCache.get(uid);
     if (cached && cached.expiresAt > Date.now()) return cached.value;
     if (membershipsInflight.has(uid)) return membershipsInflight.get(uid);
-    const request = httpsCallable(firebase.functions, "memberships")({})
+    const request = withDeadline(httpsCallable(firebase.functions, "memberships")({}))
       .then(async ({ data }) => {
         membershipsCache.set(uid, { value: data, expiresAt: Date.now() + MEMBERSHIPS_CACHE_TTL_MS });
         const safe = data.map((row) => {
@@ -214,6 +207,7 @@ export const firebaseRepository = {
       })
       .catch(async (error) => {
         if (!isNetworkFailure(error) || firebase.auth.currentUser?.uid !== uid) throw error;
+        markUnavailable();
         const saved = await persistentGet(`memberships:${uid}`);
         if (!saved || firebase.auth.currentUser?.uid !== uid) throw error;
         return saved.data;
@@ -229,17 +223,25 @@ export const firebaseRepository = {
     let cached = ownedCache.get(uid);
     if (!cached) {
       const saved = await persistentGet(`owned:${uid}`);
-      if (saved) { cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0, updatedAt: saved.updatedAt || saved.validatedAt || 0 }; ownedCache.set(uid, cached); }
+      if (saved) { cached = { value:saved.data, revision:saved.revision || 0, validatedAt:saved.validatedAt || 0 }; ownedCache.set(uid,cached); }
     }
-    if (!force && cached) {
+    let rows;
+    if (connectionState() !== "online") {
+      if (!cached) throw Error("As empresas ainda não estão salvas neste dispositivo.");
+      rows = cached.value;
+    } else if (!force && cached) {
       if (Date.now() - cached.validatedAt >= OWNED_REVALIDATE_MS) void this.validateOwned(uid).catch(() => {});
-      return cached.value;
-    }
-    return this.refreshOwned(uid);
+      rows = cached.value;
+    } else rows = await this.refreshOwned(uid);
+    const pending = (await syncStore.all()).filter(item => item.uid === uid && item.status === "pending" && item.action === "archiveEstablishment");
+    return rows.map(row => {
+      const changes = pending.filter(item => item.payload.id === row.id);
+      return changes.length ? { ...row, archived:!changes.at(-1).payload.reactivate, pendingSync:true } : row;
+    });
   },
   async refreshOwned(uid = firebase.auth.currentUser?.uid || "anonymous") {
     if (ownedInflight.has(uid)) return ownedInflight.get(uid);
-    const request = httpsCallable(firebase.functions, "ownedEstablishments")({})
+    const request = withDeadline(httpsCallable(firebase.functions, "ownedEstablishments")({}))
       .then(async ({ data }) => {
         const value = Array.isArray(data) ? data : (data.establishments || []);
         const entry = { value, revision: Number(data.revision) || 0, validatedAt: Date.now() };
@@ -248,17 +250,25 @@ export const firebaseRepository = {
         emit("orbita:owned-updated", { uid, data: value });
         return value;
       })
+      .catch(async error => {
+        if (!isNetworkFailure(error)) throw error;
+        markUnavailable();
+        const saved = await persistentGet(`owned:${uid}`);
+        if (saved && firebase.auth.currentUser?.uid === uid) return saved.data;
+        throw error;
+      })
       .finally(() => { if (ownedInflight.get(uid) === request) ownedInflight.delete(uid); });
     ownedInflight.set(uid, request); return request;
   },
   async validateOwned(uid = firebase.auth.currentUser?.uid || "anonymous") {
+    if (connectionState() !== "online") return ownedCache.get(uid)?.value || (await persistentGet(`owned:${uid}`))?.data;
     const cached = ownedCache.get(uid) || await persistentGet(`owned:${uid}`);
     if (!cached) return this.refreshOwned(uid);
     const current = cached.value ? cached : { value: cached.data, revision: cached.revision || 0, validatedAt: cached.validatedAt || 0 };
     if (Date.now() - (current.attemptedAt || current.validatedAt) < OWNED_REVALIDATE_MS) return current.value;
     current.attemptedAt = Date.now();
     ownedCache.set(uid, current);
-    const { data: check } = await httpsCallable(firebase.functions, "ownedEstablishments")({ checkOnly: true });
+    const { data: check } = await withDeadline(httpsCallable(firebase.functions, "ownedEstablishments")({ checkOnly:true }));
     if (Number(check.revision) !== current.revision || Boolean(check.sponsorEligible) !== Boolean(current.value[0]?.sponsorEligible)) return this.refreshOwned(uid);
     current.validatedAt = Date.now();
     ownedCache.set(uid, current);
@@ -266,48 +276,56 @@ export const firebaseRepository = {
     return current.value;
   },
   /** Cache persistente por usuário/empresa/página com checagem leve da revisão do servidor. */
-  async read(tenantId, _member, page = "overview") {
+  async read(tenantId, member, page = "overview") {
     const uid = firebase.auth.currentUser?.uid;
     if (!uid) return null;
     const key = `${uid}:${tenantId}:${page}`;
+    const preferences = await syncPreferences(uid,tenantId);
     let cached = workspaceCache.get(key);
-    const preferences = await syncPreferences(uid, tenantId);
     if (!cached && preferences.cache) {
-      const saved = await persistentGet(`workspace:${key}`);
-      if (firebase.auth.currentUser?.uid !== uid) return null;
-      if (saved) { cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0, updatedAt: saved.updatedAt || saved.validatedAt || 0 }; workspaceCache.set(key, cached); trimMap(workspaceCache); }
+      const saved = await persistentGet("workspace:" + key);
+      if (saved) cached = { value:saved.data, revision:saved.revision || 0,
+        validatedAt:saved.validatedAt || 0, updatedAt:saved.updatedAt || 0 };
     }
+    const local = preferences.cache ? await readOfflinePage(uid,tenantId,page) : null;
     if (firebase.auth.currentUser?.uid !== uid) return null;
-    if (cached) {
-      if (globalThis.navigator?.onLine !== false) {
-        try { return await this.validateWorkspace(tenantId, _member, page, true); }
-        catch (error) { if (!isNetworkFailure(error)) throw error; }
+    if (connectionState() !== "online") {
+      if (local || cached) return local || cached.value;
+      if (member?.role === "owner") {
+        const backup = await readDeviceBackup(uid,tenantId);
+        if (backup) return { ...backup.data, revision:backup.source.revision };
       }
-      emit("orbita:workspace-sync", {
-        key,
-        status: globalThis.navigator?.onLine === false ? "cached" : cached.lastValidationFailed ? "failed" : "ok",
-        checkedAt: cached.validatedAt || 0,
-        lastUpdatedAt: cached.updatedAt || cached.validatedAt || 0,
-        failedSince: cached.failedSince || 0,
-      });
-      if (Date.now() - cached.validatedAt >= WORKSPACE_REVALIDATE_MS) void this.validateWorkspace(tenantId, _member, page).catch(() => {});
-      return cached.value;
+      throw Error("Esta tela ainda não foi preparada neste dispositivo. Conecte-se e prepare os dados offline.");
     }
-    if (_member?.role === "owner") {
-      try {
-        if (globalThis.navigator?.onLine === false) {
-          const backup = await readDeviceBackup(uid, tenantId);
-          if (backup) return { ...backup.data, revision: backup.source.revision };
-        }
-        return await this.fetchWorkspace(tenantId, page, key);
-      } catch (error) {
-        if (!isNetworkFailure(error)) throw error;
-        const backup = await readDeviceBackup(uid, tenantId);
-        if (backup) return { ...backup.data, revision: backup.source.revision };
-        throw error;
-      }
+    if (cached || local) {
+      const value = local && (!cached || local.revision >= cached.revision) ? local : cached.value;
+      // A tela abre imediatamente. A verificação remota ocorre em segundo plano.
+      void this.validateWorkspace(tenantId,member,page,true).catch(() => {});
+      return value;
     }
-    return this.fetchWorkspace(tenantId, page, key);
+    try { return await this.fetchWorkspace(tenantId,page,key); }
+    catch (error) {
+      if (!isNetworkFailure(error)) throw error;
+      markUnavailable();
+      const backup = member?.role === "owner" ? await readDeviceBackup(uid,tenantId) : null;
+      if (backup) return { ...backup.data, revision:backup.source.revision };
+      throw Error("Servidor indisponível e esta tela ainda não está salva neste dispositivo.", { cause:error });
+    }
+  },
+  async prepareOffline(tenantId, force = false) {
+    const uid = firebase.auth.currentUser?.uid;
+    if (!uid || connectionState() !== "online") return false;
+    if (!(await syncPreferences(uid,tenantId)).cache) return false;
+    await this.ownedEstablishments().catch(() => {});
+    return prepareOfflineWorkspace(uid,tenantId,httpsCallable(firebase.functions,"workspace",{ timeout:12000 }),
+      () => firebase.auth.currentUser?.uid,force,warmWorkspaceMedia);
+  },
+  async reconnect(tenantId) {
+    if (!tenantId || globalThis.navigator?.onLine === false) throw Error("Verifique a conexão de rede.");
+    await withDeadline(httpsCallable(firebase.functions,"workspace",{ timeout:8000 })({ tenantId,checkOnly:true }));
+    markUnavailable(false);
+    setManualOffline(false);
+    return true;
   },
   async fetchWorkspace(tenantId, page = "overview", key) {
     const uid = firebase.auth.currentUser?.uid;
@@ -316,7 +334,9 @@ export const firebaseRepository = {
     if (!requestKey.startsWith(`${uid}:`)) return null;
     if (workspaceInflight.has(requestKey)) return workspaceInflight.get(requestKey);
     const epoch = workspaceEpoch.get(tenantId) || 0;
-    const request = httpsCallable(firebase.functions, "workspace")({ tenantId, page }).then(async ({ data }) => {
+    const request = withDeadline(httpsCallable(firebase.functions, "workspace", { timeout:12000 })({ tenantId, page })).then(async ({ data }) => {
+      const prepared = await readOfflinePage(uid,tenantId,page);
+      if (prepared?.revision === data.revision) data = { ...data, ...prepared };
       if (firebase.auth.currentUser?.uid === uid && (workspaceEpoch.get(tenantId) || 0) === epoch) {
         const fetchedAt = Date.now();
         const entry = { value: data, revision: Number(data.revision) || 0, validatedAt: fetchedAt, updatedAt: fetchedAt, lastValidationFailed: false, failedSince: 0 };
@@ -331,7 +351,7 @@ export const firebaseRepository = {
   },
   async validateWorkspace(tenantId, _member, page = "overview", force = false) {
     const uid = firebase.auth.currentUser?.uid;
-    if (!uid) return null;
+    if (!uid || connectionState() !== "online") return null;
     const key = `${uid}:${tenantId}:${page}`;
     if (validationInflight.has(key)) return validationInflight.get(key);
     const request = (async () => {
@@ -343,6 +363,7 @@ export const firebaseRepository = {
         cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0, updatedAt: saved.updatedAt || saved.validatedAt || 0 };
         workspaceCache.set(key, cached);
       }
+      if (!cached) return this.fetchWorkspace(tenantId,page,key);
       if (firebase.auth.currentUser?.uid !== uid) return cached.value;
       const retryInterval = cached.lastValidationFailed ? WORKSPACE_RETRY_MS : WORKSPACE_REVALIDATE_MS;
       if (!force && Date.now() - (cached.attemptedAt || cached.validatedAt) < retryInterval) return cached.value;
@@ -350,7 +371,7 @@ export const firebaseRepository = {
       workspaceCache.set(key, cached);
       try {
         if (firebase.auth.currentUser?.uid !== uid) return cached.value;
-        const result = await httpsCallable(firebase.functions, "workspace")({ tenantId, page, checkOnly: true });
+        const result = await withDeadline(httpsCallable(firebase.functions, "workspace")({ tenantId, page, checkOnly:true }));
         if (firebase.auth.currentUser?.uid !== uid) return cached.value;
         const revision = Number(result.data.revision) || 0;
         if (revision !== cached.revision) {
@@ -370,9 +391,12 @@ export const firebaseRepository = {
         if (firebase.auth.currentUser?.uid !== uid) return cached.value;
         if (["functions/permission-denied", "functions/unauthenticated"].includes(error?.code)) {
           invalidateWorkspace(tenantId);
+          await persistentDelete(key => key.startsWith(`workspace:${uid}:${tenantId}:`));
+          await syncStore.delete(`offline-workspace:${uid}:${tenantId}`);
           emit("orbita:access-denied", { uid, tenantId, message: error.message });
           throw error;
         }
+        if (isNetworkFailure(error)) markUnavailable();
         cached.lastValidationFailed = true;
         cached.failedSince = cached.failedSince || Date.now();
         workspaceCache.set(key, cached);
@@ -388,7 +412,7 @@ export const firebaseRepository = {
     let active = true, running = false;
     const uid = firebase.auth.currentUser?.uid;
     const refresh = async () => {
-      if (!active || running || globalThis.navigator?.onLine === false || document.visibilityState !== "visible") return;
+      if (!active || running || connectionState() !== "online" || document.visibilityState !== "visible") return;
       running = true;
       try {
         const { data } = await httpsCallable(firebase.functions, "workspace")({ tenantId, page: "sales" });
@@ -402,15 +426,30 @@ export const firebaseRepository = {
     window.addEventListener("online", refresh);
     return () => { active = false; clearInterval(timer); window.removeEventListener("online", refresh); };
   },
-  async flushOffline(tenantId) {
+  async flushAllOffline(activeTenant) {
+    if (connectionState() !== "online") return;
     const uid = firebase.auth.currentUser?.uid;
-    try { await flushMedia(tenantId); }
-    catch (error) { if (isMediaNetworkFailure(error)) return; throw error; }
+    if (!uid) return;
+    const tenants = new Set((await syncStore.all()).filter(item => item.uid === uid && item.status === "pending").map(item => item.tenantId));
+    if (activeTenant) tenants.add(activeTenant);
+    for (const tenant of tenants) {
+      if (connectionState() !== "online") break;
+      await this.flushOffline(tenant).catch(() => {});
+    }
+  },
+  async flushOffline(tenantId) {
+    if (connectionState() !== "online") return;
+    const uid = firebase.auth.currentUser?.uid;
+    try { await withDeadline(flushMedia(tenantId),15000); }
+    catch (error) { if (isMediaNetworkFailure(error)) { markUnavailable(); return; } throw error; }
     await flushQueue(uid, tenantId, async (item) => {
-      const { data } = await httpsCallable(firebase.functions, "command", { timeout: 120000 })({
+      let response;
+      try { response = await withDeadline(httpsCallable(firebase.functions, "command", { timeout:120000 })({
         tenantId: item.tenantId, action: item.action, payload: item.payload, commandId: item.commandId,
-        actorUid: item.uid, ...(Number.isSafeInteger(item.baseRevision) ? { baseRevision: item.baseRevision } : {}),
-      });
+        actorUid: item.uid, ...(Number.isSafeInteger(item.baseRevision) ? { baseRevision:item.baseRevision } : {}),
+      }), 15000); }
+      catch (error) { if (isNetworkFailure(error)) markUnavailable(); throw error; }
+      const { data } = response;
       invalidateAfterWrite(tenantId);
       emit("orbita:offline-synced", { uid, tenantId });
       return data;
@@ -491,7 +530,7 @@ export const firebaseRepository = {
         invalidateAfterWrite(tenantId);
         return data;
       }
-      await this.flushOffline(tenantId);
+      if (connectionState() === "online") await this.flushOffline(tenantId);
       const item = await syncStore.item(seq);
       if (item?.status === "failed") {
         if (["functions/invalid-argument", "functions/failed-precondition", "functions/permission-denied", "functions/not-found", "functions/already-exists"].includes(item.errorCode)) {
@@ -500,8 +539,10 @@ export const firebaseRepository = {
         }
         throw Error(item.error);
       }
-      return item?.status === "synced" ? item.result : { queued: true };
+      return item?.status === "synced" ? item.result : { queued:true, ...(action === "financeSupplier" ? { supplierId:item?.commandId } : {}) };
     }
+    if (connectionState() !== "online")
+      throw Error("Esta operação exige conexão com o Firebase. Reconecte para continuar.");
     if (action === "tenantData") {
       const result = (await httpsCallable(firebase.functions, "tenantData", { timeout: 540000 })({
         tenantId,

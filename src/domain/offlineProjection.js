@@ -6,6 +6,43 @@ export function projectPendingArchives(data, items) {
   for (const item of items) {
     if (item.status !== "pending") continue;
     const payload = item.payload || {};
+    const simpleCollection = { customer:"customers", supplier:"suppliers", financeSupplier:"suppliers", entry:"entries" }[item.action];
+    if (simpleCollection && item.commandId && Array.isArray(result[simpleCollection])) {
+      if (!result[simpleCollection].some(row => row.id === item.commandId)) {
+        const row = { ...payload, id:item.commandId, createdAt:item.createdAt, pendingSync:true,
+          ...(item.action === "customer" ? { stage:"new", interactions:[] } : {}) };
+        result = { ...result, [simpleCollection]:[row, ...result[simpleCollection]] };
+      }
+      continue;
+    }
+    if (item.action === "sale" && Array.isArray(result.products)) {
+      const rows = [];
+      let total = 0;
+      let valid = Array.isArray(payload.items);
+      for (const line of payload.items || []) {
+        const product = result.products.find(row => row.id === line.productId);
+        const service = result.settings?.barbershop?.services?.find(row => row.id === line.serviceId);
+        const quantity = Number(line.quantity) * (line.pack === "package" ? Number(product?.packSize || 1) : 1);
+        const unitPrice = Number(product?.price ?? service?.priceCents);
+        if ((!product && !service) || !Number.isSafeInteger(quantity) || quantity < 1 || !Number.isSafeInteger(unitPrice)) { valid = false; break; }
+        const amount = quantity * unitPrice;
+        total += amount;
+        rows.push({ ...line, product:product?.name || service?.name, quantity, unitPrice, total:amount, type:product ? "product" : "service" });
+      }
+      if (valid && Number.isSafeInteger(total)) {
+        const pending = result.settings?.salePolicy === "approval";
+        const sale = { id:payload.requestId, items:rows, payments:payload.payments || [], total,
+          customerId:payload.customerId || "", product:rows.map(row => row.product).join(", "),
+          quantity:rows.reduce((n,row) => n + row.quantity,0), status:pending ? "pending" : "completed",
+          date:item.createdAt, createdAt:item.createdAt, pendingSync:true };
+        const products = pending ? result.products : result.products.map(product => {
+          const quantity = rows.filter(row => row.productId === product.id).reduce((n,row) => n + row.quantity,0);
+          return quantity ? { ...product, stock:product.stock - quantity, pendingSync:true } : product;
+        });
+        result = { ...result, products, ...(Array.isArray(result.sales) ? { sales:[sale, ...result.sales.filter(row => row.id !== sale.id)] } : {}) };
+      }
+      continue;
+    }
     if (item.action === "product" && payload.id && Array.isArray(result.products)) {
       const old = result.products.find(row => row.id === payload.id);
       const product = { ...old, ...payload, id:payload.id, stock:old?.stock || 0, pendingSync:true };
@@ -14,6 +51,12 @@ export function projectPendingArchives(data, items) {
     }
     if (item.action === "productImage" && Array.isArray(result.products)) {
       result = { ...result, products:result.products.map(row => row.id === payload.id ? { ...row, imageId:payload.imageId, pendingSync:true } : row) };
+      continue;
+    }
+    if (["settings","websiteSettings","barbershopSettings"].includes(item.action) && result.settings) {
+      const changes = item.action === "websiteSettings" ? { publicSite:payload } :
+        item.action === "barbershopSettings" ? { barbershop:payload } : payload;
+      result = { ...result, settings:{ ...result.settings, ...changes, pendingSync:true } };
       continue;
     }
     if (item.action === "companyLogo" && result.settings) {
