@@ -7,7 +7,7 @@ export const OFFLINE_PAGES = {
   reports:["properties","employees","products","sales","entries","movements","serviceVisits","appointments","receipts","customerLedger","employeeLedger"],
   sales:["sales","customers","products"], customers:["customers","customerLedger","sales"],
   services:["customers","serviceVisits","appointments","employees"], loyalty:["customers","loyaltyVisits"],
-  suppliers:["suppliers"], team:["employees"], vouchers:["employees","employeeLedger"],
+  suppliers:["suppliers"], team:["employees","audit"], vouchers:["employees","employeeLedger"],
   finance:["entries","suppliers"], menus:["menus","products"], backup:[], settings:[],
 };
 export const bundleKey = (uid, tenant) => `offline-workspace:${uid}:${tenant}`;

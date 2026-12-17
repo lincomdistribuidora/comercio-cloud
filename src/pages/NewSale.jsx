@@ -1,3 +1,4 @@
+import { paymentChoices, productUnitPrice } from "../../functions/src/domain/paymentPrices.js";
 import { readSaleDraft } from "../domain/saleDraft";
 import { Autocomplete } from "../components/Autocomplete";
 import { ProductPicker, ProductIcon } from "../components/ProductPicker";
@@ -10,7 +11,7 @@ import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell } from "../components/ui";
 import { cents, can } from "../domain/policy";
-import { PAYMENT_METHODS, customerSummary } from "../domain/customerAccount";
+import { customerSummary } from "../domain/customerAccount";
 import { money, Packaging } from "./shared";
 /** Rascunho por usuário/loja. Nenhuma etapa grava estoque ou caixa antes da confirmação. */
 export function NewSale({
@@ -36,6 +37,8 @@ export function NewSale({
   const services = servicesEnabled && Array.isArray(settings.barbershop?.services)
     ? settings.barbershop.services.filter((item) => item.active !== false)
     : [];
+  const priceChoices = paymentChoices(availableProducts);
+  const methodLabel = (id) => priceChoices.find(row => row.id === id)?.id.startsWith("custom-") ? priceChoices.find(row => row.id === id).label : f(id);
   const pricedServices = services.filter((item) => Number.isSafeInteger(item.priceCents) && item.priceCents > 0);
   const isBarbershop = Array.isArray(settings.sectors) && settings.sectors.includes("barbershop");
   const { t } = useTranslation(),
@@ -47,6 +50,7 @@ export function NewSale({
       return (
         readSaleDraft(globalThis.sessionStorage, draftKey) || {
           items: [],
+          priceMethod: "pix",
           payments: [],
           customerId: saleContext?.customerId || "",
           requestId: crypto.randomUUID(),
@@ -55,6 +59,7 @@ export function NewSale({
     } catch {
       return {
         items: [],
+        priceMethod: "pix",
         payments: [],
         customerId: saleContext?.customerId || "",
         requestId: crypto.randomUUID(),
@@ -68,7 +73,7 @@ export function NewSale({
     [itemType, setItemType] = useState(() => availableProducts.length ? "product" : "service"),
     [quantity, setQuantity] = useState(1),
     [pack, setPack] = useState("unit"),
-    [method, setMethod] = useState("pix"),
+    [method, setMethod] = useState(draft.priceMethod || "pix"),
     [amount, setAmount] = useState(""),
     [error, setError] = useState(""),
     [accepted, setAccepted] = useState(false),
@@ -90,7 +95,7 @@ export function NewSale({
     const product = i.productId ? products.find((item) => item.id === i.productId) : null;
     const service = i.serviceId ? services.find((item) => item.id === i.serviceId) : null;
     const units = service ? i.quantity : i.quantity * (i.pack === "package" ? product?.packSize || 0 : 1);
-    const unitPrice = service ? Number(service.priceCents) || 0 : Number(product?.price) || 0;
+    const unitPrice = service ? Number(service.priceCents) || 0 : productUnitPrice(product, draft.priceMethod || "");
     return {
       ...i,
       product: service?.name || [product?.name, product?.variant].filter(Boolean).join(" • ") || u("missingProduct"),
@@ -214,6 +219,10 @@ export function NewSale({
       if (
         await run("sale", {
           ...draft,
+          payments: draft.payments.map(payment => {
+            const choice = priceChoices.find(row => row.id === payment.method);
+            return { ...payment, ...(choice?.id.startsWith("custom-") ? { label:choice.label } : {}) };
+          }),
           items: draft.items.map(({ productId, serviceId, quantity, pack }) => ({
             ...(productId ? { productId } : {}),
             ...(serviceId ? { serviceId } : {}),
@@ -293,6 +302,14 @@ export function NewSale({
           {error}
         </p>
       )}
+      {step === 0 && availableProducts.length > 0 && <Field label="Tabela de preço da venda">
+        <select value={draft.priceMethod || ""} disabled={draft.items.length > 0 || draft.payments.length > 0}
+          onChange={e => { setDraft({ ...draft, priceMethod:e.target.value }); if (e.target.value) setMethod(e.target.value); }}>
+          <option value="">Preço padrão</option>
+          {priceChoices.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}
+        </select>
+        <span className="text-xs">Escolha antes de adicionar itens. A primeira forma de pagamento também pode atualizar a tabela. Formas sem preço específico usam o preço padrão.</span>
+      </Field>}
       <Card title={u(["products", "payment", "review"][step])}>
         {step === 0 && (
           <>
@@ -444,11 +461,18 @@ export function NewSale({
               <Field label={t("sales.payment")}>
                 <select
                   value={method}
-                  onChange={(e) => setMethod(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setMethod(next);
+                    if (!draft.payments.length) {
+                      setDraft({ ...draft, priceMethod:next });
+                      setAmount("");
+                    }
+                  }}
                 >
-                  {PAYMENT_METHODS.map((m) => (
+                  {priceChoices.map(({ id:m }) => (
                     <option key={m} value={m}>
-                      {f(m)}
+                      {methodLabel(m)}
                     </option>
                   ))}
                 </select>
@@ -480,7 +504,7 @@ export function NewSale({
                   className="flex items-center justify-between gap-3 py-3"
                 >
                   <span>
-                    {f(p.method)} • <b>{m(p.amount)}</b>
+                    {methodLabel(p.method)} • <b>{m(p.amount)}</b>
                   </span>
                   <Button
                     secondary
@@ -537,7 +561,7 @@ export function NewSale({
               </p>
               {draft.payments.map((p) => (
                 <p key={p.key} className="text-sm">
-                  {f(p.method)} • {m(p.amount)}
+                  {methodLabel(p.method)} • {m(p.amount)}
                 </p>
               ))}
             </div>

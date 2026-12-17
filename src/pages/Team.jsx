@@ -22,8 +22,10 @@ export function Team({ data: d, member, run, busy }) {
   const vouchersEnabled = enabledModules.includes("employee_vouchers");
   const availablePermissions = PERMISSIONS.filter(
     (permission) =>
-      ["files.manage", "data.import"].includes(permission) ||
-      filterPermissionsForModules([permission], enabledModules).length > 0,
+      !(isFirebase && permission === "files.manage") && (
+        ["files.manage", "data.import"].includes(permission) ||
+        filterPermissionsForModules([permission], enabledModules).length > 0
+      ),
   );
   const [edit, setEdit] = useState(null),
     [role, setRole] = useState("seller"),
@@ -35,7 +37,7 @@ export function Team({ data: d, member, run, busy }) {
       ...f,
       uid: edit?.uid || "",
       role,
-      permissions,
+      permissions:permissions.filter(p => availablePermissions.includes(p)),
       salary: cents(f.salary),
       voucherEnabled: f.voucherEnabled === "on",
       voucherLimit: cents(f.voucherLimit || 0),
@@ -172,11 +174,7 @@ export function Team({ data: d, member, run, busy }) {
             </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            {availablePermissions.filter(
-              (p) =>
-                !isFirebase ||
-                (p !== "files.manage" && p !== "tables.configure"),
-            ).map((p) => (
+            {availablePermissions.map((p) => (
               <label
                 key={p}
                 className="flex items-center gap-2 rounded-xl border border-slate-100 dark:border-slate-700 p-3 text-sm"
@@ -210,6 +208,23 @@ export function Team({ data: d, member, run, busy }) {
           )}
         </form>
       </Card>
+      {member?.role === "owner" && <Card title="Auditoria de operações" collapsible description="Consulte as ações registradas no estabelecimento, com responsável e data.">
+        {!(d.audit || []).length ? <p className="text-sm">Nenhuma operação disponível nesta consulta.</p> :
+          <div className="space-y-2">{[...(d.audit || [])].sort((a,b) => String(b.date || "").localeCompare(String(a.date || ""))).map(row => {
+            const detail = row.detail || {};
+            const actor = employees.find(employee => employee.uid === row.actorUid || employee.id === row.actorUid);
+            const target = employees.find(employee => employee.uid === detail.targetUid || employee.id === detail.targetUid);
+            return <article key={row.id} className="rounded-xl border border-slate-300 p-3 text-sm dark:border-slate-700">
+              <p className="font-semibold">{row.action === "employee" ? "Alteração de funcionário e acesso" : row.action === "inventoryCount" ? "Conferência de inventário" : row.action === "product" ? "Cadastro ou alteração de produto" : row.action}</p>
+              <p>{row.date ? new Date(row.date).toLocaleString("pt-BR") : "Data indisponível"} · Responsável: {actor?.name || row.actorUid}</p>
+              {detail.targetUid && <p>Funcionário: {target?.name || detail.targetUid} · Perfil: {detail.role} · {detail.active ? "Ativo" : "Inativo"}</p>}
+              {Array.isArray(detail.permissions) && <p className="break-words">Permissões: {detail.permissions.join(", ") || "Nenhuma"}</p>}
+              {detail.productId && <p>Produto: {detail.name || detail.productId}{detail.counted != null ? " · Contagem: " + detail.counted : ""}</p>}
+              {detail.reason && <p>Motivo: {detail.reason}</p>}
+              {detail.saleId && <p>Venda: {detail.saleId}</p>}
+            </article>;
+          })}</div>}
+      </Card>}
       <Card title={t("nav.team")}>
         <Table
           headers={[
@@ -257,7 +272,7 @@ export function Team({ data: d, member, run, busy }) {
                   onClick={() => {
                     setEdit(e);
                     setRole(e.role);
-                    setPermissions(e.permissions);
+                    setPermissions((e.permissions || []).filter(p => availablePermissions.includes(p)));
                   }}
                 >
                   {t("edit")}

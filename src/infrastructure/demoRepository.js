@@ -1,3 +1,4 @@
+import { productUnitPrice, validatePaymentPrices, paymentChoices } from "../../functions/src/domain/paymentPrices.js";
 import { validateMenu } from "../domain/menus.js";
 import { modulesForIndustries } from "../domain/industryCatalog.js";
 import {
@@ -1055,9 +1056,28 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           throw Error("Embalagem inválida.");
         const minStock = stockNumber(payload.minStock ?? 0, "Estoque mínimo");
         payload = { ...payload, minStock };
+        if (payload.paymentPrices !== undefined) validatePaymentPrices(payload.paymentPrices);
         const old = d.products.find((x) => x.id === payload.id);
+        if (payload.openingInventory) {
+          need("stock.adjust");
+          if (old || !Number.isSafeInteger(payload.openingInventory.counted) || payload.openingInventory.counted < 0 || !payload.openingInventory.reason?.trim()) throw Error("Inventário inválido.");
+        }
         if (old) Object.assign(old, payload, { stock: old.stock });
-        else d.products.push({ ...payload, id: id(), stock: 0 });
+        else {
+          const productId = payload.id || id();
+          d.products.push({ ...payload, id:productId, stock:payload.openingInventory?.counted || 0 });
+          if (payload.openingInventory) d.movements.unshift({ id:id(), productId, product:payload.name,
+            delta:payload.openingInventory.counted, stockBefore:0, stockAfter:payload.openingInventory.counted,
+            reason:payload.openingInventory.reason, kind:"opening", date:new Date().toISOString(), actorUid:member.uid });
+        }
+      }
+      if (action === "inventoryCount") {
+        need("stock.adjust");
+        const product = d.products.find(p => p.id === payload.productId && !p.archived);
+        if (!product || product.stock !== payload.expectedStock || !Number.isSafeInteger(payload.counted) || payload.counted < 0 || !payload.reason?.trim()) throw Error("Contagem inválida ou saldo alterado.");
+        const delta = payload.counted - product.stock;
+        product.stock = payload.counted;
+        d.movements.unshift({ id:payload.requestId, productId:product.id, product:product.name, delta, reason:payload.reason, date:new Date().toISOString(), actorUid:member.uid });
       }
       if (action === "movement") {
         need("stock.adjust");
@@ -1108,7 +1128,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
             productId: p.id,
             product: p.name,
             quantity: q + (old?.quantity || 0),
-            unitPrice: p.price,
+            unitPrice: productUnitPrice(p, payload.priceMethod || ""),
           });
         }
         const items = [...merged.values()].map((i) => ({
@@ -1118,12 +1138,13 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         const total = items.reduce((n, i) => n + i.total, 0);
         if (!Number.isSafeInteger(total) || total <= 0 || total > 1e11)
           throw new Error("Total da venda inválido.");
-        const payments = validPayments(
-          payload.payments ??
-            (payload.payment === "credit"
-              ? []
-              : [{ method: payload.payment || "cash", amount: total }]),
-        );
+        const inputPayments = payload.payments ??
+          (payload.payment === "credit" ? [] : [{ method:payload.payment || "cash", amount:total }]);
+        const choices = paymentChoices(d.products).map(row => row.id);
+        if (!Array.isArray(inputPayments) || inputPayments.length > 30 ||
+            inputPayments.some(row => !choices.includes(row.method) || !Number.isSafeInteger(row.amount) || row.amount <= 0 || row.amount > 1e11))
+          throw Error("Pagamentos inválidos.");
+        const payments = inputPayments.map(({ method, amount, label }) => ({ method, amount, ...(label ? { label } : {}) }));
         const paid = payments.reduce((n, p) => n + p.amount, 0);
         const customerId = payload.customerId || "";
         if (

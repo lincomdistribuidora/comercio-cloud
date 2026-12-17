@@ -1,3 +1,9 @@
+## 0.52.0
+
+- Preços por forma de pagamento e formas personalizadas por produto.
+- Inventário inicial, conferência de estoque e consulta de auditoria.
+- Correção da atribuição de permissões de gerente.
+
 ## [0.51.0] - 2026-12-17
 
 ### Added

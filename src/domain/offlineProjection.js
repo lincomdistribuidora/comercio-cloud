@@ -1,3 +1,4 @@
+import { productUnitPrice } from "../../functions/src/domain/paymentPrices.js";
 // Projeções locais ficam marcadas como pendentes até a confirmação do servidor.
 // Valores financeiros e estoque permanecem confirmados pelo servidor.
 export function projectPendingArchives(data, items) {
@@ -23,7 +24,7 @@ export function projectPendingArchives(data, items) {
         const product = result.products.find(row => row.id === line.productId);
         const service = result.settings?.barbershop?.services?.find(row => row.id === line.serviceId);
         const quantity = Number(line.quantity) * (line.pack === "package" ? Number(product?.packSize || 1) : 1);
-        const unitPrice = Number(product?.price ?? service?.priceCents);
+        const unitPrice = product ? productUnitPrice(product, payload.priceMethod || "") : Number(service?.priceCents);
         if ((!product && !service) || !Number.isSafeInteger(quantity) || quantity < 1 || !Number.isSafeInteger(unitPrice)) { valid = false; break; }
         const amount = quantity * unitPrice;
         total += amount;
@@ -45,8 +46,21 @@ export function projectPendingArchives(data, items) {
     }
     if (item.action === "product" && payload.id && Array.isArray(result.products)) {
       const old = result.products.find(row => row.id === payload.id);
-      const product = { ...old, ...payload, id:payload.id, stock:old?.stock || 0, pendingSync:true };
+      const product = { ...old, ...payload, id:payload.id, stock:old?.stock ?? payload.openingInventory?.counted ?? 0, pendingSync:true };
       result = { ...result, products:old ? result.products.map(row => row.id === payload.id ? product : row) : [product, ...result.products] };
+      if (!old && payload.openingInventory && Array.isArray(result.movements)) {
+        result = { ...result, movements:[{ id:item.commandId, productId:payload.id, product:payload.name,
+          delta:payload.openingInventory.counted, stockBefore:0, stockAfter:payload.openingInventory.counted,
+          reason:payload.openingInventory.reason, kind:"opening", date:item.createdAt, pendingSync:true }, ...result.movements] };
+      }
+      continue;
+    }
+    if (item.action === "inventoryCount" && Array.isArray(result.products)) {
+      const product = result.products.find(row => row.id === payload.productId);
+      result = { ...result, products:result.products.map(row => row.id === payload.productId ? { ...row, stock:payload.counted, pendingSync:true } : row),
+        ...(product && Array.isArray(result.movements) ? { movements:[{ id:payload.requestId, productId:product.id,
+          product:product.name, delta:payload.counted - product.stock, stockBefore:product.stock, stockAfter:payload.counted,
+          reason:payload.reason, kind:"count", date:item.createdAt, pendingSync:true }, ...result.movements] } : {}) };
       continue;
     }
     if (item.action === "productImage" && Array.isArray(result.products)) {

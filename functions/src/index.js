@@ -1,3 +1,4 @@
+import { validatePaymentPrices, productUnitPrice, paymentChoices, customPaymentId } from "./domain/paymentPrices.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { OFFLINE_COMMANDS, validCommandId } from "./domain/offlineCommands.js";
 import { defineSecret } from "firebase-functions/params";
@@ -185,10 +186,10 @@ function selectedCatalogValues(value, allowed, fallback = []) {
 const PERMISSIONS = [
   "products.write", "sales.create", "sales.approve", "stock.adjust",
   "employees.manage", "finance.manage", "data.import", "reports.view",
-  "website.manage", "properties.manage", "customers.manage", "transport.manage", "transport.admin", "transport.staff", "transport.maintenance", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate",
+  "website.manage", "properties.manage", "customers.manage", "tables.configure", "transport.manage", "transport.admin", "transport.staff", "transport.maintenance", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate",
 ];
 const MODULE_PERMISSIONS = {
-  products: ["products.write"], sales: ["sales.create", "sales.approve"],
+  menus: ["tables.configure"], products: ["products.write"], sales: ["sales.create", "sales.approve"],
   stock: ["stock.adjust"], team: ["employees.manage"], finance: ["finance.manage"],
   reports: ["reports.view"], website: ["website.manage"],
   property_management: ["properties.manage"],
@@ -208,7 +209,7 @@ function permissionsForSectors(sectors, selectedModules) {
   const defaults = modulesForSectors(sectors);
   const compatible = compatibleModulesForSectors(sectors);
   const enabled = new Set((Array.isArray(selectedModules) ? selectedModules : defaults).filter((module) => compatible.includes(module)));
-  return new Set([...enabled].flatMap((module) => MODULE_PERMISSIONS[module] || []));
+  return new Set(["data.import", ...[...enabled].flatMap((module) => MODULE_PERMISSIONS[module] || [])]);
 }
 /** Produz erros de domínio legíveis pelo SDK callable. */
 function fail(message, code = "invalid-argument") {
@@ -951,7 +952,7 @@ async function handleCommand(req, meter) {
     const actionModules = {
       product: "products", productImage: "products", productIcons: "products", productCategories: "products",
       sale: "sales", approve: "sales",
-      movement: "stock", stockReceipt: "stock",
+      movement: "stock", inventoryCount: "stock", stockReceipt: "stock",
       menuSave: "menus", menuDelete: "menus",
       property: "property_management", propertyAttachment: "property_management", propertyScene: "property_management", propertyTour: "property_management", propertyRoom: "property_management",
       employee: "team",
@@ -987,7 +988,18 @@ async function handleCommand(req, meter) {
       const productColor = typeof requestedProductColor === "string" && /^#[0-9a-f]{6}$/i.test(requestedProductColor) ? requestedProductColor : "#0f766e";
       const imageId = p.imageId ? identifier(p.imageId) : (previous.imageId || "");
       if (imageId && !/^[a-f0-9-]{36}$/i.test(imageId)) fail("Imagem inválida.");
+      let openingInventory = null;
+      if (p.openingInventory) {
+        need("stock.adjust");
+        if (!enabledModules.has("stock") || old.exists) fail("Inventário inicial disponível apenas para novos produtos com estoque habilitado.");
+        openingInventory = { counted:integer(p.openingInventory.counted, 0, 1e12), reason:text(p.openingInventory.reason, 200) };
+      }
+      let paymentPrices = previous.paymentPrices || [];
+      if (hasField("paymentPrices")) {
+        try { paymentPrices = validatePaymentPrices(p.paymentPrices); } catch (error) { fail(error.message); }
+      }
       set(r, {
+        paymentPrices,
         name: text(p.name),
         sku: optionalText("sku", 50),
         category: optionalText("category", 60),
@@ -1007,13 +1019,16 @@ async function handleCommand(req, meter) {
         price: hasField("price") ? integer(p.price, 0, 1e11) : integer(previous.price || 0, 0, 1e11),
         cost: hasField("cost") ? integer(p.cost, 0, 1e11) : integer(previous.cost || 0, 0, 1e11),
         minStock: hasField("minStock") ? integer(p.minStock ?? 0) : integer(previous.minStock || 0),
-        stock: previous.stock || 0,
+        stock: openingInventory?.counted ?? previous.stock ?? 0,
         imageId,
         imageSource: imageId ? (p.imageSource !== undefined ? (p.imageSource ? validateProductImageSource(p.imageSource) : "") : (previous.imageSource || "")) : "",
         supplierOffers: previous.supplierOffers || [],
         createdAt: previous.createdAt || stamp(),
         updatedAt: stamp(),
       });
+      if (openingInventory) set(ref("movements"), { productId:r.id, product:p.name, delta:openingInventory.counted,
+        stockBefore:0, stockAfter:openingInventory.counted, counted:openingInventory.counted, kind:"opening",
+        reason:openingInventory.reason, date:now, actorUid:uid, createdAt:stamp() });
     } else if (action === "productIcons") {
       need("products.write");
       if (member.role !== "owner") fail("Apenas o administrador da empresa pode gerenciar ícones.", "permission-denied");
@@ -1181,6 +1196,25 @@ async function handleCommand(req, meter) {
         kind: "expense", category: "variable", status: p.paid === true ? "paid" : "planned",
         amount: receiptTotal, due, receiptId: requestId, createdAt: stamp(),
       });
+    } else if (action === "inventoryCount") {
+      need("stock.adjust");
+      const productId = identifier(p.productId), requestId = identifier(p.requestId);
+      const movementRef = ref("movements", requestId);
+      if ((await meteredGet(tx, movementRef)).exists) return { ok:true, replayed:true };
+      const productRef = ref("products", productId);
+      const snapshot = await meteredGet(tx, productRef);
+      if (!snapshot.exists || snapshot.get("archived") === true) fail("Produto não encontrado.");
+      const product = snapshot.data();
+      const counted = integer(p.counted, 0, 1e12);
+      const expected = integer(p.expectedStock, -1e12, 1e12);
+      if (product.stock !== expected) fail("O estoque mudou. Atualize a contagem antes de confirmar.", "aborted");
+      if (!["opening", "count"].includes(p.kind)) fail("Tipo de inventário inválido.");
+      if (p.kind === "opening" && expected !== 0) fail("O estoque inicial exige saldo zero.");
+      const reason = text(p.reason, 200);
+      const delta = counted - expected;
+      set(productRef, { stock:counted, updatedAt:stamp() }, true);
+      set(movementRef, { productId, product:product.name, delta, stockBefore:expected,
+        stockAfter:counted, counted, kind:p.kind, reason, date:now, actorUid:uid, createdAt:stamp() });
     } else if (action === "movement") {
       need("stock.adjust");
       const r = ref("products", identifier(p.productId)),
@@ -1203,6 +1237,8 @@ async function handleCommand(req, meter) {
       const saleRef = ref("sales", identifier(p.requestId));
       const existing = await meteredGet(tx, saleRef);
       if (existing.exists) return { id: saleRef.id, replayed: true };
+      if (p.priceMethod && !paymentChoices([]).some(row => row.id === p.priceMethod) &&
+          !/^custom-[a-z0-9-]{1,60}$/.test(p.priceMethod)) fail("Tabela de preço inválida.");
       const rawItems = p.items;
       if (!Array.isArray(rawItems) || !rawItems.length || rawItems.length > 100)
         fail("Adicione ao menos um produto ou serviço à venda.");
@@ -1256,7 +1292,7 @@ async function handleCommand(req, meter) {
         if (!snapshot?.exists || snapshot.get("archived") === true) fail("Produto não encontrado ou arquivado.");
         const product = snapshot.data();
         const amount = quantity({ quantity: item.quantity, pack: item.pack }, product);
-        const unitPrice = integer(product.price, 0, 1e11);
+        const unitPrice = integer(productUnitPrice(product, p.priceMethod || ""), 0, 1e11);
         const total = integer(amount * unitPrice, 1, 1e11);
         return {
           productId: item.productId,
@@ -1279,10 +1315,13 @@ async function handleCommand(req, meter) {
         ? (p.payment === "credit" ? [] : [{ method: p.payment || "cash", amount: total }])
         : (() => {
             if (!Array.isArray(p.payments) || p.payments.length > 30) fail("Pagamentos inválidos.");
-            return p.payments.map((payment) => ({
-              method: one(payment.method, ["cash", "pix", "credit_card", "debit_card"]),
-              amount: integer(payment.amount, 1, 1e11),
-            }));
+            const choices = paymentChoices([...productById.values()].map(snap => snap.data()));
+            return p.payments.map((payment) => {
+              const custom = typeof payment.label === "string" && payment.label.length <= 60 &&
+                payment.method?.startsWith("custom-") && customPaymentId(payment.label) === payment.method;
+              const method = custom ? payment.method : one(payment.method, choices.map(choice => choice.id));
+              return { method, amount:integer(payment.amount, 1, 1e11), ...(custom ? { label:payment.label.trim() } : {}) };
+            });
           })();
       const paid = integer(payments.reduce((sum, payment) => sum + payment.amount, 0), 0, total);
       const customerId = p.customerId ? identifier(p.customerId) : "";
@@ -1297,6 +1336,7 @@ async function handleCommand(req, meter) {
       const sale = {
         items,
         payments,
+        priceMethod:p.priceMethod || "",
         total,
         outstanding: pending ? 0 : total - paid,
         customerId,
@@ -2126,7 +2166,13 @@ async function handleCommand(req, meter) {
         }, true);
       } else fail("Informe se o aceite foi concedido ou revogado.", "invalid-argument");
     } else fail("Comando desconhecido.");
-    set(ref("audit"), { action, actorUid: uid, date: now, createdAt: stamp() });
+    const auditDetail = action === "employee" ? { targetUid:employeeUid, role:p.role, permissions:[...new Set(p.permissions)], active:p.active === true }
+      : action === "inventoryCount" ? { productId:p.productId, counted:p.counted, kind:p.kind, reason:p.reason }
+      : action === "product" ? { productId:p.id || "", name:p.name, ...(p.openingInventory ? { counted:p.openingInventory.counted, reason:p.openingInventory.reason } : {}) }
+      : action === "movement" ? { productId:p.productId, reason:p.reason }
+      : action === "sale" ? { saleId:p.requestId }
+      : {};
+    set(ref("audit"), { action, actorUid: uid, date: now, detail:auditDetail, createdAt: stamp() });
     tx.set(
       ref("metrics", "usage"),
       {

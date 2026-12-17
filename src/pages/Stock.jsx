@@ -1,3 +1,4 @@
+import { InventoryCountFields } from "../components/InventoryCountFields";
 import { Autocomplete } from "../components/Autocomplete";
 import { StockInventory } from "../components/StockInventory";
 import { StockHistory } from "../components/StockHistory";
@@ -26,6 +27,8 @@ export function Stock({ data: d, member, run, busy, tenantId, onOpenProducts }) 
     (product) => stockStatus(product) !== "normal",
   );
   const [attentionVersion, setAttentionVersion] = useState(0);
+  const [countProduct, setCountProduct] = useState("");
+  const countedProduct = activeProducts.find(product => product.id === countProduct);
   return (
     <div className="space-y-6">
       {!!attention.length && (
@@ -145,6 +148,21 @@ export function Stock({ data: d, member, run, busy, tenantId, onOpenProducts }) 
           )}
         </Card>
       )}
+      {can(member, "stock.adjust") && <Card title="Conferência de inventário" collapsible description="Registre a contagem física e mantenha o histórico de auditoria.">
+        <form className="space-y-4" onSubmit={async e => {
+          e.preventDefault();
+          const values = form(e);
+          if (!countedProduct || values.inventoryCount === "") return;
+          const ok = await run("inventoryCount", { productId:countedProduct.id, requestId:crypto.randomUUID(),
+            expectedStock:countedProduct.stock, counted:Number(values.inventoryCount), reason:values.inventoryReason, kind:"count" });
+          if (ok) setCountProduct("");
+        }}>
+          <Field label="Produto"><Autocomplete required value={countProduct} onChange={setCountProduct}
+            options={activeProducts.map(product => ({ value:product.id, label:product.name, description:product.stock + " " + product.unit }))} /></Field>
+          {countedProduct && <InventoryCountFields key={countedProduct.id + ":" + countedProduct.stock} initialStock={countedProduct.stock} />}
+          <Button disabled={busy || !countedProduct}>Confirmar contagem</Button>
+        </form>
+      </Card>}
       <StockHistory movements={Array.isArray(d?.movements) ? d.movements : []} locale={settings.locale} />
     </div>
   );
