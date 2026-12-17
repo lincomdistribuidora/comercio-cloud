@@ -51,7 +51,6 @@ export function Businesses({ run, busy, tenantId }) {
     const load = () => refreshRows(false).catch((e) => { if (active) setError(e.message); });
     const onOwnedUpdate = (event) => { if (active && event.detail?.data) setRows(event.detail.data); };
     window.addEventListener("orbita:owned-updated", onOwnedUpdate);
-    window.addEventListener("orbita:queue-updated", refreshWhenVisible);
     void refreshRows(false).catch((e) => { if (active) setError(e.message); });
     const refreshTimer = window.setInterval(load, 5 * 60_000);
     // A elegibilidade é calculada no servidor a partir dos pagamentos confirmados.
@@ -59,6 +58,7 @@ export function Businesses({ run, busy, tenantId }) {
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") load();
     };
+    window.addEventListener("orbita:queue-updated", refreshWhenVisible);
     window.addEventListener("focus", refreshWhenVisible);
     window.addEventListener("pageshow", refreshWhenVisible);
     document.addEventListener("visibilitychange", refreshWhenVisible);

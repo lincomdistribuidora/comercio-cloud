@@ -1,3 +1,7 @@
+## 0.53.2
+
+- Corrige a abertura de Empresas e filiais ao registrar o evento de sincronização após inicializar o callback.
+
 ## 0.53.1
 
 - Corrige ajustes percentuais e preços finais por pagamento, com entrada decimal em vírgula ou ponto e conversão ao trocar o tipo.
