@@ -109,16 +109,23 @@ export function Card({
   defaultOpen = false,
   description = "",
 }) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const surface = "min-w-0 rounded-2xl border border-slate-200 dark:border-slate-700 bg-surface shadow-sm";
   if (collapsible) {
     return (
-      <details open={defaultOpen} className={`group ${surface}`}>
+      <details
+        open={isOpen}
+        onToggle={(event) => {
+          if (event.target === event.currentTarget) setIsOpen(event.currentTarget.open);
+        }}
+        className={surface}
+      >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
             {title && <span className="block font-semibold">{title}</span>}
             {description && <span className="mt-0.5 block text-xs font-normal text-slate-600 dark:text-slate-300">{description}</span>}
           </span>
-          <span className="grid size-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-surface text-slate-600 transition-transform duration-200 group-open:rotate-180 dark:border-slate-700 dark:text-slate-200">
+          <span className={`grid size-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-surface text-slate-600 transition-transform duration-200 dark:border-slate-700 dark:text-slate-200 ${isOpen ? "rotate-180" : ""}`}>
             <ChevronDown size={18} aria-hidden="true" />
           </span>
         </summary>
@@ -199,3 +206,4 @@ export function Cell({ children }) {
     </td>
   );
 }
+

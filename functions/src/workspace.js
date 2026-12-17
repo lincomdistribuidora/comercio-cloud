@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { HttpsError } from "firebase-functions/v2/https";
-import { AggregateField } from "firebase-admin/firestore";
+import { AggregateField, FieldPath } from "firebase-admin/firestore";
 import { id } from "./instagram/service.js";
 import { publicStoreProjection } from "./domain/storefront.js";
 import { billingLifecycleStatus } from "./domain/billingLifecycle.js";
@@ -96,6 +96,7 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("stock")) names.push("movements");
   if (enabled.has("customers")) names.push("customers");
   if (enabled.has("suppliers")) names.push("suppliers");
+  if (member.role === "owner") names.push("audit");
   const canManageEmployees = member.role === "owner" || (Array.isArray(member.permissions) && (member.permissions.includes("employees.manage") || member.permissions.includes("transport.staff")));
   if ((enabled.has("team") || (sectors.includes("public_transport") && enabled.has("transport_staff"))) && canManageEmployees) names.push("employees");
   if (enabled.has("property_management") && (member.role === "owner" || member.permissions?.includes("properties.manage"))) names.push("properties");
@@ -106,10 +107,42 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("appointments")) names.push("appointments");
   const canAdjustStock = member.role === "owner" || member.permissions?.includes("stock.adjust");
   if (enabled.has("stock") && canAdjustStock) names.push("receipts");
+  if (enabled.has("menus") && (member.role === "owner" || member.permissions?.includes("website.manage"))) names.push("menus");
   const page = typeof req.data?.page === "string" ? req.data.page : "overview";
+  // Cópia offline paginada e autorizada pelo mesmo vínculo da sessão.
+  if (page === "offline") {
+    const name = req.data?.collection;
+    const accessSignature = createHash("sha256").update(JSON.stringify({
+      role:member.role, permissions:member.permissions || [], modules, voucherEnabled:member.voucherEnabled === true,
+      voucherHistoryEnabled:member.voucherHistoryEnabled === true,
+    })).digest("hex");
+    const base = { revision, accessSignature, settings:effectiveSettings, subscription:{ storeAccess:storeAccess(tid,settings) } };
+    if (!name) return { ...base, collections:names };
+    if (!names.includes(name)) throw new HttpsError("permission-denied", "Coleção indisponível para este perfil.");
+    const cursor = req.data?.cursor;
+    if (cursor != null && (typeof cursor !== "string" || !/^[a-zA-Z0-9_-]{1,160}$/.test(cursor)))
+      throw new HttpsError("invalid-argument", "Cursor inválido.");
+    let query = tenant.collection(name);
+    if ((name === "properties" && member.role !== "owner") || (name === "customers" && member.role === "broker"))
+      query = query.where("brokerUid", "==", uid);
+    if (name === "employeeLedger" && member.role !== "owner") query = query.where("employeeUid", "==", uid);
+    query = query.orderBy(FieldPath.documentId()).limit(100);
+    if (cursor) query = query.startAfter(cursor);
+    const result = await query.get();
+    meter.firestoreReads += Math.max(1,result.size);
+    const records = result.docs.map(doc => {
+      const data = doc.data();
+      if (name !== "employees") return { ...data, id:doc.id };
+      const { password:_password, credential:_credential, voiceProfile:_voiceProfile, voiceConsent:_voiceConsent, ...safe } = data;
+      return { ...safe, id:doc.id };
+    });
+    return { revision, accessSignature, records,
+      nextCursor:result.size === 100 ? result.docs.at(-1).id : null };
+  }
   const pageCollections = {
     overview: ["products", "properties", "sales"],
     website: [],
+    menus: ["menus","products"],
     products: ["products"],
     properties: ["properties", "employees"],
     stock: ["products", "movements"],
@@ -120,7 +153,7 @@ export async function workspaceSnapshot(db, req, meter) {
     services: ["customers", "serviceVisits", "appointments", "employees"],
     loyalty: ["customers", "loyaltyVisits"],
     suppliers: ["suppliers"],
-    team: ["employees"],
+    team: ["employees", "audit"],
     vouchers: ["employees", "employeeLedger"],
     finance: ["entries", "suppliers"],
     backup: names,
@@ -132,8 +165,21 @@ export async function workspaceSnapshot(db, req, meter) {
     requestedNames.map(async (name) => {
       // StructuredQuery do Firestore permite no máximo 10.000 documentos por consulta.
       // Listas operacionais continuam limitadas a 100.
-      const limit = name === "sales" ? (page === "overview" ? 8 : 10_000) : name === "customerLedger" || name === "employeeLedger" ? 10_000 : 100;
+      const limit = name === "sales" ? (page === "overview" ? 8 : 10_000) : name === "customerLedger" || name === "employeeLedger" || name === "audit" ? 10_000 : 100;
       const collection = tenant.collection(name);
+      if (page === "sales" && name === "products") {
+        const records = [];
+        let cursor = null;
+        do {
+          let query = collection.orderBy(FieldPath.documentId()).limit(1000);
+          if (cursor) query = query.startAfter(cursor);
+          const batch = await query.get();
+          meter.firestoreReads += Math.max(1, batch.size);
+          records.push(...batch.docs.map(doc => ({ ...doc.data(), id:doc.id })));
+          cursor = batch.size === 1000 ? batch.docs.at(-1).id : null;
+        } while (cursor);
+        return [name, records];
+      }
       let q;
       if ((name === "properties" && member.role !== "owner") || (name === "customers" && member.role === "broker")) {
         if (typeof collection.where === "function") {

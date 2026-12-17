@@ -58,6 +58,7 @@ export function Businesses({ run, busy, tenantId }) {
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") load();
     };
+    window.addEventListener("orbita:queue-updated", refreshWhenVisible);
     window.addEventListener("focus", refreshWhenVisible);
     window.addEventListener("pageshow", refreshWhenVisible);
     document.addEventListener("visibilitychange", refreshWhenVisible);
@@ -67,6 +68,7 @@ export function Businesses({ run, busy, tenantId }) {
       window.removeEventListener("pageshow", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
       window.removeEventListener("orbita:owned-updated", onOwnedUpdate);
+      window.removeEventListener("orbita:queue-updated", refreshWhenVisible);
       window.clearInterval(refreshTimer);
     };
   }, [tenantId]);

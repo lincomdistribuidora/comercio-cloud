@@ -1,6 +1,10 @@
+import { paymentChoices, productUnitPrice } from "../../functions/src/domain/paymentPrices.js";
 import { readSaleDraft } from "../domain/saleDraft";
 import { Autocomplete } from "../components/Autocomplete";
-import { ProductPicker, ProductIcon } from "../components/ProductPicker";
+import { ProductIcon } from "../components/ProductPicker";
+import { SaleProductCatalog } from "../components/SaleProductCatalog";
+import { salePriceSummary } from "../../functions/src/domain/paymentPrices.js";
+import { Minus, Plus, Trash2 } from "lucide-react";
 import { ProductImage } from "../components/ProductImage";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { matchProductVoice } from "../domain/productVoice";
@@ -10,8 +14,8 @@ import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell } from "../components/ui";
 import { cents, can } from "../domain/policy";
-import { PAYMENT_METHODS, customerSummary } from "../domain/customerAccount";
-import { money, Packaging } from "./shared";
+import { customerSummary } from "../domain/customerAccount";
+import { money } from "./shared";
 /** Rascunho por usuário/loja. Nenhuma etapa grava estoque ou caixa antes da confirmação. */
 export function NewSale({
   data: d,
@@ -36,6 +40,9 @@ export function NewSale({
   const services = servicesEnabled && Array.isArray(settings.barbershop?.services)
     ? settings.barbershop.services.filter((item) => item.active !== false)
     : [];
+  const priceChoices = paymentChoices(availableProducts, settings);
+  const methodLabel = id => priceChoices.find(row => row.id === id)?.label || id;
+  const defaultMethod = priceChoices.find(row => row.id === "pix")?.id || priceChoices[0]?.id || "";
   const pricedServices = services.filter((item) => Number.isSafeInteger(item.priceCents) && item.priceCents > 0);
   const isBarbershop = Array.isArray(settings.sectors) && settings.sectors.includes("barbershop");
   const { t } = useTranslation(),
@@ -47,6 +54,7 @@ export function NewSale({
       return (
         readSaleDraft(globalThis.sessionStorage, draftKey) || {
           items: [],
+          priceMethod: defaultMethod,
           payments: [],
           customerId: saleContext?.customerId || "",
           requestId: crypto.randomUUID(),
@@ -55,6 +63,7 @@ export function NewSale({
     } catch {
       return {
         items: [],
+        priceMethod: defaultMethod,
         payments: [],
         customerId: saleContext?.customerId || "",
         requestId: crypto.randomUUID(),
@@ -67,8 +76,8 @@ export function NewSale({
     [serviceId, setService] = useState(""),
     [itemType, setItemType] = useState(() => availableProducts.length ? "product" : "service"),
     [quantity, setQuantity] = useState(1),
-    [pack, setPack] = useState("unit"),
-    [method, setMethod] = useState("pix"),
+    [focusRequest, setFocusRequest] = useState(null),
+    [method, setMethod] = useState(draft.priceMethod || defaultMethod),
     [amount, setAmount] = useState(""),
     [error, setError] = useState(""),
     [accepted, setAccepted] = useState(false),
@@ -90,11 +99,13 @@ export function NewSale({
     const product = i.productId ? products.find((item) => item.id === i.productId) : null;
     const service = i.serviceId ? services.find((item) => item.id === i.serviceId) : null;
     const units = service ? i.quantity : i.quantity * (i.pack === "package" ? product?.packSize || 0 : 1);
-    const unitPrice = service ? Number(service.priceCents) || 0 : Number(product?.price) || 0;
+    const unitPrice = service ? Number(service.priceCents) || 0 : productUnitPrice(product, draft.priceMethod || "");
     return {
       ...i,
       product: service?.name || [product?.name, product?.variant].filter(Boolean).join(" • ") || u("missingProduct"),
-      units,
+      units, unitPrice,
+      originalUnitPrice: Number(product?.price) || unitPrice,
+      discounted: product ? salePriceSummary(product, draft.priceMethod || "").discounted : false,
       total: units * unitPrice,
     };
   });
@@ -102,8 +113,7 @@ export function NewSale({
     paid = draft.payments.reduce((n, p) => n + p.amount, 0),
     account = customerSummary({ ...d, sales: Array.isArray(d?.sales) ? d.sales : [], customerLedger: Array.isArray(d?.customerLedger) ? d.customerLedger : [] }, draft.customerId),
     projected = account.balance + paid - total;
-  const p = products.find((p) => p.id === productId),
-    service = pricedServices.find((item) => item.id === serviceId),
+  const service = pricedServices.find((item) => item.id === serviceId),
     customer = customers.find((c) => c.id === draft.customerId),
     allowNegativeStock = settings.allowNegativeStock === true,
     stockImpact = [...new Set(items.filter((item) => item.productId).map((item) => item.productId))]
@@ -121,33 +131,41 @@ export function NewSale({
     setStep(n);
     window.scrollTo({ top: 0 });
   }
-  function add(e) {
+  function addService(e) {
     e.preventDefault();
     const q = Number(quantity);
-    if (!Number.isSafeInteger(q) || q <= 0) {
-      setError(u("stockError"));
+    if (!service || !Number.isSafeInteger(q) || q < 1) { setError("Confira o serviço e a quantidade."); return; }
+    setDraft({ ...draft, items:[...draft.items, { key:crypto.randomUUID(), serviceId, quantity:q, pack:"unit" }] });
+    setService(""); setQuantity(1); setError("");
+  }
+  function adjustProduct(id, delta) {
+    const product = availableProducts.find(p => p.id === id);
+    if (!product) return;
+    const lines = items.filter(i => i.productId === id);
+    const count = lines.reduce((n,i) => n + i.units,0) + delta;
+    if (count < 0 || !Number.isSafeInteger(count) || count > 1000000 || (delta > 0 && !allowNegativeStock && count > product.stock)) {
+      setError(u("stockError")); return;
+    }
+    const remaining = draft.items.filter(i => i.productId !== id);
+    if (count) remaining.push({ key:lines[0]?.key || crypto.randomUUID(), productId:id, quantity:count, pack:"unit" });
+    setDraft({ ...draft, items:remaining }); setProduct(id); setError("");
+  }
+  function adjustLine(key, delta) {
+    const line = draft.items.find(i => i.key === key);
+    if (!line) return;
+    if (line.productId) {
+      const product = availableProducts.find(p => p.id === line.productId);
+      const units = line.quantity * (line.pack === "package" ? product?.packSize || 1 : 1);
+      adjustProduct(line.productId, delta < 0 ? -units / line.quantity : units / line.quantity);
       return;
     }
-    if (itemType === "service") {
-      if (!service || !Number.isSafeInteger(service.priceCents) || service.priceCents <= 0) {
-        setError("Selecione um serviço ativo com valor configurado.");
-        return;
-      }
-      setDraft({ ...draft, items: [...draft.items, { key: crypto.randomUUID(), serviceId, quantity: q, pack: "unit" }] });
-      setService("");
-    } else {
-      const units = q * (pack === "package" ? p?.packSize || 0 : 1);
-      const already = items.filter((i) => i.productId === productId).reduce((n, i) => n + i.units, 0);
-      if (!p || units <= 0 || (!allowNegativeStock && units + already > p.stock)) {
-        setError(u("stockError"));
-        return;
-      }
-      setDraft({ ...draft, items: [...draft.items, { key: crypto.randomUUID(), productId, quantity: q, pack }] });
-      setProduct("");
-      setPack("unit");
-    }
-    setError("");
-    setQuantity(1);
+    const quantity = line.quantity + delta;
+    setDraft({ ...draft, items:quantity <= 0 ? draft.items.filter(i => i.key !== key) : draft.items.map(i => i.key === key ? { ...i, quantity } : i) });
+  }
+  function focusProduct(id) {
+    if (!id) return;
+    setItemType("product"); setProduct(id); setFocusRequest({ id, token:crypto.randomUUID() });
+    document.getElementById("sale-product-catalog")?.scrollIntoView({ block:"nearest", behavior:"smooth" });
   }
   function applyVoiceCommand() {
     const phrase = voiceText.trim();
@@ -214,6 +232,10 @@ export function NewSale({
       if (
         await run("sale", {
           ...draft,
+          payments: draft.payments.map(payment => {
+            const choice = priceChoices.find(row => row.id === payment.method);
+            return { ...payment, ...(choice?.id.startsWith("custom-") ? { label:choice.label } : {}) };
+          }),
           items: draft.items.map(({ productId, serviceId, quantity, pack }) => ({
             ...(productId ? { productId } : {}),
             ...(serviceId ? { serviceId } : {}),
@@ -293,6 +315,14 @@ export function NewSale({
           {error}
         </p>
       )}
+      {step === 0 && availableProducts.length > 0 && <Field label="Tabela de preço da venda">
+        <select value={draft.priceMethod || ""} disabled={draft.payments.length > 0}
+          onChange={e => { setDraft({ ...draft, priceMethod:e.target.value }); if (e.target.value) setMethod(e.target.value); }}>
+          <option value="">Preço padrão</option>
+          {priceChoices.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}
+        </select>
+        <span className="text-xs">Escolha antes de adicionar itens. A primeira forma de pagamento também pode atualizar a tabela. Formas sem preço específico usam o preço padrão.</span>
+      </Field>}
       <Card title={u(["products", "payment", "review"][step])}>
         {step === 0 && (
           <>
@@ -328,82 +358,43 @@ export function NewSale({
                   {voiceText && <div className="mt-3 flex flex-wrap items-end gap-3"><Field label="Comando reconhecido" value={voiceText} onChange={(e) => setVoiceText(e.target.value)} /><Button type="button" secondary onClick={applyVoiceCommand}>Aplicar ao rascunho</Button></div>}
                 </div>
               </Card>
-              <Card title="Lançamento manual" collapsible description="Pesquise o produto ou serviço, informe a quantidade e revise os itens adicionados.">
-                <form onSubmit={add} className="grid gap-4 lg:grid-cols-12">
-                <div className="space-y-4 lg:col-span-7">
-                  {itemType === "product" && availableProducts.length > 0 && <ProductPicker
-                    data={{ ...d, products: availableProducts, sales: Array.isArray(d?.sales) ? d.sales : [] }}
-                    tenantId={tenantId}
-                    customerId={draft.customerId}
-                    value={productId}
-                    onChange={(id) => {
-                      setProduct(id);
-                      setPack("unit");
-                    }}
-                  />}
-                  {itemType === "service" && pricedServices.length > 0 && (
-                    <Field label="Serviço">
-                      <select required value={serviceId} onChange={(event) => setService(event.target.value)}>
-                        <option value="">Selecione um serviço</option>
-                        {pricedServices.map((item) => (
-                          <option key={item.id} value={item.id}>{item.name} • {money(item.priceCents, settings.currency || "BRL")}</option>
-                        ))}
-                      </select>
-                    </Field>
-                  )}
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {itemType === "product" && availableProducts.length > 0 && <Packaging t={t} pack={pack} setPack={setPack} p={p} />}
-                    <Field
-                      label={t("quantity")}
-                      type="number"
-                      min="1"
-                      step="1"
-                      required
-                      value={quantity}
-                      onChange={(event) => setQuantity(event.target.value)}
-                    />
-                    <div className="sm:col-span-2">
-                      <Button className="w-full" disabled={itemType === "service" ? !service : !p}>{f("addItem")}</Button>
-                    </div>
+              <Card title="Lançamento manual" collapsible defaultOpen description="Selecione produtos e ajuste as quantidades diretamente nos cards.">
+                <div className="grid gap-4 lg:grid-cols-12">
+                  <div className="space-y-4 lg:col-span-7" id="sale-product-catalog">
+                    {itemType === "product" && <SaleProductCatalog key={focusRequest?.token || "catalog"} products={availableProducts} settings={settings} tenantId={tenantId}
+                      selectedId={productId} focusRequest={focusRequest} items={items} priceMethod={draft.priceMethod}
+                      onSelect={setProduct} onAdjust={adjustProduct} />}
+                    {itemType === "service" && pricedServices.length > 0 && <form onSubmit={addService} className="space-y-3">
+                      <Field label="Serviço"><select required value={serviceId} onChange={e => setService(e.target.value)}>
+                        <option value="">Selecione um serviço</option>{pricedServices.map(item => <option key={item.id} value={item.id}>{item.name} · {m(item.priceCents)}</option>)}
+                      </select></Field>
+                      <Field label={t("quantity")} type="number" min="1" step="1" required value={quantity} onChange={e => setQuantity(e.target.value)} />
+                      <Button>{f("addItem")}</Button>
+                    </form>}
                   </div>
-                </div>
-                <aside className="rounded-xl border border-slate-200 p-4 dark:border-slate-700 lg:col-span-5 lg:sticky lg:top-4 lg:self-start">
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <h3 className="font-semibold">Itens da venda</h3>
-                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs dark:bg-slate-800">{items.length}</span>
-                  </div>
-                  <div className="max-h-[32rem] space-y-2 overflow-y-auto">
-                    {items.map((item) => {
-                      const product = item.productId ? products.find((entry) => entry.id === item.productId) : null;
-                      const productColor = /^#[0-9a-f]{6}$/i.test(product?.productColor || "") ? product.productColor : "#0f766e";
-                      return (
-                        <article key={item.key} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700" style={product ? { borderLeftWidth: "4px", borderLeftColor: productColor } : undefined}>
-                          {product && <div className="flex items-center gap-2">{product.imageId && <ProductImage tenantId={tenantId} product={product} />}<ProductIcon product={product} settings={settings} /></div>}
-                          <div className="min-w-0 flex-1">
-                            <b className="block truncate text-sm">{item.product}</b>
-                            <p className="text-xs text-slate-500 dark:text-slate-300">
-                              {item.quantity} {item.serviceId ? "serviço(s)" : item.pack === "package" ? f("packages") : f("units")} • {m(item.total)}
-                            </p>
-                          </div>
-                          <Button
-                            type="button"
-                            secondary
-                            onClick={() => setDraft({ ...draft, items: draft.items.filter((entry) => entry.key !== item.key) })}
-                          >
-                            {f("remove")}
-                          </Button>
-                        </article>
-                      );
+                  <aside className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700 lg:col-span-5 lg:sticky lg:top-4 lg:self-start">
+                    <h3 className="font-semibold">Itens da venda ({items.length})</h3>
+                    {items.map(item => {
+                      const product = products.find(p => p.id === item.productId);
+                      const selected = product && product.id === productId;
+                      return <article key={item.key} className={"space-y-2 rounded-xl border-2 p-3 " + (selected ? "border-emerald-500" : "border-slate-300 dark:border-slate-700")}>
+                        <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => focusProduct(item.productId)} disabled={!product}>
+                          {product && (product.imageId ? <ProductImage tenantId={tenantId} product={product} fallback={<ProductIcon product={product} settings={settings} />} /> : <ProductIcon product={product} settings={settings} />)}
+                          <b>{item.product}</b>
+                        </button>
+                        <p className="text-sm">Quantidade <b>{item.quantity}</b> · Subtotal <b>{m(item.total)}</b></p>
+                        {item.discounted && <p className="text-xs"><span className="line-through">Original {m(item.originalUnitPrice * item.units)}</span> · Desconto {m(item.originalUnitPrice * item.units - item.total)}</p>}
+                        <div className="flex gap-2">
+                          <Button type="button" secondary aria-label="Subtrair quantidade" onClick={() => adjustLine(item.key, -1)}><Minus size={16} /></Button>
+                          <Button type="button" secondary aria-label="Adicionar quantidade" onClick={() => adjustLine(item.key, 1)}><Plus size={16} /></Button>
+                          <Button type="button" secondary aria-label="Remover item" onClick={() => setDraft({ ...draft, items:draft.items.filter(i => i.key !== item.key) })}><Trash2 size={16} /></Button>
+                        </div>
+                      </article>;
                     })}
-                    {!items.length && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-slate-500">Nenhum item adicionado. Escolha um produto e use “Adicionar produto”.</p>}
-                  </div>
-                  <div className="mt-4 border-t pt-4 dark:border-slate-700">
-                    <p className="flex items-center justify-between text-lg">
-                      <span>{u("saleTotal")}</span><b>{m(total)}</b>
-                    </p>
-                  </div>
-                </aside>
-                </form>
+                    {!items.length && <p className="rounded-lg border border-dashed p-4 text-sm">Use + no produto para adicioná-lo.</p>}
+                    <p className="border-t pt-3 text-lg font-semibold">{u("saleTotal")}: {m(total)}</p>
+                  </aside>
+                </div>
               </Card>
               </>
             )}
@@ -444,11 +435,18 @@ export function NewSale({
               <Field label={t("sales.payment")}>
                 <select
                   value={method}
-                  onChange={(e) => setMethod(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setMethod(next);
+                    if (!draft.payments.length) {
+                      setDraft({ ...draft, priceMethod:next });
+                      setAmount("");
+                    }
+                  }}
                 >
-                  {PAYMENT_METHODS.map((m) => (
+                  {priceChoices.map(({ id:m }) => (
                     <option key={m} value={m}>
-                      {f(m)}
+                      {methodLabel(m)}
                     </option>
                   ))}
                 </select>
@@ -480,7 +478,7 @@ export function NewSale({
                   className="flex items-center justify-between gap-3 py-3"
                 >
                   <span>
-                    {f(p.method)} • <b>{m(p.amount)}</b>
+                    {methodLabel(p.method)} • <b>{m(p.amount)}</b>
                   </span>
                   <Button
                     secondary
@@ -537,7 +535,7 @@ export function NewSale({
               </p>
               {draft.payments.map((p) => (
                 <p key={p.key} className="text-sm">
-                  {f(p.method)} • {m(p.amount)}
+                  {methodLabel(p.method)} • {m(p.amount)}
                 </p>
               ))}
             </div>
@@ -596,7 +594,7 @@ export function NewSale({
               <Button
                 disabled={!items.length || customerPending}
                 onClick={() => {
-                  if (productId || serviceId) {
+                  if (serviceId) {
                     setError("Adicione o item selecionado antes de continuar.");
                     return;
                   }

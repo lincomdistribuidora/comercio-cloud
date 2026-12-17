@@ -1,3 +1,5 @@
+import { ProductPaymentPrices } from "../components/ProductPaymentPrices";
+import { InventoryCountFields } from "../components/InventoryCountFields";
 import { Autocomplete } from "../components/Autocomplete";
 import { sortTableRows } from "../domain/tableTools";
 import { productImages } from "../application/productImages";
@@ -203,6 +205,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [categoryManagerMessage, setCategoryManagerMessage] = useState(""),
     [categoryManagerReturnToProposal, setCategoryManagerReturnToProposal] = useState(false);
   const [productFormValues, setProductFormValues] = useState({});
+  const [openInventory, setOpenInventory] = useState(false);
   const [productVoiceSettingsTarget, setProductVoiceSettingsTarget] = useState(null);
   const u = (key) => t("upgrade." + key);
   function productFieldValue(name, fallback = "", product = edit, values = productFormValues) {
@@ -659,6 +662,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
   async function discardStagedImage() {
     if (stagedImageId) {
       try { await productImages.remove(tenantId, stagedImageId); } catch { /* limpeza pode ser repetida */ }
+      setOpenInventory(false);
       setStagedImageId("");
       setStagedImageSource("");
     }
@@ -1724,10 +1728,22 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       return;
     }
     setSubmitError("");
+    let paymentPrices;
+    try { paymentPrices = JSON.parse(f.paymentPrices || "[]"); if (!Array.isArray(paymentPrices)) throw Error(); }
+    catch { setSubmitError("Confira os nomes e preços das formas de pagamento."); return; }
+    const discountEnabled = member?.role === "owner" && f.discountEnabled !== undefined ? f.discountEnabled === "true" : undefined;
+    const openingInventory = !edit && openInventory && can(member, "stock.adjust")
+      ? { counted:Number(f.inventoryCount), reason:f.inventoryReason } : undefined;
+    if (openingInventory && (f.inventoryCount === "" || !Number.isSafeInteger(openingInventory.counted) || openingInventory.counted < 0 || !openingInventory.reason?.trim())) {
+      setSubmitError("Informe uma quantidade válida e o motivo do inventário."); return;
+    }
     const previousImageId = edit?.imageId || "";
     const nextImageId = stagedImageId || previousImageId;
     const ok = await run("product", {
       ...f,
+      paymentPrices,
+      ...(discountEnabled !== undefined ? { discountEnabled } : {}),
+      ...(openingInventory ? { openingInventory } : {}),
       barcode,
       id: edit?.id || "",
       imageId: nextImageId,
@@ -1772,6 +1788,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       {allowed && !edit && !creating && (
         <Button
           onClick={() => {
+            setOpenInventory(false);
             setCreating(true);
             resetVoiceProductForm(null);
             clearProductImageSearch();
@@ -1795,7 +1812,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                  voiceFocusedFieldRef.current = target;
                }
              }}
-             onInput={captureProductFormValues}
              onChange={handleProductFormChange}
              className="grid gap-4 sm:grid-cols-3"
           >
@@ -2763,17 +2779,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 
             />
             </div>
-            <div hidden={!voiceFieldVisible("price")}>
-              <Field
-              label={t("products.price")}
-              name="price" action={voiceFieldAction("price")}
-              type="number"
-              min="0"
-              step="0.01"
-              defaultValue={edit ? edit.price / 100 : ""}
 
-            />
-            </div>
             <div hidden={!voiceFieldVisible("cost")}>
               <Field
               label={t("products.cost")}
@@ -2797,11 +2803,28 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             />
             </div>
             
+            <ProductPaymentPrices key={edit?.id || "new"} initial={edit?.paymentPrices} product={edit} canManage={member?.role === "owner"}
+              settings={d.settings} basePrice={productFormValues.price ?? (edit ? edit.price / 100 : "")}
+              packSize={productFormValues.packSize ?? edit?.packSize}
+              onUnitPriceChange={value => {
+                const field = formRef.current?.elements.namedItem("price");
+                if (field) setVoiceFieldValue(field, value);
+              }}>
+              <div hidden={!voiceFieldVisible("price")}>
+                <Field label="Preço original por unidade-base" name="price" action={voiceFieldAction("price")}
+                  type="number" min="0" step="0.01" defaultValue={edit ? edit.price / 100 : ""} />
+              </div>
+            </ProductPaymentPrices>
               </div>
             </details>
               </div>
             </details>
 
+
+            {!edit && can(member, "stock.adjust") && d.settings?.enabledModules?.includes("stock") && <div className="space-y-3 rounded-xl border border-slate-300 p-4 sm:col-span-3 dark:border-slate-700">
+              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="w-auto" checked={openInventory} onChange={e => setOpenInventory(e.target.checked)} /> Abrir inventário inicial deste produto</label>
+              {openInventory && <InventoryCountFields opening />}
+            </div>}
             <div className="sm:col-span-3 space-y-2">
               {missingRequiredProductFields.length > 0 && (
                 <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
@@ -2817,6 +2840,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   onClick={() => {
                     setEdit(null);
                     setCreating(false);
+                    setOpenInventory(false);
                     setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);
                     setVoiceListening(false);

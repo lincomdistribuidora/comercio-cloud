@@ -1,10 +1,18 @@
-const CACHE_NAME = "orbita-app-shell-v5";
+const CACHE_NAME = "orbita-app-shell-__ORBITA_BUILD_ID__";
+const PRECACHE_ASSETS = /*__ORBITA_ASSETS__*/ [];
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/orbita-icon.svg", "/orbita-icon-192.png", "/orbita-icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then(async (cache) => {
+        await cache.addAll(APP_SHELL);
+        await Promise.all(PRECACHE_ASSETS.map(async (path) => {
+          const response = await fetch(path, { cache: "reload" });
+          if (!hasExpectedAssetType(path, response)) throw Error("Asset inválido: " + path);
+          await cache.put(path, response);
+        }));
+      })
       .then(() => self.skipWaiting()),
   );
 });
@@ -132,3 +140,4 @@ self.addEventListener("fetch", (event) => {
     })());
   }
 });
+

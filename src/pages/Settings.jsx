@@ -1,3 +1,7 @@
+import { StockEntryReasonsSettings } from "../components/StockEntryReason";
+import { stockEntryReasons, validateStockEntryReasons } from "../../functions/src/domain/stockReasons.js";
+import { PaymentMethodsSettings, initialPaymentMethods } from "../components/PaymentMethodsSettings";
+import { validatePaymentMethods } from "../../functions/src/domain/paymentPrices.js";
 import { CollapsibleSection } from "../components/CollapsibleSection";
 import { IndustrySetupFields } from "../components/IndustrySetupFields";
 import { normalizeModulesForIndustries } from "../domain/industryCatalog";
@@ -18,6 +22,11 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
   );
   const [industries, setIndustries] = useState(d.settings.sectors?.length ? d.settings.sectors : d.settings.sector === "distributor" ? ["distributor"] : d.settings.sector === "snack" ? ["snack_bar"] : ["independent_seller"]);
   const [modules, setModules] = useState(() => normalizeModulesForIndustries(d.settings.enabledModules, industries));
+  const [paymentMethods, setPaymentMethods] = useState(() => initialPaymentMethods(d.settings));
+  const [stockReasons, setStockReasons] = useState(() => stockEntryReasons(d.settings));
+  const [stockReasonsChanged, setStockReasonsChanged] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+  const [paymentMethodsChanged, setPaymentMethodsChanged] = useState(false);
   const [cancelMessage, setCancelMessage] = useState("");
   const [cancelError, setCancelError] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
@@ -44,8 +53,13 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            try { validatePaymentMethods(paymentMethods); if (stockReasonsChanged) validateStockEntryReasons(stockReasons); setPaymentError(""); }
+            catch (error) { setPaymentError(error.message); return; }
             await run("settings", {
               ...form(e),
+              ...(paymentMethodsChanged ? { paymentMethods } : {}),
+              ...(stockReasonsChanged ? { stockEntryReasons:validateStockEntryReasons(stockReasons) } : {}),
+              ...(form(e).salePageSize ? { salePageSize:Number(form(e).salePageSize) } : {}),
               allowNegativeStock: modules.includes("stock") && allowNegativeStock,
               allowUninvoicedPurchases,
               requireVoiceProfile,
@@ -124,12 +138,24 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             readOnly
             type="url"
           />
+          {modules.includes("sales") && <Field label="Produtos por página na venda" name="salePageSize" type="number"
+            min="1" max="100" step="1" defaultValue={d.settings.salePageSize || 20} required />}
+          {modules.includes("sales") && <div className="sm:col-span-2">
+            <PaymentMethodsSettings value={paymentMethods} onChange={value => { setPaymentMethods(value); setPaymentMethodsChanged(true); }} />
+            {paymentError && <p role="alert" className="text-sm text-red-600">{paymentError}</p>}
+          </div>}
           {modules.includes("sales") && <Field label={t("settings.policy")}>
             <select name="salePolicy" defaultValue={s.salePolicy}>
               <option value="automatic">{t("settings.automatic")}</option>
               <option value="approval">{t("settings.approval")}</option>
             </select>
           </Field>}
+          {modules.includes("stock") && <div className="sm:col-span-2">
+            <CollapsibleSection title="Motivos de entrada de mercadoria" description="Gerencie as opções da lista usada no estoque.">
+              <StockEntryReasonsSettings value={stockReasons} onChange={value => { setStockReasons(value); setStockReasonsChanged(true); }} />
+            </CollapsibleSection>
+          </div>}
+          {paymentError && !modules.includes("sales") && <p role="alert" className="text-sm text-red-600 sm:col-span-2">{paymentError}</p>}
           {modules.includes("stock") && <fieldset className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30 sm:col-span-2">
             <legend className="px-2 font-medium">Política de estoque</legend>
             <label className="flex items-start gap-3 text-sm font-medium">
@@ -261,3 +287,4 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
     </div>
   );
 }
+

@@ -1,3 +1,61 @@
+## 0.53.5
+
+- Corrige a seleção do tipo de desconto ao evitar a atualização antecipada do formulário durante o evento de entrada.
+
+## 0.53.4
+
+- Corrige o indicador de abertura dos cards recolhíveis, inclusive quando aninhados.
+
+## 0.53.3
+
+- Adiciona seleção e gerenciamento de motivos de entrada de mercadoria por empresa.
+
+## 0.53.2
+
+- Corrige a abertura de Empresas e filiais ao registrar o evento de sincronização após inicializar o callback.
+
+## 0.53.1
+
+- Corrige ajustes percentuais e preços finais por pagamento, com entrada decimal em vírgula ou ponto e conversão ao trocar o tipo.
+
+## 0.53.0
+
+- Preço original e descontos ativáveis por produto em cards separados.
+- Catálogo de venda paginado com controles de quantidade e carrinho interativo.
+- Quantidade de produtos por página configurável pela empresa.
+
+## 0.52.2
+
+- Exibe as formas de pagamento diretamente no produto, com desconto individual opcional.
+- Mantém as quatro formas padrão para empresas sem configuração.
+
+## 0.52.1
+
+- Preços e descontos compactos dentro das unidades do produto.
+- Formas de pagamento configuráveis por empresa.
+- Conversão de preço entre embalagem e unidade-base.
+
+## 0.52.0
+
+- Preços por forma de pagamento e formas personalizadas por produto.
+- Inventário inicial, conferência de estoque e consulta de auditoria.
+- Correção da atribuição de permissões de gerente.
+
+## [0.51.0] - 2026-12-17
+
+### Added
+- Add manual offline mode and resumable synchronization of queued operations.
+- Prepare authorized workspace collections for offline access with progress and retry controls.
+
+### Fixed
+- Bound Firebase verification waits and open cached pages immediately when the server is unavailable.
+- Project pending product sales and stock changes locally.
+
+## [0.50.1] - 2026-12-17
+
+### Fixed
+- Update Vite to 6.4.6 and transitive semver to 6.3.2 to resolve npm audit advisories.
+
 ## [0.48.0] - 2026-12-15
 
 ### Added
