@@ -62,3 +62,23 @@ test("primeiro produto recebe as quatro formas padrão mesmo sem configuração"
   ], 600) };
   assert.deepEqual(ids.map(id => productUnitPrice(product,id)), [550,550,600,600]);
 });
+
+
+import { salePriceSummary, salePageSize, productDiscountEnabled } from "../functions/src/domain/paymentPrices.js";
+
+test("desconto desabilitado mantém os ajustes e aplica apenas o preço original", () => {
+  const product = { price:600, discountEnabled:false, paymentPrices:[
+    { id:"pix", label:"Pix", price:550, discount:{ type:"amount", value:50 } },
+  ] };
+  assert.deepEqual(salePriceSummary(product,"pix"), { original:600, applied:600, discounted:false });
+  assert.equal(product.paymentPrices[0].price,550);
+  assert.deepEqual(salePriceSummary({ ...product, discountEnabled:true },"pix"), { original:600, applied:550, discounted:true });
+  assert.deepEqual(salePriceSummary({ ...product, discountEnabled:true },"cash"), { original:600, applied:600, discounted:false });
+  assert.equal(productDiscountEnabled({ paymentPrices:product.paymentPrices }),true);
+});
+test("paginação usa 20 por padrão e valida a configuração", () => {
+  assert.equal(salePageSize(undefined),20);
+  assert.equal(salePageSize(40),40);
+  assert.equal(salePageSize(101),20);
+  assert.equal(salePageSize(0),20);
+});

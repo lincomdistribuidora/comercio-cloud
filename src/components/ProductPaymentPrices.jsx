@@ -1,14 +1,13 @@
 import { useState } from "react";
-import { paymentChoices, validatePaymentPrices, discountPrice, unitFromPackage } from "../../functions/src/domain/paymentPrices.js";
+import { paymentChoices, validatePaymentPrices, discountPrice, unitFromPackage, productDiscountEnabled } from "../../functions/src/domain/paymentPrices.js";
 import { Card, Field } from "./ui";
 
 const numberText = cents => (cents / 100).toFixed(2);
-export function ProductPaymentPrices({ initial = [], settings, basePrice, packSize, onUnitPriceChange }) {
+export function ProductPaymentPrices({ initial = [], product, canManage, settings, basePrice, packSize, onUnitPriceChange, children }) {
   const methods = paymentChoices([{ paymentPrices:initial }], settings);
+  const [enabled, setEnabled] = useState(() => productDiscountEnabled(product));
   const [rows, setRows] = useState(() => Object.fromEntries((initial || []).map(row => [row.id, {
-    mode:row.discount?.type || "price",
-    value:numberText(row.discount?.value ?? row.price),
-    label:row.label,
+    mode:row.discount?.type || "price", value:numberText(row.discount?.value ?? row.price), label:row.label,
   }])));
   const base = basePrice === "" || basePrice == null ? null : Math.round(Number(basePrice) * 100);
   const factor = Number(packSize);
@@ -22,11 +21,11 @@ export function ProductPaymentPrices({ initial = [], settings, basePrice, packSi
     const value = Math.round(Number(entry.value) * 100);
     const label = methods.find(method => method.id === id)?.label || entry.label;
     try {
-      if (!Number.isFinite(Number(entry.value)) || value < 0) throw Error("Informe valores válidos.");
+      if (!Number.isFinite(Number(entry.value)) || value < 0) throw Error();
       const discount = entry.mode === "price" ? null : { type:entry.mode, value };
       const price = discount ? discountPrice(base, discount) : value;
       encoded.push({ id, label, price, ...(discount ? { discount } : {}) });
-    } catch { error = "Confira o desconto. Ele deve respeitar o preço padrão e o limite de 100%."; }
+    } catch { error = "Confira o desconto e o preço original."; }
   }
   try { validatePaymentPrices(encoded, base); } catch { error = "Confira os valores de pagamento."; }
   function changePackage(value) {
@@ -37,31 +36,39 @@ export function ProductPaymentPrices({ initial = [], settings, basePrice, packSi
       const unit = unitFromPackage(cents, factor);
       setPackageError(unit * factor !== cents ? "O total foi arredondado para centavos por unidade." : "");
       onUnitPriceChange(numberText(unit));
-    } catch { setPackageError("Informe um valor e uma quantidade de embalagem válidos."); }
+    } catch { setPackageError("Informe uma quantidade e um valor válidos."); }
   }
   return <div className="space-y-3 sm:col-span-2 lg:col-span-3">
     <input type="hidden" name="paymentPrices" value={JSON.stringify(error ? null : encoded)} />
-    <Card title="Preços e descontos por pagamento" collapsible defaultOpen description="As formas da empresa já aparecem abaixo. Deixe o desconto vazio para usar o preço padrão.">
-      <Field label="Preço da embalagem fechada">
-        <input type="number" min="0" step="0.01" value={packageDraft ?? (base != null && Number.isSafeInteger(base) && factor > 0 ? numberText(base * factor) : "")}
-          onChange={e => changePackage(e.target.value)} onBlur={() => setPackageDraft(null)} />
-      </Field>
-      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Embalagem com {factor > 0 ? factor : "—"} unidades. {packageError}</p>
-      <div className="mt-4 space-y-2">
+    {canManage && <input type="hidden" name="discountEnabled" value={String(enabled)} />}
+    <Card title="Preço original da empresa" collapsible defaultOpen description="Preço padrão de venda do produto.">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {children}
+        <Field label="Preço da embalagem fechada">
+          <input type="number" min="0" step="0.01" value={packageDraft ?? (base != null && Number.isSafeInteger(base) && factor > 0 ? numberText(base * factor) : "")}
+            onChange={e => changePackage(e.target.value)} onBlur={() => setPackageDraft(null)} />
+        </Field>
+      </div>
+      <p className="mt-1 text-xs">Embalagem com {factor > 0 ? factor : "—"} unidades. {packageError}</p>
+    </Card>
+    <Card title="Descontos deste produto" collapsible description={enabled ? "Desconto habilitado para vendas." : "Desconto desabilitado. A venda utiliza o preço original."}>
+      <label className="mb-3 flex items-center gap-2 font-semibold">
+        <input className="w-auto" type="checkbox" checked={enabled} disabled={!canManage} onChange={e => setEnabled(e.target.checked)} />
+        Habilitar descontos para este produto
+      </label>
+      {!canManage && <p className="mb-3 text-xs">Somente o administrador pode habilitar ou desabilitar descontos.</p>}
+      <div className="space-y-2">
         {methods.map(method => {
           const row = rows[method.id] || { mode:"amount", value:"" };
           const price = encoded.find(item => item.id === method.id)?.price ?? base;
-          return <section key={method.id} className="grid items-end gap-2 rounded-xl border border-slate-300 p-3 sm:grid-cols-[minmax(5rem,1fr)_minmax(6rem,1fr)_minmax(6rem,1fr)_minmax(5rem,1fr)] dark:border-slate-700">
+          return <section key={method.id} className="grid items-end gap-2 rounded-lg border border-slate-300 p-2 sm:grid-cols-[1fr_1fr_1fr_1fr] dark:border-slate-700">
             <p className="self-center font-semibold">{method.label}</p>
             <Field label="Tipo de ajuste"><select value={row.mode} onChange={e => update(method.id, { mode:e.target.value, value:"" })}>
-              <option value="amount">Desconto em R$</option>
-              <option value="percent">Desconto em %</option>
-              <option value="price">Preço final em R$</option>
+              <option value="amount">Desconto em R$</option><option value="percent">Desconto em %</option><option value="price">Preço final em R$</option>
             </select></Field>
             <Field label={row.mode === "price" ? "Preço final" : "Desconto"} type="number" min="0" max={row.mode === "percent" ? "100" : undefined}
               step="0.01" value={row.value} placeholder="Sem ajuste" onChange={e => update(method.id, { value:e.target.value })} />
-            <p className="self-center text-sm">Por unidade <b>{price != null && Number.isSafeInteger(price) ? "R$ " + numberText(price).replace(".", ",") : "—"}</b>
-              {price != null && factor > 0 && <span className="block text-xs">Embalagem R$ {numberText(price * factor).replace(".", ",")}</span>}</p>
+            <p className="self-center text-sm">{enabled ? "Aplicado" : "Se habilitado"} <b>{price != null && Number.isSafeInteger(price) ? "R$ " + numberText(price).replace(".", ",") : "—"}</b></p>
           </section>;
         })}
       </div>

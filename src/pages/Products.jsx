@@ -1731,6 +1731,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     let paymentPrices;
     try { paymentPrices = JSON.parse(f.paymentPrices || "[]"); if (!Array.isArray(paymentPrices)) throw Error(); }
     catch { setSubmitError("Confira os nomes e preços das formas de pagamento."); return; }
+    const discountEnabled = member?.role === "owner" && f.discountEnabled !== undefined ? f.discountEnabled === "true" : undefined;
     const openingInventory = !edit && openInventory && can(member, "stock.adjust")
       ? { counted:Number(f.inventoryCount), reason:f.inventoryReason } : undefined;
     if (openingInventory && (f.inventoryCount === "" || !Number.isSafeInteger(openingInventory.counted) || openingInventory.counted < 0 || !openingInventory.reason?.trim())) {
@@ -1741,6 +1742,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     const ok = await run("product", {
       ...f,
       paymentPrices,
+      ...(discountEnabled !== undefined ? { discountEnabled } : {}),
       ...(openingInventory ? { openingInventory } : {}),
       barcode,
       id: edit?.id || "",
@@ -2778,17 +2780,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 
             />
             </div>
-            <div hidden={!voiceFieldVisible("price")}>
-              <Field
-              label={t("products.price")}
-              name="price" action={voiceFieldAction("price")}
-              type="number"
-              min="0"
-              step="0.01"
-              defaultValue={edit ? edit.price / 100 : ""}
 
-            />
-            </div>
             <div hidden={!voiceFieldVisible("cost")}>
               <Field
               label={t("products.cost")}
@@ -2812,13 +2804,18 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             />
             </div>
             
-            <ProductPaymentPrices key={edit?.id || "new"} initial={edit?.paymentPrices}
+            <ProductPaymentPrices key={edit?.id || "new"} initial={edit?.paymentPrices} product={edit} canManage={member?.role === "owner"}
               settings={d.settings} basePrice={productFormValues.price ?? (edit ? edit.price / 100 : "")}
               packSize={productFormValues.packSize ?? edit?.packSize}
               onUnitPriceChange={value => {
                 const field = formRef.current?.elements.namedItem("price");
                 if (field) setVoiceFieldValue(field, value);
-              }} />
+              }}>
+              <div hidden={!voiceFieldVisible("price")}>
+                <Field label="Preço original por unidade-base" name="price" action={voiceFieldAction("price")}
+                  type="number" min="0" step="0.01" defaultValue={edit ? edit.price / 100 : ""} />
+              </div>
+            </ProductPaymentPrices>
               </div>
             </details>
               </div>

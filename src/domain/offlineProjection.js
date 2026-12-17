@@ -46,7 +46,7 @@ export function projectPendingArchives(data, items) {
     }
     if (item.action === "product" && payload.id && Array.isArray(result.products)) {
       const old = result.products.find(row => row.id === payload.id);
-      const product = { ...old, ...payload, id:payload.id, stock:old?.stock ?? payload.openingInventory?.counted ?? 0, pendingSync:true };
+      const product = { ...old, ...payload, id:payload.id, discountEnabled:payload.discountEnabled ?? old?.discountEnabled ?? (old ? !!old.paymentPrices?.length : false), stock:old?.stock ?? payload.openingInventory?.counted ?? 0, pendingSync:true };
       result = { ...result, products:old ? result.products.map(row => row.id === payload.id ? product : row) : [product, ...result.products] };
       if (!old && payload.openingInventory && Array.isArray(result.movements)) {
         result = { ...result, movements:[{ id:item.commandId, productId:payload.id, product:payload.name,

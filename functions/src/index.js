@@ -1,4 +1,4 @@
-import { validatePaymentPrices, productUnitPrice, paymentChoices, customPaymentId, validatePaymentMethods } from "./domain/paymentPrices.js";
+import { validatePaymentPrices, productUnitPrice, paymentChoices, customPaymentId, validatePaymentMethods, productDiscountEnabled } from "./domain/paymentPrices.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { OFFLINE_COMMANDS, validCommandId } from "./domain/offlineCommands.js";
 import { defineSecret } from "firebase-functions/params";
@@ -994,6 +994,13 @@ async function handleCommand(req, meter) {
         if (!enabledModules.has("stock") || old.exists) fail("Inventário inicial disponível apenas para novos produtos com estoque habilitado.");
         openingInventory = { counted:integer(p.openingInventory.counted, 0, 1e12), reason:text(p.openingInventory.reason, 200) };
       }
+      let discountEnabled = old.exists ? productDiscountEnabled(previous) : false;
+      if (hasField("discountEnabled")) {
+        if (typeof p.discountEnabled !== "boolean") fail("Estado de desconto inválido.");
+        if (member.role !== "owner" && p.discountEnabled !== discountEnabled)
+          fail("Somente o administrador pode ativar ou desativar descontos.", "permission-denied");
+        discountEnabled = p.discountEnabled;
+      }
       let paymentPrices = previous.paymentPrices || [];
       if (hasField("paymentPrices") || hasField("price")) {
         try { paymentPrices = validatePaymentPrices(hasField("paymentPrices") ? p.paymentPrices : paymentPrices,
@@ -1001,6 +1008,7 @@ async function handleCommand(req, meter) {
       }
       set(r, {
         paymentPrices,
+        discountEnabled,
         name: text(p.name),
         sku: optionalText("sku", 50),
         category: optionalText("category", 60),
@@ -1274,6 +1282,7 @@ async function handleCommand(req, meter) {
           const quantityValue = integer(line.quantity, 1, 1000000);
           const key = "product:" + productId;
           const previous = merged.get(key);
+          if (previous && previous.pack !== pack) fail("Use a mesma unidade de venda para cada produto.");
           merged.set(key, {
             productId,
             quantity: quantityValue + (previous?.quantity || 0),
@@ -2011,6 +2020,7 @@ async function handleCommand(req, meter) {
       if (p.paymentMethods !== undefined) {
         try { paymentMethods = validatePaymentMethods(p.paymentMethods); } catch (error) { fail(error.message); }
       }
+      const salePageSize = p.salePageSize === undefined ? (settings.salePageSize || 20) : integer(p.salePageSize, 1, 100);
       const currency = one(p.currency, ["BRL", "USD", "EUR"]);
       const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, settings.sectors || (settings.sector === "distributor" ? ["distributor"] : settings.sector === "snack" ? ["snack_bar"] : ["independent_seller"]));
       if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
@@ -2084,6 +2094,7 @@ async function handleCommand(req, meter) {
           website: text(p.website || "", 300, false),
           salePolicy,
           ...(paymentMethods ? { paymentMethods } : {}),
+          salePageSize,
           allowNegativeStock,
           allowUninvoicedPurchases: p.allowUninvoicedPurchases === undefined
             ? settings.allowUninvoicedPurchases !== false

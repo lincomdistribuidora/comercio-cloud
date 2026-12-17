@@ -167,6 +167,19 @@ export async function workspaceSnapshot(db, req, meter) {
       // Listas operacionais continuam limitadas a 100.
       const limit = name === "sales" ? (page === "overview" ? 8 : 10_000) : name === "customerLedger" || name === "employeeLedger" || name === "audit" ? 10_000 : 100;
       const collection = tenant.collection(name);
+      if (page === "sales" && name === "products") {
+        const records = [];
+        let cursor = null;
+        do {
+          let query = collection.orderBy(FieldPath.documentId()).limit(1000);
+          if (cursor) query = query.startAfter(cursor);
+          const batch = await query.get();
+          meter.firestoreReads += Math.max(1, batch.size);
+          records.push(...batch.docs.map(doc => ({ ...doc.data(), id:doc.id })));
+          cursor = batch.size === 1000 ? batch.docs.at(-1).id : null;
+        } while (cursor);
+        return [name, records];
+      }
       let q;
       if ((name === "properties" && member.role !== "owner") || (name === "customers" && member.role === "broker")) {
         if (typeof collection.where === "function") {

@@ -1,3 +1,9 @@
+## 0.53.0
+
+- Preço original e descontos ativáveis por produto em cards separados.
+- Catálogo de venda paginado com controles de quantidade e carrinho interativo.
+- Quantidade de produtos por página configurável pela empresa.
+
 ## 0.52.2
 
 - Exibe as formas de pagamento diretamente no produto, com desconto individual opcional.

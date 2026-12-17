@@ -51,7 +51,12 @@ export function validatePaymentPrices(value, basePrice) {
     return { id:row.id, label:row.label.trim(), price:row.price };
   });
 }
+// Produtos antigos com ajustes de pagamento mantêm seu comportamento até a primeira edição.
+export function productDiscountEnabled(product) {
+  return typeof product?.discountEnabled === "boolean" ? product.discountEnabled : !!product?.paymentPrices?.length;
+}
 export function productUnitPrice(product, method = "") {
+  if (!productDiscountEnabled(product)) return Number(product?.price) || 0;
   const row = Array.isArray(product?.paymentPrices) ? product.paymentPrices.find(item => item.id === method) : null;
   return row ? (row.discount ? discountPrice(Number(product.price) || 0, row.discount) : row.price) : Number(product?.price) || 0;
 }
@@ -59,4 +64,14 @@ export function productUnitPrice(product, method = "") {
 export function unitFromPackage(packageCents, size) {
   if (!Number.isSafeInteger(packageCents) || packageCents < 0 || !Number.isSafeInteger(size) || size < 1) throw Error("Embalagem inválida.");
   return Math.round(packageCents / size);
+}
+
+export function salePriceSummary(product, method) {
+  const original = Number(product?.price) || 0;
+  const applied = productUnitPrice(product, method);
+  return { original, applied, discounted:productDiscountEnabled(product) && applied < original };
+}
+export function salePageSize(value) {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n >= 1 && n <= 100 ? n : 20;
 }

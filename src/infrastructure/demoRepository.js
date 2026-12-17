@@ -1,4 +1,4 @@
-import { productUnitPrice, validatePaymentPrices, paymentChoices } from "../../functions/src/domain/paymentPrices.js";
+import { productUnitPrice, validatePaymentPrices, paymentChoices, productDiscountEnabled } from "../../functions/src/domain/paymentPrices.js";
 import { validateMenu } from "../domain/menus.js";
 import { modulesForIndustries } from "../domain/industryCatalog.js";
 import {
@@ -1058,6 +1058,10 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         payload = { ...payload, minStock };
         if (payload.paymentPrices !== undefined) validatePaymentPrices(payload.paymentPrices, payload.price);
         const old = d.products.find((x) => x.id === payload.id);
+        const enabled = old ? productDiscountEnabled(old) : false;
+        if (payload.discountEnabled !== undefined && (typeof payload.discountEnabled !== "boolean" ||
+            (member.role !== "owner" && payload.discountEnabled !== enabled))) throw Error("Sem permissão para alterar descontos.");
+        payload.discountEnabled = payload.discountEnabled ?? enabled;
         if (payload.openingInventory) {
           need("stock.adjust");
           if (old || !Number.isSafeInteger(payload.openingInventory.counted) || payload.openingInventory.counted < 0 || !payload.openingInventory.reason?.trim()) throw Error("Inventário inválido.");
@@ -1574,6 +1578,8 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
       }
       if (action === "settings") {
         if (member.role !== "owner") throw new Error("Apenas proprietário.");
+        if (payload.salePageSize !== undefined && (!Number.isSafeInteger(payload.salePageSize) || payload.salePageSize < 1 || payload.salePageSize > 100))
+          throw Error("Quantidade por página inválida.");
         if (
           payload.logoId != null &&
           (typeof payload.logoId !== "string" ||
