@@ -1,3 +1,5 @@
+import { StockEntryReason } from "../components/StockEntryReason";
+import { stockEntryReasons } from "../../functions/src/domain/stockReasons.js";
 import { InventoryCountFields } from "../components/InventoryCountFields";
 import { Autocomplete } from "../components/Autocomplete";
 import { StockInventory } from "../components/StockInventory";
@@ -14,7 +16,7 @@ import {
 } from "../domain/policy";
 import {  form, Packaging } from "./shared";
 /** Registra entrada com conversão explícita de embalagem em unidades. */
-export function Stock({ data: d, member, run, busy, tenantId, onOpenProducts }) {
+export function Stock({ data: d, member, run, busy, tenantId, onOpenProducts, onOpenSettings }) {
   const { t } = useTranslation();
   const products = Array.isArray(d?.products) ? d.products : [];
   const settings = d?.settings || {};
@@ -134,7 +136,7 @@ export function Stock({ data: d, member, run, busy, tenantId, onOpenProducts }) 
               onChange={(e) => setQuantity(e.target.value)}
               required
             />
-            <Field label={t("reason")} name="reason" required maxLength={200} />
+            <StockEntryReason reasons={stockEntryReasons(settings)} onManage={member.role === "owner" ? onOpenSettings : undefined} />
             <p className="text-sm text-brand sm:col-span-3">
               {t("stockPage.conversion", {
                 quantity:

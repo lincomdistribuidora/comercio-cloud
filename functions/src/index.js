@@ -1,3 +1,4 @@
+import { validateStockEntryReasons } from "./domain/stockReasons.js";
 import { validatePaymentPrices, productUnitPrice, paymentChoices, customPaymentId, validatePaymentMethods, productDiscountEnabled } from "./domain/paymentPrices.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { OFFLINE_COMMANDS, validCommandId } from "./domain/offlineCommands.js";
@@ -2016,6 +2017,10 @@ async function handleCommand(req, meter) {
           "Apenas o proprietário pode configurar a loja.",
           "permission-denied",
         );
+      let stockEntryReasons;
+      if (p.stockEntryReasons !== undefined) {
+        try { stockEntryReasons = validateStockEntryReasons(p.stockEntryReasons); } catch (error) { fail(error.message); }
+      }
       let paymentMethods = settings.paymentMethods;
       if (p.paymentMethods !== undefined) {
         try { paymentMethods = validatePaymentMethods(p.paymentMethods); } catch (error) { fail(error.message); }
@@ -2094,6 +2099,7 @@ async function handleCommand(req, meter) {
           website: text(p.website || "", 300, false),
           salePolicy,
           ...(paymentMethods ? { paymentMethods } : {}),
+          ...(stockEntryReasons ? { stockEntryReasons } : {}),
           salePageSize,
           allowNegativeStock,
           allowUninvoicedPurchases: p.allowUninvoicedPurchases === undefined

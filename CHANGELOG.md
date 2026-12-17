@@ -1,3 +1,7 @@
+## 0.53.3
+
+- Adiciona seleção e gerenciamento de motivos de entrada de mercadoria por empresa.
+
 ## 0.53.2
 
 - Corrige a abertura de Empresas e filiais ao registrar o evento de sincronização após inicializar o callback.

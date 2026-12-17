@@ -1,3 +1,4 @@
+import { validateStockEntryReasons } from "../../functions/src/domain/stockReasons.js";
 import { productUnitPrice, validatePaymentPrices, paymentChoices, productDiscountEnabled } from "../../functions/src/domain/paymentPrices.js";
 import { validateMenu } from "../domain/menus.js";
 import { modulesForIndustries } from "../domain/industryCatalog.js";
@@ -1577,6 +1578,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         d.settings.publicSite = validateStorefront(payload);
       }
       if (action === "settings") {
+        if (payload.stockEntryReasons !== undefined) payload.stockEntryReasons = validateStockEntryReasons(payload.stockEntryReasons);
         if (member.role !== "owner") throw new Error("Apenas proprietário.");
         if (payload.salePageSize !== undefined && (!Number.isSafeInteger(payload.salePageSize) || payload.salePageSize < 1 || payload.salePageSize > 100))
           throw Error("Quantidade por página inválida.");
