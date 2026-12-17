@@ -1,3 +1,8 @@
+## [0.50.1] - 2026-12-17
+
+### Fixed
+- Update Vite to 6.4.6 and transitive semver to 6.3.2 to resolve npm audit advisories.
+
 ## [0.48.0] - 2026-12-15
 
 ### Added
