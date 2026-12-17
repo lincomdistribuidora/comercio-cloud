@@ -1812,7 +1812,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                  voiceFocusedFieldRef.current = target;
                }
              }}
-             onInput={captureProductFormValues}
              onChange={handleProductFormChange}
              className="grid gap-4 sm:grid-cols-3"
           >

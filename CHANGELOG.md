@@ -1,3 +1,7 @@
+## 0.53.5
+
+- Corrige a seleção do tipo de desconto ao evitar a atualização antecipada do formulário durante o evento de entrada.
+
 ## 0.53.4
 
 - Corrige o indicador de abertura dos cards recolhíveis, inclusive quando aninhados.
