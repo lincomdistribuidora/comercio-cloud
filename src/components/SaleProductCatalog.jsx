@@ -20,10 +20,10 @@ function More({ onMore, hasMore, root }) {
   return hasMore ? <div ref={ref} className="shrink-0"><button type="button" className="text-xs underline" onClick={onMore}>Carregar mais</button></div> : null;
 }
 
-export function SaleProductCatalog({ products, settings, tenantId, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust }) {
+export function SaleProductCatalog({ products, sales = [], settings, tenantId, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust }) {
   const [query, setQuery] = useState(""), [filter, setFilter] = useState("");
   const [filterType, setFilterType] = useState("category"), [searchOpen, setSearchOpen] = useState(false);
-  const size = salePageSize(settings.salePageSize), groupSize = salePageSize(settings.saleGroupPageSize);
+  const size = filterType === "recent" ? 20 : salePageSize(settings.salePageSize), groupSize = salePageSize(settings.saleGroupPageSize);
   const [limit, setLimit] = useState(size), [groupLimit, setGroupLimit] = useState(groupSize);
   const listRef = useRef(null), groupRef = useRef(null), searchRef = useRef(null);
   const sorted = useMemo(() => [...products].sort((a,b) => a.name.localeCompare(b.name, settings.locale || "pt-BR")), [products, settings.locale]);
@@ -32,18 +32,31 @@ export function SaleProductCatalog({ products, settings, tenantId, selectedId, f
   for (const c of settings.productCategories || []) if (c?.name) categoryRecords.set(normalize(c.name), c);
   const iconKey = product => JSON.stringify([product.productIcon || "cart",
     /^#[0-9a-f]{6}$/i.test(product.productColor || "") ? product.productColor.toLowerCase() : "#0f766e"]);
+  const recentIds = useMemo(() => {
+    const seen = new Set();
+    const date = sale => {
+      const value = sale.date || sale.createdAt;
+      return typeof value?.toMillis === "function" ? value.toMillis() : Date.parse(value) || 0;
+    };
+    for (const sale of [...sales].filter(row => row.status === "completed")
+      .sort((a,b) => date(b) - date(a) || String(b.id).localeCompare(String(a.id)))) {
+      for (const line of sale.items || []) if (line.productId) seen.add(line.productId);
+      if (sale.productId) seen.add(sale.productId);
+    }
+    return [...seen].filter(id => products.some(product => product.id === id));
+  }, [sales, products]);
+  const activeType = filterType === "recent" && !recentIds.length ? "category" : filterType;
   const groups = new Map();
-  if (filterType === "category") {
-    for (const c of categoryRecords.values()) groups.set(normalize(c.name), {
-      label:c.name, product:{productIcon:c.iconId || "cart"}, count:0
-    });
+  if (activeType === "category") {
     for (const p of sorted) {
       const key = normalize(p.category);
       if (!key) continue;
-      if (!groups.has(key)) groups.set(key, {label:p.category, product:{productIcon:"cart"}, count:0});
+      const category = categoryRecords.get(key);
+      if (!groups.has(key)) groups.set(key, {label:category?.name || p.category,
+        product:{productIcon:category?.iconId || "cart"}, count:0});
       groups.get(key).count++;
     }
-  } else {
+  } else if (activeType === "icon") {
     const labels = {cart:"Carrinho", drink:"Bebidas", candy:"Balas", cigarette:"Cigarros",
       package:"Embalagem", wine:"Vinho", coffee:"Café", milk:"Leite", tag:"Etiqueta", box:"Caixa"};
     for (const p of sorted) {
@@ -54,8 +67,10 @@ export function SaleProductCatalog({ products, settings, tenantId, selectedId, f
     }
   }
   const groupEntries = [...groups.entries()].sort((a,b) => a[1].label.localeCompare(b[1].label, settings.locale || "pt-BR"));
-  const filtered = sorted.filter(p => (!filter || (filterType === "category" ? normalize(p.category) : iconKey(p)) === filter) &&
+  const filtered = sorted.filter(p => (activeType === "recent" ? recentIds.includes(p.id) :
+    !filter || (activeType === "category" ? normalize(p.category) : iconKey(p)) === filter) &&
     [p.name,p.variant,p.sku,p.barcode,p.category,p.productFamily,p.invoiceName].join(" ").toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  if (activeType === "recent") filtered.sort((a,b) => recentIds.indexOf(a.id) - recentIds.indexOf(b.id));
   useEffect(() => {
     if (!focusRequest?.id) return;
     const frame = requestAnimationFrame(() => {
@@ -72,7 +87,7 @@ export function SaleProductCatalog({ products, settings, tenantId, selectedId, f
   }, [focusRequest, limit]);
   function selectFilter(value) { setFilter(value); setLimit(size); if (listRef.current) listRef.current.scrollTop = 0; }
   function changeFilterType(value) {
-    setFilterType(value); setFilter(""); setLimit(size); setGroupLimit(groupSize);
+    setFilterType(value); setFilter(""); setLimit(value === "recent" ? 20 : salePageSize(settings.salePageSize)); setGroupLimit(groupSize);
     if (groupRef.current) groupRef.current.scrollLeft = 0;
   }
   useEffect(() => { if (searchOpen) searchRef.current?.focus(); }, [searchOpen]);
@@ -80,10 +95,11 @@ export function SaleProductCatalog({ products, settings, tenantId, selectedId, f
     <div className="flex items-center gap-2">
       <label className="relative shrink-0">
         <span className="sr-only">Tipo de filtro</span>
-        <select value={filterType} onChange={e => changeFilterType(e.target.value)}
+        <select value={activeType} onChange={e => changeFilterType(e.target.value)}
           className="w-auto appearance-none rounded-lg border border-slate-400/30 bg-transparent py-2 pl-2 pr-7 text-xs">
           <option value="category">Categoria</option>
           <option value="icon">Ícone e cor</option>
+          {recentIds.length > 0 && <option value="recent">Últimas vendas</option>}
         </select>
         <ChevronDown size={14} className="pointer-events-none absolute right-2 top-2.5" />
       </label>
@@ -91,10 +107,12 @@ export function SaleProductCatalog({ products, settings, tenantId, selectedId, f
         className="rounded-lg border border-slate-400/30 p-2" onClick={() => { setSearchOpen(!searchOpen); if (searchOpen) { setQuery(""); setLimit(size); } }}>
         {searchOpen ? <X size={16}/> : <Search size={16}/>}
       </button>
+      {searchOpen && <input ref={searchRef} type="search" aria-label="Pesquisar produto ou código de barras"
+        className="min-w-0 flex-1" placeholder="Produto ou código de barras" value={query}
+        onChange={e => { setQuery(e.target.value); setLimit(size); }}/>}
     </div>
-    {searchOpen && <input ref={searchRef} type="search" aria-label="Pesquisar produto ou código de barras"
-      placeholder="Produto ou código de barras" value={query} onChange={e => { setQuery(e.target.value); setLimit(size); }}/>}
-    <div ref={groupRef} className="flex items-center gap-2 overflow-x-auto pb-2" aria-label="Filtros de produtos">
+    {activeType === "recent" && <p className="text-xs text-slate-500">Produtos das vendas concluídas, da mais recente para a mais antiga.</p>}
+    {activeType !== "recent" && <div ref={groupRef} className="flex items-center gap-2 overflow-x-auto pb-2" aria-label="Filtros de produtos">
       <button type="button" aria-pressed={!filter} onClick={() => selectFilter("")} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm ${!filter ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}><LayoutGrid size={18}/> Todos</button>
       {groupEntries.slice(0,groupLimit).map(([key, group]) => <button key={key} type="button" aria-pressed={filter === key}
         className={`relative flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold ${filter === key ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}
@@ -104,7 +122,7 @@ export function SaleProductCatalog({ products, settings, tenantId, selectedId, f
           aria-label={group.count + " produtos"}><Boxes size={10} aria-hidden="true"/>{group.count}</span>}
       </button>)}
       <More root={groupRef} hasMore={groupLimit < groupEntries.length} onMore={() => setGroupLimit(n => Math.min(n + groupSize,groupEntries.length))}/>
-    </div>
+    </div>}
     <div ref={listRef} className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
       {filtered.slice(0,limit).map(product => {
