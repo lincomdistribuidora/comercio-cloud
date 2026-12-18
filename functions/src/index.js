@@ -380,6 +380,7 @@ export const memberships = onCall(async (req) => {
             id: ref.id,
             name: tenant.data().name,
             plan: tenant.data().plan,
+            loginPath: storeAccess(ref.id, tenant.data()).path,
             member: member.data(),
           }
         : null;

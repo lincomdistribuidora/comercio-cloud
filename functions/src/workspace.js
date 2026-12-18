@@ -1,3 +1,4 @@
+import { sellerPageAllowed, sellerCollectionAllowed } from "./domain/sellerWorkspaceAccess.js";
 import { tenantSectors } from "./domain/tenantSectors.js";
 import { createHash } from "node:crypto";
 import { HttpsError } from "firebase-functions/v2/https";
@@ -108,6 +109,12 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("stock") && canAdjustStock) names.push("receipts");
   if (enabled.has("menus") && (member.role === "owner" || member.permissions?.includes("website.manage"))) names.push("menus");
   const page = typeof req.data?.page === "string" ? req.data.page : "overview";
+  if (page !== "offline" && !sellerPageAllowed(member, page))
+    throw new HttpsError("permission-denied", "Página indisponível para este perfil.");
+  if (member.role === "seller") {
+    for (let i = names.length - 1; i >= 0; i--)
+      if (!sellerCollectionAllowed(member, names[i])) names.splice(i, 1);
+  }
   // Cópia offline paginada e autorizada pelo mesmo vínculo da sessão.
   if (page === "offline") {
     const name = req.data?.collection;
@@ -212,7 +219,7 @@ export async function workspaceSnapshot(db, req, meter) {
   let completedSalesCount = 0;
   let pendingSalesCount = 0;
   let productsCount = 0;
-  if (page === "overview" && enabled.has("sales") && enabled.has("products") &&
+  if (page === "overview" && (member.role !== "seller" || member.permissions?.includes("reports.view")) && enabled.has("sales") && enabled.has("products") &&
     typeof salesCollection.where === "function" &&
     typeof productsCollection.count === "function"
   ) {
@@ -228,7 +235,7 @@ export async function workspaceSnapshot(db, req, meter) {
     pendingSalesCount = pendingAggregate.data().count || 0;
     productsCount = productsAggregate.data().count || 0;
     meter.firestoreReads += 3;
-  } else if (page === "overview" && enabled.has("sales") && enabled.has("products")) {
+  } else if (page === "overview" && (member.role !== "seller" || member.permissions?.includes("reports.view")) && enabled.has("sales") && enabled.has("products")) {
     // Compatibilidade com o Firestore em memória usado nos testes.
     const [salesSnapshot, productsSnapshot] = await Promise.all([
       salesCollection.get(),

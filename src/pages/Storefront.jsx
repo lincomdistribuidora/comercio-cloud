@@ -1,3 +1,4 @@
+import { employeeLoginUrl } from "../domain/employeeAccess.js";
 import { PublicInstagram } from "../components/PublicInstagram";
 import { useTranslation } from "react-i18next";
 import { PublicMenus } from "../components/PublicMenus";
@@ -664,9 +665,10 @@ export function Storefront({ path }) {
       <footer className="mt-12 border-t border-current/15 bg-surface">
         <div className="mx-auto flex max-w-[1440px] flex-wrap justify-between gap-4 px-5 py-7 text-sm lg:px-10">
           <p>{store.name} · {t("storefront.madeWithOrbita")}</p>
-          <a href={store.paths.login}>{t("storefront.teamAccess")}</a>
+          <a href={employeeLoginUrl(store.paths.login)}>{t("storefront.teamAccess")}</a>
         </div>
       </footer>
     </div>
   );
 }
+

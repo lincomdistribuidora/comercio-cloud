@@ -1,3 +1,4 @@
+import { employeeLoginUrl } from "../domain/employeeAccess.js";
 import { Autocomplete } from "../components/Autocomplete";
 import { IndustrySetupFields } from "../components/IndustrySetupFields";
 import { websiteSuggestions, normalizeIndustries, normalizeModulesForIndustries, modulesForIndustries } from "../domain/industryCatalog";
@@ -273,7 +274,7 @@ export function Businesses({ run, busy, tenantId }) {
               </Cell>
               <Cell>{t("plans." + row.plan)}</Cell>
               <Cell>
-                <a className="text-brand underline" href={row.loginPath}>
+                <a className="text-brand underline" href={employeeLoginUrl(row.loginPath)}>
                   {row.loginPath}
                 </a>
               </Cell>

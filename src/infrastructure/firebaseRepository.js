@@ -593,7 +593,11 @@ export const firebaseRepository = {
     ).data;
     invalidateAfterWrite(tenantId);
     if (action === "employee" && result.employeeCreated) {
-      await sendPasswordResetEmail(firebase.auth, payload.email.trim());
+      try {
+        await sendPasswordResetEmail(firebase.auth, payload.email.trim());
+      } catch {
+        return { ...result, resetEmailFailed: true };
+      }
     }
     return result;
   },

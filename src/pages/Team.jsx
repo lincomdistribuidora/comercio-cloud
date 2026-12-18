@@ -1,3 +1,5 @@
+import { employeeLoginUrl } from "../domain/employeeAccess.js";
+import { repository } from "../application/repository";
 import { usePanelBack } from "../application/usePanelBack";
 import { filterPermissionsForModules } from "../domain/industryCatalog";
 
@@ -27,6 +29,8 @@ export function Team({ data: d, member, run, busy }) {
         filterPermissionsForModules([permission], enabledModules).length > 0
       ),
   );
+  const [accessMessage, setAccessMessage] = useState("");
+  const loginUrl = employeeLoginUrl(d.subscription?.storeAccess?.path);
   const [edit, setEdit] = useState(null),
     [role, setRole] = useState("seller"),
     [permissions, setPermissions] = useState(rolePermissions("seller"));
@@ -45,6 +49,7 @@ export function Team({ data: d, member, run, busy }) {
       active: f.active === "on",
     });
     if (ok) {
+      if (ok.resetEmailFailed) setAccessMessage(t("employeeAccess.resetFailed"));
       setEdit(null);
       setRole("seller");
       setPermissions(filterPermissionsForModules(rolePermissions("seller"), d.settings?.enabledModules));
@@ -62,6 +67,19 @@ export function Team({ data: d, member, run, busy }) {
   if (!can(member, "employees.manage")) return <Card>{t("denied")}</Card>;
   return (
     <div className="space-y-6">
+      {isFirebase && loginUrl && <Card title={t("employeeAccess.linkTitle")} collapsible>
+        <p className="mb-3 text-sm">{t("employeeAccess.linkHint")}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <a className="break-all text-brand underline" href={loginUrl}>{window.location.origin}{loginUrl}</a>
+          <Button secondary type="button" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(window.location.origin + loginUrl);
+              setAccessMessage(t("employeeAccess.copied"));
+            } catch { setAccessMessage(t("employeeAccess.copyFailed")); }
+          }}>{t("employeeAccess.copy")}</Button>
+        </div>
+      </Card>}
+      {accessMessage && <p role="status" className="rounded-xl border border-brand p-3 text-sm">{accessMessage}</p>}
       <Card title={t(edit ? "team.edit" : "team.new")} collapsible defaultOpen={!!edit} description="Abra para cadastrar ou editar um integrante da equipe.">
         <form key={edit?.id || "new"} onSubmit={submit} className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-3">
@@ -267,6 +285,12 @@ export function Team({ data: d, member, run, busy }) {
                 )}
               </Cell>
               <Cell>
+                {isFirebase && e.email && <Button secondary type="button" onClick={async () => {
+                  try {
+                    await repository.resetPassword(e.email);
+                    setAccessMessage(t("employeeAccess.resetSent"));
+                  } catch { setAccessMessage(t("employeeAccess.resetFailed")); }
+                }}>{t("employeeAccess.reset")}</Button>}
                 <Button
                   secondary
                   onClick={() => {

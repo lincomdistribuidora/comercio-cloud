@@ -1,4 +1,18 @@
 {
+  "employeeAccess": {
+    "denied": "This account has no active access to this company. Sign out and use the authorized email.",
+    "title": "Employee access",
+    "description": "Sign in with the email and password registered for this company.",
+    "reset": "Recover or set password",
+    "emailRequired": "Enter the employee email.",
+    "resetSent": "If the account exists, you will receive an email with password instructions.",
+    "resetFailed": "Could not send the password email. Use password recovery on the employee login page.",
+    "linkTitle": "Team access link",
+    "linkHint": "Share this address with active employees. Each person signs in with their own email and receives their assigned permissions.",
+    "copy": "Copy link",
+    "copied": "Link copied.",
+    "copyFailed": "Could not copy automatically. Select the address above."
+  },
   "brand": "Orbita",
   "sidebarCollapse": "Collapse sidebar",
   "sidebarExpand": "Expand sidebar",

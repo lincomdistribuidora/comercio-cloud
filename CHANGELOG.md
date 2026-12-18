@@ -1,3 +1,8 @@
+## 0.53.7
+
+- Corrige o login de funcionários por link e a seleção do estabelecimento autorizado.
+- Disponibiliza o link da equipe e a recuperação de senha na tela de funcionários.
+
 ## 0.53.6
 
 - Corrige cadastro de funcionários em empresas com segmento legado, alinhando módulos e permissões entre a área de trabalho e o comando.

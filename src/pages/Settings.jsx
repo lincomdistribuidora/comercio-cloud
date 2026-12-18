@@ -1,3 +1,4 @@
+import { employeeLoginUrl } from "../domain/employeeAccess.js";
 import { StockEntryReasonsSettings } from "../components/StockEntryReason";
 import { stockEntryReasons, validateStockEntryReasons } from "../../functions/src/domain/stockReasons.js";
 import { PaymentMethodsSettings, initialPaymentMethods } from "../components/PaymentMethodsSettings";
@@ -99,10 +100,10 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             {t("upgrade.employeeLink")}:{" "}
             <a
               className="text-brand underline break-all"
-              href={d.subscription?.storeAccess?.path}
+              href={employeeLoginUrl(d.subscription?.storeAccess?.path)}
             >
               {globalThis.location?.origin || ""}
-              {d.subscription?.storeAccess?.path}
+              {employeeLoginUrl(d.subscription?.storeAccess?.path)}
             </a>
           </p>
           </div>

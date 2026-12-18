@@ -1,3 +1,5 @@
+import { sellerPageAllowed } from "../functions/src/domain/sellerWorkspaceAccess.js";
+import { employeeLoginUrl, employeePathFromLocation } from "./domain/employeeAccess.js";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
 const Menus = lazy(() => import("./pages/Menus.jsx").then((m) => ({ default: m.Menus })));
@@ -268,7 +270,7 @@ export default function App() {
     window.history.replaceState(
       null,
       "",
-      `${window.location.pathname}${query ? `?${query}` : ""}#/app`,
+      `${employeePathFromLocation(window.location) ? "/" : window.location.pathname}${query ? `?${query}` : ""}#/app`,
     );
     const sameSessionUser = lastPageUserUid.current === currentUserUid;
     lastPageUserUid.current = currentUserUid;
@@ -369,6 +371,15 @@ export default function App() {
       <PublicSite theme={theme} toggleTheme={toggleTheme} />
     </Suspense>
   );
+  if (w.employeeAccessDenied) return <main className="mx-auto max-w-lg space-y-4 p-8">
+    <h1 className="text-xl font-bold">{t("employeeAccess.title")}</h1>
+    <p role="alert">{t("employeeAccess.denied")}</p>
+    <button className="rounded-xl bg-brand px-4 py-3 text-white" onClick={async () => {
+      const url = employeeLoginUrl(w.employeeAccessDenied);
+      await repository.logout();
+      window.location.assign(url);
+    }}>{t("logout")}</button>
+  </main>;
   const supportReporter = <ClientErrorReporter tenantId={w.tenantId || ""} menuOpen={mobile} />;
   async function onboard(e) {
     e.preventDefault();
@@ -592,7 +603,7 @@ export default function App() {
     services: BarbershopWorkspace,
     loyalty: BarbershopLoyalty,
   };
-  const visiblePages = pages;
+  const visiblePages = pages.filter(([id]) => member.role !== "seller" || id === "overview" || sellerPageAllowed(member, id));
   const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : "overview";
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
