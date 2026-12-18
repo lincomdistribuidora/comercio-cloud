@@ -50,7 +50,8 @@ export function NewSale({
   onOpenProducts,
 }) {
   const products = Array.isArray(d?.products) ? d.products : [];
-  const customers = Array.isArray(d?.customers) ? d.customers : [];
+  const customers = (Array.isArray(d?.customers) ? d.customers : [])
+    .filter(customer => !customer.archived && (!sellerMode || customer.allowSellerSelection === true));
   const settings = d?.settings || {};
   const modules = new Set(Array.isArray(settings.enabledModules) ? settings.enabledModules : []);
   const availableProducts = modules.has("products") ? products.filter((item) => !item.archived) : [];
@@ -75,7 +76,7 @@ export function NewSale({
           items: [],
           priceMethod: defaultMethod,
           payments: [],
-          customerId: saleContext?.customerId || "",
+          customerId: !sellerMode || customers.some(c => c.id === saleContext?.customerId) ? saleContext?.customerId || "" : "",
           requestId: crypto.randomUUID(),
         }
       );
@@ -84,7 +85,7 @@ export function NewSale({
         items: [],
         priceMethod: defaultMethod,
         payments: [],
-        customerId: saleContext?.customerId || "",
+        customerId: !sellerMode || customers.some(c => c.id === saleContext?.customerId) ? saleContext?.customerId || "" : "",
         requestId: crypto.randomUUID(),
       };
     }
@@ -138,6 +139,14 @@ export function NewSale({
   const paid = draft.payments.reduce((n, p) => n + p.amount, 0);
   const remaining = total - paid;
   const customer = customers.find(c => c.id === draft.customerId);
+  useEffect(() => {
+    if (!sellerMode || !draft.customerId || customers.some(c => c.id === draft.customerId)) return undefined;
+    const frame = requestAnimationFrame(() => {
+      setDraft(current => ({...current, customerId:""}));
+      setCustomerPending(false);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [sellerMode, draft.customerId, customers]);
   const allowNegativeStock = settings.allowNegativeStock === true;
   const service = pricedServices.find(item => item.id === serviceId);
   const stockImpact = [...new Set(items.filter(item => item.productId).map(item => item.productId))]
@@ -210,7 +219,7 @@ export function NewSale({
     if (hasPayment) {
       const methodName = /pix/i.test(phrase) ? "pix" : /cr[eé]dito/i.test(phrase) ? "credit_card" : /d[eé]bito/i.test(phrase) ? "debit_card" : /dinheiro/i.test(phrase) ? "cash" : method;
       if (!draft.payments.length) { next.priceMethod = methodName; setMethod(methodName); }
-      next.payments = [...draft.payments, { key: crypto.randomUUID(), method: methodName, amount: cents(paymentMatch[1] || paymentMatch[2]) }];
+      next.payments = [...draft.payments, { key: crypto.randomUUID(), method: methodName, amount: cents(paymentMatch[1] || paymentMatch[2]), recordedAt:timestamp() }];
     }
     setDraft(next);
     setVoiceText("");
@@ -222,7 +231,7 @@ export function NewSale({
     if (!Number.isSafeInteger(n) || n <= 0 || n > remaining || !method) {
       setError("Informe um pagamento válido até o valor restante."); return;
     }
-    setDraft(current => ({...current, payments:[...current.payments, {key:crypto.randomUUID(), method, amount:n}]}));
+    setDraft(current => ({...current, payments:[...current.payments, {key:crypto.randomUUID(), method, amount:n, recordedAt:timestamp()}]}));
     setAmount(""); setError("");
   }
   function review() {
@@ -400,10 +409,10 @@ export function NewSale({
                     </SaleSummaryPanel>
                     {!sellerMode && <p className="border-t pt-3 text-lg font-semibold">{u("saleTotal")}: {m(total)}</p>}
                     <SaleSummaryPanel sellerMode={sellerMode} title={sellerMode ? `Pagamentos (${draft.payments.length})` : "Pagamentos"}>
-                      <p className="text-sm">{customer?.name || t("sales.walkIn")}</p>
-                      <Autocomplete value={draft.customerId} onPendingChange={setCustomerPending}
+                      {customers.length ? <Autocomplete value={draft.customerId} onPendingChange={setCustomerPending}
                         onChange={id => setDraft(current => ({...current, customerId:id}))}
-                        options={[{value:"", label:t("sales.walkIn")}, ...customers.filter(c => !c.archived).map(c => ({value:c.id,label:c.name,searchText:[c.email,c.phone].join(" ")}))]} />
+                        options={[{value:"", label:t("sales.walkIn")}, ...customers.map(c => ({value:c.id,label:c.name,searchText:[c.email,c.phone].join(" ")}))]} />
+                        : <p className="text-sm">{t("sales.walkIn")}</p>}
                       <form onSubmit={addPayment} className="grid gap-2 sm:grid-cols-2">
                         <Field label={t("sales.payment")}>
                           <select value={method} onChange={e => selectMethod(e.target.value)}>
@@ -419,7 +428,9 @@ export function NewSale({
                       </form>
                       <ul className="divide-y divide-slate-400/30">
                         {draft.payments.map(payment => <li key={payment.key} className="flex items-center justify-between gap-2 py-2">
-                          <span>{methodLabel(payment.method)} · <b>{m(payment.amount)}</b></span>
+                          <span className="min-w-0">{methodLabel(payment.method)} · <b>{m(payment.amount)}</b>
+                            <span className="block text-xs text-slate-500 dark:text-slate-300">{formatDateTime(payment.recordedAt || "")}</span>
+                          </span>
                           <Button type="button" secondary onClick={() => setDraft(current => ({...current, payments:current.payments.filter(p => p.key !== payment.key)}))}>
                             {f("remove")}
                           </Button>

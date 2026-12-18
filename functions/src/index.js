@@ -974,7 +974,7 @@ async function handleCommand(req, meter) {
       property: "property_management", propertyAttachment: "property_management", propertyScene: "property_management", propertyTour: "property_management", propertyRoom: "property_management",
       employee: "team",
       employeeVoucher: "employee_vouchers", employeeVoucherPayment: "employee_vouchers",
-      customer: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
+      customer: "customers", customerSaleAccess: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
       entry: "finance", financeSupplier: "finance", settle: "finance",
       websiteSettings: "website", companyLogo: "website",
       barbershopSettings: "services", serviceVisit: "services",
@@ -1418,7 +1418,7 @@ async function handleCommand(req, meter) {
               const custom = !Array.isArray(settings.paymentMethods) && typeof payment.label === "string" && payment.label.length <= 60 &&
                 payment.method?.startsWith("custom-") && customPaymentId(payment.label) === payment.method;
               const method = custom ? payment.method : one(payment.method, choices.map(choice => choice.id));
-              return { method, amount:integer(payment.amount, 1, 1e11), ...(custom ? { label:payment.label.trim() } : {}) };
+              return { method, amount:integer(payment.amount, 1, 1e11), recordedAt:draftTime(payment.recordedAt, now), ...(custom ? { label:payment.label.trim() } : {}) };
             });
           })();
       const paid = integer(payments.reduce((sum, payment) => sum + payment.amount, 0), 0, total);
@@ -1426,6 +1426,8 @@ async function handleCommand(req, meter) {
       if (customerId) {
         const customerSnapshot = await meteredGet(tx, ref("customers", customerId));
         if (!customerSnapshot.exists || customerSnapshot.get("archived") === true) fail("Cliente não encontrado.");
+        if (member.role === "seller" && customerSnapshot.get("allowSellerSelection") !== true)
+          fail("Este cliente não foi liberado para vendedores.", "permission-denied");
       }
       if (!anonymousCardAllowed(settings, customerId, payments))
         fail("Selecione um cliente para pagar em débito ou crédito. A empresa não liberou vendas sem identificação nesses cartões.", "failed-precondition");
@@ -1481,6 +1483,7 @@ async function handleCommand(req, meter) {
           due: now.slice(0, 10),
           category: "sale",
           method: payment.method,
+          paymentRecordedAt: payment.recordedAt || now,
           saleId: saleRef.id,
           createdAt: stamp(),
         }));
@@ -2106,6 +2109,13 @@ async function handleCommand(req, meter) {
         ...(customer ? { brokerUid: uid, stage: "new", interactions: [] } : {}),
         createdAt: stamp(),
       });
+    } else if (action === "customerSaleAccess") {
+      need("customers.manage");
+      if (typeof p.allowed !== "boolean") fail("Liberação inválida.");
+      const customerRef = ref("customers", identifier(p.customerId));
+      const snapshot = await meteredGet(tx, customerRef);
+      if (!snapshot.exists) fail("Cliente não encontrado.", "not-found");
+      set(customerRef, { allowSellerSelection:p.allowed, updatedAt:stamp() }, true);
     } else if (action === "customerStage") {
       need("customers.manage");
       const customerRef = ref("customers", identifier(p.customerId));

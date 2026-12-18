@@ -122,6 +122,11 @@ test("aprovação aplica saldo e estoque só uma vez; vendedor não recebe nem a
   });
   const employee = (await repo.read(tid)).employees[0];
   await repo.switchDemoUser(employee.uid);
+  await assert.rejects(() => sale(), /não foi liberado/);
+  await assert.rejects(() => repo.command(tid, "customerSaleAccess", { customerId:cid, allowed:true }), /permissão/);
+  await repo.switchDemoUser("demo-owner");
+  await repo.command(tid, "customerSaleAccess", { customerId:cid, allowed:true });
+  await repo.switchDemoUser(employee.uid);
   const requestId = crypto.randomUUID();
   await sale({ requestId });
   await sale({ requestId });
@@ -313,4 +318,12 @@ test("vendedor pode complementar com política automática, mas não ignora apro
     requestId: crypto.randomUUID(),
   });
   assert.equal((await repo.read(tid)).sales[0].total, 6500);
+});
+
+test("pagamentos preservam o horário informado no rascunho", async () => {
+  await setup();
+  const recordedAt = new Date().toISOString();
+  await sale({ payments:[{method:"pix", amount:6000, recordedAt}] });
+  const data = await repo.read(tid);
+  assert.equal(data.sales[0].payments[0].recordedAt, recordedAt);
 });

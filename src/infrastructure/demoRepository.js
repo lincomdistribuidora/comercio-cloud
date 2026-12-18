@@ -1,5 +1,5 @@
 import { cancellationPayments } from "../../functions/src/domain/saleCancellation.js";
-import { canEditSale } from "../../functions/src/domain/saleAccess.js";
+import { canEditSale, draftTime } from "../../functions/src/domain/saleAccess.js";
 import { anonymousCardAllowed } from "../../functions/src/domain/paymentPrices.js";
 import { validateStockEntryReasons } from "../../functions/src/domain/stockReasons.js";
 import { productUnitPrice, validatePaymentPrices, paymentChoices, productDiscountEnabled } from "../../functions/src/domain/paymentPrices.js";
@@ -1152,7 +1152,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if (!Array.isArray(inputPayments) || inputPayments.length > 30 ||
             inputPayments.some(row => !choices.includes(row.method) || !Number.isSafeInteger(row.amount) || row.amount <= 0 || row.amount > 1e11))
           throw Error("Pagamentos inválidos.");
-        const payments = inputPayments.map(({ method, amount, label }) => ({ method, amount, ...(label ? { label } : {}) }));
+        const payments = inputPayments.map(({ method, amount, label, recordedAt }) => ({ method, amount, recordedAt:draftTime(recordedAt, new Date().toISOString()), ...(label ? { label } : {}) }));
         const paid = payments.reduce((n, p) => n + p.amount, 0);
         const customerId = payload.customerId || "";
         if (
@@ -1160,6 +1160,8 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           !d.customers.some((c) => c.id === customerId && !c.archived)
         )
           throw new Error("Cliente não encontrado.");
+        if (member.role === "seller" && customerId && !d.customers.some(c => c.id === customerId && !c.archived && c.allowSellerSelection === true))
+          throw Error("Este cliente não foi liberado para vendedores.");
         if (!anonymousCardAllowed(d.settings, customerId, payments))
           throw Error("Selecione um cliente para pagar em débito ou crédito. A empresa não liberou vendas sem identificação nesses cartões.");
         if (!customerId && paid !== total)
@@ -1724,9 +1726,16 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         need("sales.create");
         d[action === "customer" ? "customers" : "suppliers"].push({
           ...payload,
-          ...(action === "customer" ? { brokerUid: member.uid, stage: "new", interactions: [] } : {}),
+          ...(action === "customer" ? { brokerUid: member.uid, stage: "new", interactions: [], allowSellerSelection:false } : {}),
           id: id(),
         });
+      }
+      if (action === "customerSaleAccess") {
+        if (member.role === "seller") throw Error("Sem permissão.");
+        need("customers.manage");
+        const customer = d.customers.find(item => item.id === payload.customerId);
+        if (!customer || typeof payload.allowed !== "boolean") throw Error("Liberação inválida.");
+        customer.allowSellerSelection = payload.allowed;
       }
       if (action === "customerStage" || action === "customerInteraction") {
         need("customers.manage");
