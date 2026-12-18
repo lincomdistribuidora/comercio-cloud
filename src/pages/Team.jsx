@@ -94,7 +94,7 @@ export function Team({ data: d, member, run, busy, tenantId, onRestored }) {
             setAccessMessage(t("storePassword.saved"));
             setPasswordTarget(null);
             await onRestored?.();
-          } catch (error) { setAccessMessage(error.message || t("storePassword.failed")); }
+          } catch { setAccessMessage(t("storePassword.failed")); }
           finally { setPasswordBusy(false); }
         }}>
           <label className="flex items-center gap-2">

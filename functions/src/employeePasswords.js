@@ -32,7 +32,7 @@ function accessFor(employee, uid, active) {
 }
 
 /** Credencial exclusiva da loja. Apenas o proprietário pode administrá-la. */
-export const employeePasswordAdministration = onCall(async req => {
+export const employeePasswordAdministration = onCall({ region: "southamerica-east1" }, async req => {
   const actor = req.auth?.uid;
   const { tenantId, employeeUid, enabled, password } = req.data || {};
   if (!actor) throw new HttpsError("unauthenticated", "Entre na sua conta.");
@@ -82,7 +82,7 @@ export const employeePasswordAdministration = onCall(async req => {
 });
 
 /** Login por senha da loja emite identidade isolada, sem alterar o Firebase Auth pessoal. */
-export const employeePasswordLogin = onCall(async req => {
+export const employeePasswordLogin = onCall({ region: "southamerica-east1" }, async req => {
   const { path, email, password } = req.data || {};
   if (typeof path !== "string" || !/^\/[a-z0-9-]{1,60}\/[a-z0-9-]{1,60}\/login$/.test(path) ||
     !validEmail(email) || typeof password !== "string" || password.length > 128)

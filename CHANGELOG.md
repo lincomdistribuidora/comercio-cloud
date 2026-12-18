@@ -1,3 +1,7 @@
+## 0.53.9
+
+- Corrige a região das Functions de senha de funcionários no emulador e em produção.
+
 ## 0.53.8
 
 - Permite ao proprietário configurar e desativar senhas específicas da loja para funcionários.
