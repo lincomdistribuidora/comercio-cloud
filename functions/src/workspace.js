@@ -1,3 +1,4 @@
+import { tenantSectors } from "./domain/tenantSectors.js";
 import { createHash } from "node:crypto";
 import { HttpsError } from "firebase-functions/v2/https";
 import { AggregateField, FieldPath } from "firebase-admin/firestore";
@@ -65,9 +66,7 @@ export async function workspaceSnapshot(db, req, meter) {
     public_transport: ["transport", "quality", "suppliers", "finance", "website", "team", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"],
   };
   const optionalIndustryModules = { real_estate_agent: ["stock"], barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"] };
-  const sectors = Array.isArray(settings.sectors) && settings.sectors.length
-    ? settings.sectors
-    : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : settings.sector ? "independent_seller" : "distributor"];
+  const sectors = tenantSectors(settings);
   const defaults = [...new Set(sectors.flatMap((sector) => industryModules[sector] || []))];
   const compatible = new Set([...defaults, ...sectors.flatMap((sector) => optionalIndustryModules[sector] || []), "quality"]);
   const modules = [...new Set(Array.isArray(settings.enabledModules) ? settings.enabledModules : defaults)]
