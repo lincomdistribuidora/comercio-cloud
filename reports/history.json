@@ -1,114 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T05:52:43.542Z",
+  "updatedAt": "2026-12-18T06:30:26.708Z",
   "reports": [
-    {
-      "id": "49139442847-1",
-      "createdAt": "2026-12-13T17:18:24.514Z",
-      "version": "0.47.6",
-      "branch": "dev",
-      "commit": "6077bd755327f10351e5c88a525ae930272f273d",
-      "runId": "49139442847",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49139442847",
-      "lint": {
-        "status": "failure",
-        "errors": 0,
-        "warnings": 2,
-        "findings": [
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 219,
-            "rule": "react-hooks/set-state-in-effect",
-            "severity": 1,
-            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 642,
-            "rule": "no-unused-vars",
-            "severity": 1,
-            "message": "'voiceFieldExamplePlaceholders' is assigned a value but never used. Allowed unused vars must match /^_/u."
-          }
-        ]
-      },
-      "buildMetrics": {
-        "measuredAt": "2026-12-13T17:18:23.552Z",
-        "assetCount": 77,
-        "totalBytes": 15032985,
-        "totalGzipBytes": 4159702,
-        "javascript": {
-          "assetCount": 70,
-          "bytes": 2561543,
-          "gzipBytes": 738977
-        },
-        "styles": {
-          "assetCount": 1,
-          "bytes": 83463,
-          "gzipBytes": 14100
-        },
-        "largestAssets": [
-          {
-            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
-            "bytes": 12336261,
-            "gzipBytes": 3357314
-          },
-          {
-            "name": "assets/firebase-BwoV5Re7.js",
-            "bytes": 663893,
-            "gzipBytes": 154465
-          },
-          {
-            "name": "assets/main-D3CvNFSd.js",
-            "bytes": 494688,
-            "gzipBytes": 159841
-          },
-          {
-            "name": "assets/WorkspacePages-C9Fv9au-.js",
-            "bytes": 244399,
-            "gzipBytes": 70094
-          },
-          {
-            "name": "assets/react-CycvGi9z.js",
-            "bytes": 223223,
-            "gzipBytes": 69089
-          },
-          {
-            "name": "assets/PartnerPortal-BUHtsNL3.js",
-            "bytes": 104350,
-            "gzipBytes": 25415
-          },
-          {
-            "name": "assets/repository-Dk05iUSS.js",
-            "bytes": 91221,
-            "gzipBytes": 28975
-          },
-          {
-            "name": "assets/main-CsJubAl3.css",
-            "bytes": 83463,
-            "gzipBytes": 14100
-          }
-        ]
-      },
-      "checks": {
-        "buildMetrics": "success",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "success",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "49142937353-1",
       "createdAt": "2026-12-13T17:50:58.774Z",
@@ -12496,6 +12389,98 @@
           },
           {
             "name": "assets/PartnerPortal-DMOUVTn0.js",
+            "bytes": 104350,
+            "gzipBytes": 25415
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "50240398594-1",
+      "createdAt": "2026-12-18T06:30:26.006Z",
+      "version": "0.55.4",
+      "branch": "dev",
+      "commit": "1330f98f18eda4fdacb4912780e03c3f94cf946e",
+      "runId": "50240398594",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/50240398594",
+      "lint": {
+        "status": "success",
+        "errors": 0,
+        "warnings": 0,
+        "findings": []
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-18T06:30:25.256Z",
+        "assetCount": 81,
+        "totalBytes": 15299169,
+        "totalGzipBytes": 4272191,
+        "javascript": {
+          "assetCount": 71,
+          "bytes": 2755250,
+          "gzipBytes": 793584
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 89878,
+          "gzipBytes": 15028
+        },
+        "largestAssets": [
+          {
+            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
+            "bytes": 12336261,
+            "gzipBytes": 3357314
+          },
+          {
+            "name": "assets/firebase-tyfVxC-E.js",
+            "bytes": 662661,
+            "gzipBytes": 154002
+          },
+          {
+            "name": "assets/main-CidDE64S.js",
+            "bytes": 514139,
+            "gzipBytes": 165798
+          },
+          {
+            "name": "assets/WorkspacePages-DTiNDwzp.js",
+            "bytes": 325666,
+            "gzipBytes": 90059
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/repository-CMf9CXIb.js",
+            "bytes": 150031,
+            "gzipBytes": 49583
+          },
+          {
+            "name": "assets/App-Cbw_ONFR.js",
+            "bytes": 110152,
+            "gzipBytes": 32899
+          },
+          {
+            "name": "assets/PartnerPortal-DUrF54hv.js",
             "bytes": 104350,
             "gzipBytes": 25415
           }
