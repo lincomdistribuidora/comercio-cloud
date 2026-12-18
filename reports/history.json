@@ -1,114 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T05:51:44.141Z",
+  "updatedAt": "2026-12-18T05:52:43.542Z",
   "reports": [
-    {
-      "id": "49132986000-1",
-      "createdAt": "2026-12-13T16:17:58.084Z",
-      "version": "0.47.6",
-      "branch": "dev",
-      "commit": "7451f87cb14c912fc334e8f99d390c6a549f0733",
-      "runId": "49132986000",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49132986000",
-      "lint": {
-        "status": "failure",
-        "errors": 0,
-        "warnings": 2,
-        "findings": [
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 225,
-            "rule": "react-hooks/set-state-in-effect",
-            "severity": 1,
-            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 635,
-            "rule": "no-unused-vars",
-            "severity": 1,
-            "message": "'voiceFieldExamplePlaceholders' is assigned a value but never used. Allowed unused vars must match /^_/u."
-          }
-        ]
-      },
-      "buildMetrics": {
-        "measuredAt": "2026-12-13T16:17:57.024Z",
-        "assetCount": 77,
-        "totalBytes": 15031587,
-        "totalGzipBytes": 4159419,
-        "javascript": {
-          "assetCount": 70,
-          "bytes": 2560262,
-          "gzipBytes": 738703
-        },
-        "styles": {
-          "assetCount": 1,
-          "bytes": 83346,
-          "gzipBytes": 14091
-        },
-        "largestAssets": [
-          {
-            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
-            "bytes": 12336261,
-            "gzipBytes": 3357314
-          },
-          {
-            "name": "assets/firebase-BwoV5Re7.js",
-            "bytes": 663893,
-            "gzipBytes": 154465
-          },
-          {
-            "name": "assets/main-oZual5Yz.js",
-            "bytes": 494688,
-            "gzipBytes": 159841
-          },
-          {
-            "name": "assets/WorkspacePages-BJxfb2cZ.js",
-            "bytes": 243118,
-            "gzipBytes": 69829
-          },
-          {
-            "name": "assets/react-CycvGi9z.js",
-            "bytes": 223223,
-            "gzipBytes": 69089
-          },
-          {
-            "name": "assets/PartnerPortal-ubv4FqKC.js",
-            "bytes": 104350,
-            "gzipBytes": 25418
-          },
-          {
-            "name": "assets/repository-CS5bRe21.js",
-            "bytes": 91221,
-            "gzipBytes": 28974
-          },
-          {
-            "name": "assets/main-DI6z24C5.css",
-            "bytes": 83346,
-            "gzipBytes": 14091
-          }
-        ]
-      },
-      "checks": {
-        "buildMetrics": "success",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "success",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "49139442847-1",
       "createdAt": "2026-12-13T17:18:24.514Z",
@@ -12460,6 +12353,98 @@
       },
       "buildMetrics": {
         "measuredAt": "2026-12-18T05:51:42.494Z",
+        "assetCount": 81,
+        "totalBytes": 15301265,
+        "totalGzipBytes": 4272463,
+        "javascript": {
+          "assetCount": 71,
+          "bytes": 2757473,
+          "gzipBytes": 793864
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 89751,
+          "gzipBytes": 15021
+        },
+        "largestAssets": [
+          {
+            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
+            "bytes": 12336261,
+            "gzipBytes": 3357314
+          },
+          {
+            "name": "assets/firebase-tyfVxC-E.js",
+            "bytes": 662661,
+            "gzipBytes": 154002
+          },
+          {
+            "name": "assets/main-Cqgi9_9N.js",
+            "bytes": 514139,
+            "gzipBytes": 165798
+          },
+          {
+            "name": "assets/WorkspacePages-B79PmS6f.js",
+            "bytes": 327889,
+            "gzipBytes": 90329
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/repository-BzX4oDof.js",
+            "bytes": 150031,
+            "gzipBytes": 49583
+          },
+          {
+            "name": "assets/App-BBhi5cqs.js",
+            "bytes": 110152,
+            "gzipBytes": 32901
+          },
+          {
+            "name": "assets/PartnerPortal-DMOUVTn0.js",
+            "bytes": 104350,
+            "gzipBytes": 25415
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "50235305841-1",
+      "createdAt": "2026-12-18T05:52:43.026Z",
+      "version": "0.55.4",
+      "branch": "dev",
+      "commit": "23cdd1e4a3a0839f708d38ff5c559c95822226a8",
+      "runId": "50235305841",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/50235305841",
+      "lint": {
+        "status": "success",
+        "errors": 0,
+        "warnings": 0,
+        "findings": []
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-18T05:52:42.322Z",
         "assetCount": 81,
         "totalBytes": 15301265,
         "totalGzipBytes": 4272463,
