@@ -1,4 +1,12 @@
 {
+  "storePassword": {
+    "title": "Set store password",
+    "enable": "Enable store password",
+    "new": "New store password",
+    "hint": "Use 8 to 128 characters. This password works at the store login link. Share it with the employee. Uncheck to disable it.",
+    "saved": "Store password settings saved.",
+    "failed": "Could not save the password."
+  },
   "employeeAccess": {
     "denied": "This account has no active access to this company. Sign out and use the authorized email.",
     "title": "Employee access",

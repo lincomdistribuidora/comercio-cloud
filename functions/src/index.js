@@ -1,3 +1,4 @@
+export { employeePasswordAdministration, employeePasswordLogin } from "./employeePasswords.js";
 import { tenantSectors, teamModuleEnabled } from "./domain/tenantSectors.js";
 import { validateStockEntryReasons } from "./domain/stockReasons.js";
 import { validatePaymentPrices, productUnitPrice, paymentChoices, customPaymentId, validatePaymentMethods, productDiscountEnabled } from "./domain/paymentPrices.js";
@@ -642,6 +643,8 @@ async function handleCommand(req, meter) {
     : null;
   if (p.promoteOnOrbita === true && !sponsorPromotion?.active)
     fail("Para divulgar uma empresa na Órbita, mantenha um patrocínio ativo.", "failed-precondition");
+  if (req.auth?.token?.orbitaEmployee === true && ["onboard", "createEstablishment"].includes(action))
+    fail("Acesso restrito à loja.", "permission-denied");
   if (action === "onboard") {
     const name = text(p.name);
     const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, ["distributor"]);
@@ -1550,6 +1553,8 @@ async function handleCommand(req, meter) {
         voucherLimit: integer(p.voucherLimit ?? 0, 0, 1e11),
         settlementFrequency: one(p.settlementFrequency || "monthly", ["daily", "weekly", "biweekly", "monthly"]),
         voucherBalance: previousEmployee.data()?.voucherBalance || 0,
+        storePasswordEnabled: previousEmployee.data()?.storePasswordEnabled === true,
+        storeAccessUid: previousEmployee.data()?.storeAccessUid || "",
         createdAt: stamp(),
       };
       if (employee.voucherEnabled && employee.voucherLimit <= 0)
@@ -1557,6 +1562,10 @@ async function handleCommand(req, meter) {
       set(employeeRef, employee);
       const { salary: _salary, notes: _notes, voucherBalance: _voucherBalance, ...access } = employee;
       set(ref("members", employeeUid), access);
+      if (employee.storeAccessUid) {
+        set(ref("members", employee.storeAccessUid), { ...access, uid:employee.storeAccessUid,
+          active:employee.active && employee.storePasswordEnabled });
+      }
       set(db.doc(`users/${employeeUid}/tenants/${tid}`), {
         name: settings.name,
       });

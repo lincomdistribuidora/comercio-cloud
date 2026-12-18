@@ -1,6 +1,6 @@
 /** Páginas e dados adicionais do vendedor dependem das permissões concedidas. */
 export function sellerPageAllowed(member, page) {
-  if (member?.role !== "seller") return true;
+  if (member?.role !== "seller" || page === "overview") return true;
   const permissions = new Set(member.permissions || []);
   const required = {
     overview: ["sales.create", "reports.view"],

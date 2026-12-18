@@ -1,3 +1,8 @@
+## 0.53.8
+
+- Permite ao proprietário configurar e desativar senhas específicas da loja para funcionários.
+- Adiciona login por credencial da loja com identidade isolada e limitação de tentativas.
+
 ## 0.53.7
 
 - Corrige o login de funcionários por link e a seleção do estabelecimento autorizado.

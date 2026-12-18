@@ -1,3 +1,4 @@
+import { signInWithCustomToken } from "firebase/auth";
 import { isPlatformOperator } from "../../functions/src/domain/platformOperator.js";
 import {
   onAuthStateChanged,
@@ -162,6 +163,16 @@ export const firebaseRepository = {
       ? createUserWithEmailAndPassword
       : signInWithEmailAndPassword;
     return (await fn(firebase.auth, email, password)).user;
+  },
+  async loginWithStorePassword(path, email, password) {
+    const { data } = await httpsCallable(firebase.functions, "employeePasswordLogin")({ path, email, password });
+    if (!data.token) return this.login(email, password, false);
+    return (await signInWithCustomToken(firebase.auth, data.token)).user;
+  },
+  async employeePassword(tenantId, employeeUid, enabled, password) {
+    return (await httpsCallable(firebase.functions, "employeePasswordAdministration")({
+      tenantId, employeeUid, enabled, ...(enabled ? { password } : {}),
+    })).data;
   },
   async loginWithGoogle() {
     const provider = new GoogleAuthProvider();

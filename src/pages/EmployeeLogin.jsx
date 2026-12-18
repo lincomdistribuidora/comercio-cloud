@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
+import { employeePathFromLocation } from "../domain/employeeAccess.js";
 import { Field } from "../components/ui";
 import { LanguageSelector } from "../components/LanguageSelector";
 
@@ -18,7 +19,7 @@ export default function EmployeeLogin() {
     setError("");
     setMessage("");
     try {
-      await repository.login(email.trim(), password, false);
+      await repository.loginWithStorePassword(employeePathFromLocation(window.location), email.trim(), password);
     } catch (cause) {
       setError(["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found"].includes(cause.code)
         ? t("authPage.invalidCredentials") : cause.message);

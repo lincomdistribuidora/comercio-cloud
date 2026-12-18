@@ -1,4 +1,12 @@
 {
+  "storePassword": {
+    "title": "Configurar senha da loja",
+    "enable": "Habilitar senha de acesso da loja",
+    "new": "Nova senha da loja",
+    "hint": "Use de 8 a 128 caracteres. A senha vale neste link da loja e pode ser compartilhada com o funcionário. Desmarque para desativá-la.",
+    "saved": "Configuração de senha da loja salva.",
+    "failed": "Não foi possível salvar a senha."
+  },
   "employeeAccess": {
     "denied": "Esta conta não possui acesso ativo a esta empresa. Saia e entre com o e-mail autorizado.",
     "title": "Acesso do funcionário",
