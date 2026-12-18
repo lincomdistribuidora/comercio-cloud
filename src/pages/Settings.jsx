@@ -65,6 +65,9 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
               allowUninvoicedPurchases,
               requireVoiceProfile,
               tablesEnabled: form(e).tablesEnabled === "on",
+              saleGroupPageSize: Number(form(e).saleGroupPageSize || 20),
+              sellerViewAllSales: form(e).sellerViewAllSales === "on",
+              sellerEditAllSales: form(e).sellerEditAllSales === "on",
               sectors: industries,
               modules,
               ...(!isFirebase ? { loginMethods: methods } : {}),
@@ -144,6 +147,11 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             <input className="w-auto" name="tablesEnabled" type="checkbox" defaultChecked={s.tablesEnabled === true} />
             Habilitar mesas e comandas para esta empresa
           </label>}
+          {modules.includes("sales") && <>
+            <Field label="Grupos por carregamento no PDV" name="saleGroupPageSize" type="number" min="1" max="100" defaultValue={s.saleGroupPageSize || 20} required />
+            <label className="flex items-center gap-2"><input className="w-auto" name="sellerViewAllSales" type="checkbox" defaultChecked={s.sellerViewAllSales === true}/> Vendedores podem consultar vendas de outros</label>
+            <label className="flex items-center gap-2"><input className="w-auto" name="sellerEditAllSales" type="checkbox" defaultChecked={s.sellerEditAllSales === true}/> Vendedores podem editar vendas de outros (requer consulta)</label>
+          </>}
           {modules.includes("sales") && <Field label="Produtos por página na venda" name="salePageSize" type="number"
             min="1" max="100" step="1" defaultValue={d.settings.salePageSize || 20} required />}
           {modules.includes("sales") && <div className="sm:col-span-2">

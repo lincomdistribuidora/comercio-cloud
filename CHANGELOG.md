@@ -1,3 +1,9 @@
+## 0.55.0
+
+- PDV do vendedor com menu compacto, grupos horizontais e carregamento progressivo.
+- Resumo de pagamento e horários dos itens no carrinho e na revisão.
+- Consulta e edição de vendas por funcionário, com configuração de acesso e histórico de alterações.
+
 ## 0.54.0
 
 - Restringe o vendedor ao fluxo de vendas e ao catálogo operacional da loja.

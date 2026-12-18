@@ -24,6 +24,7 @@ export function sellerRecord(member, collection, data, id) {
 export function sellerSettings(member, settings) {
   if (member?.role !== "seller") return settings;
   const fields = ["name","currency","sectors","enabledModules","tablesEnabled","salePolicy","salePageSize",
-    "allowNegativeStock","paymentMethods","productIcons","accessibilityProfile","barbershop"];
+    "allowNegativeStock","paymentMethods","productIcons","productCategories","accessibilityProfile","barbershop",
+    "saleGroupPageSize","sellerViewAllSales","sellerEditAllSales"];
   return Object.fromEntries(fields.filter(key => Object.hasOwn(settings, key)).map(key => [key, settings[key]]));
 }

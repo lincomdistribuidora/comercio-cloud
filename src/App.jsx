@@ -260,6 +260,9 @@ export default function App() {
     [platformState, setPlatformState] = useState(null),
     [showBusinesses, setShowBusinesses] = useState(false),
     [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("orbita:sidebar-collapsed") === "true");
+  const [sellerMenuOpen, setSellerMenuOpen] = useState(false);
+  const [sellerSection, setSellerSection] = useState("sale");
+  const [sellerVisit, setSellerVisit] = useState(0);
   const compactSidebar = sidebarCollapsed && !mobile;
   useEffect(() => {
     localStorage.setItem("orbita:sidebar-collapsed", String(sidebarCollapsed));
@@ -495,6 +498,7 @@ export default function App() {
       </main>
     );
   const member = w.tenant.member;
+  const sellerMode = member.role === "seller";
   const sectors = Array.isArray(appData?.settings?.sectors) && appData.settings.sectors.length
     ? appData.settings.sectors
     : appData?.settings?.sector ? [appData.settings.sector === "snack" ? "snack_bar" : appData.settings.sector] : [];
@@ -545,6 +549,7 @@ export default function App() {
     ] : []),
   ];
   const props = {
+    sellerMode, sellerSection,
     data: w.data,
     member,
     run: w.run,
@@ -632,7 +637,7 @@ export default function App() {
           appData?.settings?.fontFamily,
         )}
       >
-        {mobile && (
+        {mobile && !sellerMode && (
           <button
             type="button"
             aria-label={t("closeMenu")}
@@ -641,7 +646,7 @@ export default function App() {
           />
         )}
         <aside
-          className={`${mobile ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-[min(18rem,calc(100vw-2rem))] overflow-y-auto flex-col border-r border-slate-200 dark:border-slate-700 bg-surface p-5 lg:sticky lg:top-0 lg:flex lg:h-screen ${sidebarCollapsed ? "lg:w-20 lg:p-3" : "lg:w-72"}`}
+          className={sellerMode ? "hidden" : `${mobile ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-[min(18rem,calc(100vw-2rem))] overflow-y-auto flex-col border-r border-slate-200 dark:border-slate-700 bg-surface p-5 lg:sticky lg:top-0 lg:flex lg:h-screen ${sidebarCollapsed ? "lg:w-20 lg:p-3" : "lg:w-72"}`}
         >
           <div className={`flex items-center py-4 ${compactSidebar ? "justify-center" : "justify-between px-2"}`}>
             {compactSidebar ? (
@@ -760,6 +765,16 @@ export default function App() {
             </button>
           </div>
         </aside>
+        {sellerMode && sellerMenuOpen && <div className="fixed inset-0 z-50 flex items-start justify-start bg-black/50 p-4" onClick={() => setSellerMenuOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Menu do vendedor" className="w-full max-w-xs space-y-2 rounded-2xl bg-surface p-4 shadow-xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between"><b>Menu do vendedor</b><button type="button" onClick={() => setSellerMenuOpen(false)} aria-label="Fechar menu">✕</button></div>
+            {[["sale","Venda por grupo"],["history","Consultar minhas vendas"],["communication","Central de comunicação"]].map(([key,label]) =>
+              <button key={key} type="button" className="block w-full rounded-xl border border-slate-400/30 p-3 text-left"
+                onClick={() => { if (key !== "communication") { setSellerSection(key); setSellerVisit(n => n + 1); } setSellerMenuOpen(false); navigate(key === "communication" ? "communication" : "sales"); }}>
+                {label}</button>)}
+            <button type="button" className="block w-full p-3 text-left text-sm" onClick={() => repository.logout()}>Sair da conta</button>
+          </div>
+        </div>}
         <main className="min-w-0 flex-1">
           <header
             data-help-header
@@ -779,14 +794,17 @@ export default function App() {
                   <span className="hidden sm:inline">{t("header.back")}</span>
                 </button>
               )}
-              <button
+              {sellerMode && <button type="button" aria-label="Menu do vendedor" aria-expanded={sellerMenuOpen}
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-400/40"
+                onClick={() => setSellerMenuOpen(true)}><Menu size={20}/></button>}
+              {!sellerMode && <button
                 type="button"
                 aria-label={t("menu")}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl lg:hidden"
                 onClick={() => setMobile(!mobile)}
               >
                 <Menu size={20} />
-              </button>
+              </button>}
               <span className="min-w-0 truncate text-xs text-slate-500 dark:text-slate-300 sm:text-sm">
                 <span className="hidden sm:inline">{t("workspace")} / </span>
                 <b className="font-medium text-ink">{t("nav." + page)}</b>
@@ -801,7 +819,7 @@ export default function App() {
                 <div className="w-[min(42vw,16rem)] min-w-0 shrink-0 xl:w-56 xl:max-w-none xl:flex-none">
                   <SessionGreeting user={w.user} member={member} showPhoto={compactSidebar} />
                 </div>
-                <NotificationControls user={w.user} tenantId={w.tenantId} />
+                {!sellerMode && <NotificationControls user={w.user} tenantId={w.tenantId} />}
                 <button
                   type="button"
                   onClick={toggleTheme}
@@ -956,7 +974,7 @@ export default function App() {
                                   w.tenantId +
                                   ":" +
                                   (pageKey === "sales"
-                                    ? saleContext?.token || "default"
+                                    ? (sellerMode ? sellerSection + ":" + sellerVisit : saleContext?.token || "default")
                                     : pageKey)
                                 }
                                 {...viewProps}

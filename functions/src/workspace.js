@@ -1,3 +1,4 @@
+import { canViewSale } from "./domain/saleAccess.js";
 import { sellerPageAllowed, sellerCollectionAllowed, sellerRecord, sellerSettings } from "./domain/sellerWorkspaceAccess.js";
 import { tenantSectors } from "./domain/tenantSectors.js";
 import { createHash } from "node:crypto";
@@ -120,7 +121,7 @@ export async function workspaceSnapshot(db, req, meter) {
   if (page === "offline") {
     const name = req.data?.collection;
     const accessSignature = createHash("sha256").update(JSON.stringify({
-      role:member.role, permissions:member.permissions || [], modules, voucherEnabled:member.voucherEnabled === true,
+      role:member.role, permissions:member.permissions || [], modules, sellerViewAllSales:settings.sellerViewAllSales === true, voucherEnabled:member.voucherEnabled === true,
       voucherHistoryEnabled:member.voucherHistoryEnabled === true,
     })).digest("hex");
     const base = { revision, accessSignature, settings:effectiveSettings, subscription:{ storeAccess:storeAccess(tid,settings) } };
@@ -137,7 +138,7 @@ export async function workspaceSnapshot(db, req, meter) {
     if (cursor) query = query.startAfter(cursor);
     const result = await query.get();
     meter.firestoreReads += Math.max(1,result.size);
-    const records = result.docs.map(doc => {
+    const records = result.docs.filter(doc => name !== "sales" || canViewSale(member, settings, doc.data(), uid)).map(doc => {
       const data = doc.data();
       if (name !== "employees") return sellerRecord(member, name, data, doc.id);
       const { password:_password, credential:_credential, voiceProfile:_voiceProfile, voiceConsent:_voiceConsent, ...safe } = data;
@@ -212,7 +213,7 @@ export async function workspaceSnapshot(db, req, meter) {
         q = await collection.orderBy("createdAt", "desc").limit(limit).get();
       }
       meter.firestoreReads += Math.max(1, q.size);
-      return [name, q.docs.map((d) => sellerRecord(member, name, d.data(), d.id))];
+      return [name, q.docs.filter(d => name !== "sales" || canViewSale(member, settings, d.data(), uid)).map((d) => sellerRecord(member, name, d.data(), d.id))];
     }),
   );
   const salesCollection = tenant.collection("sales");

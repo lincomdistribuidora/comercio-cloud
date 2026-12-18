@@ -1,3 +1,4 @@
+import { canEditSale } from "../../functions/src/domain/saleAccess.js";
 import { Autocomplete } from "../components/Autocomplete";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef, useEffect } from "react";
@@ -28,6 +29,8 @@ export function SaleDetail({
     [pack, setPack] = useState("unit"),
     [requestId, setRequest] = useState(() => crypto.randomUUID()),
     [saved, setSaved] = useState(false),
+    [quantities, setQuantities] = useState([]),
+    [reason, setReason] = useState(""),
     submitting = useRef(false);
   useEffect(() => {
     focusRef.current?.focus();
@@ -35,6 +38,14 @@ export function SaleDetail({
   }, [saleId, action, staged]);
   const sale = data.sales.find((s) => s.id === saleId),
     p = data.products.find((p) => p.id === productId);
+  function choose(next) {
+    setSaved(false);
+    setAction(next);
+    setStaged(null);
+    setProduct("");
+    setPack("unit");
+    if (next === "saleEdit") { setQuantities((sale?.items || []).map(item => item.quantity)); setReason(""); }
+  }
   usePanelBack(
     () => {
       if (staged) {
@@ -58,22 +69,13 @@ export function SaleDetail({
   const receipts = (sale.tableId ? [] : data.customerLedger || []).filter(
       (e) => e.kind === "payment" && e.saleId === sale.id,
     ),
-    canAppend =
-      !sale.tableId &&
-      can(member, "sales.create") &&
-      (data.settings.salePolicy !== "approval" || can(member, "sales.approve"));
-  function choose(next) {
-    setSaved(false);
-    setAction(next);
-    setStaged(null);
-    setProduct("");
-    setPack("unit");
-  }
+    canEdit = !sale.historical && !sale.tableId && ["completed","pending"].includes(sale.status) &&
+      canEditSale(member, data.settings, sale, member.uid);
   function stage(e) {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(e.currentTarget));
     setStaged(
-      action === "appendSale"
+      action === "saleEdit" ? { quantities, reason, version:sale.version || 1 } : action === "appendSale"
         ? { productId, pack, quantity: Number(v.quantity) }
         : {
             customerId: sale.customerId,
@@ -152,6 +154,11 @@ export function SaleDetail({
           ))}
         </Card>
       )}
+      {!!sale.editHistory?.length && <Card title="Histórico de edições">
+        {sale.editHistory.map((entry,i) => <p key={i} className="border-b border-slate-400/30 py-2 text-sm">
+          {formatDateTime(entry.date)} · {entry.actorUid} · {m(entry.previousTotal)} → {m(entry.total)} {entry.reason}
+        </p>)}
+      </Card>}
       {sale.historical && (
         <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
           {t("companyMigration.readOnly")} • {sale.legacyStatus}
@@ -195,7 +202,7 @@ export function SaleDetail({
             >
               {sale.items?.map((i, n) => (
                 <tr key={n}>
-                  <Cell>{i.product}</Cell>
+                  <Cell>{i.product}<p className="text-xs text-slate-500">Adicionado {i.addedAt ? formatDateTime(i.addedAt) : "—"} · Editado {i.editedAt ? formatDateTime(i.editedAt) : "—"}</p></Cell>
                   <Cell>{i.quantity}</Cell>
                   <Cell>{m(i.unitPrice)}</Cell>
                   <Cell>{m(i.total)}</Cell>
@@ -249,17 +256,10 @@ export function SaleDetail({
                       {u("receivePayment")}
                     </Button>
                   )}
-                  {canAppend && (
-                    <Button
-                      secondary
-                      disabled={busy}
-                      onClick={() => choose("appendSale")}
-                    >
-                      {u("addProducts")}
-                    </Button>
-                  )}
+
                 </>
               )}
+            {canEdit && <Button secondary disabled={busy} onClick={() => choose("saleEdit")}>Editar venda</Button>}
             {sale.status === "pending" && can(member, "sales.approve") && (
               <Button
                 disabled={busy}
@@ -311,6 +311,13 @@ export function SaleDetail({
               <Button disabled={busy}>{u("nextReview")}</Button>
             </form>
           )}
+          {!staged && action === "saleEdit" && <form onSubmit={stage} className="space-y-3">
+            <p className="text-sm">Ajuste as quantidades em unidades-base. Alterações serão registradas na auditoria. Valores já pagos exigem estorno para reduzir o total.</p>
+            {(sale.items || []).map((item, index) => <Field key={index} label={item.product} type="number" min="0" max="1000000" step="1" required
+              value={quantities[index] ?? item.quantity} onChange={e => setQuantities(old => old.map((q,i) => i === index ? Number(e.target.value) : q))}/>)}
+            <Field label="Motivo da edição" value={reason} maxLength={300} onChange={e => setReason(e.target.value)}/>
+            <Button disabled={busy}>Conferir edição</Button>
+          </form>}
           {!staged && action === "appendSale" && (
             <form onSubmit={stage} className="grid gap-4 sm:grid-cols-3">
               <Field label={t("product")}>
@@ -347,7 +354,9 @@ export function SaleDetail({
           )}
           {staged && (
             <form onSubmit={confirm} className="space-y-5">
-              {action === "customerPayment" ? (
+              {action === "saleEdit" ? <div className="space-y-2"><p>Confirmar alteração das quantidades?</p>
+                <p>Novo total <b>{m((sale.items || []).reduce((sum,item,i) => sum + item.unitPrice * staged.quantities[i],0))}</b></p>
+                <p>{staged.reason}</p></div> : action === "customerPayment" ? (
                 <>
                   <p className="text-2xl font-semibold">
                     {m(staged.payments[0].amount)} •{" "}
@@ -402,3 +411,4 @@ export function SaleDetail({
     </div>
   );
 }
+

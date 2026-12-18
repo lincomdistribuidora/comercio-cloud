@@ -1,4 +1,5 @@
 import { paymentChoices, productUnitPrice } from "../../functions/src/domain/paymentPrices.js";
+import { formatDateTime } from "../domain/dateTime";
 import { readSaleDraft } from "../domain/saleDraft";
 import { Autocomplete } from "../components/Autocomplete";
 import { ProductIcon } from "../components/ProductPicker";
@@ -131,11 +132,12 @@ export function NewSale({
     setStep(n);
     window.scrollTo({ top: 0 });
   }
+  const timestamp = () => new Date().toISOString();
   function addService(e) {
     e.preventDefault();
     const q = Number(quantity);
     if (!service || !Number.isSafeInteger(q) || q < 1) { setError("Confira o serviço e a quantidade."); return; }
-    setDraft({ ...draft, items:[...draft.items, { key:crypto.randomUUID(), serviceId, quantity:q, pack:"unit" }] });
+    setDraft({ ...draft, items:[...draft.items, { key:crypto.randomUUID(), serviceId, quantity:q, pack:"unit", addedAt:timestamp(), editedAt:timestamp() }] });
     setService(""); setQuantity(1); setError("");
   }
   function adjustProduct(id, delta) {
@@ -147,7 +149,7 @@ export function NewSale({
       setError(u("stockError")); return;
     }
     const remaining = draft.items.filter(i => i.productId !== id);
-    if (count) remaining.push({ key:lines[0]?.key || crypto.randomUUID(), productId:id, quantity:count, pack:"unit" });
+    if (count) remaining.push({ key:lines[0]?.key || crypto.randomUUID(), productId:id, quantity:count, pack:"unit", addedAt:lines[0]?.addedAt || timestamp(), editedAt:timestamp() });
     setDraft({ ...draft, items:remaining }); setProduct(id); setError("");
   }
   function adjustLine(key, delta) {
@@ -160,7 +162,7 @@ export function NewSale({
       return;
     }
     const quantity = line.quantity + delta;
-    setDraft({ ...draft, items:quantity <= 0 ? draft.items.filter(i => i.key !== key) : draft.items.map(i => i.key === key ? { ...i, quantity } : i) });
+    setDraft({ ...draft, items:quantity <= 0 ? draft.items.filter(i => i.key !== key) : draft.items.map(i => i.key === key ? { ...i, quantity, editedAt:timestamp() } : i) });
   }
   function focusProduct(id) {
     if (!id) return;
@@ -186,7 +188,7 @@ export function NewSale({
     }
     const next = { ...draft };
     if (customer) next.customerId = customer.id;
-    if (product) next.items = [...draft.items, { key: crypto.randomUUID(), productId: product.id, quantity: count, pack: "unit" }];
+    if (product) next.items = [...draft.items, { key: crypto.randomUUID(), productId: product.id, quantity: count, pack: "unit", addedAt:timestamp(), editedAt:timestamp() }];
     if (hasPayment) {
       const methodName = /pix/i.test(phrase) ? "pix" : /cr[eé]dito/i.test(phrase) ? "credit_card" : /d[eé]bito/i.test(phrase) ? "debit_card" : /dinheiro/i.test(phrase) ? "cash" : method;
       next.payments = [...draft.payments, { key: crypto.randomUUID(), method: methodName, amount: cents(paymentMatch[1] || paymentMatch[2]) }];
@@ -236,7 +238,8 @@ export function NewSale({
             const choice = priceChoices.find(row => row.id === payment.method);
             return { ...payment, ...(choice?.id.startsWith("custom-") ? { label:choice.label } : {}) };
           }),
-          items: draft.items.map(({ productId, serviceId, quantity, pack }) => ({
+          items: draft.items.map(({ productId, serviceId, quantity, pack, addedAt, editedAt }) => ({
+            addedAt, editedAt,
             ...(productId ? { productId } : {}),
             ...(serviceId ? { serviceId } : {}),
             quantity,
@@ -307,6 +310,11 @@ export function NewSale({
           </li>
         ))}
       </ol>
+      <div className="grid gap-2 sm:grid-cols-3" aria-live="polite">
+        {[["Total",total,"border-cyan-500 bg-cyan-500/10"],["Total pago",paid,"border-emerald-500 bg-emerald-500/10"],
+          ["Restante",Math.max(0,total-paid),total > paid ? "border-red-500 bg-red-500/10 text-red-700 dark:text-red-300" : "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"]].map(([label,value,style]) =>
+          <div key={label} className={"rounded-xl border-2 p-3 " + style}><p className="text-xs font-semibold uppercase">{label}</p><p className="text-xl font-bold">{m(value)}</p></div>)}
+      </div>
       {error && (
         <p
           role="alert"
@@ -382,6 +390,7 @@ export function NewSale({
                           {product && (product.imageId ? <ProductImage tenantId={tenantId} product={product} fallback={<ProductIcon product={product} settings={settings} />} /> : <ProductIcon product={product} settings={settings} />)}
                           <b>{item.product}</b>
                         </button>
+                        <p className="text-xs text-slate-500 dark:text-slate-300">Adicionado {item.addedAt ? formatDateTime(item.addedAt) : "—"} · Editado {item.editedAt ? formatDateTime(item.editedAt) : "—"}</p>
                         <p className="text-sm">Quantidade <b>{item.quantity}</b> · Subtotal <b>{m(item.total)}</b></p>
                         {item.discounted && <p className="text-xs"><span className="line-through">Original {m(item.originalUnitPrice * item.units)}</span> · Desconto {m(item.originalUnitPrice * item.units - item.total)}</p>}
                         <div className="flex gap-2">
@@ -422,7 +431,7 @@ export function NewSale({
           <div className="my-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
             <p className="font-semibold">Cadastre ao menos um produto antes de lançar uma venda.</p>
             <p className="mt-1">Depois de salvar o produto, volte para Vendas e inicie a operação.</p>
-            <Button type="button" secondary className="mt-3" onClick={onOpenProducts}>Cadastrar produto</Button>
+            {member.role !== "seller" && can(member, "products.write") && <Button type="button" secondary className="mt-3" onClick={onOpenProducts}>Cadastrar produto</Button>}
           </div>
         )}
         {step === 1 && (
@@ -521,7 +530,7 @@ export function NewSale({
               {items.map((i) => (
                 <tr key={i.key}>
                   <Cell>{i.product}</Cell>
-                  <Cell>{i.units}</Cell>
+                  <Cell>{i.units}<p className="text-xs">Adicionado {i.addedAt ? formatDateTime(i.addedAt) : "—"} · Editado {i.editedAt ? formatDateTime(i.editedAt) : "—"}</p></Cell>
                   <Cell>{m(i.total)}</Cell>
                 </tr>
               ))}

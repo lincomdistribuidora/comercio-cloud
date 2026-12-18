@@ -1,3 +1,4 @@
+import { DEFAULT_PRODUCT_CATEGORIES } from "../domain/productCategories";
 import { ProductPaymentPrices } from "../components/ProductPaymentPrices";
 import { InventoryCountFields } from "../components/InventoryCountFields";
 import { Autocomplete } from "../components/Autocomplete";
@@ -31,22 +32,6 @@ const DEFAULT_PRODUCT_ICONS = [
   { id: "wine", label: "Vinho", glyph: "wine" },
 ];
 const ICON_GLYPHS = { drink: "🥤", candy: "🍬", cigarette: "🚬", package: "📦", cart: "🛒", wine: "🍷", coffee: "☕", milk: "🥛", tag: "🏷️", box: "🧰" };
-const DEFAULT_PRODUCT_CATEGORIES = [
-  { name: "Bebidas", description: "Bebidas em geral, incluindo água, sucos e refrigerantes.", iconId: "drink", isDefault: true },
-  { name: "Comidas", description: "Alimentos, refeições e acompanhamentos.", iconId: "package", isDefault: true },
-  { name: "Balas", description: "Balas e doces embalados.", iconId: "candy", isDefault: true },
-  { name: "Cigarros", description: "Cigarros e produtos relacionados.", iconId: "cigarette", isDefault: true },
-  { name: "Cervejas", description: "Cervejas, long neck e chopp.", iconId: "drink", isDefault: true },
-  { name: "Whisky", description: "Uísques e destilados similares.", iconId: "wine", isDefault: true },
-  { name: "Drinks", description: "Drinks e bebidas preparadas.", iconId: "drink", isDefault: true },
-  { name: "Vinho", description: "Vinhos e espumantes.", iconId: "wine", isDefault: true },
-  { name: "Salgadinhos", description: "Salgadinhos e snacks.", iconId: "package", isDefault: true },
-  { name: "Amendoim", description: "Amendoim e petiscos.", iconId: "package", isDefault: true },
-  { name: "Seda para tabaco", description: "Sedas para enrolar tabaco.", iconId: "cigarette", isDefault: true },
-  { name: "Tabaco", description: "Tabaco e fumo.", iconId: "cigarette", isDefault: true },
-  { name: "Piteira", description: "Piteiras para tabaco.", iconId: "cigarette", isDefault: true },
-  { name: "Refrigerantes", description: "Refrigerantes em garrafa ou lata.", iconId: "drink", isDefault: true },
-];
 const normalizeCategoryKey = (value) => String(value || "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLocaleLowerCase("pt-BR");
 const normalizedVoice = (value) => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
 

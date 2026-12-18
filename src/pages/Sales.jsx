@@ -1,3 +1,4 @@
+import { canViewSale } from "../../functions/src/domain/saleAccess.js";
 import { Tables } from "./Tables";
 import { readSaleDraft } from "../domain/saleDraft";
 import { usePanelBack } from "../application/usePanelBack";
@@ -27,7 +28,7 @@ export function Sales(props) {
     () => !!readSaleDraft(globalThis.sessionStorage, draftKey),
   );
   const [view, setView] = useState(
-      saleContext?.customerId && !hasDraft && hasSaleCatalog ? "new" : "list",
+      props.sellerMode && props.sellerSection === "sale" && hasSaleCatalog ? "new" : saleContext?.customerId && !hasDraft && hasSaleCatalog ? "new" : "list",
     ),
     [detailOrigin, setDetailOrigin] = useState("list"),
     [selected, setSelected] = useState(""),
@@ -105,7 +106,7 @@ export function Sales(props) {
     ? readSaleDraft(globalThis.sessionStorage, draftKey)
     : null;
   const rows = (d.sales || []).filter(
-    (s) =>
+    (s) => canViewSale(member, settings, s, member.uid) &&
       saleInDateRange(s, dateStart, dateEnd) &&
       (status === "all" ||
         (s.historical
