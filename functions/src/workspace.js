@@ -212,7 +212,7 @@ export async function workspaceSnapshot(db, req, meter) {
         q = await collection.orderBy("createdAt", "desc").limit(limit).get();
       }
       meter.firestoreReads += Math.max(1, q.size);
-      return [name, q.docs.map((d) => ({ ...d.data(), id: d.id }))];
+      return [name, q.docs.map((d) => sellerRecord(member, name, d.data(), d.id))];
     }),
   );
   const salesCollection = tenant.collection("sales");
