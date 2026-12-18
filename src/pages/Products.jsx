@@ -13,7 +13,7 @@ import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef, useEffect } from "react";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { announceOrbitFeedback } from "../application/orbitFeedback";
-import { Check, Eraser, X as XIcon, Bot, Mic, SlidersHorizontal, MessagesSquare, Lightbulb, ListChecks, CircleAlert, Package, Palette, Image as ImageIcon, FileText, Eye, ReceiptText, Coins, PencilLine, Sparkles, Settings2 } from "lucide-react";
+import { Check, Eraser, X as XIcon, Bot, Mic, SlidersHorizontal, MessagesSquare, Lightbulb, ListChecks, CircleAlert, Package, Palette, Image as ImageIcon, FileText, Eye, ReceiptText, Coins, PencilLine, Sparkles, Settings2, Search, List as ListIcon, Archive, LayoutGrid, Table2 } from "lucide-react";
 import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { useTranslation } from "react-i18next";
@@ -106,6 +106,15 @@ function sanitizeProductIconSvg(source) {
 }
 
 /** Cadastro de produto; embalagem tem fator fixo e preço é sempre por unidade-base. */
+function ProductVoiceModes({ mode, onChange, canEdit, disabled }) {
+  return <div className="flex flex-wrap gap-2" role="group" aria-label="Operação por voz">
+    <Button type="button" secondary={mode !== "search"} aria-pressed={mode === "search"} disabled={disabled}
+      onClick={() => onChange("search")}><Search size={16} className="mr-2 inline" /> Buscar produtos</Button>
+    {canEdit && <Button type="button" secondary={mode !== "product"} aria-pressed={mode === "product"} disabled={disabled}
+      onClick={() => onChange("product")}><PencilLine size={16} className="mr-2 inline" /> Cadastrar produto</Button>}
+  </div>;
+}
+
 function ProductSectionIcon({ icon: Icon }) {
   return <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-cyan-700/10 text-cyan-800 dark:bg-cyan-400/15 dark:text-cyan-200" aria-hidden="true">
     <Icon size={19} />
@@ -144,6 +153,8 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     [uploading, setUploading] = useState(false),
     [voiceResult, setVoiceResult] = useState(null),
     [voiceListening, setVoiceListening] = useState(false),
+    [searchVoiceListening, setSearchVoiceListening] = useState(false),
+    [voicePurpose, setVoicePurpose] = useState(() => can(member, "products.write") && !d.products?.length ? "product" : "search"),
     [voiceEditingField, setVoiceEditingField] = useState(""),
     [voiceAttentionExpanded, setVoiceAttentionExpanded] = useState(true),
     [voiceSelectedExampleExpanded, setVoiceSelectedExampleExpanded] = useState(true),
@@ -1797,7 +1808,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   // O cabeçalho abre o editor antes de iniciar o cadastro por voz.
   useEffect(() => {
     if (!allowed) return undefined;
-    if (voicePanelOpen && !newCardOpen) {
+    if (voicePanelOpen && voicePurpose === "product" && !newCardOpen) {
       const frame = requestAnimationFrame(() => setNewCardOpen(true));
       return () => cancelAnimationFrame(frame);
     }
@@ -1805,7 +1816,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     const frame = requestAnimationFrame(() => {
       setOpenInventory(false);
       setCreating(true);
-      resetVoiceProductForm(null, voicePanelOpen);
+      resetVoiceProductForm(null, voicePanelOpen && voicePurpose === "product");
       clearProductImageSearch();
       setBarcode("");
       setImageError("");
@@ -1816,11 +1827,40 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   const selectedExample = selectedVoiceExample();
   return (
     <div className="space-y-6">
-      <details open={listCardOpen}
+      <section hidden={!voicePanelOpen || voicePurpose !== "search"} role="dialog" aria-label="Órbit por voz para produtos"
+        className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
+          <Button type="button" secondary disabled={searchVoiceListening || voiceListening} onClick={() => setVoicePanelOpen?.(false)}>Fechar</Button>
+        </div>
+        <ProductVoiceModes mode={voicePurpose} onChange={setVoicePurpose} canEdit={allowed} disabled={searchVoiceListening || voiceListening} />
+        <div className="space-y-3 rounded-xl border border-cyan-300/40 p-3">
+          <div className="flex items-center gap-2"><ProductSectionIcon icon={Search} /><div>
+            <h3 className="font-semibold">Buscar produtos</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300">Fale nome, marca, categoria, tamanho ou código. Confirme a busca para ver os resultados.</p>
+          </div></div>
+          <VoiceDictation showVoicePreference={false} hideVoiceSettings member={member} tenantId={tenantId} run={run}
+            requireProfile={d.settings?.requireVoiceProfile === true} contextLabel="busca de produtos"
+            onListeningChange={setSearchVoiceListening} onUtterance={text => setVoiceSearchProposal(text.trim())}
+            label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
+          {voiceSearchProposal && <div className="space-y-2 rounded-lg border border-cyan-300/40 p-3 text-sm">
+            <p>Busca sugerida: <b>{voiceSearchProposal}</b></p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" disabled={searchVoiceListening} onClick={() => {
+                setSearch(voiceSearchProposal); setVoiceSearchProposal(""); setPage(1); setListCardOpen(true); setVoicePanelOpen?.(false);
+                requestAnimationFrame(() => document.getElementById("product-list-card")?.scrollIntoView({block:"start"}));
+              }}>Pesquisar</Button>
+              <Button type="button" secondary onClick={() => setVoiceSearchProposal("")}>Descartar</Button>
+            </div>
+          </div>}
+        </div>
+      </section>
+      <details id="product-list-card" open={listCardOpen}
         onToggle={event => { if (event.target === event.currentTarget) setListCardOpen(event.currentTarget.open); }}
         className="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-700">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
-          <span><span className="block font-semibold">Listar produto</span>
+          <ProductSectionIcon icon={ListIcon} />
+          <span className="min-w-0 flex-1"><span className="block font-semibold">Listar produto</span>
             <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">Busque, filtre e consulte os produtos cadastrados.</span></span>
           <ProductDisclosureIcon open={listCardOpen} />
         </summary>
@@ -1834,7 +1874,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             checked={showArchived}
             onChange={(e) => setShowArchived(e.target.checked)}
           />
-          {t("management.showArchived")}
+          <Archive size={16} aria-hidden="true" /> {t("management.showArchived")}
         </label>
       )}
 
@@ -1844,28 +1884,12 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
           </div>
         ) : (
           <>
-        <div className="mb-4 rounded-lg border border-cyan-300/50 p-3">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-            <Field
-              label="Buscar em todos os dados do produto"
-              type="search"
-              name="productSearch"
-              autoComplete="off"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras"
-            />
-            <VoiceDictation showVoicePreference={false} hideVoiceSettings onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)} member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
-          </div>
-          <p className="mt-2 text-xs text-slate-500">Fale o que você lembra do produto. O Órbit prepara uma pesquisa geral e só aplica depois que você confirmar.</p>
-          {voiceSearchProposal && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-cyan-300/40 p-2 text-sm">
-            <span>Busca sugerida pelo Órbit: <b>{voiceSearchProposal}</b></span>
-            <Button type="button" onClick={() => { setSearch(voiceSearchProposal); setVoiceSearchProposal(""); setPage(1); }}>Pesquisar</Button>
-            <Button type="button" secondary onClick={() => setVoiceSearchProposal("")}>Descartar</Button>
-          </div>}
+        <section className="space-y-3 rounded-xl border border-slate-400/30 p-3" aria-label="Busca e filtros">
+          <div className="flex items-center gap-2 font-semibold"><SlidersHorizontal size={18} className="text-cyan-700 dark:text-cyan-300" /> Busca e filtros</div>
+        <div>
+          <Field label="Buscar em todos os dados do produto" type="search" name="productSearch" autoComplete="off"
+            value={search} onChange={event => { setSearch(event.target.value); setPage(1); }}
+            placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras" />
         </div>
         <div className="mb-4 grid gap-4 sm:grid-cols-3">
           <Field label={u("category")}>
@@ -1899,11 +1923,12 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             {u("onlyRestock")}
           </label>
         </div>
+        </section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm">{filtered.length} {u("productsFound")}</p>
           <div className="flex gap-2">
-            <Button type="button" secondary={viewMode !== "cards"} onClick={() => setViewMode("cards")} aria-pressed={viewMode === "cards"}>{u("viewCards")}</Button>
-            <Button type="button" secondary={viewMode !== "table"} onClick={() => setViewMode("table")} aria-pressed={viewMode === "table"}>{u("viewTable")}</Button>
+            <Button type="button" secondary={viewMode !== "cards"} onClick={() => setViewMode("cards")} aria-pressed={viewMode === "cards"}><LayoutGrid size={16} className="mr-2 inline" />{u("viewCards")}</Button>
+            <Button type="button" secondary={viewMode !== "table"} onClick={() => setViewMode("table")} aria-pressed={viewMode === "table"}><Table2 size={16} className="mr-2 inline" />{u("viewTable")}</Button>
           </div>
         </div>
         {viewMode === "cards" ? (
@@ -2042,11 +2067,12 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
         onToggle={event => {
           if (event.target !== event.currentTarget) return;
           setNewCardOpen(event.currentTarget.open);
-          if (!event.currentTarget.open) setVoicePanelOpen?.(false);
+          if (!event.currentTarget.open && voicePurpose === "product") setVoicePanelOpen?.(false);
         }}
         className="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-700">
         <summary onClick={event => { if (voiceListening) event.preventDefault(); }} className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
-          <span><span className="block font-semibold">{t(edit ? "products.edit" : "products.new")}</span>
+          <ProductSectionIcon icon={PencilLine} />
+          <span className="min-w-0 flex-1"><span className="block font-semibold">{t(edit ? "products.edit" : "products.new")}</span>
             <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">Cadastre um produto ou revise os dados em edição.</span></span>
           <ProductDisclosureIcon open={newCardOpen} />
         </summary>
@@ -2065,11 +2091,12 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
              onChange={handleProductFormChange}
              className="grid gap-4 sm:grid-cols-3"
           >
-            <section hidden={!voicePanelOpen} role="dialog" aria-label="Órbit por voz" className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
+            <section hidden={!voicePanelOpen || voicePurpose !== "product"} role="dialog" aria-label="Órbit por voz" className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
                 <Button type="button" secondary disabled={voiceListening} onClick={() => setVoicePanelOpen(false)}>Fechar</Button>
               </div>
+              <ProductVoiceModes mode={voicePurpose} onChange={setVoicePurpose} canEdit={allowed} disabled={voiceListening || searchVoiceListening} />
               <OrbitAIStatus />
               <p className="text-sm text-slate-600 dark:text-slate-300">Fale sobre o produto. As sugestões ficam disponíveis para revisão no cadastro.</p>
               <VoiceDictation contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} settingsPortalId="product-voice-settings" settingsPortalTarget={productVoiceSettingsTarget} onRequestVoiceSettings={() => {

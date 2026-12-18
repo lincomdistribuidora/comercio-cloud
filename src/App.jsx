@@ -838,7 +838,7 @@ export default function App() {
             </div>}
             {!sellerMode && <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-1 sm:justify-end xl:flex-none">
-                {effectivePage === "products" && can(member, "products.write") && <button type="button"
+                {effectivePage === "products" && <button type="button"
                   aria-expanded={productVoiceOpen} disabled={productVoiceOpen && activeVoiceListening}
                   onClick={() => setProductVoiceOpen(open => !open)}
                   className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold disabled:opacity-60">
