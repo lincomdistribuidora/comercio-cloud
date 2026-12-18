@@ -1,9 +1,9 @@
 import { DEFAULT_PRODUCT_CATEGORIES } from "../domain/productCategories";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Minus, Plus, LayoutGrid } from "lucide-react";
+import { Minus, Plus, LayoutGrid, ChevronDown, Search, X, Boxes } from "lucide-react";
 import { ProductIcon } from "./ProductPicker";
 import { ProductImage } from "./ProductImage";
-import { Button, Field } from "./ui";
+import { Button } from "./ui";
 import { money } from "../pages/shared";
 import { salePageSize, salePriceSummary } from "../../functions/src/domain/paymentPrices.js";
 
@@ -21,24 +21,45 @@ function More({ onMore, hasMore, root }) {
 }
 
 export function SaleProductCatalog({ products, settings, tenantId, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust }) {
-  const [query, setQuery] = useState(""), [category, setCategory] = useState("");
+  const [query, setQuery] = useState(""), [filter, setFilter] = useState("");
+  const [filterType, setFilterType] = useState("category"), [searchOpen, setSearchOpen] = useState(false);
   const size = salePageSize(settings.salePageSize), groupSize = salePageSize(settings.saleGroupPageSize);
   const [limit, setLimit] = useState(size), [groupLimit, setGroupLimit] = useState(groupSize);
-  const listRef = useRef(null), groupRef = useRef(null);
+  const listRef = useRef(null), groupRef = useRef(null), searchRef = useRef(null);
   const sorted = useMemo(() => [...products].sort((a,b) => a.name.localeCompare(b.name, settings.locale || "pt-BR")), [products, settings.locale]);
-  const categoryRecords = new Map(DEFAULT_PRODUCT_CATEGORIES.map(c => [c.name.toLocaleLowerCase(), c]));
-  for (const c of settings.productCategories || []) if (c?.name) categoryRecords.set(c.name.toLocaleLowerCase(), c);
-  const categories = [...new Set([...sorted.map(p => p.category), ...[...categoryRecords.values()].map(c => c.name)].filter(Boolean))].sort();
-  const filtered = sorted.filter(p => (!category || p.category === category) &&
+  const normalize = value => String(value || "").trim().toLocaleLowerCase(settings.locale || "pt-BR");
+  const categoryRecords = new Map(DEFAULT_PRODUCT_CATEGORIES.map(c => [normalize(c.name), c]));
+  for (const c of settings.productCategories || []) if (c?.name) categoryRecords.set(normalize(c.name), c);
+  const iconKey = product => JSON.stringify([product.productIcon || "cart",
+    /^#[0-9a-f]{6}$/i.test(product.productColor || "") ? product.productColor.toLowerCase() : "#0f766e"]);
+  const groups = new Map();
+  if (filterType === "category") {
+    for (const c of categoryRecords.values()) groups.set(normalize(c.name), {
+      label:c.name, product:{productIcon:c.iconId || "cart"}, count:0
+    });
+    for (const p of sorted) {
+      const key = normalize(p.category);
+      if (!key) continue;
+      if (!groups.has(key)) groups.set(key, {label:p.category, product:{productIcon:"cart"}, count:0});
+      groups.get(key).count++;
+    }
+  } else {
+    const labels = {cart:"Carrinho", drink:"Bebidas", candy:"Balas", cigarette:"Cigarros",
+      package:"Embalagem", wine:"Vinho", coffee:"Café", milk:"Leite", tag:"Etiqueta", box:"Caixa"};
+    for (const p of sorted) {
+      const key = iconKey(p), id = p.productIcon || "cart";
+      const custom = (settings.productIcons || []).find(icon => icon.id === id);
+      if (!groups.has(key)) groups.set(key, {label:custom?.label || labels[id] || id, product:p, count:0});
+      groups.get(key).count++;
+    }
+  }
+  const groupEntries = [...groups.entries()].sort((a,b) => a[1].label.localeCompare(b[1].label, settings.locale || "pt-BR"));
+  const filtered = sorted.filter(p => (!filter || (filterType === "category" ? normalize(p.category) : iconKey(p)) === filter) &&
     [p.name,p.variant,p.sku,p.barcode,p.category,p.productFamily,p.invoiceName].join(" ").toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-  const groupProduct = c => {
-    const category = categoryRecords.get(c.toLocaleLowerCase());
-    return { productIcon:category?.iconId || "cart" };
-  };
   useEffect(() => {
     if (!focusRequest?.id) return;
     const frame = requestAnimationFrame(() => {
-      setCategory(""); setQuery("");
+      setFilter(""); setQuery("");
       const index = sorted.findIndex(p => p.id === focusRequest.id);
       setLimit(Math.max(size, Math.ceil((index + 1) / size) * size));
     });
@@ -49,19 +70,41 @@ export function SaleProductCatalog({ products, settings, tenantId, selectedId, f
     const frame = requestAnimationFrame(() => document.getElementById("pos-product-" + focusRequest.id)?.scrollIntoView({block:"nearest"}));
     return () => cancelAnimationFrame(frame);
   }, [focusRequest, limit]);
-  function selectCategory(c) { setCategory(c); setLimit(size); if (listRef.current) listRef.current.scrollTop = 0; }
+  function selectFilter(value) { setFilter(value); setLimit(size); if (listRef.current) listRef.current.scrollTop = 0; }
+  function changeFilterType(value) {
+    setFilterType(value); setFilter(""); setLimit(size); setGroupLimit(groupSize);
+    if (groupRef.current) groupRef.current.scrollLeft = 0;
+  }
+  useEffect(() => { if (searchOpen) searchRef.current?.focus(); }, [searchOpen]);
   return <section className="min-w-0 space-y-3">
-    <div ref={groupRef} className="flex items-center gap-2 overflow-x-auto pb-2" aria-label="Grupos de produtos">
-      <button type="button" aria-pressed={!category} onClick={() => selectCategory("")} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm ${!category ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}><LayoutGrid size={18}/> Todos</button>
-      {categories.slice(0,groupLimit).map(c => {
-        const product = groupProduct(c);
-        return <button key={c} type="button" aria-pressed={category === c} onClick={() => selectCategory(c)}
-          className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold ${category === c ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}>
-          <ProductIcon product={product} settings={settings}/>{c}</button>;
-      })}
-      <More root={groupRef} hasMore={groupLimit < categories.length} onMore={() => setGroupLimit(n => Math.min(n + groupSize,categories.length))}/>
+    <div className="flex items-center gap-2">
+      <label className="relative shrink-0">
+        <span className="sr-only">Tipo de filtro</span>
+        <select value={filterType} onChange={e => changeFilterType(e.target.value)}
+          className="w-auto appearance-none rounded-lg border border-slate-400/30 bg-transparent py-2 pl-2 pr-7 text-xs">
+          <option value="category">Categoria</option>
+          <option value="icon">Ícone e cor</option>
+        </select>
+        <ChevronDown size={14} className="pointer-events-none absolute right-2 top-2.5" />
+      </label>
+      <button type="button" aria-label={searchOpen ? "Fechar pesquisa" : "Pesquisar produtos"} title="Pesquisar produto ou código de barras"
+        className="rounded-lg border border-slate-400/30 p-2" onClick={() => { setSearchOpen(!searchOpen); if (searchOpen) { setQuery(""); setLimit(size); } }}>
+        {searchOpen ? <X size={16}/> : <Search size={16}/>}
+      </button>
     </div>
-    <Field label="Pesquisar produto ou código de barras" type="search" value={query} onChange={e => { setQuery(e.target.value); setLimit(size); }}/>
+    {searchOpen && <input ref={searchRef} type="search" aria-label="Pesquisar produto ou código de barras"
+      placeholder="Produto ou código de barras" value={query} onChange={e => { setQuery(e.target.value); setLimit(size); }}/>}
+    <div ref={groupRef} className="flex items-center gap-2 overflow-x-auto pb-2" aria-label="Filtros de produtos">
+      <button type="button" aria-pressed={!filter} onClick={() => selectFilter("")} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm ${!filter ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}><LayoutGrid size={18}/> Todos</button>
+      {groupEntries.slice(0,groupLimit).map(([key, group]) => <button key={key} type="button" aria-pressed={filter === key}
+        className={`relative flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold ${filter === key ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}
+        onClick={() => selectFilter(key)}>
+        <ProductIcon product={group.product} settings={settings}/>{group.label}
+        {group.count > 0 && <span className="absolute -right-1 -top-1 flex items-center gap-0.5 rounded-full border border-slate-400/30 bg-surface px-1 text-[10px] leading-4 text-slate-500 dark:text-slate-300"
+          aria-label={group.count + " produtos"}><Boxes size={10} aria-hidden="true"/>{group.count}</span>}
+      </button>)}
+      <More root={groupRef} hasMore={groupLimit < groupEntries.length} onMore={() => setGroupLimit(n => Math.min(n + groupSize,groupEntries.length))}/>
+    </div>
     <div ref={listRef} className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
       {filtered.slice(0,limit).map(product => {
