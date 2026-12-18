@@ -1,3 +1,7 @@
+## 0.53.6
+
+- Corrige cadastro de funcionários em empresas com segmento legado, alinhando módulos e permissões entre a área de trabalho e o comando.
+
 ## 0.53.5
 
 - Corrige a seleção do tipo de desconto ao evitar a atualização antecipada do formulário durante o evento de entrada.

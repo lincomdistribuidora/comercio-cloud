@@ -1,3 +1,4 @@
+import { tenantSectors, teamModuleEnabled } from "./domain/tenantSectors.js";
 import { validateStockEntryReasons } from "./domain/stockReasons.js";
 import { validatePaymentPrices, productUnitPrice, paymentChoices, customPaymentId, validatePaymentMethods, productDiscountEnabled } from "./domain/paymentPrices.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -868,10 +869,16 @@ async function handleCommand(req, meter) {
     if (!allowed(access.data(), "employees.manage"))
       fail("Sem permissão.", "permission-denied");
     const currentSettings = tenantSettings.data();
-    const compatible = currentSettings ? modulesForSectors(currentSettings.sectors || []) : [];
-    const activeModules = Array.isArray(currentSettings?.enabledModules) ? currentSettings.enabledModules : compatible;
-    if (!activeModules.includes("team") || !compatible.includes("team"))
+    if (!currentSettings) fail("Empresa não encontrada.", "not-found");
+    const sectors = tenantSectors(currentSettings);
+    const compatible = compatibleModulesForSectors(sectors);
+    const activeModules = (Array.isArray(currentSettings.enabledModules)
+      ? currentSettings.enabledModules : modulesForSectors(sectors)).filter(module => compatible.includes(module));
+    if (!teamModuleEnabled(activeModules, sectors))
       fail("O módulo de equipe não está habilitado para esta empresa.", "failed-precondition");
+    const allowedPermissions = permissionsForSectors(sectors, activeModules);
+    if (!Array.isArray(p.permissions) || p.permissions.some(permission => !PERMISSIONS.includes(permission) || !allowedPermissions.has(permission)))
+      fail("A permissão selecionada não pertence aos módulos habilitados para esta empresa.");
     const email = text(p.email, 254).toLowerCase();
     try {
       employeeUid = (await getAuth().getUserByEmail(email)).uid;
@@ -945,9 +952,7 @@ async function handleCommand(req, meter) {
     };
     const stamp = () => FieldValue.serverTimestamp();
     const now = new Date().toISOString();
-    const sectors = Array.isArray(settings.sectors) && settings.sectors.length
-      ? settings.sectors
-      : [settings.sector === "distributor" ? "distributor" : settings.sector === "snack" ? "snack_bar" : "independent_seller"];
+    const sectors = tenantSectors(settings);
     const compatibleModuleIds = compatibleModulesForSectors(sectors);
     const enabledModules = new Set((Array.isArray(settings.enabledModules) ? settings.enabledModules : modulesForSectors(sectors)).filter((module) => compatibleModuleIds.includes(module)));
     const actionModules = {
@@ -965,7 +970,8 @@ async function handleCommand(req, meter) {
       appointmentCreate: "appointments", appointmentCancel: "appointments", loyaltyRedeem: "loyalty",
     };
     const requiredModule = actionModules[action];
-    if (requiredModule && !enabledModules.has(requiredModule))
+    if (requiredModule && !enabledModules.has(requiredModule) &&
+        !(action === "employee" && teamModuleEnabled(enabledModules, sectors)))
       fail("Este módulo não está habilitado para o segmento desta empresa.", "failed-precondition");
     if (action === "product") {
       need("products.write");
@@ -1521,19 +1527,19 @@ async function handleCommand(req, meter) {
       const employeeRef = ref("employees", employeeUid);
       const previousEmployee = await meteredGet(tx, employeeRef);
       const permissions = p.permissions;
-      const allowedPermissions = permissionsForSectors(settings.sectors || [], settings.enabledModules);
+      const allowedPermissions = permissionsForSectors(sectors, [...enabledModules]);
       if (
         !Array.isArray(permissions) ||
         permissions.some((permission) => !PERMISSIONS.includes(permission) || !allowedPermissions.has(permission))
       )
         fail("A permissão selecionada não pertence aos módulos habilitados para esta empresa.");
-      if (p.role === "broker" && (!settings.sectors?.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) || !settings.enabledModules?.includes("property_management") || !permissions.includes("properties.manage")))
+      if (p.role === "broker" && (!sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) || !enabledModules.has("property_management") || !permissions.includes("properties.manage")))
         fail("O perfil de corretor exige o segmento imobiliário e o módulo de imóveis habilitado.");
       const employee = {
         uid: employeeUid,
         email: text(p.email, 254),
         name: text(p.name),
-        role: one(p.role, settings.sectors?.includes("public_transport") ? ["manager", "seller", "broker", "planner", "dispatcher", "inspector", "maintenance", "driver", "collector"] : settings.sectors?.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) && settings.enabledModules?.includes("property_management") ? ["manager", "seller", "broker"] : ["manager", "seller"]),
+        role: one(p.role, sectors.includes("public_transport") ? ["manager", "seller", "broker", "planner", "dispatcher", "inspector", "maintenance", "driver", "collector"] : sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) && enabledModules.has("property_management") ? ["manager", "seller", "broker"] : ["manager", "seller"]),
         permissions: [...new Set(permissions)],
         active: p.active === true,
         salary: integer(p.salary, 0, 1e11),
