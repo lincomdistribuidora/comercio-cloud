@@ -1722,6 +1722,13 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (openingInventory && (f.inventoryCount === "" || !Number.isSafeInteger(openingInventory.counted) || openingInventory.counted < 0 || !openingInventory.reason?.trim())) {
       setSubmitError("Informe uma quantidade válida e o motivo do inventário."); return;
     }
+    const adjustment = edit && openInventory && can(member, "stock.adjust")
+      ? { productId:edit.id, expectedStock:edit.stock, counted:Number(f.inventoryCount),
+          reason:f.inventoryReason, kind:"count", requestId:crypto.randomUUID() } : null;
+    if (adjustment && (f.inventoryCount === "" || !Number.isSafeInteger(adjustment.counted) ||
+        adjustment.counted < 0 || !adjustment.reason?.trim())) {
+      setSubmitError("Informe uma quantidade válida e o motivo do ajuste de estoque."); return;
+    }
     const previousImageId = edit?.imageId || "";
     const nextImageId = stagedImageId || previousImageId;
     const ok = await run("product", {
@@ -1739,6 +1746,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       cost: cents(f.cost),
     });
     if (ok) {
+      if (adjustment) {
+        const counted = await run("inventoryCount", adjustment);
+        if (!counted) {
+          setSubmitError("Produto salvo, mas o estoque não foi ajustado. Atualize o saldo e revise a contagem em Estoque.");
+          setOpenInventory(false);
+          return;
+        }
+      }
       if (stagedImageId && previousImageId && previousImageId !== stagedImageId)
         await productImages.remove(tenantId, previousImageId).catch(() => {});
       setStagedImageId("");
@@ -2806,9 +2821,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             </details>
 
 
-            {!edit && can(member, "stock.adjust") && d.settings?.enabledModules?.includes("stock") && <div className="space-y-3 rounded-xl border border-slate-300 p-4 sm:col-span-3 dark:border-slate-700">
-              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="w-auto" checked={openInventory} onChange={e => setOpenInventory(e.target.checked)} /> Abrir inventário inicial deste produto</label>
-              {openInventory && <InventoryCountFields opening />}
+            {can(member, "stock.adjust") && d.settings?.enabledModules?.includes("stock") && <div className="space-y-3 rounded-xl border border-slate-300 p-4 sm:col-span-3 dark:border-slate-700">
+              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="w-auto" checked={openInventory} onChange={e => setOpenInventory(e.target.checked)} /> {edit ? "Ajustar estoque do produto" : "Registrar estoque inicial"}</label>
+              {openInventory && <InventoryCountFields key={edit?.id || "new"} initialStock={edit?.stock ?? 0} opening={!edit} />}
             </div>}
             <div className="sm:col-span-3 space-y-2">
               {missingRequiredProductFields.length > 0 && (
@@ -2943,7 +2958,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 </div>
                 <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
                   <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
-                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); resetVoiceProductForm(p); clearProductImageSearch();
+                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setOpenInventory(false); setEdit(p); resetVoiceProductForm(p); clearProductImageSearch();
       setCreating(false); setBarcode(p.barcode || ""); setImageError(""); window.scrollTo({ top: 0 }); }}>{t("edit")}</Button>}
                 </div>
               </article>;
@@ -3014,7 +3029,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     <Button
                       secondary
                       onClick={() => {
-                        setEdit(p); resetVoiceProductForm(p); clearProductImageSearch();
+                        setOpenInventory(false); setEdit(p); resetVoiceProductForm(p); clearProductImageSearch();
                         setCreating(false);
                         setBarcode(p.barcode || "");
                         setImageError("");
