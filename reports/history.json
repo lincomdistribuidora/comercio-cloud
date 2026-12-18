@@ -1,128 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T07:19:24.655Z",
+  "updatedAt": "2026-12-18T07:38:41.067Z",
   "reports": [
-    {
-      "id": "49148911786-1",
-      "createdAt": "2026-12-13T18:47:31.294Z",
-      "version": "0.47.6",
-      "branch": "dev",
-      "commit": "1fb5dd90e952db3bc1a8c469674636e6d4f59453",
-      "runId": "49148911786",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49148911786",
-      "lint": {
-        "status": "failure",
-        "errors": 1,
-        "warnings": 3,
-        "findings": [
-          {
-            "file": "src/App.jsx",
-            "line": 266,
-            "rule": "react-hooks/preserve-manual-memoization",
-            "severity": 2,
-            "message": "Compilation Skipped: Existing memoization could not be preserved\n\nReact Compiler has skipped optimizing this component because the existing manual memoization could not be preserved. The inferred dependencies did not match the manually specified dependencies, which could cause th"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 259,
-            "rule": "react-hooks/set-state-in-effect",
-            "severity": 1,
-            "message": "Error: Calling setState synchronously within an effect can trigger cascading renders\n\nEffects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an eff"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1447,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          },
-          {
-            "file": "src/pages/Products.jsx",
-            "line": 1499,
-            "rule": "react-hooks/refs",
-            "severity": 1,
-            "message": "Error: Cannot access refs during render\n\nReact refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to upd"
-          }
-        ]
-      },
-      "buildMetrics": {
-        "measuredAt": "2026-12-13T18:47:30.267Z",
-        "assetCount": 77,
-        "totalBytes": 15037851,
-        "totalGzipBytes": 4161072,
-        "javascript": {
-          "assetCount": 70,
-          "bytes": 2566346,
-          "gzipBytes": 740342
-        },
-        "styles": {
-          "assetCount": 1,
-          "bytes": 83526,
-          "gzipBytes": 14107
-        },
-        "largestAssets": [
-          {
-            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
-            "bytes": 12336261,
-            "gzipBytes": 3357314
-          },
-          {
-            "name": "assets/firebase-BwoV5Re7.js",
-            "bytes": 663893,
-            "gzipBytes": 154465
-          },
-          {
-            "name": "assets/main-CSYu33u8.js",
-            "bytes": 494688,
-            "gzipBytes": 159837
-          },
-          {
-            "name": "assets/WorkspacePages-Cq7PIpO8.js",
-            "bytes": 246822,
-            "gzipBytes": 70701
-          },
-          {
-            "name": "assets/react-CycvGi9z.js",
-            "bytes": 223223,
-            "gzipBytes": 69089
-          },
-          {
-            "name": "assets/PartnerPortal-k7EZE6Uv.js",
-            "bytes": 104350,
-            "gzipBytes": 25416
-          },
-          {
-            "name": "assets/repository-C_lM51j4.js",
-            "bytes": 91221,
-            "gzipBytes": 28975
-          },
-          {
-            "name": "assets/App-vYc_rs7h.js",
-            "bytes": 83693,
-            "gzipBytes": 25383
-          }
-        ]
-      },
-      "checks": {
-        "buildMetrics": "success",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "success",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "49165731875-1",
       "createdAt": "2026-12-13T21:24:46.502Z",
@@ -12432,6 +12311,98 @@
             "name": "assets/PartnerPortal-LFARIjq0.js",
             "bytes": 104350,
             "gzipBytes": 25419
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "50249706232-1",
+      "createdAt": "2026-12-18T07:38:40.377Z",
+      "version": "0.55.4",
+      "branch": "dev",
+      "commit": "2d571636927203a78135501956b3c45ac9bf19a4",
+      "runId": "50249706232",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/50249706232",
+      "lint": {
+        "status": "success",
+        "errors": 0,
+        "warnings": 0,
+        "findings": []
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-18T07:38:39.729Z",
+        "assetCount": 81,
+        "totalBytes": 15310304,
+        "totalGzipBytes": 4274324,
+        "javascript": {
+          "assetCount": 71,
+          "bytes": 2766247,
+          "gzipBytes": 795694
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 90016,
+          "gzipBytes": 15052
+        },
+        "largestAssets": [
+          {
+            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
+            "bytes": 12336261,
+            "gzipBytes": 3357314
+          },
+          {
+            "name": "assets/firebase-tyfVxC-E.js",
+            "bytes": 662661,
+            "gzipBytes": 154002
+          },
+          {
+            "name": "assets/main-0bqBIFPS.js",
+            "bytes": 514139,
+            "gzipBytes": 165792
+          },
+          {
+            "name": "assets/WorkspacePages-C9LmRu_n.js",
+            "bytes": 335940,
+            "gzipBytes": 91960
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/repository-DvykC9rS.js",
+            "bytes": 150746,
+            "gzipBytes": 49757
+          },
+          {
+            "name": "assets/App-Bl7OSODT.js",
+            "bytes": 110160,
+            "gzipBytes": 32898
+          },
+          {
+            "name": "assets/PartnerPortal-Cjak6lav.js",
+            "bytes": 104350,
+            "gzipBytes": 25415
           }
         ]
       },
