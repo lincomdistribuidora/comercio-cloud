@@ -17,7 +17,7 @@ export function PosInfo({ section }) {
     };
   }, []);
   const guides = {
-    sale: ["Venda por grupo", "Selecione um grupo e use + ou − para ajustar os itens. Confira o total, informe o pagamento e finalize a venda.", "Se não houver produtos, consulte o administrador da loja."],
+    sale: ["Venda por grupo", "Selecione um grupo e use + ou − para ajustar os itens. Confira o total, informe o pagamento e finalize a venda.", "Se ainda não houver produtos cadastrados ou disponíveis para venda, consulte o administrador da empresa para cadastrá-los."],
     history: ["Minhas vendas", "Consulte suas vendas pelo período ou pela busca. A edição depende das permissões da loja."],
     communication: ["Central de comunicação", "Envie mensagens ao administrador ou aos canais dos quais você participa."]
   };
@@ -27,7 +27,7 @@ export function PosInfo({ section }) {
       className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full border border-amber-500 bg-amber-400/15 text-amber-500 hover:bg-amber-400/25 focus-visible:outline focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
       <Info size={21} aria-hidden="true" />
     </summary>
-    <div className="absolute left-0 top-12 z-40 w-72 max-w-[calc(100vw-2rem)] space-y-2 rounded-xl border border-amber-500/50 bg-surface p-4 text-sm shadow-xl">
+    <div className="absolute right-0 top-12 z-40 w-72 max-w-[calc(100vw-2rem)] space-y-2 rounded-xl border border-amber-500/50 bg-surface p-4 text-sm shadow-xl">
       <b className="text-amber-600 dark:text-amber-400">{title}</b>
       {messages.map(message => <p key={message}>{message}</p>)}
     </div>

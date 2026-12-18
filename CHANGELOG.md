@@ -1,3 +1,8 @@
+## 0.55.2
+
+- Posiciona o menu e a informação do vendedor à direita, junto aos indicadores de sessão.
+- Mantém as orientações do PDV e explicita a consulta ao administrador quando não há produtos.
+
 ## 0.55.1
 
 - Separa o PDV da consulta de vendas do vendedor.

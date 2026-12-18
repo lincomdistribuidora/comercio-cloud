@@ -443,7 +443,7 @@ export function NewSale({
           </div>
         )}
         {sellerMode && step === 0 && !availableProducts.length && !pricedServices.length && (
-          <p className="text-sm text-slate-500 dark:text-slate-300">Nenhum item disponível para venda. Consulte o administrador da empresa.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-300">Nenhum item disponível para venda. Veja as orientações no botão de informação.</p>
         )}
         {!sellerMode && !isBarbershop && !availableProducts.length && !pricedServices.length && (
           <div className="my-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
