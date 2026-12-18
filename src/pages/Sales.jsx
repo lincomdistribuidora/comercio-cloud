@@ -124,7 +124,7 @@ export function Sales(props) {
     (s) => canViewSale(member, settings, s, member.uid) &&
       saleInDateRange(s, dateStart, dateEnd) &&
       (status === "all" ||
-        (s.historical
+        (s.status === "cancelled" ? "cancelled" : s.historical
           ? "historical"
           : s.status === "pending"
             ? "pending"
@@ -284,6 +284,7 @@ export function Sales(props) {
               <option value="receivable">{u("receivable")}</option>
               <option value="settled">{u("settled")}</option>
               <option value="pending">{t("status.pending")}</option>
+              <option value="cancelled">Canceladas</option>
             </select>
           </Field>
         </div>
@@ -329,13 +330,13 @@ export function Sales(props) {
               </Cell>
               <Cell>{money(s.total, d.settings.currency)}</Cell>
               <Cell>
-                {s.historical || s.status === "pending"
+                {s.historical || s.status === "pending" || s.status === "cancelled"
                   ? "—"
                   : money(s.outstanding || 0, d.settings.currency)}
               </Cell>
               <Cell>
                 <Badge pending={s.status === "pending" || s.outstanding > 0}>
-                  {s.historical
+                  {s.status === "cancelled" ? "Cancelada" : s.historical
                     ? t("companyMigration.historical")
                     : s.status === "pending"
                       ? t("status.pending")

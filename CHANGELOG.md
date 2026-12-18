@@ -1,3 +1,8 @@
+## 0.55.4
+
+- Adiciona cancelamento auditável de vendas com devolução de estoque e registro financeiro.
+- Preserva vendas canceladas, motivo, responsável e métricas de uso.
+
 ## 0.55.3
 
 - Reorganiza o PDV do vendedor com título da etapa, voz no cabeçalho e totais abaixo do carrinho.

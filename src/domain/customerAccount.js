@@ -63,7 +63,7 @@ export function customerSummary(data, customerId) {
           0,
         ) +
       events
-        .filter((e) => e.kind === "payment")
+        .filter((e) => e.kind === "payment" || e.kind === "paymentReversal")
         .reduce((n, e) => n + e.amount, 0),
     statement,
     sales,

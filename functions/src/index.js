@@ -1,3 +1,4 @@
+import { cancellationPayments } from "./domain/saleCancellation.js";
 import { anonymousCardAllowed } from "./domain/paymentPrices.js";
 import { canEditSale, draftTime } from "./domain/saleAccess.js";
 export { storeCommunication } from "./storeCommunication.js";
@@ -967,7 +968,7 @@ async function handleCommand(req, meter) {
     const enabledModules = new Set((Array.isArray(settings.enabledModules) ? settings.enabledModules : modulesForSectors(sectors)).filter((module) => compatibleModuleIds.includes(module)));
     const actionModules = {
       product: "products", productImage: "products", productIcons: "products", productCategories: "products",
-      sale: "sales", saleEdit: "sales", approve: "sales",
+      sale: "sales", saleEdit: "sales", saleCancel: "sales", approve: "sales",
       movement: "stock", inventoryCount: "stock", stockReceipt: "stock",
       menuSave: "menus", menuDelete: "menus",
       property: "property_management", propertyAttachment: "property_management", propertyScene: "property_management", propertyTour: "property_management", propertyRoom: "property_management",
@@ -979,7 +980,7 @@ async function handleCommand(req, meter) {
       barbershopSettings: "services", serviceVisit: "services",
       appointmentCreate: "appointments", appointmentCancel: "appointments", loyaltyRedeem: "loyalty",
     };
-    if (member.role === "seller" && !["sale", "saleEdit", "voiceProfile", "tableOpen", "tableAdd", "tablePay", "tableClose", "tableCancel"].includes(action))
+    if (member.role === "seller" && !["sale", "saleEdit", "saleCancel", "voiceProfile", "tableOpen", "tableAdd", "tablePay", "tableClose", "tableCancel"].includes(action))
       fail("O vendedor só pode operar vendas.", "permission-denied");
     let closingTable = null;
     const tableActions = ["tableOpen", "tableAdd", "tablePay", "tableClose", "tableCancel"];
@@ -1514,6 +1515,56 @@ async function handleCommand(req, meter) {
           }
         }
       }
+    } else if (action === "saleCancel") {
+      const saleRef = ref("sales", identifier(p.saleId));
+      const snapshot = await meteredGet(tx, saleRef), sale = snapshot.data();
+      if (!sale || !canEditSale(member, settings, sale, uid)) fail("Sem permissão para cancelar esta venda.", "permission-denied");
+      if (sale.status === "cancelled") return { id:saleRef.id, replayed:true };
+      if (sale.historical || sale.tableId || sale.additions?.length || !["completed", "pending"].includes(sale.status))
+        fail("Esta venda exige revisão do administrador e do financeiro antes do cancelamento.", "failed-precondition");
+      if ((sale.version || 1) !== p.version) fail("A venda foi alterada. Atualize a tela.", "failed-precondition");
+      const reason = text(p.reason || "", 300, false);
+      if (reason.trim().length < 3) fail("Informe o motivo do cancelamento.");
+      const completed = sale.status === "completed";
+      let payments;
+      try { payments = cancellationPayments(sale); } catch (error) { fail(error.message, "failed-precondition"); }
+      const paid = payments.reduce((sum, row) => sum + integer(row.amount, 1, 1e11), 0);
+      if (paid && p.refundConfirmed !== true)
+        fail("Confirme a devolução dos valores recebidos antes de registrar o cancelamento.", "failed-precondition");
+      if (completed && (!Array.isArray(sale.items) || !sale.items.length ||
+          sale.items.some(item => !item.productId && !item.serviceId)))
+        fail("Itens antigos exigem conferência manual do estoque.", "failed-precondition");
+      if (completed && sale.customerId) {
+        const ledger = await meteredGet(tx, tenant.collection("customerLedger").where("saleId", "==", saleRef.id).limit(101));
+        if (ledger.size > 100 || ledger.docs.some(doc => doc.get("allocationSaleId")))
+          fail("Esta venda tem recebimentos posteriores. Revise-os no financeiro antes de cancelar.", "failed-precondition");
+      }
+      const quantities = new Map();
+      if (completed) for (const item of sale.items) {
+        if (item.productId) quantities.set(item.productId, (quantities.get(item.productId) || 0) + integer(item.quantity, 1, 1e6));
+      }
+      const products = await Promise.all([...quantities.keys()].map(id => meteredGet(tx, ref("products", identifier(id)))));
+      [...quantities].forEach(([id, quantity], i) => {
+        const product = products[i].data();
+        if (!product || !Number.isSafeInteger(product.stock)) fail("Produto não encontrado para devolver ao estoque.");
+        set(ref("products", id), { stock:integer(product.stock + quantity, -1e12, 1e12) }, true);
+        set(ref("movements"), { productId:id, product:product.name, delta:quantity, stockBefore:product.stock,
+          stockAfter:product.stock + quantity, reason:"Cancelamento de venda: " + reason, saleId:saleRef.id,
+          date:now, actorUid:uid, createdAt:stamp() });
+      });
+      payments.forEach((payment, i) => set(ref("entries", saleRef.id + "-refund-" + i), {
+        sourceId:saleRef.id, saleId:saleRef.id, customerId:sale.customerId || "",
+        description:"Devolução registrada • " + payment.method, amount:payment.amount, kind:"expense",
+        status:"paid", category:"saleCancellation", method:payment.method, due:now.slice(0,10), createdAt:stamp()
+      }));
+      if (completed && sale.customerId) {
+        set(ref("customerLedger", saleRef.id + "-cancel-sale"), { customerId:sale.customerId, saleId:saleRef.id,
+          date:now, kind:"saleAdjustment", description:"Cancelamento de venda: " + reason, amount:sale.total, createdAt:stamp() });
+        if (paid) set(ref("customerLedger", saleRef.id + "-cancel-payment"), { customerId:sale.customerId, saleId:saleRef.id,
+          date:now, kind:"paymentReversal", description:"Devolução da venda: " + reason, amount:-paid, createdAt:stamp() });
+      }
+      set(saleRef, { status:"cancelled", outstanding:0, cancelledAt:now, cancelledBy:uid, cancelReason:reason,
+        refundRecorded:paid, version:(sale.version || 1) + 1, updatedAt:now }, true);
     } else if (action === "saleEdit") {
       const saleRef = ref("sales", identifier(p.saleId));
       const snapshot = await meteredGet(tx, saleRef), sale = snapshot.data();
@@ -2347,7 +2398,7 @@ async function handleCommand(req, meter) {
       : action === "inventoryCount" ? { productId:p.productId, counted:p.counted, kind:p.kind, reason:p.reason }
       : action === "product" ? { productId:p.id || "", name:p.name, ...(p.openingInventory ? { counted:p.openingInventory.counted, reason:p.openingInventory.reason } : {}) }
       : action === "movement" ? { productId:p.productId, reason:p.reason }
-      : action === "saleEdit" ? { saleId:p.saleId, reason:p.reason || "" }
+      : ["saleEdit", "saleCancel"].includes(action) ? { saleId:p.saleId, reason:p.reason || "" }
       : action === "sale" ? { saleId:p.requestId }
       : {};
     set(ref("audit"), { action, actorUid: uid, date: now, detail:auditDetail, createdAt: stamp() });

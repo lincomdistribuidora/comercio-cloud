@@ -261,7 +261,7 @@ export function Team({ data: d, member, run, busy, tenantId, onRestored }) {
             const actor = employees.find(employee => employee.uid === row.actorUid || employee.id === row.actorUid);
             const target = employees.find(employee => employee.uid === detail.targetUid || employee.id === detail.targetUid);
             return <article key={row.id} className="rounded-xl border border-slate-300 p-3 text-sm dark:border-slate-700">
-              <p className="font-semibold">{row.action === "employee" ? "Alteração de funcionário e acesso" : row.action === "inventoryCount" ? "Conferência de inventário" : row.action === "product" ? "Cadastro ou alteração de produto" : row.action}</p>
+              <p className="font-semibold">{row.action === "saleCancel" ? "Cancelamento de venda" : row.action === "saleEdit" ? "Edição de venda" : row.action === "employee" ? "Alteração de funcionário e acesso" : row.action === "inventoryCount" ? "Conferência de inventário" : row.action === "product" ? "Cadastro ou alteração de produto" : row.action}</p>
               <p>{row.date ? new Date(row.date).toLocaleString("pt-BR") : "Data indisponível"} · Responsável: {actor?.name || row.actorUid}</p>
               {detail.targetUid && <p>Funcionário: {target?.name || detail.targetUid} · Perfil: {detail.role} · {detail.active ? "Ativo" : "Inativo"}</p>}
               {Array.isArray(detail.permissions) && <p className="break-words">Permissões: {detail.permissions.join(", ") || "Nenhuma"}</p>}
