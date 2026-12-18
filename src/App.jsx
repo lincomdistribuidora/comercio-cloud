@@ -11,6 +11,7 @@ import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
 import { UserProfilePhoto } from "./components/UserProfilePhoto";
 import { LoadingSplash } from "./components/LoadingSplash";
+import { PosInfo } from "./components/PosInfo";
 import { ConnectionStatus } from "./components/ConnectionStatus";
 import { StorageStatus } from "./components/StorageStatus";
 import { HelpTour } from "./components/HelpTour";
@@ -263,6 +264,12 @@ export default function App() {
   const [sellerMenuOpen, setSellerMenuOpen] = useState(false);
   const [sellerSection, setSellerSection] = useState("sale");
   const [sellerVisit, setSellerVisit] = useState(0);
+  useEffect(() => {
+    if (!sellerMenuOpen) return undefined;
+    const close = event => { if (event.key === "Escape") setSellerMenuOpen(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [sellerMenuOpen]);
   const compactSidebar = sidebarCollapsed && !mobile;
   useEffect(() => {
     localStorage.setItem("orbita:sidebar-collapsed", String(sidebarCollapsed));
@@ -765,7 +772,7 @@ export default function App() {
             </button>
           </div>
         </aside>
-        {sellerMode && sellerMenuOpen && <div className="fixed inset-0 z-50 flex items-start justify-start bg-black/50 p-4" onClick={() => setSellerMenuOpen(false)}>
+        {sellerMode && sellerMenuOpen && <div className="fixed inset-0 z-50 flex items-start justify-start bg-black/50 p-4 pt-16" onClick={() => setSellerMenuOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label="Menu do vendedor" className="w-full max-w-xs space-y-2 rounded-2xl bg-surface p-4 shadow-xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between"><b>Menu do vendedor</b><button type="button" onClick={() => setSellerMenuOpen(false)} aria-label="Fechar menu">✕</button></div>
             {[["sale","Venda por grupo"],["history","Consultar minhas vendas"],["communication","Central de comunicação"]].map(([key,label]) =>
@@ -778,10 +785,10 @@ export default function App() {
         <main className="min-w-0 flex-1">
           <header
             data-help-header
-            className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"
+            className={sellerMode ? "sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-3 py-2 dark:border-slate-700 sm:px-6" : "sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"}
           >
-            <div className="flex min-w-0 w-full flex-1 basis-full items-center gap-1.5 sm:gap-3 xl:basis-auto">
-              {(backRegistry.back || shortcutReturn?.destination === page) && (
+            <div className={sellerMode ? "flex min-w-0 flex-1 items-center gap-3" : "flex min-w-0 w-full flex-1 basis-full items-center gap-1.5 sm:gap-3 xl:basis-auto"}>
+              {!sellerMode && (backRegistry.back || shortcutReturn?.destination === page) && (
                 <button
                   type="button"
                   aria-label={t("header.backLabel")}
@@ -795,7 +802,7 @@ export default function App() {
                 </button>
               )}
               {sellerMode && <button type="button" aria-label="Menu do vendedor" aria-expanded={sellerMenuOpen}
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-400/40"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-400/40"
                 onClick={() => setSellerMenuOpen(true)}><Menu size={20}/></button>}
               {!sellerMode && <button
                 type="button"
@@ -805,12 +812,13 @@ export default function App() {
               >
                 <Menu size={20} />
               </button>}
-              <span className="min-w-0 truncate text-xs text-slate-500 dark:text-slate-300 sm:text-sm">
+              {sellerMode && <PosInfo section={effectivePage === "communication" ? "communication" : sellerSection} />}
+              {!sellerMode && <span className="min-w-0 truncate text-xs text-slate-500 dark:text-slate-300 sm:text-sm">
                 <span className="hidden sm:inline">{t("workspace")} / </span>
                 <b className="font-medium text-ink">{t("nav." + page)}</b>
-              </span>
+              </span>}
             </div>
-            <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
+            {!sellerMode && <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-1 sm:justify-end xl:flex-none">
                 <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
                 <StorageStatus userId={w.user?.uid} />
@@ -840,7 +848,7 @@ export default function App() {
                   <RefreshCw size={17} />
                 </button>
               </div>
-            </div>
+            </div>}
           </header>
           <div className="w-full p-4 lg:p-6">
             {!isFirebase && (
@@ -862,8 +870,8 @@ export default function App() {
                 )}
               </div>
             )}
-            {showOrbitWelcome && <OrbitWelcome onDismiss={dismissOrbitWelcome} onRestartTour={() => { dismissOrbitWelcome(); document.querySelector("[data-help-tour-trigger]")?.click(); }} onOpenWebsite={() => { dismissOrbitWelcome(); navigate("website"); }} />}
-            <div
+            {!sellerMode && showOrbitWelcome && <OrbitWelcome onDismiss={dismissOrbitWelcome} onRestartTour={() => { dismissOrbitWelcome(); document.querySelector("[data-help-tour-trigger]")?.click(); }} onOpenWebsite={() => { dismissOrbitWelcome(); navigate("website"); }} />}
+            {!sellerMode && <div
               className="mb-8 flex items-end justify-between"
               data-help-title
             >
@@ -885,7 +893,7 @@ export default function App() {
                   year: "numeric",
                 })}
               </span>
-            </div>
+            </div>}
             {feedback && (
               <div
                 role={feedback.kind === "error" ? "alert" : "status"}
@@ -907,7 +915,7 @@ export default function App() {
                 </button>
               </div>
             )}
-            {w.error && (
+            {!sellerMode && w.error && (
               <div
                 role="alert"
                 className="mb-5 rounded-xl bg-red-50 dark:bg-red-950 p-4 text-sm text-red-700 dark:text-red-300"
@@ -921,7 +929,7 @@ export default function App() {
                 </button>
               </div>
             )}
-            {w.notice && (
+            {!sellerMode && w.notice && (
               <div
                 role="status"
                 className="mb-5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 p-4 text-sm text-brand"
@@ -997,7 +1005,7 @@ export default function App() {
             </div>
           </div>
           {supportReporter}
-          <footer className="border-t border-slate-200 dark:border-slate-700 px-6 py-5 text-center text-xs leading-6 text-slate-500 dark:text-slate-400 lg:px-10">
+          {!sellerMode && <footer className="border-t border-slate-200 dark:border-slate-700 px-6 py-5 text-center text-xs leading-6 text-slate-500 dark:text-slate-400 lg:px-10">
             <p className="font-medium">Ambiente em fase de desenvolvimento por Yuri Takeo Miyazaki.</p>
             <p>
               Contato: <a className="underline" href="https://wa.me/5527988792730" target="_blank" rel="noreferrer">WhatsApp +55 (27) 9 8879-2730</a>
@@ -1006,7 +1014,7 @@ export default function App() {
             </p>
             <p>Previsão de lançamento: 01/01/2027.</p>
             <p className="mt-1"><AppVersion /></p>
-          </footer>
+          </footer>}
         </main>
       </div>
       {pendingVoiceNavigation && (

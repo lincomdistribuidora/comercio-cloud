@@ -1,3 +1,8 @@
+## 0.55.1
+
+- Separa o PDV da consulta de vendas do vendedor.
+- Compacta o cabeçalho do vendedor com menu à esquerda e orientações no botão de informação.
+
 ## 0.55.0
 
 - PDV do vendedor com menu compacto, grupos horizontais e carregamento progressivo.

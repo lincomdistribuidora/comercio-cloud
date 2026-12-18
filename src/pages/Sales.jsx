@@ -28,13 +28,14 @@ export function Sales(props) {
     () => !!readSaleDraft(globalThis.sessionStorage, draftKey),
   );
   const [view, setView] = useState(
-      props.sellerMode && props.sellerSection === "sale" && hasSaleCatalog ? "new" : saleContext?.customerId && !hasDraft && hasSaleCatalog ? "new" : "list",
+      props.sellerMode && props.sellerSection === "sale" ? "new" : saleContext?.customerId && !hasDraft && hasSaleCatalog ? "new" : "list",
     ),
     [detailOrigin, setDetailOrigin] = useState("list"),
     [selected, setSelected] = useState(""),
     [search, setSearch] = useState(""),
     [status, setStatus] = useState("all"),
-    [saved, setSaved] = useState(false);
+    [saved, setSaved] = useState(false),
+    [saleCycle, setSaleCycle] = useState(0);
   const [today, setToday] = useState(() => localDateKey()),
     [period, setPeriod] = useState("day"),
     [day, setDay] = useState(null),
@@ -65,6 +66,11 @@ export function Sales(props) {
     window.scrollTo({ top: 0 });
   }
   usePanelBack(back, view !== "list", 10);
+  if (props.sellerMode && props.sellerSection === "sale") return (
+    <NewSale key={saleCycle} {...props} draftKey={draftKey}
+      onBack={() => setSaleCycle(n => n + 1)}
+      onSaved={() => { setSaleCycle(n => n + 1); window.scrollTo({ top: 0 }); }} />
+  );
   if (view === "new")
     return (
       <NewSale
@@ -140,18 +146,18 @@ export function Sales(props) {
       )}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold">{u("listTitle")}</h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">
+          <h2 className="text-xl font-semibold">{props.sellerMode ? "Minhas vendas" : u("listTitle")}</h2>
+          {!props.sellerMode && <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">
             {u("listHint")}
-          </p>
+          </p>}
         </div>
-        {can(member, "sales.create") && !hasDraft && hasSaleCatalog && (
+        {!props.sellerMode && can(member, "sales.create") && !hasDraft && hasSaleCatalog && (
           <Button disabled={busy} onClick={start}>
             {u("new")}
           </Button>
         )}
       </div>
-      {can(member, "sales.create") && !hasSaleCatalog && (
+      {!props.sellerMode && can(member, "sales.create") && !hasSaleCatalog && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
           <p className="font-semibold">Ainda não há produtos ou serviços disponíveis para venda.</p>
           {member.role === "seller" ? <p className="mt-1">Consulte o administrador da empresa para cadastrar produtos.</p> : <>
@@ -160,11 +166,11 @@ export function Sales(props) {
           </>}
         </div>
       )}
-      {settings.tablesEnabled === true && <Button secondary onClick={() => setView("tables")}>
+      {!props.sellerMode && settings.tablesEnabled === true && <Button secondary onClick={() => setView("tables")}>
         {t("tables.title")} (
         {(d.tables || []).filter((table) => table.status === "open").length})
       </Button>}
-      {draft && (
+      {!props.sellerMode && draft && (
         <Card title={t("tables.draftTitle")}>
           <p className="mb-3 text-sm">{u("draftHint")}</p>
           <p>

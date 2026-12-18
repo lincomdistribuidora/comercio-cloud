@@ -17,6 +17,15 @@ import { Button, Field, Card, Table, Cell } from "../components/ui";
 import { cents, can } from "../domain/policy";
 import { customerSummary } from "../domain/customerAccount";
 import { money } from "./shared";
+function CompactVoiceSection({ children }) {
+  return <details className="rounded-xl border border-slate-400/30 p-3">
+    <summary className="cursor-pointer text-sm font-semibold">Órbit por voz</summary>
+    <div className="mt-3">{children}</div>
+  </details>;
+}
+function PlainSaleSection({ children }) {
+  return <section className="space-y-4">{children}</section>;
+}
 /** Rascunho por usuário/loja. Nenhuma etapa grava estoque ou caixa antes da confirmação. */
 export function NewSale({
   data: d,
@@ -24,6 +33,7 @@ export function NewSale({
   run,
   busy,
   saleContext,
+  sellerMode = false,
   draftKey,
   tenantId,
   onBack,
@@ -261,7 +271,7 @@ export function NewSale({
       else if (step > 0) go(step - 1);
       else onBack();
     },
-    true,
+    !sellerMode || step > 0 || discard,
     20,
   );
   if (!can(member, "sales.create")) return <Card>{t("denied")}</Card>;
@@ -285,9 +295,13 @@ export function NewSale({
         </div>
       </Card>
     );
+  const SaleContainer = sellerMode && step === 0 ? PlainSaleSection : Card;
+  const ManualContainer = sellerMode ? PlainSaleSection : Card;
+  const VoiceContainer = sellerMode ? CompactVoiceSection : Card;
   return (
     <div className="space-y-5">
-      <OrbitAIStatus />
+      {!sellerMode && <OrbitAIStatus />}
+      {!sellerMode && <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">{u("new")}</h2>
@@ -310,6 +324,7 @@ export function NewSale({
           </li>
         ))}
       </ol>
+      </>}
       <div className="grid gap-2 sm:grid-cols-3" aria-live="polite">
         {[["Total",total,"border-cyan-500 bg-cyan-500/10"],["Total pago",paid,"border-emerald-500 bg-emerald-500/10"],
           ["Restante",Math.max(0,total-paid),total > paid ? "border-red-500 bg-red-500/10 text-red-700 dark:text-red-300" : "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"]].map(([label,value,style]) =>
@@ -329,9 +344,9 @@ export function NewSale({
           <option value="">Preço padrão</option>
           {priceChoices.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}
         </select>
-        <span className="text-xs">Escolha antes de adicionar itens. A primeira forma de pagamento também pode atualizar a tabela. Formas sem preço específico usam o preço padrão.</span>
+        {!sellerMode && <span className="text-xs">Escolha antes de adicionar itens. A primeira forma de pagamento também pode atualizar a tabela. Formas sem preço específico usam o preço padrão.</span>}
       </Field>}
-      <Card title={u(["products", "payment", "review"][step])}>
+      <SaleContainer title={u(["products", "payment", "review"][step])}>
         {step === 0 && (
           <>
             <Field label={t("customer")}>
@@ -359,14 +374,14 @@ export function NewSale({
             )}
             {(availableProducts.length > 0 || pricedServices.length > 0) && (
               <>
-              <Card title="Fale com o Órbit" collapsible description="Dite os itens e confira as informações antes de confirmar a venda.">
+              <VoiceContainer title="Fale com o Órbit" collapsible description="Dite os itens e confira as informações antes de confirmar a venda.">
                 <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
                   <VoiceDictation floating contextLabel="vendas" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} label="Ativar Órbit" activeLabel="Parar Orbit" onTranscript={setVoiceText} />
-                  <p className="mt-2 text-xs text-slate-500">Fale o produto, a quantidade, o cliente e/ou o pagamento. O Orbit só preenche este rascunho; confira e confirme a venda manualmente.</p>
+                  {!sellerMode && <p className="mt-2 text-xs text-slate-500">Fale o produto, a quantidade, o cliente e/ou o pagamento. O Orbit só preenche este rascunho; confira e confirme a venda manualmente.</p>}
                   {voiceText && <div className="mt-3 flex flex-wrap items-end gap-3"><Field label="Comando reconhecido" value={voiceText} onChange={(e) => setVoiceText(e.target.value)} /><Button type="button" secondary onClick={applyVoiceCommand}>Aplicar ao rascunho</Button></div>}
                 </div>
-              </Card>
-              <Card title="Lançamento manual" collapsible defaultOpen description="Selecione produtos e ajuste as quantidades diretamente nos cards.">
+              </VoiceContainer>
+              <ManualContainer title="Lançamento manual" collapsible defaultOpen description="Selecione produtos e ajuste as quantidades diretamente nos cards.">
                 <div className="grid gap-4 lg:grid-cols-12">
                   <div className="space-y-4 lg:col-span-7" id="sale-product-catalog">
                     {itemType === "product" && <SaleProductCatalog key={focusRequest?.token || "catalog"} products={availableProducts} settings={settings} tenantId={tenantId}
@@ -404,7 +419,7 @@ export function NewSale({
                     <p className="border-t pt-3 text-lg font-semibold">{u("saleTotal")}: {m(total)}</p>
                   </aside>
                 </div>
-              </Card>
+              </ManualContainer>
               </>
             )}
           </>
@@ -427,10 +442,13 @@ export function NewSale({
             <Button type="button" secondary className="mt-3" onClick={() => setItemType("service")}>Adicionar serviço</Button>
           </div>
         )}
-        {!isBarbershop && !availableProducts.length && !pricedServices.length && (
+        {sellerMode && step === 0 && !availableProducts.length && !pricedServices.length && (
+          <p className="text-sm text-slate-500 dark:text-slate-300">Nenhum item disponível para venda. Consulte o administrador da empresa.</p>
+        )}
+        {!sellerMode && !isBarbershop && !availableProducts.length && !pricedServices.length && (
           <div className="my-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
-            <p className="font-semibold">Cadastre ao menos um produto antes de lançar uma venda.</p>
-            <p className="mt-1">Depois de salvar o produto, volte para Vendas e inicie a operação.</p>
+            <p className="font-semibold">{sellerMode ? "Nenhum produto disponível para venda." : "Cadastre ao menos um produto antes de lançar uma venda."}</p>
+            <p className="mt-1">{sellerMode ? "Consulte o administrador da empresa." : "Depois de salvar o produto, volte para Vendas e inicie a operação."}</p>
             {member.role !== "seller" && can(member, "products.write") && <Button type="button" secondary className="mt-3" onClick={onOpenProducts}>Cadastrar produto</Button>}
           </div>
         )}
@@ -589,10 +607,10 @@ export function NewSale({
             </form>
           </>
         )}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 dark:border-slate-700">
-          <p className="font-semibold">
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-5 dark:border-slate-700">
+          {!(sellerMode && step === 0) && <p className="font-semibold">
             {u("saleTotal")}: {m(total)}
-          </p>
+          </p>}
           <div className="flex gap-3">
             {step > 0 && (
               <Button secondary disabled={busy} onClick={() => go(step - 1)}>
@@ -621,7 +639,7 @@ export function NewSale({
             )}
           </div>
         </div>
-      </Card>
+      </SaleContainer>
       <button
         type="button"
         disabled={busy}
