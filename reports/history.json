@@ -1,99 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T02:55:49.621Z",
+  "updatedAt": "2026-12-18T02:56:37.790Z",
   "reports": [
-    {
-      "id": "49109934066-1",
-      "createdAt": "2026-12-13T12:33:30.685Z",
-      "version": "0.47.0",
-      "branch": "dev",
-      "commit": "1c1e3bc6a6191a12ef4c1cf18b502f2484d49d87",
-      "runId": "49109934066",
-      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/49109934066",
-      "lint": {
-        "status": "success",
-        "errors": 0,
-        "warnings": 0,
-        "findings": []
-      },
-      "buildMetrics": {
-        "measuredAt": "2026-12-13T12:33:29.796Z",
-        "assetCount": 77,
-        "totalBytes": 15012681,
-        "totalGzipBytes": 4154205,
-        "javascript": {
-          "assetCount": 70,
-          "bytes": 2542674,
-          "gzipBytes": 733708
-        },
-        "styles": {
-          "assetCount": 1,
-          "bytes": 82028,
-          "gzipBytes": 13873
-        },
-        "largestAssets": [
-          {
-            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
-            "bytes": 12336261,
-            "gzipBytes": 3357314
-          },
-          {
-            "name": "assets/firebase-BwoV5Re7.js",
-            "bytes": 663893,
-            "gzipBytes": 154465
-          },
-          {
-            "name": "assets/main-VcF6odCz.js",
-            "bytes": 494688,
-            "gzipBytes": 159836
-          },
-          {
-            "name": "assets/WorkspacePages-BTdN30Sv.js",
-            "bytes": 226724,
-            "gzipBytes": 65324
-          },
-          {
-            "name": "assets/react-CycvGi9z.js",
-            "bytes": 223223,
-            "gzipBytes": 69089
-          },
-          {
-            "name": "assets/PartnerPortal-UnjrIrVL.js",
-            "bytes": 104350,
-            "gzipBytes": 25413
-          },
-          {
-            "name": "assets/repository-BmdmD8TT.js",
-            "bytes": 91221,
-            "gzipBytes": 28974
-          },
-          {
-            "name": "assets/main-e6GtkLEI.css",
-            "bytes": 82028,
-            "gzipBytes": 13873
-          }
-        ]
-      },
-      "checks": {
-        "buildMetrics": "success",
-        "tests": "success",
-        "functionsTests": "success",
-        "functionsCheck": "success",
-        "build": "success",
-        "securityAudit": "passed"
-      },
-      "vulnerabilities": {
-        "critical": 0,
-        "high": 0,
-        "moderate": 0,
-        "low": 0
-      },
-      "sonar": {
-        "status": "not_configured",
-        "coverage": null,
-        "qualityGate": "not_configured"
-      }
-    },
     {
       "id": "49116240042-1",
       "createdAt": "2026-12-13T13:37:04.800Z",
@@ -12506,6 +12414,98 @@
       },
       "buildMetrics": {
         "measuredAt": "2026-12-18T02:55:48.166Z",
+        "assetCount": 81,
+        "totalBytes": 15273487,
+        "totalGzipBytes": 4264873,
+        "javascript": {
+          "assetCount": 71,
+          "bytes": 2731219,
+          "gzipBytes": 786507
+        },
+        "styles": {
+          "assetCount": 1,
+          "bytes": 88227,
+          "gzipBytes": 14786
+        },
+        "largestAssets": [
+          {
+            "name": "assets/speaker-embedding-tQGDc_w0.wasm",
+            "bytes": 12336261,
+            "gzipBytes": 3357314
+          },
+          {
+            "name": "assets/firebase-tyfVxC-E.js",
+            "bytes": 662661,
+            "gzipBytes": 154002
+          },
+          {
+            "name": "assets/main-BW5m85pV.js",
+            "bytes": 514139,
+            "gzipBytes": 165802
+          },
+          {
+            "name": "assets/WorkspacePages-BDQCUKjk.js",
+            "bytes": 311383,
+            "gzipBytes": 85690
+          },
+          {
+            "name": "assets/react-CycvGi9z.js",
+            "bytes": 223223,
+            "gzipBytes": 69089
+          },
+          {
+            "name": "assets/repository-gaeJTmZR.js",
+            "bytes": 146105,
+            "gzipBytes": 48351
+          },
+          {
+            "name": "assets/PartnerPortal-z-Xl9UFK.js",
+            "bytes": 104350,
+            "gzipBytes": 25415
+          },
+          {
+            "name": "assets/App-DlXwAhxa.js",
+            "bytes": 104330,
+            "gzipBytes": 31409
+          }
+        ]
+      },
+      "checks": {
+        "buildMetrics": "success",
+        "tests": "success",
+        "functionsTests": "success",
+        "functionsCheck": "success",
+        "build": "success",
+        "securityAudit": "passed"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0
+      },
+      "sonar": {
+        "status": "not_configured",
+        "coverage": null,
+        "qualityGate": "not_configured"
+      }
+    },
+    {
+      "id": "50213147166-1",
+      "createdAt": "2026-12-18T02:56:37.091Z",
+      "version": "0.54.0",
+      "branch": "dev",
+      "commit": "88ba13ca3e2d259d5ca0bd43175a33f31f7a8a9d",
+      "runId": "50213147166",
+      "runUrl": "https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/50213147166",
+      "lint": {
+        "status": "success",
+        "errors": 0,
+        "warnings": 0,
+        "findings": []
+      },
+      "buildMetrics": {
+        "measuredAt": "2026-12-18T02:56:36.366Z",
         "assetCount": 81,
         "totalBytes": 15273487,
         "totalGzipBytes": 4264873,
