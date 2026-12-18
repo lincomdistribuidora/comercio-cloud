@@ -17,7 +17,7 @@ import { Check, Eraser, X as XIcon, Bot, Mic, SlidersHorizontal, MessagesSquare,
 import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Card, Table, Cell } from "../components/ui";
+import { Button, Field, Table, Cell } from "../components/ui";
 import {
   can,
   cents,
@@ -125,6 +125,8 @@ function ProductDisclosureIcon({ open }) {
 export function Products({ data: d, member, run, busy, tenantId, productVoiceOpen: voicePanelOpen = false, setProductVoiceOpen: setVoicePanelOpen }) {
   const { t } = useTranslation();
   const [showArchived, setShowArchived] = useState(false);
+  const [listCardOpen, setListCardOpen] = useState(false);
+  const [newCardOpen, setNewCardOpen] = useState(() => !d.products?.length);
   const [variantFilter, setVariantFilter] = useState("");
   const [viewMode, setViewMode] = useState("cards");
   const formRef = useRef(null);
@@ -1770,6 +1772,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
       el.reset();
       setEdit(null);
       setCreating(false);
+      setNewCardOpen(false);
       setVoicePanelOpen?.(false);
       setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);
@@ -1780,6 +1783,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     () => {
       setEdit(null);
       setCreating(false);
+      setNewCardOpen(false);
       setVoicePanelOpen?.(false);
       setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);
@@ -1787,16 +1791,21 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
       discardStagedImage();
       clearProductImageSearch();
     },
-    !!edit || creating,
+    newCardOpen && (!!edit || creating),
     10,
   );
-  // Abrir o Órbit pelo cabeçalho inicia um cadastro quando ainda não há formulário.
+  // O cabeçalho abre o editor antes de iniciar o cadastro por voz.
   useEffect(() => {
-    if (!voicePanelOpen || !allowed || edit || creating) return undefined;
+    if (!allowed) return undefined;
+    if (voicePanelOpen && !newCardOpen) {
+      const frame = requestAnimationFrame(() => setNewCardOpen(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    if (!newCardOpen || edit || creating) return undefined;
     const frame = requestAnimationFrame(() => {
       setOpenInventory(false);
       setCreating(true);
-      resetVoiceProductForm(null, true);
+      resetVoiceProductForm(null, voicePanelOpen);
       clearProductImageSearch();
       setBarcode("");
       setImageError("");
@@ -1807,23 +1816,241 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   const selectedExample = selectedVoiceExample();
   return (
     <div className="space-y-6">
-      <OrbitAIStatus />
-      {allowed && !edit && !creating && (
-        <Button
-          onClick={() => {
-            setOpenInventory(false);
-            setCreating(true);
-            resetVoiceProductForm(null);
-            clearProductImageSearch();
-            setBarcode("");
-            setImageError("");
-          }}
-        >
-          {t("products.new")}
-        </Button>
+      <details open={listCardOpen}
+        onToggle={event => { if (event.target === event.currentTarget) setListCardOpen(event.currentTarget.open); }}
+        className="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-700">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+          <span><span className="block font-semibold">Listar produto</span>
+            <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">Busque, filtre e consulte os produtos cadastrados.</span></span>
+          <ProductDisclosureIcon open={listCardOpen} />
+        </summary>
+        <div className="space-y-4 border-t border-slate-200 p-5 dark:border-slate-700">
+      {member.role === "owner" && d.products.length > 0 && (
+        <label className="flex items-center gap-3 text-sm">
+          <input
+            className="h-4 w-4"
+            name="showArchived"
+            type="checkbox"
+            checked={showArchived}
+            onChange={(e) => setShowArchived(e.target.checked)}
+          />
+          {t("management.showArchived")}
+        </label>
       )}
-      {allowed && (edit || creating) && (
-        <Card title={t(edit ? "products.edit" : "products.new")} collapsible defaultOpen description="Abra para cadastrar ou editar um produto.">
+
+        {d.products.length === 0 ? (
+          <div className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">
+            Quando seus produtos forem carregados, eles serão exibidos aqui.
+          </div>
+        ) : (
+          <>
+        <div className="mb-4 rounded-lg border border-cyan-300/50 p-3">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <Field
+              label="Buscar em todos os dados do produto"
+              type="search"
+              name="productSearch"
+              autoComplete="off"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras"
+            />
+            <VoiceDictation showVoicePreference={false} hideVoiceSettings onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)} member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Fale o que você lembra do produto. O Órbit prepara uma pesquisa geral e só aplica depois que você confirmar.</p>
+          {voiceSearchProposal && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-cyan-300/40 p-2 text-sm">
+            <span>Busca sugerida pelo Órbit: <b>{voiceSearchProposal}</b></span>
+            <Button type="button" onClick={() => { setSearch(voiceSearchProposal); setVoiceSearchProposal(""); setPage(1); }}>Pesquisar</Button>
+            <Button type="button" secondary onClick={() => setVoiceSearchProposal("")}>Descartar</Button>
+          </div>}
+        </div>
+        <div className="mb-4 grid gap-4 sm:grid-cols-3">
+          <Field label={u("category")}>
+            <Autocomplete
+              value={category}
+              onChange={(id) => {
+                setCategory(id);
+                setPage(1);
+              }}
+              placeholder={u("allCategories")}
+              options={categories.map((c) => ({ value: c, label: c }))}
+            />
+          </Field>
+          <Field label={u("allSizes")}>
+            <select name="variantFilter" value={variantFilter} onChange={(e) => { setVariantFilter(e.target.value); setPage(1); }}>
+              <option value="">{u("allSizes")}</option>
+              {variants.map((variant) => <option key={variant} value={variant}>{variant}</option>)}
+            </select>
+          </Field>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              className="w-auto"
+              name="lowOnly"
+              type="checkbox"
+              checked={lowOnly}
+              onChange={(e) => {
+                setLowOnly(e.target.checked);
+                setPage(1);
+              }}
+            />
+            {u("onlyRestock")}
+          </label>
+        </div>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">{filtered.length} {u("productsFound")}</p>
+          <div className="flex gap-2">
+            <Button type="button" secondary={viewMode !== "cards"} onClick={() => setViewMode("cards")} aria-pressed={viewMode === "cards"}>{u("viewCards")}</Button>
+            <Button type="button" secondary={viewMode !== "table"} onClick={() => setViewMode("table")} aria-pressed={viewMode === "table"}>{u("viewTable")}</Button>
+          </div>
+        </div>
+        {viewMode === "cards" ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {rows.map((display) => {
+              const p = d.products.find((item) => item.id === display.id);
+              const cardIcon = productIconOptions.find((item) => item.id === p.productIcon) || productIconOptions.find((item) => item.id === "cart");
+              const cardColor = /^#[0-9a-f]{6}$/i.test(p.productColor || "") ? p.productColor : "#0f766e";
+              return <article key={p.id} className="rounded-xl border border-t-4 bg-surface p-4 shadow-sm" style={{ borderColor: cardColor }}>
+                <div className="flex items-start gap-3">
+                  {p.imageId && <div className="space-y-1"><ProductImage tenantId={tenantId} product={p} />{p.imageSource && <a className="block text-[10px] text-slate-500 underline" href={p.imageSource.startsWith("https://world.openfoodfacts.org/") ? p.imageSource : "https://world.openfoodfacts.org"} target="_blank" rel="noreferrer">Fonte: Open Food Facts (CC BY-SA)</a>}</div>}
+                  <div className="min-w-0 flex-1">
+                    <b className="block">{p.namingMode === "invoice" && p.invoiceName ? p.invoiceName : p.name}</b>
+                    <p className="text-sm font-semibold">{p.variant || `${p.packName} × ${p.packSize}`}</p>
+                    <p className="text-xs text-slate-500">{p.productFamily ? `${p.productFamily} • ` : ""}{p.category || u("uncategorized")} {p.sku ? `• ${p.sku}` : ""}</p>
+                  </div>
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-white shadow-sm" style={{ backgroundColor: cardColor }} aria-label={`Ícone: ${cardIcon?.label || "produto"}`}>
+                    {renderProductIcon(cardIcon, cardIcon?.id, "text-xl")}
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
+                  <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
+                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setOpenInventory(false); setEdit(p); setNewCardOpen(true); resetVoiceProductForm(p); clearProductImageSearch();
+      setCreating(false); setBarcode(p.barcode || ""); setImageError(""); requestAnimationFrame(() => document.getElementById("product-editor-card")?.scrollIntoView({block:"start"})); }}>{t("edit")}</Button>}
+                </div>
+              </article>;
+            })}
+          </div>
+        ) : (
+          <Table
+          headers={[
+            { key: "name", label: t("product") },
+            { key: "variant", label: u("productSize") },
+            { key: "stock", label: t("nav.stock") },
+            { key: "price", label: t("products.price") },
+            t("actions"),
+          ]}
+          sort={sort}
+          onSort={(key) => {
+            setSort({
+              key,
+              direction:
+                sort.key === key && sort.direction === "asc" ? "desc" : "asc",
+            });
+            setPage(1);
+          }}
+          empty={!rows.length}
+        >
+          {rows.map((display) => {
+            const p = d.products.find((p) => p.id === display.id);
+            return (
+              <tr key={p.id}>
+                <Cell>
+                  <div className="flex items-center gap-3">
+                    <ProductImage tenantId={tenantId} product={p} />
+                    <div>
+                      <b>
+                        {p.namingMode === "invoice" && p.invoiceName
+                          ? p.invoiceName
+                          : p.name}
+                      </b>
+                      <p className="text-xs">
+                        {p.category || u("uncategorized")}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-400 dark:text-slate-400">
+                    {p.sku}
+                  </p>
+                </Cell>
+                <Cell>
+                  {p.variant || `${p.packName} × ${p.packSize}`}
+                </Cell>
+                <Cell>
+                  {p.stock} {p.unit}
+                  <p className="text-xs">
+                    {t("reports.minStock")}: {p.minStock || 0} •{" "}
+                    {t("reports." + stockStatus(p))}
+                  </p>
+                </Cell>
+                <Cell>{money(p.price, d.settings.currency)}</Cell>
+                <Cell>
+                  <ManageItem
+                    item={p}
+                    collection="products"
+                    member={member}
+                    run={run}
+                    busy={busy}
+                  />
+                  {allowed && !p.archived && (
+                    <Button
+                      secondary
+                      onClick={() => {
+                        setOpenInventory(false); setEdit(p); setNewCardOpen(true); resetVoiceProductForm(p); clearProductImageSearch();
+                        setCreating(false);
+                        setBarcode(p.barcode || "");
+                        setImageError("");
+                        requestAnimationFrame(() => document.getElementById("product-editor-card")?.scrollIntoView({block:"start"}));
+                      }}
+                    >
+                      {t("edit")}
+                    </Button>
+                  )}
+                </Cell>
+              </tr>
+            );
+          })}
+        </Table>
+        )}
+        {filtered.length > 0 && (
+        <div className="mt-4 flex items-center gap-3">
+          <Button
+            secondary
+            disabled={currentPage <= 1}
+            onClick={() => setPage(currentPage - 1)}
+          >
+            {u("previous")}
+          </Button>
+          <span>
+            {currentPage} / {pages}
+          </span>
+          <Button
+            secondary
+            disabled={currentPage >= pages}
+            onClick={() => setPage(currentPage + 1)}
+          >
+            {u("next")}
+          </Button>
+        </div>
+        )}
+          </>
+        )}
+        </div>
+      </details>
+      {allowed && <details id="product-editor-card" open={newCardOpen}
+        onToggle={event => {
+          if (event.target !== event.currentTarget) return;
+          setNewCardOpen(event.currentTarget.open);
+          if (!event.currentTarget.open) setVoicePanelOpen?.(false);
+        }}
+        className="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-700">
+        <summary onClick={event => { if (voiceListening) event.preventDefault(); }} className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+          <span><span className="block font-semibold">{t(edit ? "products.edit" : "products.new")}</span>
+            <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">Cadastre um produto ou revise os dados em edição.</span></span>
+          <ProductDisclosureIcon open={newCardOpen} />
+        </summary>
+        {(edit || creating) && <div className="border-t border-slate-200 p-5 dark:border-slate-700">
           <form
             ref={formRef}
             key={edit?.id || "new"}
@@ -1843,6 +2070,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                 <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
                 <Button type="button" secondary disabled={voiceListening} onClick={() => setVoicePanelOpen(false)}>Fechar</Button>
               </div>
+              <OrbitAIStatus />
               <p className="text-sm text-slate-600 dark:text-slate-300">Fale sobre o produto. As sugestões ficam disponíveis para revisão no cadastro.</p>
               <VoiceDictation contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} settingsPortalId="product-voice-settings" settingsPortalTarget={productVoiceSettingsTarget} onRequestVoiceSettings={() => {
                 setOrbitAssistantExpanded(true); setVoiceConfigurationExpanded(true);
@@ -2904,6 +3132,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                   onClick={() => {
                     setEdit(null);
                     setCreating(false);
+                    setNewCardOpen(false);
                     setVoicePanelOpen?.(false);
                     setOpenInventory(false);
                     setVoiceAcceptedPreviousValues({});
@@ -2920,220 +3149,8 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             </div>
           </form>
 
-        </Card>
-      )}
-      {member.role === "owner" && d.products.length > 0 && (
-        <label className="flex items-center gap-3 text-sm">
-          <input
-            className="h-4 w-4"
-            name="showArchived"
-            type="checkbox"
-            checked={showArchived}
-            onChange={(e) => setShowArchived(e.target.checked)}
-          />
-          {t("management.showArchived")}
-        </label>
-      )}
-      <Card title={t("nav.products")}>
-        {d.products.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">
-            Quando seus produtos forem carregados, eles serão exibidos aqui.
-          </div>
-        ) : (
-          <>
-        <div className="mb-4 rounded-lg border border-cyan-300/50 p-3">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-            <Field
-              label="Buscar em todos os dados do produto"
-              type="search"
-              name="productSearch"
-              autoComplete="off"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras"
-            />
-            <VoiceDictation showVoicePreference={false} hideVoiceSettings onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)} member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
-          </div>
-          <p className="mt-2 text-xs text-slate-500">Fale o que você lembra do produto. O Órbit prepara uma pesquisa geral e só aplica depois que você confirmar.</p>
-          {voiceSearchProposal && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-cyan-300/40 p-2 text-sm">
-            <span>Busca sugerida pelo Órbit: <b>{voiceSearchProposal}</b></span>
-            <Button type="button" onClick={() => { setSearch(voiceSearchProposal); setVoiceSearchProposal(""); setPage(1); }}>Pesquisar</Button>
-            <Button type="button" secondary onClick={() => setVoiceSearchProposal("")}>Descartar</Button>
-          </div>}
-        </div>
-        <div className="mb-4 grid gap-4 sm:grid-cols-3">
-          <Field label={u("category")}>
-            <Autocomplete
-              value={category}
-              onChange={(id) => {
-                setCategory(id);
-                setPage(1);
-              }}
-              placeholder={u("allCategories")}
-              options={categories.map((c) => ({ value: c, label: c }))}
-            />
-          </Field>
-          <Field label={u("allSizes")}>
-            <select name="variantFilter" value={variantFilter} onChange={(e) => { setVariantFilter(e.target.value); setPage(1); }}>
-              <option value="">{u("allSizes")}</option>
-              {variants.map((variant) => <option key={variant} value={variant}>{variant}</option>)}
-            </select>
-          </Field>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              className="w-auto"
-              name="lowOnly"
-              type="checkbox"
-              checked={lowOnly}
-              onChange={(e) => {
-                setLowOnly(e.target.checked);
-                setPage(1);
-              }}
-            />
-            {u("onlyRestock")}
-          </label>
-        </div>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm">{filtered.length} {u("productsFound")}</p>
-          <div className="flex gap-2">
-            <Button type="button" secondary={viewMode !== "cards"} onClick={() => setViewMode("cards")} aria-pressed={viewMode === "cards"}>{u("viewCards")}</Button>
-            <Button type="button" secondary={viewMode !== "table"} onClick={() => setViewMode("table")} aria-pressed={viewMode === "table"}>{u("viewTable")}</Button>
-          </div>
-        </div>
-        {viewMode === "cards" ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {rows.map((display) => {
-              const p = d.products.find((item) => item.id === display.id);
-              const cardIcon = productIconOptions.find((item) => item.id === p.productIcon) || productIconOptions.find((item) => item.id === "cart");
-              const cardColor = /^#[0-9a-f]{6}$/i.test(p.productColor || "") ? p.productColor : "#0f766e";
-              return <article key={p.id} className="rounded-xl border border-t-4 bg-surface p-4 shadow-sm" style={{ borderColor: cardColor }}>
-                <div className="flex items-start gap-3">
-                  {p.imageId && <div className="space-y-1"><ProductImage tenantId={tenantId} product={p} />{p.imageSource && <a className="block text-[10px] text-slate-500 underline" href={p.imageSource.startsWith("https://world.openfoodfacts.org/") ? p.imageSource : "https://world.openfoodfacts.org"} target="_blank" rel="noreferrer">Fonte: Open Food Facts (CC BY-SA)</a>}</div>}
-                  <div className="min-w-0 flex-1">
-                    <b className="block">{p.namingMode === "invoice" && p.invoiceName ? p.invoiceName : p.name}</b>
-                    <p className="text-sm font-semibold">{p.variant || `${p.packName} × ${p.packSize}`}</p>
-                    <p className="text-xs text-slate-500">{p.productFamily ? `${p.productFamily} • ` : ""}{p.category || u("uncategorized")} {p.sku ? `• ${p.sku}` : ""}</p>
-                  </div>
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-white shadow-sm" style={{ backgroundColor: cardColor }} aria-label={`Ícone: ${cardIcon?.label || "produto"}`}>
-                    {renderProductIcon(cardIcon, cardIcon?.id, "text-xl")}
-                  </div>
-                </div>
-                <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
-                  <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
-                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setOpenInventory(false); setEdit(p); resetVoiceProductForm(p); clearProductImageSearch();
-      setCreating(false); setBarcode(p.barcode || ""); setImageError(""); window.scrollTo({ top: 0 }); }}>{t("edit")}</Button>}
-                </div>
-              </article>;
-            })}
-          </div>
-        ) : (
-          <Table
-          headers={[
-            { key: "name", label: t("product") },
-            { key: "variant", label: u("productSize") },
-            { key: "stock", label: t("nav.stock") },
-            { key: "price", label: t("products.price") },
-            t("actions"),
-          ]}
-          sort={sort}
-          onSort={(key) => {
-            setSort({
-              key,
-              direction:
-                sort.key === key && sort.direction === "asc" ? "desc" : "asc",
-            });
-            setPage(1);
-          }}
-          empty={!rows.length}
-        >
-          {rows.map((display) => {
-            const p = d.products.find((p) => p.id === display.id);
-            return (
-              <tr key={p.id}>
-                <Cell>
-                  <div className="flex items-center gap-3">
-                    <ProductImage tenantId={tenantId} product={p} />
-                    <div>
-                      <b>
-                        {p.namingMode === "invoice" && p.invoiceName
-                          ? p.invoiceName
-                          : p.name}
-                      </b>
-                      <p className="text-xs">
-                        {p.category || u("uncategorized")}
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-400 dark:text-slate-400">
-                    {p.sku}
-                  </p>
-                </Cell>
-                <Cell>
-                  {p.variant || `${p.packName} × ${p.packSize}`}
-                </Cell>
-                <Cell>
-                  {p.stock} {p.unit}
-                  <p className="text-xs">
-                    {t("reports.minStock")}: {p.minStock || 0} •{" "}
-                    {t("reports." + stockStatus(p))}
-                  </p>
-                </Cell>
-                <Cell>{money(p.price, d.settings.currency)}</Cell>
-                <Cell>
-                  <ManageItem
-                    item={p}
-                    collection="products"
-                    member={member}
-                    run={run}
-                    busy={busy}
-                  />
-                  {allowed && !p.archived && (
-                    <Button
-                      secondary
-                      onClick={() => {
-                        setOpenInventory(false); setEdit(p); resetVoiceProductForm(p); clearProductImageSearch();
-                        setCreating(false);
-                        setBarcode(p.barcode || "");
-                        setImageError("");
-                        window.scrollTo({ top: 0 });
-                      }}
-                    >
-                      {t("edit")}
-                    </Button>
-                  )}
-                </Cell>
-              </tr>
-            );
-          })}
-        </Table>
-        )}
-        {filtered.length > 0 && (
-        <div className="mt-4 flex items-center gap-3">
-          <Button
-            secondary
-            disabled={currentPage <= 1}
-            onClick={() => setPage(currentPage - 1)}
-          >
-            {u("previous")}
-          </Button>
-          <span>
-            {currentPage} / {pages}
-          </span>
-          <Button
-            secondary
-            disabled={currentPage >= pages}
-            onClick={() => setPage(currentPage + 1)}
-          >
-            {u("next")}
-          </Button>
-        </div>
-        )}
-          </>
-        )}
-      </Card>
+        </div>}
+      </details>}
     </div>
   );
 }
