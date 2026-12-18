@@ -98,6 +98,11 @@ export function NewSale({
     [accepted, setAccepted] = useState(false),
     [discard, setDiscard] = useState(false),
     [voiceText, setVoiceText] = useState("");
+  useEffect(() => {
+    if (!error) return undefined;
+    const timer = setTimeout(() => setError(""), 3000);
+    return () => clearTimeout(timer);
+  }, [error]);
   useEffect(() => { if (sellerMode) onSaleStepChange?.(step); }, [sellerMode, step, onSaleStepChange]);
   const completed = useRef(false),
     submitting = useRef(false);
@@ -349,14 +354,12 @@ export function NewSale({
       </ol>
       </>}
       {!sellerMode && totals}
-      {error && (
-        <p
-          role="alert"
-          className="rounded-xl bg-red-50 p-4 text-red-700 dark:bg-red-950 dark:text-red-300"
-        >
-          {error}
-        </p>
-      )}
+      {error && <div className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4">
+        <div role="alert" className="pointer-events-auto flex max-w-lg items-start gap-4 rounded-xl border border-red-500 bg-red-950 p-4 text-sm text-red-100 shadow-xl">
+          <span>{error}</span>
+          <button type="button" aria-label="Fechar aviso" className="shrink-0 rounded px-2 font-bold hover:bg-red-800" onClick={() => setError("")}>×</button>
+        </div>
+      </div>}
       {!sellerMode && step === 0 && availableProducts.length > 0 && <Field label="Tabela de preço da venda">
         <select value={draft.priceMethod || ""} disabled={draft.payments.length > 0}
           onChange={e => { setDraft({ ...draft, priceMethod:e.target.value }); if (e.target.value) setMethod(e.target.value); }}>
