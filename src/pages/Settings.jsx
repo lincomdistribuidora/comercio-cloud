@@ -1,3 +1,4 @@
+import { employeeLoginUrl } from "../domain/employeeAccess.js";
 import { StockEntryReasonsSettings } from "../components/StockEntryReason";
 import { stockEntryReasons, validateStockEntryReasons } from "../../functions/src/domain/stockReasons.js";
 import { PaymentMethodsSettings, initialPaymentMethods } from "../components/PaymentMethodsSettings";
@@ -63,6 +64,11 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
               allowNegativeStock: modules.includes("stock") && allowNegativeStock,
               allowUninvoicedPurchases,
               requireVoiceProfile,
+              tablesEnabled: form(e).tablesEnabled === "on",
+              saleGroupPageSize: Number(form(e).saleGroupPageSize || 20),
+              allowAnonymousCardPayments: form(e).allowAnonymousCardPayments === "on",
+              sellerViewAllSales: form(e).sellerViewAllSales === "on",
+              sellerEditAllSales: form(e).sellerEditAllSales === "on",
               sectors: industries,
               modules,
               ...(!isFirebase ? { loginMethods: methods } : {}),
@@ -99,10 +105,10 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             {t("upgrade.employeeLink")}:{" "}
             <a
               className="text-brand underline break-all"
-              href={d.subscription?.storeAccess?.path}
+              href={employeeLoginUrl(d.subscription?.storeAccess?.path)}
             >
               {globalThis.location?.origin || ""}
-              {d.subscription?.storeAccess?.path}
+              {employeeLoginUrl(d.subscription?.storeAccess?.path)}
             </a>
           </p>
           </div>
@@ -138,6 +144,16 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             readOnly
             type="url"
           />
+          {modules.includes("sales") && <label className="flex items-center gap-2 sm:col-span-2">
+            <input className="w-auto" name="tablesEnabled" type="checkbox" defaultChecked={s.tablesEnabled === true} />
+            Habilitar mesas e comandas para esta empresa
+          </label>}
+          {modules.includes("sales") && <>
+            <label className="flex items-center gap-2 sm:col-span-2"><input className="w-auto" name="allowAnonymousCardPayments" type="checkbox" defaultChecked={s.allowAnonymousCardPayments === true}/> Permitir vendas sem cliente identificado em débito ou crédito</label>
+            <Field label="Grupos por carregamento no PDV" name="saleGroupPageSize" type="number" min="1" max="100" defaultValue={s.saleGroupPageSize || 20} required />
+            <label className="flex items-center gap-2"><input className="w-auto" name="sellerViewAllSales" type="checkbox" defaultChecked={s.sellerViewAllSales === true}/> Vendedores podem consultar vendas de outros</label>
+            <label className="flex items-center gap-2"><input className="w-auto" name="sellerEditAllSales" type="checkbox" defaultChecked={s.sellerEditAllSales === true}/> Vendedores podem editar vendas de outros (requer consulta)</label>
+          </>}
           {modules.includes("sales") && <Field label="Produtos por página na venda" name="salePageSize" type="number"
             min="1" max="100" step="1" defaultValue={d.settings.salePageSize || 20} required />}
           {modules.includes("sales") && <div className="sm:col-span-2">

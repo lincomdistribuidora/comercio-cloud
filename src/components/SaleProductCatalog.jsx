@@ -1,60 +1,149 @@
-import { useMemo, useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { DEFAULT_PRODUCT_CATEGORIES } from "../domain/productCategories";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Minus, Plus, LayoutGrid, ChevronDown, Search, X, Boxes } from "lucide-react";
 import { ProductIcon } from "./ProductPicker";
 import { ProductImage } from "./ProductImage";
-import { Button, Field } from "./ui";
+import { Button } from "./ui";
 import { money } from "../pages/shared";
 import { salePageSize, salePriceSummary } from "../../functions/src/domain/paymentPrices.js";
 
-export function SaleProductCatalog({ products, settings, tenantId, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust }) {
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
-  const size = salePageSize(settings.salePageSize);
+function More({ onMore, hasMore, root }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!hasMore || !ref.current || !globalThis.IntersectionObserver) return undefined;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) onMore();
+    }, { root:root?.current || null, rootMargin:"120px" });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [hasMore, onMore, root]);
+  return hasMore ? <div ref={ref} className="shrink-0"><button type="button" className="text-xs underline" onClick={onMore}>Carregar mais</button></div> : null;
+}
+
+export function SaleProductCatalog({ products, sales = [], settings, tenantId, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust }) {
+  const [query, setQuery] = useState(""), [filter, setFilter] = useState("");
+  const [filterType, setFilterType] = useState("category"), [searchOpen, setSearchOpen] = useState(false);
+  const size = filterType === "recent" ? 20 : salePageSize(settings.salePageSize), groupSize = salePageSize(settings.saleGroupPageSize);
+  const [limit, setLimit] = useState(size), [groupLimit, setGroupLimit] = useState(groupSize);
+  const listRef = useRef(null), groupRef = useRef(null), searchRef = useRef(null);
   const sorted = useMemo(() => [...products].sort((a,b) => a.name.localeCompare(b.name, settings.locale || "pt-BR")), [products, settings.locale]);
-  const [page, setPage] = useState(() => Math.floor(Math.max(0, sorted.findIndex(p => p.id === focusRequest?.id)) / size));
-  const categories = [...new Set(sorted.map(p => p.category).filter(Boolean))].sort();
-  const filtered = sorted.filter(p => (!category || p.category === category) &&
+  const normalize = value => String(value || "").trim().toLocaleLowerCase(settings.locale || "pt-BR");
+  const categoryRecords = new Map(DEFAULT_PRODUCT_CATEGORIES.map(c => [normalize(c.name), c]));
+  for (const c of settings.productCategories || []) if (c?.name) categoryRecords.set(normalize(c.name), c);
+  const iconKey = product => JSON.stringify([product.productIcon || "cart",
+    /^#[0-9a-f]{6}$/i.test(product.productColor || "") ? product.productColor.toLowerCase() : "#0f766e"]);
+  const recentIds = useMemo(() => {
+    const seen = new Set();
+    const date = sale => {
+      const value = sale.date || sale.createdAt;
+      return typeof value?.toMillis === "function" ? value.toMillis() : Date.parse(value) || 0;
+    };
+    for (const sale of [...sales].filter(row => row.status === "completed")
+      .sort((a,b) => date(b) - date(a) || String(b.id).localeCompare(String(a.id)))) {
+      for (const line of sale.items || []) if (line.productId) seen.add(line.productId);
+      if (sale.productId) seen.add(sale.productId);
+    }
+    return [...seen].filter(id => products.some(product => product.id === id));
+  }, [sales, products]);
+  const activeType = filterType === "recent" && !recentIds.length ? "category" : filterType;
+  const groups = new Map();
+  if (activeType === "category") {
+    for (const p of sorted) {
+      const key = normalize(p.category);
+      if (!key) continue;
+      const category = categoryRecords.get(key);
+      if (!groups.has(key)) groups.set(key, {label:category?.name || p.category,
+        product:{productIcon:category?.iconId || "cart"}, count:0});
+      groups.get(key).count++;
+    }
+  } else if (activeType === "icon") {
+    const labels = {cart:"Carrinho", drink:"Bebidas", candy:"Balas", cigarette:"Cigarros",
+      package:"Embalagem", wine:"Vinho", coffee:"Café", milk:"Leite", tag:"Etiqueta", box:"Caixa"};
+    for (const p of sorted) {
+      const key = iconKey(p), id = p.productIcon || "cart";
+      const custom = (settings.productIcons || []).find(icon => icon.id === id);
+      if (!groups.has(key)) groups.set(key, {label:custom?.label || labels[id] || id, product:p, count:0});
+      groups.get(key).count++;
+    }
+  }
+  const groupEntries = [...groups.entries()].sort((a,b) => a[1].label.localeCompare(b[1].label, settings.locale || "pt-BR"));
+  const filtered = sorted.filter(p => (activeType === "recent" ? recentIds.includes(p.id) :
+    !filter || (activeType === "category" ? normalize(p.category) : iconKey(p)) === filter) &&
     [p.name,p.variant,p.sku,p.barcode,p.category,p.productFamily,p.invoiceName].join(" ").toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-  const pages = Math.max(1, Math.ceil(filtered.length / size));
-  const current = Math.min(page, pages - 1);
-  return <section className="space-y-3">
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Field label="Pesquisar produtos" type="search" value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} />
-      <Field label="Categoria"><select value={category} onChange={e => { setCategory(e.target.value); setPage(0); }}>
-        <option value="">Todas</option>{categories.map(c => <option key={c}>{c}</option>)}
-      </select></Field>
+  if (activeType === "recent") filtered.sort((a,b) => recentIds.indexOf(a.id) - recentIds.indexOf(b.id));
+  useEffect(() => {
+    if (!focusRequest?.id) return;
+    const frame = requestAnimationFrame(() => {
+      setFilter(""); setQuery("");
+      const index = sorted.findIndex(p => p.id === focusRequest.id);
+      setLimit(Math.max(size, Math.ceil((index + 1) / size) * size));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusRequest, sorted, size]);
+  useEffect(() => {
+    if (!focusRequest?.id) return;
+    const frame = requestAnimationFrame(() => document.getElementById("pos-product-" + focusRequest.id)?.scrollIntoView({block:"nearest"}));
+    return () => cancelAnimationFrame(frame);
+  }, [focusRequest, limit]);
+  function selectFilter(value) { setFilter(value); setLimit(size); if (listRef.current) listRef.current.scrollTop = 0; }
+  function changeFilterType(value) {
+    setFilterType(value); setFilter(""); setLimit(value === "recent" ? 20 : salePageSize(settings.salePageSize)); setGroupLimit(groupSize);
+    if (groupRef.current) groupRef.current.scrollLeft = 0;
+  }
+  useEffect(() => { if (searchOpen) searchRef.current?.focus(); }, [searchOpen]);
+  return <section className="min-w-0 space-y-3">
+    <div className="flex items-center gap-2">
+      <label className="relative shrink-0">
+        <span className="sr-only">Tipo de filtro</span>
+        <select value={activeType} onChange={e => changeFilterType(e.target.value)}
+          className="w-auto appearance-none rounded-lg border border-slate-400/30 bg-transparent py-2 pl-2 pr-7 text-xs">
+          <option value="category">Categoria</option>
+          <option value="icon">Ícone e cor</option>
+          {recentIds.length > 0 && <option value="recent">Últimas vendas</option>}
+        </select>
+        <ChevronDown size={14} className="pointer-events-none absolute right-2 top-2.5" />
+      </label>
+      <button type="button" aria-label={searchOpen ? "Fechar pesquisa" : "Pesquisar produtos"} title="Pesquisar produto ou código de barras"
+        className="rounded-lg border border-slate-400/30 p-2" onClick={() => { setSearchOpen(!searchOpen); if (searchOpen) { setQuery(""); setLimit(size); } }}>
+        {searchOpen ? <X size={16}/> : <Search size={16}/>}
+      </button>
+      {searchOpen && <input ref={searchRef} type="search" aria-label="Pesquisar produto ou código de barras"
+        className="min-w-0 flex-1" placeholder="Produto ou código de barras" value={query}
+        onChange={e => { setQuery(e.target.value); setLimit(size); }}/>}
     </div>
-    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-      <span>{filtered.length} produtos · Página {current + 1} de {pages}</span>
-      <div className="flex gap-2">
-        <Button type="button" secondary disabled={current === 0} onClick={() => setPage(current - 1)}>Anterior</Button>
-        <Button type="button" secondary disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}>Próxima</Button>
-      </div>
-    </div>
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {filtered.slice(current * size, (current + 1) * size).map(product => {
+    {activeType === "recent" && <p className="text-xs text-slate-500">Produtos das vendas concluídas, da mais recente para a mais antiga.</p>}
+    {activeType !== "recent" && <div ref={groupRef} className="flex items-center gap-2 overflow-x-auto pb-2" aria-label="Filtros de produtos">
+      <button type="button" aria-pressed={!filter} onClick={() => selectFilter("")} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm ${!filter ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}><LayoutGrid size={18}/> Todos</button>
+      {groupEntries.slice(0,groupLimit).map(([key, group]) => <button key={key} type="button" aria-pressed={filter === key}
+        className={`relative flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold ${filter === key ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}
+        onClick={() => selectFilter(key)}>
+        <ProductIcon product={group.product} settings={settings}/>{group.label}
+        {group.count > 0 && <span className="absolute -right-1 -top-1 flex items-center gap-0.5 rounded-full border border-slate-400/30 bg-surface px-1 text-[10px] leading-4 text-slate-500 dark:text-slate-300"
+          aria-label={group.count + " produtos"}><Boxes size={10} aria-hidden="true"/>{group.count}</span>}
+      </button>)}
+      <More root={groupRef} hasMore={groupLimit < groupEntries.length} onMore={() => setGroupLimit(n => Math.min(n + groupSize,groupEntries.length))}/>
+    </div>}
+    <div ref={listRef} className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      {filtered.slice(0,limit).map(product => {
         const count = items.filter(i => i.productId === product.id).reduce((n,i) => n + i.units,0);
-        const price = salePriceSummary(product, priceMethod);
-        const selected = selectedId === product.id;
-        return <article key={product.id} className={"min-w-0 space-y-3 rounded-xl border-2 p-3 " + (selected ? "border-emerald-500 bg-emerald-500/10" : "border-slate-300 dark:border-slate-700")}>
-          <button type="button" aria-pressed={selected} className="flex w-full items-center gap-3 text-left" onClick={() => onSelect(product.id)}>
-            {product.imageId ? <ProductImage tenantId={tenantId} product={product} fallback={<ProductIcon product={product} settings={settings} />} /> : <ProductIcon product={product} settings={settings} />}
+        const price = salePriceSummary(product, priceMethod), selected = selectedId === product.id;
+        return <article id={"pos-product-" + product.id} key={product.id} className={`min-w-0 space-y-2 rounded-xl border-2 p-3 ${selected ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}>
+          <button type="button" aria-pressed={selected} className="flex w-full items-center gap-2 text-left" onClick={() => onSelect(product.id)}>
+            {product.imageId ? <ProductImage tenantId={tenantId} product={product} fallback={<ProductIcon product={product} settings={settings}/>}/> : <ProductIcon product={product} settings={settings}/>}
             <span className="min-w-0"><b className="block break-words">{product.namingMode === "invoice" && product.invoiceName ? product.invoiceName : product.name}</b>
-              <span className="text-xs">{product.category || "Sem categoria"} · Estoque {product.stock} {product.unit}</span></span>
+              <span className="text-xs">Estoque {product.stock} {product.unit}</span></span>
           </button>
-          <div className="text-sm">{price.discounted && <span className="mr-2 text-slate-500 line-through">Original {money(price.original, settings.currency)}</span>}
-            <strong>{price.discounted ? "Com desconto " : ""}{money(price.applied, settings.currency)}</strong></div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm">Quantidade <b>{count}</b></span>
-            <div className="flex items-center gap-2">
-              <Button type="button" secondary disabled={!count} aria-label={"Subtrair " + product.name} onClick={() => onAdjust(product.id, -1)}><Minus size={16} /></Button>
-              <Button type="button" aria-label={"Adicionar " + product.name} onClick={() => onAdjust(product.id, 1)}><Plus size={16} /></Button>
-            </div>
-          </div>
-          {product.packSize > 1 && <Button type="button" secondary onClick={() => onAdjust(product.id, product.packSize)}>+ Embalagem ({product.packSize})</Button>}
+          <div className="text-sm">{price.discounted && <span className="mr-2 text-slate-500 line-through">{money(price.original, settings.currency)}</span>}<strong className="text-emerald-600 dark:text-emerald-400">{money(price.applied, settings.currency)}</strong></div>
+          <div className="flex items-center justify-between gap-2"><span className="text-sm">Qtd. <b>{count}</b></span>
+            <div className="flex gap-1"><Button type="button" secondary disabled={!count} aria-label={"Subtrair " + product.name} onClick={() => onAdjust(product.id,-1)}><Minus size={16}/></Button>
+            <Button type="button" aria-label={"Adicionar " + product.name} onClick={() => onAdjust(product.id,1)}><Plus size={16}/></Button></div></div>
+          {product.packSize > 1 && <Button type="button" secondary onClick={() => onAdjust(product.id,product.packSize)}>+ Embalagem ({product.packSize})</Button>}
         </article>;
       })}
+      </div>
+      {!filtered.length && <p className="p-3 text-sm">Nenhum produto encontrado.</p>}
+      <More root={listRef} hasMore={limit < filtered.length} onMore={() => setLimit(n => Math.min(n + size,filtered.length))}/>
     </div>
-    {!filtered.length && <p className="text-sm">Nenhum produto encontrado.</p>}
   </section>;
 }

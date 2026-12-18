@@ -16,6 +16,11 @@ export function projectPendingArchives(data, items) {
       }
       continue;
     }
+    if (item.action === "saleCancel" && Array.isArray(result.sales)) {
+      result = { ...result, sales:result.sales.map(sale => sale.id === payload.saleId
+        ? { ...sale, cancelPending:true, pendingSync:true } : sale) };
+      continue;
+    }
     if (item.action === "sale" && Array.isArray(result.products)) {
       const rows = [];
       let total = 0;

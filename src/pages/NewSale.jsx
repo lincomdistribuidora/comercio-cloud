@@ -1,4 +1,5 @@
-import { paymentChoices, productUnitPrice } from "../../functions/src/domain/paymentPrices.js";
+import { anonymousCardAllowed, paymentChoices, productUnitPrice } from "../../functions/src/domain/paymentPrices.js";
+import { formatDateTime } from "../domain/dateTime";
 import { readSaleDraft } from "../domain/saleDraft";
 import { Autocomplete } from "../components/Autocomplete";
 import { ProductIcon } from "../components/ProductPicker";
@@ -12,10 +13,22 @@ import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Card, Table, Cell } from "../components/ui";
+import { Button, Field, Card } from "../components/ui";
 import { cents, can } from "../domain/policy";
-import { customerSummary } from "../domain/customerAccount";
 import { money } from "./shared";
+function CompactVoiceSection({ children }) {
+  return <details className="rounded-xl border border-slate-400/30 p-3">
+    <summary className="cursor-pointer text-sm font-semibold">Órbit por voz</summary>
+    <div className="mt-3">{children}</div>
+  </details>;
+}
+function PlainSaleSection({ children }) {
+  return <section className="space-y-4">{children}</section>;
+}
+function SaleSummaryPanel({ sellerMode, title, children }) {
+  if (sellerMode) return <Card title={title} collapsible defaultOpen>{children}</Card>;
+  return <section className="space-y-3"><h3 className="font-semibold">{title}</h3>{children}</section>;
+}
 /** Rascunho por usuário/loja. Nenhuma etapa grava estoque ou caixa antes da confirmação. */
 export function NewSale({
   data: d,
@@ -23,6 +36,11 @@ export function NewSale({
   run,
   busy,
   saleContext,
+  sellerMode = false,
+  onSaleStepChange,
+  sellerVoiceOpen = false,
+  setSellerVoiceOpen,
+
   draftKey,
   tenantId,
   onBack,
@@ -32,7 +50,8 @@ export function NewSale({
   onOpenProducts,
 }) {
   const products = Array.isArray(d?.products) ? d.products : [];
-  const customers = Array.isArray(d?.customers) ? d.customers : [];
+  const customers = (Array.isArray(d?.customers) ? d.customers : [])
+    .filter(customer => !customer.archived && (!sellerMode || customer.allowSellerSelection === true));
   const settings = d?.settings || {};
   const modules = new Set(Array.isArray(settings.enabledModules) ? settings.enabledModules : []);
   const availableProducts = modules.has("products") ? products.filter((item) => !item.archived) : [];
@@ -51,12 +70,13 @@ export function NewSale({
     m = (n) => money(n, settings.currency || "BRL");
   const [draft, setDraft] = useState(() => {
     try {
+      const saved = readSaleDraft(globalThis.sessionStorage, draftKey);
       return (
-        readSaleDraft(globalThis.sessionStorage, draftKey) || {
+        saved ? {...saved, priceMethod:saved.priceMethod || defaultMethod} : {
           items: [],
           priceMethod: defaultMethod,
           payments: [],
-          customerId: saleContext?.customerId || "",
+          customerId: !sellerMode || customers.some(c => c.id === saleContext?.customerId) ? saleContext?.customerId || "" : "",
           requestId: crypto.randomUUID(),
         }
       );
@@ -65,13 +85,13 @@ export function NewSale({
         items: [],
         priceMethod: defaultMethod,
         payments: [],
-        customerId: saleContext?.customerId || "",
+        customerId: !sellerMode || customers.some(c => c.id === saleContext?.customerId) ? saleContext?.customerId || "" : "",
         requestId: crypto.randomUUID(),
       };
     }
   });
   const [customerPending, setCustomerPending] = useState(false);
-  const [step, setStep] = useState(0),
+  const
     [productId, setProduct] = useState(""),
     [serviceId, setService] = useState(""),
     [itemType, setItemType] = useState(() => availableProducts.length ? "product" : "service"),
@@ -80,9 +100,15 @@ export function NewSale({
     [method, setMethod] = useState(draft.priceMethod || defaultMethod),
     [amount, setAmount] = useState(""),
     [error, setError] = useState(""),
-    [accepted, setAccepted] = useState(false),
+    [confirmOpen, setConfirmOpen] = useState(false),
     [discard, setDiscard] = useState(false),
     [voiceText, setVoiceText] = useState("");
+  useEffect(() => {
+    if (!error) return undefined;
+    const timer = setTimeout(() => setError(""), 3000);
+    return () => clearTimeout(timer);
+  }, [error]);
+  useEffect(() => { if (sellerMode) onSaleStepChange?.(0); }, [sellerMode, onSaleStepChange]);
   const completed = useRef(false),
     submitting = useRef(false);
   useEffect(() => {
@@ -109,33 +135,36 @@ export function NewSale({
       total: units * unitPrice,
     };
   });
-  const total = items.reduce((n, i) => n + i.total, 0),
-    paid = draft.payments.reduce((n, p) => n + p.amount, 0),
-    account = customerSummary({ ...d, sales: Array.isArray(d?.sales) ? d.sales : [], customerLedger: Array.isArray(d?.customerLedger) ? d.customerLedger : [] }, draft.customerId),
-    projected = account.balance + paid - total;
-  const service = pricedServices.find((item) => item.id === serviceId),
-    customer = customers.find((c) => c.id === draft.customerId),
-    allowNegativeStock = settings.allowNegativeStock === true,
-    stockImpact = [...new Set(items.filter((item) => item.productId).map((item) => item.productId))]
-      .map((id) => {
-        const product = products.find((item) => item.id === id);
-        const sold = items
-          .filter((item) => item.productId === id)
-          .reduce((sum, item) => sum + item.units, 0);
-        return product ? { ...product, remaining: product.stock - sold } : null;
-      })
-      .filter((product) => product && product.remaining < 0);
-  function go(n) {
-    setError("");
-    setAccepted(false);
-    setStep(n);
-    window.scrollTo({ top: 0 });
+  const total = items.reduce((n, i) => n + i.total, 0);
+  const paid = draft.payments.reduce((n, p) => n + p.amount, 0);
+  const remaining = total - paid;
+  const customer = customers.find(c => c.id === draft.customerId);
+  useEffect(() => {
+    if (!sellerMode || !draft.customerId || customers.some(c => c.id === draft.customerId)) return undefined;
+    const frame = requestAnimationFrame(() => {
+      setDraft(current => ({...current, customerId:""}));
+      setCustomerPending(false);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [sellerMode, draft.customerId, customers]);
+  const allowNegativeStock = settings.allowNegativeStock === true;
+  const service = pricedServices.find(item => item.id === serviceId);
+  const stockImpact = [...new Set(items.filter(item => item.productId).map(item => item.productId))]
+    .map(id => {
+      const product = products.find(p => p.id === id);
+      const quantity = items.filter(item => item.productId === id).reduce((n,item) => n + item.units, 0);
+      return product ? {...product, remaining:product.stock - quantity} : null;
+    }).filter(product => product && product.remaining < 0);
+  function selectMethod(next) {
+    setMethod(next); setAmount("");
+    if (!draft.payments.length) setDraft(current => ({...current, priceMethod:next}));
   }
+  const timestamp = () => new Date().toISOString();
   function addService(e) {
     e.preventDefault();
     const q = Number(quantity);
     if (!service || !Number.isSafeInteger(q) || q < 1) { setError("Confira o serviço e a quantidade."); return; }
-    setDraft({ ...draft, items:[...draft.items, { key:crypto.randomUUID(), serviceId, quantity:q, pack:"unit" }] });
+    setDraft({ ...draft, items:[...draft.items, { key:crypto.randomUUID(), serviceId, quantity:q, pack:"unit", addedAt:timestamp(), editedAt:timestamp() }] });
     setService(""); setQuantity(1); setError("");
   }
   function adjustProduct(id, delta) {
@@ -147,7 +176,7 @@ export function NewSale({
       setError(u("stockError")); return;
     }
     const remaining = draft.items.filter(i => i.productId !== id);
-    if (count) remaining.push({ key:lines[0]?.key || crypto.randomUUID(), productId:id, quantity:count, pack:"unit" });
+    if (count) remaining.push({ key:lines[0]?.key || crypto.randomUUID(), productId:id, quantity:count, pack:"unit", addedAt:lines[0]?.addedAt || timestamp(), editedAt:timestamp() });
     setDraft({ ...draft, items:remaining }); setProduct(id); setError("");
   }
   function adjustLine(key, delta) {
@@ -160,7 +189,7 @@ export function NewSale({
       return;
     }
     const quantity = line.quantity + delta;
-    setDraft({ ...draft, items:quantity <= 0 ? draft.items.filter(i => i.key !== key) : draft.items.map(i => i.key === key ? { ...i, quantity } : i) });
+    setDraft({ ...draft, items:quantity <= 0 ? draft.items.filter(i => i.key !== key) : draft.items.map(i => i.key === key ? { ...i, quantity, editedAt:timestamp() } : i) });
   }
   function focusProduct(id) {
     if (!id) return;
@@ -186,10 +215,11 @@ export function NewSale({
     }
     const next = { ...draft };
     if (customer) next.customerId = customer.id;
-    if (product) next.items = [...draft.items, { key: crypto.randomUUID(), productId: product.id, quantity: count, pack: "unit" }];
+    if (product) next.items = [...draft.items, { key: crypto.randomUUID(), productId: product.id, quantity: count, pack: "unit", addedAt:timestamp(), editedAt:timestamp() }];
     if (hasPayment) {
       const methodName = /pix/i.test(phrase) ? "pix" : /cr[eé]dito/i.test(phrase) ? "credit_card" : /d[eé]bito/i.test(phrase) ? "debit_card" : /dinheiro/i.test(phrase) ? "cash" : method;
-      next.payments = [...draft.payments, { key: crypto.randomUUID(), method: methodName, amount: cents(paymentMatch[1] || paymentMatch[2]) }];
+      if (!draft.payments.length) { next.priceMethod = methodName; setMethod(methodName); }
+      next.payments = [...draft.payments, { key: crypto.randomUUID(), method: methodName, amount: cents(paymentMatch[1] || paymentMatch[2]), recordedAt:timestamp() }];
     }
     setDraft(next);
     setVoiceText("");
@@ -198,35 +228,37 @@ export function NewSale({
   function addPayment(e) {
     e.preventDefault();
     const n = cents(amount);
-    if (n <= 0) return;
-    setDraft({
-      ...draft,
-      payments: [
-        ...draft.payments,
-        { key: crypto.randomUUID(), method, amount: n },
-      ],
-    });
-    setAmount("");
-    setError("");
+    if (!Number.isSafeInteger(n) || n <= 0 || n > remaining || !method) {
+      setError("Informe um pagamento válido até o valor restante."); return;
+    }
+    setDraft(current => ({...current, payments:[...current.payments, {key:crypto.randomUUID(), method, amount:n, recordedAt:timestamp()}]}));
+    setAmount(""); setError("");
   }
   function review() {
-    if (amount) {
-      setError(u("unaddedPayment"));
-      return;
+    if (!items.length || remaining !== 0 || amount) {
+      setError("Adicione os itens e quite o valor restante antes de finalizar."); return;
     }
-    if (!draft.customerId && paid !== total) {
-      setError(u("walkInExact"));
-      return;
+    if (!anonymousCardAllowed(settings, draft.customerId, draft.payments)) {
+      setError("Selecione um cliente para receber em débito ou crédito, ou solicite a liberação ao administrador."); return;
     }
-    if (draft.customerId && !customer) {
-      setError(u("missingCustomer"));
-      return;
+    if (customerPending || (draft.customerId && !customer)) {
+      setError("Conclua a seleção do cliente."); return;
     }
-    go(2);
+    if (stockImpact.length && !allowNegativeStock) {
+      setError("A quantidade excede o estoque disponível."); return;
+    }
+    setError(""); setConfirmOpen(true);
   }
+  useEffect(() => {
+    if (!confirmOpen) return undefined;
+    const close = event => { if (event.key === "Escape" && !submitting.current) setConfirmOpen(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [confirmOpen]);
   async function confirm(e) {
     e.preventDefault();
-    if (submitting.current) return;
+    if (submitting.current || !items.length || remaining !== 0 || customerPending ||
+        !anonymousCardAllowed(settings, draft.customerId, draft.payments)) return;
     submitting.current = true;
     try {
       if (
@@ -236,7 +268,8 @@ export function NewSale({
             const choice = priceChoices.find(row => row.id === payment.method);
             return { ...payment, ...(choice?.id.startsWith("custom-") ? { label:choice.label } : {}) };
           }),
-          items: draft.items.map(({ productId, serviceId, quantity, pack }) => ({
+          items: draft.items.map(({ productId, serviceId, quantity, pack, addedAt, editedAt }) => ({
+            addedAt, editedAt,
             ...(productId ? { productId } : {}),
             ...(serviceId ? { serviceId } : {}),
             quantity,
@@ -247,6 +280,8 @@ export function NewSale({
         completed.current = true;
         globalThis.sessionStorage?.removeItem(draftKey);
         onSaved();
+      } else {
+        setConfirmOpen(false);
       }
     } finally {
       submitting.current = false;
@@ -254,11 +289,11 @@ export function NewSale({
   }
   usePanelBack(
     () => {
-      if (discard) setDiscard(false);
-      else if (step > 0) go(step - 1);
+      if (confirmOpen) setConfirmOpen(false);
+      else if (discard) setDiscard(false);
       else onBack();
     },
-    true,
+    !sellerMode || discard || confirmOpen,
     20,
   );
   if (!can(member, "sales.create")) return <Card>{t("denied")}</Card>;
@@ -282,9 +317,23 @@ export function NewSale({
         </div>
       </Card>
     );
+  const SaleContainer = sellerMode ? PlainSaleSection : Card;
+  const ManualContainer = sellerMode ? PlainSaleSection : Card;
+  const VoiceContainer = sellerMode ? CompactVoiceSection : Card;
+  const totals = <div className={sellerMode ? "grid grid-cols-3 gap-2" : "grid gap-2 sm:grid-cols-3"} aria-live="polite">
+        {[["Total",total,"border-cyan-500 bg-cyan-500/10"],["Total pago",paid,"border-emerald-500 bg-emerald-500/10"],
+          ["Restante",Math.max(0,total-paid),total > paid ? "border-red-500 bg-red-500/10 text-red-700 dark:text-red-300" : "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"]].map(([label,value,style]) =>
+          <div key={label} className={"rounded-xl border-2 p-3 " + style}><p className="text-xs font-semibold uppercase">{label}</p><p className="text-xl font-bold">{m(value)}</p></div>)}
+      </div>;
   return (
     <div className="space-y-5">
-      <OrbitAIStatus />
+      {sellerMode && sellerVoiceOpen && <section role="dialog" aria-label="Órbit por voz" className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
+        <div className="flex items-center justify-between"><b>Órbit por voz</b><Button type="button" secondary onClick={() => setSellerVoiceOpen(false)}>Fechar</Button></div>
+        <VoiceDictation contextLabel="vendas" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} label="Ativar Órbit" activeLabel="Parar Órbit" onTranscript={setVoiceText} />
+        {voiceText && <div className="space-y-2"><Field label="Comando reconhecido" value={voiceText} onChange={e => setVoiceText(e.target.value)} /><Button type="button" onClick={applyVoiceCommand}>Aplicar ao rascunho</Button></div>}
+      </section>}
+      {!sellerMode && <OrbitAIStatus />}
+      {!sellerMode && <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">{u("new")}</h2>
@@ -296,53 +345,17 @@ export function NewSale({
           {u("saveExit")}
         </Button>
       </div>
-      <ol aria-label={u("steps")} className="flex flex-wrap gap-3 text-sm">
-        {["products", "payment", "review"].map((k, i) => (
-          <li
-            key={k}
-            aria-current={step === i ? "step" : undefined}
-            className={`rounded-full px-4 py-2 ${step === i ? "bg-[#147d64] text-white" : "bg-surface text-slate-500 dark:text-slate-300"}`}
-          >
-            {i + 1}. {u(k)}
-          </li>
-        ))}
-      </ol>
-      {error && (
-        <p
-          role="alert"
-          className="rounded-xl bg-red-50 p-4 text-red-700 dark:bg-red-950 dark:text-red-300"
-        >
-          {error}
-        </p>
-      )}
-      {step === 0 && availableProducts.length > 0 && <Field label="Tabela de preço da venda">
-        <select value={draft.priceMethod || ""} disabled={draft.payments.length > 0}
-          onChange={e => { setDraft({ ...draft, priceMethod:e.target.value }); if (e.target.value) setMethod(e.target.value); }}>
-          <option value="">Preço padrão</option>
-          {priceChoices.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}
-        </select>
-        <span className="text-xs">Escolha antes de adicionar itens. A primeira forma de pagamento também pode atualizar a tabela. Formas sem preço específico usam o preço padrão.</span>
-      </Field>}
-      <Card title={u(["products", "payment", "review"][step])}>
-        {step === 0 && (
+      </>}
+      {!sellerMode && totals}
+      {error && <div className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4">
+        <div role="alert" className="pointer-events-auto flex max-w-lg items-start gap-4 rounded-xl border border-red-500 bg-red-950 p-4 text-sm text-red-100 shadow-xl">
+          <span>{error}</span>
+          <button type="button" aria-label="Fechar aviso" className="shrink-0 rounded px-2 font-bold hover:bg-red-800" onClick={() => setError("")}>×</button>
+        </div>
+      </div>}
+      <SaleContainer title={u("products")}>
+        {(
           <>
-            <Field label={t("customer")}>
-              <Autocomplete
-                value={draft.customerId}
-                onPendingChange={setCustomerPending}
-                onChange={(id) => setDraft({ ...draft, customerId: id })}
-                options={[
-                  { value: "", label: t("sales.walkIn") },
-                  ...customers
-                    .filter((c) => !c.archived)
-                    .map((c) => ({
-                      value: c.id,
-                      label: c.name,
-                      searchText: [c.email, c.phone].join(" "),
-                    })),
-                ]}
-              />
-            </Field>
             {availableProducts.length > 0 && pricedServices.length > 0 && (
               <div className="mb-4 flex flex-wrap gap-2">
                 <Button type="button" secondary={itemType !== "product"} onClick={() => setItemType("product")}>Produto</Button>
@@ -351,17 +364,17 @@ export function NewSale({
             )}
             {(availableProducts.length > 0 || pricedServices.length > 0) && (
               <>
-              <Card title="Fale com o Órbit" collapsible description="Dite os itens e confira as informações antes de confirmar a venda.">
+              {!sellerMode && <VoiceContainer title="Fale com o Órbit" collapsible description="Dite os itens e confira as informações antes de confirmar a venda.">
                 <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
                   <VoiceDictation floating contextLabel="vendas" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} label="Ativar Órbit" activeLabel="Parar Orbit" onTranscript={setVoiceText} />
-                  <p className="mt-2 text-xs text-slate-500">Fale o produto, a quantidade, o cliente e/ou o pagamento. O Orbit só preenche este rascunho; confira e confirme a venda manualmente.</p>
+                  {!sellerMode && <p className="mt-2 text-xs text-slate-500">Fale o produto, a quantidade, o cliente e/ou o pagamento. O Orbit só preenche este rascunho; confira e confirme a venda manualmente.</p>}
                   {voiceText && <div className="mt-3 flex flex-wrap items-end gap-3"><Field label="Comando reconhecido" value={voiceText} onChange={(e) => setVoiceText(e.target.value)} /><Button type="button" secondary onClick={applyVoiceCommand}>Aplicar ao rascunho</Button></div>}
                 </div>
-              </Card>
-              <Card title="Lançamento manual" collapsible defaultOpen description="Selecione produtos e ajuste as quantidades diretamente nos cards.">
+              </VoiceContainer>}
+              <ManualContainer title="Lançamento manual" collapsible defaultOpen description="Selecione produtos e ajuste as quantidades diretamente nos cards.">
                 <div className="grid gap-4 lg:grid-cols-12">
                   <div className="space-y-4 lg:col-span-7" id="sale-product-catalog">
-                    {itemType === "product" && <SaleProductCatalog key={focusRequest?.token || "catalog"} products={availableProducts} settings={settings} tenantId={tenantId}
+                    {itemType === "product" && <SaleProductCatalog key={focusRequest?.token || "catalog"} products={availableProducts} sales={Array.isArray(d?.sales) ? d.sales : []} settings={settings} tenantId={tenantId}
                       selectedId={productId} focusRequest={focusRequest} items={items} priceMethod={draft.priceMethod}
                       onSelect={setProduct} onAdjust={adjustProduct} />}
                     {itemType === "service" && pricedServices.length > 0 && <form onSubmit={addService} className="space-y-3">
@@ -373,7 +386,7 @@ export function NewSale({
                     </form>}
                   </div>
                   <aside className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700 lg:col-span-5 lg:sticky lg:top-4 lg:self-start">
-                    <h3 className="font-semibold">Itens da venda ({items.length})</h3>
+                    <SaleSummaryPanel sellerMode={sellerMode} title={`Itens da venda (${items.length})`}>
                     {items.map(item => {
                       const product = products.find(p => p.id === item.productId);
                       const selected = product && product.id === productId;
@@ -382,6 +395,7 @@ export function NewSale({
                           {product && (product.imageId ? <ProductImage tenantId={tenantId} product={product} fallback={<ProductIcon product={product} settings={settings} />} /> : <ProductIcon product={product} settings={settings} />)}
                           <b>{item.product}</b>
                         </button>
+                        <p className="text-xs text-slate-500 dark:text-slate-300">Adicionado {item.addedAt ? formatDateTime(item.addedAt) : "—"} · Editado {item.editedAt ? formatDateTime(item.editedAt) : "—"}</p>
                         <p className="text-sm">Quantidade <b>{item.quantity}</b> · Subtotal <b>{m(item.total)}</b></p>
                         {item.discounted && <p className="text-xs"><span className="line-through">Original {m(item.originalUnitPrice * item.units)}</span> · Desconto {m(item.originalUnitPrice * item.units - item.total)}</p>}
                         <div className="flex gap-2">
@@ -392,10 +406,50 @@ export function NewSale({
                       </article>;
                     })}
                     {!items.length && <p className="rounded-lg border border-dashed p-4 text-sm">Use + no produto para adicioná-lo.</p>}
-                    <p className="border-t pt-3 text-lg font-semibold">{u("saleTotal")}: {m(total)}</p>
+                    </SaleSummaryPanel>
+                    {!sellerMode && <p className="border-t pt-3 text-lg font-semibold">{u("saleTotal")}: {m(total)}</p>}
+                    <SaleSummaryPanel sellerMode={sellerMode} title={sellerMode ? `Pagamentos (${draft.payments.length})` : "Pagamentos"}>
+                      {customers.length ? <Autocomplete value={draft.customerId} onPendingChange={setCustomerPending}
+                        onChange={id => setDraft(current => ({...current, customerId:id}))}
+                        options={[{value:"", label:t("sales.walkIn")}, ...customers.map(c => ({value:c.id,label:c.name,searchText:[c.email,c.phone].join(" ")}))]} />
+                        : <p className="text-sm">{t("sales.walkIn")}</p>}
+                      <form onSubmit={addPayment} className="grid gap-2 sm:grid-cols-2">
+                        <Field label={t("sales.payment")}>
+                          <select value={method} onChange={e => selectMethod(e.target.value)}>
+                            {priceChoices.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}
+                          </select>
+                        </Field>
+                        <Field label={f("paymentAmount")} type="number" min="0.01" step="0.01" required
+                          value={amount} onChange={e => setAmount(e.target.value)} />
+                        <Button disabled={!items.length || remaining <= 0 || !method}>{f("addPayment")}</Button>
+                        <Button type="button" secondary disabled={remaining <= 0} onClick={() => setAmount((remaining / 100).toFixed(2))}>
+                          {u("fillRemaining")}
+                        </Button>
+                      </form>
+                      <ul className="space-y-1.5" aria-label="Pagamentos lançados">
+                        {draft.payments.map(payment => <li key={payment.key}
+                          className="grid grid-cols-[minmax(0,1fr)_minmax(5.5rem,auto)_auto] items-center gap-2 rounded-lg border border-slate-400/25 px-2 py-2">
+                          <span className="min-w-0">
+                            <span className="block text-sm font-medium">{methodLabel(payment.method)}</span>
+                            <span className="block text-xs text-slate-500 dark:text-slate-300">{formatDateTime(payment.recordedAt || "")}</span>
+                          </span>
+                          <b className="whitespace-nowrap text-right text-sm tabular-nums">{m(payment.amount)}</b>
+                          <button type="button" className="rounded-lg border border-rose-400/40 bg-rose-500/10 px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-500 dark:text-rose-300"
+                            onClick={() => setDraft(current => ({...current, payments:current.payments.filter(p => p.key !== payment.key)}))}>
+                            {f("remove")}
+                          </button>
+                        </li>)}
+                      </ul>
+                      {!sellerMode && <p className="text-sm">{u("received")}: <b>{m(paid)}</b></p>}
+                      {!sellerMode && <p className={remaining === 0 ? "font-semibold text-emerald-500" : "font-semibold text-red-500"}>
+                        {u("remaining")}: {m(Math.abs(remaining))}
+                      </p>}
+                      {!sellerMode && <Button type="button" disabled={busy || !items.length || remaining !== 0 || !!amount || customerPending}
+                        onClick={review}>{u("finish")}</Button>}
+                    </SaleSummaryPanel>
                   </aside>
                 </div>
-              </Card>
+              </ManualContainer>
               </>
             )}
           </>
@@ -418,201 +472,37 @@ export function NewSale({
             <Button type="button" secondary className="mt-3" onClick={() => setItemType("service")}>Adicionar serviço</Button>
           </div>
         )}
-        {!isBarbershop && !availableProducts.length && !pricedServices.length && (
+        {sellerMode && !availableProducts.length && !pricedServices.length && (
+          <p className="text-sm text-slate-500 dark:text-slate-300">Nenhum item disponível para venda. Veja as orientações no botão de informação.</p>
+        )}
+        {!sellerMode && !isBarbershop && !availableProducts.length && !pricedServices.length && (
           <div className="my-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
-            <p className="font-semibold">Cadastre ao menos um produto antes de lançar uma venda.</p>
-            <p className="mt-1">Depois de salvar o produto, volte para Vendas e inicie a operação.</p>
-            <Button type="button" secondary className="mt-3" onClick={onOpenProducts}>Cadastrar produto</Button>
+            <p className="font-semibold">{sellerMode ? "Nenhum produto disponível para venda." : "Cadastre ao menos um produto antes de lançar uma venda."}</p>
+            <p className="mt-1">{sellerMode ? "Consulte o administrador da empresa." : "Depois de salvar o produto, volte para Vendas e inicie a operação."}</p>
+            {member.role !== "seller" && can(member, "products.write") && <Button type="button" secondary className="mt-3" onClick={onOpenProducts}>Cadastrar produto</Button>}
           </div>
         )}
-        {step === 1 && (
-          <>
-            <p className="mb-5 text-sm">
-              {customer?.name || t("sales.walkIn")} • {u("saleTotal")}:{" "}
-              <b>{m(total)}</b>
-            </p>
-            <form onSubmit={addPayment} className="grid gap-4 sm:grid-cols-3">
-              <Field label={t("sales.payment")}>
-                <select
-                  value={method}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setMethod(next);
-                    if (!draft.payments.length) {
-                      setDraft({ ...draft, priceMethod:next });
-                      setAmount("");
-                    }
-                  }}
-                >
-                  {priceChoices.map(({ id:m }) => (
-                    <option key={m} value={m}>
-                      {methodLabel(m)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field
-                label={f("paymentAmount")}
-                type="number"
-                min="0.01"
-                step="0.01"
-                required
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-              <Button>{f("addPayment")}</Button>
+        {sellerMode && <div className="space-y-2">
+          {totals}
+          <Button type="button" className="min-h-[60px] w-full text-base font-semibold" disabled={busy || !items.length || remaining !== 0 || !!amount || customerPending}
+            onClick={review}>{u("finish")}</Button>
+        </div>}
+        {confirmOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
+          onClick={e => { if (e.target === e.currentTarget && !busy) setConfirmOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="confirm-sale-title"
+            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-400/30 bg-surface p-5 shadow-xl">
+            <h2 id="confirm-sale-title" className="text-lg font-semibold">Confirmar venda</h2>
+            <p>{customer?.name || t("sales.walkIn")}</p>
+            <p>Total <b>{m(total)}</b> · Pago <b>{m(paid)}</b></p>
+            {draft.payments.map(p => <p key={p.key} className="text-sm">{methodLabel(p.method)} · {m(p.amount)}</p>)}
+            {stockImpact.length > 0 && <p className="text-amber-500">Esta venda deixará estoque negativo.</p>}
+            <form onSubmit={confirm} className="flex justify-end gap-2">
+              <Button type="button" secondary disabled={busy} onClick={() => setConfirmOpen(false)}>Voltar</Button>
+              <Button autoFocus disabled={busy || remaining !== 0}>{u("finish")}</Button>
             </form>
-            {paid < total && (
-              <button
-                type="button"
-                className="my-3 text-sm font-medium text-brand underline"
-                onClick={() => setAmount(((total - paid) / 100).toFixed(2))}
-              >
-                {u("fillRemaining")} {m(total - paid)}
-              </button>
-            )}
-            <ul className="my-5 divide-y divide-slate-200 dark:divide-slate-700">
-              {draft.payments.map((p) => (
-                <li
-                  key={p.key}
-                  className="flex items-center justify-between gap-3 py-3"
-                >
-                  <span>
-                    {methodLabel(p.method)} • <b>{m(p.amount)}</b>
-                  </span>
-                  <Button
-                    secondary
-                    onClick={() =>
-                      setDraft({
-                        ...draft,
-                        payments: draft.payments.filter((x) => x.key !== p.key),
-                      })
-                    }
-                  >
-                    {f("remove")}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-            <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-800">
-              <p>
-                {u("received")}: <b>{m(paid)}</b>
-              </p>
-              <p>
-                {u("remaining")}: <b>{m(Math.max(0, total - paid))}</b>
-              </p>
-              {customer ? (
-                <p>{u("payLaterHint")}</p>
-              ) : (
-                <p>{u("walkInExact")}</p>
-              )}
-            </div>
-          </>
-        )}
-        {step === 2 && (
-          <>
-            <p className="mb-5 text-lg font-semibold">
-              {customer?.name || t("sales.walkIn")}
-            </p>
-            <Table
-              headers={[t("product"), f("units"), t("total")]}
-              empty={!items.length}
-            >
-              {items.map((i) => (
-                <tr key={i.key}>
-                  <Cell>{i.product}</Cell>
-                  <Cell>{i.units}</Cell>
-                  <Cell>{m(i.total)}</Cell>
-                </tr>
-              ))}
-            </Table>
-            <div className="my-5 space-y-2">
-              <p className="text-xl">
-                {u("saleTotal")}: <b>{m(total)}</b>
-              </p>
-              <p>
-                {u("received")}: <b>{m(paid)}</b>
-              </p>
-              {draft.payments.map((p) => (
-                <p key={p.key} className="text-sm">
-                  {methodLabel(p.method)} • {m(p.amount)}
-                </p>
-              ))}
-            </div>
-            {customer && (
-              <div className="my-5 rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
-                <p>
-                  {f("currentBalance")}: <b>{m(account.balance)}</b>
-                </p>
-                <p className="mt-2">
-                  {projected < 0 ? u("customerWillOwe") : u("customerCredit")}:{" "}
-                  <b>{m(Math.abs(projected))}</b>
-                </p>
-              </div>
-            )}
-            {allowNegativeStock && stockImpact.length > 0 && (
-              <div role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
-                <p className="font-semibold">Atenção: esta venda deixará o estoque negativo.</p>
-                <ul className="mt-2 list-disc space-y-1 pl-5">
-                  {stockImpact.map((product) => (
-                    <li key={product.id}>
-                      {product.name}: saldo atual {product.stock}; após a venda {product.remaining}.
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-2">Confirme se a divergência de estoque é conhecida e se a operação deve continuar. A movimentação será registrada para conferência.</p>
-              </div>
-            )}
-            <p className="mb-4 text-sm">
-              {t("sales.policy." + settings.salePolicy)}
-            </p>
-            <form id="confirm-sale" onSubmit={confirm}>
-              <label className="flex items-start gap-3 text-sm">
-                <input
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded p-0"
-                  type="checkbox"
-                  required
-                  checked={accepted}
-                  onChange={(e) => setAccepted(e.target.checked)}
-                />
-                {u("confirmReview")}
-              </label>
-            </form>
-          </>
-        )}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 dark:border-slate-700">
-          <p className="font-semibold">
-            {u("saleTotal")}: {m(total)}
-          </p>
-          <div className="flex gap-3">
-            {step > 0 && (
-              <Button secondary disabled={busy} onClick={() => go(step - 1)}>
-                {u("previous")}
-              </Button>
-            )}
-            {step === 0 && (
-              <Button
-                disabled={!items.length || customerPending}
-                onClick={() => {
-                  if (serviceId) {
-                    setError("Adicione o item selecionado antes de continuar.");
-                    return;
-                  }
-                  go(1);
-                }}
-              >
-                {u("nextPayment")}
-              </Button>
-            )}
-            {step === 1 && <Button onClick={review}>{u("nextReview")}</Button>}
-            {step === 2 && (
-              <Button form="confirm-sale" disabled={busy || !accepted}>
-                {u("finish")}
-              </Button>
-            )}
-          </div>
-        </div>
-      </Card>
+          </section>
+        </div>}
+      </SaleContainer>
       <button
         type="button"
         disabled={busy}

@@ -13,7 +13,7 @@ const BACKUP_COLLECTIONS = [
 ];
 const BACKUP_SETTINGS = [
   "name", "sector", "sectors", "enabledModules", "currency", "locale", "salePolicy",
-  "allowNegativeStock", "allowUninvoicedPurchases", "loginMethods", "location", "website",
+  "allowNegativeStock", "allowAnonymousCardPayments", "allowUninvoicedPurchases", "loginMethods", "location", "website",
   "tablesEnabled", "logoId", "publicSite", "productIcons", "productCategories",
   "requireVoiceProfile", "fontFamily", "accessibilityProfile", "backgroundColor", "accentColor",
   "accountSlug", "storeSlug",

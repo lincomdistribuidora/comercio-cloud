@@ -1,3 +1,50 @@
+## 0.55.4
+
+- Adiciona cancelamento auditável de vendas com devolução de estoque e registro financeiro.
+- Preserva vendas canceladas, motivo, responsável e métricas de uso.
+
+## 0.55.3
+
+- Reorganiza o PDV do vendedor com título da etapa, voz no cabeçalho e totais abaixo do carrinho.
+- Move cliente e tabela de preços para pagamento e confirma a venda em modal antes de iniciar outra.
+- Exige cliente para débito e crédito sem autorização explícita da empresa.
+
+## 0.55.2
+
+- Posiciona o menu e a informação do vendedor à direita, junto aos indicadores de sessão.
+- Mantém as orientações do PDV e explicita a consulta ao administrador quando não há produtos.
+
+## 0.55.1
+
+- Separa o PDV da consulta de vendas do vendedor.
+- Compacta o cabeçalho do vendedor com menu à esquerda e orientações no botão de informação.
+
+## 0.55.0
+
+- PDV do vendedor com menu compacto, grupos horizontais e carregamento progressivo.
+- Resumo de pagamento e horários dos itens no carrinho e na revisão.
+- Consulta e edição de vendas por funcionário, com configuração de acesso e histórico de alterações.
+
+## 0.54.0
+
+- Restringe o vendedor ao fluxo de vendas e ao catálogo operacional da loja.
+- Adiciona comunicação privada com o proprietário e canais gerenciados por ele.
+- Mantém mesas e comandas desabilitadas por padrão, com configuração por empresa.
+
+## 0.53.9
+
+- Corrige a região das Functions de senha de funcionários no emulador e em produção.
+
+## 0.53.8
+
+- Permite ao proprietário configurar e desativar senhas específicas da loja para funcionários.
+- Adiciona login por credencial da loja com identidade isolada e limitação de tentativas.
+
+## 0.53.7
+
+- Corrige o login de funcionários por link e a seleção do estabelecimento autorizado.
+- Disponibiliza o link da equipe e a recuperação de senha na tela de funcionários.
+
 ## 0.53.6
 
 - Corrige cadastro de funcionários em empresas com segmento legado, alinhando módulos e permissões entre a área de trabalho e o comando.

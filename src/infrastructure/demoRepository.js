@@ -1,3 +1,6 @@
+import { cancellationPayments } from "../../functions/src/domain/saleCancellation.js";
+import { canEditSale, draftTime } from "../../functions/src/domain/saleAccess.js";
+import { anonymousCardAllowed } from "../../functions/src/domain/paymentPrices.js";
 import { validateStockEntryReasons } from "../../functions/src/domain/stockReasons.js";
 import { productUnitPrice, validatePaymentPrices, paymentChoices, productDiscountEnabled } from "../../functions/src/domain/paymentPrices.js";
 import { validateMenu } from "../domain/menus.js";
@@ -1149,7 +1152,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if (!Array.isArray(inputPayments) || inputPayments.length > 30 ||
             inputPayments.some(row => !choices.includes(row.method) || !Number.isSafeInteger(row.amount) || row.amount <= 0 || row.amount > 1e11))
           throw Error("Pagamentos inválidos.");
-        const payments = inputPayments.map(({ method, amount, label }) => ({ method, amount, ...(label ? { label } : {}) }));
+        const payments = inputPayments.map(({ method, amount, label, recordedAt }) => ({ method, amount, recordedAt:draftTime(recordedAt, new Date().toISOString()), ...(label ? { label } : {}) }));
         const paid = payments.reduce((n, p) => n + p.amount, 0);
         const customerId = payload.customerId || "";
         if (
@@ -1157,6 +1160,10 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           !d.customers.some((c) => c.id === customerId && !c.archived)
         )
           throw new Error("Cliente não encontrado.");
+        if (member.role === "seller" && customerId && !d.customers.some(c => c.id === customerId && !c.archived && c.allowSellerSelection === true))
+          throw Error("Este cliente não foi liberado para vendedores.");
+        if (!anonymousCardAllowed(d.settings, customerId, payments))
+          throw Error("Selecione um cliente para pagar em débito ou crédito. A empresa não liberou vendas sem identificação nesses cartões.");
         if (!customerId && paid !== total)
           throw new Error(
             "Selecione um cliente para saldo pendente ou crédito.",
@@ -1179,11 +1186,55 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           product: items.map((i) => i.product).join(", "),
           quantity: items.reduce((n, i) => n + i.quantity, 0),
           status: pending ? "pending" : "completed",
+          actorUid:member.uid, version:1,
           date: new Date().toISOString(),
           outstanding: 0,
         };
         d.sales.unshift(sale);
         if (!pending) completeSale(d, sale);
+      }
+      if (action === "saleCancel") {
+        const sale = d.sales.find(row => row.id === payload.saleId);
+        if (!sale || !canEditSale(member, d.settings, sale, member.uid)) throw Error("Sem permissão para cancelar esta venda.");
+        if (sale.status === "cancelled") return true;
+        if (sale.historical || sale.tableId || sale.additions?.length || !["completed","pending"].includes(sale.status))
+          throw Error("Esta venda exige revisão do administrador e do financeiro antes do cancelamento.");
+        if ((sale.version || 1) !== payload.version) throw Error("A venda foi alterada. Atualize a tela.");
+        const reason = String(payload.reason || "").trim();
+        if (reason.length < 3 || reason.length > 300) throw Error("Informe o motivo do cancelamento.");
+        const completed = sale.status === "completed";
+        const payments = cancellationPayments(sale);
+        const paid = payments.reduce((n,p) => n + p.amount, 0);
+        if (paid && payload.refundConfirmed !== true) throw Error("Confirme a devolução dos valores recebidos.");
+        if (completed && (!sale.items?.length || sale.items.some(i => !i.productId && !i.serviceId)))
+          throw Error("Itens antigos exigem conferência manual do estoque.");
+        if (completed && d.customerLedger.some(e => e.saleId === sale.id && e.allocationSaleId))
+          throw Error("Esta venda tem recebimentos posteriores. Revise-os no financeiro antes de cancelar.");
+        const quantities = new Map();
+        if (completed) for (const item of sale.items) if (item.productId)
+          quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+        for (const productId of quantities.keys()) if (!d.products.some(p => p.id === productId)) throw Error("Produto não encontrado.");
+        const date = new Date().toISOString();
+        for (const [productId, quantity] of quantities) {
+          const product = d.products.find(p => p.id === productId), stockBefore = product.stock;
+          product.stock += quantity;
+          d.movements.unshift({ id:id(), productId, product:product.name, delta:quantity, stockBefore, stockAfter:product.stock,
+            reason:"Cancelamento de venda: " + reason, saleId:sale.id, date, actorUid:member.uid });
+        }
+        payments.forEach((payment, i) => d.entries.push({ id:sale.id + "-refund-" + i, saleId:sale.id,
+          customerId:sale.customerId || "", description:"Devolução registrada • " + payment.method, amount:payment.amount,
+          kind:"expense", status:"paid", category:"saleCancellation", method:payment.method, due:date.slice(0,10) }));
+        if (completed && sale.customerId) {
+          d.customerLedger.push({ id:id(), customerId:sale.customerId, saleId:sale.id, date, kind:"saleAdjustment",
+            description:"Cancelamento de venda: " + reason, amount:sale.total });
+          if (paid) d.customerLedger.push({ id:id(), customerId:sale.customerId, saleId:sale.id, date, kind:"paymentReversal",
+            description:"Devolução da venda: " + reason, amount:-paid });
+        }
+        Object.assign(sale, { status:"cancelled", outstanding:0, cancelledAt:date, cancelledBy:member.uid,
+          cancelReason:reason, refundRecorded:paid, version:(sale.version || 1) + 1 });
+        if (sale.customerId) reconcileCustomer(d, sale.customerId);
+        d.audit ||= [];
+        d.audit.push({ id:crypto.randomUUID(), action:"saleCancel", actorUid:member.uid, date, detail:{ saleId:sale.id, reason } });
       }
       if (action === "approve") {
         need("sales.approve");
@@ -1602,6 +1653,8 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           typeof payload.allowNegativeStock !== "boolean"
         )
           throw Error("Configuração de estoque inválida.");
+        if (payload.allowAnonymousCardPayments !== undefined && typeof payload.allowAnonymousCardPayments !== "boolean")
+          throw Error("Configuração de cartões sem identificação inválida.");
         if (payload.allowUninvoicedPurchases !== undefined && typeof payload.allowUninvoicedPurchases !== "boolean")
           throw Error("Configuração de compras sem nota inválida.");
         if (payload.loginMethods) {
@@ -1673,9 +1726,16 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         need("sales.create");
         d[action === "customer" ? "customers" : "suppliers"].push({
           ...payload,
-          ...(action === "customer" ? { brokerUid: member.uid, stage: "new", interactions: [] } : {}),
+          ...(action === "customer" ? { brokerUid: member.uid, stage: "new", interactions: [], allowSellerSelection:false } : {}),
           id: id(),
         });
+      }
+      if (action === "customerSaleAccess") {
+        if (member.role === "seller") throw Error("Sem permissão.");
+        need("customers.manage");
+        const customer = d.customers.find(item => item.id === payload.customerId);
+        if (!customer || typeof payload.allowed !== "boolean") throw Error("Liberação inválida.");
+        customer.allowSellerSelection = payload.allowed;
       }
       if (action === "customerStage" || action === "customerInteraction") {
         need("customers.manage");

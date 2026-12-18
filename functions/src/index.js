@@ -1,3 +1,8 @@
+import { cancellationPayments } from "./domain/saleCancellation.js";
+import { anonymousCardAllowed } from "./domain/paymentPrices.js";
+import { canEditSale, draftTime } from "./domain/saleAccess.js";
+export { storeCommunication } from "./storeCommunication.js";
+export { employeePasswordAdministration, employeePasswordLogin } from "./employeePasswords.js";
 import { tenantSectors, teamModuleEnabled } from "./domain/tenantSectors.js";
 import { validateStockEntryReasons } from "./domain/stockReasons.js";
 import { validatePaymentPrices, productUnitPrice, paymentChoices, customPaymentId, validatePaymentMethods, productDiscountEnabled } from "./domain/paymentPrices.js";
@@ -380,6 +385,7 @@ export const memberships = onCall(async (req) => {
             id: ref.id,
             name: tenant.data().name,
             plan: tenant.data().plan,
+            loginPath: storeAccess(ref.id, tenant.data()).path,
             member: member.data(),
           }
         : null;
@@ -634,13 +640,15 @@ async function handleCommand(req, meter) {
     meter.firestoreReads += snap.docs ? Math.max(1, snap.size) : 1;
     return snap;
   };
-  const uid = uidOf(req),
-    { action, payload: p = {} } = req.data || {};
+  const uid = uidOf(req);
+  let { action, payload: p = {} } = req.data || {};
   const sponsorPromotion = p.promoteOnOrbita === true
     ? await sponsorPromotionForUid(uid, req.auth?.token?.email_verified === true ? req.auth.token.email : "")
     : null;
   if (p.promoteOnOrbita === true && !sponsorPromotion?.active)
     fail("Para divulgar uma empresa na Órbita, mantenha um patrocínio ativo.", "failed-precondition");
+  if (req.auth?.token?.orbitaEmployee === true && ["onboard", "createEstablishment"].includes(action))
+    fail("Acesso restrito à loja.", "permission-denied");
   if (action === "onboard") {
     const name = text(p.name);
     const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, ["distributor"]);
@@ -897,7 +905,10 @@ async function handleCommand(req, meter) {
       employeeCreated = true;
     }
   }
+  const requestedAction = action, requestedPayload = p;
   return db.runTransaction(async (tx) => {
+    // Cada tentativa da transação deve começar com o comando original.
+    let action = requestedAction, p = { ...requestedPayload };
     const [ts, ms] = await Promise.all([
       meteredGet(tx, tenant),
       meteredGet(tx, tenant.collection("members").doc(uid)),
@@ -957,23 +968,88 @@ async function handleCommand(req, meter) {
     const enabledModules = new Set((Array.isArray(settings.enabledModules) ? settings.enabledModules : modulesForSectors(sectors)).filter((module) => compatibleModuleIds.includes(module)));
     const actionModules = {
       product: "products", productImage: "products", productIcons: "products", productCategories: "products",
-      sale: "sales", approve: "sales",
+      sale: "sales", saleEdit: "sales", saleCancel: "sales", approve: "sales",
       movement: "stock", inventoryCount: "stock", stockReceipt: "stock",
       menuSave: "menus", menuDelete: "menus",
       property: "property_management", propertyAttachment: "property_management", propertyScene: "property_management", propertyTour: "property_management", propertyRoom: "property_management",
       employee: "team",
       employeeVoucher: "employee_vouchers", employeeVoucherPayment: "employee_vouchers",
-      customer: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
+      customer: "customers", customerSaleAccess: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
       entry: "finance", financeSupplier: "finance", settle: "finance",
       websiteSettings: "website", companyLogo: "website",
       barbershopSettings: "services", serviceVisit: "services",
       appointmentCreate: "appointments", appointmentCancel: "appointments", loyaltyRedeem: "loyalty",
     };
+    if (member.role === "seller" && !["sale", "saleEdit", "saleCancel", "voiceProfile", "tableOpen", "tableAdd", "tablePay", "tableClose", "tableCancel"].includes(action))
+      fail("O vendedor só pode operar vendas.", "permission-denied");
+    let closingTable = null;
+    const tableActions = ["tableOpen", "tableAdd", "tablePay", "tableClose", "tableCancel"];
+    if (tableActions.includes(action)) {
+      need("sales.create");
+      if (!enabledModules.has("sales") || settings.tablesEnabled !== true)
+        fail("Mesas e comandas estão desabilitadas.", "failed-precondition");
+      if (action === "tableClose") {
+        const tableRef = ref("tables", identifier(p.tableId));
+        const snapshot = await meteredGet(tx, tableRef);
+        const table = snapshot.data();
+        if (!table || table.status !== "open" || table.version !== p.version || !table.items?.length)
+          fail("Comanda alterada ou indisponível. Atualize a tela.", "failed-precondition");
+        const debts = Array.isArray(p.debts) ? p.debts : [];
+        const remaining = table.total - (table.payments || []).reduce((sum, row) => sum + row.amount, 0);
+        if (debts.length > 1 || (remaining > 0 && (debts.length !== 1 || debts[0].amount !== remaining)) ||
+            (remaining === 0 && debts.length))
+          fail("Quite a comanda ou informe um único cliente para o saldo.", "failed-precondition");
+        closingTable = { ref:tableRef, data:table };
+        p = { requestId:"table-" + tableRef.id, items:table.items.map(item => ({
+          productId:item.productId, quantity:item.quantity, pack:item.pack
+        })), payments:table.payments || [], customerId:debts[0]?.customerId || "" };
+        action = "sale";
+      }
+    }
     const requiredModule = actionModules[action];
     if (requiredModule && !enabledModules.has(requiredModule) &&
         !(action === "employee" && teamModuleEnabled(enabledModules, sectors)))
       fail("Este módulo não está habilitado para o segmento desta empresa.", "failed-precondition");
-    if (action === "product") {
+    if (["tableOpen", "tableAdd", "tablePay", "tableCancel"].includes(action)) {
+      const tableRef = ref("tables", identifier(action === "tableOpen" ? p.requestId : p.tableId));
+      const snapshot = await meteredGet(tx, tableRef);
+      if (action === "tableOpen") {
+        if (snapshot.exists) return { ok:true, replayed:true };
+        const nickname = text(p.nickname, 80);
+        if (nickname.length < 2) fail("Informe o nome da comanda.");
+        set(tableRef, { nickname, requestId:p.requestId, status:"open", version:1, items:[], payments:[],
+          total:0, date:now, createdAt:stamp(), actorUid:uid });
+      } else {
+        const table = snapshot.data();
+        if (!table || table.status !== "open" || table.version !== p.version)
+          fail("Comanda alterada ou indisponível. Atualize a tela.", "failed-precondition");
+        if (action === "tableCancel") {
+          if (table.items.length || table.payments.length) fail("Somente comandas vazias podem ser canceladas.");
+          set(tableRef, { status:"cancelled", version:table.version + 1 }, true);
+        } else if (action === "tableAdd") {
+          const product = (await meteredGet(tx, ref("products", identifier(p.productId)))).data();
+          if (!product || product.archived) fail("Produto indisponível.");
+          const pack = one(p.pack || "unit", ["unit","package"]);
+          const count = integer(p.quantity,1,1000000);
+          const amount = quantity({quantity:count, pack}, product);
+          const unitPrice = integer(productUnitPrice(product, ""), 0, 1e11);
+          const total = integer(amount * unitPrice,1,1e11);
+          const item = { id:randomUUID(), productId:p.productId, product:text(product.name,120),
+            quantity:count, pack, total, date:now };
+          if (table.items.length >= 100) fail("Limite de itens da comanda atingido.");
+          set(tableRef, { items:[...table.items,item], total:integer(table.total + total,1,1e11), version:table.version + 1 }, true);
+        } else {
+          const payments = p.payments;
+          if (!Array.isArray(payments) || payments.length !== 1) fail("Informe um pagamento.");
+          const method = one(payments[0].method, paymentChoices([],settings).map(x => x.id));
+          const amount = integer(payments[0].amount,1,1e11);
+          const paid = table.payments.reduce((sum, row) => sum + row.amount, 0);
+          if (paid + amount > table.total) fail("Pagamento acima do saldo.");
+          set(tableRef, { payments:[...table.payments,{ id:randomUUID(), method, amount,
+            payerName:text(p.payerName,120), date:now }], version:table.version + 1 }, true);
+        }
+      }
+    } else if (action === "product") {
       need("products.write");
       const r = ref("products", p.id ? identifier(p.id) : undefined);
       const old = await meteredGet(tx, r);
@@ -1276,6 +1352,7 @@ async function handleCommand(req, meter) {
           const previous = merged.get(key);
           merged.set(key, {
             serviceId,
+            addedAt:previous?.addedAt || draftTime(line.addedAt, now), editedAt:draftTime(line.editedAt, now),
             product: text(service.name, 120),
             category: text(service.category || "Geral", 60, false),
             quantity: quantityValue + (previous?.quantity || 0),
@@ -1292,6 +1369,7 @@ async function handleCommand(req, meter) {
           if (previous && previous.pack !== pack) fail("Use a mesma unidade de venda para cada produto.");
           merged.set(key, {
             productId,
+            addedAt:previous?.addedAt || draftTime(line.addedAt, now), editedAt:draftTime(line.editedAt, now),
             quantity: quantityValue + (previous?.quantity || 0),
             pack,
             type: "product",
@@ -1314,6 +1392,7 @@ async function handleCommand(req, meter) {
         const total = integer(amount * unitPrice, 1, 1e11);
         return {
           productId: item.productId,
+          addedAt:item.addedAt, editedAt:item.editedAt,
           product: text(product.name, 120),
           quantity: amount,
           unitPrice,
@@ -1324,6 +1403,7 @@ async function handleCommand(req, meter) {
         };
       });
       const total = integer(items.reduce((sum, item) => sum + item.total, 0), 1, 1e11);
+      if (closingTable && total !== closingTable.data.total) fail("Os preços mudaram. Revise a comanda antes de fechar.", "failed-precondition");
       for (const item of items.filter((row) => row.productId)) {
         const product = productById.get(item.productId).data();
         if (!canSellWithStock(product.stock, item.quantity, settings.allowNegativeStock))
@@ -1338,7 +1418,7 @@ async function handleCommand(req, meter) {
               const custom = !Array.isArray(settings.paymentMethods) && typeof payment.label === "string" && payment.label.length <= 60 &&
                 payment.method?.startsWith("custom-") && customPaymentId(payment.label) === payment.method;
               const method = custom ? payment.method : one(payment.method, choices.map(choice => choice.id));
-              return { method, amount:integer(payment.amount, 1, 1e11), ...(custom ? { label:payment.label.trim() } : {}) };
+              return { method, amount:integer(payment.amount, 1, 1e11), recordedAt:draftTime(payment.recordedAt, now), ...(custom ? { label:payment.label.trim() } : {}) };
             });
           })();
       const paid = integer(payments.reduce((sum, payment) => sum + payment.amount, 0), 0, total);
@@ -1346,7 +1426,11 @@ async function handleCommand(req, meter) {
       if (customerId) {
         const customerSnapshot = await meteredGet(tx, ref("customers", customerId));
         if (!customerSnapshot.exists || customerSnapshot.get("archived") === true) fail("Cliente não encontrado.");
+        if (member.role === "seller" && customerSnapshot.get("allowSellerSelection") !== true)
+          fail("Este cliente não foi liberado para vendedores.", "permission-denied");
       }
+      if (!anonymousCardAllowed(settings, customerId, payments))
+        fail("Selecione um cliente para pagar em débito ou crédito. A empresa não liberou vendas sem identificação nesses cartões.", "failed-precondition");
       if (!customerId && paid !== total) fail("Selecione um cliente para deixar saldo pendente.");
       const pending = settings.salePolicy === "approval" && !allowed(member, "sales.approve");
       const serviceItems = items.filter((item) => item.serviceId);
@@ -1363,11 +1447,14 @@ async function handleCommand(req, meter) {
         status: pending ? "pending" : "completed",
         date: now,
         actorUid: uid,
+        updatedAt:now, version:1,
+        ...(closingTable ? { tableId:closingTable.ref.id, tableNickname:closingTable.data.nickname } : {}),
         createdAt: stamp(),
         ...(items.length === 1 && items[0].productId ? { productId: items[0].productId } : {}),
         payment: payments.length === 1 ? payments[0].method : paid === 0 ? "credit" : "mixed",
       };
       set(saleRef, sale);
+      if (closingTable) set(closingTable.ref, { status:"closed", saleId:saleRef.id, version:closingTable.data.version + 1 }, true);
       if (!pending) {
         for (const item of items.filter((row) => row.productId)) {
           const productSnapshot = productById.get(item.productId);
@@ -1396,6 +1483,7 @@ async function handleCommand(req, meter) {
           due: now.slice(0, 10),
           category: "sale",
           method: payment.method,
+          paymentRecordedAt: payment.recordedAt || now,
           saleId: saleRef.id,
           createdAt: stamp(),
         }));
@@ -1430,6 +1518,102 @@ async function handleCommand(req, meter) {
           }
         }
       }
+    } else if (action === "saleCancel") {
+      const saleRef = ref("sales", identifier(p.saleId));
+      const snapshot = await meteredGet(tx, saleRef), sale = snapshot.data();
+      if (!sale || !canEditSale(member, settings, sale, uid)) fail("Sem permissão para cancelar esta venda.", "permission-denied");
+      if (sale.status === "cancelled") return { id:saleRef.id, replayed:true };
+      if (sale.historical || sale.tableId || sale.additions?.length || !["completed", "pending"].includes(sale.status))
+        fail("Esta venda exige revisão do administrador e do financeiro antes do cancelamento.", "failed-precondition");
+      if ((sale.version || 1) !== p.version) fail("A venda foi alterada. Atualize a tela.", "failed-precondition");
+      const reason = text(p.reason || "", 300, false);
+      if (reason.trim().length < 3) fail("Informe o motivo do cancelamento.");
+      const completed = sale.status === "completed";
+      let payments;
+      try { payments = cancellationPayments(sale); } catch (error) { fail(error.message, "failed-precondition"); }
+      const paid = payments.reduce((sum, row) => sum + integer(row.amount, 1, 1e11), 0);
+      if (paid && p.refundConfirmed !== true)
+        fail("Confirme a devolução dos valores recebidos antes de registrar o cancelamento.", "failed-precondition");
+      if (completed && (!Array.isArray(sale.items) || !sale.items.length ||
+          sale.items.some(item => !item.productId && !item.serviceId)))
+        fail("Itens antigos exigem conferência manual do estoque.", "failed-precondition");
+      if (completed && sale.customerId) {
+        const ledger = await meteredGet(tx, tenant.collection("customerLedger").where("saleId", "==", saleRef.id).limit(101));
+        if (ledger.size > 100 || ledger.docs.some(doc => doc.get("allocationSaleId")))
+          fail("Esta venda tem recebimentos posteriores. Revise-os no financeiro antes de cancelar.", "failed-precondition");
+      }
+      const quantities = new Map();
+      if (completed) for (const item of sale.items) {
+        if (item.productId) quantities.set(item.productId, (quantities.get(item.productId) || 0) + integer(item.quantity, 1, 1e6));
+      }
+      const products = await Promise.all([...quantities.keys()].map(id => meteredGet(tx, ref("products", identifier(id)))));
+      [...quantities].forEach(([id, quantity], i) => {
+        const product = products[i].data();
+        if (!product || !Number.isSafeInteger(product.stock)) fail("Produto não encontrado para devolver ao estoque.");
+        set(ref("products", id), { stock:integer(product.stock + quantity, -1e12, 1e12) }, true);
+        set(ref("movements"), { productId:id, product:product.name, delta:quantity, stockBefore:product.stock,
+          stockAfter:product.stock + quantity, reason:"Cancelamento de venda: " + reason, saleId:saleRef.id,
+          date:now, actorUid:uid, createdAt:stamp() });
+      });
+      payments.forEach((payment, i) => set(ref("entries", saleRef.id + "-refund-" + i), {
+        sourceId:saleRef.id, saleId:saleRef.id, customerId:sale.customerId || "",
+        description:"Devolução registrada • " + payment.method, amount:payment.amount, kind:"expense",
+        status:"paid", category:"saleCancellation", method:payment.method, due:now.slice(0,10), createdAt:stamp()
+      }));
+      if (completed && sale.customerId) {
+        set(ref("customerLedger", saleRef.id + "-cancel-sale"), { customerId:sale.customerId, saleId:saleRef.id,
+          date:now, kind:"saleAdjustment", description:"Cancelamento de venda: " + reason, amount:sale.total, createdAt:stamp() });
+        if (paid) set(ref("customerLedger", saleRef.id + "-cancel-payment"), { customerId:sale.customerId, saleId:saleRef.id,
+          date:now, kind:"paymentReversal", description:"Devolução da venda: " + reason, amount:-paid, createdAt:stamp() });
+      }
+      set(saleRef, { status:"cancelled", outstanding:0, cancelledAt:now, cancelledBy:uid, cancelReason:reason,
+        refundRecorded:paid, version:(sale.version || 1) + 1, updatedAt:now }, true);
+    } else if (action === "saleEdit") {
+      const saleRef = ref("sales", identifier(p.saleId));
+      const snapshot = await meteredGet(tx, saleRef), sale = snapshot.data();
+      if (!sale || !canEditSale(member, settings, sale, uid)) fail("Sem permissão para editar esta venda.", "permission-denied");
+      if (sale.historical || sale.tableId || !["completed","pending"].includes(sale.status) || !Array.isArray(sale.items))
+        fail("Esta venda não pode ser editada por este fluxo.", "failed-precondition");
+      if ((sale.version || 1) !== p.version) fail("A venda foi alterada. Atualize a tela.", "failed-precondition");
+      if (!Array.isArray(p.quantities) || p.quantities.length !== sale.items.length) fail("Itens inválidos.");
+      const items = sale.items.map((item, i) => {
+        const quantity = integer(p.quantities[i], 0, 1000000);
+        const total = integer(quantity * item.unitPrice, 0, 1e11);
+        return { ...item, quantity, total, ...(quantity !== item.quantity ? { editedAt:now } : {}) };
+      }).filter(item => item.quantity > 0);
+      if (!items.length) fail("Mantenha pelo menos um item na venda.");
+      const total = integer(items.reduce((sum, item) => sum + item.total, 0), 1, 1e11);
+      const paid = (sale.payments || []).reduce((sum, payment) => sum + payment.amount, 0);
+      if (sale.status === "completed" && Number(sale.outstanding || 0) !== sale.total - paid)
+        fail("Esta venda possui recebimentos posteriores. Revise os lançamentos financeiros antes de editar.", "failed-precondition");
+      if (sale.status === "completed" && (total < paid || (!sale.customerId && total !== paid)))
+        fail("A edição exige ajuste de pagamento. Vendas quitadas sem cliente e valores já recebidos precisam de estorno ou novo lançamento.", "failed-precondition");
+      const changes = new Map();
+      for (const item of sale.items) if (item.productId) changes.set(item.productId, (changes.get(item.productId) || 0) + item.quantity);
+      for (const item of items) if (item.productId) changes.set(item.productId, (changes.get(item.productId) || 0) - item.quantity);
+      const products = await Promise.all([...changes.keys()].map(id => meteredGet(tx, ref("products", id))));
+      if (sale.status === "completed") {
+        [...changes].forEach(([id, delta], index) => {
+          const product = products[index].data();
+          if (!product || (delta < 0 && !canSellWithStock(product.stock, -delta, settings.allowNegativeStock)))
+            fail("Estoque insuficiente para editar a venda.", "failed-precondition");
+          if (!delta) return;
+          set(ref("products", id), { stock:product.stock + delta }, true);
+          set(ref("movements"), { productId:id, product:product.name, delta, stockBefore:product.stock,
+            stockAfter:product.stock + delta, reason:"Edição de venda", saleId:saleRef.id, date:now, actorUid:uid, createdAt:stamp() });
+        });
+        if (sale.customerId && total !== sale.total) set(ref("customerLedger"), {
+          customerId:sale.customerId, saleId:saleRef.id, date:now, kind:"saleAdjustment",
+          description:"Ajuste de venda", amount:sale.total - total, createdAt:stamp()
+        });
+      }
+      const revision = { actorUid:uid, date:now, previousTotal:sale.total, total,
+        previousItems:sale.items, items, reason:text(p.reason || "", 300, false) };
+      set(saleRef, { items, total, quantity:items.reduce((sum,item) => sum + item.quantity,0),
+        product:[...new Set(items.map(item => item.product))].join(", "),
+        outstanding:sale.status === "completed" ? total - paid : 0,
+        version:(sale.version || 1) + 1, updatedAt:now, updatedBy:uid,
+        editHistory:[...(sale.editHistory || []).slice(-49), revision] }, true);
     } else if (action === "approve") {
       need("sales.approve");
       const saleRef = ref("sales", identifier(p.id));
@@ -1549,6 +1733,8 @@ async function handleCommand(req, meter) {
         voucherLimit: integer(p.voucherLimit ?? 0, 0, 1e11),
         settlementFrequency: one(p.settlementFrequency || "monthly", ["daily", "weekly", "biweekly", "monthly"]),
         voucherBalance: previousEmployee.data()?.voucherBalance || 0,
+        storePasswordEnabled: previousEmployee.data()?.storePasswordEnabled === true,
+        storeAccessUid: previousEmployee.data()?.storeAccessUid || "",
         createdAt: stamp(),
       };
       if (employee.voucherEnabled && employee.voucherLimit <= 0)
@@ -1556,6 +1742,10 @@ async function handleCommand(req, meter) {
       set(employeeRef, employee);
       const { salary: _salary, notes: _notes, voucherBalance: _voucherBalance, ...access } = employee;
       set(ref("members", employeeUid), access);
+      if (employee.storeAccessUid) {
+        set(ref("members", employee.storeAccessUid), { ...access, uid:employee.storeAccessUid,
+          active:employee.active && employee.storePasswordEnabled });
+      }
       set(db.doc(`users/${employeeUid}/tenants/${tid}`), {
         name: settings.name,
       });
@@ -1919,6 +2109,13 @@ async function handleCommand(req, meter) {
         ...(customer ? { brokerUid: uid, stage: "new", interactions: [] } : {}),
         createdAt: stamp(),
       });
+    } else if (action === "customerSaleAccess") {
+      need("customers.manage");
+      if (typeof p.allowed !== "boolean") fail("Liberação inválida.");
+      const customerRef = ref("customers", identifier(p.customerId));
+      const snapshot = await meteredGet(tx, customerRef);
+      if (!snapshot.exists) fail("Cliente não encontrado.", "not-found");
+      set(customerRef, { allowSellerSelection:p.allowed, updatedAt:stamp() }, true);
     } else if (action === "customerStage") {
       need("customers.manage");
       const customerRef = ref("customers", identifier(p.customerId));
@@ -2031,6 +2228,9 @@ async function handleCommand(req, meter) {
       if (p.paymentMethods !== undefined) {
         try { paymentMethods = validatePaymentMethods(p.paymentMethods); } catch (error) { fail(error.message); }
       }
+      const saleGroupPageSize = p.saleGroupPageSize === undefined ? (settings.saleGroupPageSize || 20) : integer(p.saleGroupPageSize, 1, 100);
+      for (const key of ["sellerViewAllSales","sellerEditAllSales"])
+        if (p[key] !== undefined && typeof p[key] !== "boolean") fail("Permissão de vendas inválida.");
       const salePageSize = p.salePageSize === undefined ? (settings.salePageSize || 20) : integer(p.salePageSize, 1, 100);
       const currency = one(p.currency, ["BRL", "USD", "EUR"]);
       const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, settings.sectors || (settings.sector === "distributor" ? ["distributor"] : settings.sector === "snack" ? ["snack_bar"] : ["independent_seller"]));
@@ -2038,6 +2238,10 @@ async function handleCommand(req, meter) {
       const enabledModules = compatibleModules(p.modules, sectors, modulesForSectors(sectors));
       if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
       const transportProfile = sectors.includes("public_transport") ? normalizeTransportProfile(p.transportProfile || settings.transportProfile, text(p.name || settings.name, 120)) : null;
+      if (p.allowAnonymousCardPayments !== undefined && typeof p.allowAnonymousCardPayments !== "boolean")
+        fail("Configuração de cartões sem identificação inválida.");
+      if (p.tablesEnabled !== undefined && typeof p.tablesEnabled !== "boolean")
+        fail("Configuração de mesas inválida.");
       if (p.allowNegativeStock !== undefined && typeof p.allowNegativeStock !== "boolean")
         fail("Configuração de estoque inválida.");
       if (p.allowUninvoicedPurchases !== undefined && typeof p.allowUninvoicedPurchases !== "boolean")
@@ -2104,9 +2308,13 @@ async function handleCommand(req, meter) {
           location: text(p.location || "", 300, false),
           website: text(p.website || "", 300, false),
           salePolicy,
+          ...(p.tablesEnabled === undefined ? {} : { tablesEnabled:p.tablesEnabled === true }),
           ...(paymentMethods ? { paymentMethods } : {}),
           ...(stockEntryReasons ? { stockEntryReasons } : {}),
-          salePageSize,
+          salePageSize, saleGroupPageSize,
+          allowAnonymousCardPayments:p.allowAnonymousCardPayments ?? (settings.allowAnonymousCardPayments === true),
+          sellerViewAllSales:p.sellerViewAllSales ?? (settings.sellerViewAllSales === true),
+          sellerEditAllSales:p.sellerEditAllSales ?? (settings.sellerEditAllSales === true),
           allowNegativeStock,
           allowUninvoicedPurchases: p.allowUninvoicedPurchases === undefined
             ? settings.allowUninvoicedPurchases !== false
@@ -2200,6 +2408,7 @@ async function handleCommand(req, meter) {
       : action === "inventoryCount" ? { productId:p.productId, counted:p.counted, kind:p.kind, reason:p.reason }
       : action === "product" ? { productId:p.id || "", name:p.name, ...(p.openingInventory ? { counted:p.openingInventory.counted, reason:p.openingInventory.reason } : {}) }
       : action === "movement" ? { productId:p.productId, reason:p.reason }
+      : ["saleEdit", "saleCancel"].includes(action) ? { saleId:p.saleId, reason:p.reason || "" }
       : action === "sale" ? { saleId:p.requestId }
       : {};
     set(ref("audit"), { action, actorUid: uid, date: now, detail:auditDetail, createdAt: stamp() });

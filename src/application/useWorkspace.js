@@ -1,3 +1,4 @@
+import { employeePathFromLocation, requestedMembership } from "../domain/employeeAccess.js";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { repository } from "./repository";
 import { isFirebase } from "../infrastructure/firebase";
@@ -25,6 +26,8 @@ export function useWorkspace(activePage = "overview") {
   const connection = useSyncExternalStore(subscribeConnection, connectionState, () => "online");
   const [queuedChanges, setQueuedChanges] = useState([]);
   const activeUserUid = useRef("");
+  const requestedEmployeePath = useRef("");
+  const [employeeAccessDenied, setEmployeeAccessDenied] = useState("");
   const pageKey = activePage || "overview";
   const setError = useCallback((message, source = "") => {
     const errorMessage = typeof message === "string" ? message : message?.message || String(message || "");
@@ -58,6 +61,10 @@ export function useWorkspace(activePage = "overview") {
   useEffect(() => repository.observe((nextUser) => {
     const previousUid = activeUserUid.current;
     const nextUid = nextUser?.uid || "";
+    if (previousUid !== nextUid) {
+      requestedEmployeePath.current = nextUid ? employeePathFromLocation(window.location) : "";
+      setEmployeeAccessDenied("");
+    }
     activeUserUid.current = nextUid;
     if (previousUid !== nextUid) {
       setPageDataByKey({});
@@ -86,8 +93,15 @@ export function useWorkspace(activePage = "overview") {
       .then((list) => {
         if (!active) return;
         setTenants(list);
+        const requested = requestedMembership(list, requestedEmployeePath.current);
+        if (requestedEmployeePath.current && !requested) {
+          setEmployeeAccessDenied(requestedEmployeePath.current);
+          setTenantId("");
+          return;
+        }
         setTenantId((old) =>
-          list.some((x) => x.id === old) ? old : list[0]?.id || "",
+          requested?.id ||
+          (list.some((x) => x.id === old) ? old : list[0]?.id || ""),
         );
       })
       .catch((e) => {
@@ -345,6 +359,7 @@ export function useWorkspace(activePage = "overview") {
     connection,
     tenants,
     membershipsLoading,
+    employeeAccessDenied,
     tenantId,
     setTenantId,
     tenant,

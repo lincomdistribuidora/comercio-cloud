@@ -1,3 +1,4 @@
+import { canViewSale } from "../../functions/src/domain/saleAccess.js";
 import { Tables } from "./Tables";
 import { readSaleDraft } from "../domain/saleDraft";
 import { usePanelBack } from "../application/usePanelBack";
@@ -27,13 +28,14 @@ export function Sales(props) {
     () => !!readSaleDraft(globalThis.sessionStorage, draftKey),
   );
   const [view, setView] = useState(
-      saleContext?.customerId && !hasDraft && hasSaleCatalog ? "new" : "list",
+      props.sellerMode && props.sellerSection === "sale" ? "new" : saleContext?.customerId && !hasDraft && hasSaleCatalog ? "new" : "list",
     ),
     [detailOrigin, setDetailOrigin] = useState("list"),
     [selected, setSelected] = useState(""),
     [search, setSearch] = useState(""),
     [status, setStatus] = useState("all"),
-    [saved, setSaved] = useState(false);
+    [saved, setSaved] = useState(false),
+    [saleCycle, setSaleCycle] = useState(0);
   const [today, setToday] = useState(() => localDateKey()),
     [period, setPeriod] = useState("day"),
     [day, setDay] = useState(null),
@@ -64,6 +66,20 @@ export function Sales(props) {
     window.scrollTo({ top: 0 });
   }
   usePanelBack(back, view !== "list", 10);
+  if (props.sellerMode && props.sellerSection === "sale") return (
+    <>
+    {saved && <div className="fixed inset-0 z-[80] grid place-items-center bg-black/50 p-4">
+      <section role="dialog" aria-modal="true" aria-labelledby="sale-saved-title" className="w-full max-w-sm space-y-4 rounded-2xl bg-surface p-6 shadow-xl">
+        <h2 id="sale-saved-title" className="text-xl font-semibold">Venda salva com sucesso</h2>
+        <p>Continue para lançar uma nova venda.</p>
+        <Button autoFocus type="button" onClick={() => setSaved(false)}>Nova venda</Button>
+      </section>
+    </div>}
+    <NewSale key={saleCycle} {...props} draftKey={draftKey}
+      onBack={() => setSaleCycle(n => n + 1)}
+      onSaved={() => { setSaved(true); setSaleCycle(n => n + 1); props.setSellerVoiceOpen?.(false); window.scrollTo({ top: 0 }); }} />
+    </>
+  );
   if (view === "new")
     return (
       <NewSale
@@ -105,10 +121,10 @@ export function Sales(props) {
     ? readSaleDraft(globalThis.sessionStorage, draftKey)
     : null;
   const rows = (d.sales || []).filter(
-    (s) =>
+    (s) => canViewSale(member, settings, s, member.uid) &&
       saleInDateRange(s, dateStart, dateEnd) &&
       (status === "all" ||
-        (s.historical
+        (s.status === "cancelled" ? "cancelled" : s.historical
           ? "historical"
           : s.status === "pending"
             ? "pending"
@@ -139,29 +155,31 @@ export function Sales(props) {
       )}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold">{u("listTitle")}</h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">
+          <h2 className="text-xl font-semibold">{props.sellerMode ? "Minhas vendas" : u("listTitle")}</h2>
+          {!props.sellerMode && <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">
             {u("listHint")}
-          </p>
+          </p>}
         </div>
-        {can(member, "sales.create") && !hasDraft && hasSaleCatalog && (
+        {!props.sellerMode && can(member, "sales.create") && !hasDraft && hasSaleCatalog && (
           <Button disabled={busy} onClick={start}>
             {u("new")}
           </Button>
         )}
       </div>
-      {can(member, "sales.create") && !hasSaleCatalog && (
+      {!props.sellerMode && can(member, "sales.create") && !hasSaleCatalog && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
           <p className="font-semibold">Ainda não há produtos ou serviços disponíveis para venda.</p>
-          <p className="mt-1">Cadastre pelo menos um item no catálogo para iniciar uma venda.</p>
-          <Button type="button" secondary className="mt-3" onClick={props.onOpenProducts}>Cadastrar produto</Button>
+          {member.role === "seller" ? <p className="mt-1">Consulte o administrador da empresa para cadastrar produtos.</p> : <>
+            <p className="mt-1">Cadastre pelo menos um item no catálogo para iniciar uma venda.</p>
+            {can(member, "products.write") && <Button type="button" secondary className="mt-3" onClick={props.onOpenProducts}>Cadastrar produto</Button>}
+          </>}
         </div>
       )}
-      <Button secondary onClick={() => setView("tables")}>
+      {!props.sellerMode && settings.tablesEnabled === true && <Button secondary onClick={() => setView("tables")}>
         {t("tables.title")} (
         {(d.tables || []).filter((table) => table.status === "open").length})
-      </Button>
-      {draft && (
+      </Button>}
+      {!props.sellerMode && draft && (
         <Card title={t("tables.draftTitle")}>
           <p className="mb-3 text-sm">{u("draftHint")}</p>
           <p>
@@ -266,6 +284,7 @@ export function Sales(props) {
               <option value="receivable">{u("receivable")}</option>
               <option value="settled">{u("settled")}</option>
               <option value="pending">{t("status.pending")}</option>
+              <option value="cancelled">Canceladas</option>
             </select>
           </Field>
         </div>
@@ -311,13 +330,13 @@ export function Sales(props) {
               </Cell>
               <Cell>{money(s.total, d.settings.currency)}</Cell>
               <Cell>
-                {s.historical || s.status === "pending"
+                {s.historical || s.status === "pending" || s.status === "cancelled"
                   ? "—"
                   : money(s.outstanding || 0, d.settings.currency)}
               </Cell>
               <Cell>
                 <Badge pending={s.status === "pending" || s.outstanding > 0}>
-                  {s.historical
+                  {s.status === "cancelled" ? "Cancelada" : s.historical
                     ? t("companyMigration.historical")
                     : s.status === "pending"
                       ? t("status.pending")
@@ -344,3 +363,4 @@ export function Sales(props) {
     </div>
   );
 }
+

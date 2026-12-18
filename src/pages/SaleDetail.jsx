@@ -1,3 +1,4 @@
+import { canEditSale } from "../../functions/src/domain/saleAccess.js";
 import { Autocomplete } from "../components/Autocomplete";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef, useEffect } from "react";
@@ -22,12 +23,16 @@ export function SaleDetail({
     f = (k) => t("saleFlow." + k),
     m = (n) => money(n, data.settings.currency),
     focusRef = useRef(null);
+  const [queued, setQueued] = useState(false);
   const [action, setAction] = useState(null),
     [staged, setStaged] = useState(null),
     [productId, setProduct] = useState(""),
     [pack, setPack] = useState("unit"),
     [requestId, setRequest] = useState(() => crypto.randomUUID()),
     [saved, setSaved] = useState(false),
+    [quantities, setQuantities] = useState([]),
+    [reason, setReason] = useState(""),
+    [refundConfirmed, setRefundConfirmed] = useState(false),
     submitting = useRef(false);
   useEffect(() => {
     focusRef.current?.focus();
@@ -35,6 +40,15 @@ export function SaleDetail({
   }, [saleId, action, staged]);
   const sale = data.sales.find((s) => s.id === saleId),
     p = data.products.find((p) => p.id === productId);
+  function choose(next) {
+    setSaved(false);
+    setAction(next);
+    setStaged(null);
+    setProduct("");
+    setPack("unit");
+    if (next === "saleCancel") { setReason(""); setRefundConfirmed(false); }
+    if (next === "saleEdit") { setQuantities((sale?.items || []).map(item => item.quantity)); setReason(""); }
+  }
   usePanelBack(
     () => {
       if (staged) {
@@ -58,22 +72,17 @@ export function SaleDetail({
   const receipts = (sale.tableId ? [] : data.customerLedger || []).filter(
       (e) => e.kind === "payment" && e.saleId === sale.id,
     ),
-    canAppend =
-      !sale.tableId &&
-      can(member, "sales.create") &&
-      (data.settings.salePolicy !== "approval" || can(member, "sales.approve"));
-  function choose(next) {
-    setSaved(false);
-    setAction(next);
-    setStaged(null);
-    setProduct("");
-    setPack("unit");
-  }
+    canEdit = !sale.historical && !sale.tableId && ["completed","pending"].includes(sale.status) &&
+      canEditSale(member, data.settings, sale, member.uid);
+  const refundAmount = sale.status === "completed" ? (Array.isArray(sale.payments)
+    ? sale.payments.reduce((sum, row) => sum + (Number(row.amount) || 0), 0)
+    : sale.payment === "credit" ? 0 : sale.total) : 0;
   function stage(e) {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(e.currentTarget));
     setStaged(
-      action === "appendSale"
+      action === "saleCancel" ? { reason:reason.trim(), refundConfirmed, version:sale.version || 1 }
+      : action === "saleEdit" ? { quantities, reason, version:sale.version || 1 } : action === "appendSale"
         ? { productId, pack, quantity: Number(v.quantity) }
         : {
             customerId: sale.customerId,
@@ -86,14 +95,14 @@ export function SaleDetail({
     if (submitting.current) return;
     submitting.current = true;
     try {
-      if (
-        await run(
+      const result = await run(
           action,
           action === "approve"
             ? { id: sale.id }
             : { ...staged, saleId: sale.id, requestId },
-        )
-      ) {
+        );
+      if (result) {
+        setQueued(!!result.queued);
         setStaged(null);
         setAction(null);
         setSaved(true);
@@ -112,7 +121,7 @@ export function SaleDetail({
             {u("purchaseNumber")} {sale.id.slice(0, 8)}
           </p>
           <h2 className="mt-1 text-xl font-semibold">
-            {overview ? f("saleDetails") : u("action_" + action)}
+            {overview ? f("saleDetails") : action === "saleEdit" ? "Editar venda" : action === "saleCancel" ? "Cancelar venda" : u("action_" + action)}
           </h2>
           <p className="mt-2 text-sm">
             {data.customers.find((c) => c.id === sale.customerId)?.name ||
@@ -135,7 +144,7 @@ export function SaleDetail({
           role="status"
           className="rounded-xl bg-emerald-50 p-4 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
         >
-          {u("operationSaved")}
+          {queued ? "Operação na fila de sincronização." : u("operationSaved")}
         </p>
       )}
       {sale.tableId && (
@@ -152,6 +161,17 @@ export function SaleDetail({
           ))}
         </Card>
       )}
+      {sale.cancelPending && <p role="status">Cancelamento aguardando sincronização.</p>}
+      {sale.status === "cancelled" && <Card title="Cancelamento registrado">
+        <p>{formatDateTime(sale.cancelledAt)} · Responsável: {sale.cancelledBy}</p>
+        <p>Motivo: {sale.cancelReason}</p>
+        {sale.refundRecorded > 0 && <p>Devolução registrada: {m(sale.refundRecorded)}</p>}
+      </Card>}
+      {!!sale.editHistory?.length && <Card title="Histórico de edições">
+        {sale.editHistory.map((entry,i) => <p key={i} className="border-b border-slate-400/30 py-2 text-sm">
+          {formatDateTime(entry.date)} · {entry.actorUid} · {m(entry.previousTotal)} → {m(entry.total)} {entry.reason}
+        </p>)}
+      </Card>}
       {sale.historical && (
         <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
           {t("companyMigration.readOnly")} • {sale.legacyStatus}
@@ -179,6 +199,7 @@ export function SaleDetail({
               >
                 {sale.historical
                   ? t("companyMigration.historical")
+                  : sale.status === "cancelled" ? "Cancelada"
                   : sale.status === "pending"
                     ? t("status.pending")
                     : u(sale.outstanding > 0 ? "receivable" : "settled")}
@@ -195,7 +216,7 @@ export function SaleDetail({
             >
               {sale.items?.map((i, n) => (
                 <tr key={n}>
-                  <Cell>{i.product}</Cell>
+                  <Cell>{i.product}<p className="text-xs text-slate-500">Adicionado {i.addedAt ? formatDateTime(i.addedAt) : "—"} · Editado {i.editedAt ? formatDateTime(i.editedAt) : "—"}</p></Cell>
                   <Cell>{i.quantity}</Cell>
                   <Cell>{m(i.unitPrice)}</Cell>
                   <Cell>{m(i.total)}</Cell>
@@ -249,17 +270,12 @@ export function SaleDetail({
                       {u("receivePayment")}
                     </Button>
                   )}
-                  {canAppend && (
-                    <Button
-                      secondary
-                      disabled={busy}
-                      onClick={() => choose("appendSale")}
-                    >
-                      {u("addProducts")}
-                    </Button>
-                  )}
+
                 </>
               )}
+            {canEdit && !sale.pendingSync && !sale.cancelPending && <Button secondary disabled={busy} onClick={() => choose("saleEdit")}>Editar venda</Button>}
+            {canEdit && !sale.pendingSync && !sale.cancelPending && !sale.historical && !sale.tableId && !sale.additions?.length &&
+              <Button secondary disabled={busy} className="text-red-600 dark:text-red-300" onClick={() => choose("saleCancel")}>Cancelar venda</Button>}
             {sale.status === "pending" && can(member, "sales.approve") && (
               <Button
                 disabled={busy}
@@ -282,6 +298,16 @@ export function SaleDetail({
         </>
       ) : (
         <Card title={staged ? u("reviewOperation") : u("operationData")}>
+          {!staged && action === "saleCancel" && <form onSubmit={stage} className="space-y-3">
+            <p>O cancelamento mantém a venda no histórico e registra o responsável e o motivo. Os itens de uma venda concluída retornam ao estoque.</p>
+            <Field label="Motivo do cancelamento" value={reason} minLength={3} maxLength={300} required onChange={e => setReason(e.target.value)} />
+            {refundAmount > 0 && <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" required checked={refundConfirmed} onChange={e => setRefundConfirmed(e.target.checked)} className="mt-1 w-auto"/>
+              Já devolvi {m(refundAmount)} ao cliente pelo meio de pagamento utilizado.
+            </label>}
+            {refundAmount > 0 && <p className="text-xs">Confira possíveis recebimentos posteriores com o financeiro. O Órbita registra a devolução; faça o estorno no meio de pagamento antes de confirmar.</p>}
+            <Button disabled={busy || reason.trim().length < 3 || (refundAmount > 0 && !refundConfirmed)}>Conferir cancelamento</Button>
+          </form>}
           {!staged && action === "customerPayment" && (
             <form onSubmit={stage} className="grid gap-4 sm:grid-cols-2">
               <p className="text-sm sm:col-span-2">
@@ -311,6 +337,13 @@ export function SaleDetail({
               <Button disabled={busy}>{u("nextReview")}</Button>
             </form>
           )}
+          {!staged && action === "saleEdit" && <form onSubmit={stage} className="space-y-3">
+            <p className="text-sm">Ajuste as quantidades em unidades-base. Alterações serão registradas na auditoria. Valores já pagos exigem estorno para reduzir o total.</p>
+            {(sale.items || []).map((item, index) => <Field key={index} label={item.product} type="number" min="0" max="1000000" step="1" required
+              value={quantities[index] ?? item.quantity} onChange={e => setQuantities(old => old.map((q,i) => i === index ? Number(e.target.value) : q))}/>)}
+            <Field label="Motivo da edição" value={reason} maxLength={300} onChange={e => setReason(e.target.value)}/>
+            <Button disabled={busy}>Conferir edição</Button>
+          </form>}
           {!staged && action === "appendSale" && (
             <form onSubmit={stage} className="grid gap-4 sm:grid-cols-3">
               <Field label={t("product")}>
@@ -347,7 +380,11 @@ export function SaleDetail({
           )}
           {staged && (
             <form onSubmit={confirm} className="space-y-5">
-              {action === "customerPayment" ? (
+              {action === "saleCancel" ? <div className="space-y-2"><p>Confirmar cancelamento desta venda?</p>
+                <p>Motivo: {staged.reason}</p>{refundAmount > 0 && <p>Devolução confirmada: {m(refundAmount)}</p>}</div>
+              : action === "saleEdit" ? <div className="space-y-2"><p>Confirmar alteração das quantidades?</p>
+                <p>Novo total <b>{m((sale.items || []).reduce((sum,item,i) => sum + item.unitPrice * staged.quantities[i],0))}</b></p>
+                <p>{staged.reason}</p></div> : action === "customerPayment" ? (
                 <>
                   <p className="text-2xl font-semibold">
                     {m(staged.payments[0].amount)} •{" "}
@@ -402,3 +439,4 @@ export function SaleDetail({
     </div>
   );
 }
+

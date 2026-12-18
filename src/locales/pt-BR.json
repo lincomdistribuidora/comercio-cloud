@@ -1,4 +1,26 @@
 {
+  "storePassword": {
+    "title": "Configurar senha da loja",
+    "enable": "Habilitar senha de acesso da loja",
+    "new": "Nova senha da loja",
+    "hint": "Use de 8 a 128 caracteres. A senha vale neste link da loja e pode ser compartilhada com o funcionário. Desmarque para desativá-la.",
+    "saved": "Configuração de senha da loja salva.",
+    "failed": "Não foi possível salvar a senha."
+  },
+  "employeeAccess": {
+    "denied": "Esta conta não possui acesso ativo a esta empresa. Saia e entre com o e-mail autorizado.",
+    "title": "Acesso do funcionário",
+    "description": "Entre com o e-mail e a senha cadastrados para esta empresa.",
+    "reset": "Recuperar ou definir senha",
+    "emailRequired": "Informe o e-mail do funcionário.",
+    "resetSent": "Se a conta estiver cadastrada, você receberá um e-mail com instruções para definir a senha.",
+    "resetFailed": "Não foi possível enviar o e-mail de senha. Use a opção de recuperação no login do funcionário.",
+    "linkTitle": "Link de acesso da equipe",
+    "linkHint": "Compartilhe este endereço com os funcionários ativos. Cada pessoa entra com seu próprio e-mail e recebe as permissões atribuídas.",
+    "copy": "Copiar link",
+    "copied": "Link copiado.",
+    "copyFailed": "Não foi possível copiar automaticamente. Selecione o endereço acima."
+  },
   "brand": "Órbita",
   "sidebarCollapse": "Recolher menu lateral",
   "sidebarExpand": "Expandir menu lateral",

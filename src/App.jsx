@@ -1,3 +1,6 @@
+import { StoreCommunication } from "./pages/StoreCommunication";
+import { sellerPageAllowed } from "../functions/src/domain/sellerWorkspaceAccess.js";
+import { employeeLoginUrl, employeePathFromLocation } from "./domain/employeeAccess.js";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
 const Menus = lazy(() => import("./pages/Menus.jsx").then((m) => ({ default: m.Menus })));
@@ -8,6 +11,7 @@ import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
 import { UserProfilePhoto } from "./components/UserProfilePhoto";
 import { LoadingSplash } from "./components/LoadingSplash";
+import { PosInfo } from "./components/PosInfo";
 import { ConnectionStatus } from "./components/ConnectionStatus";
 import { StorageStatus } from "./components/StorageStatus";
 import { HelpTour } from "./components/HelpTour";
@@ -53,6 +57,7 @@ import {
   Contact,
   Truck,
   Menu,
+  Bot,
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
@@ -143,6 +148,11 @@ export default function App() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [page]);
+  useEffect(() => {
+    if (w.tenant?.member?.role !== "seller" || (page !== "overview" && sellerPageAllowed(w.tenant.member, page))) return undefined;
+    const frame = window.requestAnimationFrame(() => setPage("sales"));
+    return () => window.cancelAnimationFrame(frame);
+  }, [w.tenant?.member, page]);
   const { theme, toggleTheme } = useTheme();
   const [partnerAccessState, setPartnerAccessState] = useState(null);
   const partnerAccess = partnerAccessState && partnerAccessState.uid === w.user?.uid
@@ -252,6 +262,18 @@ export default function App() {
     [platformState, setPlatformState] = useState(null),
     [showBusinesses, setShowBusinesses] = useState(false),
     [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("orbita:sidebar-collapsed") === "true");
+  const [sellerMenuOpen, setSellerMenuOpen] = useState(false);
+  const [sellerSection, setSellerSection] = useState("sale");
+  const [sellerVisit, setSellerVisit] = useState(0);
+  const [sellerSaleStep, setSellerSaleStep] = useState(0);
+  const [sellerVoiceOpen, setSellerVoiceOpen] = useState(false);
+  const [productVoiceOpen, setProductVoiceOpen] = useState(false);
+  useEffect(() => {
+    if (!sellerMenuOpen) return undefined;
+    const close = event => { if (event.key === "Escape") setSellerMenuOpen(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [sellerMenuOpen]);
   const compactSidebar = sidebarCollapsed && !mobile;
   useEffect(() => {
     localStorage.setItem("orbita:sidebar-collapsed", String(sidebarCollapsed));
@@ -268,7 +290,7 @@ export default function App() {
     window.history.replaceState(
       null,
       "",
-      `${window.location.pathname}${query ? `?${query}` : ""}#/app`,
+      `${employeePathFromLocation(window.location) ? "/" : window.location.pathname}${query ? `?${query}` : ""}#/app`,
     );
     const sameSessionUser = lastPageUserUid.current === currentUserUid;
     lastPageUserUid.current = currentUserUid;
@@ -291,6 +313,7 @@ export default function App() {
   }, [currentUserUid, isPlatformAdmin]);
   const commitNavigation = useCallback((next, returnTo = null) => {
     if (!next || next === page) return;
+    setProductVoiceOpen(false);
     pageScrollPositions.current[page] = window.scrollY;
     if (w.data && w.user?.uid && w.tenantId) {
       const key = `${w.user.uid}:${w.tenantId}:${page}`;
@@ -369,6 +392,15 @@ export default function App() {
       <PublicSite theme={theme} toggleTheme={toggleTheme} />
     </Suspense>
   );
+  if (w.employeeAccessDenied) return <main className="mx-auto max-w-lg space-y-4 p-8">
+    <h1 className="text-xl font-bold">{t("employeeAccess.title")}</h1>
+    <p role="alert">{t("employeeAccess.denied")}</p>
+    <button className="rounded-xl bg-brand px-4 py-3 text-white" onClick={async () => {
+      const url = employeeLoginUrl(w.employeeAccessDenied);
+      await repository.logout();
+      window.location.assign(url);
+    }}>{t("logout")}</button>
+  </main>;
   const supportReporter = <ClientErrorReporter tenantId={w.tenantId || ""} menuOpen={mobile} />;
   async function onboard(e) {
     e.preventDefault();
@@ -478,6 +510,7 @@ export default function App() {
       </main>
     );
   const member = w.tenant.member;
+  const sellerMode = member.role === "seller";
   const sectors = Array.isArray(appData?.settings?.sectors) && appData.settings.sectors.length
     ? appData.settings.sectors
     : appData?.settings?.sector ? [appData.settings.sector === "snack" ? "snack_bar" : appData.settings.sector] : [];
@@ -498,6 +531,7 @@ export default function App() {
   ] : [
     ...(member.role === "owner" || w.user.platformAdmin ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
+    ["communication", Contact],
     ...(hasModule("transport") && canUseTransport ? [["transport", Truck]] : []),
     ...(hasModule("quality") && member.role === "owner" ? [["quality", ShieldCheck]] : []),
     ...(hasModule("property_management") && isRealEstate && (member.role === "owner" || can(member, "properties.manage")) ? [["properties", Home]] : []),
@@ -527,6 +561,8 @@ export default function App() {
     ] : []),
   ];
   const props = {
+    sellerMode, sellerSection, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
+    productVoiceOpen, setProductVoiceOpen,
     data: w.data,
     member,
     run: w.run,
@@ -568,6 +604,7 @@ export default function App() {
     backup: BackupRestore,
     legacyExport: LegacyExport,
     sales: Sales,
+    communication: StoreCommunication,
     vouchers: EmployeeVouchers,
     team: Team,
     finance: Finance,
@@ -592,8 +629,8 @@ export default function App() {
     services: BarbershopWorkspace,
     loyalty: BarbershopLoyalty,
   };
-  const visiblePages = pages;
-  const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : "overview";
+  const visiblePages = pages.filter(([id]) => member.role !== "seller" || (id !== "overview" && sellerPageAllowed(member, id)));
+  const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : member.role === "seller" ? "sales" : "overview";
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
       <div
@@ -613,7 +650,7 @@ export default function App() {
           appData?.settings?.fontFamily,
         )}
       >
-        {mobile && (
+        {mobile && !sellerMode && (
           <button
             type="button"
             aria-label={t("closeMenu")}
@@ -622,7 +659,7 @@ export default function App() {
           />
         )}
         <aside
-          className={`${mobile ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-[min(18rem,calc(100vw-2rem))] overflow-y-auto flex-col border-r border-slate-200 dark:border-slate-700 bg-surface p-5 lg:sticky lg:top-0 lg:flex lg:h-screen ${sidebarCollapsed ? "lg:w-20 lg:p-3" : "lg:w-72"}`}
+          className={sellerMode ? "hidden" : `${mobile ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-[min(18rem,calc(100vw-2rem))] overflow-y-auto flex-col border-r border-slate-200 dark:border-slate-700 bg-surface p-5 lg:sticky lg:top-0 lg:flex lg:h-screen ${sidebarCollapsed ? "lg:w-20 lg:p-3" : "lg:w-72"}`}
         >
           <div className={`flex items-center py-4 ${compactSidebar ? "justify-center" : "justify-between px-2"}`}>
             {compactSidebar ? (
@@ -689,13 +726,13 @@ export default function App() {
                 className={`flex w-full items-center rounded-xl py-3 text-sm ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"} ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
               >
                 <Icon size={18} className="shrink-0" />
-                <span className={compactSidebar ? "sr-only" : ""}>{key === "platformDevelopers" ? "Desenvolvedores" : key === "platformTransport" ? "Transporte coletivo" : t("nav." + key)}</span>
+                <span className={compactSidebar ? "sr-only" : ""}>{key === "platformDevelopers" ? "Desenvolvedores" : key === "platformTransport" ? "Transporte coletivo" : key === "communication" ? "Comunicação" : t("nav." + key)}</span>
               </button>
               </Fragment>
             ))}
-            {isFirebase && <a title="Área de sócios" aria-label="Área de sócios" href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className={`flex w-full items-center rounded-xl py-3 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Award size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{partnerAccess.status === "loading" ? "Verificando perfil de sócio…" : partnerAccess.enrolled ? "Acessar área de sócio" : "Conhecer programa de sócios"}</span></a>}
-            <a title="Quero patrocinar a Órbita" aria-label="Quero patrocinar a Órbita" href="/#/patrocinador" className={`flex w-full items-center rounded-xl py-3 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><ShieldCheck size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>Quero patrocinar a Órbita</span></a>
-            <a title="Central de suporte" aria-label="Central de suporte" href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className={`flex w-full items-center rounded-xl py-3 text-sm text-slate-500 hover:bg-mist dark:text-slate-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Contact size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>Central de suporte</span></a>
+            {isFirebase && member.role !== "seller" && <a title="Área de sócios" aria-label="Área de sócios" href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className={`flex w-full items-center rounded-xl py-3 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Award size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{partnerAccess.status === "loading" ? "Verificando perfil de sócio…" : partnerAccess.enrolled ? "Acessar área de sócio" : "Conhecer programa de sócios"}</span></a>}
+            {member.role !== "seller" && <a title="Quero patrocinar a Órbita" aria-label="Quero patrocinar a Órbita" href="/#/patrocinador" className={`flex w-full items-center rounded-xl py-3 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><ShieldCheck size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>Quero patrocinar a Órbita</span></a>}
+            {member.role !== "seller" && <a title="Central de suporte" aria-label="Central de suporte" href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className={`flex w-full items-center rounded-xl py-3 text-sm text-slate-500 hover:bg-mist dark:text-slate-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Contact size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>Central de suporte</span></a>}
           </nav>
           <div className="mt-auto pt-5">
             {!compactSidebar && !isFirebase &&
@@ -741,13 +778,39 @@ export default function App() {
             </button>
           </div>
         </aside>
+        {sellerMode && sellerMenuOpen && <div className="fixed inset-0 z-50 flex items-start justify-end bg-black/50 p-4 pt-16" onClick={() => setSellerMenuOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Menu do vendedor" className="w-full max-w-xs space-y-2 rounded-2xl bg-surface p-4 shadow-xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between"><b>Menu do vendedor</b><button type="button" onClick={() => setSellerMenuOpen(false)} aria-label="Fechar menu">✕</button></div>
+            {[["sale","Venda por grupo"],["history","Consultar minhas vendas"],["communication","Central de comunicação"]].map(([key,label]) =>
+              <button key={key} type="button" className="block w-full rounded-xl border border-slate-400/30 p-3 text-left"
+                onClick={() => { setSellerVoiceOpen(false); setSellerSaleStep(0); if (key !== "communication") { setSellerSection(key); setSellerVisit(n => n + 1); } setSellerMenuOpen(false); navigate(key === "communication" ? "communication" : "sales"); }}>
+                {label}</button>)}
+            <button type="button" className="block w-full p-3 text-left text-sm" onClick={() => repository.logout()}>Sair da conta</button>
+          </div>
+        </div>}
         <main className="min-w-0 flex-1">
           <header
             data-help-header
-            className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"
+            className={sellerMode ? "sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-3 py-2 dark:border-slate-700 sm:px-6" : "sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"}
           >
-            <div className="flex min-w-0 w-full flex-1 basis-full items-center gap-1.5 sm:gap-3 xl:basis-auto">
-              {(backRegistry.back || shortcutReturn?.destination === page) && (
+            {sellerMode && <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
+              <h1 className="mr-auto text-lg font-semibold">{effectivePage === "communication" ? "Central de comunicação" : sellerSection === "history" ? "Minhas vendas" : ["Venda por grupo", "Pagamento", "Confirmar venda"][sellerSaleStep] || "Venda por grupo"}</h1>
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+              {effectivePage === "sales" && sellerSection === "sale" && <button type="button" aria-expanded={sellerVoiceOpen}
+                onClick={() => setSellerVoiceOpen(open => !open)} className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold">
+                <Bot size={19}/> <span>Órbit por voz</span>
+              </button>}
+              <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
+              <StorageStatus userId={w.user?.uid} />
+              <div className="hidden min-w-0 sm:block"><SessionGreeting user={w.user} member={member} showPhoto={false} /></div>
+              <PosInfo section={effectivePage === "communication" ? "communication" : sellerSection} saleStep={sellerSaleStep} />
+              <button type="button" aria-label="Menu do vendedor" aria-expanded={sellerMenuOpen}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-400/40"
+                onClick={() => setSellerMenuOpen(true)}><Menu size={20}/></button>
+              </div>
+            </div>}
+            {!sellerMode && <div className="flex min-w-0 w-full flex-1 basis-full items-center gap-1.5 sm:gap-3 xl:basis-auto">
+              {!sellerMode && (backRegistry.back || shortcutReturn?.destination === page) && (
                 <button
                   type="button"
                   aria-label={t("header.backLabel")}
@@ -760,21 +823,27 @@ export default function App() {
                   <span className="hidden sm:inline">{t("header.back")}</span>
                 </button>
               )}
-              <button
+              {!sellerMode && <button
                 type="button"
                 aria-label={t("menu")}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl lg:hidden"
                 onClick={() => setMobile(!mobile)}
               >
                 <Menu size={20} />
-              </button>
-              <span className="min-w-0 truncate text-xs text-slate-500 dark:text-slate-300 sm:text-sm">
+              </button>}
+              {!sellerMode && <span className="min-w-0 truncate text-xs text-slate-500 dark:text-slate-300 sm:text-sm">
                 <span className="hidden sm:inline">{t("workspace")} / </span>
                 <b className="font-medium text-ink">{t("nav." + page)}</b>
-              </span>
-            </div>
-            <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
+              </span>}
+            </div>}
+            {!sellerMode && <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-1 sm:justify-end xl:flex-none">
+                {effectivePage === "products" && <button type="button"
+                  aria-expanded={productVoiceOpen} disabled={productVoiceOpen && activeVoiceListening}
+                  onClick={() => setProductVoiceOpen(open => !open)}
+                  className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold disabled:opacity-60">
+                  <Bot size={19}/> <span>Órbit por voz</span>
+                </button>}
                 <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
                 <StorageStatus userId={w.user?.uid} />
               </div>
@@ -782,7 +851,7 @@ export default function App() {
                 <div className="w-[min(42vw,16rem)] min-w-0 shrink-0 xl:w-56 xl:max-w-none xl:flex-none">
                   <SessionGreeting user={w.user} member={member} showPhoto={compactSidebar} />
                 </div>
-                <NotificationControls user={w.user} tenantId={w.tenantId} />
+                {!sellerMode && <NotificationControls user={w.user} tenantId={w.tenantId} />}
                 <button
                   type="button"
                   onClick={toggleTheme}
@@ -803,7 +872,7 @@ export default function App() {
                   <RefreshCw size={17} />
                 </button>
               </div>
-            </div>
+            </div>}
           </header>
           <div className="w-full p-4 lg:p-6">
             {!isFirebase && (
@@ -825,8 +894,8 @@ export default function App() {
                 )}
               </div>
             )}
-            {showOrbitWelcome && <OrbitWelcome onDismiss={dismissOrbitWelcome} onRestartTour={() => { dismissOrbitWelcome(); document.querySelector("[data-help-tour-trigger]")?.click(); }} onOpenWebsite={() => { dismissOrbitWelcome(); navigate("website"); }} />}
-            <div
+            {!sellerMode && showOrbitWelcome && <OrbitWelcome onDismiss={dismissOrbitWelcome} onRestartTour={() => { dismissOrbitWelcome(); document.querySelector("[data-help-tour-trigger]")?.click(); }} onOpenWebsite={() => { dismissOrbitWelcome(); navigate("website"); }} />}
+            {!sellerMode && <div
               className="mb-8 flex items-end justify-between"
               data-help-title
             >
@@ -848,7 +917,7 @@ export default function App() {
                   year: "numeric",
                 })}
               </span>
-            </div>
+            </div>}
             {feedback && (
               <div
                 role={feedback.kind === "error" ? "alert" : "status"}
@@ -870,7 +939,7 @@ export default function App() {
                 </button>
               </div>
             )}
-            {w.error && (
+            {!sellerMode && w.error && (
               <div
                 role="alert"
                 className="mb-5 rounded-xl bg-red-50 dark:bg-red-950 p-4 text-sm text-red-700 dark:text-red-300"
@@ -884,7 +953,7 @@ export default function App() {
                 </button>
               </div>
             )}
-            {w.notice && (
+            {!sellerMode && w.notice && (
               <div
                 role="status"
                 className="mb-5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 p-4 text-sm text-brand"
@@ -937,7 +1006,7 @@ export default function App() {
                                   w.tenantId +
                                   ":" +
                                   (pageKey === "sales"
-                                    ? saleContext?.token || "default"
+                                    ? (sellerMode ? sellerSection + ":" + sellerVisit : saleContext?.token || "default")
                                     : pageKey)
                                 }
                                 {...viewProps}
@@ -960,7 +1029,7 @@ export default function App() {
             </div>
           </div>
           {supportReporter}
-          <footer className="border-t border-slate-200 dark:border-slate-700 px-6 py-5 text-center text-xs leading-6 text-slate-500 dark:text-slate-400 lg:px-10">
+          {!sellerMode && <footer className="border-t border-slate-200 dark:border-slate-700 px-6 py-5 text-center text-xs leading-6 text-slate-500 dark:text-slate-400 lg:px-10">
             <p className="font-medium">Ambiente em fase de desenvolvimento por Yuri Takeo Miyazaki.</p>
             <p>
               Contato: <a className="underline" href="https://wa.me/5527988792730" target="_blank" rel="noreferrer">WhatsApp +55 (27) 9 8879-2730</a>
@@ -969,7 +1038,7 @@ export default function App() {
             </p>
             <p>Previsão de lançamento: 01/01/2027.</p>
             <p className="mt-1"><AppVersion /></p>
-          </footer>
+          </footer>}
         </main>
       </div>
       {pendingVoiceNavigation && (

@@ -184,6 +184,11 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantId
                   <Cell>{money(customerSummary(safeData, customer.id).balance, settings.currency)}</Cell>
                   <Cell><div className="flex gap-2">
                     <Button secondary onClick={() => setSelected(customer.id)}>{t("saleFlow.statement")}</Button>
+                    {can(member, "customers.manage") && !customer.archived && <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" className="w-auto" checked={customer.allowSellerSelection === true} disabled={busy}
+                        onChange={event => run("customerSaleAccess", {customerId:customer.id, allowed:event.target.checked})} />
+                      Permitir seleção no PDV do vendedor
+                    </label>}
                     <ManageItem item={customer} collection="customers" member={member} run={run} busy={busy} />
                     {can(member, "sales.create") && !customer.archived && <Button secondary onClick={() => onNewSale(customer.id)}>{t("saleFlow.newSale")}</Button>}
                   </div></Cell>

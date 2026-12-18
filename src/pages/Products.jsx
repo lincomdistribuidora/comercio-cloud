@@ -1,3 +1,4 @@
+import { DEFAULT_PRODUCT_CATEGORIES } from "../domain/productCategories";
 import { ProductPaymentPrices } from "../components/ProductPaymentPrices";
 import { InventoryCountFields } from "../components/InventoryCountFields";
 import { Autocomplete } from "../components/Autocomplete";
@@ -9,14 +10,14 @@ import { searchProducts } from "../domain/productDiscovery";
 import { ManageItem } from "../components/ManageItem";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { announceOrbitFeedback } from "../application/orbitFeedback";
-import { Check, Eraser, X as XIcon } from "lucide-react";
+import { Check, Eraser, X as XIcon, Bot, Mic, SlidersHorizontal, MessagesSquare, Lightbulb, ListChecks, CircleAlert, Package, Palette, Image as ImageIcon, FileText, Eye, ReceiptText, Coins, PencilLine, Sparkles, Settings2, Search, List as ListIcon, Archive, LayoutGrid, Table2 } from "lucide-react";
 import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Card, Table, Cell } from "../components/ui";
+import { Button, Field, Table, Cell } from "../components/ui";
 import {
   can,
   cents,
@@ -31,22 +32,6 @@ const DEFAULT_PRODUCT_ICONS = [
   { id: "wine", label: "Vinho", glyph: "wine" },
 ];
 const ICON_GLYPHS = { drink: "🥤", candy: "🍬", cigarette: "🚬", package: "📦", cart: "🛒", wine: "🍷", coffee: "☕", milk: "🥛", tag: "🏷️", box: "🧰" };
-const DEFAULT_PRODUCT_CATEGORIES = [
-  { name: "Bebidas", description: "Bebidas em geral, incluindo água, sucos e refrigerantes.", iconId: "drink", isDefault: true },
-  { name: "Comidas", description: "Alimentos, refeições e acompanhamentos.", iconId: "package", isDefault: true },
-  { name: "Balas", description: "Balas e doces embalados.", iconId: "candy", isDefault: true },
-  { name: "Cigarros", description: "Cigarros e produtos relacionados.", iconId: "cigarette", isDefault: true },
-  { name: "Cervejas", description: "Cervejas, long neck e chopp.", iconId: "drink", isDefault: true },
-  { name: "Whisky", description: "Uísques e destilados similares.", iconId: "wine", isDefault: true },
-  { name: "Drinks", description: "Drinks e bebidas preparadas.", iconId: "drink", isDefault: true },
-  { name: "Vinho", description: "Vinhos e espumantes.", iconId: "wine", isDefault: true },
-  { name: "Salgadinhos", description: "Salgadinhos e snacks.", iconId: "package", isDefault: true },
-  { name: "Amendoim", description: "Amendoim e petiscos.", iconId: "package", isDefault: true },
-  { name: "Seda para tabaco", description: "Sedas para enrolar tabaco.", iconId: "cigarette", isDefault: true },
-  { name: "Tabaco", description: "Tabaco e fumo.", iconId: "cigarette", isDefault: true },
-  { name: "Piteira", description: "Piteiras para tabaco.", iconId: "cigarette", isDefault: true },
-  { name: "Refrigerantes", description: "Refrigerantes em garrafa ou lata.", iconId: "drink", isDefault: true },
-];
 const normalizeCategoryKey = (value) => String(value || "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLocaleLowerCase("pt-BR");
 const normalizedVoice = (value) => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
 
@@ -121,6 +106,21 @@ function sanitizeProductIconSvg(source) {
 }
 
 /** Cadastro de produto; embalagem tem fator fixo e preço é sempre por unidade-base. */
+function ProductVoiceModes({ mode, onChange, canEdit, disabled }) {
+  return <div className="flex flex-wrap gap-2" role="group" aria-label="Operação por voz">
+    <Button type="button" secondary={mode !== "search"} aria-pressed={mode === "search"} disabled={disabled}
+      onClick={() => onChange("search")}><Search size={16} className="mr-2 inline" /> Buscar produtos</Button>
+    {canEdit && <Button type="button" secondary={mode !== "product"} aria-pressed={mode === "product"} disabled={disabled}
+      onClick={() => onChange("product")}><PencilLine size={16} className="mr-2 inline" /> Cadastrar produto</Button>}
+  </div>;
+}
+
+function ProductSectionIcon({ icon: Icon }) {
+  return <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-cyan-700/10 text-cyan-800 dark:bg-cyan-400/15 dark:text-cyan-200" aria-hidden="true">
+    <Icon size={19} />
+  </span>;
+}
+
 function ProductDisclosureIcon({ open }) {
   return (
     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-slate-300 text-slate-700 dark:border-slate-600 dark:text-slate-200" aria-hidden="true">
@@ -131,9 +131,11 @@ function ProductDisclosureIcon({ open }) {
   );
 }
 
-export function Products({ data: d, member, run, busy, tenantId }) {
+export function Products({ data: d, member, run, busy, tenantId, productVoiceOpen: voicePanelOpen = false, setProductVoiceOpen: setVoicePanelOpen }) {
   const { t } = useTranslation();
   const [showArchived, setShowArchived] = useState(false);
+  const [listCardOpen, setListCardOpen] = useState(false);
+  const [newCardOpen, setNewCardOpen] = useState(() => !d.products?.length);
   const [variantFilter, setVariantFilter] = useState("");
   const [viewMode, setViewMode] = useState("cards");
   const formRef = useRef(null);
@@ -151,6 +153,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [uploading, setUploading] = useState(false),
     [voiceResult, setVoiceResult] = useState(null),
     [voiceListening, setVoiceListening] = useState(false),
+    [searchVoiceListening, setSearchVoiceListening] = useState(false),
+    [voicePurpose, setVoicePurpose] = useState(() => can(member, "products.write") && !d.products?.length ? "product" : "search"),
     [voiceEditingField, setVoiceEditingField] = useState(""),
     [voiceAttentionExpanded, setVoiceAttentionExpanded] = useState(true),
     [voiceSelectedExampleExpanded, setVoiceSelectedExampleExpanded] = useState(true),
@@ -300,7 +304,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     values.productColor = String(product.productColor || "#0f766e");
     return values;
   }
-  function resetVoiceProductForm(product = null) {
+  function resetVoiceProductForm(product = null, openVoice = false) {
     voiceTargetFieldRef.current = [];
     voiceFocusedFieldRef.current = null;
     const values = voiceValuesFromProduct(product);
@@ -309,6 +313,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setUppercaseSuggestions(false);
     setSubmitError("");
     setVoiceListening(false);
+    setVoicePanelOpen?.(openVoice);
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
     setSelectedVoiceProposals([]);
@@ -668,6 +673,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }
   }
   const allowed = can(member, "products.write");
+
   const voiceFieldLabels = {
     name: "Nome do produto",
     sku: "Código do produto",
@@ -1737,6 +1743,13 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     if (openingInventory && (f.inventoryCount === "" || !Number.isSafeInteger(openingInventory.counted) || openingInventory.counted < 0 || !openingInventory.reason?.trim())) {
       setSubmitError("Informe uma quantidade válida e o motivo do inventário."); return;
     }
+    const adjustment = edit && openInventory && can(member, "stock.adjust")
+      ? { productId:edit.id, expectedStock:edit.stock, counted:Number(f.inventoryCount),
+          reason:f.inventoryReason, kind:"count", requestId:crypto.randomUUID() } : null;
+    if (adjustment && (f.inventoryCount === "" || !Number.isSafeInteger(adjustment.counted) ||
+        adjustment.counted < 0 || !adjustment.reason?.trim())) {
+      setSubmitError("Informe uma quantidade válida e o motivo do ajuste de estoque."); return;
+    }
     const previousImageId = edit?.imageId || "";
     const nextImageId = stagedImageId || previousImageId;
     const ok = await run("product", {
@@ -1754,6 +1767,14 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       cost: cents(f.cost),
     });
     if (ok) {
+      if (adjustment) {
+        const counted = await run("inventoryCount", adjustment);
+        if (!counted) {
+          setSubmitError("Produto salvo, mas o estoque não foi ajustado. Atualize o saldo e revise a contagem em Estoque.");
+          setOpenInventory(false);
+          return;
+        }
+      }
       if (stagedImageId && previousImageId && previousImageId !== stagedImageId)
         await productImages.remove(tenantId, previousImageId).catch(() => {});
       setStagedImageId("");
@@ -1762,6 +1783,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       el.reset();
       setEdit(null);
       setCreating(false);
+      setNewCardOpen(false);
+      setVoicePanelOpen?.(false);
       setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);
       setVoiceListening(false);
@@ -1771,36 +1794,289 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     () => {
       setEdit(null);
       setCreating(false);
+      setNewCardOpen(false);
+      setVoicePanelOpen?.(false);
       setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);
       setVoiceListening(false);
       discardStagedImage();
       clearProductImageSearch();
     },
-    !!edit || creating,
+    newCardOpen && (!!edit || creating),
     10,
   );
+  // O cabeçalho abre o editor antes de iniciar o cadastro por voz.
+  useEffect(() => {
+    if (!allowed) return undefined;
+    if (voicePanelOpen && voicePurpose === "product" && !newCardOpen) {
+      const frame = requestAnimationFrame(() => setNewCardOpen(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    if (!newCardOpen || edit || creating) return undefined;
+    const frame = requestAnimationFrame(() => {
+      setOpenInventory(false);
+      setCreating(true);
+      resetVoiceProductForm(null, voicePanelOpen && voicePurpose === "product");
+      clearProductImageSearch();
+      setBarcode("");
+      setImageError("");
+    });
+    return () => cancelAnimationFrame(frame);
+  });
   const missingRequiredProductFields = missingRequiredVoiceFieldNames(productFormValues);
   const selectedExample = selectedVoiceExample();
   return (
     <div className="space-y-6">
-      <OrbitAIStatus />
-      {allowed && !edit && !creating && (
-        <Button
-          onClick={() => {
-            setOpenInventory(false);
-            setCreating(true);
-            resetVoiceProductForm(null);
-            clearProductImageSearch();
-            setBarcode("");
-            setImageError("");
-          }}
-        >
-          {t("products.new")}
-        </Button>
+      <section hidden={!voicePanelOpen || voicePurpose !== "search"} role="dialog" aria-label="Órbit por voz para produtos"
+        className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
+          <Button type="button" secondary disabled={searchVoiceListening || voiceListening} onClick={() => setVoicePanelOpen?.(false)}>Fechar</Button>
+        </div>
+        <ProductVoiceModes mode={voicePurpose} onChange={setVoicePurpose} canEdit={allowed} disabled={searchVoiceListening || voiceListening} />
+        <div className="space-y-3 rounded-xl border border-cyan-300/40 p-3">
+          <div className="flex items-center gap-2"><ProductSectionIcon icon={Search} /><div>
+            <h3 className="font-semibold">Buscar produtos</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300">Fale nome, marca, categoria, tamanho ou código. Confirme a busca para ver os resultados.</p>
+          </div></div>
+          <VoiceDictation showVoicePreference={false} hideVoiceSettings member={member} tenantId={tenantId} run={run}
+            requireProfile={d.settings?.requireVoiceProfile === true} contextLabel="busca de produtos"
+            onListeningChange={setSearchVoiceListening} onUtterance={text => setVoiceSearchProposal(text.trim())}
+            label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
+          {voiceSearchProposal && <div className="space-y-2 rounded-lg border border-cyan-300/40 p-3 text-sm">
+            <p>Busca sugerida: <b>{voiceSearchProposal}</b></p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" disabled={searchVoiceListening} onClick={() => {
+                setSearch(voiceSearchProposal); setVoiceSearchProposal(""); setPage(1); setListCardOpen(true); setVoicePanelOpen?.(false);
+                requestAnimationFrame(() => document.getElementById("product-list-card")?.scrollIntoView({block:"start"}));
+              }}>Pesquisar</Button>
+              <Button type="button" secondary onClick={() => setVoiceSearchProposal("")}>Descartar</Button>
+            </div>
+          </div>}
+        </div>
+      </section>
+      <details id="product-list-card" open={listCardOpen}
+        onToggle={event => { if (event.target === event.currentTarget) setListCardOpen(event.currentTarget.open); }}
+        className="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-700">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+          <ProductSectionIcon icon={ListIcon} />
+          <span className="min-w-0 flex-1"><span className="block font-semibold">Listar produto</span>
+            <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">Busque, filtre e consulte os produtos cadastrados.</span></span>
+          <ProductDisclosureIcon open={listCardOpen} />
+        </summary>
+        <div className="space-y-4 border-t border-slate-200 p-5 dark:border-slate-700">
+      {member.role === "owner" && d.products.length > 0 && (
+        <label className="flex items-center gap-3 text-sm">
+          <input
+            className="h-4 w-4"
+            name="showArchived"
+            type="checkbox"
+            checked={showArchived}
+            onChange={(e) => setShowArchived(e.target.checked)}
+          />
+          <Archive size={16} aria-hidden="true" /> {t("management.showArchived")}
+        </label>
       )}
-      {allowed && (edit || creating) && (
-        <Card title={t(edit ? "products.edit" : "products.new")} collapsible defaultOpen={!!edit} description="Abra para cadastrar ou editar um produto.">
+
+        {d.products.length === 0 ? (
+          <div className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">
+            Quando seus produtos forem carregados, eles serão exibidos aqui.
+          </div>
+        ) : (
+          <>
+        <section className="space-y-3 rounded-xl border border-slate-400/30 p-3" aria-label="Busca e filtros">
+          <div className="flex items-center gap-2 font-semibold"><SlidersHorizontal size={18} className="text-cyan-700 dark:text-cyan-300" /> Busca e filtros</div>
+        <div>
+          <Field label="Buscar em todos os dados do produto" type="search" name="productSearch" autoComplete="off"
+            value={search} onChange={event => { setSearch(event.target.value); setPage(1); }}
+            placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras" />
+        </div>
+        <div className="mb-4 grid gap-4 sm:grid-cols-3">
+          <Field label={u("category")}>
+            <Autocomplete
+              value={category}
+              onChange={(id) => {
+                setCategory(id);
+                setPage(1);
+              }}
+              placeholder={u("allCategories")}
+              options={categories.map((c) => ({ value: c, label: c }))}
+            />
+          </Field>
+          <Field label={u("allSizes")}>
+            <select name="variantFilter" value={variantFilter} onChange={(e) => { setVariantFilter(e.target.value); setPage(1); }}>
+              <option value="">{u("allSizes")}</option>
+              {variants.map((variant) => <option key={variant} value={variant}>{variant}</option>)}
+            </select>
+          </Field>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              className="w-auto"
+              name="lowOnly"
+              type="checkbox"
+              checked={lowOnly}
+              onChange={(e) => {
+                setLowOnly(e.target.checked);
+                setPage(1);
+              }}
+            />
+            {u("onlyRestock")}
+          </label>
+        </div>
+        </section>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">{filtered.length} {u("productsFound")}</p>
+          <div className="flex gap-2">
+            <Button type="button" secondary={viewMode !== "cards"} onClick={() => setViewMode("cards")} aria-pressed={viewMode === "cards"}><LayoutGrid size={16} className="mr-2 inline" />{u("viewCards")}</Button>
+            <Button type="button" secondary={viewMode !== "table"} onClick={() => setViewMode("table")} aria-pressed={viewMode === "table"}><Table2 size={16} className="mr-2 inline" />{u("viewTable")}</Button>
+          </div>
+        </div>
+        {viewMode === "cards" ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {rows.map((display) => {
+              const p = d.products.find((item) => item.id === display.id);
+              const cardIcon = productIconOptions.find((item) => item.id === p.productIcon) || productIconOptions.find((item) => item.id === "cart");
+              const cardColor = /^#[0-9a-f]{6}$/i.test(p.productColor || "") ? p.productColor : "#0f766e";
+              return <article key={p.id} className="rounded-xl border border-t-4 bg-surface p-4 shadow-sm" style={{ borderColor: cardColor }}>
+                <div className="flex items-start gap-3">
+                  {p.imageId && <div className="space-y-1"><ProductImage tenantId={tenantId} product={p} />{p.imageSource && <a className="block text-[10px] text-slate-500 underline" href={p.imageSource.startsWith("https://world.openfoodfacts.org/") ? p.imageSource : "https://world.openfoodfacts.org"} target="_blank" rel="noreferrer">Fonte: Open Food Facts (CC BY-SA)</a>}</div>}
+                  <div className="min-w-0 flex-1">
+                    <b className="block">{p.namingMode === "invoice" && p.invoiceName ? p.invoiceName : p.name}</b>
+                    <p className="text-sm font-semibold">{p.variant || `${p.packName} × ${p.packSize}`}</p>
+                    <p className="text-xs text-slate-500">{p.productFamily ? `${p.productFamily} • ` : ""}{p.category || u("uncategorized")} {p.sku ? `• ${p.sku}` : ""}</p>
+                  </div>
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-white shadow-sm" style={{ backgroundColor: cardColor }} aria-label={`Ícone: ${cardIcon?.label || "produto"}`}>
+                    {renderProductIcon(cardIcon, cardIcon?.id, "text-xl")}
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
+                  <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
+                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setOpenInventory(false); setEdit(p); setNewCardOpen(true); resetVoiceProductForm(p); clearProductImageSearch();
+      setCreating(false); setBarcode(p.barcode || ""); setImageError(""); requestAnimationFrame(() => document.getElementById("product-editor-card")?.scrollIntoView({block:"start"})); }}>{t("edit")}</Button>}
+                </div>
+              </article>;
+            })}
+          </div>
+        ) : (
+          <Table
+          headers={[
+            { key: "name", label: t("product") },
+            { key: "variant", label: u("productSize") },
+            { key: "stock", label: t("nav.stock") },
+            { key: "price", label: t("products.price") },
+            t("actions"),
+          ]}
+          sort={sort}
+          onSort={(key) => {
+            setSort({
+              key,
+              direction:
+                sort.key === key && sort.direction === "asc" ? "desc" : "asc",
+            });
+            setPage(1);
+          }}
+          empty={!rows.length}
+        >
+          {rows.map((display) => {
+            const p = d.products.find((p) => p.id === display.id);
+            return (
+              <tr key={p.id}>
+                <Cell>
+                  <div className="flex items-center gap-3">
+                    <ProductImage tenantId={tenantId} product={p} />
+                    <div>
+                      <b>
+                        {p.namingMode === "invoice" && p.invoiceName
+                          ? p.invoiceName
+                          : p.name}
+                      </b>
+                      <p className="text-xs">
+                        {p.category || u("uncategorized")}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-400 dark:text-slate-400">
+                    {p.sku}
+                  </p>
+                </Cell>
+                <Cell>
+                  {p.variant || `${p.packName} × ${p.packSize}`}
+                </Cell>
+                <Cell>
+                  {p.stock} {p.unit}
+                  <p className="text-xs">
+                    {t("reports.minStock")}: {p.minStock || 0} •{" "}
+                    {t("reports." + stockStatus(p))}
+                  </p>
+                </Cell>
+                <Cell>{money(p.price, d.settings.currency)}</Cell>
+                <Cell>
+                  <ManageItem
+                    item={p}
+                    collection="products"
+                    member={member}
+                    run={run}
+                    busy={busy}
+                  />
+                  {allowed && !p.archived && (
+                    <Button
+                      secondary
+                      onClick={() => {
+                        setOpenInventory(false); setEdit(p); setNewCardOpen(true); resetVoiceProductForm(p); clearProductImageSearch();
+                        setCreating(false);
+                        setBarcode(p.barcode || "");
+                        setImageError("");
+                        requestAnimationFrame(() => document.getElementById("product-editor-card")?.scrollIntoView({block:"start"}));
+                      }}
+                    >
+                      {t("edit")}
+                    </Button>
+                  )}
+                </Cell>
+              </tr>
+            );
+          })}
+        </Table>
+        )}
+        {filtered.length > 0 && (
+        <div className="mt-4 flex items-center gap-3">
+          <Button
+            secondary
+            disabled={currentPage <= 1}
+            onClick={() => setPage(currentPage - 1)}
+          >
+            {u("previous")}
+          </Button>
+          <span>
+            {currentPage} / {pages}
+          </span>
+          <Button
+            secondary
+            disabled={currentPage >= pages}
+            onClick={() => setPage(currentPage + 1)}
+          >
+            {u("next")}
+          </Button>
+        </div>
+        )}
+          </>
+        )}
+        </div>
+      </details>
+      {allowed && <details id="product-editor-card" open={newCardOpen}
+        onToggle={event => {
+          if (event.target !== event.currentTarget) return;
+          setNewCardOpen(event.currentTarget.open);
+          if (!event.currentTarget.open && voicePurpose === "product") setVoicePanelOpen?.(false);
+        }}
+        className="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-700">
+        <summary onClick={event => { if (voiceListening) event.preventDefault(); }} className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+          <ProductSectionIcon icon={PencilLine} />
+          <span className="min-w-0 flex-1"><span className="block font-semibold">{t(edit ? "products.edit" : "products.new")}</span>
+            <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">Cadastre um produto ou revise os dados em edição.</span></span>
+          <ProductDisclosureIcon open={newCardOpen} />
+        </summary>
+        {(edit || creating) && <div className="border-t border-slate-200 p-5 dark:border-slate-700">
           <form
             ref={formRef}
             key={edit?.id || "new"}
@@ -1815,31 +2091,64 @@ export function Products({ data: d, member, run, busy, tenantId }) {
              onChange={handleProductFormChange}
              className="grid gap-4 sm:grid-cols-3"
           >
+            <section hidden={!voicePanelOpen || voicePurpose !== "product"} role="dialog" aria-label="Órbit por voz" className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
+                <Button type="button" secondary disabled={voiceListening} onClick={() => setVoicePanelOpen(false)}>Fechar</Button>
+              </div>
+              <ProductVoiceModes mode={voicePurpose} onChange={setVoicePurpose} canEdit={allowed} disabled={voiceListening || searchVoiceListening} />
+              <OrbitAIStatus />
+              <p className="text-sm text-slate-600 dark:text-slate-300">Fale sobre o produto. As sugestões ficam disponíveis para revisão no cadastro.</p>
+              <VoiceDictation contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} settingsPortalId="product-voice-settings" settingsPortalTarget={productVoiceSettingsTarget} onRequestVoiceSettings={() => {
+                setOrbitAssistantExpanded(true); setVoiceConfigurationExpanded(true);
+                requestAnimationFrame(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({block:"start"}));
+              }} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
+                        ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
+                        transcript: "",
+                        heard: "",
+                        missing: missingVoiceFields(),
+                        message: selectedPendingField.length
+                          ? "Nova fala iniciada. Modo individual ativo; as sugestões anteriores foram mantidas."
+                          : "Órbit ativo no modo geral. Fale naturalmente; as sugestões anteriores serão mantidas.",
+                      }))} label="Ativar Orbit" activeLabel="Parar Orbit" />
+              {voiceResult?.heard && <p className="rounded-lg bg-cyan-50 p-3 text-sm dark:bg-cyan-950/40"><b>Última fala:</b> {voiceResult.heard}</p>}
+              {voiceResult?.message && <p role="status" className="text-sm">{voiceResult.message}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" secondary disabled={voiceListening} onClick={() => {
+                  setOrbitAssistantExpanded(true); setVoiceConfigurationExpanded(true); 
+                  requestAnimationFrame(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({block:"start"}));
+                }}><Settings2 size={16} className="mr-2 inline" /> Configurações</Button>
+                <Button type="button" secondary disabled={voiceListening} onClick={() => {
+                  setOrbitAssistantExpanded(true); setOrbitConversationExpanded(true); setVoiceSuggestionsExpanded(true); 
+                  requestAnimationFrame(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({block:"start"}));
+                }}><ListChecks size={16} className="mr-2 inline" /> Revisar sugestões</Button>
+              </div>
             <details
               id="orbit-product-assistant"
               open={orbitAssistantExpanded}
               onToggle={(event) => {
-                const isOpen = event.currentTarget.open;
-                setOrbitAssistantExpanded(isOpen);
+                if (event.target !== event.currentTarget) return;
+                setOrbitAssistantExpanded(event.currentTarget.open);
               }}
               className="sm:col-span-3 rounded-xl border border-cyan-300/50 bg-cyan-50 dark:border-cyan-800/60 dark:bg-cyan-950/20"
             >
               <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-700 text-xl text-white" aria-hidden="true">🤖</span>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-700 text-xl text-white" aria-hidden="true"><Bot size={22} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">Preencher com o Órbit</span>
-                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Configure a fala e depois revise as sugestões antes de aplicar.</span>
+                  <span className="block font-semibold">Configurações e revisão do Órbit</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Configure a fala e revise os campos sugeridos.</span>
                 </span>
                 <ProductDisclosureIcon open={orbitAssistantExpanded} />
               </summary>
               <div className="space-y-3 border-t border-cyan-300/50 p-4 dark:border-cyan-800/60">
               <details
                 open={voiceConfigurationExpanded}
-                onToggle={(event) => setVoiceConfigurationExpanded(event.currentTarget.open)}
+                onToggle={(event) => { if (event.target === event.currentTarget) setVoiceConfigurationExpanded(event.currentTarget.open); }}
                 className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                  <span className="min-w-0">
+                  <ProductSectionIcon icon={SlidersHorizontal} />
+                  <span className="min-w-0 flex-1">
                     <span className="block font-semibold">1. Configurações da fala</span>
                     <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Defina caixa alta e escolha quais campos o Órbit deve considerar.</span>
                   </span>
@@ -1866,11 +2175,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 
               <details
                 open={orbitConversationExpanded}
-                onToggle={(event) => setOrbitConversationExpanded(event.currentTarget.open)}
+                onToggle={(event) => { if (event.target === event.currentTarget) setOrbitConversationExpanded(event.currentTarget.open); }}
                 className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                  <span className="min-w-0">
+                  <ProductSectionIcon icon={MessagesSquare} />
+                  <span className="min-w-0 flex-1">
                     <span className="block font-semibold">2. Operações e sugestões</span>
                     <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Fale com o Órbit, confira o que ele reconheceu e revise os campos antes de aplicar.</span>
                   </span>
@@ -1879,23 +2189,16 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <div className="space-y-3 border-t border-cyan-200 p-3 dark:border-cyan-900">
 <details
                     open={voiceMicrophoneExpanded}
-                    onToggle={(event) => setVoiceMicrophoneExpanded(event.currentTarget.open)}
+                    onToggle={(event) => { if (event.target === event.currentTarget) setVoiceMicrophoneExpanded(event.currentTarget.open); }}
                     className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
                   >
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                      <span>Microfone e conversa com o Órbit</span>
+                  <ProductSectionIcon icon={Mic} />
+                      <span className="min-w-0 flex-1"><span className="block">Microfone e conversa com o Órbit</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Abra o microfone e acompanhe a última fala.</span></span>
                       <ProductDisclosureIcon open={voiceMicrophoneExpanded} />
                     </summary>
                     <div className="space-y-3 border-t border-cyan-200 p-3 dark:border-cyan-900">
-                      <VoiceDictation floating contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} settingsPortalId="product-voice-settings" settingsPortalTarget={productVoiceSettingsTarget} onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
-                        ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
-                        transcript: "",
-                        heard: "",
-                        missing: missingVoiceFields(),
-                        message: selectedPendingField.length
-                          ? "Nova fala iniciada. Modo individual ativo; as sugestões anteriores foram mantidas."
-                          : "Órbit ativo no modo geral. Fale naturalmente; as sugestões anteriores serão mantidas.",
-                      }))} label="Ativar Orbit" activeLabel="Parar Orbit" />
+                      <p className="text-xs text-slate-500">Use o microfone no topo deste painel para falar com o Órbit.</p>
                       {voiceResult?.heard && <p className="rounded-md bg-cyan-100 p-3 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
                       {voiceResult?.message && <p role="status" className="rounded-md border border-cyan-300 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
                     </div>
@@ -1903,11 +2206,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 
                   <details
                     open={voiceExampleExpanded}
-                    onToggle={(event) => setVoiceExampleExpanded(event.currentTarget.open)}
+                    onToggle={(event) => { if (event.target === event.currentTarget) setVoiceExampleExpanded(event.currentTarget.open); }}
                     className="rounded-xl border-2 border-emerald-500 bg-emerald-50 text-sm dark:border-emerald-700 dark:bg-emerald-950/30"
                   >
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold text-emerald-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 dark:text-emerald-100">
-                      <span>Exemplo de fala · somente itens obrigatórios</span>
+                  <ProductSectionIcon icon={Lightbulb} />
+                      <span className="min-w-0 flex-1"><span className="block">Exemplo de fala · somente itens obrigatórios</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Veja uma frase de exemplo para os dados obrigatórios.</span></span>
                       <ProductDisclosureIcon open={voiceExampleExpanded} />
                     </summary>
                     <div className="space-y-2 border-t border-emerald-300 p-3 dark:border-emerald-800">
@@ -1920,10 +2224,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   {selectedExample && (
                     <details
                       open={voiceSelectedExampleExpanded}
-                      onToggle={(event) => setVoiceSelectedExampleExpanded(event.currentTarget.open)}
+                      onToggle={(event) => { if (event.target === event.currentTarget) setVoiceSelectedExampleExpanded(event.currentTarget.open); }}
                       className="rounded-xl border border-cyan-400 bg-cyan-50 text-sm dark:border-cyan-700 dark:bg-cyan-950/25"
                     >
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold text-cyan-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-700 dark:text-cyan-100">
+                  <ProductSectionIcon icon={Lightbulb} />
                         <span>Exemplo de fala · {selectedExample.count ? `${selectedExample.count} campo(s) faltando` : "campos selecionados já preenchidos"}</span>
                         <ProductDisclosureIcon open={voiceSelectedExampleExpanded} />
                       </summary>
@@ -1954,11 +2259,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 
                   <details
                     open={voiceGuidanceExpanded}
-                    onToggle={(event) => setVoiceGuidanceExpanded(event.currentTarget.open)}
+                    onToggle={(event) => { if (event.target === event.currentTarget) setVoiceGuidanceExpanded(event.currentTarget.open); }}
                     className="rounded-xl border border-slate-300 bg-white/70 dark:border-slate-700 dark:bg-slate-950/30"
                   >
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                      <span>Orientações adicionais</span>
+                  <ProductSectionIcon icon={Sparkles} />
+                      <span className="min-w-0 flex-1"><span className="block">Orientações adicionais</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Consulte dicas para falar sobre o produto.</span></span>
                       <ProductDisclosureIcon open={voiceGuidanceExpanded} />
                     </summary>
                     <p className="border-t border-slate-200 p-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">{u("voiceProductHint")}</p>
@@ -1967,10 +2273,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 {voiceResult && (
                     <details
                       open={voiceAttentionExpanded}
-                      onToggle={(event) => setVoiceAttentionExpanded(event.currentTarget.open)}
+                      onToggle={(event) => { if (event.target === event.currentTarget) setVoiceAttentionExpanded(event.currentTarget.open); }}
                       className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 text-sm dark:border-amber-600 dark:bg-amber-950/30"
                     >
                       <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-3 text-amber-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600 dark:text-amber-100">
+                  <ProductSectionIcon icon={CircleAlert} />
                         <span>
                           <span className="block font-semibold">{currentVoiceMissing.length ? "Campos que ainda precisam de atenção" : "Campos do formulário conferidos"}</span>
                           <span className="mt-1 block text-amber-900 dark:text-amber-100">{currentVoiceMissing.length ? "Os campos vazios abaixo ainda precisam de atenção. O preenchimento é atualizado conforme você digita; aceite uma sugestão completa para aplicá-la diretamente." : "Não há campos vazios acompanhados pelo Orbit."}</span>
@@ -2076,10 +2383,11 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               {voiceResult?.proposals?.length > 0 && (
                 <details
                   open={voiceSuggestionsExpanded}
-                  onToggle={(event) => setVoiceSuggestionsExpanded(event.currentTarget.open)}
+                  onToggle={(event) => { if (event.target === event.currentTarget) setVoiceSuggestionsExpanded(event.currentTarget.open); }}
                   className="mt-3"
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-cyan-200 bg-white/80 px-3 py-2 text-sm font-semibold dark:border-cyan-800 dark:bg-slate-900/70">
+                  <ProductSectionIcon icon={ListChecks} />
                     <span>Sugestões do Órbit ({voiceResult.proposals.length})</span>
                     <ProductDisclosureIcon open={voiceSuggestionsExpanded} />
                   </summary>
@@ -2310,6 +2618,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               </div>
             </details>
 
+            </section>
+
             <details
               id="manual-product-fields"
               open={manualFieldsExpanded}
@@ -2320,7 +2630,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="min-w-0">
+                  <ProductSectionIcon icon={PencilLine} />
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Preenchimento manual</span>
                   <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Abra os grupos que deseja preencher. Todos começam recolhidos; o botão Salvar permanece disponível abaixo.</span>
                 </span>
@@ -2333,7 +2644,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                  <span className="min-w-0">
+                  <ProductSectionIcon icon={Package} />
+                  <span className="min-w-0 flex-1">
                     <span className="block font-semibold">Identificação e apresentação</span>
                     <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Nome, código, categoria, tamanho e marca do produto.</span>
                   </span>
@@ -2443,7 +2755,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               className="sm:col-span-3 rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="min-w-0">
+                  <ProductSectionIcon icon={Palette} />
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Identidade visual e foto do produto</span>
                   <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Escolha como o produto será reconhecido no cartão e adicione uma foto, se desejar.</span>
                 </span>
@@ -2456,7 +2769,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   className="min-w-0 space-y-3 rounded-lg border p-3"
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                    <span className="text-sm font-semibold">Ícone e cor do cartão</span>
+                  <ProductSectionIcon icon={Palette} />
+                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Ícone e cor do cartão</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Defina o ícone e a cor usados para identificar o produto.</span></span>
                     <ProductDisclosureIcon open={productIconExpanded} />
                   </summary>
                   <div>
@@ -2551,7 +2865,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   className="min-w-0 space-y-3 rounded-lg border p-3"
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                    <span className="text-sm font-semibold">Imagem do produto</span>
+                  <ProductSectionIcon icon={ImageIcon} />
+                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Imagem do produto</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Pesquise uma imagem ou envie uma foto.</span></span>
                     <ProductDisclosureIcon open={productImageExpanded} />
                   </summary>
               <p className="mt-1 text-xs text-slate-500">Pesquise uma imagem online ou anexe JPG, PNG ou WebP. Em celulares, use a câmera traseira no seletor de imagem. A foto será associada ao produto ao salvar.</p>
@@ -2619,7 +2934,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="min-w-0">
+                  <ProductSectionIcon icon={FileText} />
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Descrição do produto</span>
                   <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Informe detalhes que ajudam a diferenciar o item.</span>
                 </span>
@@ -2642,7 +2958,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="min-w-0">
+                  <ProductSectionIcon icon={Eye} />
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Prévia do cartão do produto</span>
                   <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Confira como cor, ícone e informações aparecerão na lista.</span>
                 </span>
@@ -2702,7 +3019,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="min-w-0">
+                  <ProductSectionIcon icon={ReceiptText} />
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Dados fiscais e código de barras</span>
                   <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Defina como o produto aparece na nota e informe o código, se houver.</span>
                 </span>
@@ -2744,7 +3062,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="min-w-0">
+                  <ProductSectionIcon icon={Coins} />
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Unidades, preços e estoque</span>
                   <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Configure unidade, embalagem, preço, custo e estoque mínimo.</span>
                 </span>
@@ -2821,9 +3140,9 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             </details>
 
 
-            {!edit && can(member, "stock.adjust") && d.settings?.enabledModules?.includes("stock") && <div className="space-y-3 rounded-xl border border-slate-300 p-4 sm:col-span-3 dark:border-slate-700">
-              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="w-auto" checked={openInventory} onChange={e => setOpenInventory(e.target.checked)} /> Abrir inventário inicial deste produto</label>
-              {openInventory && <InventoryCountFields opening />}
+            {can(member, "stock.adjust") && d.settings?.enabledModules?.includes("stock") && <div className="space-y-3 rounded-xl border border-slate-300 p-4 sm:col-span-3 dark:border-slate-700">
+              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="w-auto" checked={openInventory} onChange={e => setOpenInventory(e.target.checked)} /> {edit ? "Ajustar estoque do produto" : "Registrar estoque inicial"}</label>
+              {openInventory && <InventoryCountFields key={edit?.id || "new"} initialStock={edit?.stock ?? 0} opening={!edit} />}
             </div>}
             <div className="sm:col-span-3 space-y-2">
               {missingRequiredProductFields.length > 0 && (
@@ -2840,6 +3159,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   onClick={() => {
                     setEdit(null);
                     setCreating(false);
+                    setNewCardOpen(false);
+                    setVoicePanelOpen?.(false);
                     setOpenInventory(false);
                     setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);
@@ -2855,220 +3176,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
             </div>
           </form>
 
-        </Card>
-      )}
-      {member.role === "owner" && d.products.length > 0 && (
-        <label className="flex items-center gap-3 text-sm">
-          <input
-            className="h-4 w-4"
-            name="showArchived"
-            type="checkbox"
-            checked={showArchived}
-            onChange={(e) => setShowArchived(e.target.checked)}
-          />
-          {t("management.showArchived")}
-        </label>
-      )}
-      <Card title={t("nav.products")}>
-        {d.products.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">
-            Quando seus produtos forem carregados, eles serão exibidos aqui.
-          </div>
-        ) : (
-          <>
-        <div className="mb-4 rounded-lg border border-cyan-300/50 p-3">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-            <Field
-              label="Buscar em todos os dados do produto"
-              type="search"
-              name="productSearch"
-              autoComplete="off"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras"
-            />
-            <VoiceDictation showVoicePreference={false} hideVoiceSettings onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)} member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} key="product-search-orbit" onUtterance={(text) => setVoiceSearchProposal(text.trim())} label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
-          </div>
-          <p className="mt-2 text-xs text-slate-500">Fale o que você lembra do produto. O Órbit prepara uma pesquisa geral e só aplica depois que você confirmar.</p>
-          {voiceSearchProposal && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-cyan-300/40 p-2 text-sm">
-            <span>Busca sugerida pelo Órbit: <b>{voiceSearchProposal}</b></span>
-            <Button type="button" onClick={() => { setSearch(voiceSearchProposal); setVoiceSearchProposal(""); setPage(1); }}>Pesquisar</Button>
-            <Button type="button" secondary onClick={() => setVoiceSearchProposal("")}>Descartar</Button>
-          </div>}
-        </div>
-        <div className="mb-4 grid gap-4 sm:grid-cols-3">
-          <Field label={u("category")}>
-            <Autocomplete
-              value={category}
-              onChange={(id) => {
-                setCategory(id);
-                setPage(1);
-              }}
-              placeholder={u("allCategories")}
-              options={categories.map((c) => ({ value: c, label: c }))}
-            />
-          </Field>
-          <Field label={u("allSizes")}>
-            <select name="variantFilter" value={variantFilter} onChange={(e) => { setVariantFilter(e.target.value); setPage(1); }}>
-              <option value="">{u("allSizes")}</option>
-              {variants.map((variant) => <option key={variant} value={variant}>{variant}</option>)}
-            </select>
-          </Field>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              className="w-auto"
-              name="lowOnly"
-              type="checkbox"
-              checked={lowOnly}
-              onChange={(e) => {
-                setLowOnly(e.target.checked);
-                setPage(1);
-              }}
-            />
-            {u("onlyRestock")}
-          </label>
-        </div>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm">{filtered.length} {u("productsFound")}</p>
-          <div className="flex gap-2">
-            <Button type="button" secondary={viewMode !== "cards"} onClick={() => setViewMode("cards")} aria-pressed={viewMode === "cards"}>{u("viewCards")}</Button>
-            <Button type="button" secondary={viewMode !== "table"} onClick={() => setViewMode("table")} aria-pressed={viewMode === "table"}>{u("viewTable")}</Button>
-          </div>
-        </div>
-        {viewMode === "cards" ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {rows.map((display) => {
-              const p = d.products.find((item) => item.id === display.id);
-              const cardIcon = productIconOptions.find((item) => item.id === p.productIcon) || productIconOptions.find((item) => item.id === "cart");
-              const cardColor = /^#[0-9a-f]{6}$/i.test(p.productColor || "") ? p.productColor : "#0f766e";
-              return <article key={p.id} className="rounded-xl border border-t-4 bg-surface p-4 shadow-sm" style={{ borderColor: cardColor }}>
-                <div className="flex items-start gap-3">
-                  {p.imageId && <div className="space-y-1"><ProductImage tenantId={tenantId} product={p} />{p.imageSource && <a className="block text-[10px] text-slate-500 underline" href={p.imageSource.startsWith("https://world.openfoodfacts.org/") ? p.imageSource : "https://world.openfoodfacts.org"} target="_blank" rel="noreferrer">Fonte: Open Food Facts (CC BY-SA)</a>}</div>}
-                  <div className="min-w-0 flex-1">
-                    <b className="block">{p.namingMode === "invoice" && p.invoiceName ? p.invoiceName : p.name}</b>
-                    <p className="text-sm font-semibold">{p.variant || `${p.packName} × ${p.packSize}`}</p>
-                    <p className="text-xs text-slate-500">{p.productFamily ? `${p.productFamily} • ` : ""}{p.category || u("uncategorized")} {p.sku ? `• ${p.sku}` : ""}</p>
-                  </div>
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-white shadow-sm" style={{ backgroundColor: cardColor }} aria-label={`Ícone: ${cardIcon?.label || "produto"}`}>
-                    {renderProductIcon(cardIcon, cardIcon?.id, "text-xl")}
-                  </div>
-                </div>
-                <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
-                  <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
-                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setEdit(p); resetVoiceProductForm(p); clearProductImageSearch();
-      setCreating(false); setBarcode(p.barcode || ""); setImageError(""); window.scrollTo({ top: 0 }); }}>{t("edit")}</Button>}
-                </div>
-              </article>;
-            })}
-          </div>
-        ) : (
-          <Table
-          headers={[
-            { key: "name", label: t("product") },
-            { key: "variant", label: u("productSize") },
-            { key: "stock", label: t("nav.stock") },
-            { key: "price", label: t("products.price") },
-            t("actions"),
-          ]}
-          sort={sort}
-          onSort={(key) => {
-            setSort({
-              key,
-              direction:
-                sort.key === key && sort.direction === "asc" ? "desc" : "asc",
-            });
-            setPage(1);
-          }}
-          empty={!rows.length}
-        >
-          {rows.map((display) => {
-            const p = d.products.find((p) => p.id === display.id);
-            return (
-              <tr key={p.id}>
-                <Cell>
-                  <div className="flex items-center gap-3">
-                    <ProductImage tenantId={tenantId} product={p} />
-                    <div>
-                      <b>
-                        {p.namingMode === "invoice" && p.invoiceName
-                          ? p.invoiceName
-                          : p.name}
-                      </b>
-                      <p className="text-xs">
-                        {p.category || u("uncategorized")}
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-400 dark:text-slate-400">
-                    {p.sku}
-                  </p>
-                </Cell>
-                <Cell>
-                  {p.variant || `${p.packName} × ${p.packSize}`}
-                </Cell>
-                <Cell>
-                  {p.stock} {p.unit}
-                  <p className="text-xs">
-                    {t("reports.minStock")}: {p.minStock || 0} •{" "}
-                    {t("reports." + stockStatus(p))}
-                  </p>
-                </Cell>
-                <Cell>{money(p.price, d.settings.currency)}</Cell>
-                <Cell>
-                  <ManageItem
-                    item={p}
-                    collection="products"
-                    member={member}
-                    run={run}
-                    busy={busy}
-                  />
-                  {allowed && !p.archived && (
-                    <Button
-                      secondary
-                      onClick={() => {
-                        setEdit(p); resetVoiceProductForm(p); clearProductImageSearch();
-                        setCreating(false);
-                        setBarcode(p.barcode || "");
-                        setImageError("");
-                        window.scrollTo({ top: 0 });
-                      }}
-                    >
-                      {t("edit")}
-                    </Button>
-                  )}
-                </Cell>
-              </tr>
-            );
-          })}
-        </Table>
-        )}
-        {filtered.length > 0 && (
-        <div className="mt-4 flex items-center gap-3">
-          <Button
-            secondary
-            disabled={currentPage <= 1}
-            onClick={() => setPage(currentPage - 1)}
-          >
-            {u("previous")}
-          </Button>
-          <span>
-            {currentPage} / {pages}
-          </span>
-          <Button
-            secondary
-            disabled={currentPage >= pages}
-            onClick={() => setPage(currentPage + 1)}
-          >
-            {u("next")}
-          </Button>
-        </div>
-        )}
-          </>
-        )}
-      </Card>
+        </div>}
+      </details>}
     </div>
   );
 }

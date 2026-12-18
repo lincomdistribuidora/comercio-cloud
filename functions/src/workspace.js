@@ -1,3 +1,5 @@
+import { canViewSale } from "./domain/saleAccess.js";
+import { sellerPageAllowed, sellerCollectionAllowed, sellerRecord, sellerSettings } from "./domain/sellerWorkspaceAccess.js";
 import { tenantSectors } from "./domain/tenantSectors.js";
 import { createHash } from "node:crypto";
 import { HttpsError } from "firebase-functions/v2/https";
@@ -87,11 +89,12 @@ export async function workspaceSnapshot(db, req, meter) {
   // Empresas comerciais antigas já possuíam vales vinculados à equipe.
   if (compatible.has("employee_vouchers") && modules.includes("team") && !modules.includes("employee_vouchers"))
     modules.push("employee_vouchers");
-  const effectiveSettings = { ...settings, sectors, enabledModules: modules };
+  const effectiveSettings = sellerSettings(member, { ...settings, sectors, enabledModules: modules });
   const enabled = new Set(modules);
   const names = [];
   if (enabled.has("products")) names.push("products");
   if (enabled.has("sales")) names.push("sales");
+  if (settings.tablesEnabled === true && enabled.has("sales")) names.push("tables");
   if (enabled.has("stock")) names.push("movements");
   if (enabled.has("customers")) names.push("customers");
   if (enabled.has("suppliers")) names.push("suppliers");
@@ -108,11 +111,17 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("stock") && canAdjustStock) names.push("receipts");
   if (enabled.has("menus") && (member.role === "owner" || member.permissions?.includes("website.manage"))) names.push("menus");
   const page = typeof req.data?.page === "string" ? req.data.page : "overview";
+  if (page !== "offline" && !sellerPageAllowed(member, page))
+    throw new HttpsError("permission-denied", "Página indisponível para este perfil.");
+  if (member.role === "seller") {
+    for (let i = names.length - 1; i >= 0; i--)
+      if (!sellerCollectionAllowed(member, names[i])) names.splice(i, 1);
+  }
   // Cópia offline paginada e autorizada pelo mesmo vínculo da sessão.
   if (page === "offline") {
     const name = req.data?.collection;
     const accessSignature = createHash("sha256").update(JSON.stringify({
-      role:member.role, permissions:member.permissions || [], modules, voucherEnabled:member.voucherEnabled === true,
+      role:member.role, permissions:member.permissions || [], modules, sellerViewAllSales:settings.sellerViewAllSales === true, voucherEnabled:member.voucherEnabled === true,
       voucherHistoryEnabled:member.voucherHistoryEnabled === true,
     })).digest("hex");
     const base = { revision, accessSignature, settings:effectiveSettings, subscription:{ storeAccess:storeAccess(tid,settings) } };
@@ -129,9 +138,9 @@ export async function workspaceSnapshot(db, req, meter) {
     if (cursor) query = query.startAfter(cursor);
     const result = await query.get();
     meter.firestoreReads += Math.max(1,result.size);
-    const records = result.docs.map(doc => {
+    const records = result.docs.filter(doc => name !== "sales" || canViewSale(member, settings, doc.data(), uid)).map(doc => {
       const data = doc.data();
-      if (name !== "employees") return { ...data, id:doc.id };
+      if (name !== "employees") return sellerRecord(member, name, data, doc.id);
       const { password:_password, credential:_credential, voiceProfile:_voiceProfile, voiceConsent:_voiceConsent, ...safe } = data;
       return { ...safe, id:doc.id };
     });
@@ -140,6 +149,7 @@ export async function workspaceSnapshot(db, req, meter) {
   }
   const pageCollections = {
     overview: ["products", "properties", "sales"],
+    communication: [],
     website: [],
     menus: ["menus","products"],
     products: ["products"],
@@ -147,7 +157,7 @@ export async function workspaceSnapshot(db, req, meter) {
     stock: ["products", "movements"],
     purchases: ["products", "suppliers", "movements", "receipts"],
     reports: ["properties", "employees", "products", "serviceVisits", "appointments", "receipts"],
-    sales: ["sales", "customers", "products"],
+    sales: ["sales", "customers", "products", "tables"],
     customers: ["customers", "customerLedger", "sales"],
     services: ["customers", "serviceVisits", "appointments", "employees"],
     loyalty: ["customers", "loyaltyVisits"],
@@ -174,7 +184,7 @@ export async function workspaceSnapshot(db, req, meter) {
           if (cursor) query = query.startAfter(cursor);
           const batch = await query.get();
           meter.firestoreReads += Math.max(1, batch.size);
-          records.push(...batch.docs.map(doc => ({ ...doc.data(), id:doc.id })));
+          records.push(...batch.docs.map(doc => sellerRecord(member, name, doc.data(), doc.id)));
           cursor = batch.size === 1000 ? batch.docs.at(-1).id : null;
         } while (cursor);
         return [name, records];
@@ -203,7 +213,7 @@ export async function workspaceSnapshot(db, req, meter) {
         q = await collection.orderBy("createdAt", "desc").limit(limit).get();
       }
       meter.firestoreReads += Math.max(1, q.size);
-      return [name, q.docs.map((d) => ({ ...d.data(), id: d.id }))];
+      return [name, q.docs.filter(d => name !== "sales" || canViewSale(member, settings, d.data(), uid)).map((d) => sellerRecord(member, name, d.data(), d.id))];
     }),
   );
   const salesCollection = tenant.collection("sales");
@@ -212,7 +222,7 @@ export async function workspaceSnapshot(db, req, meter) {
   let completedSalesCount = 0;
   let pendingSalesCount = 0;
   let productsCount = 0;
-  if (page === "overview" && enabled.has("sales") && enabled.has("products") &&
+  if (page === "overview" && (member.role !== "seller" || member.permissions?.includes("reports.view")) && enabled.has("sales") && enabled.has("products") &&
     typeof salesCollection.where === "function" &&
     typeof productsCollection.count === "function"
   ) {
@@ -228,7 +238,7 @@ export async function workspaceSnapshot(db, req, meter) {
     pendingSalesCount = pendingAggregate.data().count || 0;
     productsCount = productsAggregate.data().count || 0;
     meter.firestoreReads += 3;
-  } else if (page === "overview" && enabled.has("sales") && enabled.has("products")) {
+  } else if (page === "overview" && (member.role !== "seller" || member.permissions?.includes("reports.view")) && enabled.has("sales") && enabled.has("products")) {
     // Compatibilidade com o Firestore em memória usado nos testes.
     const [salesSnapshot, productsSnapshot] = await Promise.all([
       salesCollection.get(),

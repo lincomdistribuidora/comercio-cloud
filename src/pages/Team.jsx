@@ -1,3 +1,5 @@
+import { employeeLoginUrl } from "../domain/employeeAccess.js";
+import { repository } from "../application/repository";
 import { usePanelBack } from "../application/usePanelBack";
 import { filterPermissionsForModules } from "../domain/industryCatalog";
 
@@ -13,7 +15,7 @@ import {
 } from "../domain/policy";
 import { money, form } from "./shared";
 /** Funcionário com salário administrativo e capacidades independentes do perfil inicial. */
-export function Team({ data: d, member, run, busy }) {
+export function Team({ data: d, member, run, busy, tenantId, onRestored }) {
   const { t } = useTranslation();
   const realEstateEnabled = (d.settings?.sectors || []).some((sector) => ["real_estate", "real_estate_agent"].includes(sector)) && (d.settings?.enabledModules || []).includes("property_management");
   const enabledModules = d.settings?.enabledModules || [];
@@ -27,6 +29,11 @@ export function Team({ data: d, member, run, busy }) {
         filterPermissionsForModules([permission], enabledModules).length > 0
       ),
   );
+  const [accessMessage, setAccessMessage] = useState("");
+  const [passwordTarget, setPasswordTarget] = useState(null);
+  const [passwordEnabled, setPasswordEnabled] = useState(false);
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const loginUrl = employeeLoginUrl(d.subscription?.storeAccess?.path);
   const [edit, setEdit] = useState(null),
     [role, setRole] = useState("seller"),
     [permissions, setPermissions] = useState(rolePermissions("seller"));
@@ -45,6 +52,7 @@ export function Team({ data: d, member, run, busy }) {
       active: f.active === "on",
     });
     if (ok) {
+      if (ok.resetEmailFailed) setAccessMessage(t("employeeAccess.resetFailed"));
       setEdit(null);
       setRole("seller");
       setPermissions(filterPermissionsForModules(rolePermissions("seller"), d.settings?.enabledModules));
@@ -62,6 +70,44 @@ export function Team({ data: d, member, run, busy }) {
   if (!can(member, "employees.manage")) return <Card>{t("denied")}</Card>;
   return (
     <div className="space-y-6">
+      {isFirebase && loginUrl && <Card title={t("employeeAccess.linkTitle")} collapsible>
+        <p className="mb-3 text-sm">{t("employeeAccess.linkHint")}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <a className="break-all text-brand underline" href={loginUrl}>{window.location.origin}{loginUrl}</a>
+          <Button secondary type="button" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(window.location.origin + loginUrl);
+              setAccessMessage(t("employeeAccess.copied"));
+            } catch { setAccessMessage(t("employeeAccess.copyFailed")); }
+          }}>{t("employeeAccess.copy")}</Button>
+        </div>
+      </Card>}
+      {isFirebase && member?.role === "owner" && passwordTarget && <Card title={t("storePassword.title")}>
+        <p className="mb-3 text-sm">{passwordTarget.name} · {passwordTarget.email}</p>
+        <form className="space-y-4" onSubmit={async event => {
+          event.preventDefault();
+          const formData = new FormData(event.currentTarget);
+          setPasswordBusy(true);
+          setAccessMessage("");
+          try {
+            await repository.employeePassword(tenantId, passwordTarget.uid || passwordTarget.id, passwordEnabled, formData.get("storePassword"));
+            setAccessMessage(t("storePassword.saved"));
+            setPasswordTarget(null);
+            await onRestored?.();
+          } catch { setAccessMessage(t("storePassword.failed")); }
+          finally { setPasswordBusy(false); }
+        }}>
+          <label className="flex items-center gap-2">
+            <input className="w-auto" type="checkbox" checked={passwordEnabled} onChange={event => setPasswordEnabled(event.target.checked)} />
+            {t("storePassword.enable")}
+          </label>
+          {passwordEnabled && <Field label={t("storePassword.new")} name="storePassword" type="password" autoComplete="new-password" minLength={8} maxLength={128} required />}
+          <p className="text-sm">{t("storePassword.hint")}</p>
+          <Button disabled={passwordBusy}>{t("save")}</Button>
+          <Button secondary type="button" onClick={() => setPasswordTarget(null)}>{t("cancel")}</Button>
+        </form>
+      </Card>}
+      {accessMessage && <p role="status" className="rounded-xl border border-brand p-3 text-sm">{accessMessage}</p>}
       <Card title={t(edit ? "team.edit" : "team.new")} collapsible defaultOpen={!!edit} description="Abra para cadastrar ou editar um integrante da equipe.">
         <form key={edit?.id || "new"} onSubmit={submit} className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-3">
@@ -215,7 +261,7 @@ export function Team({ data: d, member, run, busy }) {
             const actor = employees.find(employee => employee.uid === row.actorUid || employee.id === row.actorUid);
             const target = employees.find(employee => employee.uid === detail.targetUid || employee.id === detail.targetUid);
             return <article key={row.id} className="rounded-xl border border-slate-300 p-3 text-sm dark:border-slate-700">
-              <p className="font-semibold">{row.action === "employee" ? "Alteração de funcionário e acesso" : row.action === "inventoryCount" ? "Conferência de inventário" : row.action === "product" ? "Cadastro ou alteração de produto" : row.action}</p>
+              <p className="font-semibold">{row.action === "saleCancel" ? "Cancelamento de venda" : row.action === "saleEdit" ? "Edição de venda" : row.action === "employee" ? "Alteração de funcionário e acesso" : row.action === "inventoryCount" ? "Conferência de inventário" : row.action === "product" ? "Cadastro ou alteração de produto" : row.action}</p>
               <p>{row.date ? new Date(row.date).toLocaleString("pt-BR") : "Data indisponível"} · Responsável: {actor?.name || row.actorUid}</p>
               {detail.targetUid && <p>Funcionário: {target?.name || detail.targetUid} · Perfil: {detail.role} · {detail.active ? "Ativo" : "Inativo"}</p>}
               {Array.isArray(detail.permissions) && <p className="break-words">Permissões: {detail.permissions.join(", ") || "Nenhuma"}</p>}
@@ -267,6 +313,17 @@ export function Team({ data: d, member, run, busy }) {
                 )}
               </Cell>
               <Cell>
+                {isFirebase && member?.role === "owner" && e.email && <Button secondary type="button" onClick={() => {
+                  setPasswordTarget(e);
+                  setPasswordEnabled(e.storePasswordEnabled === true);
+                  setAccessMessage("");
+                }}>{t("storePassword.title")}</Button>}
+                {isFirebase && e.email && <Button secondary type="button" onClick={async () => {
+                  try {
+                    await repository.resetPassword(e.email);
+                    setAccessMessage(t("employeeAccess.resetSent"));
+                  } catch { setAccessMessage(t("employeeAccess.resetFailed")); }
+                }}>{t("employeeAccess.reset")}</Button>}
                 <Button
                   secondary
                   onClick={() => {

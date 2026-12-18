@@ -6,6 +6,8 @@ import {
 } from "lucide-react";
 import DemoAccess from "./DemoAccess";
 import Auth from "./Auth";
+import EmployeeLogin from "./EmployeeLogin";
+import { employeeLoginPath } from "../domain/employeeAccess.js";
 import { Signup } from "./Signup";
 import { isFirebase } from "../infrastructure/firebase";
 import { InstallAppButton } from "../components/InstallAppButton";
@@ -16,7 +18,7 @@ import { LanguageSelector } from "../components/LanguageSelector";
 
 /** Rotas públicas em hash, compatíveis com hospedagem estática e recarga direta. */
 const currentRoute = () =>
-  window.location.hash.replace(/^#\/?/, "") ||
+  window.location.hash.replace(/^#\/?/, "").split("?")[0] ||
   window.location.pathname.replace(/^\/|\/$/g, "") ||
   "home";
 
@@ -29,10 +31,10 @@ export function PublicSite() {
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
-  const employeeRoute = /^[a-z0-9-]+\/[a-z0-9-]+\/login$/.test(route);
+  const employeeRoute = Boolean(employeeLoginPath(route));
   const form =
-    employeeRoute && !isFirebase ? (
-      <DemoAccess key={route} storeLoginPath={"/" + route} />
+    employeeRoute ? (
+      isFirebase ? <EmployeeLogin key={route} /> : <DemoAccess key={route} storeLoginPath={employeeLoginPath(route)} />
     ) : route === "login" ? (
       isFirebase ? <Auth /> : <DemoAccess />
     ) : route === "admin-setup" && !isFirebase ? (
@@ -41,7 +43,7 @@ export function PublicSite() {
       isFirebase ? <Auth initialRegister /> : <Signup />
     ) : null;
 
-  const authOwnsLayout = isFirebase && (route === "login" || route === "register");
+  const authOwnsLayout = isFirebase && (employeeRoute || route === "login" || route === "register");
 
   const features = [
     { icon: Package, title: t("publicSite.feature.products.title"), description: t("publicSite.feature.products.description") },
@@ -209,3 +211,4 @@ export function PublicSite() {
     </div>
   );
 }
+
