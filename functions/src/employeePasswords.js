@@ -73,7 +73,7 @@ export const employeePasswordAdministration = onCall({ region: "southamerica-eas
     if (credential) tx.set(credentialRef, { ...credential, employeeUid, scopedUid });
     else tx.delete(credentialRef);
     tx.set(tenant.collection("employees").doc(employeeUid), { storePasswordEnabled: enabled, storeAccessUid: scopedUid }, { merge: true });
-    tx.set(tenant.collection("members").doc(scopedUid), accessFor(data, scopedUid, enabled && data.active === true));
+    tx.set(tenant.collection("members").doc(scopedUid), accessFor({ ...data, storeAccessUid:scopedUid, storePasswordEnabled:enabled }, scopedUid, enabled && data.active === true));
     tx.set(db.doc("users/" + scopedUid + "/tenants/" + tenantId), { name: currentTenant.data().name });
     tx.set(tenant.collection("audit").doc(), { action: "employeePassword", actorUid: actor,
       date: new Date().toISOString(), detail: { targetUid: employeeUid, enabled } });

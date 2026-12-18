@@ -13,7 +13,7 @@ service cloud.firestore {
    match /usageMonths/{document=**} { allow read, write: if false; }
    match /{collection}/{id} {
     allow read: if active(tid) && (
-      collection in ['products','sales','movements','customers','suppliers'] ||
+      (collection in ['products','sales','movements','customers','suppliers'] && member(tid).role != 'seller') ||
       (collection == 'employees' && can(tid,'employees.manage')) ||
       (collection == 'entries' && can(tid,'finance.manage')) ||
       (collection == 'members' && request.auth.uid == id) ||
@@ -26,3 +26,4 @@ service cloud.firestore {
   match /{document=**} { allow read, write: if false; }
  }
 }
+

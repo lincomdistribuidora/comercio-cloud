@@ -1,3 +1,4 @@
+import { StoreCommunication } from "./pages/StoreCommunication";
 import { sellerPageAllowed } from "../functions/src/domain/sellerWorkspaceAccess.js";
 import { employeeLoginUrl, employeePathFromLocation } from "./domain/employeeAccess.js";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -145,6 +146,11 @@ export default function App() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [page]);
+  useEffect(() => {
+    if (w.tenant?.member?.role !== "seller" || (page !== "overview" && sellerPageAllowed(w.tenant.member, page))) return undefined;
+    const frame = window.requestAnimationFrame(() => setPage("sales"));
+    return () => window.cancelAnimationFrame(frame);
+  }, [w.tenant?.member, page]);
   const { theme, toggleTheme } = useTheme();
   const [partnerAccessState, setPartnerAccessState] = useState(null);
   const partnerAccess = partnerAccessState && partnerAccessState.uid === w.user?.uid
@@ -509,6 +515,7 @@ export default function App() {
   ] : [
     ...(member.role === "owner" || w.user.platformAdmin ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
+    ["communication", Contact],
     ...(hasModule("transport") && canUseTransport ? [["transport", Truck]] : []),
     ...(hasModule("quality") && member.role === "owner" ? [["quality", ShieldCheck]] : []),
     ...(hasModule("property_management") && isRealEstate && (member.role === "owner" || can(member, "properties.manage")) ? [["properties", Home]] : []),
@@ -579,6 +586,7 @@ export default function App() {
     backup: BackupRestore,
     legacyExport: LegacyExport,
     sales: Sales,
+    communication: StoreCommunication,
     vouchers: EmployeeVouchers,
     team: Team,
     finance: Finance,
@@ -603,8 +611,8 @@ export default function App() {
     services: BarbershopWorkspace,
     loyalty: BarbershopLoyalty,
   };
-  const visiblePages = pages.filter(([id]) => member.role !== "seller" || id === "overview" || sellerPageAllowed(member, id));
-  const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : "overview";
+  const visiblePages = pages.filter(([id]) => member.role !== "seller" || (id !== "overview" && sellerPageAllowed(member, id)));
+  const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : member.role === "seller" ? "sales" : "overview";
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
       <div
@@ -700,13 +708,13 @@ export default function App() {
                 className={`flex w-full items-center rounded-xl py-3 text-sm ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"} ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
               >
                 <Icon size={18} className="shrink-0" />
-                <span className={compactSidebar ? "sr-only" : ""}>{key === "platformDevelopers" ? "Desenvolvedores" : key === "platformTransport" ? "Transporte coletivo" : t("nav." + key)}</span>
+                <span className={compactSidebar ? "sr-only" : ""}>{key === "platformDevelopers" ? "Desenvolvedores" : key === "platformTransport" ? "Transporte coletivo" : key === "communication" ? "Comunicação" : t("nav." + key)}</span>
               </button>
               </Fragment>
             ))}
-            {isFirebase && <a title="Área de sócios" aria-label="Área de sócios" href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className={`flex w-full items-center rounded-xl py-3 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Award size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{partnerAccess.status === "loading" ? "Verificando perfil de sócio…" : partnerAccess.enrolled ? "Acessar área de sócio" : "Conhecer programa de sócios"}</span></a>}
-            <a title="Quero patrocinar a Órbita" aria-label="Quero patrocinar a Órbita" href="/#/patrocinador" className={`flex w-full items-center rounded-xl py-3 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><ShieldCheck size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>Quero patrocinar a Órbita</span></a>
-            <a title="Central de suporte" aria-label="Central de suporte" href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className={`flex w-full items-center rounded-xl py-3 text-sm text-slate-500 hover:bg-mist dark:text-slate-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Contact size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>Central de suporte</span></a>
+            {isFirebase && member.role !== "seller" && <a title="Área de sócios" aria-label="Área de sócios" href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className={`flex w-full items-center rounded-xl py-3 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Award size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{partnerAccess.status === "loading" ? "Verificando perfil de sócio…" : partnerAccess.enrolled ? "Acessar área de sócio" : "Conhecer programa de sócios"}</span></a>}
+            {member.role !== "seller" && <a title="Quero patrocinar a Órbita" aria-label="Quero patrocinar a Órbita" href="/#/patrocinador" className={`flex w-full items-center rounded-xl py-3 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><ShieldCheck size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>Quero patrocinar a Órbita</span></a>}
+            {member.role !== "seller" && <a title="Central de suporte" aria-label="Central de suporte" href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className={`flex w-full items-center rounded-xl py-3 text-sm text-slate-500 hover:bg-mist dark:text-slate-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Contact size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>Central de suporte</span></a>}
           </nav>
           <div className="mt-auto pt-5">
             {!compactSidebar && !isFirebase &&

@@ -1,3 +1,9 @@
+## 0.54.0
+
+- Restringe o vendedor ao fluxo de vendas e ao catálogo operacional da loja.
+- Adiciona comunicação privada com o proprietário e canais gerenciados por ele.
+- Mantém mesas e comandas desabilitadas por padrão, com configuração por empresa.
+
 ## 0.53.9
 
 - Corrige a região das Functions de senha de funcionários no emulador e em produção.

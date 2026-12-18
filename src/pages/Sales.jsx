@@ -153,14 +153,16 @@ export function Sales(props) {
       {can(member, "sales.create") && !hasSaleCatalog && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
           <p className="font-semibold">Ainda não há produtos ou serviços disponíveis para venda.</p>
-          <p className="mt-1">Cadastre pelo menos um item no catálogo para iniciar uma venda.</p>
-          <Button type="button" secondary className="mt-3" onClick={props.onOpenProducts}>Cadastrar produto</Button>
+          {member.role === "seller" ? <p className="mt-1">Consulte o administrador da empresa para cadastrar produtos.</p> : <>
+            <p className="mt-1">Cadastre pelo menos um item no catálogo para iniciar uma venda.</p>
+            {can(member, "products.write") && <Button type="button" secondary className="mt-3" onClick={props.onOpenProducts}>Cadastrar produto</Button>}
+          </>}
         </div>
       )}
-      <Button secondary onClick={() => setView("tables")}>
+      {settings.tablesEnabled === true && <Button secondary onClick={() => setView("tables")}>
         {t("tables.title")} (
         {(d.tables || []).filter((table) => table.status === "open").length})
-      </Button>
+      </Button>}
       {draft && (
         <Card title={t("tables.draftTitle")}>
           <p className="mb-3 text-sm">{u("draftHint")}</p>
@@ -344,3 +346,4 @@ export function Sales(props) {
     </div>
   );
 }
+

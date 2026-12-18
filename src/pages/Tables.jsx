@@ -31,7 +31,6 @@ export function Tables({
     [pack, setPack] = useState("unit"),
     [customerId, setCustomer] = useState(""),
     [debts, setDebts] = useState([]),
-    [enabled, setEnabled] = useState(!!data.settings.tablesEnabled),
     [error, setError] = useState("");
   const table = data.tables?.find((item) => item.id === selected),
     rows = (data.tables || []).filter(
@@ -98,26 +97,6 @@ export function Tables({
         <Button secondary onClick={onClose}>
           {f("backSales")}
         </Button>
-        {can(member, "tables.configure") && (
-          <Card title={f("configure")}>
-            <p className="mb-3 text-sm">{f("settingHint")}</p>
-            <label className="flex items-center gap-2">
-              <input
-                className="w-auto"
-                type="checkbox"
-                checked={enabled}
-                onChange={(e) => setEnabled(e.target.checked)}
-              />
-              {f("enabled")}
-            </label>
-            <Button
-              disabled={busy}
-              onClick={() => run("tableSettings", { enabled })}
-            >
-              {t("save")}
-            </Button>
-          </Card>
-        )}
         {data.settings.tablesEnabled && canOperate && (
           <Card title={f("openTable")}>
             <form
@@ -538,3 +517,4 @@ export function Tables({
     </div>
   );
 }
+

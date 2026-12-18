@@ -1,4 +1,4 @@
-import { sellerPageAllowed, sellerCollectionAllowed } from "./domain/sellerWorkspaceAccess.js";
+import { sellerPageAllowed, sellerCollectionAllowed, sellerRecord, sellerSettings } from "./domain/sellerWorkspaceAccess.js";
 import { tenantSectors } from "./domain/tenantSectors.js";
 import { createHash } from "node:crypto";
 import { HttpsError } from "firebase-functions/v2/https";
@@ -88,11 +88,12 @@ export async function workspaceSnapshot(db, req, meter) {
   // Empresas comerciais antigas já possuíam vales vinculados à equipe.
   if (compatible.has("employee_vouchers") && modules.includes("team") && !modules.includes("employee_vouchers"))
     modules.push("employee_vouchers");
-  const effectiveSettings = { ...settings, sectors, enabledModules: modules };
+  const effectiveSettings = sellerSettings(member, { ...settings, sectors, enabledModules: modules });
   const enabled = new Set(modules);
   const names = [];
   if (enabled.has("products")) names.push("products");
   if (enabled.has("sales")) names.push("sales");
+  if (settings.tablesEnabled === true && enabled.has("sales")) names.push("tables");
   if (enabled.has("stock")) names.push("movements");
   if (enabled.has("customers")) names.push("customers");
   if (enabled.has("suppliers")) names.push("suppliers");
@@ -138,7 +139,7 @@ export async function workspaceSnapshot(db, req, meter) {
     meter.firestoreReads += Math.max(1,result.size);
     const records = result.docs.map(doc => {
       const data = doc.data();
-      if (name !== "employees") return { ...data, id:doc.id };
+      if (name !== "employees") return sellerRecord(member, name, data, doc.id);
       const { password:_password, credential:_credential, voiceProfile:_voiceProfile, voiceConsent:_voiceConsent, ...safe } = data;
       return { ...safe, id:doc.id };
     });
@@ -147,6 +148,7 @@ export async function workspaceSnapshot(db, req, meter) {
   }
   const pageCollections = {
     overview: ["products", "properties", "sales"],
+    communication: [],
     website: [],
     menus: ["menus","products"],
     products: ["products"],
@@ -154,7 +156,7 @@ export async function workspaceSnapshot(db, req, meter) {
     stock: ["products", "movements"],
     purchases: ["products", "suppliers", "movements", "receipts"],
     reports: ["properties", "employees", "products", "serviceVisits", "appointments", "receipts"],
-    sales: ["sales", "customers", "products"],
+    sales: ["sales", "customers", "products", "tables"],
     customers: ["customers", "customerLedger", "sales"],
     services: ["customers", "serviceVisits", "appointments", "employees"],
     loyalty: ["customers", "loyaltyVisits"],
@@ -181,7 +183,7 @@ export async function workspaceSnapshot(db, req, meter) {
           if (cursor) query = query.startAfter(cursor);
           const batch = await query.get();
           meter.firestoreReads += Math.max(1, batch.size);
-          records.push(...batch.docs.map(doc => ({ ...doc.data(), id:doc.id })));
+          records.push(...batch.docs.map(doc => sellerRecord(member, name, doc.data(), doc.id)));
           cursor = batch.size === 1000 ? batch.docs.at(-1).id : null;
         } while (cursor);
         return [name, records];

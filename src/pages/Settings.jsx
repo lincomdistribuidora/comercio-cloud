@@ -64,6 +64,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
               allowNegativeStock: modules.includes("stock") && allowNegativeStock,
               allowUninvoicedPurchases,
               requireVoiceProfile,
+              tablesEnabled: form(e).tablesEnabled === "on",
               sectors: industries,
               modules,
               ...(!isFirebase ? { loginMethods: methods } : {}),
@@ -139,6 +140,10 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             readOnly
             type="url"
           />
+          {modules.includes("sales") && <label className="flex items-center gap-2 sm:col-span-2">
+            <input className="w-auto" name="tablesEnabled" type="checkbox" defaultChecked={s.tablesEnabled === true} />
+            Habilitar mesas e comandas para esta empresa
+          </label>}
           {modules.includes("sales") && <Field label="Produtos por página na venda" name="salePageSize" type="number"
             min="1" max="100" step="1" defaultValue={d.settings.salePageSize || 20} required />}
           {modules.includes("sales") && <div className="sm:col-span-2">
