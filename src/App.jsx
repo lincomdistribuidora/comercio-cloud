@@ -267,6 +267,7 @@ export default function App() {
   const [sellerVisit, setSellerVisit] = useState(0);
   const [sellerSaleStep, setSellerSaleStep] = useState(0);
   const [sellerVoiceOpen, setSellerVoiceOpen] = useState(false);
+  const [productVoiceOpen, setProductVoiceOpen] = useState(false);
   useEffect(() => {
     if (!sellerMenuOpen) return undefined;
     const close = event => { if (event.key === "Escape") setSellerMenuOpen(false); };
@@ -312,6 +313,7 @@ export default function App() {
   }, [currentUserUid, isPlatformAdmin]);
   const commitNavigation = useCallback((next, returnTo = null) => {
     if (!next || next === page) return;
+    setProductVoiceOpen(false);
     pageScrollPositions.current[page] = window.scrollY;
     if (w.data && w.user?.uid && w.tenantId) {
       const key = `${w.user.uid}:${w.tenantId}:${page}`;
@@ -560,6 +562,7 @@ export default function App() {
   ];
   const props = {
     sellerMode, sellerSection, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
+    productVoiceOpen, setProductVoiceOpen,
     data: w.data,
     member,
     run: w.run,
@@ -835,6 +838,12 @@ export default function App() {
             </div>}
             {!sellerMode && <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-1 sm:justify-end xl:flex-none">
+                {effectivePage === "products" && can(member, "products.write") && <button type="button"
+                  aria-expanded={productVoiceOpen} disabled={productVoiceOpen && activeVoiceListening}
+                  onClick={() => setProductVoiceOpen(open => !open)}
+                  className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold disabled:opacity-60">
+                  <Bot size={19}/> <span>Órbit por voz</span>
+                </button>}
                 <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
                 <StorageStatus userId={w.user?.uid} />
               </div>

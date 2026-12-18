@@ -10,7 +10,7 @@ import { searchProducts } from "../domain/productDiscovery";
 import { ManageItem } from "../components/ManageItem";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { announceOrbitFeedback } from "../application/orbitFeedback";
 import { Check, Eraser, X as XIcon, Bot, Mic, SlidersHorizontal, MessagesSquare, Lightbulb, ListChecks, CircleAlert, Package, Palette, Image as ImageIcon, FileText, Eye, ReceiptText, Coins, PencilLine, Sparkles, Settings2 } from "lucide-react";
@@ -122,7 +122,7 @@ function ProductDisclosureIcon({ open }) {
   );
 }
 
-export function Products({ data: d, member, run, busy, tenantId }) {
+export function Products({ data: d, member, run, busy, tenantId, productVoiceOpen: voicePanelOpen = false, setProductVoiceOpen: setVoicePanelOpen }) {
   const { t } = useTranslation();
   const [showArchived, setShowArchived] = useState(false);
   const [variantFilter, setVariantFilter] = useState("");
@@ -142,7 +142,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [uploading, setUploading] = useState(false),
     [voiceResult, setVoiceResult] = useState(null),
     [voiceListening, setVoiceListening] = useState(false),
-    [voicePanelOpen, setVoicePanelOpen] = useState(false),
     [voiceEditingField, setVoiceEditingField] = useState(""),
     [voiceAttentionExpanded, setVoiceAttentionExpanded] = useState(true),
     [voiceSelectedExampleExpanded, setVoiceSelectedExampleExpanded] = useState(true),
@@ -292,7 +291,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     values.productColor = String(product.productColor || "#0f766e");
     return values;
   }
-  function resetVoiceProductForm(product = null) {
+  function resetVoiceProductForm(product = null, openVoice = false) {
     voiceTargetFieldRef.current = [];
     voiceFocusedFieldRef.current = null;
     const values = voiceValuesFromProduct(product);
@@ -301,7 +300,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setUppercaseSuggestions(false);
     setSubmitError("");
     setVoiceListening(false);
-    setVoicePanelOpen(false);
+    setVoicePanelOpen?.(openVoice);
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
     setSelectedVoiceProposals([]);
@@ -661,6 +660,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     }
   }
   const allowed = can(member, "products.write");
+
   const voiceFieldLabels = {
     name: "Nome do produto",
     sku: "Código do produto",
@@ -1770,6 +1770,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
       el.reset();
       setEdit(null);
       setCreating(false);
+      setVoicePanelOpen?.(false);
       setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);
       setVoiceListening(false);
@@ -1779,6 +1780,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     () => {
       setEdit(null);
       setCreating(false);
+      setVoicePanelOpen?.(false);
       setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);
       setVoiceListening(false);
@@ -1788,6 +1790,19 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     !!edit || creating,
     10,
   );
+  // Abrir o Órbit pelo cabeçalho inicia um cadastro quando ainda não há formulário.
+  useEffect(() => {
+    if (!voicePanelOpen || !allowed || edit || creating) return undefined;
+    const frame = requestAnimationFrame(() => {
+      setOpenInventory(false);
+      setCreating(true);
+      resetVoiceProductForm(null, true);
+      clearProductImageSearch();
+      setBarcode("");
+      setImageError("");
+    });
+    return () => cancelAnimationFrame(frame);
+  });
   const missingRequiredProductFields = missingRequiredVoiceFieldNames(productFormValues);
   const selectedExample = selectedVoiceExample();
   return (
@@ -1823,13 +1838,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
              onChange={handleProductFormChange}
              className="grid gap-4 sm:grid-cols-3"
           >
-            <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-300/60 bg-cyan-50/60 p-3 dark:border-cyan-800 dark:bg-cyan-950/20">
-              <div className="flex items-center gap-3">
-                <ProductSectionIcon icon={Bot} />
-                <div><p className="font-semibold">Órbit por voz</p><p className="text-xs text-slate-600 dark:text-slate-300">Dite os dados e revise as sugestões antes de salvar.</p></div>
-              </div>
-              <Button type="button" secondary onClick={() => setVoicePanelOpen(true)}><Mic size={16} className="mr-2 inline" /> Abrir Órbit por voz</Button>
-            </div>
             <section hidden={!voicePanelOpen} role="dialog" aria-label="Órbit por voz" className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
@@ -1838,7 +1846,6 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               <p className="text-sm text-slate-600 dark:text-slate-300">Fale sobre o produto. As sugestões ficam disponíveis para revisão no cadastro.</p>
               <VoiceDictation contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} settingsPortalId="product-voice-settings" settingsPortalTarget={productVoiceSettingsTarget} onRequestVoiceSettings={() => {
                 setOrbitAssistantExpanded(true); setVoiceConfigurationExpanded(true);
-                if (!voiceListening) setVoicePanelOpen(false);
                 requestAnimationFrame(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({block:"start"}));
               }} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
                         ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
@@ -1853,36 +1860,35 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               {voiceResult?.message && <p role="status" className="text-sm">{voiceResult.message}</p>}
               <div className="flex flex-wrap gap-2">
                 <Button type="button" secondary disabled={voiceListening} onClick={() => {
-                  setOrbitAssistantExpanded(true); setVoiceConfigurationExpanded(true); setVoicePanelOpen(false);
+                  setOrbitAssistantExpanded(true); setVoiceConfigurationExpanded(true); 
                   requestAnimationFrame(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({block:"start"}));
                 }}><Settings2 size={16} className="mr-2 inline" /> Configurações</Button>
                 <Button type="button" secondary disabled={voiceListening} onClick={() => {
-                  setOrbitAssistantExpanded(true); setOrbitConversationExpanded(true); setVoiceSuggestionsExpanded(true); setVoicePanelOpen(false);
+                  setOrbitAssistantExpanded(true); setOrbitConversationExpanded(true); setVoiceSuggestionsExpanded(true); 
                   requestAnimationFrame(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({block:"start"}));
                 }}><ListChecks size={16} className="mr-2 inline" /> Revisar sugestões</Button>
               </div>
-            </section>
             <details
               id="orbit-product-assistant"
               open={orbitAssistantExpanded}
               onToggle={(event) => {
-                const isOpen = event.currentTarget.open;
-                setOrbitAssistantExpanded(isOpen);
+                if (event.target !== event.currentTarget) return;
+                setOrbitAssistantExpanded(event.currentTarget.open);
               }}
               className="sm:col-span-3 rounded-xl border border-cyan-300/50 bg-cyan-50 dark:border-cyan-800/60 dark:bg-cyan-950/20"
             >
               <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-700 text-xl text-white" aria-hidden="true"><Bot size={22} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">Preencher com o Órbit</span>
-                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Configure a fala e depois revise as sugestões antes de aplicar.</span>
+                  <span className="block font-semibold">Configurações e revisão do Órbit</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Configure a fala e revise os campos sugeridos.</span>
                 </span>
                 <ProductDisclosureIcon open={orbitAssistantExpanded} />
               </summary>
               <div className="space-y-3 border-t border-cyan-300/50 p-4 dark:border-cyan-800/60">
               <details
                 open={voiceConfigurationExpanded}
-                onToggle={(event) => setVoiceConfigurationExpanded(event.currentTarget.open)}
+                onToggle={(event) => { if (event.target === event.currentTarget) setVoiceConfigurationExpanded(event.currentTarget.open); }}
                 className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
@@ -1914,7 +1920,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 
               <details
                 open={orbitConversationExpanded}
-                onToggle={(event) => setOrbitConversationExpanded(event.currentTarget.open)}
+                onToggle={(event) => { if (event.target === event.currentTarget) setOrbitConversationExpanded(event.currentTarget.open); }}
                 className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
@@ -1928,7 +1934,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 <div className="space-y-3 border-t border-cyan-200 p-3 dark:border-cyan-900">
 <details
                     open={voiceMicrophoneExpanded}
-                    onToggle={(event) => setVoiceMicrophoneExpanded(event.currentTarget.open)}
+                    onToggle={(event) => { if (event.target === event.currentTarget) setVoiceMicrophoneExpanded(event.currentTarget.open); }}
                     className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
                   >
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
@@ -1937,7 +1943,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       <ProductDisclosureIcon open={voiceMicrophoneExpanded} />
                     </summary>
                     <div className="space-y-3 border-t border-cyan-200 p-3 dark:border-cyan-900">
-                      <Button type="button" secondary onClick={() => setVoicePanelOpen(true)}><Mic size={16} className="mr-2 inline" /> Abrir Órbit por voz</Button>
+                      <p className="text-xs text-slate-500">Use o microfone no topo deste painel para falar com o Órbit.</p>
                       {voiceResult?.heard && <p className="rounded-md bg-cyan-100 p-3 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
                       {voiceResult?.message && <p role="status" className="rounded-md border border-cyan-300 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
                     </div>
@@ -1945,7 +1951,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 
                   <details
                     open={voiceExampleExpanded}
-                    onToggle={(event) => setVoiceExampleExpanded(event.currentTarget.open)}
+                    onToggle={(event) => { if (event.target === event.currentTarget) setVoiceExampleExpanded(event.currentTarget.open); }}
                     className="rounded-xl border-2 border-emerald-500 bg-emerald-50 text-sm dark:border-emerald-700 dark:bg-emerald-950/30"
                   >
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold text-emerald-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 dark:text-emerald-100">
@@ -1963,7 +1969,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   {selectedExample && (
                     <details
                       open={voiceSelectedExampleExpanded}
-                      onToggle={(event) => setVoiceSelectedExampleExpanded(event.currentTarget.open)}
+                      onToggle={(event) => { if (event.target === event.currentTarget) setVoiceSelectedExampleExpanded(event.currentTarget.open); }}
                       className="rounded-xl border border-cyan-400 bg-cyan-50 text-sm dark:border-cyan-700 dark:bg-cyan-950/25"
                     >
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold text-cyan-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-700 dark:text-cyan-100">
@@ -1998,7 +2004,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 
                   <details
                     open={voiceGuidanceExpanded}
-                    onToggle={(event) => setVoiceGuidanceExpanded(event.currentTarget.open)}
+                    onToggle={(event) => { if (event.target === event.currentTarget) setVoiceGuidanceExpanded(event.currentTarget.open); }}
                     className="rounded-xl border border-slate-300 bg-white/70 dark:border-slate-700 dark:bg-slate-950/30"
                   >
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
@@ -2012,7 +2018,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
 {voiceResult && (
                     <details
                       open={voiceAttentionExpanded}
-                      onToggle={(event) => setVoiceAttentionExpanded(event.currentTarget.open)}
+                      onToggle={(event) => { if (event.target === event.currentTarget) setVoiceAttentionExpanded(event.currentTarget.open); }}
                       className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 text-sm dark:border-amber-600 dark:bg-amber-950/30"
                     >
                       <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-3 text-amber-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600 dark:text-amber-100">
@@ -2122,7 +2128,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               {voiceResult?.proposals?.length > 0 && (
                 <details
                   open={voiceSuggestionsExpanded}
-                  onToggle={(event) => setVoiceSuggestionsExpanded(event.currentTarget.open)}
+                  onToggle={(event) => { if (event.target === event.currentTarget) setVoiceSuggestionsExpanded(event.currentTarget.open); }}
                   className="mt-3"
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-cyan-200 bg-white/80 px-3 py-2 text-sm font-semibold dark:border-cyan-800 dark:bg-slate-900/70">
@@ -2356,6 +2362,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               </details>
               </div>
             </details>
+
+            </section>
 
             <details
               id="manual-product-fields"
@@ -2896,6 +2904,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   onClick={() => {
                     setEdit(null);
                     setCreating(false);
+                    setVoicePanelOpen?.(false);
                     setOpenInventory(false);
                     setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);

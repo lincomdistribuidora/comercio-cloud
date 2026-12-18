@@ -426,14 +426,18 @@ export function NewSale({
                           {u("fillRemaining")}
                         </Button>
                       </form>
-                      <ul className="divide-y divide-slate-400/30">
-                        {draft.payments.map(payment => <li key={payment.key} className="flex items-center justify-between gap-2 py-2">
-                          <span className="min-w-0">{methodLabel(payment.method)} · <b>{m(payment.amount)}</b>
+                      <ul className="space-y-1.5" aria-label="Pagamentos lançados">
+                        {draft.payments.map(payment => <li key={payment.key}
+                          className="grid grid-cols-[minmax(0,1fr)_minmax(5.5rem,auto)_auto] items-center gap-2 rounded-lg border border-slate-400/25 px-2 py-2">
+                          <span className="min-w-0">
+                            <span className="block text-sm font-medium">{methodLabel(payment.method)}</span>
                             <span className="block text-xs text-slate-500 dark:text-slate-300">{formatDateTime(payment.recordedAt || "")}</span>
                           </span>
-                          <Button type="button" secondary onClick={() => setDraft(current => ({...current, payments:current.payments.filter(p => p.key !== payment.key)}))}>
+                          <b className="whitespace-nowrap text-right text-sm tabular-nums">{m(payment.amount)}</b>
+                          <button type="button" className="rounded-lg border border-rose-400/40 bg-rose-500/10 px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-500 dark:text-rose-300"
+                            onClick={() => setDraft(current => ({...current, payments:current.payments.filter(p => p.key !== payment.key)}))}>
                             {f("remove")}
-                          </Button>
+                          </button>
                         </li>)}
                       </ul>
                       {!sellerMode && <p className="text-sm">{u("received")}: <b>{m(paid)}</b></p>}
