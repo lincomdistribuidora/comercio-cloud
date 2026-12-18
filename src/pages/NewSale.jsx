@@ -25,6 +25,10 @@ function CompactVoiceSection({ children }) {
 function PlainSaleSection({ children }) {
   return <section className="space-y-4">{children}</section>;
 }
+function SaleSummaryPanel({ sellerMode, title, children }) {
+  if (sellerMode) return <Card title={title} collapsible defaultOpen>{children}</Card>;
+  return <section className="space-y-3"><h3 className="font-semibold">{title}</h3>{children}</section>;
+}
 /** Rascunho por usuário/loja. Nenhuma etapa grava estoque ou caixa antes da confirmação. */
 export function NewSale({
   data: d,
@@ -307,7 +311,7 @@ export function NewSale({
   const SaleContainer = sellerMode ? PlainSaleSection : Card;
   const ManualContainer = sellerMode ? PlainSaleSection : Card;
   const VoiceContainer = sellerMode ? CompactVoiceSection : Card;
-  const totals = <div className="grid gap-2 sm:grid-cols-3" aria-live="polite">
+  const totals = <div className={sellerMode ? "grid grid-cols-3 gap-2" : "grid gap-2 sm:grid-cols-3"} aria-live="polite">
         {[["Total",total,"border-cyan-500 bg-cyan-500/10"],["Total pago",paid,"border-emerald-500 bg-emerald-500/10"],
           ["Restante",Math.max(0,total-paid),total > paid ? "border-red-500 bg-red-500/10 text-red-700 dark:text-red-300" : "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"]].map(([label,value,style]) =>
           <div key={label} className={"rounded-xl border-2 p-3 " + style}><p className="text-xs font-semibold uppercase">{label}</p><p className="text-xl font-bold">{m(value)}</p></div>)}
@@ -373,7 +377,7 @@ export function NewSale({
                     </form>}
                   </div>
                   <aside className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700 lg:col-span-5 lg:sticky lg:top-4 lg:self-start">
-                    <h3 className="font-semibold">Itens da venda ({items.length})</h3>
+                    <SaleSummaryPanel sellerMode={sellerMode} title={`Itens da venda (${items.length})`}>
                     {items.map(item => {
                       const product = products.find(p => p.id === item.productId);
                       const selected = product && product.id === productId;
@@ -393,9 +397,9 @@ export function NewSale({
                       </article>;
                     })}
                     {!items.length && <p className="rounded-lg border border-dashed p-4 text-sm">Use + no produto para adicioná-lo.</p>}
-                    <p className="border-t pt-3 text-lg font-semibold">{u("saleTotal")}: {m(total)}</p>
-                    <section className="space-y-3 border-t border-slate-400/30 pt-3">
-                      <h3 className="font-semibold">Pagamentos</h3>
+                    </SaleSummaryPanel>
+                    {!sellerMode && <p className="border-t pt-3 text-lg font-semibold">{u("saleTotal")}: {m(total)}</p>}
+                    <SaleSummaryPanel sellerMode={sellerMode} title={sellerMode ? `Pagamentos (${draft.payments.length})` : "Pagamentos"}>
                       <p className="text-sm">{customer?.name || t("sales.walkIn")}</p>
                       <Autocomplete value={draft.customerId} onPendingChange={setCustomerPending}
                         onChange={id => setDraft(current => ({...current, customerId:id}))}
@@ -421,13 +425,13 @@ export function NewSale({
                           </Button>
                         </li>)}
                       </ul>
-                      <p className="text-sm">{u("received")}: <b>{m(paid)}</b></p>
-                      <p className={remaining === 0 ? "font-semibold text-emerald-500" : "font-semibold text-red-500"}>
+                      {!sellerMode && <p className="text-sm">{u("received")}: <b>{m(paid)}</b></p>}
+                      {!sellerMode && <p className={remaining === 0 ? "font-semibold text-emerald-500" : "font-semibold text-red-500"}>
                         {u("remaining")}: {m(Math.abs(remaining))}
-                      </p>
-                      <Button type="button" disabled={busy || !items.length || remaining !== 0 || !!amount || customerPending}
-                        onClick={review}>{u("finish")}</Button>
-                    </section>
+                      </p>}
+                      {!sellerMode && <Button type="button" disabled={busy || !items.length || remaining !== 0 || !!amount || customerPending}
+                        onClick={review}>{u("finish")}</Button>}
+                    </SaleSummaryPanel>
                   </aside>
                 </div>
               </ManualContainer>
@@ -463,7 +467,11 @@ export function NewSale({
             {member.role !== "seller" && can(member, "products.write") && <Button type="button" secondary className="mt-3" onClick={onOpenProducts}>Cadastrar produto</Button>}
           </div>
         )}
-        {sellerMode && totals}
+        {sellerMode && <div className="space-y-2">
+          {totals}
+          <Button type="button" className="min-h-[60px] w-full text-base font-semibold" disabled={busy || !items.length || remaining !== 0 || !!amount || customerPending}
+            onClick={review}>{u("finish")}</Button>
+        </div>}
         {confirmOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
           onClick={e => { if (e.target === e.currentTarget && !busy) setConfirmOpen(false); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="confirm-sale-title"
