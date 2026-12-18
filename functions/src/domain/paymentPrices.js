@@ -104,3 +104,9 @@ export function convertAdjustment(base, oldMode, text, newMode) {
     return (value / 100).toFixed(2).replace(".", ",");
   } catch { return ""; }
 }
+
+// Vendas sem identificação em cartão dependem de autorização da empresa.
+export function anonymousCardAllowed(settings, customerId, payments) {
+  return !!customerId || settings?.allowAnonymousCardPayments === true ||
+    !(payments || []).some(payment => ["debit_card", "credit_card"].includes(payment.method));
+}

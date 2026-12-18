@@ -57,6 +57,7 @@ import {
   Contact,
   Truck,
   Menu,
+  Bot,
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
@@ -264,6 +265,8 @@ export default function App() {
   const [sellerMenuOpen, setSellerMenuOpen] = useState(false);
   const [sellerSection, setSellerSection] = useState("sale");
   const [sellerVisit, setSellerVisit] = useState(0);
+  const [sellerSaleStep, setSellerSaleStep] = useState(0);
+  const [sellerVoiceOpen, setSellerVoiceOpen] = useState(false);
   useEffect(() => {
     if (!sellerMenuOpen) return undefined;
     const close = event => { if (event.key === "Escape") setSellerMenuOpen(false); };
@@ -556,7 +559,7 @@ export default function App() {
     ] : []),
   ];
   const props = {
-    sellerMode, sellerSection,
+    sellerMode, sellerSection, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
     data: w.data,
     member,
     run: w.run,
@@ -777,7 +780,7 @@ export default function App() {
             <div className="flex items-center justify-between"><b>Menu do vendedor</b><button type="button" onClick={() => setSellerMenuOpen(false)} aria-label="Fechar menu">✕</button></div>
             {[["sale","Venda por grupo"],["history","Consultar minhas vendas"],["communication","Central de comunicação"]].map(([key,label]) =>
               <button key={key} type="button" className="block w-full rounded-xl border border-slate-400/30 p-3 text-left"
-                onClick={() => { if (key !== "communication") { setSellerSection(key); setSellerVisit(n => n + 1); } setSellerMenuOpen(false); navigate(key === "communication" ? "communication" : "sales"); }}>
+                onClick={() => { setSellerVoiceOpen(false); setSellerSaleStep(0); if (key !== "communication") { setSellerSection(key); setSellerVisit(n => n + 1); } setSellerMenuOpen(false); navigate(key === "communication" ? "communication" : "sales"); }}>
                 {label}</button>)}
             <button type="button" className="block w-full p-3 text-left text-sm" onClick={() => repository.logout()}>Sair da conta</button>
           </div>
@@ -787,14 +790,21 @@ export default function App() {
             data-help-header
             className={sellerMode ? "sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-3 py-2 dark:border-slate-700 sm:px-6" : "sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"}
           >
-            {sellerMode && <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:gap-3">
+            {sellerMode && <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
+              <h1 className="mr-auto text-lg font-semibold">{effectivePage === "communication" ? "Central de comunicação" : sellerSection === "history" ? "Minhas vendas" : ["Venda por grupo", "Pagamento", "Confirmar venda"][sellerSaleStep] || "Venda por grupo"}</h1>
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+              {effectivePage === "sales" && sellerSection === "sale" && <button type="button" aria-expanded={sellerVoiceOpen}
+                onClick={() => setSellerVoiceOpen(open => !open)} className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold">
+                <Bot size={19}/> <span>Órbit por voz</span>
+              </button>}
               <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
               <StorageStatus userId={w.user?.uid} />
               <div className="hidden min-w-0 sm:block"><SessionGreeting user={w.user} member={member} showPhoto={false} /></div>
-              <PosInfo section={effectivePage === "communication" ? "communication" : sellerSection} />
+              <PosInfo section={effectivePage === "communication" ? "communication" : sellerSection} saleStep={sellerSaleStep} />
               <button type="button" aria-label="Menu do vendedor" aria-expanded={sellerMenuOpen}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-400/40"
                 onClick={() => setSellerMenuOpen(true)}><Menu size={20}/></button>
+              </div>
             </div>}
             {!sellerMode && <div className="flex min-w-0 w-full flex-1 basis-full items-center gap-1.5 sm:gap-3 xl:basis-auto">
               {!sellerMode && (backRegistry.back || shortcutReturn?.destination === page) && (

@@ -1,3 +1,4 @@
+import { anonymousCardAllowed } from "./domain/paymentPrices.js";
 import { canEditSale, draftTime } from "./domain/saleAccess.js";
 export { storeCommunication } from "./storeCommunication.js";
 export { employeePasswordAdministration, employeePasswordLogin } from "./employeePasswords.js";
@@ -1425,6 +1426,8 @@ async function handleCommand(req, meter) {
         const customerSnapshot = await meteredGet(tx, ref("customers", customerId));
         if (!customerSnapshot.exists || customerSnapshot.get("archived") === true) fail("Cliente não encontrado.");
       }
+      if (!anonymousCardAllowed(settings, customerId, payments))
+        fail("Selecione um cliente para pagar em débito ou crédito. A empresa não liberou vendas sem identificação nesses cartões.", "failed-precondition");
       if (!customerId && paid !== total) fail("Selecione um cliente para deixar saldo pendente.");
       const pending = settings.salePolicy === "approval" && !allowed(member, "sales.approve");
       const serviceItems = items.filter((item) => item.serviceId);
@@ -2174,6 +2177,8 @@ async function handleCommand(req, meter) {
       const enabledModules = compatibleModules(p.modules, sectors, modulesForSectors(sectors));
       if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
       const transportProfile = sectors.includes("public_transport") ? normalizeTransportProfile(p.transportProfile || settings.transportProfile, text(p.name || settings.name, 120)) : null;
+      if (p.allowAnonymousCardPayments !== undefined && typeof p.allowAnonymousCardPayments !== "boolean")
+        fail("Configuração de cartões sem identificação inválida.");
       if (p.tablesEnabled !== undefined && typeof p.tablesEnabled !== "boolean")
         fail("Configuração de mesas inválida.");
       if (p.allowNegativeStock !== undefined && typeof p.allowNegativeStock !== "boolean")
@@ -2246,6 +2251,7 @@ async function handleCommand(req, meter) {
           ...(paymentMethods ? { paymentMethods } : {}),
           ...(stockEntryReasons ? { stockEntryReasons } : {}),
           salePageSize, saleGroupPageSize,
+          allowAnonymousCardPayments:p.allowAnonymousCardPayments ?? (settings.allowAnonymousCardPayments === true),
           sellerViewAllSales:p.sellerViewAllSales ?? (settings.sellerViewAllSales === true),
           sellerEditAllSales:p.sellerEditAllSales ?? (settings.sellerEditAllSales === true),
           allowNegativeStock,

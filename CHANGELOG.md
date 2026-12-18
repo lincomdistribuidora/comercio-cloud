@@ -1,3 +1,9 @@
+## 0.55.3
+
+- Reorganiza o PDV do vendedor com título da etapa, voz no cabeçalho e totais abaixo do carrinho.
+- Move cliente e tabela de preços para pagamento e confirma a venda em modal antes de iniciar outra.
+- Exige cliente para débito e crédito sem autorização explícita da empresa.
+
 ## 0.55.2
 
 - Posiciona o menu e a informação do vendedor à direita, junto aos indicadores de sessão.

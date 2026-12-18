@@ -1,7 +1,7 @@
 import { Info } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-export function PosInfo({ section }) {
+export function PosInfo({ section, saleStep = 0 }) {
   const ref = useRef(null);
   useEffect(() => {
     const close = event => {
@@ -21,7 +21,12 @@ export function PosInfo({ section }) {
     history: ["Minhas vendas", "Consulte suas vendas pelo período ou pela busca. A edição depende das permissões da loja."],
     communication: ["Central de comunicação", "Envie mensagens ao administrador ou aos canais dos quais você participa."]
   };
-  const [title, ...messages] = guides[section] || guides.sale;
+  const paymentGuides = [
+    ["Pagamento", "Selecione a forma de pagamento e confira o preço atualizado. Identifique o cliente quando necessário.", "Débito e crédito sem cliente dependem da autorização da empresa."],
+    ["Confirmar venda", "Confira os itens, os pagamentos e o cliente antes de finalizar."]
+  ];
+  const guide = section === "sale" && saleStep > 0 ? paymentGuides[saleStep - 1] : guides[section];
+  const [title, ...messages] = guide || guides.sale;
   return <details ref={ref} className="relative shrink-0">
     <summary aria-label="Informações desta tela" title="Informações desta tela"
       className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full border border-amber-500 bg-amber-400/15 text-amber-500 hover:bg-amber-400/25 focus-visible:outline focus-visible:outline-2 [&::-webkit-details-marker]:hidden">

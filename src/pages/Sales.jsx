@@ -67,9 +67,18 @@ export function Sales(props) {
   }
   usePanelBack(back, view !== "list", 10);
   if (props.sellerMode && props.sellerSection === "sale") return (
+    <>
+    {saved && <div className="fixed inset-0 z-[80] grid place-items-center bg-black/50 p-4">
+      <section role="dialog" aria-modal="true" aria-labelledby="sale-saved-title" className="w-full max-w-sm space-y-4 rounded-2xl bg-surface p-6 shadow-xl">
+        <h2 id="sale-saved-title" className="text-xl font-semibold">Venda salva com sucesso</h2>
+        <p>Continue para lançar uma nova venda.</p>
+        <Button autoFocus type="button" onClick={() => setSaved(false)}>Nova venda</Button>
+      </section>
+    </div>}
     <NewSale key={saleCycle} {...props} draftKey={draftKey}
       onBack={() => setSaleCycle(n => n + 1)}
-      onSaved={() => { setSaleCycle(n => n + 1); window.scrollTo({ top: 0 }); }} />
+      onSaved={() => { setSaved(true); setSaleCycle(n => n + 1); props.setSellerVoiceOpen?.(false); window.scrollTo({ top: 0 }); }} />
+    </>
   );
   if (view === "new")
     return (

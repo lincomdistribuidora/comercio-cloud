@@ -66,6 +66,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
               requireVoiceProfile,
               tablesEnabled: form(e).tablesEnabled === "on",
               saleGroupPageSize: Number(form(e).saleGroupPageSize || 20),
+              allowAnonymousCardPayments: form(e).allowAnonymousCardPayments === "on",
               sellerViewAllSales: form(e).sellerViewAllSales === "on",
               sellerEditAllSales: form(e).sellerEditAllSales === "on",
               sectors: industries,
@@ -148,6 +149,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             Habilitar mesas e comandas para esta empresa
           </label>}
           {modules.includes("sales") && <>
+            <label className="flex items-center gap-2 sm:col-span-2"><input className="w-auto" name="allowAnonymousCardPayments" type="checkbox" defaultChecked={s.allowAnonymousCardPayments === true}/> Permitir vendas sem cliente identificado em débito ou crédito</label>
             <Field label="Grupos por carregamento no PDV" name="saleGroupPageSize" type="number" min="1" max="100" defaultValue={s.saleGroupPageSize || 20} required />
             <label className="flex items-center gap-2"><input className="w-auto" name="sellerViewAllSales" type="checkbox" defaultChecked={s.sellerViewAllSales === true}/> Vendedores podem consultar vendas de outros</label>
             <label className="flex items-center gap-2"><input className="w-auto" name="sellerEditAllSales" type="checkbox" defaultChecked={s.sellerEditAllSales === true}/> Vendedores podem editar vendas de outros (requer consulta)</label>

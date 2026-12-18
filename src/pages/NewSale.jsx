@@ -1,4 +1,4 @@
-import { paymentChoices, productUnitPrice } from "../../functions/src/domain/paymentPrices.js";
+import { anonymousCardAllowed, paymentChoices, productUnitPrice } from "../../functions/src/domain/paymentPrices.js";
 import { formatDateTime } from "../domain/dateTime";
 import { readSaleDraft } from "../domain/saleDraft";
 import { Autocomplete } from "../components/Autocomplete";
@@ -34,6 +34,10 @@ export function NewSale({
   busy,
   saleContext,
   sellerMode = false,
+  onSaleStepChange,
+  sellerVoiceOpen = false,
+  setSellerVoiceOpen,
+
   draftKey,
   tenantId,
   onBack,
@@ -65,7 +69,7 @@ export function NewSale({
       return (
         readSaleDraft(globalThis.sessionStorage, draftKey) || {
           items: [],
-          priceMethod: defaultMethod,
+          priceMethod: sellerMode ? "" : defaultMethod,
           payments: [],
           customerId: saleContext?.customerId || "",
           requestId: crypto.randomUUID(),
@@ -74,7 +78,7 @@ export function NewSale({
     } catch {
       return {
         items: [],
-        priceMethod: defaultMethod,
+        priceMethod: sellerMode ? "" : defaultMethod,
         payments: [],
         customerId: saleContext?.customerId || "",
         requestId: crypto.randomUUID(),
@@ -94,6 +98,7 @@ export function NewSale({
     [accepted, setAccepted] = useState(false),
     [discard, setDiscard] = useState(false),
     [voiceText, setVoiceText] = useState("");
+  useEffect(() => { if (sellerMode) onSaleStepChange?.(step); }, [sellerMode, step, onSaleStepChange]);
   const completed = useRef(false),
     submitting = useRef(false);
   useEffect(() => {
@@ -139,6 +144,9 @@ export function NewSale({
   function go(n) {
     setError("");
     setAccepted(false);
+    if (sellerMode && n === 1 && !draft.payments.length) {
+      setDraft(current => ({ ...current, priceMethod:method }));
+    }
     setStep(n);
     window.scrollTo({ top: 0 });
   }
@@ -226,6 +234,11 @@ export function NewSale({
       setError(u("unaddedPayment"));
       return;
     }
+    if (!anonymousCardAllowed(settings, draft.customerId, draft.payments)) {
+      setError("Selecione um cliente para receber em débito ou crédito, ou solicite a liberação ao administrador.");
+      return;
+    }
+    if (customerPending) { setError("Conclua a seleção do cliente."); return; }
     if (!draft.customerId && paid !== total) {
       setError(u("walkInExact"));
       return;
@@ -298,8 +311,18 @@ export function NewSale({
   const SaleContainer = sellerMode && step === 0 ? PlainSaleSection : Card;
   const ManualContainer = sellerMode ? PlainSaleSection : Card;
   const VoiceContainer = sellerMode ? CompactVoiceSection : Card;
+  const totals = <div className="grid gap-2 sm:grid-cols-3" aria-live="polite">
+        {[["Total",total,"border-cyan-500 bg-cyan-500/10"],["Total pago",paid,"border-emerald-500 bg-emerald-500/10"],
+          ["Restante",Math.max(0,total-paid),total > paid ? "border-red-500 bg-red-500/10 text-red-700 dark:text-red-300" : "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"]].map(([label,value,style]) =>
+          <div key={label} className={"rounded-xl border-2 p-3 " + style}><p className="text-xs font-semibold uppercase">{label}</p><p className="text-xl font-bold">{m(value)}</p></div>)}
+      </div>;
   return (
     <div className="space-y-5">
+      {sellerMode && sellerVoiceOpen && <section role="dialog" aria-label="Órbit por voz" className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
+        <div className="flex items-center justify-between"><b>Órbit por voz</b><Button type="button" secondary onClick={() => setSellerVoiceOpen(false)}>Fechar</Button></div>
+        <VoiceDictation contextLabel="vendas" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} label="Ativar Órbit" activeLabel="Parar Órbit" onTranscript={setVoiceText} />
+        {voiceText && <div className="space-y-2"><Field label="Comando reconhecido" value={voiceText} onChange={e => setVoiceText(e.target.value)} /><Button type="button" onClick={applyVoiceCommand}>Aplicar ao rascunho</Button></div>}
+      </section>}
       {!sellerMode && <OrbitAIStatus />}
       {!sellerMode && <>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -325,11 +348,7 @@ export function NewSale({
         ))}
       </ol>
       </>}
-      <div className="grid gap-2 sm:grid-cols-3" aria-live="polite">
-        {[["Total",total,"border-cyan-500 bg-cyan-500/10"],["Total pago",paid,"border-emerald-500 bg-emerald-500/10"],
-          ["Restante",Math.max(0,total-paid),total > paid ? "border-red-500 bg-red-500/10 text-red-700 dark:text-red-300" : "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"]].map(([label,value,style]) =>
-          <div key={label} className={"rounded-xl border-2 p-3 " + style}><p className="text-xs font-semibold uppercase">{label}</p><p className="text-xl font-bold">{m(value)}</p></div>)}
-      </div>
+      {!sellerMode && totals}
       {error && (
         <p
           role="alert"
@@ -338,7 +357,7 @@ export function NewSale({
           {error}
         </p>
       )}
-      {step === 0 && availableProducts.length > 0 && <Field label="Tabela de preço da venda">
+      {!sellerMode && step === 0 && availableProducts.length > 0 && <Field label="Tabela de preço da venda">
         <select value={draft.priceMethod || ""} disabled={draft.payments.length > 0}
           onChange={e => { setDraft({ ...draft, priceMethod:e.target.value }); if (e.target.value) setMethod(e.target.value); }}>
           <option value="">Preço padrão</option>
@@ -349,7 +368,7 @@ export function NewSale({
       <SaleContainer title={u(["products", "payment", "review"][step])}>
         {step === 0 && (
           <>
-            <Field label={t("customer")}>
+            {!sellerMode && <Field label={t("customer")}>
               <Autocomplete
                 value={draft.customerId}
                 onPendingChange={setCustomerPending}
@@ -365,7 +384,7 @@ export function NewSale({
                     })),
                 ]}
               />
-            </Field>
+            </Field>}
             {availableProducts.length > 0 && pricedServices.length > 0 && (
               <div className="mb-4 flex flex-wrap gap-2">
                 <Button type="button" secondary={itemType !== "product"} onClick={() => setItemType("product")}>Produto</Button>
@@ -374,13 +393,13 @@ export function NewSale({
             )}
             {(availableProducts.length > 0 || pricedServices.length > 0) && (
               <>
-              <VoiceContainer title="Fale com o Órbit" collapsible description="Dite os itens e confira as informações antes de confirmar a venda.">
+              {!sellerMode && <VoiceContainer title="Fale com o Órbit" collapsible description="Dite os itens e confira as informações antes de confirmar a venda.">
                 <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
                   <VoiceDictation floating contextLabel="vendas" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} label="Ativar Órbit" activeLabel="Parar Orbit" onTranscript={setVoiceText} />
                   {!sellerMode && <p className="mt-2 text-xs text-slate-500">Fale o produto, a quantidade, o cliente e/ou o pagamento. O Orbit só preenche este rascunho; confira e confirme a venda manualmente.</p>}
                   {voiceText && <div className="mt-3 flex flex-wrap items-end gap-3"><Field label="Comando reconhecido" value={voiceText} onChange={(e) => setVoiceText(e.target.value)} /><Button type="button" secondary onClick={applyVoiceCommand}>Aplicar ao rascunho</Button></div>}
                 </div>
-              </VoiceContainer>
+              </VoiceContainer>}
               <ManualContainer title="Lançamento manual" collapsible defaultOpen description="Selecione produtos e ajuste as quantidades diretamente nos cards.">
                 <div className="grid gap-4 lg:grid-cols-12">
                   <div className="space-y-4 lg:col-span-7" id="sale-product-catalog">
@@ -454,6 +473,20 @@ export function NewSale({
         )}
         {step === 1 && (
           <>
+            {sellerMode && <>
+              <Field label="Tabela de preço da venda">
+                <select value={draft.priceMethod || ""} disabled={draft.payments.length > 0}
+                  onChange={e => { setDraft({ ...draft, priceMethod:e.target.value }); setMethod(e.target.value || defaultMethod); }}>
+                  <option value="">Preço padrão</option>
+                  {priceChoices.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}
+                </select>
+              </Field>
+              <Field label={t("customer")}>
+                <Autocomplete value={draft.customerId} onPendingChange={setCustomerPending}
+                  onChange={id => setDraft({ ...draft, customerId:id })}
+                  options={[{ value:"", label:t("sales.walkIn") }, ...customers.filter(c => !c.archived).map(c => ({ value:c.id, label:c.name, searchText:[c.email,c.phone].join(" ") }))]} />
+              </Field>
+            </>}
             <p className="mb-5 text-sm">
               {customer?.name || t("sales.walkIn")} • {u("saleTotal")}:{" "}
               <b>{m(total)}</b>
@@ -607,6 +640,7 @@ export function NewSale({
             </form>
           </>
         )}
+        {sellerMode && step === 0 && totals}
         <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-5 dark:border-slate-700">
           {!(sellerMode && step === 0) && <p className="font-semibold">
             {u("saleTotal")}: {m(total)}

@@ -1,3 +1,4 @@
+import { anonymousCardAllowed } from "../../functions/src/domain/paymentPrices.js";
 import { validateStockEntryReasons } from "../../functions/src/domain/stockReasons.js";
 import { productUnitPrice, validatePaymentPrices, paymentChoices, productDiscountEnabled } from "../../functions/src/domain/paymentPrices.js";
 import { validateMenu } from "../domain/menus.js";
@@ -1157,6 +1158,8 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           !d.customers.some((c) => c.id === customerId && !c.archived)
         )
           throw new Error("Cliente não encontrado.");
+        if (!anonymousCardAllowed(d.settings, customerId, payments))
+          throw Error("Selecione um cliente para pagar em débito ou crédito. A empresa não liberou vendas sem identificação nesses cartões.");
         if (!customerId && paid !== total)
           throw new Error(
             "Selecione um cliente para saldo pendente ou crédito.",
@@ -1602,6 +1605,8 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           typeof payload.allowNegativeStock !== "boolean"
         )
           throw Error("Configuração de estoque inválida.");
+        if (payload.allowAnonymousCardPayments !== undefined && typeof payload.allowAnonymousCardPayments !== "boolean")
+          throw Error("Configuração de cartões sem identificação inválida.");
         if (payload.allowUninvoicedPurchases !== undefined && typeof payload.allowUninvoicedPurchases !== "boolean")
           throw Error("Configuração de compras sem nota inválida.");
         if (payload.loginMethods) {
