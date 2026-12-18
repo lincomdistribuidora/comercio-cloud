@@ -13,7 +13,7 @@ import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef } from "react";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { announceOrbitFeedback } from "../application/orbitFeedback";
-import { Check, Eraser, X as XIcon } from "lucide-react";
+import { Check, Eraser, X as XIcon, Bot, Mic, SlidersHorizontal, MessagesSquare, Lightbulb, ListChecks, CircleAlert, Package, Palette, Image as ImageIcon, FileText, Eye, ReceiptText, Coins, PencilLine, Sparkles, Settings2 } from "lucide-react";
 import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { useTranslation } from "react-i18next";
@@ -106,6 +106,12 @@ function sanitizeProductIconSvg(source) {
 }
 
 /** Cadastro de produto; embalagem tem fator fixo e preço é sempre por unidade-base. */
+function ProductSectionIcon({ icon: Icon }) {
+  return <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-cyan-700/10 text-cyan-800 dark:bg-cyan-400/15 dark:text-cyan-200" aria-hidden="true">
+    <Icon size={19} />
+  </span>;
+}
+
 function ProductDisclosureIcon({ open }) {
   return (
     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-slate-300 text-slate-700 dark:border-slate-600 dark:text-slate-200" aria-hidden="true">
@@ -136,6 +142,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     [uploading, setUploading] = useState(false),
     [voiceResult, setVoiceResult] = useState(null),
     [voiceListening, setVoiceListening] = useState(false),
+    [voicePanelOpen, setVoicePanelOpen] = useState(false),
     [voiceEditingField, setVoiceEditingField] = useState(""),
     [voiceAttentionExpanded, setVoiceAttentionExpanded] = useState(true),
     [voiceSelectedExampleExpanded, setVoiceSelectedExampleExpanded] = useState(true),
@@ -294,6 +301,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
     setUppercaseSuggestions(false);
     setSubmitError("");
     setVoiceListening(false);
+    setVoicePanelOpen(false);
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
     setSelectedVoiceProposals([]);
@@ -1800,7 +1808,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
         </Button>
       )}
       {allowed && (edit || creating) && (
-        <Card title={t(edit ? "products.edit" : "products.new")} collapsible defaultOpen={!!edit} description="Abra para cadastrar ou editar um produto.">
+        <Card title={t(edit ? "products.edit" : "products.new")} collapsible defaultOpen description="Abra para cadastrar ou editar um produto.">
           <form
             ref={formRef}
             key={edit?.id || "new"}
@@ -1815,6 +1823,45 @@ export function Products({ data: d, member, run, busy, tenantId }) {
              onChange={handleProductFormChange}
              className="grid gap-4 sm:grid-cols-3"
           >
+            <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-300/60 bg-cyan-50/60 p-3 dark:border-cyan-800 dark:bg-cyan-950/20">
+              <div className="flex items-center gap-3">
+                <ProductSectionIcon icon={Bot} />
+                <div><p className="font-semibold">Órbit por voz</p><p className="text-xs text-slate-600 dark:text-slate-300">Dite os dados e revise as sugestões antes de salvar.</p></div>
+              </div>
+              <Button type="button" secondary onClick={() => setVoicePanelOpen(true)}><Mic size={16} className="mr-2 inline" /> Abrir Órbit por voz</Button>
+            </div>
+            <section hidden={!voicePanelOpen} role="dialog" aria-label="Órbit por voz" className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
+                <Button type="button" secondary disabled={voiceListening} onClick={() => setVoicePanelOpen(false)}>Fechar</Button>
+              </div>
+              <p className="text-sm text-slate-600 dark:text-slate-300">Fale sobre o produto. As sugestões ficam disponíveis para revisão no cadastro.</p>
+              <VoiceDictation contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} settingsPortalId="product-voice-settings" settingsPortalTarget={productVoiceSettingsTarget} onRequestVoiceSettings={() => {
+                setOrbitAssistantExpanded(true); setVoiceConfigurationExpanded(true);
+                if (!voiceListening) setVoicePanelOpen(false);
+                requestAnimationFrame(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({block:"start"}));
+              }} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
+                        ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
+                        transcript: "",
+                        heard: "",
+                        missing: missingVoiceFields(),
+                        message: selectedPendingField.length
+                          ? "Nova fala iniciada. Modo individual ativo; as sugestões anteriores foram mantidas."
+                          : "Órbit ativo no modo geral. Fale naturalmente; as sugestões anteriores serão mantidas.",
+                      }))} label="Ativar Orbit" activeLabel="Parar Orbit" />
+              {voiceResult?.heard && <p className="rounded-lg bg-cyan-50 p-3 text-sm dark:bg-cyan-950/40"><b>Última fala:</b> {voiceResult.heard}</p>}
+              {voiceResult?.message && <p role="status" className="text-sm">{voiceResult.message}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" secondary disabled={voiceListening} onClick={() => {
+                  setOrbitAssistantExpanded(true); setVoiceConfigurationExpanded(true); setVoicePanelOpen(false);
+                  requestAnimationFrame(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({block:"start"}));
+                }}><Settings2 size={16} className="mr-2 inline" /> Configurações</Button>
+                <Button type="button" secondary disabled={voiceListening} onClick={() => {
+                  setOrbitAssistantExpanded(true); setOrbitConversationExpanded(true); setVoiceSuggestionsExpanded(true); setVoicePanelOpen(false);
+                  requestAnimationFrame(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({block:"start"}));
+                }}><ListChecks size={16} className="mr-2 inline" /> Revisar sugestões</Button>
+              </div>
+            </section>
             <details
               id="orbit-product-assistant"
               open={orbitAssistantExpanded}
@@ -1825,7 +1872,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               className="sm:col-span-3 rounded-xl border border-cyan-300/50 bg-cyan-50 dark:border-cyan-800/60 dark:bg-cyan-950/20"
             >
               <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-700 text-xl text-white" aria-hidden="true">🤖</span>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-700 text-xl text-white" aria-hidden="true"><Bot size={22} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Preencher com o Órbit</span>
                   <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Configure a fala e depois revise as sugestões antes de aplicar.</span>
@@ -1839,7 +1886,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                  <span className="min-w-0">
+                  <ProductSectionIcon icon={SlidersHorizontal} />
+                  <span className="min-w-0 flex-1">
                     <span className="block font-semibold">1. Configurações da fala</span>
                     <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Defina caixa alta e escolha quais campos o Órbit deve considerar.</span>
                   </span>
@@ -1870,7 +1918,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                  <span className="min-w-0">
+                  <ProductSectionIcon icon={MessagesSquare} />
+                  <span className="min-w-0 flex-1">
                     <span className="block font-semibold">2. Operações e sugestões</span>
                     <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Fale com o Órbit, confira o que ele reconheceu e revise os campos antes de aplicar.</span>
                   </span>
@@ -1883,19 +1932,12 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     className="rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
                   >
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                      <span>Microfone e conversa com o Órbit</span>
+                  <ProductSectionIcon icon={Mic} />
+                      <span className="min-w-0 flex-1"><span className="block">Microfone e conversa com o Órbit</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Abra o microfone e acompanhe a última fala.</span></span>
                       <ProductDisclosureIcon open={voiceMicrophoneExpanded} />
                     </summary>
                     <div className="space-y-3 border-t border-cyan-200 p-3 dark:border-cyan-900">
-                      <VoiceDictation floating contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} settingsPortalId="product-voice-settings" settingsPortalTarget={productVoiceSettingsTarget} onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
-                        ...(current || { proposals: [], accepted: [], dismissed: [], notes: [] }),
-                        transcript: "",
-                        heard: "",
-                        missing: missingVoiceFields(),
-                        message: selectedPendingField.length
-                          ? "Nova fala iniciada. Modo individual ativo; as sugestões anteriores foram mantidas."
-                          : "Órbit ativo no modo geral. Fale naturalmente; as sugestões anteriores serão mantidas.",
-                      }))} label="Ativar Orbit" activeLabel="Parar Orbit" />
+                      <Button type="button" secondary onClick={() => setVoicePanelOpen(true)}><Mic size={16} className="mr-2 inline" /> Abrir Órbit por voz</Button>
                       {voiceResult?.heard && <p className="rounded-md bg-cyan-100 p-3 text-sm text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100"><b>Última fala:</b> {voiceResult.heard}</p>}
                       {voiceResult?.message && <p role="status" className="rounded-md border border-cyan-300 bg-white/80 p-3 text-sm dark:border-cyan-800 dark:bg-slate-900/60">{voiceResult.message}</p>}
                     </div>
@@ -1907,7 +1949,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     className="rounded-xl border-2 border-emerald-500 bg-emerald-50 text-sm dark:border-emerald-700 dark:bg-emerald-950/30"
                   >
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold text-emerald-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 dark:text-emerald-100">
-                      <span>Exemplo de fala · somente itens obrigatórios</span>
+                  <ProductSectionIcon icon={Lightbulb} />
+                      <span className="min-w-0 flex-1"><span className="block">Exemplo de fala · somente itens obrigatórios</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Veja uma frase de exemplo para os dados obrigatórios.</span></span>
                       <ProductDisclosureIcon open={voiceExampleExpanded} />
                     </summary>
                     <div className="space-y-2 border-t border-emerald-300 p-3 dark:border-emerald-800">
@@ -1924,6 +1967,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       className="rounded-xl border border-cyan-400 bg-cyan-50 text-sm dark:border-cyan-700 dark:bg-cyan-950/25"
                     >
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold text-cyan-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-700 dark:text-cyan-100">
+                  <ProductSectionIcon icon={Lightbulb} />
                         <span>Exemplo de fala · {selectedExample.count ? `${selectedExample.count} campo(s) faltando` : "campos selecionados já preenchidos"}</span>
                         <ProductDisclosureIcon open={voiceSelectedExampleExpanded} />
                       </summary>
@@ -1958,7 +2002,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                     className="rounded-xl border border-slate-300 bg-white/70 dark:border-slate-700 dark:bg-slate-950/30"
                   >
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                      <span>Orientações adicionais</span>
+                  <ProductSectionIcon icon={Sparkles} />
+                      <span className="min-w-0 flex-1"><span className="block">Orientações adicionais</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Consulte dicas para falar sobre o produto.</span></span>
                       <ProductDisclosureIcon open={voiceGuidanceExpanded} />
                     </summary>
                     <p className="border-t border-slate-200 p-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">{u("voiceProductHint")}</p>
@@ -1971,6 +2016,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                       className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 text-sm dark:border-amber-600 dark:bg-amber-950/30"
                     >
                       <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-3 text-amber-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600 dark:text-amber-100">
+                  <ProductSectionIcon icon={CircleAlert} />
                         <span>
                           <span className="block font-semibold">{currentVoiceMissing.length ? "Campos que ainda precisam de atenção" : "Campos do formulário conferidos"}</span>
                           <span className="mt-1 block text-amber-900 dark:text-amber-100">{currentVoiceMissing.length ? "Os campos vazios abaixo ainda precisam de atenção. O preenchimento é atualizado conforme você digita; aceite uma sugestão completa para aplicá-la diretamente." : "Não há campos vazios acompanhados pelo Orbit."}</span>
@@ -2080,6 +2126,7 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   className="mt-3"
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-cyan-200 bg-white/80 px-3 py-2 text-sm font-semibold dark:border-cyan-800 dark:bg-slate-900/70">
+                  <ProductSectionIcon icon={ListChecks} />
                     <span>Sugestões do Órbit ({voiceResult.proposals.length})</span>
                     <ProductDisclosureIcon open={voiceSuggestionsExpanded} />
                   </summary>
@@ -2320,7 +2367,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="min-w-0">
+                  <ProductSectionIcon icon={PencilLine} />
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Preenchimento manual</span>
                   <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Abra os grupos que deseja preencher. Todos começam recolhidos; o botão Salvar permanece disponível abaixo.</span>
                 </span>
@@ -2333,7 +2381,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                 className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                  <span className="min-w-0">
+                  <ProductSectionIcon icon={Package} />
+                  <span className="min-w-0 flex-1">
                     <span className="block font-semibold">Identificação e apresentação</span>
                     <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Nome, código, categoria, tamanho e marca do produto.</span>
                   </span>
@@ -2443,7 +2492,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               className="sm:col-span-3 rounded-xl border border-cyan-200 bg-cyan-50/30 dark:border-cyan-900 dark:bg-slate-900/40"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="min-w-0">
+                  <ProductSectionIcon icon={Palette} />
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Identidade visual e foto do produto</span>
                   <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Escolha como o produto será reconhecido no cartão e adicione uma foto, se desejar.</span>
                 </span>
@@ -2456,7 +2506,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   className="min-w-0 space-y-3 rounded-lg border p-3"
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                    <span className="text-sm font-semibold">Ícone e cor do cartão</span>
+                  <ProductSectionIcon icon={Palette} />
+                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Ícone e cor do cartão</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Defina o ícone e a cor usados para identificar o produto.</span></span>
                     <ProductDisclosureIcon open={productIconExpanded} />
                   </summary>
                   <div>
@@ -2551,7 +2602,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
                   className="min-w-0 space-y-3 rounded-lg border p-3"
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                    <span className="text-sm font-semibold">Imagem do produto</span>
+                  <ProductSectionIcon icon={ImageIcon} />
+                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Imagem do produto</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Pesquise uma imagem ou envie uma foto.</span></span>
                     <ProductDisclosureIcon open={productImageExpanded} />
                   </summary>
               <p className="mt-1 text-xs text-slate-500">Pesquise uma imagem online ou anexe JPG, PNG ou WebP. Em celulares, use a câmera traseira no seletor de imagem. A foto será associada ao produto ao salvar.</p>
@@ -2619,7 +2671,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="min-w-0">
+                  <ProductSectionIcon icon={FileText} />
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Descrição do produto</span>
                   <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Informe detalhes que ajudam a diferenciar o item.</span>
                 </span>
@@ -2642,7 +2695,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="min-w-0">
+                  <ProductSectionIcon icon={Eye} />
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Prévia do cartão do produto</span>
                   <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Confira como cor, ícone e informações aparecerão na lista.</span>
                 </span>
@@ -2702,7 +2756,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="min-w-0">
+                  <ProductSectionIcon icon={ReceiptText} />
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Dados fiscais e código de barras</span>
                   <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Defina como o produto aparece na nota e informe o código, se houver.</span>
                 </span>
@@ -2744,7 +2799,8 @@ export function Products({ data: d, member, run, busy, tenantId }) {
               className="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
-                <span className="min-w-0">
+                  <ProductSectionIcon icon={Coins} />
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Unidades, preços e estoque</span>
                   <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Configure unidade, embalagem, preço, custo e estoque mínimo.</span>
                 </span>
