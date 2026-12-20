@@ -477,6 +477,7 @@ export default function App() {
           <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-surface/95 px-4 backdrop-blur dark:border-slate-700 sm:px-6">
             <div><p className="text-xs text-slate-500">Administração da plataforma</p><h2 className="font-semibold">Painel</h2></div>
             <div className="flex items-center gap-2">
+              <PosInfo page={standalonePlatformPage} />
               <NotificationControls user={w.user} tenantId="" />
               <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} title={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700">{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button>
             </div>
@@ -839,7 +840,14 @@ export default function App() {
             className={sellerMode ? "sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-3 py-2 dark:border-slate-700 sm:px-6" : "sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"}
           >
             {sellerMode && <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
-              <h1 className="mr-auto text-lg font-semibold">{effectivePage === "communication" ? "Central de comunicação" : sellerSection === "history" ? "Minhas vendas" : ["Venda por grupo", "Pagamento", "Confirmar venda"][sellerSaleStep] || "Venda por grupo"}</h1>
+              <div className="mr-auto flex min-w-0 items-center gap-3">
+                <CompanyLogo key={w.tenantId + ":" + (appData?.settings?.logoId || "")} tenantId={w.tenantId} settings={appData?.settings} compact />
+                <div className="min-w-0">
+                  <h1 className="break-words text-lg font-semibold">{appData?.settings?.name || w.tenant.name || t("brand")}</h1>
+                  {(effectivePage === "communication" || sellerSection === "history" || sellerSaleStep > 0) &&
+                    <p className="text-xs text-slate-600 dark:text-slate-300">{effectivePage === "communication" ? "Central de comunicação" : sellerSection === "history" ? "Minhas vendas" : sellerSaleStep === 1 ? "Pagamento" : "Confirmar venda"}</p>}
+                </div>
+              </div>
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
               {effectivePage === "sales" && sellerSection === "sale" && <button type="button" aria-expanded={sellerVoiceOpen}
                 onClick={() => setSellerVoiceOpen(open => !open)} className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold">
@@ -848,7 +856,7 @@ export default function App() {
               <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
               <StorageStatus userId={w.user?.uid} />
               <div className="hidden min-w-0 sm:block"><SessionGreeting user={w.user} member={member} showPhoto={false} /></div>
-              <PosInfo section={effectivePage === "communication" ? "communication" : sellerSection} saleStep={sellerSaleStep} />
+              <PosInfo page={navigationCurrent} saleStep={effectivePage === "sales" ? sellerSaleStep : 0} />
               <button type="button" aria-label="Menu do vendedor" aria-expanded={sellerMenuOpen}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-400/40"
                 onClick={() => setSellerMenuOpen(true)}><Menu size={20}/></button>
@@ -891,6 +899,7 @@ export default function App() {
                 </button>}
                 <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
                 <StorageStatus userId={w.user?.uid} />
+                <PosInfo page={navigationCurrent} />
               </div>
               <div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto sm:gap-3">
                 <div className="w-[min(42vw,16rem)] min-w-0 shrink-0 xl:w-56 xl:max-w-none xl:flex-none">

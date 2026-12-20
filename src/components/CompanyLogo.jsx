@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { companyLogo } from "../application/companyLogo";
 import { Card, Button } from "./ui";
+import { Store } from "lucide-react";
 
 /** Nunca mantém a logo da empresa anterior durante troca ou leitura assíncrona. */
-export function CompanyLogo({ tenantId, settings, preview = false, loading = false }) {
+export function CompanyLogo({ tenantId, settings, preview = false, loading = false, compact = false }) {
   const { t } = useTranslation();
   const [image, setImage] = useState(null);
   const id = settings?.logoId;
@@ -36,6 +37,9 @@ export function CompanyLogo({ tenantId, settings, preview = false, loading = fal
   }, [tenantId, id, settings?.publicSite?.enabled]);
   const current =
     image?.tenantId === tenantId && image.id === id ? image.url : "";
+  if (compact) return current
+    ? <img src={current} alt="" className="h-10 w-10 shrink-0 rounded-xl border border-slate-300 bg-white object-contain dark:border-slate-700" onError={() => setImage(null)}/>
+    : <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><Store size={21}/></span>;
   return current ? (
     <img
       src={current}
@@ -148,3 +152,4 @@ export function CompanyLogoSettings({ tenantId, settings, run, busy }) {
     </Card>
   );
 }
+

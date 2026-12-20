@@ -319,17 +319,32 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     setSelectedVoiceProposals([]);
     setOrbitAssistantExpanded(false);
     setOrbitConversationExpanded(false);
-    setManualFieldsExpanded(false);
+    setManualFieldsExpanded(Boolean(product));
     setIdentityVisualExpanded(false);
-    setManualProductInfoExpanded(false);
+    setManualProductInfoExpanded(Boolean(product));
     setManualDescriptionExpanded(false);
     setManualPreviewExpanded(false);
     setManualInvoiceExpanded(false);
-    setManualPricingExpanded(false);
+    setManualPricingExpanded(Boolean(product));
     setVoiceSuggestionAction("accept");
     setVoiceResult({
       proposals: [], accepted: [], dismissed: [], notes: [],
       missing: missingVoiceFields(product, values), transcript: "", heard: "", message: "",
+    });
+  }
+  function openProductEditor(product) {
+    setOpenInventory(false);
+    setEdit(product);
+    setCreating(false);
+    setNewCardOpen(true);
+    resetVoiceProductForm(product);
+    clearProductImageSearch();
+    setBarcode(product.barcode || "");
+    setImageError("");
+    requestAnimationFrame(() => {
+      const heading = document.getElementById("product-edit-heading");
+      heading?.scrollIntoView({ block: "start" });
+      heading?.focus({ preventScroll: true });
     });
   }
   const storedProductCategories = Array.isArray(d.settings.productCategories) ? d.settings.productCategories : [];
@@ -1951,8 +1966,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                 </div>
                 <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
                   <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
-                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setOpenInventory(false); setEdit(p); setNewCardOpen(true); resetVoiceProductForm(p); clearProductImageSearch();
-      setCreating(false); setBarcode(p.barcode || ""); setImageError(""); requestAnimationFrame(() => document.getElementById("product-editor-card")?.scrollIntoView({block:"start"})); }}>{t("edit")}</Button>}
+                  {allowed && !p.archived && <Button type="button" secondary onClick={() => openProductEditor(p)}>{t("edit")}</Button>}
                 </div>
               </article>;
             })}
@@ -2021,13 +2035,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                   {allowed && !p.archived && (
                     <Button
                       secondary
-                      onClick={() => {
-                        setOpenInventory(false); setEdit(p); setNewCardOpen(true); resetVoiceProductForm(p); clearProductImageSearch();
-                        setCreating(false);
-                        setBarcode(p.barcode || "");
-                        setImageError("");
-                        requestAnimationFrame(() => document.getElementById("product-editor-card")?.scrollIntoView({block:"start"}));
-                      }}
+                      onClick={() => openProductEditor(p)}
                     >
                       {t("edit")}
                     </Button>
@@ -2069,11 +2077,11 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
           setNewCardOpen(event.currentTarget.open);
           if (!event.currentTarget.open && voicePurpose === "product") setVoicePanelOpen?.(false);
         }}
-        className="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-700">
+        className={`rounded-2xl border bg-surface shadow-sm ${edit ? "border-cyan-500 dark:border-cyan-700" : "border-slate-200 dark:border-slate-700"}`}>
         <summary onClick={event => { if (voiceListening) event.preventDefault(); }} className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
           <ProductSectionIcon icon={PencilLine} />
           <span className="min-w-0 flex-1"><span className="block font-semibold">{t(edit ? "products.edit" : "products.new")}</span>
-            <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">Cadastre um produto ou revise os dados em edição.</span></span>
+            <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">{t(edit ? "productEditorUX.editSummary" : "productEditorUX.newSummary")}</span></span>
           <ProductDisclosureIcon open={newCardOpen} />
         </summary>
         {(edit || creating) && <div className="border-t border-slate-200 p-5 dark:border-slate-700">
@@ -2091,6 +2099,14 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
              onChange={handleProductFormChange}
              className="grid gap-4 sm:grid-cols-3"
           >
+            {edit && <div className="sm:col-span-3 flex items-start gap-3 rounded-xl border border-cyan-500/50 bg-cyan-50 p-4 text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100">
+              <ProductSectionIcon icon={PencilLine}/>
+              <div className="min-w-0">
+                <h2 id="product-edit-heading" tabIndex={-1} className="scroll-mt-24 text-lg font-bold focus:outline-none">{t("productEditorUX.editing")}</h2>
+                <p className="break-words font-semibold">{edit.name}{edit.variant ? " · " + edit.variant : ""}{edit.sku ? " · " + edit.sku : ""}</p>
+                <p className="mt-1 text-sm">{t("productEditorUX.editHint")}</p>
+              </div>
+            </div>}
             <section hidden={!voicePanelOpen || voicePurpose !== "product"} role="dialog" aria-label="Órbit por voz" className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
@@ -2632,8 +2648,8 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
                   <ProductSectionIcon icon={PencilLine} />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">Preenchimento manual</span>
-                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Abra os grupos que deseja preencher. Todos começam recolhidos; o botão Salvar permanece disponível abaixo.</span>
+                  <span className="block font-semibold">{t(edit ? "productEditorUX.editInfo" : "productEditorUX.newInfo")}</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">{t(edit ? "productEditorUX.editInfoHint" : "productEditorUX.newInfoHint")}</span>
                 </span>
                 <ProductDisclosureIcon open={manualFieldsExpanded} />
               </summary>
@@ -3151,7 +3167,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                 </p>
               )}
               <div className="flex items-end gap-3">
-                <Button disabled={busy || missingRequiredProductFields.length > 0}>{t("save")}</Button>
+                <Button disabled={busy || missingRequiredProductFields.length > 0}>{t(edit ? "productEditorUX.saveChanges" : "save")}</Button>
               {(edit || creating) && (
                 <Button
                   secondary
@@ -3181,3 +3197,4 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     </div>
   );
 }
+

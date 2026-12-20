@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, CircleHelp, Search, X } from "lucide-react";
-import { guideFor, searchWorkspacePages, usabilityLanguage } from "../domain/workspaceUsability.js";
+import { ChevronRight, Search, X } from "lucide-react";
+import { searchWorkspacePages, usabilityLanguage } from "../domain/workspaceUsability.js";
 
 const copy = [
   {
@@ -87,14 +87,6 @@ export function WorkspaceNavigator({ pages, current, onNavigate }) {
         <Search size={17} aria-hidden="true"/>{c.search}<kbd className="hidden rounded border border-slate-400/40 px-1.5 text-xs sm:inline">Ctrl K</kbd>
       </button>
     </div>
-    <details key={current} className="rounded-xl border border-slate-300/70 bg-surface dark:border-slate-700">
-      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
-        <CircleHelp size={17} aria-hidden="true"/>{c.guide}<ChevronRight className="ml-auto transition-transform [[open]_&]:rotate-90" size={16} aria-hidden="true"/>
-      </summary>
-      <ol className="list-decimal space-y-1 border-t border-slate-300/70 py-3 pl-9 pr-4 text-sm dark:border-slate-700">
-        {guideFor(current, language).map(tip => <li key={tip}>{tip}</li>)}
-      </ol>
-    </details>
     <dialog ref={dialog} onClose={close} aria-labelledby="workspace-search-title"
       className="m-auto max-h-[85vh] w-[min(94vw,34rem)] overflow-y-auto rounded-2xl border border-slate-300 bg-surface p-5 text-ink shadow-2xl backdrop:bg-black/50 dark:border-slate-700">
       <div className="mb-4 flex items-center justify-between gap-3">

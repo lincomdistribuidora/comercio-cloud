@@ -1,3 +1,9 @@
+## 0.57.1
+
+- Exibe nome e logo da empresa no cabeçalho do vendedor.
+- Move as orientações de cada tela para o ícone de ajuda do cabeçalho.
+- Renomeia o preenchimento de produtos e destaca a edição com identificação e salvamento de alterações.
+
 ## 0.57.0
 
 - Adiciona busca de telas por perfil e módulos disponíveis, com atalho de teclado.

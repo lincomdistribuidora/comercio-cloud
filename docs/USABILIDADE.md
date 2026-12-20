@@ -9,8 +9,8 @@ As melhorias compartilhadas seguem as recomendações do
   habilitados. Use o botão de busca ou Ctrl+K / Cmd+K.
 - O caminho no topo indica a tela atual. A área de trabalho volta à tela inicial
   disponível para o perfil.
-- Abra “Como usar esta tela” para consultar orientações curtas. O conteúdo
-  acompanha o idioma selecionado.
+- Abra o ícone de ajuda no cabeçalho para consultar as orientações da tela.
+  O conteúdo acompanha o idioma selecionado.
 - O vendedor pode encontrar a venda por grupo e suas vendas na busca.
 - O site público oferece um menu compacto em telas menores.
 
@@ -34,3 +34,8 @@ As melhorias compartilhadas seguem as recomendações do
 
 As mudanças abrangem a estrutura compartilhada. A avaliação de cada formulário
 especializado com usuários reais continua necessária.
+
+## Produtos e vendedor
+
+O cabeçalho do vendedor identifica a empresa pelo nome e pela logo. Na edição de
+produto, o formulário destaca o cadastro selecionado e oferece “Salvar alterações”.

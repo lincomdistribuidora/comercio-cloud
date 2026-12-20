@@ -1,5 +1,12 @@
 // Orientações curtas compartilhadas pelos módulos, sem alterar permissões ou fluxos.
 const tips = {
+  sellerPayment: [
+    ["Selecione a forma de pagamento e confira o valor.", "Select the payment method and check the amount.", "支払い方法と金額を確認します。"],
+    ["Identifique o cliente quando a forma de pagamento exigir.", "Identify the customer when the payment method requires it.", "必要な場合は顧客を選択します。"],
+  ],
+  sellerConfirm: [
+    ["Confira os itens, o cliente e os pagamentos antes de confirmar a venda.", "Review items, customer and payments before confirming the sale.", "商品、顧客、支払いを確認してから売上を確定します。"],
+  ],
   sellerSale: [
     ["Escolha os produtos e ajuste as quantidades.", "Choose products and adjust quantities.", "商品を選び、数量を調整します。"],
     ["Confira o total e informe os pagamentos antes de confirmar.", "Review the total and enter payments before confirming.", "合計と支払いを確認してから確定します。"],

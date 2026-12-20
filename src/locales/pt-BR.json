@@ -1,4 +1,15 @@
 {
+  "productEditorUX": {
+    "newInfo": "Informações para o novo produto",
+    "editInfo": "Informações do produto em edição",
+    "newInfoHint": "Abra os grupos para preencher os dados do novo produto.",
+    "editInfoHint": "Revise os dados atuais e altere os campos desejados.",
+    "newSummary": "Cadastre um novo produto no catálogo.",
+    "editSummary": "Revise e atualize o produto selecionado.",
+    "editing": "Você está editando um produto",
+    "editHint": "As alterações só serão gravadas ao salvar.",
+    "saveChanges": "Salvar alterações"
+  },
   "storePassword": {
     "title": "Configurar senha da loja",
     "enable": "Habilitar senha de acesso da loja",
@@ -2874,3 +2885,4 @@
     "mediaFailures": "mídias pendentes"
   }
 }
+
