@@ -1,5 +1,5 @@
-import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, PanelsTopLeft } from "lucide-react";
+import { Children, cloneElement, createElement, createContext, isValidElement, useContext, useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, PanelsTopLeft, Search, ShoppingBag, Package, Users, Settings2, FileText, ChartNoAxesCombined, Wallet, Warehouse, CalendarDays } from "lucide-react";
 import { useTranslation } from "react-i18next";
 /** Ação principal compartilhada, com bloqueio durante requisições. */
 export function Button({ children, secondary = false, className = "", disabled = false, ...props }) {
@@ -123,18 +123,41 @@ const WorkspaceCardContext = createContext(false);
 export function WorkspaceCardLayout({ children }) {
   return <WorkspaceCardContext.Provider value={true}>{children}</WorkspaceCardContext.Provider>;
 }
+function workspaceCardIcon(title) {
+  const text = typeof title === "string" ? title.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase() : "";
+  if (/busc|filtro|search|filter|検索/.test(text)) return Search;
+  if (/venda|sale|販売/.test(text)) return ShoppingBag;
+  if (/produto|product|商品/.test(text)) return Package;
+  if (/cliente|equipe|contato|customer|team|contact|顧客/.test(text)) return Users;
+  if (/estoque|stock|inventory|在庫/.test(text)) return Warehouse;
+  if (/finance|pagamento|preco|payment|price|支払/.test(text)) return Wallet;
+  if (/agenda|agendamento|calendar|appointment|予定/.test(text)) return CalendarDays;
+  if (/relatorio|resumo|report|summary|レポート/.test(text)) return ChartNoAxesCombined;
+  if (/config|ajuste|setting|設定/.test(text)) return Settings2;
+  if (/document|arquivo|file|documento/.test(text)) return FileText;
+  return PanelsTopLeft;
+}
+
 /** Cartão de conteúdo com título opcional. */
 export function Card({
   title,
   children,
   collapsible,
-  defaultOpen = false,
+  defaultOpen,
   description = "",
+  icon,
 }) {
   const workspaceLayout = useContext(WorkspaceCardContext);
-  const automatic = workspaceLayout && collapsible === undefined && Boolean(title);
+  const { t } = useTranslation();
+  const first = Children.toArray(children).find(isValidElement);
+  const alertContent = first && (first.props.role === "alert" || first.props.role === "status");
+  const inferredTitle = first && ["h2", "h3", "p"].includes(first.type) && typeof first.props.children === "string"
+    ? first.props.children : "";
+  const automatic = workspaceLayout && collapsible === undefined && !alertContent;
   const canCollapse = collapsible ?? automatic;
-  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const displayTitle = title || inferredTitle || t("cardUX.details");
+  const cardIcon = icon || workspaceCardIcon(displayTitle);
+  const [isOpen, setIsOpen] = useState(defaultOpen ?? (automatic && !title));
   const previousTitle = useRef(title);
   useEffect(() => {
     if (automatic && previousTitle.current !== title) setIsOpen(true);
@@ -152,9 +175,9 @@ export function Card({
       >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500 [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 items-center gap-3">
-            {workspaceLayout && <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300"><PanelsTopLeft size={18} /></span>}
+            {workspaceLayout && <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300">{createElement(cardIcon, { size: 18 })}</span>}
             <span className="min-w-0">
-              {title && <span className="block font-semibold">{title}</span>}
+              <span className="block font-semibold">{displayTitle}</span>
               {description && <span className="mt-0.5 block text-xs font-normal text-slate-600 dark:text-slate-300">{description}</span>}
             </span>
           </span>
@@ -162,14 +185,14 @@ export function Card({
             <ChevronDown size={18} aria-hidden="true" />
           </span>
         </summary>
-        <div className="border-t border-slate-200 p-5 dark:border-slate-700"><WorkspaceCardContext.Provider value={false}>{children}</WorkspaceCardContext.Provider></div>
+        <div className="border-t border-slate-200 p-5 dark:border-slate-700">{children}</div>
       </details>
     );
   }
   return (
     <section className={`${surface} p-5`}>
       {title && <h2 className="mb-4 font-semibold">{title}</h2>}
-      <WorkspaceCardContext.Provider value={false}>{children}</WorkspaceCardContext.Provider>
+      {children}
     </section>
   );
 }

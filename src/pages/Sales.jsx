@@ -1,3 +1,4 @@
+import { ListFilter } from "lucide-react";
 import { canViewSale } from "../../functions/src/domain/saleAccess.js";
 import { Tables } from "./Tables";
 import { readSaleDraft } from "../domain/saleDraft";
@@ -207,7 +208,7 @@ export function Sales(props) {
           </Button>
         </Card>
       )}
-      <Card>
+      <Card title={t("cardUX.salesFilters")} icon={ListFilter} defaultOpen>
         <div className="mb-5 flex flex-wrap items-end gap-4">
           <Field label={p("mode")}>
             <select
@@ -363,4 +364,5 @@ export function Sales(props) {
     </div>
   );
 }
+
 

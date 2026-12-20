@@ -833,6 +833,13 @@ export default function App() {
               <button key={key} type="button" className="block w-full rounded-xl border border-slate-400/30 p-3 text-left"
                 onClick={() => { setSellerVoiceOpen(false); setSellerSaleStep(0); if (key !== "communication") { setSellerSection(key); setSellerVisit(n => n + 1); } setSellerMenuOpen(false); navigate(key === "communication" ? "communication" : "sales"); }}>
                 {label}</button>)}
+            <div className="grid grid-cols-2 gap-2 border-t border-slate-300 pt-3 dark:border-slate-700">
+              {[["light", Sun, "Modo claro"], ["dark", Moon, "Modo escuro"]].map(([mode, Icon, label]) =>
+                <button key={mode} type="button" aria-pressed={theme === mode}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-400/40 p-3 text-sm aria-pressed:border-emerald-500 aria-pressed:text-emerald-700 dark:aria-pressed:text-emerald-300"
+                  onClick={() => { if (theme !== mode) toggleTheme(); }}><Icon size={17} aria-hidden="true" />{label}</button>
+              )}
+            </div>
             <button type="button" className="block w-full p-3 text-left text-sm" onClick={() => repository.logout()}>Sair da conta</button>
           </div>
         </div>}
@@ -859,6 +866,11 @@ export default function App() {
               <StorageStatus userId={w.user?.uid} />
               <div className="hidden min-w-0 sm:block"><SessionGreeting user={w.user} member={member} showPhoto={false} /></div>
               <PosInfo page={navigationCurrent} saleStep={effectivePage === "sales" ? sellerSaleStep : 0} />
+              <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
+                title={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
+                className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-400/40">
+                {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+              </button>
               <button type="button" aria-label="Menu do vendedor" aria-expanded={sellerMenuOpen}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-400/40"
                 onClick={() => setSellerMenuOpen(true)}><Menu size={20}/></button>

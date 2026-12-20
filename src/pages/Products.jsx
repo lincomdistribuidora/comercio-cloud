@@ -2710,7 +2710,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                 </select>
               </Field>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button type="button" secondary onClick={() => openCategoryManager()}>Gerenciar categorias</Button>
+                {!showCategoryManager && <Button type="button" secondary onClick={() => openCategoryManager()}>Gerenciar categorias</Button>}
                 {categoryManagerMessage && !showCategoryManager && <span role="status" className="text-xs text-emerald-700 dark:text-emerald-300">{categoryManagerMessage}</span>}
               </div>
 
@@ -2723,9 +2723,14 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             </div>
               {showCategoryManager && (
                 <section className="sm:col-span-2 lg:col-span-3 mt-2 space-y-4 rounded-xl border border-cyan-300/60 bg-cyan-50/50 p-3 dark:border-cyan-800 dark:bg-cyan-950/20" aria-label="Gerenciar categorias de produto">
-                  <div>
-                    <h3 className="font-semibold">{categoryEditingName ? `Editar categoria: ${categoryEditingName}` : "Criar nova categoria"}</h3>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                    <h3 className="font-semibold">{categoryEditingName ? `Editar categoria: ${categoryEditingName}` : "Gerenciar categorias"}</h3>
                     <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">As categorias padrão já vêm com descrição e ícone. Você pode personalizar esses dados e adicionar categorias próprias.</p>
+                    </div>
+                    <button type="button" aria-label="Fechar gerenciador de categorias" title="Fechar gerenciador de categorias" disabled={categoryManagerBusy}
+                      className="grid size-10 shrink-0 place-items-center rounded-lg border border-red-300 bg-red-50 text-red-700 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600 disabled:opacity-50 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                      onClick={() => { setShowCategoryManager(false); setCategoryEditingName(""); setCategoryManagerError(""); }}><XIcon size={18} aria-hidden="true" /></button>
                   </div>
                   <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                   <div className="space-y-3 rounded-xl border border-slate-300 p-4 dark:border-slate-700">
@@ -2744,7 +2749,6 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button type="button" disabled={categoryManagerBusy} onClick={saveProductCategory}>{categoryManagerBusy ? "Salvando…" : categoryEditingName ? "Salvar alterações" : "Criar categoria"}</Button>
-                    <Button type="button" secondary disabled={categoryManagerBusy} onClick={() => { setShowCategoryManager(false); setCategoryEditingName(""); setCategoryManagerError(""); }}>Fechar</Button>
                   </div>
                   {categoryManagerError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{categoryManagerError}</p>}
                   {categoryManagerMessage && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{categoryManagerMessage}</p>}
@@ -2854,12 +2858,15 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                   </div>
                   {member.role === "owner" && (
               <div>
-                <Button type="button" secondary onClick={() => setShowIconManager((open) => !open)}>
-                  {showIconManager ? "Fechar gerenciamento de ícones" : "Gerenciar ou criar ícones"}
-                </Button>
+                {!showIconManager && <Button type="button" secondary onClick={() => setShowIconManager(true)}>Gerenciar ou criar ícones</Button>}
                 {showIconManager && (
                   <div className="mt-3 space-y-4 rounded-xl border border-cyan-300 p-4 dark:border-cyan-800">
-                    <h3 className="font-semibold">Gerenciar ícones da empresa</h3>
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="font-semibold">Gerenciar ícones da empresa</h3>
+                      <button type="button" aria-label="Fechar gerenciador de ícones" title="Fechar gerenciador de ícones" disabled={iconManagerBusy}
+                        className="grid size-10 shrink-0 place-items-center rounded-lg border border-red-300 bg-red-50 text-red-700 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600 disabled:opacity-50 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                        onClick={() => setShowIconManager(false)}><XIcon size={18} aria-hidden="true" /></button>
+                    </div>
                     <p className="text-sm">Os ícones padrão já vêm no Órbita. Você pode renomear ou remover cada um só desta empresa. Para criar um ícone, cole o SVG exportado de uma biblioteca como Bootstrap Icons ou React Icons, ou envie um arquivo .svg. O Órbita guarda uma cópia vetorial no cadastro da empresa; o código da biblioteca não é instalado no projeto.</p>
                     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                     <div className="space-y-3 rounded-xl border border-slate-300 p-4 dark:border-slate-700">

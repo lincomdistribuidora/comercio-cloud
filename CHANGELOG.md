@@ -1,3 +1,9 @@
+## 0.57.4
+
+- Fecha os gerenciadores de produtos pelo botão X vermelho.
+- Amplia os cartões recolhíveis e adiciona ícones por finalidade.
+- Disponibiliza os modos claro e escuro no perfil do vendedor.
+
 ## 0.57.3
 
 - Organiza os gerenciadores de categorias e ícones de produtos em áreas responsivas.

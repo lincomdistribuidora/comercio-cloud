@@ -1,4 +1,5 @@
 {
+  "cardUX": {"details": "Details", "salesFilters": "Sales filters and list"},
   "productEditorUX": {
     "newInfo": "New product information",
     "editInfo": "Product information being edited",
