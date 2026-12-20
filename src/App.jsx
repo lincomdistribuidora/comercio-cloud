@@ -3,6 +3,7 @@ import { sellerPageAllowed } from "../functions/src/domain/sellerWorkspaceAccess
 import { employeeLoginUrl, employeePathFromLocation } from "./domain/employeeAccess.js";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
+const PublicAgenda = lazy(() => import("./pages/PlatformAgenda.jsx").then(m => ({ default: m.PublicAgenda })));
 const Menus = lazy(() => import("./pages/Menus.jsx").then((m) => ({ default: m.Menus })));
 const TransportWorkspace = lazy(() => import("./pages/TransportWorkspace.jsx").then((m) => ({ default: m.TransportWorkspace })));
 const Storefront = lazy(() => import("./pages/Storefront.jsx").then((m) => ({ default: m.Storefront })));
@@ -70,6 +71,7 @@ import {
   Palette,
   Scissors,
   Award,
+  CalendarDays,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
@@ -97,6 +99,12 @@ import { ClientErrorReporter } from "./components/ClientErrorReporter";
 import { recordClientError } from "./observability/clientErrors";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
+  const [publicAgendaRoute, setPublicAgendaRoute] = useState(() => /^#\/?agenda(?:\?|$)/.test(window.location.hash));
+  useEffect(() => {
+    const update = () => setPublicAgendaRoute(/^#\/?agenda(?:\?|$)/.test(window.location.hash));
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
   const [page, setPage] = useState("overview");
   const [visitedPages, setVisitedPages] = useState(["overview"]);
   const [activeVoiceListening, setActiveVoiceListening] = useState(false);
@@ -379,6 +387,9 @@ export default function App() {
     pageScrollPositions.current[destination] = scrollY;
     commitNavigation(destination);
   }
+  if (publicAgendaRoute) return (
+    <Suspense fallback={<main role="status">{t("loading")}</main>}><PublicAgenda /></Suspense>
+  );
   if (storefrontRoute(window.location))
     return (
       <Suspense fallback={<main className="grid min-h-screen place-items-center"><p role="status" aria-live="polite">{t("loading")}</p></main>}>
@@ -527,7 +538,7 @@ export default function App() {
     ["platformTransport", Truck],
     ["platformPlans", BookOpen], ["platformBilling", Wallet],
     ["platformUsage", Activity], ["platformPayments", Wallet],
-    ["platformNotifications", ShieldCheck],
+    ["platformNotifications", ShieldCheck], ["platformAgenda", CalendarDays],
   ] : [
     ...(member.role === "owner" || w.user.platformAdmin ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
@@ -622,6 +633,7 @@ export default function App() {
     platformUsage: Platform,
     platformPayments: Platform,
     platformNotifications: Platform,
+    platformAgenda: Platform,
     platformDevelopers: Platform,
     platformTransport: Platform,
     transport: TransportWorkspace,
@@ -726,7 +738,7 @@ export default function App() {
                 className={`flex w-full items-center rounded-xl py-3 text-sm ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"} ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
               >
                 <Icon size={18} className="shrink-0" />
-                <span className={compactSidebar ? "sr-only" : ""}>{key === "platformDevelopers" ? "Desenvolvedores" : key === "platformTransport" ? "Transporte coletivo" : key === "communication" ? "Comunicação" : t("nav." + key)}</span>
+                <span className={compactSidebar ? "sr-only" : ""}>{key === "platformAgenda" ? "Agenda da plataforma" : key === "platformDevelopers" ? "Desenvolvedores" : key === "platformTransport" ? "Transporte coletivo" : key === "communication" ? "Comunicação" : t("nav." + key)}</span>
               </button>
               </Fragment>
             ))}
@@ -1092,4 +1104,5 @@ export default function App() {
     </PanelBackContext.Provider>
   );
 }
+
 

@@ -65,6 +65,7 @@ export function PublicSite() {
           </a>
           <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
             <LanguageSelector compact />
+            <a className="rounded-lg px-2 py-2 font-semibold text-teal-200 hover:bg-teal-300/10" href="#/agenda">Agenda</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#recursos">{t("publicSite.nav.features")}</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#segmentos">{t("publicSite.nav.segments")}</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#planos">{t("publicSite.nav.plans")}</a>
@@ -203,7 +204,7 @@ export function PublicSite() {
       <footer className="border-t border-white/10 bg-[#060e18]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-5 py-8 text-sm sm:px-8">
           <div><p className="font-bold">Órbita <span className="font-medium text-cyan-300">Comércio Cloud</span></p><p className="mt-2 text-xs text-slate-500">{t("publicSite.footer.tagline")}</p><p className="mt-1 text-xs text-slate-500"><AppVersion /></p></div>
-          <div className="flex flex-wrap gap-5 text-slate-400"><a href="#recursos" className="hover:text-white">{t("publicSite.footer.features")}</a><a href="#ecossistema" className="hover:text-white">{t("publicSite.footer.ecosystem")}</a><a href="#planos" className="hover:text-white">{t("publicSite.footer.plans")}</a><a href="#/atualizacoes" className="hover:text-white">{t("publicSite.footer.updates")}</a><a href="#/login" className="hover:text-white">{t("publicSite.footer.login")}</a><a href="#/register" className="hover:text-white">{t("publicSite.footer.register")}</a></div>
+          <div className="flex flex-wrap gap-5 text-slate-400"><a href="#recursos" className="hover:text-white">{t("publicSite.footer.features")}</a><a href="#ecossistema" className="hover:text-white">{t("publicSite.footer.ecosystem")}</a><a href="#planos" className="hover:text-white">{t("publicSite.footer.plans")}</a><a href="#/agenda" className="hover:text-white">Agenda</a><a href="#/atualizacoes" className="hover:text-white">{t("publicSite.footer.updates")}</a><a href="#/login" className="hover:text-white">{t("publicSite.footer.login")}</a><a href="#/register" className="hover:text-white">{t("publicSite.footer.register")}</a></div>
           <div className="text-xs text-slate-500"><p>{t("publicSite.footer.author")}</p><a className="mt-1 inline-block underline" href="https://wa.me/5527988792730" target="_blank" rel="noreferrer">{t("publicSite.footer.contact")}</a></div>
         </div>
       </footer>
@@ -211,4 +212,5 @@ export function PublicSite() {
     </div>
   );
 }
+
 

@@ -1,3 +1,4 @@
+export { platformAgenda } from "./platformAgenda.js";
 import { cancellationPayments } from "./domain/saleCancellation.js";
 import { anonymousCardAllowed } from "./domain/paymentPrices.js";
 import { canEditSale, draftTime } from "./domain/saleAccess.js";
@@ -2739,4 +2740,5 @@ export const partnerPublicCatalog = onCall(async req => {
   const contact = partner.get("contact") || {};
   return { name: text(contact.name || "Parceiro Órbita", 80), phone: catalog.showPhone === true ? (contact.phone || "") : "", headline: catalog.headline || "Conheça a Órbita", description: catalog.description || "", items: Array.isArray(catalog.items) ? catalog.items.slice(0, 8) : [] };
 });
+
 

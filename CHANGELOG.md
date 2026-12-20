@@ -1,3 +1,11 @@
+## 0.56.0
+
+- Adiciona agenda pública da plataforma com solicitação de horários sem login.
+- Valida antecedência mínima de uma hora no servidor e recomenda 24 horas.
+- Permite ao administrador aceitar ou recusar convites com mensagem.
+- Oferece visibilidade opcional, contatos privados e resposta por e-mail ou WhatsApp.
+- Inclui paginação, filtros por período e cache de consultas públicas.
+
 ## 0.55.4
 
 - Adiciona cancelamento auditável de vendas com devolução de estoque e registro financeiro.
@@ -2493,3 +2501,4 @@ Vendas: filtro padrão no dia local vigente, escolha de um dia ou período inclu
 
 - Importação do legado centralizada em Backup e restauração; atalhos removidos de Produtos, Clientes e Empresas e filiais. Exportador preservado e oculto no sidebar por padrão.
 - Acesso por loja inexistente no armazenamento local explica separação de janela privada/perfis/origens, permite verificar novamente e evita pedir senha ou configuração inicial de administrador nesse destino. Login do funcionário existente no perfil original continua funcionando.
+
