@@ -1,4 +1,5 @@
 {
+  "voiceWindowUX": {"resize": "Ajustar tamanho da janela", "width": "Largura", "height": "Altura", "reset": "Restaurar tamanho padrão"},
   "stockPolicyUX": {"title": "Configurações de estoque", "description": "Defina como vender quando o saldo é insuficiente.", "label": "Permitir vendas com estoque insuficiente", "hint": "Quando ativado, a venda pode deixar o saldo negativo. Essa opção não emite nota fiscal."},
   "cardUX": {"details": "Detalhes", "salesFilters": "Filtros e lista de vendas"},
   "productEditorUX": {

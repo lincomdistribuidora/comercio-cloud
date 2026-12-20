@@ -1,3 +1,8 @@
+## 0.57.6
+
+- Permite redimensionar o painel de voz e memoriza o tamanho neste navegador.
+- Organiza o conteúdo conforme a largura disponível e fecha painéis concorrentes do cabeçalho.
+
 ## 0.57.5
 
 - Move a política de vendas com saldo insuficiente para as configurações de Estoque.

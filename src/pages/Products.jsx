@@ -11,6 +11,7 @@ import { ManageItem } from "../components/ManageItem";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef, useEffect } from "react";
+import { VoicePanel } from "../components/VoicePanel";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { announceOrbitFeedback } from "../application/orbitFeedback";
 import { Check, Eraser, X as XIcon, Bot, Mic, SlidersHorizontal, MessagesSquare, Lightbulb, ListChecks, CircleAlert, Package, Palette, Image as ImageIcon, FileText, Eye, ReceiptText, Coins, PencilLine, Sparkles, Settings2, Search, List as ListIcon, Archive, LayoutGrid, Table2 } from "lucide-react";
@@ -1843,8 +1844,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   const selectedExample = selectedVoiceExample();
   return (
     <div className="space-y-6">
-      <section hidden={!voicePanelOpen || voicePurpose !== "search"} role="dialog" aria-label="Órbit por voz para produtos"
-        className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
+      <VoicePanel open={voicePanelOpen && voicePurpose === "search"} label="Órbit por voz para produtos">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
           <Button type="button" secondary disabled={searchVoiceListening || voiceListening} onClick={() => setVoicePanelOpen?.(false)}>Fechar</Button>
@@ -1870,7 +1870,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             </div>
           </div>}
         </div>
-      </section>
+      </VoicePanel>
       <details id="product-list-card" open={listCardOpen}
         onToggle={event => { if (event.target === event.currentTarget) setListCardOpen(event.currentTarget.open); }}
         className="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-700">
@@ -2108,7 +2108,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                 <p className="mt-1 text-sm">{t("productEditorUX.editHint")}</p>
               </div>
             </div>}
-            <section hidden={!voicePanelOpen || voicePurpose !== "product"} role="dialog" aria-label="Órbit por voz" className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
+            <VoicePanel open={voicePanelOpen && voicePurpose === "product"}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
                 <Button type="button" secondary disabled={voiceListening} onClick={() => setVoicePanelOpen(false)}>Fechar</Button>
@@ -2635,7 +2635,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               </div>
             </details>
 
-            </section>
+            </VoicePanel>
 
             <details
               id="manual-product-fields"

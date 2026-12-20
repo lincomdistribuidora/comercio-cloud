@@ -282,6 +282,27 @@ export default function App() {
   const [sellerVoiceOpen, setSellerVoiceOpen] = useState(false);
   const [productVoiceOpen, setProductVoiceOpen] = useState(false);
   useEffect(() => {
+    const onHeaderInteraction = (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const header = target.closest("[data-help-header]");
+      // Mantém aberto somente o painel do controle acionado.
+      document.querySelectorAll("[data-help-header] details[open]").forEach((details) => {
+        if (!details.contains(target)) details.open = false;
+      });
+      if (header && !target.closest("[data-voice-trigger]") && (sellerVoiceOpen || productVoiceOpen)) {
+        globalThis.dispatchEvent?.(new CustomEvent("orbita:stop-voice"));
+        setSellerVoiceOpen(false);
+        setProductVoiceOpen(false);
+      }
+      if (header && target.closest("[data-voice-trigger]") && (sellerVoiceOpen || productVoiceOpen)) {
+        globalThis.dispatchEvent?.(new CustomEvent("orbita:stop-voice"));
+      }
+    };
+    document.addEventListener("click", onHeaderInteraction, true);
+    return () => document.removeEventListener("click", onHeaderInteraction, true);
+  }, [sellerVoiceOpen, productVoiceOpen]);
+  useEffect(() => {
     if (!sellerMenuOpen) return undefined;
     const close = event => { if (event.key === "Escape") setSellerMenuOpen(false); };
     window.addEventListener("keydown", close);
@@ -858,7 +879,7 @@ export default function App() {
                 </div>
               </div>
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-              {effectivePage === "sales" && sellerSection === "sale" && <button type="button" aria-expanded={sellerVoiceOpen}
+              {effectivePage === "sales" && sellerSection === "sale" && <button type="button" data-voice-trigger aria-expanded={sellerVoiceOpen}
                 onClick={() => setSellerVoiceOpen(open => !open)} className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold">
                 <Bot size={19}/> <span>Órbit por voz</span>
               </button>}
@@ -905,7 +926,7 @@ export default function App() {
             </div>}
             {!sellerMode && <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-1 sm:justify-end xl:flex-none">
-                {effectivePage === "products" && <button type="button"
+                {effectivePage === "products" && <button type="button" data-voice-trigger
                   aria-expanded={productVoiceOpen} disabled={productVoiceOpen && activeVoiceListening}
                   onClick={() => setProductVoiceOpen(open => !open)}
                   className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold disabled:opacity-60">
