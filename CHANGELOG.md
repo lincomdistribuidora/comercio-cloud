@@ -1,3 +1,11 @@
+## 0.57.0
+
+- Adiciona busca de telas por perfil e módulos disponíveis, com atalho de teclado.
+- Exibe caminho da tela e orientações contextuais em português, inglês e japonês.
+- Melhora a navegação móvel do site público e o acesso ao conteúdo por teclado.
+- Destaca campos obrigatórios e apresenta erros de validação nos campos compartilhados.
+- Respeita a preferência de movimento reduzido e orienta a revisão de filtros vazios.
+
 ## 0.56.1
 
 - Reserva horários ao solicitar, bloqueia conflitos e libera a vaga ao recusar.

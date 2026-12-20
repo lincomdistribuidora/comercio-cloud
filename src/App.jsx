@@ -3,6 +3,9 @@ import { sellerPageAllowed } from "../functions/src/domain/sellerWorkspaceAccess
 import { employeeLoginUrl, employeePathFromLocation } from "./domain/employeeAccess.js";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
+import { WorkspaceNavigator, workspacePageLabel } from "./components/WorkspaceNavigator";
+import { SkipToContent } from "./components/SkipToContent";
+import { usabilityLanguage } from "./domain/workspaceUsability";
 const PublicAgenda = lazy(() => import("./pages/PlatformAgenda.jsx").then(m => ({ default: m.PublicAgenda })));
 const Menus = lazy(() => import("./pages/Menus.jsx").then((m) => ({ default: m.Menus })));
 const TransportWorkspace = lazy(() => import("./pages/TransportWorkspace.jsx").then((m) => ({ default: m.TransportWorkspace })));
@@ -99,6 +102,7 @@ import { ClientErrorReporter } from "./components/ClientErrorReporter";
 import { recordClientError } from "./observability/clientErrors";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
+  const [standalonePlatformPage, setStandalonePlatformPage] = useState("platform");
   const [publicAgendaRoute, setPublicAgendaRoute] = useState(() => /^#\/?agenda(?:\?|$)/.test(window.location.hash));
   useEffect(() => {
     const update = () => setPublicAgendaRoute(/^#\/?agenda(?:\?|$)/.test(window.location.hash));
@@ -221,7 +225,8 @@ export default function App() {
     else document.documentElement.dataset.colorVision = profile;
     return () => { delete document.documentElement.dataset.colorVision; };
   }, [appData?.settings?.accessibilityProfile]);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const navigationLanguage = usabilityLanguage(i18n.resolvedLanguage || i18n.language);
   const feedback = useMemo(() => w.error
     ? { kind: "error", text: w.error, key: `error:${w.error}` }
     : w.notice
@@ -447,6 +452,7 @@ export default function App() {
   if (!w.tenant && w.user.platformAdmin && !showAdminCompanySetup)
     return (
       <div className="min-h-screen bg-mist text-ink lg:flex">
+        <SkipToContent target="platform-content" />
         <aside className="flex w-full shrink-0 flex-col gap-5 border-b border-slate-200 bg-surface p-4 dark:border-slate-700 lg:min-h-screen lg:w-72 lg:border-b-0 lg:border-r">
           <h1 className="text-2xl font-bold text-brand">◉ {t("brand")}</h1>
           <div className="rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
@@ -456,9 +462,14 @@ export default function App() {
           </div>
           <nav aria-label="Navegação da plataforma" className="space-y-2">
             <p className="px-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Administração</p>
-            <div className="flex items-center gap-3 rounded-xl bg-brand/10 px-3 py-3 font-semibold text-brand">
+            <button type="button" onClick={() => setStandalonePlatformPage("platform")} aria-current={standalonePlatformPage === "platform" ? "page" : undefined}
+              className="flex w-full items-center gap-3 rounded-xl bg-brand/10 px-3 py-3 text-left font-semibold text-brand">
               <ShieldCheck size={18} /> Painel da plataforma
-            </div>
+            </button>
+            <button type="button" onClick={() => setStandalonePlatformPage("platformAgenda")} aria-current={standalonePlatformPage === "platformAgenda" ? "page" : undefined}
+              className="flex w-full items-center gap-3 rounded-xl border border-slate-300/60 px-3 py-3 text-left dark:border-slate-700">
+              <CalendarDays size={18}/> {workspacePageLabel("platformAgenda", t, navigationLanguage)}
+            </button>
           </nav>
           <button type="button" onClick={() => repository.logout()} className="mt-auto rounded-xl border border-red-200 px-3 py-2 text-left text-sm font-semibold text-red-700 dark:border-red-900 dark:text-red-300">{t("logout")}</button>
         </aside>
@@ -470,13 +481,15 @@ export default function App() {
               <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} title={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700">{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button>
             </div>
           </header>
-          <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
-            <Card title="Cadastro de empresas opcional">
+          <main id="platform-content" tabIndex={-1} className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
+            <WorkspaceNavigator pages={[["platform", ShieldCheck], ["platformAgenda", CalendarDays]]}
+              current={standalonePlatformPage} onNavigate={setStandalonePlatformPage} />
+            {standalonePlatformPage === "platform" && <Card title="Cadastro de empresas opcional">
               <p className="text-sm text-slate-600 dark:text-slate-300">Você entrou direto no painel da Órbita. Nenhuma empresa precisa ser criada agora; quando quiser, use o atalho no seletor ao lado.</p>
               <Button className="mt-4" onClick={() => setShowAdminCompanySetup(true)}>Cadastrar nova empresa para a Órbita</Button>
-            </Card>
+            </Card>}
             <Suspense fallback={<p role="status" className="p-4 text-sm text-slate-500">Carregando painel…</p>}>
-              <Platform user={w.user} run={w.run} busy={w.busy} section="overview" />
+              <Platform user={w.user} run={w.run} busy={w.busy} section={standalonePlatformPage === "platformAgenda" ? "agenda" : "overview"} />
             </Suspense>
           </main>
         </div>
@@ -643,6 +656,24 @@ export default function App() {
   };
   const visiblePages = pages.filter(([id]) => member.role !== "seller" || (id !== "overview" && sellerPageAllowed(member, id)));
   const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : member.role === "seller" ? "sales" : "overview";
+  const navigationPages = sellerMode
+    ? visiblePages.flatMap(([id, Icon]) => id === "sales" ? [["sellerSale", Icon], ["sellerHistory", Icon]] : [[id, Icon]])
+    : visiblePages;
+  const navigationCurrent = sellerMode && effectivePage === "sales"
+    ? sellerSection === "history" ? "sellerHistory" : "sellerSale"
+    : effectivePage;
+  function navigateWorkspace(id) {
+    if (sellerMode) setSellerVoiceOpen(false);
+    if (sellerMode && (id === "sellerSale" || id === "sellerHistory")) {
+      setSellerVoiceOpen(false);
+      setSellerSaleStep(0);
+      setSellerSection(id === "sellerHistory" ? "history" : "sale");
+      setSellerVisit(n => n + 1);
+      navigateFromCurrentPage("sales");
+    } else {
+      navigateFromCurrentPage(id);
+    }
+  }
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
       <div
@@ -662,6 +693,7 @@ export default function App() {
           appData?.settings?.fontFamily,
         )}
       >
+        <SkipToContent target="workspace-content" />
         {mobile && !sellerMode && (
           <button
             type="button"
@@ -733,12 +765,13 @@ export default function App() {
                   navigate(key);
                   setMobile(false);
                 }}
-                title={t("nav." + key)}
-                aria-label={t("nav." + key)}
+                title={workspacePageLabel(key, t, navigationLanguage)}
+                aria-label={workspacePageLabel(key, t, navigationLanguage)}
+                aria-current={page === key ? "page" : undefined}
                 className={`flex w-full items-center rounded-xl py-3 text-sm ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"} ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
               >
                 <Icon size={18} className="shrink-0" />
-                <span className={compactSidebar ? "sr-only" : ""}>{key === "platformAgenda" ? "Agenda da plataforma" : key === "platformDevelopers" ? "Desenvolvedores" : key === "platformTransport" ? "Transporte coletivo" : key === "communication" ? "Comunicação" : t("nav." + key)}</span>
+                <span className={compactSidebar ? "sr-only" : ""}>{workspacePageLabel(key, t, navigationLanguage)}</span>
               </button>
               </Fragment>
             ))}
@@ -886,7 +919,8 @@ export default function App() {
               </div>
             </div>}
           </header>
-          <div className="w-full p-4 lg:p-6">
+          <div id="workspace-content" tabIndex={-1} className="w-full scroll-mt-24 p-4 lg:p-6">
+            <WorkspaceNavigator pages={navigationPages} current={navigationCurrent} onNavigate={navigateWorkspace} />
             {!isFirebase && (
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
                 <span>

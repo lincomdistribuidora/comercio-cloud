@@ -7,16 +7,17 @@ export function Button({ children, secondary = false, className = "", disabled =
     <button
       {...props}
       disabled={disabled}
-      className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${secondary ? "border border-slate-200 dark:border-slate-700 bg-surface hover:bg-slate-50 dark:hover:bg-slate-800" : "bg-[#147d64] text-white hover:bg-emerald-800"} ${disabled ? "cursor-not-allowed opacity-50" : ""} ${className}`}
+      className={`min-h-10 rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${secondary ? "border border-slate-200 dark:border-slate-700 bg-surface hover:bg-slate-50 dark:hover:bg-slate-800" : "bg-[#147d64] text-white hover:bg-emerald-800"} ${disabled ? "cursor-not-allowed opacity-50" : ""} ${className}`}
     >
       {children}
     </button>
   );
 }
 /** Campo acessível; name e validação seguem o formulário nativo. */
-export function Field({ label, children, action, ...props }) {
+export function Field({ label, children, action, hint, ...props }) {
   const generatedId = useId();
   const [colorValue, setColorValue] = useState(props.value || props.defaultValue || "#000000");
+  const [validationError, setValidationError] = useState("");
   const childList = Children.toArray(children);
   const isNativeControl = (child) =>
     isValidElement(child) &&
@@ -30,17 +31,24 @@ export function Field({ label, children, action, ...props }) {
         : null;
   const controlId = props.id || firstControl?.props.id || generatedId;
   const labelId = controlId + "-label";
+  const hintId = controlId + "-hint";
+  const errorId = controlId + "-error";
+  const describedBy = [hint && hintId, validationError && errorId].filter(Boolean).join(" ") || undefined;
+  const required = props.required || firstControl?.props.required;
+  const fieldLabel = <>{label}{required && <span aria-hidden="true" className="ml-1 text-red-600 dark:text-red-400">*</span>}</>;
   const isColor = props.type === "color";
   const displayedColor = props.value || colorValue;
   return (
-    <div className="block space-y-1.5 text-sm font-medium">
+    <div className="block space-y-1.5 text-sm font-medium"
+      onInvalidCapture={event => setValidationError(event.target.validationMessage || "")}
+      onChangeCapture={() => { if (validationError) setValidationError(""); }}>
       {action ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label id={labelId} htmlFor={controlId}>{label}</label>
+          <label id={labelId} htmlFor={controlId}>{fieldLabel}</label>
           {action}
         </div>
       ) : (
-        <label id={labelId} htmlFor={controlId}>{label}</label>
+        <label id={labelId} htmlFor={controlId}>{fieldLabel}</label>
       )}
       {isColor ? (
         <div
@@ -55,6 +63,8 @@ export function Field({ label, children, action, ...props }) {
             type="color"
             id={controlId}
             aria-labelledby={labelId}
+            aria-describedby={describedBy}
+            aria-invalid={validationError ? true : undefined}
             value={displayedColor}
             defaultValue={undefined}
             className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
@@ -74,6 +84,8 @@ export function Field({ label, children, action, ...props }) {
               name: child.props.name || props.name,
               autoComplete: child.props.autoComplete || props.autoComplete,
               "aria-labelledby": child.props["aria-labelledby"] || labelId,
+              "aria-describedby": [child.props["aria-describedby"], describedBy].filter(Boolean).join(" ") || undefined,
+              "aria-invalid": validationError ? true : child.props["aria-invalid"],
               className: child.props.type === "color"
                 ? "orbita-color-control " + (child.props.className || "")
                 : child.props.className,
@@ -85,6 +97,7 @@ export function Field({ label, children, action, ...props }) {
               name: child.props.name || props.name,
               autoComplete: child.props.autoComplete || props.autoComplete,
               "aria-labelledby": child.props["aria-labelledby"] || labelId,
+              "aria-describedby": [child.props["aria-describedby"], describedBy].filter(Boolean).join(" ") || undefined,
             });
           }
           return child;
@@ -94,9 +107,13 @@ export function Field({ label, children, action, ...props }) {
           {...props}
           id={controlId}
           aria-labelledby={labelId}
+          aria-describedby={describedBy}
+          aria-invalid={validationError ? true : undefined}
           onChange={props.onChange}
         />
       )}
+      {hint && <p id={hintId} className="text-xs font-normal text-slate-600 dark:text-slate-300">{hint}</p>}
+      {validationError && <p id={errorId} role="alert" className="text-xs text-red-700 dark:text-red-300">{validationError}</p>}
       {isColor && <output className="block text-xs font-semibold tracking-wide text-slate-600 dark:text-slate-300">{String(displayedColor).toUpperCase()}</output>}
     </div>
   );
@@ -142,11 +159,15 @@ export function Card({
 }
 /** Estado vazio reutilizado nas tabelas. */
 export function Empty() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage || i18n.language || "";
+  const hint = language.startsWith("ja") ? "絞り込みを使用した場合は、条件を変更してください。"
+    : language.startsWith("en") ? "If you applied filters, try adjusting them."
+      : "Se usou filtros, tente ajustá-los.";
   return (
-    <p className="py-10 text-center text-sm text-slate-400 dark:text-slate-400">
-      {t("empty")}
-    </p>
+    <div className="space-y-1 py-8 text-center text-sm text-slate-600 dark:text-slate-300">
+      <p className="font-semibold">{t("empty")}</p><p>{hint}</p>
+    </div>
   );
 }
 /** Grade horizontal que preserva legibilidade em telas pequenas. */
@@ -206,4 +227,5 @@ export function Cell({ children }) {
     </td>
   );
 }
+
 

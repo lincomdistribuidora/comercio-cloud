@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Package, Users, Wallet, Building2, ArrowRight, Check,
-  Store, BarChart3, ShieldCheck, ClipboardList, Smartphone, Github,
+  Store, BarChart3, ShieldCheck, ClipboardList, Smartphone, Github, Menu,
 } from "lucide-react";
 import DemoAccess from "./DemoAccess";
 import Auth from "./Auth";
@@ -15,6 +15,7 @@ import { AppVersion } from "../components/AppVersion";
 import { PublicIndustryDiscovery } from "../components/PublicIndustryDiscovery";
 import { PublicSponsorCarousel } from "../components/PublicSponsorCarousel";
 import { LanguageSelector } from "../components/LanguageSelector";
+import { SkipToContent } from "../components/SkipToContent";
 
 /** Rotas públicas em hash, compatíveis com hospedagem estática e recarga direta. */
 const currentRoute = () =>
@@ -56,32 +57,47 @@ export function PublicSite() {
 
   return (
     <div className="min-h-screen overflow-x-clip bg-[#081321] text-slate-100">
+      {!form && <SkipToContent target="public-content" />}
       {!authOwnsLayout && (
       <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-[#081321]/90 backdrop-blur-xl">
-        <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
+        <nav className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-8 sm:py-4">
           <a href="#/home" className="flex items-center gap-3 text-xl font-bold tracking-tight">
             <span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-cyan-300 to-blue-600 text-[#071321] shadow-lg shadow-cyan-500/20">◉</span>
-            <span>Órbita <span className="font-medium text-cyan-300">Comércio Cloud</span></span>
+            <span>Órbita <span className="hidden font-medium text-cyan-300 sm:inline">Comércio Cloud</span></span>
           </a>
           <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
             <LanguageSelector compact />
-            <a className="rounded-lg px-2 py-2 font-semibold text-teal-200 hover:bg-teal-300/10" href="#/agenda">Agenda</a>
+            <a className="hidden rounded-lg px-2 py-2 font-semibold text-teal-200 hover:bg-teal-300/10 lg:inline-flex" href="#/agenda">Agenda</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#recursos">{t("publicSite.nav.features")}</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#segmentos">{t("publicSite.nav.segments")}</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#planos">{t("publicSite.nav.plans")}</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#/atualizacoes">{t("publicSite.nav.updates")}</a>
-            {isFirebase && <a className="rounded-lg px-2 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100 sm:text-sm" href="#/parceiros/cadastro">{t("publicSite.nav.partner")}</a>}
+            {isFirebase && <a className="hidden rounded-lg px-2 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100 lg:inline-flex" href="#/parceiros/cadastro">{t("publicSite.nav.partner")}</a>}
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#ecossistema">{t("publicSite.nav.ecosystem")}</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#sugestoes">{t("publicSite.nav.suggestions")}</a>
             {isFirebase && <a className="hidden rounded-xl border border-cyan-300/25 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-200/10 xl:inline-flex" href="/#/patrocinador">{t("publicSite.nav.sponsor")}</a>}
             <a className="rounded-xl bg-cyan-300 px-3 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-200 sm:px-4 sm:py-2.5 sm:text-sm" href="#/login">{t("publicSite.nav.login")}</a>
+            <details className="lg:hidden">
+              <summary className="flex cursor-pointer list-none items-center gap-1 rounded-xl border border-white/20 px-2 py-2 [&::-webkit-details-marker]:hidden">
+                <Menu size={18} aria-hidden="true"/>{t("menu")}
+              </summary>
+              <div className="absolute inset-x-3 top-full mt-2 grid gap-1 rounded-2xl border border-white/15 bg-[#102236] p-3 shadow-xl">
+                {[
+                  ["#recursos", t("publicSite.nav.features")], ["#segmentos", t("publicSite.nav.segments")],
+                  ["#planos", t("publicSite.nav.plans")], ["#/atualizacoes", t("publicSite.nav.updates")],
+                  ["#ecossistema", t("publicSite.nav.ecosystem")], ["#sugestoes", t("publicSite.nav.suggestions")],
+                  ["#/agenda", "Agenda"], ...(isFirebase ? [["#/parceiros/cadastro", t("publicSite.nav.partner")], ["/#/patrocinador", t("publicSite.nav.sponsor")]] : []),
+                ].map(([href, label]) => <a key={href} href={href} className="rounded-lg px-3 py-2 hover:bg-white/10"
+                  onClick={e => { e.currentTarget.closest("details").open = false; }}>{label}</a>)}
+              </div>
+            </details>
           </div>
         </nav>
       </header>
       )}
 
       {form || (
-        <main className="pt-[136px] sm:pt-24">
+        <main id="public-content" tabIndex={-1} className="pt-[136px] sm:pt-24">
           <section className="relative isolate">
             <div className="pointer-events-none absolute -right-40 -top-24 -z-10 h-[34rem] w-[34rem] rounded-full bg-blue-600/20 blur-3xl" />
             <div className="pointer-events-none absolute -left-40 top-40 -z-10 h-96 w-96 rounded-full bg-cyan-400/10 blur-3xl" />
