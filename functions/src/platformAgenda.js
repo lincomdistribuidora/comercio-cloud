@@ -4,7 +4,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import {
   AGENDA_ZONE, DAY_MS, MIN_LEAD_MS, SLOT_MS, MAX_DAYS, localMinute,
-  parseLocalMinute, validateRequest, agendaText,
+  parseLocalMinute, validateRequest, agendaText, agendaSubject, agendaReply, defaultAgendaRange, shiftAgendaDay,
 } from "./domain/platformAgenda.js";
 
 const hash = value => createHash("sha256").update(value).digest("hex");
@@ -13,10 +13,11 @@ const requestCollection = db => db.collection("platformAgendaRequests");
 const publicCollection = db => db.collection("platformAgendaPublic");
 const slotRef = (db, ms) => db.collection("platformAgendaSlots").doc(String(ms));
 const publicCache = new Map();
-const CACHE_MS = 30000;
+const CACHE_MS = 5000;
 const publicRecord = (id, data) => ({
-  id, name: data.name, message: data.message, startAt: data.startAt, status: data.status,
+  id, name: data.name, subject: agendaSubject(data.subject), message: data.message, startAt: data.startAt, status: data.status,
 });
+const occupiesSlot = data => data.status === "pending" || data.status === "approved";
 const adminRecord = doc => {
   const { receiptHash: _receipt, ...data } = doc.data();
   return { ...data, id: doc.id };
@@ -51,8 +52,11 @@ export const platformAgenda = onCall({ region: "southamerica-east1", maxInstance
       if (local.slice(0, 10) !== day) break;
       if (ms >= now + MIN_LEAD_MS && ms <= now + MAX_DAYS * DAY_MS) times.push({ ms, local });
     }
-    const occupied = times.length ? await db.getAll(...times.map(t => slotRef(db, t.ms))) : [];
-    return { now, zone: AGENDA_ZONE, slots: times.filter((_, i) => !occupied[i].exists).map(t => t.local) };
+    // Inclui solicitações anteriores à criação dos documentos de reserva.
+    const existing = await requestCollection(db).where("startAt", ">=", start)
+      .where("startAt", "<", start + 26 * 3600000).get();
+    const occupied = new Set(existing.docs.map(d => d.data()).filter(occupiesSlot).map(d => d.startAt));
+    return { now, zone: AGENDA_ZONE, slots: times.filter(t => !occupied.has(t.ms)).map(t => t.local) };
   }
   if (input.action === "create") {
     const result = validateRequest(input, now);
@@ -65,13 +69,21 @@ export const platformAgenda = onCall({ region: "southamerica-east1", maxInstance
     const bucket = Math.floor(now / 900000);
     const rate = db.collection("platformAgendaRate").doc(hash(ip + ":" + bucket));
     await db.runTransaction(async tx => {
-      const [counter, slot] = await Promise.all([tx.get(rate), tx.get(slotRef(db, value.startAt))]);
-      if (slot.exists) fail("already-exists", "Este horário já foi confirmado. Escolha outro.");
+      const [counter, slot, previous] = await Promise.all([
+        tx.get(rate), tx.get(slotRef(db, value.startAt)),
+        tx.get(requestCollection(db).where("startAt", "==", value.startAt)),
+      ]);
+      if (slot.exists || previous.docs.some(d => occupiesSlot(d.data())))
+        fail("already-exists", "Este horário já está reservado. Escolha outro.");
       const count = counter.get("count") || 0;
       if (count >= 8) fail("resource-exhausted", "Muitas solicitações. Tente novamente em 15 minutos.");
       tx.set(rate, { count: count + 1, expiresAt: new Date((bucket + 2) * 900000) });
+      tx.create(slotRef(db, value.startAt), { requestId: ref.id, startAt: value.startAt });
       tx.create(ref, { ...value, status: "pending", createdAt: now, updatedAt: now, response: "", receiptHash: hash(receipt) });
+      if (value.public && value.publishPending)
+        tx.set(publicCollection(db).doc(ref.id), publicRecord(ref.id, { ...value, status: "pending" }));
     });
+    publicCache.clear();
     return { id: ref.id, receipt, status: "pending" };
   }
   if (input.action === "receipt") {
@@ -85,15 +97,16 @@ export const platformAgenda = onCall({ region: "southamerica-east1", maxInstance
     return { status: doc.get("status"), response: doc.get("response"), startAt: doc.get("startAt") };
   }
   if (input.action === "public-list") {
-    const bucket = Math.floor(now / CACHE_MS) * CACHE_MS;
-    let from = bucket - 7 * DAY_MS, to = bucket;
-    if (input.from || input.to) {
-      const a = parseLocalMinute(agendaText(input.from, 16) + "T00:00");
-      const b = parseLocalMinute(agendaText(input.to, 16) + "T00:00");
+    const range = defaultAgendaRange(now);
+    const selected = input.from || input.to ? input : range;
+    let from, to;
+    {
+      const a = parseLocalMinute(agendaText(selected.from, 16) + "T00:00");
+      const b = parseLocalMinute(agendaText(selected.to, 16) + "T00:00");
       if (a === null || b === null || b < a || b - a > MAX_DAYS * DAY_MS ||
           a < now - MAX_DAYS * DAY_MS - DAY_MS || b > now + MAX_DAYS * DAY_MS)
         fail("invalid-argument", "Selecione um período válido de até 90 dias.");
-      from = a; to = b + DAY_MS - 1;
+      from = a; to = parseLocalMinute(shiftAgendaDay(selected.to, 1) + "T00:00") - 1;
     }
     const cacheKey = JSON.stringify([from, to, input.cursor?.time || null, input.cursor?.id || null]);
     const cached = publicCache.get(cacheKey);
@@ -115,9 +128,10 @@ export const platformAgenda = onCall({ region: "southamerica-east1", maxInstance
     return pageResult(snap.docs, "createdAt", adminRecord);
   }
   if (input.action === "decide") {
-    const id = agendaText(input.id, 20), status = input.status, response = agendaText(input.response, 2000);
-    if (!/^[A-Za-z0-9]{20}$/.test(id) || !["approved", "declined"].includes(status) || !response)
-      fail("invalid-argument", "Informe a decisão e uma mensagem.");
+    const id = agendaText(input.id, 20), status = input.status, note = agendaText(input.note ?? input.response, 2000);
+    if (!/^[A-Za-z0-9]{20}$/.test(id) || !["approved", "declined"].includes(status))
+      fail("invalid-argument", "Informe a decisão.");
+    let response;
     await db.runTransaction(async tx => {
       const ref = requestCollection(db).doc(id);
       const doc = await tx.get(ref);
@@ -125,17 +139,22 @@ export const platformAgenda = onCall({ region: "southamerica-east1", maxInstance
       const data = doc.data();
       if (data.status !== "pending") fail("failed-precondition", "Este convite já foi respondido.");
       const slot = slotRef(db, data.startAt);
+      const occupied = await tx.get(slot);
       if (status === "approved") {
         if (data.startAt <= Date.now()) fail("failed-precondition", "O horário já passou.");
-        const occupied = await tx.get(slot);
-        if (occupied.exists) fail("already-exists", "Este horário já foi confirmado para outro convite.");
-        tx.create(slot, { requestId: id, startAt: data.startAt });
+        if (occupied.exists && occupied.get("requestId") !== id)
+          fail("already-exists", "Este horário está reservado para outro convite.");
+        if (!occupied.exists) tx.create(slot, { requestId: id, startAt: data.startAt });
         if (data.public) tx.set(publicCollection(db).doc(id), publicRecord(id, { ...data, status }));
+      } else if (occupied.exists && occupied.get("requestId") === id) {
+        tx.delete(slot);
       }
-      tx.update(ref, { status, response, updatedAt: Date.now(), decidedBy: req.auth.uid });
+      if (status === "declined" && data.public) tx.delete(publicCollection(db).doc(id));
+      response = agendaReply(data, status, note);
+      tx.update(ref, { status, response, formattedResponse: true, updatedAt: Date.now(), decidedBy: req.auth.uid });
     });
     publicCache.clear();
-    return { ok: true };
+    return { ok: true, response };
   }
   fail("invalid-argument", "Ação inválida.");
 });

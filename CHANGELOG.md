@@ -1,3 +1,10 @@
+## 0.56.1
+
+- Reserva horários ao solicitar, bloqueia conflitos e libera a vaga ao recusar.
+- Publica convites pendentes quando há autorização explícita.
+- Preenche o período padrão de sete dias antes e depois de hoje e filtra ao sair das datas.
+- Prepara respostas de e-mail e WhatsApp com nome, horário, assunto e mensagem.
+
 ## 0.56.0
 
 - Adiciona agenda pública da plataforma com solicitação de horários sem login.

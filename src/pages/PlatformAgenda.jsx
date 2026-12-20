@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { CalendarDays, Check, Clock, Lock, Mail, MessageCircle, Send, X } from "lucide-react";
 import { firebase, isFirebase } from "../infrastructure/firebase";
-import { AGENDA_ZONE, DAY_MS, localMinute } from "../../functions/src/domain/platformAgenda.js";
+import { AGENDA_ZONE, DAY_MS, localMinute, defaultAgendaRange, agendaReply, agendaSubject } from "../../functions/src/domain/platformAgenda.js";
 
 const cache = new Map();
 const field = "w-full rounded-xl border border-slate-500/40 bg-slate-900/5 px-3 py-2.5 dark:bg-slate-950/30";
@@ -20,7 +20,7 @@ async function callAgenda(data) {
 }
 async function publicPage(args) {
   const key = JSON.stringify(args), hit = cache.get(key);
-  if (hit && Date.now() - hit.time < 30000) return hit.data;
+  if (hit && Date.now() - hit.time < 5000) return hit.data;
   const data = await callAgenda(args);
   if (cache.size >= 30) cache.delete(cache.keys().next().value);
   cache.set(key, { time: Date.now(), data });
@@ -34,15 +34,16 @@ export function PublicAgenda() {
   const [slot, setSlot] = useState("");
   const [slotError, setSlotError] = useState("");
   const [refreshSlots, setRefreshSlots] = useState(0);
-  const [form, setForm] = useState({ name: "", email: "", phone: "", message: "", public: false, channels: ["email"] });
+  const [form, setForm] = useState({ name: "", email: "", phone: "", subject: "", message: "", public: false, channels: ["email"] });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [receipt, setReceipt] = useState("");
   const [lookup, setLookup] = useState("");
   const [list, setList] = useState([]);
   const [next, setNext] = useState(null);
-  const [range, setRange] = useState({ from: "", to: "" });
-  const [activeRange, setActiveRange] = useState(null);
+  const [range, setRange] = useState(() => defaultAgendaRange(Date.now()));
+  const [activeRange, setActiveRange] = useState(range);
+  const queryVersion = useRef(0);
   const [listError, setListError] = useState("");
   const [listBusy, setListBusy] = useState(true);
   useEffect(() => {
@@ -60,8 +61,14 @@ export function PublicAgenda() {
       .finally(() => { if (live) setListBusy(false); });
     return () => { live = false; };
   }, [activeRange]);
-  function changeRange(value) {
-    setListBusy(true); setListError(""); setList([]); setNext(null); setActiveRange(value);
+  function applyDate(key, value) {
+    if (!value) { setListError("Informe as duas datas."); return; }
+    const updated = { ...range, [key]: value };
+    if (updated.from > updated.to) updated[key === "from" ? "to" : "from"] = value;
+    setRange(updated);
+    if (updated.from === activeRange.from && updated.to === activeRange.to) return;
+    queryVersion.current++;
+    setListBusy(true); setListError(""); setList([]); setNext(null); setActiveRange(updated);
   }
   function update(key, value) { setForm(current => ({ ...current, [key]: value })); }
   function channel(name, checked) {
@@ -70,13 +77,17 @@ export function PublicAgenda() {
   async function submit(event) {
     event.preventDefault(); setBusy(true); setNotice("");
     try {
-      const result = await callAgenda({ action: "create", ...form, localTime: slot });
+      const result = await callAgenda({ action: "create", ...form, publishPending: form.public, localTime: slot });
+      cache.clear();
       const code = result.id + "." + result.receipt;
       setReceipt(code); setLookup(code);
       setNotice("Convite enviado para análise. Guarde o comprovante para consultar a resposta.");
-      setForm({ name: "", email: "", phone: "", message: "", public: false, channels: ["email"] });
+      setForm({ name: "", email: "", phone: "", subject: "", message: "", public: false, channels: ["email"] });
       setSlot(""); setSlots([]); setRefreshSlots(n => n + 1);
-    } catch (error) { setNotice(errorText(error)); }
+    } catch (error) {
+      setNotice(errorText(error));
+      if (error?.code === "functions/already-exists") { setSlot(""); setSlots([]); setRefreshSlots(n => n + 1); }
+    }
     finally { setBusy(false); }
   }
   async function checkReceipt(event) {
@@ -89,12 +100,13 @@ export function PublicAgenda() {
     finally { setBusy(false); }
   }
   async function more() {
+    const version = queryVersion.current;
     setListBusy(true); setListError("");
     try {
       const data = await publicPage({ action: "public-list", ...(activeRange || {}), cursor: next });
-      setList(current => [...current, ...data.items]); setNext(data.next);
-    } catch (error) { setListError(errorText(error)); }
-    finally { setListBusy(false); }
+      if (version === queryVersion.current) { setList(current => [...current, ...data.items]); setNext(data.next); }
+    } catch (error) { if (version === queryVersion.current) setListError(errorText(error)); }
+    finally { if (version === queryVersion.current) setListBusy(false); }
   }
   return <main className="min-h-screen bg-[#081321] px-4 py-8 text-slate-100">
     <div className="mx-auto max-w-5xl space-y-6">
@@ -123,9 +135,10 @@ export function PublicAgenda() {
           <div className="flex gap-5">{[["email", "E-mail"], ["whatsapp", "WhatsApp"]].map(([key, label]) =>
             <label key={key} className="flex items-center gap-2"><input type="checkbox" checked={form.channels.includes(key)} onChange={e => channel(key, e.target.checked)}/>{label}</label>)}</div>
         </fieldset>
+        <label>Assunto<input className={field} maxLength={120} placeholder="Reunião com a administração da Órbita" value={form.subject} onChange={e => update("subject", e.target.value)}/></label>
         <label>Mensagem<textarea className={field} required maxLength={2000} rows={4} value={form.message} onChange={e => update("message", e.target.value)}/></label>
         <label className="flex items-start gap-2"><input className="mt-1" type="checkbox" checked={form.public} onChange={e => update("public", e.target.checked)}/>
-          <span>Publicar meu nome e mensagem se o convite for aceito <small className="block text-slate-400">Desmarcado, o convite fica privado. Seus contatos nunca aparecem na agenda pública.</small></span></label>
+          <span>Publicar meu nome, assunto e mensagem na agenda <small className="block text-slate-400">O convite aparece como pendente até a decisão. Seus contatos nunca aparecem na agenda pública.</small></span></label>
         <button className={button} disabled={busy || !slot}><Send size={17}/> Enviar convite</button>
         {notice && <p role="status" className="rounded-xl bg-slate-800 p-3">{notice}</p>}
         {receipt && <p className="break-all text-sm">Comprovante privado <code>{receipt}</code></p>}
@@ -137,18 +150,16 @@ export function PublicAgenda() {
       </form>
       <section className={panel}>
         <h2 className="text-xl font-bold">Agenda pública</h2>
-        <p className="text-sm text-slate-400">Por padrão, os últimos 7 dias. Consulte outros períodos de até 90 dias.</p>
-        <form className="flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); changeRange({ ...range }); }}>
-          <label>De<input className={field} type="date" required value={range.from} onChange={e => setRange({ ...range, from: e.target.value })}/></label>
-          <label>Até<input className={field} type="date" required min={range.from} value={range.to} onChange={e => setRange({ ...range, to: e.target.value })}/></label>
-          <button className={secondary}>Filtrar</button>
-          <button type="button" className={secondary} onClick={() => { if (activeRange) changeRange(null); }}>Últimos 7 dias</button>
-        </form>
+        <p className="text-sm text-slate-400">Por padrão, 7 dias antes e 7 dias depois de hoje. A lista é atualizada ao sair de uma data alterada.</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <label>De<input className={field} type="date" required value={range.from} onChange={e => setRange({ ...range, from: e.target.value })} onBlur={e => applyDate("from", e.target.value)}/></label>
+          <label>Até<input className={field} type="date" required value={range.to} onChange={e => setRange({ ...range, to: e.target.value })} onBlur={e => applyDate("to", e.target.value)}/></label>
+        </div>
         {listError && <p role="alert">{listError}</p>}
         {!listBusy && !list.length && <p className="text-slate-400">Nenhum convite público neste período.</p>}
         {list.map(item => <article key={item.id} className="rounded-xl border border-slate-500/30 p-4">
-          <p className="text-sm text-teal-300">{formatDate(item.startAt)} · Aceito</p>
-          <h3 className="font-bold">{item.name}</h3><p className="whitespace-pre-wrap break-words">{item.message}</p>
+          <p className={"text-sm " + (item.status === "pending" ? "text-amber-300" : "text-teal-300")}>{formatDate(item.startAt)} · {labels[item.status]}</p>
+          <h3 className="font-bold">{agendaSubject(item.subject)}</h3><p>{item.name}</p><p className="whitespace-pre-wrap break-words">{item.message}</p>
         </article>)}
         {listBusy && <p role="status">Carregando…</p>}
         {next && <button className={secondary} disabled={listBusy} onClick={more}>Próxima página</button>}
@@ -180,12 +191,11 @@ export function AgendaAdministration() {
     return () => { live = false; };
   }, []);
   async function decide(item, status) {
-    const response = (drafts[item.id] || "").trim();
-    if (!response) { setNotice("Escreva uma mensagem para responder ao convite."); return; }
+    const note = (drafts[item.id] || "").trim();
     setBusy(true); setNotice("");
     try {
-      await callAgenda({ action: "decide", id: item.id, status, response });
-      setItems(current => current.map(row => row.id === item.id ? { ...row, status, response } : row));
+      const { response } = await callAgenda({ action: "decide", id: item.id, status, note });
+      setItems(current => current.map(row => row.id === item.id ? { ...row, status, response, formattedResponse: true } : row));
       cache.clear();
       setNotice("Decisão registrada. Use os links para responder pelos meios escolhidos.");
     } catch (error) { setNotice(errorText(error)); }
@@ -199,21 +209,23 @@ export function AgendaAdministration() {
     {notice && <p role="status">{notice}</p>}
     {!busy && !items.length && <p>Nenhum convite recebido.</p>}
     {items.map(item => <article key={item.id} className={panel}>
-      <p className="text-sm font-semibold">{labels[item.status]} · {item.public ? "Público após aceite" : "Privado"}</p>
-      <h3 className="font-bold">{item.name} · {formatDate(item.startAt)}</h3>
+      <p className="text-sm font-semibold">{labels[item.status]} · {item.public ? "Público" : "Privado"}</p>
+      <h3 className="font-bold">{agendaSubject(item.subject)}</h3>
+      <p>{item.name} · {formatDate(item.startAt)}</p>
       <p className="text-sm">Recebido em {formatDate(item.createdAt)}</p>
       <p className="whitespace-pre-wrap break-words">{item.message}</p>
       {item.status === "pending" ? <>
-        <label>Mensagem da decisão<textarea className={field} rows={3} maxLength={2000} value={drafts[item.id] || ""} onChange={e => setDrafts(current => ({ ...current, [item.id]: e.target.value }))}/></label>
+        <label>Mensagem adicional (opcional)<textarea className={field} rows={3} maxLength={2000} value={drafts[item.id] || ""} onChange={e => setDrafts(current => ({ ...current, [item.id]: e.target.value }))}/></label>
+        <p className="text-sm text-slate-500">A resposta será preparada com nome, data, horário, assunto e mensagem do convite.</p>
         <div className="flex flex-wrap gap-2">
           <button className={button} disabled={busy} onClick={() => decide(item, "approved")}><Check size={17}/> Aceitar</button>
           <button className={secondary} disabled={busy} onClick={() => decide(item, "declined")}><X size={17}/> Recusar</button>
         </div>
       </> : <>
-        <p className="whitespace-pre-wrap">Resposta: {item.response}</p>
+        <p className="whitespace-pre-wrap">Resposta: {item.formattedResponse ? item.response : agendaReply(item, item.status, item.response)}</p>
         <div className="flex flex-wrap gap-2">
-          {item.channels.includes("email") && item.email && <a className={secondary} href={"mailto:" + encodeURIComponent(item.email) + "?subject=" + encodeURIComponent("Convite Órbita") + "&body=" + encodeURIComponent(item.response)}><Mail size={17}/> E-mail</a>}
-          {item.channels.includes("whatsapp") && item.phone && <a className={secondary} target="_blank" rel="noreferrer" href={"https://wa.me/" + item.phone + "?text=" + encodeURIComponent(item.response)}><MessageCircle size={17}/> WhatsApp</a>}
+          {item.channels.includes("email") && item.email && <a className={secondary} href={"mailto:" + encodeURIComponent(item.email) + "?subject=" + encodeURIComponent("Órbita · " + agendaSubject(item.subject)) + "&body=" + encodeURIComponent(item.formattedResponse ? item.response : agendaReply(item, item.status, item.response))}><Mail size={17}/> E-mail</a>}
+          {item.channels.includes("whatsapp") && item.phone && <a className={secondary} target="_blank" rel="noreferrer" href={"https://wa.me/" + item.phone + "?text=" + encodeURIComponent(item.formattedResponse ? item.response : agendaReply(item, item.status, item.response))}><MessageCircle size={17}/> WhatsApp</a>}
         </div>
       </>}
     </article>)}

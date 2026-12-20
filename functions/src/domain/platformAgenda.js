@@ -42,6 +42,44 @@ export function agendaText(value, max) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
+export function agendaSubject(value) {
+  return agendaText(value, 120).replace(/[\r\n]+/g, " ") || "Reunião com a administração da Órbita";
+}
+
+export function shiftAgendaDay(day, amount) {
+  const date = new Date(day + "T12:00:00Z");
+  date.setUTCDate(date.getUTCDate() + amount);
+  return date.toISOString().slice(0, 10);
+}
+
+export function defaultAgendaRange(now) {
+  const today = localMinute(now).slice(0, 10);
+  return { from: shiftAgendaDay(today, -7), to: shiftAgendaDay(today, 7) };
+}
+
+const replyDate = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: AGENDA_ZONE, day: "2-digit", month: "2-digit", year: "numeric",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+export function agendaReply(item, status, note = "") {
+  const parts = Object.fromEntries(replyDate.formatToParts(new Date(item.startAt))
+    .filter(p => p.type !== "literal").map(p => [p.type, p.value]));
+  const when = parts.day + "/" + parts.month + "/" + parts.year + " às " + parts.hour + ":" + parts.minute;
+  const subject = agendaSubject(item.subject);
+  const decision = status === "approved"
+    ? "Seu convite foi confirmado para " + when + " (horário de São Paulo)."
+    : "Não foi possível aceitar seu convite para " + when + " (horário de São Paulo).";
+  return [
+    "Olá, " + item.name + "!",
+    decision,
+    "Assunto: " + subject,
+    "Sua mensagem: " + item.message,
+    agendaText(note, 2000),
+    "Atenciosamente,\nAdministração da Órbita",
+  ].filter(Boolean).join("\n\n");
+}
+
 export function validEmail(value) {
   return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
@@ -68,5 +106,9 @@ export function validateRequest(input, now) {
   const channels = [...new Set(Array.isArray(input.channels) ? input.channels : [])]
     .filter(c => (c === "email" && email) || (c === "whatsapp" && phone));
   if (!channels.length) return { error: "Selecione ao menos um meio de resposta com contato informado." };
-  return { value: { name, message, email, phone, channels, public: input.public === true, startAt: slot.ms } };
+  return { value: {
+    name, message, subject: agendaSubject(input.subject), email, phone, channels,
+    public: input.public === true, publishPending: input.public === true && input.publishPending === true,
+    startAt: slot.ms,
+  } };
 }
