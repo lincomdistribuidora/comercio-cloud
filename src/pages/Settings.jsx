@@ -31,9 +31,6 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
   const [cancelMessage, setCancelMessage] = useState("");
   const [cancelError, setCancelError] = useState("");
   const [cancelBusy, setCancelBusy] = useState(false);
-  const [allowNegativeStock, setAllowNegativeStock] = useState(
-    d.settings.allowNegativeStock === true,
-  );
   const [allowUninvoicedPurchases, setAllowUninvoicedPurchases] = useState(
     d.settings.allowUninvoicedPurchases !== false,
   );
@@ -61,7 +58,6 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
               ...(paymentMethodsChanged ? { paymentMethods } : {}),
               ...(stockReasonsChanged ? { stockEntryReasons:validateStockEntryReasons(stockReasons) } : {}),
               ...(form(e).salePageSize ? { salePageSize:Number(form(e).salePageSize) } : {}),
-              allowNegativeStock: modules.includes("stock") && allowNegativeStock,
               allowUninvoicedPurchases,
               requireVoiceProfile,
               tablesEnabled: form(e).tablesEnabled === "on",
@@ -172,28 +168,6 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             </CollapsibleSection>
           </div>}
           {paymentError && !modules.includes("sales") && <p role="alert" className="text-sm text-red-600 sm:col-span-2">{paymentError}</p>}
-          {modules.includes("stock") && <fieldset className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30 sm:col-span-2">
-            <legend className="px-2 font-medium">Política de estoque</legend>
-            <label className="flex items-start gap-3 text-sm font-medium">
-              <input
-                className="mt-0.5 h-4 w-4 shrink-0 rounded p-0"
-                type="checkbox"
-                checked={allowNegativeStock}
-                onChange={(e) => setAllowNegativeStock(e.target.checked)}
-              />
-              Permitir registrar vendas mesmo quando o estoque disponível for insuficiente
-            </label>
-            <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-200">
-              Quando ativada, o sistema exibirá um alerta na venda e permitirá saldo negativo.
-              A movimentação será registrada e o saldo negativo deverá ser conferido no inventário.
-              Isso não emite nota fiscal nem substitui integração fiscal; valide separadamente a
-              disponibilidade de emissão de NF-e/NFC-e.
-            </p>
-            <p className="text-xs text-slate-600 dark:text-slate-300">
-              Desmarcada: o backend bloqueia a venda sem saldo suficiente, inclusive se alguém
-              tentar ignorar a validação da tela.
-            </p>
-          </fieldset>}
           {modules.includes("stock") && <fieldset className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-800 dark:bg-emerald-950/30 sm:col-span-2">
             <legend className="px-2 font-medium">Compras sem nota</legend>
             <label className="flex items-start gap-3 text-sm font-medium">
@@ -303,4 +277,5 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
     </div>
   );
 }
+
 

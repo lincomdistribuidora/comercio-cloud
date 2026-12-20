@@ -1628,6 +1628,12 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         need("website.manage");
         d.settings.publicSite = validateStorefront(payload);
       }
+      if (action === "stockPolicy") {
+        if (member.role !== "owner") throw new Error("Apenas o proprietário.");
+        if (!d.settings.enabledModules?.includes("stock")) throw new Error("Estoque desabilitado.");
+        if (typeof payload.allowNegativeStock !== "boolean") throw new Error("Configuração de estoque inválida.");
+        d.settings.allowNegativeStock = payload.allowNegativeStock;
+      }
       if (action === "settings") {
         if (payload.stockEntryReasons !== undefined) payload.stockEntryReasons = validateStockEntryReasons(payload.stockEntryReasons);
         if (member.role !== "owner") throw new Error("Apenas proprietário.");
@@ -1828,3 +1834,4 @@ export const demoRepository = createDemoRepository({
   setItem: (key, value) => globalThis.localStorage.setItem(key, value),
   removeItem: (key) => globalThis.localStorage.removeItem(key),
 });
+

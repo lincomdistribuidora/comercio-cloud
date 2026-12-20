@@ -1,3 +1,8 @@
+## 0.57.5
+
+- Move a política de vendas com saldo insuficiente para as configurações de Estoque.
+- Preserva a política ao editar empresas e filiais.
+
 ## 0.57.4
 
 - Fecha os gerenciadores de produtos pelo botão X vermelho.

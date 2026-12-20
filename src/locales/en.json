@@ -1,4 +1,5 @@
 {
+  "stockPolicyUX": {"title": "Inventory settings", "description": "Choose how to handle sales with insufficient stock.", "label": "Allow sales with insufficient stock", "hint": "When enabled, a sale may leave stock negative. This option does not issue tax invoices."},
   "cardUX": {"details": "Details", "salesFilters": "Sales filters and list"},
   "productEditorUX": {
     "newInfo": "New product information",

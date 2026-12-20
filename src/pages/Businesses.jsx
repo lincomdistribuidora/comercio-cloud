@@ -22,7 +22,6 @@ export function Businesses({ run, busy, tenantId }) {
   const [editCurrency, setEditCurrency] = useState("BRL");
   const [editLocation, setEditLocation] = useState("");
   const [editSalePolicy, setEditSalePolicy] = useState("automatic");
-  const [editAllowNegativeStock, setEditAllowNegativeStock] = useState(false);
   const [editSponsorEligible, setEditSponsorEligible] = useState(false);
   const [editPromoteOnOrbita, setEditPromoteOnOrbita] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
@@ -123,7 +122,6 @@ export function Businesses({ run, busy, tenantId }) {
     setEditCurrency(row.currency || "BRL");
     setEditLocation(row.location || "");
     setEditSalePolicy(row.salePolicy || "automatic");
-    setEditAllowNegativeStock(row.allowNegativeStock === true);
     setEditSponsorEligible(row.sponsorEligible === true);
     setEditPromoteOnOrbita(row.sponsorPromotionEnabled === true);
   }
@@ -149,7 +147,6 @@ export function Businesses({ run, busy, tenantId }) {
         location: editLocation,
         website: editTarget.website || "",
         salePolicy: editSalePolicy,
-        allowNegativeStock: editModules.includes("stock") && editAllowNegativeStock,
         promoteOnOrbita: editPromoteOnOrbita,
         transportProfile: editTransportProfile,
       }, editTarget.id);
@@ -326,15 +323,6 @@ export function Businesses({ run, busy, tenantId }) {
                   <option value="approval">{t("settings.approval")}</option>
                 </select>
               </Field>
-            )}
-            {editModules.includes("stock") && (
-              <fieldset className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30">
-                <label className="flex items-start gap-3 text-sm font-medium">
-                  <input className="mt-0.5 w-auto" type="checkbox" checked={editAllowNegativeStock} onChange={(e) => setEditAllowNegativeStock(e.target.checked)} />
-                  Permitir vendas com estoque insuficiente
-                </label>
-                <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Quando ativada, o estoque poderá ficar negativo. Essa opção não emite nota fiscal.</p>
-              </fieldset>
             )}
             <fieldset className="sm:col-span-2 rounded-xl border border-cyan-200/40 bg-cyan-50/60 p-4 dark:border-cyan-800 dark:bg-cyan-950/20"><label className="flex items-start gap-3 text-sm font-semibold"><input className="mt-0.5 w-auto" type="checkbox" checked={editPromoteOnOrbita} disabled={!editSponsorEligible && !editPromoteOnOrbita} onChange={(e) => { if (e.target.checked && !editSponsorEligible) return; setEditPromoteOnOrbita(e.target.checked); }} />Divulgar esta empresa no carrossel da Órbita</label><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{editSponsorEligible ? "Patrocínio ativo: você pode ativar ou desativar a divulgação quando quiser. Cadastre uma logo para a empresa aparecer no carrossel." : "Disponível somente para patrocinadores ativos. A opção permanece desmarcada por padrão."}</p></fieldset>
             <div className="sm:col-span-2 flex flex-wrap gap-2">
