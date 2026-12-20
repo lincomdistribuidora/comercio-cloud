@@ -42,3 +42,9 @@ produto, o formulário destaca o cadastro selecionado e oferece “Salvar altera
 
 Os campos de produtos usam ícones junto aos rótulos em cadastro, edição,
 filtros, preços e contagem de estoque. Os textos e controles permanecem disponíveis.
+
+Nos espaços de trabalho autenticados, os cartões compartilhados com título
+começam recolhidos por padrão. Formulários iniciados por uma ação permanecem
+abertos quando necessário. Cartões sem título e cartões com estado explícito
+preservam seu comportamento. Os gerenciadores de produtos usam áreas lado a lado
+em telas largas.

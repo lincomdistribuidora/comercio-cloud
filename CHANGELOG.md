@@ -1,3 +1,9 @@
+## 0.57.3
+
+- Organiza os gerenciadores de categorias e ícones de produtos em áreas responsivas.
+- Adiciona cores sugeridas à identidade visual do produto.
+- Recolhe cartões com título no espaço de trabalho dos segmentos, preservando formulários abertos ao iniciar cadastros.
+
 ## 0.57.2
 
 - Adiciona ícones aos rótulos de produtos, filtros, preços e estoque sem remover os textos.

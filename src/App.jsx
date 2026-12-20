@@ -96,7 +96,7 @@ const Usage = workspacePage("Usage");
 const Contacts = workspacePage("Contacts");
 const BarbershopWorkspace = lazy(() => import("./pages/BarbershopWorkspace.jsx").then((m) => ({ default: m.BarbershopWorkspace })));
 const BarbershopLoyalty = lazy(() => import("./pages/BarbershopLoyalty.jsx").then((m) => ({ default: m.BarbershopLoyalty })));
-import { Button, Field, Card } from "./components/ui";
+import { Button, Field, Card, WorkspaceCardLayout } from "./components/ui";
 import { PageLoadBoundary } from "./components/PageLoadBoundary";
 import { ClientErrorReporter } from "./components/ClientErrorReporter";
 import { recordClientError } from "./observability/clientErrors";
@@ -485,6 +485,7 @@ export default function App() {
           <main id="platform-content" tabIndex={-1} className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
             <WorkspaceNavigator pages={[["platform", ShieldCheck], ["platformAgenda", CalendarDays]]}
               current={standalonePlatformPage} onNavigate={setStandalonePlatformPage} />
+            <WorkspaceCardLayout>
             {standalonePlatformPage === "platform" && <Card title="Cadastro de empresas opcional">
               <p className="text-sm text-slate-600 dark:text-slate-300">Você entrou direto no painel da Órbita. Nenhuma empresa precisa ser criada agora; quando quiser, use o atalho no seletor ao lado.</p>
               <Button className="mt-4" onClick={() => setShowAdminCompanySetup(true)}>Cadastrar nova empresa para a Órbita</Button>
@@ -492,6 +493,7 @@ export default function App() {
             <Suspense fallback={<p role="status" className="p-4 text-sm text-slate-500">Carregando painel…</p>}>
               <Platform user={w.user} run={w.run} busy={w.busy} section={standalonePlatformPage === "platformAgenda" ? "agenda" : "overview"} />
             </Suspense>
+            </WorkspaceCardLayout>
           </main>
         </div>
         {supportReporter}
@@ -1053,6 +1055,7 @@ export default function App() {
                           key={w.tenantId + ":" + pageKey}
                           onReturn={() => navigate(w.user.platformAdmin ? "platform" : "overview")}
                         >
+                          <WorkspaceCardLayout>
                           <Suspense fallback={<Card>{t("loading")}</Card>}>
                             {Page ? (
                               <Page
@@ -1076,6 +1079,7 @@ export default function App() {
                               />
                             )}
                           </Suspense>
+                          </WorkspaceCardLayout>
                         </PageLoadBoundary>
                       </PanelBackContext.Provider>
                     </section>

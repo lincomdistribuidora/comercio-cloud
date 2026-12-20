@@ -463,7 +463,7 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
 
       {(creating || editing) && (
         <div ref={acquisitionFormRef} className="scroll-mt-6" tabIndex={-1}>
-        <Card title={editing ? t("propertyManagement.editListing") : t("propertyManagement.newListingTitle")}>
+        <Card defaultOpen title={editing ? t("propertyManagement.editListing") : t("propertyManagement.newListingTitle")}>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-slate-500">{t("propertyManagement.wizardIntro")}</p><Button type="button" secondary onClick={() => { setEditing(null); setCreating(false); setPurpose("sale"); setStep(0); }}>{t("propertyManagement.closeForm")}</Button></div>
           <div className="mb-6 grid grid-cols-2 gap-2 md:grid-cols-4">
             {steps.map((label, index) => <button key={label} type="button" onClick={() => { setSubmitError(""); setStep(index); }} className={"rounded-xl border p-3 text-left text-sm transition " + (step === index ? "border-brand bg-emerald-50 font-semibold text-brand dark:bg-emerald-950" : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800")}><span className="mb-1 block text-xs text-slate-400">{t("propertyManagement.step", { number: index + 1 })}</span>{label}</button>)}
@@ -647,3 +647,4 @@ export function PropertyManagement({ data, member, run, busy, user, tenantId }) 
     </div>
   );
 }
+

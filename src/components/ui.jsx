@@ -1,5 +1,5 @@
-import { Children, cloneElement, isValidElement, useId, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, PanelsTopLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 /** Ação principal compartilhada, com bloqueio durante requisições. */
 export function Button({ children, secondary = false, className = "", disabled = false, ...props }) {
@@ -118,17 +118,30 @@ export function Field({ label, children, action, hint, ...props }) {
     </div>
   );
 }
+// O padrão é restrito ao espaço de trabalho autenticado.
+const WorkspaceCardContext = createContext(false);
+export function WorkspaceCardLayout({ children }) {
+  return <WorkspaceCardContext.Provider value={true}>{children}</WorkspaceCardContext.Provider>;
+}
 /** Cartão de conteúdo com título opcional. */
 export function Card({
   title,
   children,
-  collapsible = false,
+  collapsible,
   defaultOpen = false,
   description = "",
 }) {
+  const workspaceLayout = useContext(WorkspaceCardContext);
+  const automatic = workspaceLayout && collapsible === undefined && Boolean(title);
+  const canCollapse = collapsible ?? automatic;
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  const previousTitle = useRef(title);
+  useEffect(() => {
+    if (automatic && previousTitle.current !== title) setIsOpen(true);
+    previousTitle.current = title;
+  }, [automatic, title]);
   const surface = "min-w-0 rounded-2xl border border-slate-200 dark:border-slate-700 bg-surface shadow-sm";
-  if (collapsible) {
+  if (canCollapse) {
     return (
       <details
         open={isOpen}
@@ -138,22 +151,25 @@ export function Card({
         className={surface}
       >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500 [&::-webkit-details-marker]:hidden">
-          <span className="min-w-0">
-            {title && <span className="block font-semibold">{title}</span>}
-            {description && <span className="mt-0.5 block text-xs font-normal text-slate-600 dark:text-slate-300">{description}</span>}
+          <span className="flex min-w-0 items-center gap-3">
+            {workspaceLayout && <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300"><PanelsTopLeft size={18} /></span>}
+            <span className="min-w-0">
+              {title && <span className="block font-semibold">{title}</span>}
+              {description && <span className="mt-0.5 block text-xs font-normal text-slate-600 dark:text-slate-300">{description}</span>}
+            </span>
           </span>
           <span className={`grid size-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-surface text-slate-600 transition-transform duration-200 dark:border-slate-700 dark:text-slate-200 ${isOpen ? "rotate-180" : ""}`}>
             <ChevronDown size={18} aria-hidden="true" />
           </span>
         </summary>
-        <div className="border-t border-slate-200 p-5 dark:border-slate-700">{children}</div>
+        <div className="border-t border-slate-200 p-5 dark:border-slate-700"><WorkspaceCardContext.Provider value={false}>{children}</WorkspaceCardContext.Provider></div>
       </details>
     );
   }
   return (
     <section className={`${surface} p-5`}>
       {title && <h2 className="mb-4 font-semibold">{title}</h2>}
-      {children}
+      <WorkspaceCardContext.Provider value={false}>{children}</WorkspaceCardContext.Provider>
     </section>
   );
 }

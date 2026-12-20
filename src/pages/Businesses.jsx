@@ -195,7 +195,7 @@ export function Businesses({ run, busy, tenantId }) {
       </div>
 
       {showCreate && (
-        <Card title={t("businesses.new")}>
+        <Card defaultOpen title={t("businesses.new")}>
           <form onSubmit={submit} className="grid gap-4 sm:grid-cols-3">
             <Field label={t("businesses.kind")}>
               <select value={kind} onChange={(e) => setKind(e.target.value)}>
@@ -301,7 +301,7 @@ export function Businesses({ run, busy, tenantId }) {
           <div className="flex justify-start">
             <Button type="button" secondary onClick={() => setEditTarget(null)}>Voltar para empresas</Button>
           </div>
-        <Card title={`Editar empresa: ${editTarget.name}`}>
+        <Card defaultOpen title={`Editar empresa: ${editTarget.name}`}>
           <form onSubmit={saveEditing} className="grid gap-4 sm:grid-cols-2">
             <Field label={t("name")} name="editName">
               <input value={editName} onChange={(e) => setEditName(e.target.value)} required minLength={2} maxLength={120} placeholder="Insira o nome da sua Empresa" />
@@ -386,3 +386,4 @@ export function Businesses({ run, busy, tenantId }) {
     </div>
   );
 }
+

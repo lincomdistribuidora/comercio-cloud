@@ -87,7 +87,7 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantId
   );
 
   if (creating) return (
-    <Card title={t(type === "customer" ? "contacts.newCustomer" : "contacts.newSupplier")}>
+    <Card defaultOpen title={t(type === "customer" ? "contacts.newCustomer" : "contacts.newSupplier")}>
       <form onSubmit={async (event) => {
         event.preventDefault();
         if (await run(type, form(event))) setCreating(false);
@@ -201,3 +201,4 @@ export function Contacts({ data: d, run, busy, type, member, onNewSale, tenantId
     </div>
   );
 }
+
