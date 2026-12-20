@@ -39,3 +39,6 @@ especializado com usuários reais continua necessária.
 
 O cabeçalho do vendedor identifica a empresa pelo nome e pela logo. Na edição de
 produto, o formulário destaca o cadastro selecionado e oferece “Salvar alterações”.
+
+Os campos de produtos usam ícones junto aos rótulos em cadastro, edição,
+filtros, preços e contagem de estoque. Os textos e controles permanecem disponíveis.

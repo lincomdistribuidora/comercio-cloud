@@ -17,7 +17,8 @@ import { Check, Eraser, X as XIcon, Bot, Mic, SlidersHorizontal, MessagesSquare,
 import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Table, Cell } from "../components/ui";
+import { Button, Table, Cell } from "../components/ui";
+import { ProductField as Field, ProductFieldLabel, productFieldSymbols } from "../components/ProductField";
 import {
   can,
   cents,
@@ -1907,7 +1908,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras" />
         </div>
         <div className="mb-4 grid gap-4 sm:grid-cols-3">
-          <Field label={u("category")}>
+          <Field label={u("category")} icon={productFieldSymbols.Tag}>
             <Autocomplete
               value={category}
               onChange={(id) => {
@@ -1918,7 +1919,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               options={categories.map((c) => ({ value: c, label: c }))}
             />
           </Field>
-          <Field label={u("allSizes")}>
+          <Field label={u("allSizes")} icon={productFieldSymbols.Layers3}>
             <select name="variantFilter" value={variantFilter} onChange={(e) => { setVariantFilter(e.target.value); setPage(1); }}>
               <option value="">{u("allSizes")}</option>
               {variants.map((variant) => <option key={variant} value={variant}>{variant}</option>)}
@@ -2687,7 +2688,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             />
             </div>
             <div hidden={!voiceFieldVisible("category")}>
-              <Field label="Categoria / grupo" action={voiceFieldAction("category")}>
+              <Field name="category" label="Categoria / grupo" action={voiceFieldAction("category")}>
                 <select
                   name="category"
                   value={productFieldValue("category", edit?.category || "")}
@@ -2719,13 +2720,13 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                     <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">As categorias padrão já vêm com descrição e ícone. Você pode personalizar esses dados e adicionar categorias próprias.</p>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-sm font-medium">Nome da categoria
+                    <label className="block text-sm font-medium"><ProductFieldLabel icon={productFieldSymbols.Type}>Nome da categoria</ProductFieldLabel>
                       <input className="mt-1 w-full" value={categoryDraftName} maxLength={60} disabled={categoryManagerBusy || Boolean(categoryEditingName && categoryRecord(categoryEditingName)?.isDefault)} onChange={(event) => setCategoryDraftName(event.target.value)} placeholder="Ex.: Mercearia" />
                     </label>
-                    <label className="block text-sm font-medium">Descrição
+                    <label className="block text-sm font-medium"><ProductFieldLabel icon={productFieldSymbols.FileText}>Descrição</ProductFieldLabel>
                       <input className="mt-1 w-full" value={categoryDraftDescription} maxLength={140} disabled={categoryManagerBusy} onChange={(event) => setCategoryDraftDescription(event.target.value)} placeholder="Explique quais produtos entram nesta categoria" />
                     </label>
-                    <label className="block text-sm font-medium sm:col-span-2">Ícone da categoria
+                    <label className="block text-sm font-medium sm:col-span-2"><ProductFieldLabel icon={productFieldSymbols.Palette}>Ícone da categoria</ProductFieldLabel>
                       <select className="mt-1 w-full" value={categoryDraftIcon} disabled={categoryManagerBusy} onChange={(event) => setCategoryDraftIcon(event.target.value)}>
                         {productIconOptions.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.glyph] || ICON_GLYPHS.package} {item.label}</option>)}
                       </select>
@@ -2790,7 +2791,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                     <ProductDisclosureIcon open={productIconExpanded} />
                   </summary>
                   <div>
-              <Field label={u("productIcon")} action={voiceFieldAction("productIcon")}>
+              <Field name="productIcon" label={u("productIcon")} action={voiceFieldAction("productIcon")}>
               <select name="productIcon" defaultValue={productIconOptions.some((item) => item.id === edit?.productIcon) ? edit.productIcon : productIconOptions.find((item) => item.id === "cart")?.id || productIconOptions[0]?.id}>
                 {productIconOptions.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.glyph] || ICON_GLYPHS.package} {item.label}</option>)}
               </select>
@@ -2842,12 +2843,12 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                     <div className="grid gap-3">
                       <Field label="Nome do novo ícone" name="customIconLabel" value={customIconLabel} onChange={(e) => setCustomIconLabel(e.target.value)} maxLength={40} placeholder="Ex.: Carro, Refrigerante, Ferramentas ou Limpeza" />
                       <label className="block space-y-1.5 text-sm font-medium">
-                        SVG do ícone
+                        <ProductFieldLabel icon={productFieldSymbols.FileText}>SVG do ícone</ProductFieldLabel>
                         <textarea name="customIconSvg" rows={5} value={customIconSvg} onChange={(e) => setCustomIconSvg(e.target.value)} placeholder={'<svg viewBox="0 0 24 24"><path d="..."/></svg>'} />
                         <span className="block text-xs text-slate-500">Cole o SVG completo ou envie o arquivo. Metadados como &lt;title&gt; e &lt;desc&gt; são removidos automaticamente.</span>
                       </label>
                       <label className="block space-y-1.5 text-sm font-medium">
-                        Enviar arquivo SVG
+                        <ProductFieldLabel icon={productFieldSymbols.FileText}>Enviar arquivo SVG</ProductFieldLabel>
                         <input name="customIconSvgFile" type="file" accept=".svg,image/svg+xml" onChange={(e) => readCustomIconFile(e.target.files?.[0])} />
                       </label>
                       <div><Button type="button" disabled={iconManagerBusy} onClick={createCustomProductIcon}>Criar ícone</Button></div>
@@ -2890,6 +2891,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 {(stagedImageId || edit?.imageId) && <ProductImage tenantId={tenantId} product={{ id: edit?.id || "", imageId: stagedImageId || edit?.imageId }} />}
                 <Field
+                  icon={productFieldSymbols.Image}
                   label="Anexar ou tirar foto"
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
@@ -3051,7 +3053,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               maxLength={200}
             />
             </div>
-            <Field label={u("namingMode")}>
+            <Field name="namingMode" label={u("namingMode")}>
               <select
                 name="namingMode"
                 defaultValue={edit?.namingMode || "friendly"}
@@ -3158,7 +3160,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
 
             {can(member, "stock.adjust") && d.settings?.enabledModules?.includes("stock") && <div className="space-y-3 rounded-xl border border-slate-300 p-4 sm:col-span-3 dark:border-slate-700">
               <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="w-auto" checked={openInventory} onChange={e => setOpenInventory(e.target.checked)} /> {edit ? "Ajustar estoque do produto" : "Registrar estoque inicial"}</label>
-              {openInventory && <InventoryCountFields key={edit?.id || "new"} initialStock={edit?.stock ?? 0} opening={!edit} />}
+              {openInventory && <InventoryCountFields productIcons key={edit?.id || "new"} initialStock={edit?.stock ?? 0} opening={!edit} />}
             </div>}
             <div className="sm:col-span-3 space-y-2">
               {missingRequiredProductFields.length > 0 && (

@@ -1,3 +1,7 @@
+## 0.57.2
+
+- Adiciona ícones aos rótulos de produtos, filtros, preços e estoque sem remover os textos.
+
 ## 0.57.1
 
 - Exibe nome e logo da empresa no cabeçalho do vendedor.
