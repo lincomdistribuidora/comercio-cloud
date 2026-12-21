@@ -1,3 +1,9 @@
+## 0.63.0
+
+- Permite personalizar as versões clara e escura de cada tema da empresa.
+- Aplica as cores e a fonte escolhidas ao painel e à Tela de Venda do vendedor.
+- Preserva cores legadas e separa a preferência de modo por usuário e empresa.
+
 ## 0.62.0
 
 - Calcula e exibe o troco em dinheiro, com confirmação da entrega antes de registrar a venda.

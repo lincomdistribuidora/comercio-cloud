@@ -1,3 +1,4 @@
+import { companyThemes } from "../functions/src/domain/companyThemes.js";
 import { SellerInstallButton } from "./components/SellerInstallButton";
 import { isSellerAppPath } from "./domain/sellerApp.js";
 import { StoreCommunication } from "./pages/StoreCommunication";
@@ -167,7 +168,12 @@ export default function App() {
     const frame = window.requestAnimationFrame(() => setPage("sales"));
     return () => window.cancelAnimationFrame(frame);
   }, [w.tenant?.member, page]);
-  const { theme, toggleTheme } = useTheme();
+  const companyAppearanceSettings = companyThemes(appData?.settings);
+  const { theme, toggleTheme } = useTheme(w.user?.uid && w.tenantId ? {
+    preferenceKey:`orbita-theme:${w.user.uid}:${w.tenantId}`,
+    defaultMode:companyAppearanceSettings.mode
+  } : undefined);
+  const activeCompanyColors = companyAppearanceSettings.themes[companyAppearanceSettings.id][theme];
   const [partnerAccessState, setPartnerAccessState] = useState(null);
   const partnerAccess = partnerAccessState && partnerAccessState.uid === w.user?.uid
     ? partnerAccessState.value
@@ -709,19 +715,10 @@ export default function App() {
       <div
         className="min-h-screen lg:flex"
         data-help-app
-        data-company-theme={!!appData?.settings?.backgroundColor || undefined}
-        data-company-dark={
-          companyAppearance(
-            appData?.settings?.backgroundColor,
-            appData?.settings?.accentColor,
-            appData?.settings?.fontFamily,
-          )?.color === "#ffffff" || undefined
-        }
-        style={companyAppearance(
-          appData?.settings?.backgroundColor,
-          appData?.settings?.accentColor,
-          appData?.settings?.fontFamily,
-        )}
+        data-company-theme={!!w.tenantId || undefined}
+        data-company-dark={w.tenantId && theme === "dark" || undefined}
+        style={w.tenantId ? companyAppearance(activeCompanyColors.background, activeCompanyColors.accent,
+          appData?.settings?.fontFamily) : undefined}
       >
         <SkipToContent target="workspace-content" />
         {mobile && !sellerMode && (

@@ -1,3 +1,4 @@
+import { validateCompanyThemes } from "../../functions/src/domain/companyThemes.js";
 import { cancellationPayments } from "../../functions/src/domain/saleCancellation.js";
 import { canEditSale, draftTime } from "../../functions/src/domain/saleAccess.js";
 import { anonymousCardAllowed } from "../../functions/src/domain/paymentPrices.js";
@@ -1714,7 +1715,17 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         }
         const { accountSlug: _accountSlug, storeSlug: _storeSlug, clearBackground, modules, ...settingsPayload } =
           payload;
-        if (clearBackground) settingsPayload.backgroundColor = "";
+        if (settingsPayload.appearanceThemes !== undefined) {
+          settingsPayload.appearanceThemes = validateCompanyThemes(settingsPayload.appearanceThemes,
+            settingsPayload.appearanceThemeId, settingsPayload.appearanceDefaultMode);
+          const colors = settingsPayload.appearanceThemes[settingsPayload.appearanceThemeId][settingsPayload.appearanceDefaultMode];
+          settingsPayload.backgroundColor = colors.background;
+          settingsPayload.accentColor = colors.accent;
+        }
+        if (clearBackground) {
+          settingsPayload.backgroundColor = ""; settingsPayload.accentColor = "";
+          delete d.settings.appearanceThemes; delete d.settings.appearanceThemeId; delete d.settings.appearanceDefaultMode;
+        }
         if (modules) {
           settingsPayload.enabledModules = modules;
           if (!modules.includes("stock")) settingsPayload.allowNegativeStock = false;

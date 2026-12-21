@@ -1,43 +1,49 @@
 import { useEffect, useState } from "react";
 
-function readThemePreference() {
-  return localStorage.getItem("orbita-theme")
-    || localStorage.getItem("orbita-partner-theme-v2")
-    || (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+const isMode = value => value === "light" || value === "dark";
+function readPreference(key) {
+  try {
+    return localStorage.getItem(key) ||
+      (key === "orbita-theme" ? localStorage.getItem("orbita-partner-theme-v2") : null);
+  } catch { return null; }
 }
-
-/** Preferência compartilhada por todos os perfis neste navegador, sem gravar no Firebase. */
-export function useTheme() {
-  const [theme, setTheme] = useState(readThemePreference);
-
+function systemMode() {
+  return globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+/** A preferência individual acompanha o usuário e a empresa quando a chave é fornecida. */
+export function useTheme({ preferenceKey = "orbita-theme", defaultMode } = {}) {
+  const [selection, setSelection] = useState(() => ({ key:preferenceKey, mode:readPreference(preferenceKey) }));
+  const stored = selection.key === preferenceKey ? selection.mode : readPreference(preferenceKey);
+  const theme = isMode(stored) ? stored : isMode(defaultMode) ? defaultMode : systemMode();
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
     document.documentElement.style.colorScheme = theme;
-    localStorage.setItem("orbita-theme", theme);
   }, [theme]);
-
   useEffect(() => {
-    const onThemeChange = (event) => {
-      if (event.detail === "light" || event.detail === "dark") setTheme(event.detail);
+    const change = event => {
+      const detail = event.detail;
+      if (preferenceKey === "orbita-theme" && isMode(detail))
+        setSelection({ key:preferenceKey, mode:detail });
+      else if (detail?.key === preferenceKey && isMode(detail.mode))
+        setSelection({ key:preferenceKey, mode:detail.mode });
     };
-    const onStorage = (event) => {
-      if (event.key === "orbita-theme" && (event.newValue === "light" || event.newValue === "dark")) {
-        setTheme(event.newValue);
-      }
+    const storage = event => {
+      if (event.key === preferenceKey) setSelection({ key:preferenceKey, mode:event.newValue });
     };
-    window.addEventListener("orbita-theme-change", onThemeChange);
-    window.addEventListener("storage", onStorage);
+    window.addEventListener("orbita-theme-change", change);
+    window.addEventListener("storage", storage);
     return () => {
-      window.removeEventListener("orbita-theme-change", onThemeChange);
-      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("orbita-theme-change", change);
+      window.removeEventListener("storage", storage);
     };
-  }, []);
-
+  }, [preferenceKey]);
   function toggleTheme() {
-    const nextTheme = theme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
-    window.dispatchEvent(new CustomEvent("orbita-theme-change", { detail: nextTheme }));
+    const mode = theme === "dark" ? "light" : "dark";
+    setSelection({ key:preferenceKey, mode });
+    try { localStorage.setItem(preferenceKey, mode); } catch { /* A seleção permanece nesta sessão. */ }
+    window.dispatchEvent(new CustomEvent("orbita-theme-change", {
+      detail:preferenceKey === "orbita-theme" ? mode : { key:preferenceKey, mode }
+    }));
   }
-
   return { theme, toggleTheme };
 }

@@ -1,3 +1,4 @@
+import { validateCompanyThemes } from "./domain/companyThemes.js";
 export { cashRegister } from "./cashRegister.js";
 export { platformAgenda } from "./platformAgenda.js";
 import { cancellationPayments } from "./domain/saleCancellation.js";
@@ -2267,9 +2268,17 @@ async function handleCommand(req, meter) {
       const allowNegativeStock = enabledModules.includes("stock") && (p.allowNegativeStock === undefined
         ? settings.allowNegativeStock === true
         : p.allowNegativeStock);
+      let themeSettings = {};
+      if (p.appearanceThemes !== undefined) {
+        try {
+          const themes = validateCompanyThemes(p.appearanceThemes, p.appearanceThemeId, p.appearanceDefaultMode);
+          themeSettings = { appearanceThemes:themes, appearanceThemeId:p.appearanceThemeId, appearanceDefaultMode:p.appearanceDefaultMode };
+        } catch (error) { fail(error.message); }
+      }
       const clearBackground = p.clearBackground === true || p.clearBackground === "on";
-      const backgroundColor = clearBackground ? "" : text(p.backgroundColor ?? settings.backgroundColor ?? "", 7, false);
-      const accentColor = clearBackground ? "" : text(p.accentColor ?? settings.accentColor ?? "", 7, false);
+      const selectedColors = themeSettings.appearanceThemes?.[themeSettings.appearanceThemeId]?.[themeSettings.appearanceDefaultMode];
+      const backgroundColor = clearBackground ? "" : selectedColors?.background || text(p.backgroundColor ?? settings.backgroundColor ?? "", 7, false);
+      const accentColor = clearBackground ? "" : selectedColors?.accent || text(p.accentColor ?? settings.accentColor ?? "", 7, false);
       if ((backgroundColor && !/^#[0-9a-f]{6}$/i.test(backgroundColor)) ||
           (accentColor && !/^#[0-9a-f]{6}$/i.test(accentColor)))
         fail("Informe cores válidas no formato hexadecimal.");
@@ -2319,6 +2328,8 @@ async function handleCommand(req, meter) {
           currency,
           backgroundColor,
           accentColor,
+          ...themeSettings,
+          ...(clearBackground ? { appearanceThemes:FieldValue.delete(), appearanceThemeId:FieldValue.delete(), appearanceDefaultMode:FieldValue.delete() } : {}),
           fontFamily,
           accessibilityProfile,
           location: text(p.location || "", 300, false),

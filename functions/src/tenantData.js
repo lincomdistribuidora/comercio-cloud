@@ -16,7 +16,7 @@ const BACKUP_SETTINGS = [
   "name", "sector", "sectors", "enabledModules", "currency", "locale", "salePolicy",
   "allowNegativeStock", "allowAnonymousCardPayments", "allowUninvoicedPurchases", "loginMethods", "location", "website",
   "tablesEnabled", "logoId", "publicSite", "productIcons", "productCategories",
-  "requireVoiceProfile", "fontFamily", "accessibilityProfile", "backgroundColor", "accentColor",
+  "requireVoiceProfile", "fontFamily", "accessibilityProfile", "backgroundColor", "accentColor", "appearanceThemes", "appearanceThemeId", "appearanceDefaultMode",
   "accountSlug", "storeSlug",
 ];
 const PAGE_SIZE = 100;
