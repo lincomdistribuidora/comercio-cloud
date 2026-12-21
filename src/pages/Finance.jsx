@@ -1,4 +1,3 @@
-import { CashRegister } from "../components/CashRegister";
 import { CommercialAnalytics } from "../components/CommercialAnalytics";
 import { localDateKey } from "../domain/saleDateFilter";
 import { FinanceInsights } from "../components/FinanceInsights";
@@ -26,7 +25,7 @@ const EXPENSE_PRESETS = [
 ];
 
 /** Financeiro com atalhos de despesas, vínculo a fornecedores e projeção por vencimento. */
-export function Finance({ data: d, member, run, busy, tenantId }) {
+export function Finance({ data: d, member, run, busy }) {
   const { t } = useTranslation();
   const [month, setMonth] = useState(localDateKey().slice(0, 7));
   const [periodMode, setPeriodMode] = useState("month");
@@ -79,7 +78,6 @@ export function Finance({ data: d, member, run, busy, tenantId }) {
 
   return (
     <div className="space-y-6">
-      <CashRegister key={tenantId} tenantId={tenantId} currency={d.settings.currency} settings={d.settings} member={member} run={run} busy={busy} />
       <Card title={t("finance.new")} collapsible description="Abra para registrar uma receita ou despesa.">
         <div className="mb-5 space-y-2">
           <h3 className="text-sm font-semibold">{t("finance.expensePresets")}</h3>

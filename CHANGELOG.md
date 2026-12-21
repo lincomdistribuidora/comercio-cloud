@@ -1,3 +1,9 @@
+## 0.67.0
+
+- Cria a página Caixa com abertura, movimentos, conferência e relatórios separados.
+- Destaca dinheiro e permite consultar atividades por funcionário.
+- Atalha a conferência de mercadorias no Estoque.
+
 ## 0.66.0
 
 - Exige caixa aberto por padrão para funcionários e limita alterações ao dia e à sessão do caixa.

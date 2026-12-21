@@ -1,3 +1,4 @@
+import { CashPage } from "./pages/CashPage";
 import { companyThemes } from "../functions/src/domain/companyThemes.js";
 import { SellerCalculator } from "./components/SellerCalculator";
 import { SellerInstallButton } from "./components/SellerInstallButton";
@@ -59,6 +60,7 @@ import {
   Users,
   Warehouse,
   Wallet,
+  Banknote,
   Settings as SettingsIcon,
   Activity,
   LogOut,
@@ -612,7 +614,7 @@ export default function App() {
     ...(hasModule("loyalty") ? [["loyalty", Award]] : []),
     ...(hasModule("suppliers") ? [["suppliers", Truck]] : []),
     ...((hasModule("team") || hasModule("transport_staff")) && can(member, "employees.manage") ? [["team", Users]] : []),
-    ...(hasModule("finance") && can(member, "finance.manage") ? [["finance", Wallet]] : []),
+    ...(hasModule("finance") && can(member, "finance.manage") ? [["cash", Banknote], ["finance", Wallet]] : []),
     ...(hasModule("website") && can(member, "website.manage") ? [["website", Building2]] : []),
     ...(hasModule("menus") && can(member, "website.manage") ? [["menus", BookOpen]] : []),
     ...(hasModule("employee_vouchers") && (member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (appData?.employeeLedger?.length || 0) > 0) ? [["vouchers", Wallet]] : []),
@@ -637,6 +639,7 @@ export default function App() {
     tenantId: w.tenantId,
     tenantName: w.tenant.name,
     onRestored: w.reload,
+    onOpenStock: () => { navigateFromCurrentPage("stock"); setMobile(false); window.scrollTo({ top: 0 }); },
     onOpenServices: () => { navigateFromCurrentPage("services"); setMobile(false); window.scrollTo({ top: 0 }); },
     onOpenProducts: () => { navigateFromCurrentPage("products"); setMobile(false); window.scrollTo({ top: 0 }); },
     onOpenSuppliers: () => { navigateFromCurrentPage("suppliers"); setMobile(false); window.scrollTo({ top: 0 }); },
@@ -675,6 +678,7 @@ export default function App() {
     vouchers: EmployeeVouchers,
     team: Team,
     finance: Finance,
+    cash: CashPage,
     settings: Settings,
     appearance: AppearanceAccessibility,
     website: WebsiteSettings,

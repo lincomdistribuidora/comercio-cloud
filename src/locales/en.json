@@ -105,6 +105,7 @@
     "resetSent": "Request sent. Check your email."
   },
   "nav": {
+    "cash": "Cash register",
     "overview": "Overview",
     "products": "Products",
     "purchases": "Purchases",
@@ -142,6 +143,7 @@
     "vouchers": "Vouchers"
   },
   "subtitle": {
+    "cash": "Open, monitor and reconcile daily cash registers.",
     "overview": "A clear view of your operation.",
     "products": "Your catalog, organized from the first unit.",
     "purchases": "Plan replenishment and review purchases.",

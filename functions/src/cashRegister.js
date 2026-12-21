@@ -1,3 +1,4 @@
+import { cashEmployeeReport } from "./domain/cashEmployeeReport.js";
 import { cashBusinessDate, cashDateRange } from "./domain/cashPolicy.js";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, Timestamp, FieldValue } from "firebase-admin/firestore";
@@ -31,9 +32,32 @@ export const cashRegister = onCall({ region:"southamerica-east1" }, async req =>
   if (!req.auth) fail("Entre na sua conta.", "unauthenticated");
   const { tenantId, operation, sessionId, requestId } = req.data || {};
   if (typeof tenantId !== "string" || !/^[\w-]{1,128}$/.test(tenantId)) fail("Empresa inválida.", "invalid-argument");
-  if (!["inspect", "history", "open", "move", "close"].includes(operation)) fail("Operação inválida.", "invalid-argument");
+  if (!["inspect", "history", "report", "open", "move", "close"].includes(operation)) fail("Operação inválida.", "invalid-argument");
   const db = getFirestore(), tenant = db.doc("tenants/" + tenantId);
   const current = tenant.collection("cashRegister").doc("current");
+  if (operation === "report") {
+    const [ts, ms] = await db.getAll(tenant, tenant.collection("members").doc(req.auth.uid));
+    const settings = ts.data(), member = ms.data();
+    if (!settings || settings.archived || !member?.active || member.role === "seller" ||
+        !(member.role === "owner" || member.permissions?.includes("finance.manage")) ||
+        (Array.isArray(settings.enabledModules) && !settings.enabledModules.includes("finance")))
+      fail("Sem permissão para consultar o caixa.", "permission-denied");
+    let range;
+    try { range = cashDateRange(req.data.from, req.data.to); } catch (error) { fail(error.message); }
+    const [sales, closed, currentDoc] = await Promise.all([
+      tenant.collection("sales").where("date", ">=", range.start).where("date", "<", range.end).limit(5001).get(),
+      tenant.collection("cashRegisterHistory").where("closedAt", ">=", range.start).limit(1001).get(),
+      current.get()
+    ]);
+    if (sales.size > 5000 || closed.size > 1000) fail("Selecione um período menor para consultar a equipe.");
+    const sessions = closed.docs.map(d => d.data());
+    if (currentDoc.exists && currentDoc.data().status === "open") sessions.push(currentDoc.data());
+    const rows = cashEmployeeReport(sales.docs.map(d => d.data()), sessions, req.data.from, req.data.to, cashBusinessDate);
+    if (rows.length > 100) fail("Selecione um período com até 100 funcionários.");
+    const members = rows.length ? await db.getAll(...rows.map(row => tenant.collection("members").doc(row.uid))) : [];
+    return { rows:rows.map((row, i) => ({ ...row, name:members[i].get("name") || row.uid })),
+      labels:Object.fromEntries(paymentChoices([], settings).map(row => [row.id, row.label])) };
+  }
   if (operation === "history") {
     const [ts, ms] = await db.getAll(tenant, tenant.collection("members").doc(req.auth.uid));
     const settings = ts.data(), member = ms.data();

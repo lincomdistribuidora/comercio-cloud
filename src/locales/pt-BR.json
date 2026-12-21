@@ -109,6 +109,7 @@
     "resetSent": "Solicitação enviada. Verifique seu e-mail."
   },
   "nav": {
+    "cash": "Caixa",
     "overview": "Visão geral",
     "products": "Produtos",
     "purchases": "Compras",
@@ -145,6 +146,7 @@
     "transport": "Transporte coletivo"
   },
   "subtitle": {
+    "cash": "Abra, acompanhe e confira o caixa de cada dia.",
     "overview": "Um olhar sobre a sua operação.",
     "products": "Seu catálogo, organizado desde a primeira unidade.",
     "purchases": "Planeje a reposição e confira suas compras.",
