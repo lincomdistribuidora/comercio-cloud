@@ -1,3 +1,4 @@
+import { allocateTender } from "../../functions/src/domain/cashRegister.js";
 import { anonymousCardAllowed, paymentChoices, productUnitPrice } from "../../functions/src/domain/paymentPrices.js";
 import { formatDateTime } from "../domain/dateTime";
 import { readSaleDraft } from "../domain/saleDraft";
@@ -133,6 +134,7 @@ export function NewSale({
 
     [error, setError] = useState(""),
     [confirmOpen, setConfirmOpen] = useState(false),
+    [changeDelivered, setChangeDelivered] = useState(false),
     [discard, setDiscard] = useState(false),
     [voiceText, setVoiceText] = useState("");
   const amount = draft.pendingAmount || "";
@@ -175,6 +177,7 @@ export function NewSale({
   const total = items.reduce((n, i) => n + i.total, 0);
   const paid = draft.payments.reduce((n, p) => n + p.amount, 0);
   const remaining = total - paid;
+  const change = draft.payments.reduce((n, p) => n + (p.change || 0), 0);
   const customer = customers.find(c => c.id === draft.customerId);
   useEffect(() => {
     if (!sellerMode || !draft.customerId || customers.some(c => c.id === draft.customerId)) return undefined;
@@ -265,10 +268,14 @@ export function NewSale({
   function addPayment(e) {
     e.preventDefault();
     const n = cents(amount);
-    if (!Number.isSafeInteger(n) || n <= 0 || n > remaining || !method) {
-      setError("Informe um pagamento válido até o valor restante."); return;
+    const allocation = method && allocateTender(method, n, remaining);
+    if (!allocation) {
+      setError("Informe um valor válido. Para cartão ou Pix, use até o saldo restante."); return;
     }
-    setDraft(current => ({...current, payments:[...current.payments, {key:crypto.randomUUID(), method, amount:n, recordedAt:timestamp()}]}));
+    setDraft(current => ({...current, payments:[...current.payments, {
+      key:crypto.randomUUID(), method, amount:allocation.amount,
+      ...(method === "cash" ? { tendered:n, change:allocation.change } : {}), recordedAt:timestamp()
+    }]}));
     setAmount(""); setError("");
   }
   function review() {
@@ -284,7 +291,7 @@ export function NewSale({
     if (stockImpact.length && !allowNegativeStock) {
       setError("A quantidade excede o estoque disponível."); return;
     }
-    setError(""); setConfirmOpen(true);
+    setError(""); setChangeDelivered(false); setConfirmOpen(true);
   }
   useEffect(() => {
     if (!confirmOpen) return undefined;
@@ -294,7 +301,7 @@ export function NewSale({
   }, [confirmOpen]);
   async function confirm(e) {
     e.preventDefault();
-    if (submitting.current || !items.length || remaining !== 0 || customerPending ||
+    if (submitting.current || (change > 0 && !changeDelivered) || !items.length || remaining !== 0 || customerPending ||
         !anonymousCardAllowed(settings, draft.customerId, draft.payments)) return;
     submitting.current = true;
     try {
@@ -303,7 +310,7 @@ export function NewSale({
           ...draft,
           payments: draft.payments.map(payment => {
             const choice = priceChoices.find(row => row.id === payment.method);
-            return { ...payment, ...(choice?.id.startsWith("custom-") ? { label:choice.label } : {}) };
+            return { ...payment, ...(payment.change > 0 ? { changeConfirmed:changeDelivered } : {}), ...(choice?.id.startsWith("custom-") ? { label:choice.label } : {}) };
           }),
           items: draft.items.map(({ productId, serviceId, quantity, pack, addedAt, editedAt }) => ({
             addedAt, editedAt,
@@ -484,8 +491,12 @@ export function NewSale({
                             {priceChoices.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}
                           </select>
                         </Field>
-                        <Field label={f("paymentAmount")} type="number" min="0.01" step="0.01" required
+                        <Field label={method === "cash" ? "Valor recebido em dinheiro" : f("paymentAmount")} type="number" min="0.01" step="0.01" required
                           value={amount} onChange={e => setAmount(e.target.value)} />
+                        {method === "cash" && Number(amount) > 0 && Number(amount) <= 1e9 && cents(amount) > remaining && remaining > 0 &&
+                          <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-600 dark:text-emerald-300">
+                            Troco a devolver: {m(cents(amount) - remaining)}
+                          </p>}
                         <Button disabled={!items.length || remaining <= 0 || !method}>{f("addPayment")}</Button>
                         <Button type="button" secondary disabled={remaining <= 0} onClick={() => setAmount((remaining / 100).toFixed(2))}>
                           {u("fillRemaining")}
@@ -498,6 +509,7 @@ export function NewSale({
                           <span className="min-w-0">
                             <span className="block text-sm font-medium">{methodLabel(payment.method)}</span>
                             <span className="block text-xs text-slate-500 dark:text-slate-300">{formatDateTime(payment.recordedAt || "")}</span>
+                            {payment.change > 0 && <span className="block text-xs">Recebido {m(payment.tendered)} · Troco {m(payment.change)}</span>}
                           </span>
                           <b className="whitespace-nowrap text-right text-sm tabular-nums">{m(payment.amount)}</b>
                           <button type="button" aria-label={"Remover pagamento " + methodLabel(payment.method)} className="rounded-lg border border-rose-400/40 bg-rose-500/10 px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-500 dark:text-rose-300"
@@ -565,10 +577,14 @@ export function NewSale({
             <p>{customer?.name || t("sales.walkIn")}</p>
             <p>Total <b>{m(total)}</b> · Pago <b>{m(paid)}</b></p>
             {draft.payments.map(p => <p key={p.key} className="text-sm">{methodLabel(p.method)} · {m(p.amount)}</p>)}
+            {change > 0 && <label className="flex items-start gap-2 rounded-lg bg-emerald-500/10 p-3 text-sm">
+              <input type="checkbox" checked={changeDelivered} onChange={e => setChangeDelivered(e.target.checked)} />
+              <span>Confirme a entrega do troco de <b>{m(change)}</b> ao cliente.</span>
+            </label>}
             {stockImpact.length > 0 && <p className="text-amber-500">Esta venda deixará estoque negativo.</p>}
             <form onSubmit={confirm} className="flex justify-end gap-2">
               <Button type="button" secondary disabled={busy} onClick={() => setConfirmOpen(false)}>Voltar</Button>
-              <Button autoFocus disabled={busy || remaining !== 0}>{u("finish")}</Button>
+              <Button autoFocus disabled={busy || remaining !== 0 || (change > 0 && !changeDelivered)}>{u("finish")}</Button>
             </form>
           </section>
         </div>}

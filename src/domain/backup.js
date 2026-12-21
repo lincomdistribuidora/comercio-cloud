@@ -20,6 +20,8 @@ export const BACKUP_COLLECTIONS = [
   "serviceVisits",
   "appointments",
   "loyaltyVisits",
+  "cashRegister",
+  "cashRegisterHistory",
 ];
 const integer = (n, signed = false) =>
   Number.isSafeInteger(n) && (signed || n >= 0) && Math.abs(n) <= 1e14;
@@ -31,6 +33,8 @@ export function validateBackup(input) {
   if (input?.format !== "orbita-backup-v1" || !input.data || !input.createdAt)
     fail("formato não reconhecido.");
   const d = structuredClone(input.data);
+  d.cashRegister ||= [];
+  d.cashRegisterHistory ||= [];
   d.tables ||= [];
   d.menus ||= [];
   d.receipts ||= []; // Backups anteriores não possuíam entradas de nota.

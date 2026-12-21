@@ -1,3 +1,10 @@
+## 0.62.0
+
+- Calcula e exibe o troco em dinheiro, com confirmação da entrega antes de registrar a venda.
+- Adiciona controle de caixa com abertura, reforços, retiradas e fechamento por forma de pagamento.
+- Registra diferenças de conferência e mantém histórico dos fechamentos.
+- Inclui os registros de caixa na exportação de backup.
+
 ## 0.61.0
 
 - Integra a personalização de aparência com temas, cores, fontes e prévia da loja.

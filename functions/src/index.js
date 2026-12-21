@@ -1,3 +1,4 @@
+export { cashRegister } from "./cashRegister.js";
 export { platformAgenda } from "./platformAgenda.js";
 import { cancellationPayments } from "./domain/saleCancellation.js";
 import { anonymousCardAllowed } from "./domain/paymentPrices.js";
@@ -1419,7 +1420,17 @@ async function handleCommand(req, meter) {
               const custom = !Array.isArray(settings.paymentMethods) && typeof payment.label === "string" && payment.label.length <= 60 &&
                 payment.method?.startsWith("custom-") && customPaymentId(payment.label) === payment.method;
               const method = custom ? payment.method : one(payment.method, choices.map(choice => choice.id));
-              return { method, amount:integer(payment.amount, 1, 1e11), recordedAt:draftTime(payment.recordedAt, now), ...(custom ? { label:payment.label.trim() } : {}) };
+              const amount = integer(payment.amount, 1, 1e11);
+              let tender = {};
+              if (payment.tendered !== undefined || payment.change !== undefined) {
+                if (method !== "cash") fail("Troco é permitido apenas em dinheiro.");
+                const tendered = integer(payment.tendered ?? amount, amount, 1e11);
+                const change = tendered - amount;
+                if (payment.change !== undefined && payment.change !== change) fail("Troco inválido.");
+                if (change > 0 && payment.changeConfirmed !== true) fail("Confirme a entrega do troco.");
+                tender = { tendered, change, ...(change > 0 ? { changeConfirmed:true } : {}) };
+              }
+              return { method, amount, ...tender, recordedAt:draftTime(payment.recordedAt, now), ...(custom ? { label:payment.label.trim() } : {}) };
             });
           })();
       const paid = integer(payments.reduce((sum, payment) => sum + payment.amount, 0), 0, total);

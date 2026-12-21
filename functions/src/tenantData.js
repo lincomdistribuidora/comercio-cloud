@@ -10,6 +10,7 @@ const BACKUP_COLLECTIONS = [
   "products", "customers", "suppliers", "sales", "movements", "entries",
   "employees", "customerLedger", "employeeLedger", "imports", "receipts", "tables", "menus",
   "properties", "serviceVisits", "appointments", "loyaltyVisits",
+  "cashRegister", "cashRegisterHistory",
 ];
 const BACKUP_SETTINGS = [
   "name", "sector", "sectors", "enabledModules", "currency", "locale", "salePolicy",
