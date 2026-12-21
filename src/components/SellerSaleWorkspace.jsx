@@ -67,8 +67,17 @@ export function SellerSaleWorkspace(props) {
     remove(workspace.active);
     setDialog(false);
   }
-  return <div className="seller-pos-workspace">
-    {visibleSales.length > 0 && <div className="seller-pos-toolbar flex shrink-0 flex-wrap justify-end gap-2">
+  const toolbar = <div className="seller-pos-toolbar">
+    <div className="min-w-0">
+      <p className={"font-semibold " + (activeName ? "text-cyan-700 dark:text-cyan-300" : "")}>
+        {activeName ? <>Editando <b>{activeName}</b></> : "Nova venda"}
+      </p>
+      <p className="text-xs text-slate-600 dark:text-slate-300">
+        {visibleSales.length ? "Abra os rascunhos para alternar vendas." : "Selecione produtos para iniciar."}
+        {currentHasActivity && " Use Nova venda para iniciar outra."}
+      </p>
+    </div>
+    {visibleSales.length > 0 && <div className="flex shrink-0 flex-wrap gap-2">
       <button type="button" onClick={() => setDialog(true)} className="flex items-center gap-2 rounded-xl border border-slate-400/40 px-3 py-2 text-sm font-semibold">
         <PanelsTopLeft size={17}/> Vendas abertas ({visibleSales.length})
       </button>
@@ -77,6 +86,8 @@ export function SellerSaleWorkspace(props) {
         <Plus size={17}/> Nova venda
       </button>}
     </div>}
+  </div>;
+  return <div className="seller-pos-workspace">
     {dialog && <SellerDraftDialog sales={visibleSales} active={workspace.active} activity={activity}
       onSelect={select} onRemove={remove} onRename={rename} onClose={() => setDialog(false)} />}
     {saved && <div className="fixed inset-0 z-[80] grid place-items-center bg-black/50 p-4">
@@ -85,7 +96,7 @@ export function SellerSaleWorkspace(props) {
         <button autoFocus type="button" className="rounded-xl bg-emerald-700 px-4 py-2 text-white" onClick={() => setSaved(false)}>Continuar</button>
       </section>
     </div>}
-    <NewSale key={workspace.active} {...props} draftKey={saleDraftKey(base, workspace.active)} onDraftActivity={reportActivity}
+    <NewSale key={workspace.active} {...props} sellerToolbar={toolbar} draftKey={saleDraftKey(base, workspace.active)} onDraftActivity={reportActivity}
       onBack={finish} onSaved={() => { finish(); setSaved(true); window.scrollTo({ top:0 }); }} />
   </div>;
 }

@@ -61,6 +61,7 @@ export function NewSale({
   busy,
   saleContext,
   sellerMode = false,
+  sellerToolbar,
   onSaleStepChange,
   onDraftActivity,
   sellerVoiceOpen = false,
@@ -412,7 +413,7 @@ export function NewSale({
                   <div className={sellerMode ? "seller-pos-catalog" : "space-y-4 lg:col-span-7"} id="sale-product-catalog">
                     <CatalogPanel sellerMode={sellerMode}>
                       <div className="seller-pos-catalog-content">
-                        {itemType === "product" && <SaleProductCatalog products={availableProducts} sales={Array.isArray(d?.sales) ? d.sales : []} settings={settings} tenantId={tenantId}
+                        {itemType === "product" && <SaleProductCatalog products={availableProducts} sales={Array.isArray(d?.sales) ? d.sales : []} settings={settings} tenantId={tenantId} viewerId={member?.uid} configurable={sellerMode}
                       selectedId={productId} focusRequest={focusRequest} items={items} priceMethod={draft.priceMethod}
                       onSelect={setProduct} onAdjust={adjustProduct} />}
                     {itemType === "service" && pricedServices.length > 0 && <form onSubmit={addService} className="space-y-3">
@@ -426,6 +427,7 @@ export function NewSale({
                     </CatalogPanel>
                   </div>
                   <aside className={sellerMode ? "seller-pos-summary" : "space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700 lg:col-span-5 lg:sticky lg:top-4 lg:self-start"}>
+                    {sellerMode && sellerToolbar}
                     <SaleSummaryPanel sellerMode={sellerMode} panelId="items" title={`Itens da venda (${items.length})`}>
                     {sellerMode && items.length > 0 && <ClearSaleEntries kind="items" target={clearTarget} setTarget={setClearTarget} onConfirm={clearAll} />}
                     <div className={sellerMode ? "divide-y divide-slate-400/25" : "space-y-2"}>
@@ -536,6 +538,7 @@ export function NewSale({
             <Button type="button" secondary className="mt-3" onClick={() => setItemType("service")}>Adicionar serviço</Button>
           </div>
         )}
+        {sellerMode && !availableProducts.length && !pricedServices.length && sellerToolbar}
         {sellerMode && !availableProducts.length && !pricedServices.length && (
           <p className="text-sm text-slate-500 dark:text-slate-300">Nenhum item disponível para venda. Veja as orientações no botão de informação.</p>
         )}

@@ -84,3 +84,19 @@
 @media (min-width: 1024px) and (min-height: 550px) {
   .seller-pos-catalog-content .pos-catalog-results { max-height: none !important; overflow: visible; }
 }
+
+.pos-product-card-grid {
+  display: grid;
+  gap: .5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(10rem, calc((100% - (var(--pos-columns) - 1) * .5rem) / var(--pos-columns)))), 1fr));
+}
+
+.seller-pos-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex: 0 0 auto;
+}
+.seller-pos-workspace { gap: 0; }

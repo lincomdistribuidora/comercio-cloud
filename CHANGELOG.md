@@ -1,3 +1,8 @@
+## 0.59.5
+
+- Define quatro colunas de produtos por padrão no PDV, com preferência por vendedor e adaptação à largura disponível.
+- Aproxima o catálogo do cabeçalho e identifica a venda ativa junto às ações de rascunho.
+
 ## 0.59.4
 
 - Renomeia a tela do vendedor para Tela de Venda na navegação.

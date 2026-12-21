@@ -1,3 +1,4 @@
+import { posCardColumns } from "../domain/posCardColumns.js";
 import { catalogFocus } from "../domain/saleWorkspace.js";
 import { DEFAULT_PRODUCT_CATEGORIES } from "../domain/productCategories";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -46,11 +47,18 @@ function CompactProductRow({ product, tenantId, settings, selected, count, price
   </tr>;
 }
 
-export function SaleProductCatalog({ products, sales = [], settings, tenantId, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust }) {
+export function SaleProductCatalog({ products, sales = [], settings, tenantId, viewerId, configurable = false, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust }) {
   const [query, setQuery] = useState(""), [filter, setFilter] = useState("");
   const [filterType, setFilterType] = useState("category"), [searchOpen, setSearchOpen] = useState(false);
   const size = filterType === "recent" ? 20 : salePageSize(settings.salePageSize), groupSize = salePageSize(settings.saleGroupPageSize);
   const [limit, setLimit] = useState(size), [groupLimit, setGroupLimit] = useState(groupSize);
+  const columnsKey = "orbita:pos-card-columns:" + tenantId + ":" + (viewerId || "local");
+  const [columns, setColumns] = useState(() => {
+    try { return posCardColumns(localStorage.getItem(columnsKey)); } catch { return posCardColumns(null); }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(columnsKey, String(columns)); } catch { /* Preferência opcional. */ }
+  }, [columnsKey, columns]);
   const viewKey = "orbita:pos-catalog-view:" + tenantId;
   const [view, setView] = useState(() => {
     try { return localStorage.getItem(viewKey) === "list" ? "list" : "cards"; } catch { return "cards"; }
@@ -162,7 +170,14 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, s
         className="rounded-lg border border-slate-400/30 p-2" onClick={() => { setSearchOpen(!searchOpen); if (searchOpen) { setQuery(""); setLimit(size); } }}>
         {searchOpen ? <X size={16}/> : <Search size={16}/>}
       </button>
-      <div className="ml-auto flex gap-1" aria-label="Visualização dos produtos">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2" aria-label="Visualização dos produtos">
+        {configurable && view === "cards" && <label className="flex items-center gap-1 text-xs">
+          Colunas
+          <select aria-label="Colunas de produtos" value={columns} onChange={event => setColumns(posCardColumns(event.target.value))}
+            className="w-auto rounded-lg border border-slate-400/30 bg-surface px-2 py-1">
+            {Array.from({length:8}, (_,i) => i + 1).map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>}
         {[["cards", LayoutGrid, "Cards"], ["list", List, "Lista"]].map(([value, Icon, label]) =>
           <button key={value} type="button" aria-pressed={view === value} title={label} aria-label={label}
             className={"rounded-lg border p-2 " + (view === value ? "border-cyan-500 bg-cyan-500/15" : "border-slate-400/30")}
@@ -194,7 +209,7 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, s
         selected={selectedId === product.id} count={items.filter(i => i.productId === product.id).reduce((n,i) => n + i.units,0)}
         price={salePriceSummary(product, priceMethod)} onSelect={onSelect} onAdjust={onAdjust}/>)}</tbody>
     </table> : <>
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="pos-product-card-grid" style={{ "--pos-columns":columns }}>
       {filtered.slice(0,limit).map(product => {
         const count = items.filter(i => i.productId === product.id).reduce((n,i) => n + i.units,0);
         const price = salePriceSummary(product, priceMethod), selected = selectedId === product.id;
