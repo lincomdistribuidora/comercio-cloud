@@ -30,6 +30,23 @@ function SaleSummaryPanel({ sellerMode, title, children }) {
   if (sellerMode) return <Card title={title} collapsible defaultOpen>{children}</Card>;
   return <section className="space-y-3"><h3 className="font-semibold">{title}</h3>{children}</section>;
 }
+function ClearSaleEntries({ kind, target, setTarget, onConfirm }) {
+  const label = kind === "items" ? "itens da venda" : "pagamentos";
+  return <div className="space-y-2">
+    {target === kind ? <div role="alert" className="rounded-lg border border-rose-400/50 p-3 text-sm">
+      <p>Excluir todos os {label} desta venda?</p>
+      {kind === "items" && <p className="text-xs">Os pagamentos lançados serão mantidos para revisão.</p>}
+      <div className="mt-2 flex gap-3">
+        <button type="button" className="font-semibold text-rose-600 dark:text-rose-300" onClick={onConfirm}>Confirmar exclusão</button>
+        <button type="button" onClick={() => setTarget("")}>Cancelar</button>
+      </div>
+    </div> : <button type="button" onClick={() => setTarget(kind)}
+      className="flex items-center gap-2 rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300">
+      <Trash2 size={15}/> Excluir todos os {label}
+    </button>}
+  </div>;
+}
+
 /** Rascunho por usuário/loja. Nenhuma etapa grava estoque ou caixa antes da confirmação. */
 export function NewSale({
   data: d,
@@ -92,18 +109,26 @@ export function NewSale({
     }
   });
   const [customerPending, setCustomerPending] = useState(false);
+  const [clearTarget, setClearTarget] = useState("");
+  function clearAll() {
+    if (clearTarget === "items") setDraft(current => ({ ...current, items:[] }));
+    if (clearTarget === "payments") setDraft(current => ({ ...current, payments:[] }));
+    setClearTarget("");
+  }
   const
     [productId, setProduct] = useState(""),
     [serviceId, setService] = useState(""),
     [itemType, setItemType] = useState(() => availableProducts.length ? "product" : "service"),
     [quantity, setQuantity] = useState(1),
     [focusRequest, setFocusRequest] = useState(null),
-    [method, setMethod] = useState(draft.priceMethod || defaultMethod),
-    [amount, setAmount] = useState(""),
+    [method, setMethod] = useState(draft.selectedMethod || draft.priceMethod || defaultMethod),
+
     [error, setError] = useState(""),
     [confirmOpen, setConfirmOpen] = useState(false),
     [discard, setDiscard] = useState(false),
     [voiceText, setVoiceText] = useState("");
+  const amount = draft.pendingAmount || "";
+  function setAmount(value) { setDraft(current => ({ ...current, pendingAmount:value })); }
   useEffect(() => {
     if (!error) return undefined;
     const timer = setTimeout(() => setError(""), 3000);
@@ -114,7 +139,7 @@ export function NewSale({
     submitting = useRef(false);
   useEffect(() => {
     if (!completed.current) {
-      if (draft.items.length || draft.payments.length || draft.customerId)
+      if (draft.items.length || draft.payments.length || draft.customerId || draft.pendingAmount)
         globalThis.sessionStorage?.setItem(
           draftKey,
           JSON.stringify({ ...draft, updatedAt: new Date().toISOString() }),
@@ -158,7 +183,7 @@ export function NewSale({
     }).filter(product => product && product.remaining < 0);
   function selectMethod(next) {
     setMethod(next); setAmount("");
-    if (!draft.payments.length) setDraft(current => ({...current, priceMethod:next}));
+    setDraft(current => ({ ...current, selectedMethod:next, ...(!current.payments.length ? { priceMethod:next } : {}) }));
   }
   const timestamp = () => new Date().toISOString();
   function addService(e) {
@@ -375,7 +400,7 @@ export function NewSale({
               <ManualContainer title="Lançamento manual" collapsible defaultOpen description="Selecione produtos e ajuste as quantidades diretamente nos cards.">
                 <div className="grid gap-4 lg:grid-cols-12">
                   <div className="space-y-4 lg:col-span-7" id="sale-product-catalog">
-                    {itemType === "product" && <SaleProductCatalog key={focusRequest?.token || "catalog"} products={availableProducts} sales={Array.isArray(d?.sales) ? d.sales : []} settings={settings} tenantId={tenantId}
+                    {itemType === "product" && <SaleProductCatalog products={availableProducts} sales={Array.isArray(d?.sales) ? d.sales : []} settings={settings} tenantId={tenantId}
                       selectedId={productId} focusRequest={focusRequest} items={items} priceMethod={draft.priceMethod}
                       onSelect={setProduct} onAdjust={adjustProduct} />}
                     {itemType === "service" && pricedServices.length > 0 && <form onSubmit={addService} className="space-y-3">
@@ -388,6 +413,7 @@ export function NewSale({
                   </div>
                   <aside className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700 lg:col-span-5 lg:sticky lg:top-4 lg:self-start">
                     <SaleSummaryPanel sellerMode={sellerMode} title={`Itens da venda (${items.length})`}>
+                    {sellerMode && items.length > 0 && <ClearSaleEntries kind="items" target={clearTarget} setTarget={setClearTarget} onConfirm={clearAll} />}
                     {items.map(item => {
                       const product = products.find(p => p.id === item.productId);
                       const selected = product && product.id === productId;
@@ -427,6 +453,7 @@ export function NewSale({
                           {u("fillRemaining")}
                         </Button>
                       </form>
+                      {sellerMode && draft.payments.length > 0 && <ClearSaleEntries kind="payments" target={clearTarget} setTarget={setClearTarget} onConfirm={clearAll} />}
                       <ul className="space-y-1.5" aria-label="Pagamentos lançados">
                         {draft.payments.map(payment => <li key={payment.key}
                           className="grid grid-cols-[minmax(0,1fr)_minmax(5.5rem,auto)_auto] items-center gap-2 rounded-lg border border-slate-400/25 px-2 py-2">
@@ -435,9 +462,9 @@ export function NewSale({
                             <span className="block text-xs text-slate-500 dark:text-slate-300">{formatDateTime(payment.recordedAt || "")}</span>
                           </span>
                           <b className="whitespace-nowrap text-right text-sm tabular-nums">{m(payment.amount)}</b>
-                          <button type="button" className="rounded-lg border border-rose-400/40 bg-rose-500/10 px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-500 dark:text-rose-300"
+                          <button type="button" aria-label={"Remover pagamento " + methodLabel(payment.method)} className="rounded-lg border border-rose-400/40 bg-rose-500/10 px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-500 dark:text-rose-300"
                             onClick={() => setDraft(current => ({...current, payments:current.payments.filter(p => p.key !== payment.key)}))}>
-                            {f("remove")}
+                            {sellerMode ? <Trash2 size={16}/> : f("remove")}
                           </button>
                         </li>)}
                       </ul>

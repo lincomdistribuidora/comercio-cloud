@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { addSale, closeSale, readSaleWorkspace, saleDraftKey, parkedSaleStatus, catalogFocus } from "../src/domain/saleWorkspace.js";
+
+function storage() {
+  const values = new Map();
+  return { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value) };
+}
+test("vendas simultâneas mantêm rascunhos separados e recuperam a venda anterior", () => {
+  const store = storage(), base = "seller";
+  store.setItem(base, JSON.stringify({ items:[{productId:"p"}], payments:[] }));
+  const initial = readSaleWorkspace(store, base);
+  const next = addSale(initial, "second");
+  store.setItem(base + ":workspace", JSON.stringify(next));
+  assert.deepEqual(readSaleWorkspace(store, base), next);
+  assert.equal(saleDraftKey(base, "initial"), base);
+  assert.notEqual(saleDraftKey(base, "second"), base);
+  assert.equal(parkedSaleStatus(store, base, "initial", "second"), "pending");
+  assert.equal(parkedSaleStatus(store, base, "second", "second"), "open");
+  assert.equal(closeSale(next, "second").active, "initial");
+});
+test("foco preserva o tipo de filtro e retorna de últimas vendas quando necessário", () => {
+  const product = { id:"p", category:"Bebidas", icon:"drink" };
+  const args = { product, recentIds:[], normalize:s => s.toLowerCase(), iconKey:p => p.icon };
+  assert.deepEqual(catalogFocus({ ...args, type:"icon", filter:"" }), {type:"icon",filter:""});
+  assert.deepEqual(catalogFocus({ ...args, type:"icon", filter:"cart" }), {type:"icon",filter:"drink"});
+  assert.deepEqual(catalogFocus({ ...args, type:"recent", filter:"" }), {type:"category",filter:""});
+  assert.deepEqual(catalogFocus({ ...args, type:"recent", filter:"", recentIds:["p"] }), {type:"recent",filter:""});
+});

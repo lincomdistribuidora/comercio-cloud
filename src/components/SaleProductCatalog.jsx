@@ -1,6 +1,7 @@
+import { catalogFocus } from "../domain/saleWorkspace.js";
 import { DEFAULT_PRODUCT_CATEGORIES } from "../domain/productCategories";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Minus, Plus, LayoutGrid, ChevronDown, Search, X, Boxes } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Minus, Plus, LayoutGrid, List, ChevronDown, Search, X, Boxes } from "lucide-react";
 import { ProductIcon } from "./ProductPicker";
 import { ProductImage } from "./ProductImage";
 import { Button } from "./ui";
@@ -25,13 +26,21 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, s
   const [filterType, setFilterType] = useState("category"), [searchOpen, setSearchOpen] = useState(false);
   const size = filterType === "recent" ? 20 : salePageSize(settings.salePageSize), groupSize = salePageSize(settings.saleGroupPageSize);
   const [limit, setLimit] = useState(size), [groupLimit, setGroupLimit] = useState(groupSize);
+  const viewKey = "orbita:pos-catalog-view:" + tenantId;
+  const [view, setView] = useState(() => {
+    try { return localStorage.getItem(viewKey) === "list" ? "list" : "cards"; } catch { return "cards"; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(viewKey, view); } catch { /* Preferência opcional. */ }
+  }, [viewKey, view]);
+  const handledFocus = useRef(null);
   const listRef = useRef(null), groupRef = useRef(null), searchRef = useRef(null);
   const sorted = useMemo(() => [...products].sort((a,b) => a.name.localeCompare(b.name, settings.locale || "pt-BR")), [products, settings.locale]);
-  const normalize = value => String(value || "").trim().toLocaleLowerCase(settings.locale || "pt-BR");
+  const normalize = useCallback(value => String(value || "").trim().toLocaleLowerCase(settings.locale || "pt-BR"), [settings.locale]);
   const categoryRecords = new Map(DEFAULT_PRODUCT_CATEGORIES.map(c => [normalize(c.name), c]));
   for (const c of settings.productCategories || []) if (c?.name) categoryRecords.set(normalize(c.name), c);
-  const iconKey = product => JSON.stringify([product.productIcon || "cart",
-    /^#[0-9a-f]{6}$/i.test(product.productColor || "") ? product.productColor.toLowerCase() : "#0f766e"]);
+  const iconKey = useCallback(product => JSON.stringify([product.productIcon || "cart",
+    /^#[0-9a-f]{6}$/i.test(product.productColor || "") ? product.productColor.toLowerCase() : "#0f766e"]), []);
   const recentIds = useMemo(() => {
     const seen = new Set();
     const date = sale => {
@@ -72,19 +81,25 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, s
     [p.name,p.variant,p.sku,p.barcode,p.category,p.productFamily,p.invoiceName].join(" ").toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   if (activeType === "recent") filtered.sort((a,b) => recentIds.indexOf(a.id) - recentIds.indexOf(b.id));
   useEffect(() => {
-    if (!focusRequest?.id) return;
+    if (!focusRequest?.id || handledFocus.current === focusRequest.token) return;
+    const product = sorted.find(p => p.id === focusRequest.id);
+    if (!product) return;
     const frame = requestAnimationFrame(() => {
-      setFilter(""); setQuery("");
-      const index = sorted.findIndex(p => p.id === focusRequest.id);
-      setLimit(Math.max(size, Math.ceil((index + 1) / size) * size));
+      handledFocus.current = focusRequest.token;
+      const next = catalogFocus({ type:activeType, filter, product, recentIds, iconKey, normalize });
+      setFilterType(next.type); setFilter(next.filter); setQuery("");
+      const rows = next.type === "recent" ? recentIds : sorted.map(p => p.id);
+      const index = rows.indexOf(product.id);
+      const pageSize = next.type === "recent" ? 20 : size;
+      setLimit(Math.max(pageSize, Math.ceil((index + 1) / pageSize) * pageSize));
     });
     return () => cancelAnimationFrame(frame);
-  }, [focusRequest, sorted, size]);
+  }, [focusRequest, sorted, activeType, filter, recentIds, size, normalize, iconKey]);
   useEffect(() => {
     if (!focusRequest?.id) return;
     const frame = requestAnimationFrame(() => document.getElementById("pos-product-" + focusRequest.id)?.scrollIntoView({block:"nearest"}));
     return () => cancelAnimationFrame(frame);
-  }, [focusRequest, limit]);
+  }, [focusRequest, limit, filterType, filter]);
   function selectFilter(value) { setFilter(value); setLimit(size); if (listRef.current) listRef.current.scrollTop = 0; }
   function changeFilterType(value) {
     setFilterType(value); setFilter(""); setLimit(value === "recent" ? 20 : salePageSize(settings.salePageSize)); setGroupLimit(groupSize);
@@ -107,6 +122,12 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, s
         className="rounded-lg border border-slate-400/30 p-2" onClick={() => { setSearchOpen(!searchOpen); if (searchOpen) { setQuery(""); setLimit(size); } }}>
         {searchOpen ? <X size={16}/> : <Search size={16}/>}
       </button>
+      <div className="ml-auto flex gap-1" aria-label="Visualização dos produtos">
+        {[["cards", LayoutGrid, "Cards"], ["list", List, "Lista"]].map(([value, Icon, label]) =>
+          <button key={value} type="button" aria-pressed={view === value} title={label} aria-label={label}
+            className={"rounded-lg border p-2 " + (view === value ? "border-cyan-500 bg-cyan-500/15" : "border-slate-400/30")}
+            onClick={() => setView(value)}><Icon size={16}/></button>)}
+      </div>
       {searchOpen && <input ref={searchRef} type="search" aria-label="Pesquisar produto ou código de barras"
         className="min-w-0 flex-1" placeholder="Produto ou código de barras" value={query}
         onChange={e => { setQuery(e.target.value); setLimit(size); }}/>}
@@ -124,14 +145,14 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, s
       <More root={groupRef} hasMore={groupLimit < groupEntries.length} onMore={() => setGroupLimit(n => Math.min(n + groupSize,groupEntries.length))}/>
     </div>}
     <div ref={listRef} className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      <div className={view === "list" ? "space-y-1" : "grid gap-2 sm:grid-cols-2 xl:grid-cols-3"}>
       {filtered.slice(0,limit).map(product => {
         const count = items.filter(i => i.productId === product.id).reduce((n,i) => n + i.units,0);
         const price = salePriceSummary(product, priceMethod), selected = selectedId === product.id;
         const color = /^#[0-9a-f]{6}$/i.test(product.productColor || "") ? product.productColor : "#0f766e";
         return <article id={"pos-product-" + product.id} key={product.id}
-          style={{ borderTopColor: color }}
-          className={`min-w-0 space-y-2 rounded-xl border-2 border-t-4 p-3 ${selected ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}>
+          style={view === "list" ? { borderLeftColor: color } : { borderTopColor: color }}
+          className={`${view === "list" ? "grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] border-l-4" : "space-y-2 border-t-4"} min-w-0 rounded-xl border-2 p-3 ${selected ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}>
           <button type="button" aria-pressed={selected} className="flex w-full items-start justify-between gap-2 text-left" onClick={() => onSelect(product.id)}>
             <span className="flex min-w-0 items-start gap-2">
               {product.imageId && <ProductImage tenantId={tenantId} product={product} fallback={<span className="h-16 w-16 shrink-0 rounded-lg bg-slate-200 dark:bg-slate-700" aria-hidden="true"/>}/>}

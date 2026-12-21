@@ -1,3 +1,9 @@
+## 0.59.0
+
+- Permite alternar vendas simultâneas por rascunho no PDV do vendedor.
+- Adiciona exclusão em lote de itens e pagamentos e visualização em lista.
+- Preserva o tipo de filtro ao selecionar produtos da venda.
+
 ## 0.58.1
 
 - Corrige a gravação e a leitura da logo no ambiente local.
