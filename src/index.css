@@ -92,12 +92,15 @@
   }
 }
 
-/* Cor da empresa mantém textos secundários legíveis sobre a superfície derivada. */
-[data-company-theme] .text-slate-500,
-[data-company-theme] .text-slate-400,
-[data-company-theme] .dark\:text-slate-300,
-[data-company-theme] .dark\:text-slate-400 {
-  color: rgb(var(--ink));
+/* O tema da empresa escolhe tinta preta ou branca e elimina textos cinza apagados. */
+[data-company-theme] :is(
+  [class*="text-slate-"], [class*="dark:text-slate-"],
+  [class*="text-gray-"], [class*="dark:text-gray-"],
+  [class*="text-zinc-"], [class*="dark:text-zinc-"],
+  [class*="text-neutral-"], [class*="dark:text-neutral-"],
+  [class*="text-stone-"], [class*="dark:text-stone-"]
+) {
+  color: rgb(var(--ink)) !important;
 }
 
 [data-company-dark] .text-amber-700 {

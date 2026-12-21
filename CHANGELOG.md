@@ -1,3 +1,9 @@
+## 0.61.0
+
+- Integra a personalização de aparência com temas, cores, fontes e prévia da loja.
+- Melhora o contraste e sincroniza as cores do menu e dos avisos com o tema.
+- Preserva a navegação e os recursos da Tela de Venda e demais atualizações da versão anterior.
+
 ## 0.60.1
 
 - Publica relatórios de qualidade como artifacts do Actions sem gravar na branch protegida.

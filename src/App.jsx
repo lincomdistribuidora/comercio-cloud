@@ -798,7 +798,7 @@ export default function App() {
                 title={workspacePageLabel(key, t, navigationLanguage)}
                 aria-label={workspacePageLabel(key, t, navigationLanguage)}
                 aria-current={page === key ? "page" : undefined}
-                className={`flex w-full items-center rounded-xl py-3 text-sm ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"} ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
+                className={`flex w-full items-center rounded-xl py-3 text-sm ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"} ${page === key ? "bg-brand text-mist font-semibold" : "text-slate-500 hover:bg-black/5 dark:hover:bg-white/5"}` }
               >
                 <Icon size={18} className="shrink-0" />
                 <span className={compactSidebar ? "sr-only" : ""}>{workspacePageLabel(key, t, navigationLanguage)}</span>
@@ -1054,7 +1054,7 @@ export default function App() {
             {!sellerMode && w.notice && (
               <div
                 role="status"
-                className="mb-5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 p-4 text-sm text-brand"
+                className="mb-5 rounded-xl border border-current/15 bg-surface p-4 text-sm text-ink"
               >
                 {t(w.notice.key, w.notice.values)}
                 <button
