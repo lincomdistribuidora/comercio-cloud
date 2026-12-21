@@ -1,11 +1,14 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { getFirestore } from "firebase-admin/firestore";
+import { isAncestorComparison, publishedPullRequests } from "./domain/publishedPullRequests.js";
 
 const githubReadToken = defineSecret("GITHUB_CHANGELOG_TOKEN");
 const cache = new Map();
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const PAGE_SIZE = 100;
+const PR_PAGE_SIZE = 25;
+const ancestryCache = new Map();
 const MAX_PAGE = 1000;
 const API_ROOT = "https://api.github.com/repos/lincomdistribuidora/comercio-cloud";
 
@@ -40,6 +43,7 @@ function trimPullRequest(pr) {
     mergedAt: pr.merged_at,
     html_url: pr.html_url,
     contributorDisplay: publicContributor(pr),
+    baseBranch: pr.base?.ref || "main",
   };
 }
 
@@ -118,14 +122,34 @@ export const updatesHistory = onCall({
   if (cached && Date.now() - cached.savedAt < CACHE_TTL_MS) return cached.result;
 
   const url = kind === "pullRequests"
-    ? API_ROOT + "/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=" + PAGE_SIZE + "&page=" + page
+    ? API_ROOT + "/pulls?state=closed&sort=updated&direction=desc&per_page=" + PR_PAGE_SIZE + "&page=" + page
     : API_ROOT + "/commits?sha=main&per_page=" + PAGE_SIZE + "&page=" + page;
   const items = await githubFetch(url, getGithubReadToken());
   if (!Array.isArray(items)) throw new HttpsError("data-loss", "O GitHub retornou um histórico em formato inesperado.");
 
-  const result = kind === "pullRequests"
-    ? { page, pullRequests: items.filter(pr => pr.merged_at).map(trimPullRequest), hasMore: items.length === PAGE_SIZE }
-    : { page, commits: items.map(trimCommit), hasMore: items.length === PAGE_SIZE };
+  let result;
+  if (kind === "pullRequests") {
+    const merged = items.filter(pr => pr.merged_at);
+    let mainSha;
+    const containsCommit = async sha => {
+      if (!mainSha) {
+        mainSha = githubFetch(API_ROOT + "/commits/main", getGithubReadToken()).then(commit => commit.sha);
+      }
+      const target = await mainSha;
+      if (sha === target) return true;
+      const key = sha + ":" + target;
+      if (ancestryCache.has(key)) return ancestryCache.get(key);
+      const comparison = await githubFetch(API_ROOT + "/compare/" + sha + "..." + target + "?per_page=1", getGithubReadToken());
+      const included = isAncestorComparison(comparison.status);
+      ancestryCache.set(key, included);
+      if (ancestryCache.size > 500) ancestryCache.delete(ancestryCache.keys().next().value);
+      return included;
+    };
+    const published = await publishedPullRequests(merged, containsCommit);
+    result = { page, pullRequests: published.map(trimPullRequest), hasMore: items.length === PR_PAGE_SIZE };
+  } else {
+    result = { page, commits: items.map(trimCommit), hasMore: items.length === PAGE_SIZE };
+  }
   cache.set(cacheKey, { savedAt: Date.now(), result });
   if (cache.size > 40) cache.delete(cache.keys().next().value);
   return result;

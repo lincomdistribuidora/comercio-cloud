@@ -1,3 +1,8 @@
+## 0.60.0
+
+- Reconhece no histórico PRs de colaboradores integradas primeiro em outra branch quando seus commits alcançam a main.
+- Identifica a contribuição autorizada e a branch de integração nas entregas publicadas.
+
 ## 0.59.5
 
 - Define quatro colunas de produtos por padrão no PDV, com preferência por vendedor e adaptação à largura disponível.

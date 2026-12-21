@@ -241,7 +241,8 @@ export function Updates() {
                           <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold leading-6">{title}</h3><span className={kind === "pullRequests" ? "rounded-full bg-emerald-300/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-200" : "rounded-full bg-blue-300/10 px-2 py-0.5 text-[11px] font-semibold text-blue-200"}>{status}</span></div>
                           {categories.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{categories.map(category => <span key={category} className="rounded-full border border-cyan-300/20 bg-cyan-300/5 px-2 py-0.5 text-[11px] font-medium text-cyan-100">{category}</span>)}</div>}
                           {description && <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-300">{description}</p>}
-                          {kind === "pullRequests" && <p className="mt-3 text-xs text-slate-400">Contribuição: <span className="font-semibold text-slate-200">{record.contributorDisplay}</span></p>}
+                          {kind === "pullRequests" && <p className="mt-3 text-xs text-slate-400">Contribuição: <span className="font-semibold text-slate-200">{record.contributorDisplay}</span>
+                            {record.baseBranch && record.baseBranch !== "main" && <> · Integrada via {record.baseBranch}</>}</p>}
                         </div>
                         <div className="shrink-0 text-right">
                           <p className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-slate-300"><Clock3 size={13}/>{dateLabel(date, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</p>
@@ -265,7 +266,7 @@ export function Updates() {
         {(view === "all" ? hasMore.pullRequests || hasMore.commits : hasMore[view]) && <div className="mt-5 text-center"><button type="button" onClick={() => view === "all" ? (hasMore.pullRequests && void loadPage(nextPage.pullRequests, "pullRequests"), hasMore.commits && void loadPage(nextPage.commits, "commits")) : void loadPage(nextPage[view], view)} disabled={busy} className="rounded-xl border border-cyan-300/30 px-5 py-3 text-sm font-semibold text-cyan-100 hover:bg-cyan-300/10 disabled:opacity-50">{busy ? "Carregando…" : view === "all" ? "Carregar registros anteriores" : view === "pullRequests" ? "Carregar entregas anteriores" : "Carregar commits anteriores"}</button></div>}
         {busy && records.length > 0 && <p role="status" className="mt-3 text-center text-xs text-slate-400">Buscando mais registros…</p>}
       </section>
-      <aside className="rounded-xl border border-white/10 bg-white/[.03] p-4 text-xs leading-5 text-slate-400">As entregas são PRs integradas à main. Nome ou apelido de outros contribuidores só aparece quando a pessoa autoriza no modelo da PR; sem autorização, usamos “Contribuidor Órbita”. Os commits continuam acessíveis em uma visão técnica separada. Links externos para o repositório privado exigem acesso ao GitHub.</aside>
+      <aside className="rounded-xl border border-white/10 bg-white/[.03] p-4 text-xs leading-5 text-slate-400">As entregas incluem PRs cujo commit de integração está presente na main, inclusive quando passaram primeiro por outra branch. Nome ou apelido de outros contribuidores só aparece quando a pessoa autoriza no modelo da PR; sem autorização, usamos “Contribuidor Órbita”. Os commits continuam acessíveis em uma visão técnica separada. Links externos para o repositório privado exigem acesso ao GitHub.</aside>
     </main>
   </div>;
 }
