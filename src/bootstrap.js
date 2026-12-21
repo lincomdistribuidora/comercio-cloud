@@ -1,3 +1,15 @@
+import { isSellerAppPath } from "./domain/sellerApp.js";
+import { employeeLoginPath } from "./domain/employeeAccess.js";
+
+if (isSellerAppPath(window.location.pathname)) {
+  const path = employeeLoginPath(window.location.hash);
+  if (path) localStorage.setItem("orbita:seller-login-path", path);
+  else if (!window.location.hash) {
+    const saved = employeeLoginPath(localStorage.getItem("orbita:seller-login-path"));
+    window.location.hash = saved || "/login";
+  }
+}
+
 const isLocalDevelopment = ["localhost", "127.0.0.1"].includes(window.location.hostname);
 
 async function clearLegacyLocalServiceWorker() {
@@ -29,4 +41,5 @@ async function clearLegacyLocalServiceWorker() {
   await clearLegacyLocalServiceWorker();
   await import("./main.jsx");
 })();
+
 

@@ -1,3 +1,8 @@
+## 0.58.0
+
+- Adiciona instalação independente do Órbita Vendas pelo cabeçalho do vendedor.
+- Separa a sessão do aplicativo de vendas da sessão administrativa.
+
 ## 0.57.9
 
 - Exibe a logo da empresa no cabeçalho do vendedor quando cadastrada.

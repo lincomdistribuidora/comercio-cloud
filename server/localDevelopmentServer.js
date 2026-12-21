@@ -1,3 +1,9 @@
+// Sessões locais independentes para o aplicativo de vendas e o painel.
+function localSessionToken(req, seller = req.headers["x-orbita-session"] === "seller") {
+  const name = seller ? "orbita_seller" : "orbita_local";
+  return new RegExp("(?:^|; )" + name + "=([a-f0-9]+)").exec(req.headers.cookie || "")?.[1];
+}
+
 import { createInstagramConnection } from "./instagramConnection.js";
 import { inspectLink } from "./linkInspection.js";
 import { menuImageLinked, publicMenuImage } from "../src/domain/menus.js";
@@ -188,9 +194,7 @@ export function localDevelopmentServer({
                 )
               )
                 throw Error("Origem inválida.");
-              const token = /(?:^|; )orbita_local=([a-f0-9]+)/.exec(
-                req.headers.cookie || "",
-              )?.[1];
+              const token = localSessionToken(req, new URL(req.url, "http://localhost").searchParams.get("session") === "seller");
               const user = sessions.get(token);
               if (!user) throw Error("Entre na conta da loja.");
               const repo = createDemoRepository({
@@ -228,9 +232,7 @@ export function localDevelopmentServer({
               (settings.logoId !== imageId &&
                 !publicMenuImage(state.data[tenantId], imageId))
             ) {
-              const token = /(?:^|; )orbita_local=([a-f0-9]+)/.exec(
-                  req.headers.cookie || "",
-                )?.[1],
+              const token = localSessionToken(req, new URL(req.url, "http://localhost").searchParams.get("session") === "seller"),
                 user = sessions.get(token);
               if (!user) throw Error("Imagem indisponível.");
               const repo = createDemoRepository({
@@ -289,15 +291,14 @@ export function localDevelopmentServer({
                 throw Error("Arquivo local excede 25 MB.");
             }
             const { method, args = [] } = JSON.parse(body);
-            let token = /(?:^|; )orbita_local=([a-f0-9]+)/.exec(
-              req.headers.cookie || "",
-            )?.[1];
+            const sellerSession = req.headers["x-orbita-session"] === "seller";
+            let token = localSessionToken(req, sellerSession);
             if (!sessions.has(token)) {
               token = randomBytes(32).toString("hex");
               sessions.set(token, null);
               res.setHeader(
                 "Set-Cookie",
-                `orbita_local=${token}; HttpOnly; SameSite=Strict; Path=/`,
+                `${sellerSession ? "orbita_seller" : "orbita_local"}=${token}; HttpOnly; SameSite=Strict; Path=/`,
               );
             }
             let state = await readState();

@@ -1,10 +1,11 @@
+import { isSellerAppPath } from "../domain/sellerApp.js";
 /** Interface de desenvolvimento: dados compartilhados, sessão HttpOnly por navegador. */
 const listeners = new Set();
 async function call(method, ...args) {
   const response = await fetch("/__orbita", {
     method: "POST",
     credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(isSellerAppPath(window.location.pathname) ? { "X-Orbita-Session": "seller" } : {}) },
     body: JSON.stringify({ method, args }),
   });
   const result = await response.json();

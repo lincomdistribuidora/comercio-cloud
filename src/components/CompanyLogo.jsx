@@ -1,3 +1,4 @@
+import { sellerMediaUrl } from "../domain/sellerApp.js";
 import { sharedLocal } from "../infrastructure/localServerRepository";
 import { syncPublicLogo } from "../application/publicLogo";
 import { useEffect, useState } from "react";
@@ -25,7 +26,7 @@ export function CompanyLogo({ tenantId, settings, preview = false, loading = fal
             setImage({
               tenantId,
               id,
-              url: `/__orbita-media/${encodeURIComponent(tenantId)}/${encodeURIComponent(id)}`,
+              url: sellerMediaUrl(tenantId, id, window.location.pathname),
             });
           }
         })

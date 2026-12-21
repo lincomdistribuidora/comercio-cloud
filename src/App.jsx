@@ -1,3 +1,5 @@
+import { SellerInstallButton } from "./components/SellerInstallButton";
+import { isSellerAppPath } from "./domain/sellerApp.js";
 import { StoreCommunication } from "./pages/StoreCommunication";
 import { sellerPageAllowed } from "../functions/src/domain/sellerWorkspaceAccess.js";
 import { employeeLoginUrl, employeePathFromLocation } from "./domain/employeeAccess.js";
@@ -324,7 +326,7 @@ export default function App() {
     window.history.replaceState(
       null,
       "",
-      `${employeePathFromLocation(window.location) ? "/" : window.location.pathname}${query ? `?${query}` : ""}#/app`,
+      `${employeePathFromLocation(window.location) ? (isSellerAppPath(window.location.pathname) ? "/vendedor/" : "/") : window.location.pathname}${query ? `?${query}` : ""}#/app`,
     );
     const sameSessionUser = lastPageUserUid.current === currentUserUid;
     lastPageUserUid.current = currentUserUid;
@@ -883,6 +885,7 @@ export default function App() {
                 onClick={() => setSellerVoiceOpen(open => !open)} className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold">
                 <Bot size={19}/> <span>Órbit por voz</span>
               </button>}
+              <SellerInstallButton loginPath={w.tenant?.loginPath} />
               <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
               <StorageStatus userId={w.user?.uid} />
               <div className="hidden min-w-0 sm:block"><SessionGreeting user={w.user} member={member} showPhoto={false} /></div>

@@ -64,6 +64,27 @@ test("servidor local migra credenciais, compartilha dados e isola sessões", asy
     });
     assert.equal((await owner("session")).name, "Lincoln");
     assert.equal((await staff("session")).name, "Gabriel");
+    const rpc = async (method, args, cookie = "", seller = false) => {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie,
+          ...(seller ? { "X-Orbita-Session": "seller" } : {}) },
+        body: JSON.stringify({ method, args }),
+      });
+      assert.equal(response.ok, true);
+      return { cookie: response.headers.get("set-cookie")?.split(";")[0] || cookie, data: await response.json() };
+    };
+    const adminSession = await rpc("login", ["logo@teste.com", "invalid"], "").catch(() => null);
+    assert.equal(adminSession, null);
+    const adminWindow = await rpc("login", ["loja@example.com", "OwnerTeste123!"]);
+    const sellerWindow = await rpc("login", ["gabriel", "GabrielTeste123!", { tenantId:tid, method:"username" }], adminWindow.cookie, true);
+    const bothCookies = adminWindow.cookie + "; " + sellerWindow.cookie;
+    assert.equal((await rpc("session", [], bothCookies)).data.name, "Lincoln");
+    assert.equal((await rpc("session", [], bothCookies, true)).data.name, "Gabriel");
+    await rpc("logout", [], bothCookies, true);
+    assert.equal((await rpc("session", [], bothCookies)).data.name, "Lincoln");
+    assert.equal((await rpc("session", [], bothCookies, true)).data, null);
+
     assert.equal(
       (await stranger("publicTenants")).some((t) => t.id === tid),
       true,
