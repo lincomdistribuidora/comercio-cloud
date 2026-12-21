@@ -48,19 +48,19 @@ function safeProductIconSvg(source) {
     return "";
   }
 }
-export function ProductIcon({ product, settings = {} }) {
+export function ProductIcon({ product, settings = {}, compact = false }) {
   const color = /^#[0-9a-f]{6}$/i.test(product.productColor || "") ? product.productColor : "#0f766e";
   const custom = (Array.isArray(settings.productIcons) ? settings.productIcons : []).find((item) => item.id === product.productIcon);
   const svg = safeProductIconSvg(custom?.svg);
   const glyphId = custom?.glyph || product.productIcon || "cart";
   const Glyph = glyphs[glyphId] || Package;
   return (
-    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-white shadow-sm" style={{ backgroundColor: color }} aria-hidden="true">
+    <span className={`grid shrink-0 place-items-center rounded-lg text-white shadow-sm ${compact ? "size-7" : "size-10"}`} style={{ backgroundColor: color }} aria-hidden="true">
       {svg
-        ? <span className="[&_svg]:h-6 [&_svg]:w-6" dangerouslySetInnerHTML={{ __html: svg }} />
+        ? <span className={compact ? "[&_svg]:size-4" : "[&_svg]:size-6"} dangerouslySetInnerHTML={{ __html: svg }} />
         : emojiGlyphs[glyphId]
-          ? <span className="text-xl">{emojiGlyphs[glyphId]}</span>
-          : <Glyph size={21} />}
+          ? <span className={compact ? "text-sm" : "text-xl"}>{emojiGlyphs[glyphId]}</span>
+          : <Glyph size={compact ? 16 : 21} />}
     </span>
   );
 }

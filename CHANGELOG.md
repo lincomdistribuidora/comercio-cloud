@@ -1,3 +1,9 @@
+## 0.59.2
+
+- Abre a seleção de rascunhos em modal com descarte confirmado.
+- Exibe ações de venda à direita somente com itens ou pagamentos lançados.
+- Compacta a lista de produtos e adapta sua altura à janela.
+
 ## 0.59.1
 
 - Recolhe o seletor de vendas por padrão e o oculta enquanto não houver itens.

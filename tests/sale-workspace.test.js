@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addSale, closeSale, readSaleWorkspace, saleDraftKey, parkedSaleStatus, catalogFocus, saleWorkspaceItems, emptySaleId } from "../src/domain/saleWorkspace.js";
+import { addSale, closeSale, readSaleWorkspace, saleDraftKey, parkedSaleStatus, catalogFocus, saleWorkspaceItems, emptySaleId, saleActivity, hasSaleActivity, saleWorkspaceActivity } from "../src/domain/saleWorkspace.js";
 
 function storage() {
   const values = new Map();
@@ -38,4 +38,16 @@ test("opções aparecem somente quando algum rascunho tem itens", () => {
   assert.equal(emptySaleId(store, base, workspace), "second");
   store.setItem(base, JSON.stringify({ items:[], payments:[{amount:100}] }));
   assert.equal(saleWorkspaceItems(store, base, workspace).initial, false);
+});
+
+test("seletor inclui somente rascunhos com itens ou pagamentos lançados", () => {
+  const store = storage(), base = "seller";
+  const workspace = addSale(readSaleWorkspace(store, base), "second");
+  store.setItem(base, JSON.stringify({ items:[], payments:[{amount:100}] }));
+  store.setItem(saleDraftKey(base, "second"), JSON.stringify({ items:[], payments:[], customerId:"c", pendingAmount:"10" }));
+  const activity = saleWorkspaceActivity(store, base, workspace);
+  assert.deepEqual(activity.initial, {items:0,payments:1});
+  assert.equal(hasSaleActivity(activity.initial), true);
+  assert.equal(hasSaleActivity(activity.second), false);
+  assert.equal(hasSaleActivity(saleActivity({items:[{}],payments:[]})), true);
 });

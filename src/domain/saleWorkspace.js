@@ -41,3 +41,17 @@ export function saleWorkspaceItems(storage, base, workspace) {
 export function emptySaleId(storage, base, workspace) {
   return workspace.sales.find(sale => !readSaleDraft(storage, saleDraftKey(base, sale.id)))?.id || "";
 }
+
+/** Somente lançamentos efetivos tornam um rascunho visível no seletor. */
+export function saleActivity(draft) {
+  return { items: Array.isArray(draft?.items) ? draft.items.length : 0,
+    payments: Array.isArray(draft?.payments) ? draft.payments.length : 0 };
+}
+export function hasSaleActivity(activity) {
+  return Boolean(activity && (activity.items > 0 || activity.payments > 0));
+}
+export function saleWorkspaceActivity(storage, base, workspace) {
+  return Object.fromEntries(workspace.sales.map(sale => [
+    sale.id, saleActivity(readSaleDraft(storage, saleDraftKey(base, sale.id))),
+  ]));
+}

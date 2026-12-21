@@ -56,7 +56,7 @@ export function NewSale({
   saleContext,
   sellerMode = false,
   onSaleStepChange,
-  onDraftItemsChange,
+  onDraftActivity,
   sellerVoiceOpen = false,
   setSellerVoiceOpen,
 
@@ -137,8 +137,8 @@ export function NewSale({
   }, [error]);
   useEffect(() => { if (sellerMode) onSaleStepChange?.(0); }, [sellerMode, onSaleStepChange]);
   useEffect(() => {
-    if (sellerMode) onDraftItemsChange?.(draft.items.length > 0);
-  }, [sellerMode, onDraftItemsChange, draft.items.length]);
+    if (sellerMode) onDraftActivity?.({ items:draft.items.length, payments:draft.payments.length });
+  }, [sellerMode, onDraftActivity, draft.items.length, draft.payments.length]);
   const completed = useRef(false),
     submitting = useRef(false);
   useEffect(() => {
@@ -516,7 +516,10 @@ export function NewSale({
         )}
         {sellerMode && <div className="space-y-2">
           {totals}
-          <Button type="button" className="min-h-[60px] w-full text-base font-semibold" disabled={busy || !items.length || remaining !== 0 || !!amount || customerPending}
+          <Button type="button" className={"min-h-[60px] w-full text-base font-semibold " +
+            (items.length || draft.payments.length ? "bg-emerald-700 disabled:bg-emerald-700 disabled:opacity-75" : "")}
+            disabled={busy || !items.length || remaining !== 0 || !!amount || customerPending}
+            title={remaining > 0 ? "Complete os pagamentos para confirmar" : undefined}
             onClick={review}>{u("finish")}</Button>
         </div>}
         {confirmOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
@@ -535,14 +538,14 @@ export function NewSale({
           </section>
         </div>}
       </SaleContainer>
-      <button
+      {!sellerMode && <button
         type="button"
         disabled={busy}
         className="text-sm text-slate-500 underline dark:text-slate-300"
         onClick={() => setDiscard(true)}
       >
         {u("discard")}
-      </button>
+      </button>}
     </div>
   );
 }
