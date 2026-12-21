@@ -30,3 +30,14 @@ export function catalogFocus({ type, filter, product, recentIds, iconKey, normal
   const target = type === "icon" ? iconKey(product) : normalize(product.category);
   return { type, filter: filter && filter !== target ? target : filter };
 }
+
+/** O seletor só é necessário quando algum rascunho contém itens. */
+export function saleWorkspaceItems(storage, base, workspace) {
+  return Object.fromEntries(workspace.sales.map(sale => [
+    sale.id, Boolean(readSaleDraft(storage, saleDraftKey(base, sale.id))?.items.length),
+  ]));
+}
+/** Reutiliza um rascunho vazio para evitar várias vendas sem itens. */
+export function emptySaleId(storage, base, workspace) {
+  return workspace.sales.find(sale => !readSaleDraft(storage, saleDraftKey(base, sale.id)))?.id || "";
+}

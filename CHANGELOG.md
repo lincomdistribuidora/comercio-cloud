@@ -1,3 +1,8 @@
+## 0.59.1
+
+- Recolhe o seletor de vendas por padrão e o oculta enquanto não houver itens.
+- Mantém a ação discreta de nova venda sem reservar espaço para o seletor.
+
 ## 0.59.0
 
 - Permite alternar vendas simultâneas por rascunho no PDV do vendedor.

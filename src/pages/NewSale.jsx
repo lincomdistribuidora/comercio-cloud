@@ -56,6 +56,7 @@ export function NewSale({
   saleContext,
   sellerMode = false,
   onSaleStepChange,
+  onDraftItemsChange,
   sellerVoiceOpen = false,
   setSellerVoiceOpen,
 
@@ -135,6 +136,9 @@ export function NewSale({
     return () => clearTimeout(timer);
   }, [error]);
   useEffect(() => { if (sellerMode) onSaleStepChange?.(0); }, [sellerMode, onSaleStepChange]);
+  useEffect(() => {
+    if (sellerMode) onDraftItemsChange?.(draft.items.length > 0);
+  }, [sellerMode, onDraftItemsChange, draft.items.length]);
   const completed = useRef(false),
     submitting = useRef(false);
   useEffect(() => {

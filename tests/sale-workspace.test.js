@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addSale, closeSale, readSaleWorkspace, saleDraftKey, parkedSaleStatus, catalogFocus } from "../src/domain/saleWorkspace.js";
+import { addSale, closeSale, readSaleWorkspace, saleDraftKey, parkedSaleStatus, catalogFocus, saleWorkspaceItems, emptySaleId } from "../src/domain/saleWorkspace.js";
 
 function storage() {
   const values = new Map();
@@ -26,4 +26,16 @@ test("foco preserva o tipo de filtro e retorna de últimas vendas quando necess�
   assert.deepEqual(catalogFocus({ ...args, type:"icon", filter:"cart" }), {type:"icon",filter:"drink"});
   assert.deepEqual(catalogFocus({ ...args, type:"recent", filter:"" }), {type:"category",filter:""});
   assert.deepEqual(catalogFocus({ ...args, type:"recent", filter:"", recentIds:["p"] }), {type:"recent",filter:""});
+});
+
+test("opções aparecem somente quando algum rascunho tem itens", () => {
+  const store = storage(), base = "seller";
+  const workspace = addSale(readSaleWorkspace(store, base), "second");
+  assert.deepEqual(saleWorkspaceItems(store, base, workspace), { initial:false, second:false });
+  assert.equal(emptySaleId(store, base, workspace), "initial");
+  store.setItem(base, JSON.stringify({ items:[{productId:"p"}], payments:[] }));
+  assert.deepEqual(saleWorkspaceItems(store, base, workspace), { initial:true, second:false });
+  assert.equal(emptySaleId(store, base, workspace), "second");
+  store.setItem(base, JSON.stringify({ items:[], payments:[{amount:100}] }));
+  assert.equal(saleWorkspaceItems(store, base, workspace).initial, false);
 });
