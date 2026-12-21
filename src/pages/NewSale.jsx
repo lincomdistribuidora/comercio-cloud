@@ -1,6 +1,7 @@
 import { anonymousCardAllowed, paymentChoices, productUnitPrice } from "../../functions/src/domain/paymentPrices.js";
 import { formatDateTime } from "../domain/dateTime";
 import { readSaleDraft } from "../domain/saleDraft";
+import { updateCartProduct } from "../domain/saleCart";
 import { Autocomplete } from "../components/Autocomplete";
 import { ProductIcon } from "../components/ProductPicker";
 import { SaleProductCatalog } from "../components/SaleProductCatalog";
@@ -205,9 +206,8 @@ export function NewSale({
     if (count < 0 || !Number.isSafeInteger(count) || count > 1000000 || (delta > 0 && !allowNegativeStock && count > product.stock)) {
       setError(u("stockError")); return;
     }
-    const remaining = draft.items.filter(i => i.productId !== id);
-    if (count) remaining.push({ key:lines[0]?.key || crypto.randomUUID(), productId:id, quantity:count, pack:"unit", addedAt:lines[0]?.addedAt || timestamp(), editedAt:timestamp() });
-    setDraft({ ...draft, items:remaining }); setProduct(id); setError("");
+    const editedAt = timestamp();
+    setDraft(current => ({ ...current, items: updateCartProduct(current.items, id, count, editedAt, () => crypto.randomUUID()) })); setProduct(id); setError("");
   }
   function adjustLine(key, delta) {
     const line = draft.items.find(i => i.key === key);
@@ -418,9 +418,30 @@ export function NewSale({
                   <aside className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700 lg:col-span-5 lg:sticky lg:top-4 lg:self-start">
                     <SaleSummaryPanel sellerMode={sellerMode} title={`Itens da venda (${items.length})`}>
                     {sellerMode && items.length > 0 && <ClearSaleEntries kind="items" target={clearTarget} setTarget={setClearTarget} onConfirm={clearAll} />}
+                    <div className={sellerMode ? "divide-y divide-slate-400/25" : "space-y-2"}>
                     {items.map(item => {
                       const product = products.find(p => p.id === item.productId);
                       const selected = product && product.id === productId;
+                      if (sellerMode) return <div key={item.key} className={"grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 py-3 " + (selected ? "text-emerald-700 dark:text-emerald-300" : "")}>
+                        <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full [&_img]:size-full [&_img]:rounded-full [&>span]:rounded-full">
+                          {product ? (product.imageId
+                            ? <ProductImage tenantId={tenantId} product={product} fallback={<ProductIcon product={product} settings={settings} />} />
+                            : <ProductIcon product={product} settings={settings} />) : <span aria-hidden="true">•</span>}
+                        </span>
+                        <div className="min-w-0 space-y-1">
+                          {product ? <button type="button" className="text-left text-sm font-semibold hover:underline" onClick={() => focusProduct(item.productId)}>{item.product}</button> : <b className="text-sm">{item.product}</b>}
+                          <p className="text-xs text-slate-500 dark:text-slate-300">Adicionado {item.addedAt ? formatDateTime(item.addedAt) : "—"} · Editado {item.editedAt ? formatDateTime(item.editedAt) : "—"}</p>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-sm">Qtd. <b>{item.quantity}</b> · Subtotal <b>{m(item.total)}</b></p>
+                            <div className="flex gap-1">
+                              <button type="button" aria-label={"Subtrair quantidade de " + item.product} onClick={() => adjustLine(item.key, -1)} className="grid size-8 place-items-center rounded-lg border border-slate-400/35"><Minus size={15}/></button>
+                              <button type="button" aria-label={"Adicionar quantidade de " + item.product} onClick={() => adjustLine(item.key, 1)} className="grid size-8 place-items-center rounded-lg border border-slate-400/35"><Plus size={15}/></button>
+                              <button type="button" aria-label={"Remover " + item.product} onClick={() => setDraft(current => ({ ...current, items:current.items.filter(i => i.key !== item.key) }))} className="grid size-8 place-items-center rounded-lg border border-rose-400/40 bg-rose-500/10 text-rose-700 dark:text-rose-300"><Trash2 size={15}/></button>
+                            </div>
+                          </div>
+                          {item.discounted && <p className="text-xs"><span className="line-through">Original {m(item.originalUnitPrice * item.units)}</span> · Desconto {m(item.originalUnitPrice * item.units - item.total)}</p>}
+                        </div>
+                      </div>;
                       return <article key={item.key} className={"space-y-2 rounded-xl border-2 p-3 " + (selected ? "border-emerald-500" : "border-slate-300 dark:border-slate-700")}>
                         <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => focusProduct(item.productId)} disabled={!product}>
                           {product && (product.imageId ? <ProductImage tenantId={tenantId} product={product} fallback={<ProductIcon product={product} settings={settings} />} /> : <ProductIcon product={product} settings={settings} />)}
@@ -436,6 +457,7 @@ export function NewSale({
                         </div>
                       </article>;
                     })}
+                    </div>
                     {!items.length && <p className="rounded-lg border border-dashed p-4 text-sm">Use + no produto para adicioná-lo.</p>}
                     </SaleSummaryPanel>
                     {!sellerMode && <p className="border-t pt-3 text-lg font-semibold">{u("saleTotal")}: {m(total)}</p>}

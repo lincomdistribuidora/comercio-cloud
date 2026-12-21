@@ -1,3 +1,8 @@
+## 0.59.3
+
+- Mantém a posição dos itens do carrinho ao alterar quantidades.
+- Organiza os itens do PDV em linhas compactas com miniaturas circulares.
+
 ## 0.59.2
 
 - Abre a seleção de rascunhos em modal com descarte confirmado.
