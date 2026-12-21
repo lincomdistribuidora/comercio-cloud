@@ -236,7 +236,10 @@ export function localDevelopmentServer({
               const repo = createDemoRepository({
                 getItem: () => JSON.stringify({ ...state, user }),
               });
-              await repo.assertWebsiteAccess(tenantId);
+              if (settings.logoId === imageId)
+                await repo.assertLogoAccess(tenantId, false, imageId);
+              else
+                await repo.assertWebsiteAccess(tenantId);
             }
             const bytes = await readFile(filename),
               type = mime(bytes);

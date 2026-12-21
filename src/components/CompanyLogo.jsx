@@ -21,7 +21,7 @@ export function CompanyLogo({ tenantId, settings, preview = false, loading = fal
           if (active && blob) {
             url = URL.createObjectURL(blob);
             setImage({ tenantId, id, url });
-          } else if (active && sharedLocal && settings?.publicSite?.enabled) {
+          } else if (active && sharedLocal) {
             setImage({
               tenantId,
               id,
@@ -34,7 +34,7 @@ export function CompanyLogo({ tenantId, settings, preview = false, loading = fal
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [tenantId, id, settings?.publicSite?.enabled]);
+  }, [tenantId, id]);
   const current =
     image?.tenantId === tenantId && image.id === id ? image.url : "";
   if (compact) return current

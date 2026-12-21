@@ -1,3 +1,8 @@
+## 0.57.9
+
+- Exibe a logo da empresa no cabeçalho do vendedor quando cadastrada.
+- Permite a leitura local da logo por membros ativos da empresa.
+
 ## 0.57.8
 
 - Abre a busca de telas junto à lupa, com ajuste automático às bordas da janela.
