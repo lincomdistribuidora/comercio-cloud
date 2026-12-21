@@ -12,7 +12,8 @@ export const COMPANY_THEME_OPTIONS = [
 ];
 export const COMPANY_CARD_OPTIONS = [
   { id:"general", name:"Cards gerais" },
-  { id:"catalog", name:"Produtos para venda" },
+  { id:"catalog", name:"Área de produtos para venda" },
+  { id:"productTile", name:"Fundo do card do produto na venda" },
   { id:"items", name:"Itens da venda" },
   { id:"payments", name:"Pagamentos" },
 ];

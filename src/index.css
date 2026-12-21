@@ -179,3 +179,18 @@
   --surface: var(--card-surface); --ink: var(--card-ink); --brand: var(--card-brand);
   background-color: rgb(var(--card-bg)); color: rgb(var(--card-ink));
 }
+
+/* O fundo do produto é independente da área do catálogo e da cor de identificação. */
+[data-card-colors~="productTile"] [data-pos-card="productTile"] {
+  --card-bg: var(--card-productTile-bg); --card-surface: var(--card-productTile-surface);
+  --card-ink: var(--card-productTile-ink); --card-brand: var(--card-productTile-brand);
+}
+[data-card-colors~="catalog"]:not([data-card-colors~="productTile"]) [data-pos-card="productTile"] {
+  --card-bg: var(--card-catalog-bg); --card-surface: var(--card-catalog-surface);
+  --card-ink: var(--card-catalog-ink); --card-brand: var(--card-catalog-brand);
+}
+[data-card-colors~="productTile"] [data-pos-card="productTile"],
+[data-card-colors~="catalog"]:not([data-card-colors~="productTile"]) [data-pos-card="productTile"] {
+  --surface: var(--card-surface); --ink: var(--card-ink); --brand: var(--card-brand);
+  background-color: rgb(var(--card-bg)); color: rgb(var(--card-ink));
+}

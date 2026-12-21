@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, Heart, Leaf, Moon, Palette, Plus, Sparkles, Sun } from "lucide-react";
+import { Check, Heart, Leaf, Moon, Package, Palette, Plus, Sparkles, Sun } from "lucide-react";
 import { STORE_FONTS } from "../domain/storefront.js";
 import { companyAppearance } from "../domain/companyAppearance.js";
 import { COMPANY_THEME_OPTIONS, COMPANY_CARD_OPTIONS, companyThemes, validateCompanyThemes } from "../../functions/src/domain/companyThemes.js";
@@ -155,6 +155,15 @@ export function AppearanceFields({ settings, busy = false, tenantId = "" }) {
           <label className="text-sm font-semibold">{option.name}
             <input type="color" className="mt-2" value={themes[id][preview].cards?.[option.id] || background}
               onChange={event => updateCard(option.id, event.target.value)}/></label>
+          {option.id === "productTile" && <>
+            <p className="mt-2 text-xs opacity-75">Fundo dos produtos exibidos ao vendedor. A borda e o ícone mantêm a cor de identificação do produto.</p>
+            <div className="mt-3 rounded-xl border-2 border-t-4 p-3 text-sm" aria-label="Prévia do card do produto"
+              style={{ ...companyAppearance(themes[id][preview].cards?.productTile || themes[id][preview].cards?.catalog || background, accent, font), borderTopColor:accent }}>
+              <div className="flex items-center justify-between gap-2"><b>Produto de exemplo</b>
+                <span className="grid size-8 place-items-center rounded-lg" style={{ backgroundColor:accent, color:accentText }}><Package size={16}/></span></div>
+              <span className="text-xs">Estoque 10 UN</span>
+            </div>
+          </>}
           <button type="button" className="mt-2 text-xs underline" onClick={() => resetCard(option.id)}>Usar cor do tema</button>
         </div>)}</div>
     </section>

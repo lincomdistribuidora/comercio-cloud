@@ -214,7 +214,7 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
         const count = items.filter(i => i.productId === product.id).reduce((n,i) => n + i.units,0);
         const price = salePriceSummary(product, priceMethod), selected = selectedId === product.id;
         const color = /^#[0-9a-f]{6}$/i.test(product.productColor || "") ? product.productColor : "#0f766e";
-        return <article data-pos-card="catalog" id={"pos-product-" + product.id} key={product.id}
+        return <article data-pos-card="productTile" id={"pos-product-" + product.id} key={product.id}
           style={view === "list" ? { borderLeftColor: color } : { borderTopColor: color }}
           className={`${view === "list" ? "grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] border-l-4" : "space-y-2 border-t-4"} min-w-0 rounded-xl border-2 p-3 ${selected ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}>
           <button type="button" aria-pressed={selected} className="flex w-full items-start justify-between gap-2 text-left" onClick={() => onSelect(product.id)}>

@@ -47,3 +47,14 @@ test("restauração recupera as cores originais da Ester", () => {
   assert.deepEqual(themes.pink.light, { background:"#fff0eb", accent:"#ec4899" });
 });
 
+
+test("fundo do produto é independente do catálogo e alterna por modo", () => {
+  const { themes, id, mode } = companyThemes();
+  themes[id].light.cards = { catalog:"#eeeeee", productTile:"#ffffff" };
+  themes[id].dark.cards = { catalog:"#222222", productTile:"#334455" };
+  const saved = validateCompanyThemes(themes, id, mode);
+  assert.equal(saved[id].light.cards.productTile, "#ffffff");
+  assert.equal(saved[id].dark.cards.productTile, "#334455");
+  assert.equal(saved[id].dark.cards.catalog, "#222222");
+  assert.deepEqual(companyThemes({ appearanceThemes:saved, appearanceThemeId:id, appearanceDefaultMode:mode }).themes, saved);
+});

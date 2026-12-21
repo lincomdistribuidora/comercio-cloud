@@ -3029,7 +3029,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold">Prévia: assim o cartão aparece na lista</p>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">A cor de identificação escolhida é aplicada ao cartão e ao bloco do ícone nesta prévia.</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">A cor de identificação aparece na borda e no ícone. O fundo segue a aparência da empresa.</p>
                     </div>
                     <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold" style={{ borderColor: preview.color }}>
                       <span className="h-4 w-4 rounded-full border border-black/10" style={{ backgroundColor: preview.color }} aria-hidden="true" />
@@ -3037,6 +3037,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                     </span>
                   </div>
                   <article
+                    data-pos-card="productTile"
                     className="mt-3 max-w-xl rounded-xl border bg-surface p-4 shadow-sm"
                     style={{ borderColor: preview.color, borderTopWidth: "4px" }}
                   >

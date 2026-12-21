@@ -1,3 +1,8 @@
+## 0.64.3
+
+- Permite configurar o fundo dos cards de produtos da venda por tema e modo.
+- Exibe a prévia da cor no cadastro e preserva a cor de identificação do produto.
+
 ## 0.64.2
 
 - Evita consultas de vendas para perfis sem acesso à página.
