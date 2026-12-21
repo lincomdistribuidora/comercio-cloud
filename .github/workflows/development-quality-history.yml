@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: orbita-development-quality
@@ -110,15 +110,18 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: node scripts/build-development-quality-report.mjs
 
-      - name: Registrar histórico e aplicar quality gate
+      - name: Preparar relatório para publicação
         if: always()
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
-          GITHUB_SHA: ${{ github.sha }}
-          SONAR_CONFIGURED: ${{ secrets.SONAR_TOKEN != '' && 'true' || 'false' }}
         run: node scripts/publish-development-quality.mjs
+
+      - name: Publicar relatório de qualidade
+        if: always() && hashFiles('temp/quality-reports/development-quality-report.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: development-quality-report
+          path: temp/quality-reports/development-quality-report.json
+          retention-days: 90
+          if-no-files-found: error
 
       - name: Confirmar o resultado do quality gate
         if: always()

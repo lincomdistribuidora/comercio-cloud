@@ -1,3 +1,8 @@
+## 0.60.1
+
+- Publica relatórios de qualidade como artifacts do Actions sem gravar na branch protegida.
+- Mantém a consulta ao histórico legado e exibe relatórios recentes do Actions na área DEV.
+
 ## 0.60.0
 
 - Reconhece no histórico PRs de colaboradores integradas primeiro em outra branch quando seus commits alcançam a main.
