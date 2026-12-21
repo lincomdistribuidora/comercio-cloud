@@ -128,11 +128,17 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, s
       {filtered.slice(0,limit).map(product => {
         const count = items.filter(i => i.productId === product.id).reduce((n,i) => n + i.units,0);
         const price = salePriceSummary(product, priceMethod), selected = selectedId === product.id;
-        return <article id={"pos-product-" + product.id} key={product.id} className={`min-w-0 space-y-2 rounded-xl border-2 p-3 ${selected ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}>
-          <button type="button" aria-pressed={selected} className="flex w-full items-center gap-2 text-left" onClick={() => onSelect(product.id)}>
-            {product.imageId ? <ProductImage tenantId={tenantId} product={product} fallback={<ProductIcon product={product} settings={settings}/>}/> : <ProductIcon product={product} settings={settings}/>}
-            <span className="min-w-0"><b className="block break-words">{product.namingMode === "invoice" && product.invoiceName ? product.invoiceName : product.name}</b>
-              <span className="text-xs">Estoque {product.stock} {product.unit}</span></span>
+        const color = /^#[0-9a-f]{6}$/i.test(product.productColor || "") ? product.productColor : "#0f766e";
+        return <article id={"pos-product-" + product.id} key={product.id}
+          style={{ borderTopColor: color }}
+          className={`min-w-0 space-y-2 rounded-xl border-2 border-t-4 p-3 ${selected ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}>
+          <button type="button" aria-pressed={selected} className="flex w-full items-start justify-between gap-2 text-left" onClick={() => onSelect(product.id)}>
+            <span className="flex min-w-0 items-start gap-2">
+              {product.imageId && <ProductImage tenantId={tenantId} product={product} fallback={<span className="h-16 w-16 shrink-0 rounded-lg bg-slate-200 dark:bg-slate-700" aria-hidden="true"/>}/>}
+              <span className="min-w-0"><b className="block break-words">{product.namingMode === "invoice" && product.invoiceName ? product.invoiceName : product.name}</b>
+                <span className="text-xs">Estoque {product.stock} {product.unit}</span></span>
+            </span>
+            <ProductIcon product={product} settings={settings}/>
           </button>
           <div className="text-sm">{price.discounted && <span className="mr-2 text-slate-500 line-through">{money(price.original, settings.currency)}</span>}<strong className="text-emerald-600 dark:text-emerald-400">{money(price.applied, settings.currency)}</strong></div>
           <div className="flex items-center justify-between gap-2"><span className="text-sm">Qtd. <b>{count}</b></span>
@@ -147,3 +153,4 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, s
     </div>
   </section>;
 }
+

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, useEffect } from "react";
-import { Maximize2, RotateCcw } from "lucide-react";
+import { Maximize2, RotateCcw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import "./VoicePanel.css";
 
@@ -109,4 +109,14 @@ export function VoicePanel({ open = true, label = "Órbit por voz", children }) 
       <button type="button" className="rounded p-1 text-xs" onClick={() => changeSize(null)} title={t("voiceWindowUX.reset")} aria-label={t("voiceWindowUX.reset")}><RotateCcw size={16} /></button>
     </div>
   </section>;
+}
+
+export function VoicePanelClose({ onClose }) {
+  const { t } = useTranslation();
+  return <button type="button" aria-label={t("close")} title={t("close")}
+    className="grid size-10 shrink-0 place-items-center rounded-lg border border-red-300 bg-red-50 text-red-700 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+    onClick={() => {
+      globalThis.dispatchEvent?.(new CustomEvent("orbita:stop-voice"));
+      onClose();
+    }}><X size={19} aria-hidden="true" /></button>;
 }

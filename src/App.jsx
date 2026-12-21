@@ -872,12 +872,12 @@ export default function App() {
             {sellerMode && <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
               <div className="mr-auto flex min-w-0 items-center gap-3">
                 <CompanyLogo key={w.tenantId + ":" + (appData?.settings?.logoId || "")} tenantId={w.tenantId} settings={appData?.settings} compact />
-                <div className="min-w-0">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2">
                   <h1 className="break-words text-lg font-semibold">{appData?.settings?.name || w.tenant.name || t("brand")}</h1>
-                  {(effectivePage === "communication" || sellerSection === "history" || sellerSaleStep > 0) &&
-                    <p className="text-xs text-slate-600 dark:text-slate-300">{effectivePage === "communication" ? "Central de comunicação" : sellerSection === "history" ? "Minhas vendas" : sellerSaleStep === 1 ? "Pagamento" : "Confirmar venda"}</p>}
+                  <span className="text-sm text-slate-600 dark:text-slate-300">› {effectivePage === "communication" ? t("sellerHeaderUX.communication") : sellerSection === "history" ? t("sellerHeaderUX.history") : sellerSaleStep === 1 ? t("sellerHeaderUX.payment") : sellerSaleStep > 1 ? t("sellerHeaderUX.confirm") : t("sellerHeaderUX.sale")}</span>
                 </div>
               </div>
+              <div className="mx-auto"><WorkspaceNavigator headerOnly pages={navigationPages} current={navigationCurrent} onNavigate={navigateWorkspace} /></div>
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
               {effectivePage === "sales" && sellerSection === "sale" && <button type="button" data-voice-trigger aria-expanded={sellerVoiceOpen}
                 onClick={() => setSellerVoiceOpen(open => !open)} className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold">
@@ -924,6 +924,7 @@ export default function App() {
                 <b className="font-medium text-ink">{t("nav." + page)}</b>
               </span>}
             </div>}
+            {!sellerMode && <WorkspaceNavigator headerOnly pages={navigationPages} current={navigationCurrent} onNavigate={navigateWorkspace} />}
             {!sellerMode && <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-1 sm:justify-end xl:flex-none">
                 {effectivePage === "products" && <button type="button" data-voice-trigger
@@ -964,7 +965,6 @@ export default function App() {
             </div>}
           </header>
           <div id="workspace-content" tabIndex={-1} className="w-full scroll-mt-24 p-4 lg:p-6">
-            <WorkspaceNavigator pages={navigationPages} current={navigationCurrent} onNavigate={navigateWorkspace} />
             {!isFirebase && (
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
                 <span>

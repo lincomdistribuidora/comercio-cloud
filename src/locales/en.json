@@ -1,4 +1,5 @@
 {
+  "sellerHeaderUX": {"sale": "Sales screen", "history": "My sales", "communication": "Communication center", "payment": "Payment", "confirm": "Confirm sale"},
   "voiceWindowUX": {"resize": "Resize window", "width": "Width", "height": "Height", "reset": "Restore default size"},
   "stockPolicyUX": {"title": "Inventory settings", "description": "Choose how to handle sales with insufficient stock.", "label": "Allow sales with insufficient stock", "hint": "When enabled, a sale may leave stock negative. This option does not issue tax invoices."},
   "cardUX": {"details": "Details", "salesFilters": "Sales filters and list"},

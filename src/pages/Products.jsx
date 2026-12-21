@@ -11,7 +11,7 @@ import { ManageItem } from "../components/ManageItem";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef, useEffect } from "react";
-import { VoicePanel } from "../components/VoicePanel";
+import { VoicePanel, VoicePanelClose } from "../components/VoicePanel";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { announceOrbitFeedback } from "../application/orbitFeedback";
 import { Check, Eraser, X as XIcon, Bot, Mic, SlidersHorizontal, MessagesSquare, Lightbulb, ListChecks, CircleAlert, Package, Palette, Image as ImageIcon, FileText, Eye, ReceiptText, Coins, PencilLine, Sparkles, Settings2, Search, List as ListIcon, Archive, LayoutGrid, Table2 } from "lucide-react";
@@ -1847,7 +1847,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
       <VoicePanel open={voicePanelOpen && voicePurpose === "search"} label="Órbit por voz para produtos">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
-          <Button type="button" secondary disabled={searchVoiceListening || voiceListening} onClick={() => setVoicePanelOpen?.(false)}>Fechar</Button>
+          <VoicePanelClose onClose={() => setVoicePanelOpen?.(false)} />
         </div>
         <ProductVoiceModes mode={voicePurpose} onChange={setVoicePurpose} canEdit={allowed} disabled={searchVoiceListening || voiceListening} />
         <div className="space-y-3 rounded-xl border border-cyan-300/40 p-3">
@@ -2111,7 +2111,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             <VoicePanel open={voicePanelOpen && voicePurpose === "product"}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
-                <Button type="button" secondary disabled={voiceListening} onClick={() => setVoicePanelOpen(false)}>Fechar</Button>
+                <VoicePanelClose onClose={() => setVoicePanelOpen(false)} />
               </div>
               <ProductVoiceModes mode={voicePurpose} onChange={setVoicePurpose} canEdit={allowed} disabled={voiceListening || searchVoiceListening} />
               <OrbitAIStatus />

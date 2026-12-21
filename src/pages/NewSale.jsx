@@ -7,7 +7,7 @@ import { SaleProductCatalog } from "../components/SaleProductCatalog";
 import { salePriceSummary } from "../../functions/src/domain/paymentPrices.js";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { ProductImage } from "../components/ProductImage";
-import { VoicePanel } from "../components/VoicePanel";
+import { VoicePanel, VoicePanelClose } from "../components/VoicePanel";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { matchProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
@@ -329,7 +329,7 @@ export function NewSale({
   return (
     <div className="space-y-5">
       {sellerMode && sellerVoiceOpen && <VoicePanel>
-        <div className="flex items-center justify-between"><b>Órbit por voz</b><Button type="button" secondary onClick={() => setSellerVoiceOpen(false)}>Fechar</Button></div>
+        <div className="flex items-center justify-between"><b>Órbit por voz</b><VoicePanelClose onClose={() => setSellerVoiceOpen(false)} /></div>
         <VoiceDictation contextLabel="vendas" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} label="Ativar Órbit" activeLabel="Parar Órbit" onTranscript={setVoiceText} />
         {voiceText && <div className="space-y-2"><Field label="Comando reconhecido" value={voiceText} onChange={e => setVoiceText(e.target.value)} /><Button type="button" onClick={applyVoiceCommand}>Aplicar ao rascunho</Button></div>}
       </VoicePanel>}

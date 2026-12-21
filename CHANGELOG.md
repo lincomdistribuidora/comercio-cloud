@@ -1,3 +1,9 @@
+## 0.57.7
+
+- Exibe o ícone e a cor dos produtos nos cartões do PDV sem duplicar o ícone quando não há foto.
+- Move a busca de telas ao cabeçalho e identifica a tela do vendedor junto à empresa.
+- Substitui o fechamento textual dos painéis de voz por um X vermelho.
+
 ## 0.57.6
 
 - Permite redimensionar o painel de voz e memoriza o tamanho neste navegador.

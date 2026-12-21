@@ -1,4 +1,5 @@
 {
+  "sellerHeaderUX": {"sale": "販売画面", "history": "自分の売上", "communication": "連絡センター", "payment": "支払い", "confirm": "販売を確認"},
   "voiceWindowUX": {"resize": "ウィンドウのサイズを調整", "width": "幅", "height": "高さ", "reset": "既定のサイズに戻す"},
   "stockPolicyUX": {"title": "在庫設定", "description": "在庫不足時の販売方法を設定します。", "label": "在庫不足時の販売を許可", "hint": "有効にすると在庫がマイナスになる場合があります。税務請求書は発行されません。"},
   "cardUX": {"details": "詳細", "salesFilters": "販売の絞り込みと一覧"},

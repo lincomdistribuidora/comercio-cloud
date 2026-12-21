@@ -36,7 +36,7 @@ export function workspacePageLabel(id, t, language) {
 }
 
 /** Busca apenas as telas autorizadas que o menu recebeu. */
-export function WorkspaceNavigator({ pages, current, onNavigate }) {
+export function WorkspaceNavigator({ pages, current, onNavigate, headerOnly = false }) {
   const { t, i18n } = useTranslation();
   const language = usabilityLanguage(i18n.resolvedLanguage || i18n.language);
   const c = copy[language];
@@ -72,19 +72,19 @@ export function WorkspaceNavigator({ pages, current, onNavigate }) {
     dialog.current?.close(); close(); onNavigate(id);
   }
   function focusFirst() { results.current?.querySelector("button")?.focus(); }
-  return <div className="mb-5 space-y-3">
+  return <div className={headerOnly ? "shrink-0" : "mb-5 space-y-3"}>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <nav aria-label={c.workspace} className="flex min-w-0 items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
+      {!headerOnly && <nav aria-label={c.workspace} className="flex min-w-0 items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
         {home && home.id !== current
           ? <button type="button" onClick={() => onNavigate(home.id)} aria-label={home.label}
               className="rounded underline decoration-slate-400 underline-offset-2">{c.workspace}</button>
           : <span>{c.workspace}</span>}
         <ChevronRight size={15} aria-hidden="true"/>
         <span aria-current="page" className="font-semibold text-ink">{currentLabel}</span>
-      </nav>
-      <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
+      </nav>}
+      <button ref={trigger} aria-label={c.search} title={c.search} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
         className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 bg-surface px-3 text-sm font-semibold dark:border-slate-700">
-        <Search size={17} aria-hidden="true"/>{c.search}<kbd className="hidden rounded border border-slate-400/40 px-1.5 text-xs sm:inline">Ctrl K</kbd>
+        <Search size={17} aria-hidden="true"/>{!headerOnly && <>{c.search}<kbd className="hidden rounded border border-slate-400/40 px-1.5 text-xs sm:inline">Ctrl K</kbd></>}
       </button>
     </div>
     <dialog ref={dialog} onClose={close} aria-labelledby="workspace-search-title"
