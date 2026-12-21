@@ -4,11 +4,17 @@ const pair = (lightBackground, lightAccent, darkBackground, darkAccent) => ({
   dark:{ background:darkBackground, accent:darkAccent }
 });
 export const COMPANY_THEME_OPTIONS = [
-  { id:"dark", name:"Escuro", defaultMode:"dark", colors:pair("#f3f6f5", "#147d64", "#0f171e", "#34d399") },
-  { id:"light", name:"Claro", defaultMode:"light", colors:pair("#f1f5ff", "#2563eb", "#17233d", "#8fb5ff") },
-  { id:"purple", name:"Roxo", defaultMode:"dark", colors:pair("#f5efff", "#7133bd", "#211452", "#a855f7") },
-  { id:"green", name:"Verde", defaultMode:"dark", colors:pair("#e9f8f1", "#087653", "#123d39", "#62e0b5") },
-  { id:"pink", name:"Rosé", defaultMode:"light", colors:pair("#fff0eb", "#b52b6b", "#392033", "#f49ac1") },
+  { id:"dark", name:"Escuro", defaultMode:"dark", description:"Moderno e elegante", preview:"linear-gradient(135deg,#171536,#252260)", colors:pair("#f3f6f5", "#065f46", "#11112d", "#8b35f5") },
+  { id:"light", name:"Claro", defaultMode:"light", description:"Limpo e minimalista", preview:"linear-gradient(135deg,#e5edff,#fff)", colors:pair("#f1f5ff", "#2563eb", "#17233d", "#8fb5ff") },
+  { id:"purple", name:"Roxo", defaultMode:"dark", description:"Tecnológico e moderno", preview:"linear-gradient(115deg,#321274,#be55f5)", colors:pair("#f5efff", "#7133bd", "#211452", "#a855f7") },
+  { id:"green", name:"Verde", defaultMode:"dark", description:"Fresco e produtivo", preview:"linear-gradient(115deg,#146659,#62e0b5)", colors:pair("#e9f8f1", "#087653", "#123d39", "#10b981") },
+  { id:"pink", name:"Rosé", defaultMode:"light", description:"Suave e sofisticado", preview:"linear-gradient(115deg,#ffe3d0,#f5b5d2)", colors:pair("#fff0eb", "#ec4899", "#392033", "#f49ac1") },
+];
+export const COMPANY_CARD_OPTIONS = [
+  { id:"general", name:"Cards gerais" },
+  { id:"catalog", name:"Produtos para venda" },
+  { id:"items", name:"Itens da venda" },
+  { id:"payments", name:"Pagamentos" },
 ];
 const legacyBackgrounds = { "#11112d":"dark", "#f1f5ff":"light", "#211452":"purple", "#123d39":"green", "#fff0eb":"pink" };
 export function colorMode(color) {
@@ -19,8 +25,12 @@ export function colorMode(color) {
   return luminance > 0.179 ? "light" : "dark";
 }
 function validPair(value) {
-  return value && ["light","dark"].every(mode => hex(value[mode]?.background) && hex(value[mode]?.accent) &&
-    colorMode(value[mode].background) === mode);
+  return value && ["light","dark"].every(mode => {
+    const entry = value[mode];
+    return hex(entry?.background) && hex(entry?.accent) && colorMode(entry.background) === mode &&
+      (entry.cards === undefined || (entry.cards && typeof entry.cards === "object" && !Array.isArray(entry.cards) &&
+        Object.entries(entry.cards).every(([key, color]) => COMPANY_CARD_OPTIONS.some(option => option.id === key) && hex(color))));
+  });
 }
 export function validateCompanyThemes(value, selected, mode) {
   const ids = [...COMPANY_THEME_OPTIONS.map(option => option.id), "custom"];
@@ -28,12 +38,12 @@ export function validateCompanyThemes(value, selected, mode) {
       !COMPANY_THEME_OPTIONS.every(option => validPair(value[option.id])) ||
       (value.custom && !validPair(value.custom)) || !validPair(value[selected]) ||
       Object.keys(value).some(id => !ids.includes(id))) throw Error("Temas ou cores inválidos para o modo selecionado.");
-  return Object.fromEntries(Object.entries(value).map(([id, colors]) => [id, {
-    light:{ background:colors.light.background, accent:colors.light.accent },
-    dark:{ background:colors.dark.background, accent:colors.dark.accent }
-  }]));
+  return Object.fromEntries(Object.entries(value).map(([id, colors]) => [id, Object.fromEntries(
+    ["light","dark"].map(m => [m, { background:colors[m].background, accent:colors[m].accent,
+      ...(colors[m].cards ? { cards:{ ...colors[m].cards } } : {}) }])
+  )]));
 }
-/** Mantém as cores antigas e sugere a variante que ainda não foi configurada. */
+/** Recupera cores existentes e oferece as variantes ainda não configuradas. */
 export function companyThemes(settings = {}) {
   settings ||= {};
   const themes = Object.fromEntries(COMPANY_THEME_OPTIONS.map(option => [option.id, structuredClone(option.colors)]));

@@ -27,6 +27,7 @@ import { IndustrySetupFields } from "./components/IndustrySetupFields";
 import { OrbitWelcome } from "./components/OrbitWelcome";
 import { websiteSuggestions, normalizeModulesForIndustries, industryLabels } from "./domain/industryCatalog";
 import { companyAppearance } from "./domain/companyAppearance";
+import { companyCardAppearance } from "./domain/companyCardAppearance.js";
 const Procurement = lazy(() => import("./components/Procurement.jsx").then((m) => ({ default: m.Procurement })));
 const LegacyExport = lazy(() => import("./pages/LegacyExport.jsx").then((m) => ({ default: m.LegacyExport })));
 import { legacyExportMenuVisible } from "./domain/legacyExport";
@@ -176,6 +177,7 @@ export default function App() {
     defaultMode:companyAppearanceSettings.mode
   } : undefined);
   const activeCompanyColors = companyAppearanceSettings.themes[companyAppearanceSettings.id][theme];
+  const cardAppearance = companyCardAppearance(activeCompanyColors, appData?.settings?.fontFamily);
   const [partnerAccessState, setPartnerAccessState] = useState(null);
   const partnerAccess = partnerAccessState && partnerAccessState.uid === w.user?.uid
     ? partnerAccessState.value
@@ -719,9 +721,10 @@ export default function App() {
         className="min-h-screen lg:flex"
         data-help-app
         data-company-theme={!!w.tenantId || undefined}
+        data-card-colors={w.tenantId ? cardAppearance.ids : undefined}
         data-company-dark={w.tenantId && theme === "dark" || undefined}
-        style={w.tenantId ? companyAppearance(activeCompanyColors.background, activeCompanyColors.accent,
-          appData?.settings?.fontFamily) : undefined}
+        style={w.tenantId ? { ...companyAppearance(activeCompanyColors.background, activeCompanyColors.accent,
+          appData?.settings?.fontFamily), ...cardAppearance.style } : undefined}
       >
         <SkipToContent target="workspace-content" />
         {mobile && !sellerMode && (

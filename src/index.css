@@ -154,3 +154,28 @@
   }
 }
 
+
+/* Cores opcionais escolhidas pelo proprietário para cada grupo de cards. */
+[data-card-colors~="general"] .company-card {
+  --card-bg: var(--card-general-bg); --card-surface: var(--card-general-surface);
+  --card-ink: var(--card-general-ink); --card-brand: var(--card-general-brand);
+}
+[data-card-colors~="catalog"] [data-pos-card="catalog"] {
+  --card-bg: var(--card-catalog-bg); --card-surface: var(--card-catalog-surface);
+  --card-ink: var(--card-catalog-ink); --card-brand: var(--card-catalog-brand);
+}
+[data-card-colors~="items"] [data-pos-card="items"] {
+  --card-bg: var(--card-items-bg); --card-surface: var(--card-items-surface);
+  --card-ink: var(--card-items-ink); --card-brand: var(--card-items-brand);
+}
+[data-card-colors~="payments"] [data-pos-card="payments"] {
+  --card-bg: var(--card-payments-bg); --card-surface: var(--card-payments-surface);
+  --card-ink: var(--card-payments-ink); --card-brand: var(--card-payments-brand);
+}
+[data-card-colors~="general"] .company-card,
+[data-card-colors~="catalog"] [data-pos-card="catalog"],
+[data-card-colors~="items"] [data-pos-card="items"],
+[data-card-colors~="payments"] [data-pos-card="payments"] {
+  --surface: var(--card-surface); --ink: var(--card-ink); --brand: var(--card-brand);
+  background-color: rgb(var(--card-bg)); color: rgb(var(--card-ink));
+}

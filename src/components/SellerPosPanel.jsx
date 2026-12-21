@@ -18,7 +18,7 @@ export function SellerPosPanel({ title, panelId, children }) {
     try { localStorage.setItem(storageKey, open ? "open" : "closed"); } catch { /* armazenamento indisponível */ }
   }, [open, storageKey]);
   const Icon = panelId === "catalog" ? Package : panelId === "items" ? ShoppingBag : Wallet;
-  return <section className={"seller-pos-panel" + (open ? " is-open" : "")}>
+  return <section data-pos-card={panelId} className={"seller-pos-panel" + (open ? " is-open" : "")}>
     <button type="button" aria-expanded={open} aria-controls={bodyId} className="seller-pos-panel-heading" onClick={() => setOpen(value => !value)}>
       <span className="flex min-w-0 items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"><Icon size={18}/></span>

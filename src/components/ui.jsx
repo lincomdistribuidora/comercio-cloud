@@ -163,7 +163,7 @@ export function Card({
     if (automatic && previousTitle.current !== title) setIsOpen(true);
     previousTitle.current = title;
   }, [automatic, title]);
-  const surface = "min-w-0 rounded-2xl border border-slate-200 dark:border-slate-700 bg-surface shadow-sm";
+  const surface = "company-card min-w-0 rounded-2xl border border-slate-200 dark:border-slate-700 bg-surface shadow-sm";
   if (canCollapse) {
     return (
       <details

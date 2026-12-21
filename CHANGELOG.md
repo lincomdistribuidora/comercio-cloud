@@ -1,3 +1,9 @@
+## 0.64.1
+
+- Recupera os cartões de temas e as paletas visuais da implementação original de aparência.
+- Restaura as cores originais nos dois modos e permite personalizar cards gerais, produtos, itens e pagamentos.
+- Aplica as cores escolhidas ao painel e à Tela de Venda com contraste de texto.
+
 ## 0.64.0
 
 - Adiciona calculadora básica ao cabeçalho do vendedor.
