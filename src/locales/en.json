@@ -105,6 +105,7 @@
     "resetSent": "Request sent. Check your email."
   },
   "nav": {
+    "expenses": "Expenses",
     "cash": "Cash register",
     "overview": "Overview",
     "products": "Products",
@@ -143,6 +144,7 @@
     "vouchers": "Vouchers"
   },
   "subtitle": {
+    "expenses": "Record and track company expenses.",
     "cash": "Open, monitor and reconcile daily cash registers.",
     "overview": "A clear view of your operation.",
     "products": "Your catalog, organized from the first unit.",

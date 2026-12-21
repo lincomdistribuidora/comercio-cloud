@@ -306,8 +306,8 @@ export function useWorkspace(activePage = "overview") {
     try {
       result = await repository.command(targetTenantId, action, payload,
         isFirebase ? { baseRevision:targetTenantId === tenantId ? data?.revision : undefined,
-          onlineOnly:targetTenantId === tenantId && tenant?.member?.role !== "owner" &&
-            data?.settings?.cashRegisterRequired !== false && ["sale","saleCancel"].includes(action) } : undefined);
+          onlineOnly:action === "sale" || (targetTenantId === tenantId && tenant?.member?.role !== "owner" &&
+            data?.settings?.cashRegisterRequired !== false && action === "saleCancel") } : undefined);
       completed = result !== false;
       if (result?.queued) {
         setNotice({ key: "offline.queued" });

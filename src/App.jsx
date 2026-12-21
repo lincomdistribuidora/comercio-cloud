@@ -1,4 +1,6 @@
 import { CashPage } from "./pages/CashPage";
+import { Expenses } from "./pages/Expenses";
+import { ReceiptText } from "lucide-react";
 import { companyThemes } from "../functions/src/domain/companyThemes.js";
 import { SellerCalculator } from "./components/SellerCalculator";
 import { SellerInstallButton } from "./components/SellerInstallButton";
@@ -614,7 +616,7 @@ export default function App() {
     ...(hasModule("loyalty") ? [["loyalty", Award]] : []),
     ...(hasModule("suppliers") ? [["suppliers", Truck]] : []),
     ...((hasModule("team") || hasModule("transport_staff")) && can(member, "employees.manage") ? [["team", Users]] : []),
-    ...(hasModule("finance") && can(member, "finance.manage") ? [["cash", Banknote], ["finance", Wallet]] : []),
+    ...(hasModule("finance") && can(member, "finance.manage") ? [["cash", Banknote], ["expenses", ReceiptText], ["finance", Wallet]] : []),
     ...(hasModule("website") && can(member, "website.manage") ? [["website", Building2]] : []),
     ...(hasModule("menus") && can(member, "website.manage") ? [["menus", BookOpen]] : []),
     ...(hasModule("employee_vouchers") && (member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (appData?.employeeLedger?.length || 0) > 0) ? [["vouchers", Wallet]] : []),
@@ -639,6 +641,7 @@ export default function App() {
     tenantId: w.tenantId,
     tenantName: w.tenant.name,
     onRestored: w.reload,
+    onOpenCash: () => { navigateFromCurrentPage("cash"); setMobile(false); window.scrollTo({ top: 0 }); },
     onOpenStock: () => { navigateFromCurrentPage("stock"); setMobile(false); window.scrollTo({ top: 0 }); },
     onOpenServices: () => { navigateFromCurrentPage("services"); setMobile(false); window.scrollTo({ top: 0 }); },
     onOpenProducts: () => { navigateFromCurrentPage("products"); setMobile(false); window.scrollTo({ top: 0 }); },
@@ -678,6 +681,7 @@ export default function App() {
     vouchers: EmployeeVouchers,
     team: Team,
     finance: Finance,
+    expenses: Expenses,
     cash: CashPage,
     settings: Settings,
     appearance: AppearanceAccessibility,

@@ -62,6 +62,10 @@ const tips = {
     ["Selecione o funcionário para conferir o acesso atual.", "Select an employee to review current access.", "従業員を選択して現在の権限を確認します。"],
     ["Revise as permissões antes de salvar alterações.", "Review permissions before saving changes.", "変更を保存する前に権限を確認します。"],
   ],
+  expenses: [
+    ["Registre o valor, vencimento e categoria da despesa.", "Enter the amount, due date and expense category.", "支出の金額、期限、分類を入力します。"],
+    ["Marque como paga quando o pagamento tiver ocorrido.", "Mark it paid once the payment has occurred.", "支払い後に支払済みにします。"],
+  ],
   cash: [
     ["Abra o caixa com o dinheiro disponível para troco.", "Open the register with the cash available for change.", "釣銭用の現金を入力してレジを開始します。"],
     ["No fim do dia, conte o dinheiro e confira os comprovantes antes de fechar.", "At the end of the day, count cash and check receipts before closing.", "締める前に現金と決済記録を確認します。"],
@@ -126,6 +130,7 @@ const aliases = {
   customers: "clientes contato cadastro customer client 顧客",
   suppliers: "fornecedor fornecedor fornecedor supplier 仕入先",
   team: "funcionário equipe acesso permissão usuário staff team 権限",
+  expenses: "despesas gastos pagamentos custos expenses 支出",
   cash: "caixa dinheiro fechamento conferência operador cash register caixa",
   finance: "financeiro contas pagar receber dinheiro finance billing 財務",
   reports: "relatório indicadores gráficos relatório report analytics レポート",

@@ -109,6 +109,7 @@
     "resetSent": "Solicitação enviada. Verifique seu e-mail."
   },
   "nav": {
+    "expenses": "Despesas",
     "cash": "Caixa",
     "overview": "Visão geral",
     "products": "Produtos",
@@ -146,6 +147,7 @@
     "transport": "Transporte coletivo"
   },
   "subtitle": {
+    "expenses": "Registre e acompanhe os gastos da empresa.",
     "cash": "Abra, acompanhe e confira o caixa de cada dia.",
     "overview": "Um olhar sobre a sua operação.",
     "products": "Seu catálogo, organizado desde a primeira unidade.",

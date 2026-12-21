@@ -1,3 +1,9 @@
+## 0.68.0
+
+- Valida a política e a sessão do caixa no servidor antes de cada venda online.
+- Separa o cadastro e acompanhamento de despesas.
+- Detalha vendas e lançamentos financeiros por forma de pagamento.
+
 ## 0.67.0
 
 - Cria a página Caixa com abertura, movimentos, conferência e relatórios separados.

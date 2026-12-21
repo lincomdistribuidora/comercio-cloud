@@ -1,4 +1,4 @@
-import { cashAvailability, cashSaleError, cashRequired } from "./domain/cashPolicy.js";
+import { cashAvailability, cashSaleError, cashRequired, cashCheckoutError } from "./domain/cashPolicy.js";
 import { validateCompanyThemes } from "./domain/companyThemes.js";
 export { cashRegister } from "./cashRegister.js";
 export { platformAgenda } from "./platformAgenda.js";
@@ -994,8 +994,14 @@ async function handleCommand(req, meter) {
       cashSession = (await meteredGet(tx, tenant.collection("cashRegister").doc("current"))).data() || null;
       const error = cashSaleError(settings, member, cashSession, now);
       if (error) fail(error, "failed-precondition");
-      if (action === "sale" && member.role !== "owner" && cashRequired(settings) && p.cashSessionId !== cashSession?.sessionId)
-        fail("O caixa mudou. Atualize a tela e confira a venda com o proprietário.", "failed-precondition");
+      if (["sale", "tableClose"].includes(action) && cashRequired(settings) && !cashAvailability(cashSession, now).open)
+        fail("O caixa está fechado para hoje. Entre em contato com o proprietário.", "failed-precondition");
+      if (action === "sale") {
+        const checkoutError = cashCheckoutError(settings, cashSession, now, {
+          queued:!!req.data?.commandId, policyVersion:p.cashPolicyVersion, sessionId:p.cashSessionId
+        });
+        if (checkoutError) fail(checkoutError, "failed-precondition");
+      }
     }
     if (tableActions.includes(action)) {
       need("sales.create");
@@ -2256,6 +2262,7 @@ async function handleCommand(req, meter) {
         kind: one(p.kind, ["income", "expense"]),
         category: one(p.category, ["fixed", "variable"]),
         status: one(p.status, ["paid", "planned"]),
+        ...(p.method ? { method:one(p.method, paymentChoices([], settings).map(row => row.id)) } : {}),
         ...(supplierId ? { supplierId, supplierName } : {}),
         createdAt: stamp(),
       });
@@ -2265,7 +2272,8 @@ async function handleCommand(req, meter) {
         es = await meteredGet(tx, er);
       if (!es.exists) fail("Lançamento não encontrado.");
       if (es.data().status === "paid") return { alreadyPaid: true };
-      set(er, { status: "paid", paidAt: stamp(), paidBy: uid }, true);
+      set(er, { status: "paid", paidAt: stamp(), paidBy: uid,
+        ...(p.method ? { method:one(p.method, paymentChoices([], settings).map(row => row.id)) } : {}) }, true);
     } else if (action === "websiteSettings") {
       need("website.manage");
       let site;
@@ -2291,7 +2299,7 @@ async function handleCommand(req, meter) {
     } else if (action === "cashPolicy") {
       if (member.role !== "owner") fail("Apenas o proprietário pode configurar o caixa.", "permission-denied");
       if (typeof p.cashRegisterRequired !== "boolean") fail("Configuração inválida.", "invalid-argument");
-      set(tenant, { cashRegisterRequired:p.cashRegisterRequired }, true);
+      set(tenant, { cashRegisterRequired:p.cashRegisterRequired, cashPolicyVersion:FieldValue.increment(1) }, true);
     } else if (action === "stockPolicy") {
       if (member.role !== "owner") fail("Apenas o proprietário pode configurar o estoque.", "permission-denied");
       if (typeof p.allowNegativeStock !== "boolean") fail("Configuração de estoque inválida.", "invalid-argument");

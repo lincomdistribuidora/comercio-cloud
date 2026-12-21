@@ -77,6 +77,7 @@ export function NewSale({
   onOpenSettings,
   onOpenProducts,
   onRestored,
+  onOpenCash,
 }) {
   const products = Array.isArray(d?.products) ? d.products : [];
   const customers = (Array.isArray(d?.customers) ? d.customers : [])
@@ -84,7 +85,7 @@ export function NewSale({
   const settings = d?.settings || {};
   const [businessDay, setBusinessDay] = useState(() => cashBusinessDate());
   const cashStatus = settings.cashRegisterStatus;
-  const cashBlocked = member.role !== "owner" && cashRequired(settings) &&
+  const cashBlocked = cashRequired(settings) &&
     (!cashStatus?.open || cashStatus.today !== businessDay);
   useEffect(() => {
     const updateDay = () => setBusinessDay(cashBusinessDate());
@@ -145,6 +146,7 @@ export function NewSale({
     [method, setMethod] = useState(draft.selectedMethod || draft.priceMethod || defaultMethod),
 
     [error, setError] = useState(""),
+    [saleFailure, setSaleFailure] = useState(false),
     [confirmOpen, setConfirmOpen] = useState(false),
     [changeDelivered, setChangeDelivered] = useState(false),
     [discard, setDiscard] = useState(false),
@@ -321,6 +323,7 @@ export function NewSale({
         await run("sale", {
           ...draft,
           cashSessionId:cashStatus?.sessionId || "",
+          cashPolicyVersion:cashStatus?.policyVersion ?? 0,
           payments: draft.payments.map(payment => {
             const choice = priceChoices.find(row => row.id === payment.method);
             return { ...payment, ...(payment.change > 0 ? { changeConfirmed:changeDelivered } : {}), ...(choice?.id.startsWith("custom-") ? { label:choice.label } : {}) };
@@ -339,6 +342,7 @@ export function NewSale({
         onSaved();
       } else {
         setConfirmOpen(false);
+        setSaleFailure(true);
       }
     } finally {
       submitting.current = false;
@@ -357,7 +361,10 @@ export function NewSale({
   if (cashBlocked) return <Card title="Caixa fechado">
     <div className="space-y-3">
       <p role="alert">O caixa está fechado para hoje. Entre em contato com o proprietário para abrir o caixa.</p>
-      <Button type="button" secondary onClick={() => onRestored?.()}>Atualizar situação do caixa</Button>
+      <div className="flex flex-wrap gap-2">
+        {member.role === "owner" && <Button type="button" onClick={onOpenCash}>Abrir página Caixa</Button>}
+        <Button type="button" secondary onClick={() => onRestored?.()}>Atualizar situação do caixa</Button>
+      </div>
     </div>
   </Card>;
   if (discard)
@@ -390,6 +397,10 @@ export function NewSale({
       </div>;
   return (
     <div className={sellerMode ? "seller-pos-editor" : "space-y-5"}>
+      {saleFailure && <div role="alert" className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+        <p>A venda não foi confirmada. Confira a conexão e a situação atual do caixa antes de tentar novamente.</p>
+        <Button type="button" secondary onClick={() => { setSaleFailure(false); onRestored?.(); }}>Atualizar situação do caixa</Button>
+      </div>}
       {sellerMode && sellerVoiceOpen && <VoicePanel>
         <div className="flex items-center justify-between"><b>Órbit por voz</b><VoicePanelClose onClose={() => setSellerVoiceOpen(false)} /></div>
         <VoiceDictation contextLabel="vendas" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} label="Ativar Órbit" activeLabel="Parar Órbit" onTranscript={setVoiceText} />

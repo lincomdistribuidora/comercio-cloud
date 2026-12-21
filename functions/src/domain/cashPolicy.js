@@ -57,3 +57,15 @@ export function cashDateRange(from, to) {
   const next = new Date(Date.parse(to + "T12:00:00Z") + 86400000).toISOString().slice(0,10);
   return { start:boundary(from), end:boundary(next) };
 }
+
+/** A decisão usa a configuração e a sessão lidas na transação do servidor. */
+export function cashCheckoutError(settings, session, now, { queued, policyVersion, sessionId } = {}) {
+  if (queued) return "A venda exige conexão e a versão atualizada do Órbita. Atualize a tela.";
+  const state = cashAvailability(session, now);
+  if (cashRequired(settings) && !state.open)
+    return "O caixa está fechado para hoje. Entre em contato com o proprietário.";
+  if (policyVersion !== (settings?.cashPolicyVersion || 0) ||
+      (cashRequired(settings) && sessionId !== state.sessionId))
+    return "A configuração ou o caixa mudou. Atualize a tela e confira a venda.";
+  return "";
+}
