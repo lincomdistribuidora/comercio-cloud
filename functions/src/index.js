@@ -2,6 +2,7 @@ import { validateCompanyThemes } from "./domain/companyThemes.js";
 export { cashRegister } from "./cashRegister.js";
 export { platformAgenda } from "./platformAgenda.js";
 import { cancellationPayments } from "./domain/saleCancellation.js";
+import { existingSalePayments, prepareSalePaymentEdit } from "./domain/salePaymentEdit.js";
 import { anonymousCardAllowed } from "./domain/paymentPrices.js";
 import { canEditSale, draftTime } from "./domain/saleAccess.js";
 export { storeCommunication } from "./storeCommunication.js";
@@ -1596,11 +1597,29 @@ async function handleCommand(req, meter) {
       }).filter(item => item.quantity > 0);
       if (!items.length) fail("Mantenha pelo menos um item na venda.");
       const total = integer(items.reduce((sum, item) => sum + item.total, 0), 1, 1e11);
-      const paid = (sale.payments || []).reduce((sum, payment) => sum + payment.amount, 0);
-      if (sale.status === "completed" && Number(sale.outstanding || 0) !== sale.total - paid)
+      const previousPayments = existingSalePayments(sale);
+      const previousPaid = previousPayments.reduce((sum, payment) => sum + payment.amount, 0);
+      let paymentEdit = { previous:previousPayments, payments:previousPayments, paid:previousPaid, changed:false };
+      if (p.payments !== undefined) {
+        try { paymentEdit = prepareSalePaymentEdit(sale, p.payments, settings, total, now); }
+        catch (error) { fail(error.message, "failed-precondition"); }
+      }
+      const paid = paymentEdit.paid;
+      const reason = text(p.reason || "", 300, false);
+      if (paymentEdit.changed && reason.trim().length < 3) fail("Informe o motivo da alteração dos pagamentos.");
+      if (paymentEdit.changed && sale.status === "completed" && p.paymentChangeConfirmed !== true)
+        fail("Confirme o ajuste dos pagamentos nos meios utilizados.", "failed-precondition");
+      if (sale.status === "completed" && Number(sale.outstanding || 0) !== sale.total - previousPaid)
         fail("Esta venda possui recebimentos posteriores. Revise os lançamentos financeiros antes de editar.", "failed-precondition");
-      if (sale.status === "completed" && (total < paid || (!sale.customerId && total !== paid)))
-        fail("A edição exige ajuste de pagamento. Vendas quitadas sem cliente e valores já recebidos precisam de estorno ou novo lançamento.", "failed-precondition");
+      if (paid > total || (!sale.customerId && total !== paid))
+        fail("Ajuste os pagamentos ao total da venda ou identifique o cliente.", "failed-precondition");
+      if (paymentEdit.changed && (sale.tableId || sale.additions?.length))
+        fail("Esta venda exige revisão financeira.", "failed-precondition");
+      if (paymentEdit.changed && sale.status === "completed" && sale.customerId) {
+        const ledger = await meteredGet(tx, tenant.collection("customerLedger").where("saleId", "==", saleRef.id).limit(101));
+        if (ledger.size > 100 || ledger.docs.some(doc => doc.get("allocationSaleId")))
+          fail("Esta venda tem recebimentos posteriores. Revise-os no financeiro antes de editar.", "failed-precondition");
+      }
       const changes = new Map();
       for (const item of sale.items) if (item.productId) changes.set(item.productId, (changes.get(item.productId) || 0) + item.quantity);
       for (const item of items) if (item.productId) changes.set(item.productId, (changes.get(item.productId) || 0) - item.quantity);
@@ -1620,9 +1639,38 @@ async function handleCommand(req, meter) {
           description:"Ajuste de venda", amount:sale.total - total, createdAt:stamp()
         });
       }
+      if (paymentEdit.changed && sale.status === "completed") {
+        const prefix = saleRef.id + "-payment-edit-" + ((sale.version || 1) + 1);
+        paymentEdit.previous.forEach((payment, i) => set(ref("entries", prefix + "-out-" + i), {
+          sourceId:saleRef.id, saleId:saleRef.id, customerId:sale.customerId || "",
+          description:"Estorno de pagamento na edição • " + payment.method, amount:payment.amount,
+          kind:"expense", status:"paid", category:"salePaymentAdjustment", method:payment.method,
+          due:now.slice(0,10), createdAt:stamp()
+        }));
+        paymentEdit.payments.forEach((payment, i) => set(ref("entries", prefix + "-in-" + i), {
+          sourceId:saleRef.id, saleId:saleRef.id, customerId:sale.customerId || "",
+          description:"Pagamento ajustado • " + payment.method, amount:payment.amount,
+          kind:"income", status:"paid", category:"salePaymentAdjustment", method:payment.method,
+          due:now.slice(0,10), paymentRecordedAt:payment.recordedAt || now, createdAt:stamp()
+        }));
+        if (sale.customerId) {
+          if (previousPaid) set(ref("customerLedger", prefix + "-out"), {
+            customerId:sale.customerId, saleId:saleRef.id, date:now, kind:"paymentReversal",
+            description:"Estorno de pagamento na edição: " + reason, amount:-previousPaid, createdAt:stamp()
+          });
+          if (paid) set(ref("customerLedger", prefix + "-in"), {
+            customerId:sale.customerId, saleId:saleRef.id, date:now, kind:"payment",
+            description:"Pagamento ajustado: " + reason, amount:paid, payments:paymentEdit.payments, createdAt:stamp()
+          });
+        }
+      }
       const revision = { actorUid:uid, date:now, previousTotal:sale.total, total,
-        previousItems:sale.items, items, reason:text(p.reason || "", 300, false) };
-      set(saleRef, { items, total, quantity:items.reduce((sum,item) => sum + item.quantity,0),
+        previousItems:sale.items, items, reason,
+        ...(paymentEdit.changed ? { previousPayments:paymentEdit.previous, payments:paymentEdit.payments } : {}) };
+      set(saleRef, { items, total,
+        ...(paymentEdit.changed ? { payments:paymentEdit.payments,
+          payment:paymentEdit.payments.length === 1 ? paymentEdit.payments[0].method : paid === 0 ? "credit" : "mixed" } : {}),
+        quantity:items.reduce((sum,item) => sum + item.quantity,0),
         product:[...new Set(items.map(item => item.product))].join(", "),
         outstanding:sale.status === "completed" ? total - paid : 0,
         version:(sale.version || 1) + 1, updatedAt:now, updatedBy:uid,
@@ -2435,7 +2483,7 @@ async function handleCommand(req, meter) {
       : action === "inventoryCount" ? { productId:p.productId, counted:p.counted, kind:p.kind, reason:p.reason }
       : action === "product" ? { productId:p.id || "", name:p.name, ...(p.openingInventory ? { counted:p.openingInventory.counted, reason:p.openingInventory.reason } : {}) }
       : action === "movement" ? { productId:p.productId, reason:p.reason }
-      : ["saleEdit", "saleCancel"].includes(action) ? { saleId:p.saleId, reason:p.reason || "" }
+      : ["saleEdit", "saleCancel"].includes(action) ? { saleId:p.saleId, reason:p.reason || "", ...(action === "saleEdit" ? { paymentsSubmitted:p.payments !== undefined } : {}) }
       : action === "sale" ? { saleId:p.requestId }
       : {};
     set(ref("audit"), { action, actorUid: uid, date: now, detail:auditDetail, createdAt: stamp() });

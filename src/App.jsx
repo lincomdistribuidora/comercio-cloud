@@ -294,6 +294,7 @@ export default function App() {
   const [sellerVisit, setSellerVisit] = useState(0);
   const [sellerSaleStep, setSellerSaleStep] = useState(0);
   const [editingSaleName, setEditingSaleName] = useState("");
+  const [saleTrail, setSaleTrail] = useState([]);
   const [sellerVoiceOpen, setSellerVoiceOpen] = useState(false);
   const [productVoiceOpen, setProductVoiceOpen] = useState(false);
   useEffect(() => {
@@ -627,7 +628,7 @@ export default function App() {
     ] : []),
   ];
   const props = {
-    sellerMode, sellerSection, onActiveSaleNameChange: setEditingSaleName, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
+    sellerMode, sellerSection, onSaleTrailChange: setSaleTrail, onActiveSaleNameChange: setEditingSaleName, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
     productVoiceOpen, setProductVoiceOpen,
     data: w.data,
     member,
@@ -881,12 +882,33 @@ export default function App() {
           >
             {sellerMode && <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
               <div className="mr-auto flex min-w-0 items-center gap-3">
-                <CompanyLogo key={w.tenantId + ":" + (appData?.settings?.logoId || "")} tenantId={w.tenantId} settings={appData?.settings} compact />
-                <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-                  <h1 className="break-words text-lg font-semibold">{appData?.settings?.name || w.tenant.name || t("brand")}</h1>
-                  <span className="text-sm text-slate-600 dark:text-slate-300">› {effectivePage === "communication" ? t("sellerHeaderUX.communication") : sellerSection === "history" ? t("sellerHeaderUX.history") : sellerSaleStep === 1 ? t("sellerHeaderUX.payment") : sellerSaleStep > 1 ? t("sellerHeaderUX.confirm") : t("sellerHeaderUX.sale")}</span>
-                  {effectivePage === "sales" && sellerSection === "sale" && editingSaleName && <span className="text-sm text-slate-600 dark:text-slate-300">› {t("sellerHeaderUX.editing")} <b>{editingSaleName}</b></span>}
-                </div>
+                <button type="button" aria-label="Ir para Tela de Venda" title="Tela de Venda"
+                  onClick={() => { if (effectivePage !== "sales" || sellerSection !== "sale") navigateWorkspace("sellerSale"); }}>
+                  <CompanyLogo key={w.tenantId + ":" + (appData?.settings?.logoId || "")} tenantId={w.tenantId} settings={appData?.settings} compact />
+                </button>
+                <nav aria-label="Caminho da venda" className="flex min-w-0 flex-wrap items-center gap-x-2">
+                  <h1 className="break-words text-lg font-semibold">
+                    <button type="button" onClick={() => { if (effectivePage !== "sales" || sellerSection !== "sale") navigateWorkspace("sellerSale"); }}>
+                      {appData?.settings?.name || w.tenant.name || t("brand")}
+                    </button>
+                  </h1>
+                  <span className="text-sm text-slate-600 dark:text-slate-300">›</span>
+                  {effectivePage === "communication" ? <span>{t("sellerHeaderUX.communication")}</span> : <>
+                    {sellerSection === "history" || sellerSaleStep > 0 || editingSaleName ?
+                      <button type="button" className="text-sm underline" onClick={() => navigateWorkspace("sellerSale")}>{t("sellerHeaderUX.sale")}</button>
+                      : <span className="text-sm" aria-current="page">{t("sellerHeaderUX.sale")}</span>}
+                    {sellerSection === "history" && <>
+                      <span>›</span>
+                      {saleTrail.length ? <button type="button" className="text-sm underline" onClick={() => navigateWorkspace("sellerHistory")}>{t("sellerHeaderUX.history")}</button>
+                        : <span className="text-sm" aria-current="page">{t("sellerHeaderUX.history")}</span>}
+                      {saleTrail.map((item, i) => <span key={i} className="flex items-center gap-2 text-sm"><span>›</span>
+                        {item.navigate ? <button type="button" className="underline" onClick={item.navigate}>{item.label}</button> : <b aria-current="page">{item.label}</b>}
+                      </span>)}
+                    </>}
+                    {sellerSection === "sale" && sellerSaleStep > 0 && <><span>›</span><span>{sellerSaleStep === 1 ? t("sellerHeaderUX.payment") : t("sellerHeaderUX.confirm")}</span></>}
+                    {sellerSection === "sale" && editingSaleName && <><span>›</span><b>{t("sellerHeaderUX.editing")} {editingSaleName}</b></>}
+                  </>}
+                </nav>
               </div>
               <div className="mx-auto"><WorkspaceNavigator headerOnly pages={navigationPages} current={navigationCurrent} onNavigate={navigateWorkspace} /></div>
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">

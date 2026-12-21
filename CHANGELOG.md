@@ -1,3 +1,9 @@
+## 0.65.0
+
+- Permite voltar à Tela de Venda pelo nome ou logo e navegar pelo caminho da edição.
+- Permite corrigir pagamentos de vendas com conferência, motivo e registros financeiros e de auditoria.
+- Preserva o rascunho de edição na sessão do navegador.
+
 ## 0.64.3
 
 - Permite configurar o fundo dos cards de produtos da venda por tema e modo.

@@ -1,3 +1,5 @@
+import { existingSalePayments, sameSalePayments } from "../../functions/src/domain/salePaymentEdit.js";
+import { paymentChoices } from "../../functions/src/domain/paymentPrices.js";
 import { canEditSale } from "../../functions/src/domain/saleAccess.js";
 import { Autocomplete } from "../components/Autocomplete";
 import { usePanelBack } from "../application/usePanelBack";
@@ -17,6 +19,9 @@ export function SaleDetail({
   busy,
   onClose,
   onNewSale,
+  sellerMode,
+  tenantId,
+  onSaleTrailChange,
 }) {
   const { t } = useTranslation(),
     u = (k) => t("salesUX." + k),
@@ -33,6 +38,8 @@ export function SaleDetail({
     [quantities, setQuantities] = useState([]),
     [reason, setReason] = useState(""),
     [refundConfirmed, setRefundConfirmed] = useState(false),
+    [editPayments, setEditPayments] = useState([]),
+    [paymentConfirmed, setPaymentConfirmed] = useState(false),
     submitting = useRef(false);
   useEffect(() => {
     focusRef.current?.focus();
@@ -40,6 +47,44 @@ export function SaleDetail({
   }, [saleId, action, staged]);
   const sale = data.sales.find((s) => s.id === saleId),
     p = data.products.find((p) => p.id === productId);
+  const saleExists = !!sale, saleVersion = sale?.version || 1;
+  const draftKey = `orbita:sale-edit:${tenantId}:${member.uid}:${saleId}`;
+  function readDraft() {
+    try { return JSON.parse(sessionStorage.getItem(draftKey) || "null"); } catch { return null; }
+  }
+  function clearDraft() {
+    try { sessionStorage.removeItem(draftKey); } catch { /* Armazenamento indisponível. */ }
+  }
+  useEffect(() => {
+    if (!sellerMode || !onSaleTrailChange || !saleExists) return undefined;
+    const trail = [{ label:"Venda " + saleId.slice(0, 8), ...(action ? { navigate:() => { setAction(null); setStaged(null); } } : {}) }];
+    if (action) trail.push({ label:action === "saleEdit" ? "Editar venda" : action === "saleCancel" ? "Cancelar venda" : "Receber pagamento",
+      ...(staged ? { navigate:() => setStaged(null) } : {}) });
+    if (staged) trail.push({ label:"Conferência" });
+    onSaleTrailChange(trail);
+    return () => onSaleTrailChange([]);
+  }, [sellerMode, onSaleTrailChange, saleExists, saleId, action, staged]);
+  useEffect(() => {
+    if (action !== "saleEdit" || !saleExists) return;
+    try { sessionStorage.setItem(draftKey, JSON.stringify({
+      version:saleVersion, quantities, payments:editPayments, reason
+    })); } catch { /* Armazenamento indisponível. */ }
+  }, [action, saleExists, saleVersion, draftKey, quantities, editPayments, reason]);
+  const paymentOptions = paymentChoices(data.products || [], data.settings);
+  const originalPayments = sale ? existingSalePayments(sale) : [];
+  const parsedPayments = editPayments.map(row => ({
+    method:row.method, amount:Math.round(Number(row.amount) * 100), ...(row.label ? { label:row.label } : {})
+  }));
+  const paymentsChanged = action === "saleEdit" && !sameSalePayments(originalPayments, parsedPayments);
+  const newTotal = sale ? (sale.items || []).reduce((sum, item, index) =>
+    sum + item.unitPrice * (quantities[index] ?? item.quantity), 0) : 0;
+  const newPaid = parsedPayments.reduce((sum, row) => sum + row.amount, 0);
+  const validPayments = parsedPayments.every(row => Number.isSafeInteger(row.amount) && row.amount > 0) &&
+    newPaid <= newTotal && (!!sale?.customerId || newPaid === newTotal);
+  function changePayment(index, patch) {
+    setEditPayments(rows => rows.map((row, i) => i === index ? { ...row, ...patch } : row));
+    setPaymentConfirmed(false);
+  }
   function choose(next) {
     setSaved(false);
     setAction(next);
@@ -47,7 +92,16 @@ export function SaleDetail({
     setProduct("");
     setPack("unit");
     if (next === "saleCancel") { setReason(""); setRefundConfirmed(false); }
-    if (next === "saleEdit") { setQuantities((sale?.items || []).map(item => item.quantity)); setReason(""); }
+    if (next === "saleEdit") {
+      const savedDraft = readDraft();
+      const draft = savedDraft?.version === (sale?.version || 1) ? savedDraft : null;
+      if (savedDraft && !draft) clearDraft();
+      setQuantities(draft?.quantities || (sale?.items || []).map(item => item.quantity));
+      setEditPayments(draft?.payments || existingSalePayments(sale).map(row => ({
+        method:row.method, amount:(row.amount / 100).toFixed(2), ...(row.label ? { label:row.label } : {})
+      })));
+      setReason(draft?.reason || ""); setPaymentConfirmed(false);
+    }
   }
   usePanelBack(
     () => {
@@ -82,7 +136,8 @@ export function SaleDetail({
     const v = Object.fromEntries(new FormData(e.currentTarget));
     setStaged(
       action === "saleCancel" ? { reason:reason.trim(), refundConfirmed, version:sale.version || 1 }
-      : action === "saleEdit" ? { quantities, reason, version:sale.version || 1 } : action === "appendSale"
+      : action === "saleEdit" ? { quantities, reason, version:sale.version || 1,
+          ...(paymentsChanged ? { payments:parsedPayments, paymentChangeConfirmed:paymentConfirmed } : {}) } : action === "appendSale"
         ? { productId, pack, quantity: Number(v.quantity) }
         : {
             customerId: sale.customerId,
@@ -102,6 +157,7 @@ export function SaleDetail({
             : { ...staged, saleId: sale.id, requestId },
         );
       if (result) {
+        if (action === "saleEdit") clearDraft();
         setQueued(!!result.queued);
         setStaged(null);
         setAction(null);
@@ -168,9 +224,13 @@ export function SaleDetail({
         {sale.refundRecorded > 0 && <p>Devolução registrada: {m(sale.refundRecorded)}</p>}
       </Card>}
       {!!sale.editHistory?.length && <Card title="Histórico de edições">
-        {sale.editHistory.map((entry,i) => <p key={i} className="border-b border-slate-400/30 py-2 text-sm">
-          {formatDateTime(entry.date)} · {entry.actorUid} · {m(entry.previousTotal)} → {m(entry.total)} {entry.reason}
-        </p>)}
+        {sale.editHistory.map((entry,i) => <div key={i} className="border-b border-slate-400/30 py-2 text-sm">
+          <p>{formatDateTime(entry.date)} · {entry.actorUid} · {m(entry.previousTotal)} → {m(entry.total)} {entry.reason}</p>
+          {entry.previousPayments && <div className="mt-1">
+            <p>Pagamentos anteriores · {entry.previousPayments.map(row => (row.label || row.method) + " " + m(row.amount)).join(" + ") || "Nenhum"}</p>
+            <p>Pagamentos novos · {entry.payments.map(row => (row.label || row.method) + " " + m(row.amount)).join(" + ") || "Nenhum"}</p>
+          </div>}
+        </div>)}
       </Card>}
       {sale.historical && (
         <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
@@ -273,7 +333,7 @@ export function SaleDetail({
 
                 </>
               )}
-            {canEdit && !sale.pendingSync && !sale.cancelPending && <Button secondary disabled={busy} onClick={() => choose("saleEdit")}>Editar venda</Button>}
+            {canEdit && !sale.pendingSync && !sale.cancelPending && <Button secondary disabled={busy} onClick={() => choose("saleEdit")}>{readDraft()?.version === (sale.version || 1) ? "Retomar edição" : "Editar venda"}</Button>}
             {canEdit && !sale.pendingSync && !sale.cancelPending && !sale.historical && !sale.tableId && !sale.additions?.length &&
               <Button secondary disabled={busy} className="text-red-600 dark:text-red-300" onClick={() => choose("saleCancel")}>Cancelar venda</Button>}
             {sale.status === "pending" && can(member, "sales.approve") && (
@@ -338,11 +398,45 @@ export function SaleDetail({
             </form>
           )}
           {!staged && action === "saleEdit" && <form onSubmit={stage} className="space-y-3">
-            <p className="text-sm">Ajuste as quantidades em unidades-base. Alterações serão registradas na auditoria. Valores já pagos exigem estorno para reduzir o total.</p>
+            <p className="text-sm">Ajuste as quantidades e os pagamentos. O histórico registra os valores anteriores, o responsável e o motivo.</p>
+            <h3 className="font-semibold">Itens da venda</h3>
             {(sale.items || []).map((item, index) => <Field key={index} label={item.product} type="number" min="0" max="1000000" step="1" required
               value={quantities[index] ?? item.quantity} onChange={e => setQuantities(old => old.map((q,i) => i === index ? Number(e.target.value) : q))}/>)}
-            <Field label="Motivo da edição" value={reason} maxLength={300} onChange={e => setReason(e.target.value)}/>
-            <Button disabled={busy}>Conferir edição</Button>
+            <div className="space-y-3 rounded-xl border border-slate-400/30 p-3">
+              <h3 className="font-semibold">Pagamentos da venda</h3>
+              <p className="text-xs">Altere a forma ou o valor, ou remova um pagamento. O preço dos itens permanece o já acordado.</p>
+              {editPayments.map((row, index) => {
+                const options = [...paymentOptions];
+                if (!options.some(option => option.id === row.method)) options.push({ id:row.method, label:row.label || row.method });
+                return <div key={index} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                  <Field label="Forma de pagamento"><select value={row.method} onChange={e => {
+                    const option = options.find(o => o.id === e.target.value);
+                    changePayment(index, { method:e.target.value, label:option?.label || "" });
+                  }}>{options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select></Field>
+                  <Field label="Valor recebido" type="number" min="0.01" step="0.01" required value={row.amount}
+                    onChange={e => changePayment(index, { amount:e.target.value })}/>
+                  <Button type="button" secondary className="text-red-600 dark:text-red-300"
+                    onClick={() => { setEditPayments(rows => rows.filter((_, i) => i !== index)); setPaymentConfirmed(false); }}>Remover</Button>
+                </div>;
+              })}
+              <Button type="button" secondary disabled={editPayments.length >= 30 || !paymentOptions.length}
+                onClick={() => {
+                  const amount = Math.max(0, newTotal - newPaid);
+                  setEditPayments(rows => [...rows, { method:paymentOptions[0].id, amount:(amount / 100).toFixed(2), label:paymentOptions[0].label }]);
+                  setPaymentConfirmed(false);
+                }}>Adicionar pagamento</Button>
+              <p className="text-sm">Total {m(newTotal)} · Pago {m(newPaid)} · Restante {m(newTotal - newPaid)}</p>
+              {!validPayments && <p role="alert" className="text-sm text-red-600">Confira os valores. Vendas sem cliente precisam estar integralmente pagas.</p>}
+              {paymentsChanged && sale.status === "completed" && <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1 w-auto" checked={paymentConfirmed} onChange={e => setPaymentConfirmed(e.target.checked)}/>
+                Confirmo que os estornos e novos recebimentos necessários já foram realizados nos meios de pagamento.
+              </label>}
+            </div>
+            <Field label="Motivo da edição" value={reason} maxLength={300} required={paymentsChanged} minLength={paymentsChanged ? 3 : undefined} onChange={e => setReason(e.target.value)}/>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={busy || !validPayments || (paymentsChanged && (reason.trim().length < 3 || (sale.status === "completed" && !paymentConfirmed)))}>Conferir edição</Button>
+              <Button type="button" secondary onClick={() => { clearDraft(); setAction(null); setStaged(null); }}>Descartar rascunho</Button>
+            </div>
           </form>}
           {!staged && action === "appendSale" && (
             <form onSubmit={stage} className="grid gap-4 sm:grid-cols-3">
@@ -382,8 +476,10 @@ export function SaleDetail({
             <form onSubmit={confirm} className="space-y-5">
               {action === "saleCancel" ? <div className="space-y-2"><p>Confirmar cancelamento desta venda?</p>
                 <p>Motivo: {staged.reason}</p>{refundAmount > 0 && <p>Devolução confirmada: {m(refundAmount)}</p>}</div>
-              : action === "saleEdit" ? <div className="space-y-2"><p>Confirmar alteração das quantidades?</p>
+              : action === "saleEdit" ? <div className="space-y-2"><p>Confirmar alteração da venda?</p>
                 <p>Novo total <b>{m((sale.items || []).reduce((sum,item,i) => sum + item.unitPrice * staged.quantities[i],0))}</b></p>
+                {staged.payments && <div><p>Pagamentos anteriores</p>{originalPayments.map((row, i) => <p key={i}>{row.method} · {m(row.amount)}</p>)}
+                  <p>Novos pagamentos</p>{staged.payments.length ? staged.payments.map((row, i) => <p key={i}>{row.method} · {m(row.amount)}</p>) : <p>Nenhum</p>}</div>}
                 <p>{staged.reason}</p></div> : action === "customerPayment" ? (
                 <>
                   <p className="text-2xl font-semibold">
