@@ -11,13 +11,15 @@ import { ManageItem } from "../components/ManageItem";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef, useEffect } from "react";
+import { VoicePanel, VoicePanelClose } from "../components/VoicePanel";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { announceOrbitFeedback } from "../application/orbitFeedback";
 import { Check, Eraser, X as XIcon, Bot, Mic, SlidersHorizontal, MessagesSquare, Lightbulb, ListChecks, CircleAlert, Package, Palette, Image as ImageIcon, FileText, Eye, ReceiptText, Coins, PencilLine, Sparkles, Settings2, Search, List as ListIcon, Archive, LayoutGrid, Table2 } from "lucide-react";
 import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Table, Cell } from "../components/ui";
+import { Button, Table, Cell } from "../components/ui";
+import { ProductField as Field, ProductFieldLabel, productFieldSymbols } from "../components/ProductField";
 import {
   can,
   cents,
@@ -319,17 +321,32 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     setSelectedVoiceProposals([]);
     setOrbitAssistantExpanded(false);
     setOrbitConversationExpanded(false);
-    setManualFieldsExpanded(false);
+    setManualFieldsExpanded(Boolean(product));
     setIdentityVisualExpanded(false);
-    setManualProductInfoExpanded(false);
+    setManualProductInfoExpanded(Boolean(product));
     setManualDescriptionExpanded(false);
     setManualPreviewExpanded(false);
     setManualInvoiceExpanded(false);
-    setManualPricingExpanded(false);
+    setManualPricingExpanded(Boolean(product));
     setVoiceSuggestionAction("accept");
     setVoiceResult({
       proposals: [], accepted: [], dismissed: [], notes: [],
       missing: missingVoiceFields(product, values), transcript: "", heard: "", message: "",
+    });
+  }
+  function openProductEditor(product) {
+    setOpenInventory(false);
+    setEdit(product);
+    setCreating(false);
+    setNewCardOpen(true);
+    resetVoiceProductForm(product);
+    clearProductImageSearch();
+    setBarcode(product.barcode || "");
+    setImageError("");
+    requestAnimationFrame(() => {
+      const heading = document.getElementById("product-edit-heading");
+      heading?.scrollIntoView({ block: "start" });
+      heading?.focus({ preventScroll: true });
     });
   }
   const storedProductCategories = Array.isArray(d.settings.productCategories) ? d.settings.productCategories : [];
@@ -1827,11 +1844,10 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   const selectedExample = selectedVoiceExample();
   return (
     <div className="space-y-6">
-      <section hidden={!voicePanelOpen || voicePurpose !== "search"} role="dialog" aria-label="Órbit por voz para produtos"
-        className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
+      <VoicePanel open={voicePanelOpen && voicePurpose === "search"} label="Órbit por voz para produtos">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
-          <Button type="button" secondary disabled={searchVoiceListening || voiceListening} onClick={() => setVoicePanelOpen?.(false)}>Fechar</Button>
+          <VoicePanelClose onClose={() => setVoicePanelOpen?.(false)} />
         </div>
         <ProductVoiceModes mode={voicePurpose} onChange={setVoicePurpose} canEdit={allowed} disabled={searchVoiceListening || voiceListening} />
         <div className="space-y-3 rounded-xl border border-cyan-300/40 p-3">
@@ -1854,7 +1870,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             </div>
           </div>}
         </div>
-      </section>
+      </VoicePanel>
       <details id="product-list-card" open={listCardOpen}
         onToggle={event => { if (event.target === event.currentTarget) setListCardOpen(event.currentTarget.open); }}
         className="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-700">
@@ -1892,7 +1908,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras" />
         </div>
         <div className="mb-4 grid gap-4 sm:grid-cols-3">
-          <Field label={u("category")}>
+          <Field label={u("category")} icon={productFieldSymbols.Tag}>
             <Autocomplete
               value={category}
               onChange={(id) => {
@@ -1903,7 +1919,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               options={categories.map((c) => ({ value: c, label: c }))}
             />
           </Field>
-          <Field label={u("allSizes")}>
+          <Field label={u("allSizes")} icon={productFieldSymbols.Layers3}>
             <select name="variantFilter" value={variantFilter} onChange={(e) => { setVariantFilter(e.target.value); setPage(1); }}>
               <option value="">{u("allSizes")}</option>
               {variants.map((variant) => <option key={variant} value={variant}>{variant}</option>)}
@@ -1951,8 +1967,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                 </div>
                 <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
                   <span>{p.stock} {p.unit} • {money(p.price, d.settings.currency)}</span>
-                  {allowed && !p.archived && <Button type="button" secondary onClick={() => { setOpenInventory(false); setEdit(p); setNewCardOpen(true); resetVoiceProductForm(p); clearProductImageSearch();
-      setCreating(false); setBarcode(p.barcode || ""); setImageError(""); requestAnimationFrame(() => document.getElementById("product-editor-card")?.scrollIntoView({block:"start"})); }}>{t("edit")}</Button>}
+                  {allowed && !p.archived && <Button type="button" secondary onClick={() => openProductEditor(p)}>{t("edit")}</Button>}
                 </div>
               </article>;
             })}
@@ -2021,13 +2036,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                   {allowed && !p.archived && (
                     <Button
                       secondary
-                      onClick={() => {
-                        setOpenInventory(false); setEdit(p); setNewCardOpen(true); resetVoiceProductForm(p); clearProductImageSearch();
-                        setCreating(false);
-                        setBarcode(p.barcode || "");
-                        setImageError("");
-                        requestAnimationFrame(() => document.getElementById("product-editor-card")?.scrollIntoView({block:"start"}));
-                      }}
+                      onClick={() => openProductEditor(p)}
                     >
                       {t("edit")}
                     </Button>
@@ -2069,11 +2078,11 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
           setNewCardOpen(event.currentTarget.open);
           if (!event.currentTarget.open && voicePurpose === "product") setVoicePanelOpen?.(false);
         }}
-        className="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-700">
+        className={`rounded-2xl border bg-surface shadow-sm ${edit ? "border-cyan-500 dark:border-cyan-700" : "border-slate-200 dark:border-slate-700"}`}>
         <summary onClick={event => { if (voiceListening) event.preventDefault(); }} className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
           <ProductSectionIcon icon={PencilLine} />
           <span className="min-w-0 flex-1"><span className="block font-semibold">{t(edit ? "products.edit" : "products.new")}</span>
-            <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">Cadastre um produto ou revise os dados em edição.</span></span>
+            <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">{t(edit ? "productEditorUX.editSummary" : "productEditorUX.newSummary")}</span></span>
           <ProductDisclosureIcon open={newCardOpen} />
         </summary>
         {(edit || creating) && <div className="border-t border-slate-200 p-5 dark:border-slate-700">
@@ -2091,10 +2100,18 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
              onChange={handleProductFormChange}
              className="grid gap-4 sm:grid-cols-3"
           >
-            <section hidden={!voicePanelOpen || voicePurpose !== "product"} role="dialog" aria-label="Órbit por voz" className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
+            {edit && <div className="sm:col-span-3 flex items-start gap-3 rounded-xl border border-cyan-500/50 bg-cyan-50 p-4 text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100">
+              <ProductSectionIcon icon={PencilLine}/>
+              <div className="min-w-0">
+                <h2 id="product-edit-heading" tabIndex={-1} className="scroll-mt-24 text-lg font-bold focus:outline-none">{t("productEditorUX.editing")}</h2>
+                <p className="break-words font-semibold">{edit.name}{edit.variant ? " · " + edit.variant : ""}{edit.sku ? " · " + edit.sku : ""}</p>
+                <p className="mt-1 text-sm">{t("productEditorUX.editHint")}</p>
+              </div>
+            </div>}
+            <VoicePanel open={voicePanelOpen && voicePurpose === "product"}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
-                <Button type="button" secondary disabled={voiceListening} onClick={() => setVoicePanelOpen(false)}>Fechar</Button>
+                <VoicePanelClose onClose={() => setVoicePanelOpen(false)} />
               </div>
               <ProductVoiceModes mode={voicePurpose} onChange={setVoicePurpose} canEdit={allowed} disabled={voiceListening || searchVoiceListening} />
               <OrbitAIStatus />
@@ -2618,7 +2635,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               </div>
             </details>
 
-            </section>
+            </VoicePanel>
 
             <details
               id="manual-product-fields"
@@ -2632,8 +2649,8 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
                   <ProductSectionIcon icon={PencilLine} />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">Preenchimento manual</span>
-                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Abra os grupos que deseja preencher. Todos começam recolhidos; o botão Salvar permanece disponível abaixo.</span>
+                  <span className="block font-semibold">{t(edit ? "productEditorUX.editInfo" : "productEditorUX.newInfo")}</span>
+                  <span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">{t(edit ? "productEditorUX.editInfoHint" : "productEditorUX.newInfoHint")}</span>
                 </span>
                 <ProductDisclosureIcon open={manualFieldsExpanded} />
               </summary>
@@ -2671,7 +2688,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             />
             </div>
             <div hidden={!voiceFieldVisible("category")}>
-              <Field label="Categoria / grupo" action={voiceFieldAction("category")}>
+              <Field name="category" label="Categoria / grupo" action={voiceFieldAction("category")}>
                 <select
                   name="category"
                   value={productFieldValue("category", edit?.category || "")}
@@ -2693,23 +2710,38 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                 </select>
               </Field>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button type="button" secondary onClick={() => openCategoryManager()}>Gerenciar categorias</Button>
+                {!showCategoryManager && <Button type="button" secondary onClick={() => openCategoryManager()}>Gerenciar categorias</Button>}
                 {categoryManagerMessage && !showCategoryManager && <span role="status" className="text-xs text-emerald-700 dark:text-emerald-300">{categoryManagerMessage}</span>}
               </div>
+
+            </div>
+            <div hidden={!voiceFieldVisible("variant")}>
+              <Field label={u("productSize")} name="variant" action={voiceFieldAction("variant")} defaultValue={edit?.variant || ""} placeholder="Ex.: 330 ml, 600 ml, 1 L" maxLength={60} />
+            </div>
+            <div hidden={!voiceFieldVisible("productFamily")}>
+              <Field label="Família / marca do produto" name="productFamily" action={voiceFieldAction("productFamily")} defaultValue={edit?.productFamily || ""} placeholder="Ex.: Marca ou linha do produto" maxLength={80} />
+            </div>
               {showCategoryManager && (
-                <section className="mt-3 space-y-3 rounded-xl border border-cyan-300/60 bg-cyan-50/50 p-3 dark:border-cyan-800 dark:bg-cyan-950/20" aria-label="Gerenciar categorias de produto">
-                  <div>
-                    <h3 className="font-semibold">{categoryEditingName ? `Editar categoria: ${categoryEditingName}` : "Criar nova categoria"}</h3>
+                <section className="sm:col-span-2 lg:col-span-3 mt-2 space-y-4 rounded-xl border border-cyan-300/60 bg-cyan-50/50 p-3 dark:border-cyan-800 dark:bg-cyan-950/20" aria-label="Gerenciar categorias de produto">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                    <h3 className="font-semibold">{categoryEditingName ? `Editar categoria: ${categoryEditingName}` : "Gerenciar categorias"}</h3>
                     <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">As categorias padrão já vêm com descrição e ícone. Você pode personalizar esses dados e adicionar categorias próprias.</p>
+                    </div>
+                    <button type="button" aria-label="Fechar gerenciador de categorias" title="Fechar gerenciador de categorias" disabled={categoryManagerBusy}
+                      className="grid size-10 shrink-0 place-items-center rounded-lg border border-red-300 bg-red-50 text-red-700 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600 disabled:opacity-50 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                      onClick={() => { setShowCategoryManager(false); setCategoryEditingName(""); setCategoryManagerError(""); }}><XIcon size={18} aria-hidden="true" /></button>
                   </div>
+                  <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                  <div className="space-y-3 rounded-xl border border-slate-300 p-4 dark:border-slate-700">
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-sm font-medium">Nome da categoria
+                    <label className="block text-sm font-medium"><ProductFieldLabel icon={productFieldSymbols.Type}>Nome da categoria</ProductFieldLabel>
                       <input className="mt-1 w-full" value={categoryDraftName} maxLength={60} disabled={categoryManagerBusy || Boolean(categoryEditingName && categoryRecord(categoryEditingName)?.isDefault)} onChange={(event) => setCategoryDraftName(event.target.value)} placeholder="Ex.: Mercearia" />
                     </label>
-                    <label className="block text-sm font-medium">Descrição
+                    <label className="block text-sm font-medium"><ProductFieldLabel icon={productFieldSymbols.FileText}>Descrição</ProductFieldLabel>
                       <input className="mt-1 w-full" value={categoryDraftDescription} maxLength={140} disabled={categoryManagerBusy} onChange={(event) => setCategoryDraftDescription(event.target.value)} placeholder="Explique quais produtos entram nesta categoria" />
                     </label>
-                    <label className="block text-sm font-medium sm:col-span-2">Ícone da categoria
+                    <label className="block text-sm font-medium sm:col-span-2"><ProductFieldLabel icon={productFieldSymbols.Palette}>Ícone da categoria</ProductFieldLabel>
                       <select className="mt-1 w-full" value={categoryDraftIcon} disabled={categoryManagerBusy} onChange={(event) => setCategoryDraftIcon(event.target.value)}>
                         {productIconOptions.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.glyph] || ICON_GLYPHS.package} {item.label}</option>)}
                       </select>
@@ -2717,13 +2749,13 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button type="button" disabled={categoryManagerBusy} onClick={saveProductCategory}>{categoryManagerBusy ? "Salvando…" : categoryEditingName ? "Salvar alterações" : "Criar categoria"}</Button>
-                    <Button type="button" secondary disabled={categoryManagerBusy} onClick={() => { setShowCategoryManager(false); setCategoryEditingName(""); setCategoryManagerError(""); }}>Fechar</Button>
                   </div>
                   {categoryManagerError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{categoryManagerError}</p>}
                   {categoryManagerMessage && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{categoryManagerMessage}</p>}
-                  <details className="rounded-lg border border-slate-300 p-2 dark:border-slate-700">
-                    <summary className="cursor-pointer font-medium">Categorias disponíveis ({productCategoryRecords.length})</summary>
-                    <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto">
+                  </div>
+                  <details className="rounded-xl border border-slate-300 p-4 dark:border-slate-700" open>
+                    <summary className="cursor-pointer font-semibold">Categorias disponíveis ({productCategoryRecords.length})</summary>
+                    <ul className="mt-3 max-h-80 space-y-2 overflow-y-auto">
                       {productCategoryRecords.map((item) => (
                         <li key={normalizeCategoryKey(item.name)} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-2 dark:border-slate-700">
                           <span className="min-w-0 flex-1">
@@ -2738,15 +2770,9 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                       ))}
                     </ul>
                   </details>
+                  </div>
                 </section>
               )}
-            </div>
-            <div hidden={!voiceFieldVisible("variant")}>
-              <Field label={u("productSize")} name="variant" action={voiceFieldAction("variant")} defaultValue={edit?.variant || ""} placeholder="Ex.: 330 ml, 600 ml, 1 L" maxLength={60} />
-            </div>
-            <div hidden={!voiceFieldVisible("productFamily")}>
-              <Field label="Família / marca do produto" name="productFamily" action={voiceFieldAction("productFamily")} defaultValue={edit?.productFamily || ""} placeholder="Ex.: Marca ou linha do produto" maxLength={80} />
-            </div>
                 </div>
               </details>
             <details
@@ -2762,7 +2788,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                 </span>
                 <ProductDisclosureIcon open={identityVisualExpanded} />
               </summary>
-              <div className="grid gap-3 border-t border-cyan-200 p-3 lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.7fr)] dark:border-cyan-900">
+              <div className={`grid gap-3 border-t border-cyan-200 p-3 dark:border-cyan-900 ${showIconManager ? "" : "lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.7fr)]"}`}>
                 <details
                   open={productIconExpanded}
                   onToggle={(event) => setProductIconExpanded(event.currentTarget.open)}
@@ -2773,8 +2799,9 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                     <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Ícone e cor do cartão</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Defina o ícone e a cor usados para identificar o produto.</span></span>
                     <ProductDisclosureIcon open={productIconExpanded} />
                   </summary>
+                  <div className="grid gap-3 border-t border-slate-300 pt-3 dark:border-slate-700">
                   <div>
-              <Field label={u("productIcon")} action={voiceFieldAction("productIcon")}>
+              <Field name="productIcon" label={u("productIcon")} action={voiceFieldAction("productIcon")}>
               <select name="productIcon" defaultValue={productIconOptions.some((item) => item.id === edit?.productIcon) ? edit.productIcon : productIconOptions.find((item) => item.id === "cart")?.id || productIconOptions[0]?.id}>
                 {productIconOptions.map((item) => <option key={item.id} value={item.id}>{ICON_GLYPHS[item.glyph] || ICON_GLYPHS.package} {item.label}</option>)}
               </select>
@@ -2813,31 +2840,53 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                   setProductPreviewRevision((revision) => revision + 1);
                 }}
               />
+              <div className="mt-3 space-y-2">
+                <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Cores sugeridas</p>
+                <div className="flex flex-wrap gap-2">
+                  {["#0f766e", "#2563eb", "#7c3aed", "#be123c", "#b45309", "#15803d", "#475569"].map((color) => (
+                    <button key={color} type="button" aria-label={"Selecionar cor " + color}
+                      aria-pressed={productFieldValue("productColor", edit?.productColor || "#0f766e").toLowerCase() === color}
+                      className="size-8 rounded-full border-2 border-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 aria-pressed:ring-2 aria-pressed:ring-cyan-500"
+                      style={{ backgroundColor: color }} onClick={() => {
+                        setProductFormValues((current) => ({ ...current, productColor: color }));
+                        setProductPreviewRevision((revision) => revision + 1);
+                      }} />
+                  ))}
+                </div>
+              </div>
             </div>
-            
+                  </div>
                   {member.role === "owner" && (
               <div>
-                <Button type="button" secondary onClick={() => setShowIconManager((open) => !open)}>
-                  {showIconManager ? "Fechar gerenciamento de ícones" : "Gerenciar ou criar ícones"}
-                </Button>
+                {!showIconManager && <Button type="button" secondary onClick={() => setShowIconManager(true)}>Gerenciar ou criar ícones</Button>}
                 {showIconManager && (
-                  <div className="mt-3 space-y-3 rounded-lg border p-3">
+                  <div className="mt-3 space-y-4 rounded-xl border border-cyan-300 p-4 dark:border-cyan-800">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="font-semibold">Gerenciar ícones da empresa</h3>
+                      <button type="button" aria-label="Fechar gerenciador de ícones" title="Fechar gerenciador de ícones" disabled={iconManagerBusy}
+                        className="grid size-10 shrink-0 place-items-center rounded-lg border border-red-300 bg-red-50 text-red-700 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600 disabled:opacity-50 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                        onClick={() => setShowIconManager(false)}><XIcon size={18} aria-hidden="true" /></button>
+                    </div>
                     <p className="text-sm">Os ícones padrão já vêm no Órbita. Você pode renomear ou remover cada um só desta empresa. Para criar um ícone, cole o SVG exportado de uma biblioteca como Bootstrap Icons ou React Icons, ou envie um arquivo .svg. O Órbita guarda uma cópia vetorial no cadastro da empresa; o código da biblioteca não é instalado no projeto.</p>
-                    <div className="grid gap-3">
+                    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                    <div className="space-y-3 rounded-xl border border-slate-300 p-4 dark:border-slate-700">
+                      <h4 className="font-semibold">Criar ícone</h4>
                       <Field label="Nome do novo ícone" name="customIconLabel" value={customIconLabel} onChange={(e) => setCustomIconLabel(e.target.value)} maxLength={40} placeholder="Ex.: Carro, Refrigerante, Ferramentas ou Limpeza" />
                       <label className="block space-y-1.5 text-sm font-medium">
-                        SVG do ícone
+                        <ProductFieldLabel icon={productFieldSymbols.FileText}>SVG do ícone</ProductFieldLabel>
                         <textarea name="customIconSvg" rows={5} value={customIconSvg} onChange={(e) => setCustomIconSvg(e.target.value)} placeholder={'<svg viewBox="0 0 24 24"><path d="..."/></svg>'} />
                         <span className="block text-xs text-slate-500">Cole o SVG completo ou envie o arquivo. Metadados como &lt;title&gt; e &lt;desc&gt; são removidos automaticamente.</span>
                       </label>
                       <label className="block space-y-1.5 text-sm font-medium">
-                        Enviar arquivo SVG
+                        <ProductFieldLabel icon={productFieldSymbols.FileText}>Enviar arquivo SVG</ProductFieldLabel>
                         <input name="customIconSvgFile" type="file" accept=".svg,image/svg+xml" onChange={(e) => readCustomIconFile(e.target.files?.[0])} />
                       </label>
                       <div><Button type="button" disabled={iconManagerBusy} onClick={createCustomProductIcon}>Criar ícone</Button></div>
                     </div>
+                    <div className="rounded-xl border border-slate-300 p-4 dark:border-slate-700">
+                    <h4 className="font-semibold">Ícones disponíveis ({productIconOptions.length})</h4>
                     {productIconOptions.length > 0 ? (
-                      <ul className="mt-3 space-y-2 text-sm">
+                      <ul className="mt-3 max-h-96 space-y-2 overflow-y-auto text-sm">
                         {productIconOptions.map((item) => (
                           <li key={item.id} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-lg border p-3">
                             <span className="grid h-10 w-10 place-items-center rounded-md bg-slate-100 text-xl dark:bg-slate-800" aria-hidden="true">{renderProductIcon(item, item.id)}</span>
@@ -2852,6 +2901,8 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                         ))}
                       </ul>
                     ) : <p className="mt-3 text-xs text-slate-500">Nenhum ícone ativo. Crie um novo SVG para continuar.</p>}
+                    </div>
+                    </div>
                     {iconManagerError && <p role="alert" className="text-sm text-red-600">{iconManagerError}</p>}
                   </div>
                 )}
@@ -2874,6 +2925,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 {(stagedImageId || edit?.imageId) && <ProductImage tenantId={tenantId} product={{ id: edit?.id || "", imageId: stagedImageId || edit?.imageId }} />}
                 <Field
+                  icon={productFieldSymbols.Image}
                   label="Anexar ou tirar foto"
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
@@ -3035,7 +3087,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               maxLength={200}
             />
             </div>
-            <Field label={u("namingMode")}>
+            <Field name="namingMode" label={u("namingMode")}>
               <select
                 name="namingMode"
                 defaultValue={edit?.namingMode || "friendly"}
@@ -3142,7 +3194,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
 
             {can(member, "stock.adjust") && d.settings?.enabledModules?.includes("stock") && <div className="space-y-3 rounded-xl border border-slate-300 p-4 sm:col-span-3 dark:border-slate-700">
               <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="w-auto" checked={openInventory} onChange={e => setOpenInventory(e.target.checked)} /> {edit ? "Ajustar estoque do produto" : "Registrar estoque inicial"}</label>
-              {openInventory && <InventoryCountFields key={edit?.id || "new"} initialStock={edit?.stock ?? 0} opening={!edit} />}
+              {openInventory && <InventoryCountFields productIcons key={edit?.id || "new"} initialStock={edit?.stock ?? 0} opening={!edit} />}
             </div>}
             <div className="sm:col-span-3 space-y-2">
               {missingRequiredProductFields.length > 0 && (
@@ -3151,7 +3203,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                 </p>
               )}
               <div className="flex items-end gap-3">
-                <Button disabled={busy || missingRequiredProductFields.length > 0}>{t("save")}</Button>
+                <Button disabled={busy || missingRequiredProductFields.length > 0}>{t(edit ? "productEditorUX.saveChanges" : "save")}</Button>
               {(edit || creating) && (
                 <Button
                   secondary
@@ -3181,3 +3233,4 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     </div>
   );
 }
+

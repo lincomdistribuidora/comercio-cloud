@@ -1,3 +1,4 @@
+import { isSellerAppPath } from "../domain/sellerApp.js";
 import { initializeApp } from "firebase/app";
 import { getAuth, connectAuthEmulator } from "firebase/auth";
 import {
@@ -20,7 +21,7 @@ function configure() {
     storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || `${env.VITE_FIREBASE_PROJECT_ID}.firebasestorage.app`,
     messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
     appId: env.VITE_FIREBASE_APP_ID,
-  });
+  }, isSellerAppPath(window.location.pathname) ? "orbita-seller" : "[DEFAULT]");
   const auth = getAuth(app);
   let db;
   try {

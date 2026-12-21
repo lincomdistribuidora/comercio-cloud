@@ -1,0 +1,24 @@
+.orbit-voice-content {
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.orbit-voice-content input,
+.orbit-voice-content select,
+.orbit-voice-content textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+@container (max-width: 440px) {
+  .orbit-voice-content [class*="grid-cols-"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .orbit-voice-content .flex-wrap {
+    row-gap: .5rem;
+  }
+}
+@container (max-width: 440px) {
+  .orbit-voice-content [class*="col-span-"] {
+    grid-column: auto !important;
+  }
+}

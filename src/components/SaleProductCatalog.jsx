@@ -1,6 +1,8 @@
+import { posCardColumns } from "../domain/posCardColumns.js";
+import { catalogFocus } from "../domain/saleWorkspace.js";
 import { DEFAULT_PRODUCT_CATEGORIES } from "../domain/productCategories";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Minus, Plus, LayoutGrid, ChevronDown, Search, X, Boxes } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Minus, Plus, LayoutGrid, List, ChevronDown, Search, X, Boxes } from "lucide-react";
 import { ProductIcon } from "./ProductPicker";
 import { ProductImage } from "./ProductImage";
 import { Button } from "./ui";
@@ -20,18 +22,72 @@ function More({ onMore, hasMore, root }) {
   return hasMore ? <div ref={ref} className="shrink-0"><button type="button" className="text-xs underline" onClick={onMore}>Carregar mais</button></div> : null;
 }
 
-export function SaleProductCatalog({ products, sales = [], settings, tenantId, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust }) {
+function CompactProductRow({ product, tenantId, settings, selected, count, price, onSelect, onAdjust }) {
+  return <tr id={"pos-product-" + product.id} className={"border-b border-slate-400/20 " + (selected ? "bg-cyan-500/10" : "")}>
+    <td className="py-1 pr-2">
+      <button type="button" aria-pressed={selected} onClick={() => onSelect(product.id)} className="flex w-full min-w-0 items-center gap-2 text-left text-sm font-semibold">
+        {product.imageId ? <ProductImage tenantId={tenantId} product={product} className="size-7" fallback={<ProductIcon product={product} settings={settings} compact/>}/>
+          : <ProductIcon product={product} settings={settings} compact/>}
+        <span className="min-w-0 truncate" title={product.name}>{product.namingMode === "invoice" && product.invoiceName ? product.invoiceName : product.name}</span>
+      </button>
+    </td>
+    <td className="whitespace-nowrap pr-2 text-xs tabular-nums">{product.stock} {product.unit}</td>
+    <td className="whitespace-nowrap pr-2 text-right text-sm font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+      {price.discounted && <span className="mr-1 text-xs text-slate-500 line-through">{money(price.original, settings.currency)}</span>}
+      {money(price.applied, settings.currency)}
+    </td>
+    <td className="whitespace-nowrap py-1">
+      <div className="flex items-center justify-end gap-1">
+        <button type="button" disabled={!count} aria-label={"Subtrair " + product.name} onClick={() => onAdjust(product.id,-1)} className="grid size-8 place-items-center rounded-lg border border-slate-400/30 disabled:opacity-40"><Minus size={15}/></button>
+        <b className="min-w-6 text-center text-sm tabular-nums">{count}</b>
+        <button type="button" aria-label={"Adicionar " + product.name} onClick={() => onAdjust(product.id,1)} className="grid size-8 place-items-center rounded-lg bg-emerald-700 text-white"><Plus size={15}/></button>
+        {product.packSize > 1 && <button type="button" onClick={() => onAdjust(product.id,product.packSize)} title={"Adicionar embalagem (" + product.packSize + ")"} aria-label={"Adicionar embalagem de " + product.name} className="rounded-lg border border-slate-400/30 px-2 py-1.5 text-xs">+ Emb.</button>}
+      </div>
+    </td>
+  </tr>;
+}
+
+export function SaleProductCatalog({ products, sales = [], settings, tenantId, viewerId, configurable = false, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust }) {
   const [query, setQuery] = useState(""), [filter, setFilter] = useState("");
   const [filterType, setFilterType] = useState("category"), [searchOpen, setSearchOpen] = useState(false);
   const size = filterType === "recent" ? 20 : salePageSize(settings.salePageSize), groupSize = salePageSize(settings.saleGroupPageSize);
   const [limit, setLimit] = useState(size), [groupLimit, setGroupLimit] = useState(groupSize);
+  const columnsKey = "orbita:pos-card-columns:" + tenantId + ":" + (viewerId || "local");
+  const [columns, setColumns] = useState(() => {
+    try { return posCardColumns(localStorage.getItem(columnsKey)); } catch { return posCardColumns(null); }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(columnsKey, String(columns)); } catch { /* Preferência opcional. */ }
+  }, [columnsKey, columns]);
+  const viewKey = "orbita:pos-catalog-view:" + tenantId;
+  const [view, setView] = useState(() => {
+    try { return localStorage.getItem(viewKey) === "list" ? "list" : "cards"; } catch { return "cards"; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(viewKey, view); } catch { /* Preferência opcional. */ }
+  }, [viewKey, view]);
+  const handledFocus = useRef(null);
   const listRef = useRef(null), groupRef = useRef(null), searchRef = useRef(null);
+  const [listHeight, setListHeight] = useState(480);
+  useLayoutEffect(() => {
+    if (view !== "list" || !listRef.current) return undefined;
+    const measure = () => {
+      const top = Math.max(0, listRef.current?.getBoundingClientRect().top || 0);
+      setListHeight(Math.max(180, Math.floor(window.innerHeight - top - 16)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const observer = globalThis.ResizeObserver ? new ResizeObserver(measure) : null;
+    if (listRef.current?.parentElement) observer?.observe(listRef.current.parentElement);
+    return () => { window.removeEventListener("resize", measure); observer?.disconnect(); };
+  }, [view, searchOpen]);
+
   const sorted = useMemo(() => [...products].sort((a,b) => a.name.localeCompare(b.name, settings.locale || "pt-BR")), [products, settings.locale]);
-  const normalize = value => String(value || "").trim().toLocaleLowerCase(settings.locale || "pt-BR");
+  const normalize = useCallback(value => String(value || "").trim().toLocaleLowerCase(settings.locale || "pt-BR"), [settings.locale]);
   const categoryRecords = new Map(DEFAULT_PRODUCT_CATEGORIES.map(c => [normalize(c.name), c]));
   for (const c of settings.productCategories || []) if (c?.name) categoryRecords.set(normalize(c.name), c);
-  const iconKey = product => JSON.stringify([product.productIcon || "cart",
-    /^#[0-9a-f]{6}$/i.test(product.productColor || "") ? product.productColor.toLowerCase() : "#0f766e"]);
+  const iconKey = useCallback(product => JSON.stringify([product.productIcon || "cart",
+    /^#[0-9a-f]{6}$/i.test(product.productColor || "") ? product.productColor.toLowerCase() : "#0f766e"]), []);
   const recentIds = useMemo(() => {
     const seen = new Set();
     const date = sale => {
@@ -72,25 +128,32 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, s
     [p.name,p.variant,p.sku,p.barcode,p.category,p.productFamily,p.invoiceName].join(" ").toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   if (activeType === "recent") filtered.sort((a,b) => recentIds.indexOf(a.id) - recentIds.indexOf(b.id));
   useEffect(() => {
-    if (!focusRequest?.id) return;
+    if (!focusRequest?.id || handledFocus.current === focusRequest.token) return;
+    const product = sorted.find(p => p.id === focusRequest.id);
+    if (!product) return;
     const frame = requestAnimationFrame(() => {
-      setFilter(""); setQuery("");
-      const index = sorted.findIndex(p => p.id === focusRequest.id);
-      setLimit(Math.max(size, Math.ceil((index + 1) / size) * size));
+      handledFocus.current = focusRequest.token;
+      const next = catalogFocus({ type:activeType, filter, product, recentIds, iconKey, normalize });
+      setFilterType(next.type); setFilter(next.filter); setQuery("");
+      const rows = next.type === "recent" ? recentIds : sorted.map(p => p.id);
+      const index = rows.indexOf(product.id);
+      const pageSize = next.type === "recent" ? 20 : size;
+      setLimit(Math.max(pageSize, Math.ceil((index + 1) / pageSize) * pageSize));
     });
     return () => cancelAnimationFrame(frame);
-  }, [focusRequest, sorted, size]);
+  }, [focusRequest, sorted, activeType, filter, recentIds, size, normalize, iconKey]);
   useEffect(() => {
     if (!focusRequest?.id) return;
     const frame = requestAnimationFrame(() => document.getElementById("pos-product-" + focusRequest.id)?.scrollIntoView({block:"nearest"}));
     return () => cancelAnimationFrame(frame);
-  }, [focusRequest, limit]);
+  }, [focusRequest, limit, filterType, filter]);
   function selectFilter(value) { setFilter(value); setLimit(size); if (listRef.current) listRef.current.scrollTop = 0; }
   function changeFilterType(value) {
     setFilterType(value); setFilter(""); setLimit(value === "recent" ? 20 : salePageSize(settings.salePageSize)); setGroupLimit(groupSize);
     if (groupRef.current) groupRef.current.scrollLeft = 0;
   }
   useEffect(() => { if (searchOpen) searchRef.current?.focus(); }, [searchOpen]);
+  const visibleLimit = view === "list" ? Math.max(limit, Math.ceil(listHeight / 36) + 8) : limit;
   return <section className="min-w-0 space-y-3">
     <div className="flex items-center gap-2">
       <label className="relative shrink-0">
@@ -107,6 +170,19 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, s
         className="rounded-lg border border-slate-400/30 p-2" onClick={() => { setSearchOpen(!searchOpen); if (searchOpen) { setQuery(""); setLimit(size); } }}>
         {searchOpen ? <X size={16}/> : <Search size={16}/>}
       </button>
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2" aria-label="Visualização dos produtos">
+        {configurable && view === "cards" && <label className="flex items-center gap-1 text-xs">
+          Colunas
+          <select aria-label="Colunas de produtos" value={columns} onChange={event => setColumns(posCardColumns(event.target.value))}
+            className="w-auto rounded-lg border border-slate-400/30 bg-surface px-2 py-1">
+            {Array.from({length:8}, (_,i) => i + 1).map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>}
+        {[["cards", LayoutGrid, "Cards"], ["list", List, "Lista"]].map(([value, Icon, label]) =>
+          <button key={value} type="button" aria-pressed={view === value} title={label} aria-label={label}
+            className={"rounded-lg border p-2 " + (view === value ? "border-cyan-500 bg-cyan-500/15" : "border-slate-400/30")}
+            onClick={() => setView(value)}><Icon size={16}/></button>)}
+      </div>
       {searchOpen && <input ref={searchRef} type="search" aria-label="Pesquisar produto ou código de barras"
         className="min-w-0 flex-1" placeholder="Produto ou código de barras" value={query}
         onChange={e => { setQuery(e.target.value); setLimit(size); }}/>}
@@ -123,16 +199,31 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, s
       </button>)}
       <More root={groupRef} hasMore={groupLimit < groupEntries.length} onMore={() => setGroupLimit(n => Math.min(n + groupSize,groupEntries.length))}/>
     </div>}
-    <div ref={listRef} className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+    <div ref={listRef} className={view === "list" ? "pos-catalog-results overflow-auto pr-1" : "pos-catalog-results max-h-[65vh] space-y-2 overflow-y-auto pr-1"}
+      style={view === "list" ? { maxHeight:listHeight } : undefined}>
+    {view === "list" ? <table className="w-full border-collapse text-left">
+      <thead className="sticky top-0 z-[1] bg-surface text-xs text-slate-500 dark:text-slate-300">
+        <tr className="border-b border-slate-400/30"><th className="py-1.5">Produto</th><th>Estoque</th><th className="pr-2 text-right">Preço</th><th className="text-right">Quantidade</th></tr>
+      </thead>
+      <tbody>{filtered.slice(0,visibleLimit).map(product => <CompactProductRow key={product.id} product={product} tenantId={tenantId} settings={settings}
+        selected={selectedId === product.id} count={items.filter(i => i.productId === product.id).reduce((n,i) => n + i.units,0)}
+        price={salePriceSummary(product, priceMethod)} onSelect={onSelect} onAdjust={onAdjust}/>)}</tbody>
+    </table> : <>
+      <div className="pos-product-card-grid" style={{ "--pos-columns":columns }}>
       {filtered.slice(0,limit).map(product => {
         const count = items.filter(i => i.productId === product.id).reduce((n,i) => n + i.units,0);
         const price = salePriceSummary(product, priceMethod), selected = selectedId === product.id;
-        return <article id={"pos-product-" + product.id} key={product.id} className={`min-w-0 space-y-2 rounded-xl border-2 p-3 ${selected ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}>
-          <button type="button" aria-pressed={selected} className="flex w-full items-center gap-2 text-left" onClick={() => onSelect(product.id)}>
-            {product.imageId ? <ProductImage tenantId={tenantId} product={product} fallback={<ProductIcon product={product} settings={settings}/>}/> : <ProductIcon product={product} settings={settings}/>}
-            <span className="min-w-0"><b className="block break-words">{product.namingMode === "invoice" && product.invoiceName ? product.invoiceName : product.name}</b>
-              <span className="text-xs">Estoque {product.stock} {product.unit}</span></span>
+        const color = /^#[0-9a-f]{6}$/i.test(product.productColor || "") ? product.productColor : "#0f766e";
+        return <article id={"pos-product-" + product.id} key={product.id}
+          style={view === "list" ? { borderLeftColor: color } : { borderTopColor: color }}
+          className={`${view === "list" ? "grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] border-l-4" : "space-y-2 border-t-4"} min-w-0 rounded-xl border-2 p-3 ${selected ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}>
+          <button type="button" aria-pressed={selected} className="flex w-full items-start justify-between gap-2 text-left" onClick={() => onSelect(product.id)}>
+            <span className="flex min-w-0 items-start gap-2">
+              {product.imageId && <ProductImage tenantId={tenantId} product={product} fallback={<span className="h-16 w-16 shrink-0 rounded-lg bg-slate-200 dark:bg-slate-700" aria-hidden="true"/>}/>}
+              <span className="min-w-0"><b className="block break-words">{product.namingMode === "invoice" && product.invoiceName ? product.invoiceName : product.name}</b>
+                <span className="text-xs">Estoque {product.stock} {product.unit}</span></span>
+            </span>
+            <ProductIcon product={product} settings={settings}/>
           </button>
           <div className="text-sm">{price.discounted && <span className="mr-2 text-slate-500 line-through">{money(price.original, settings.currency)}</span>}<strong className="text-emerald-600 dark:text-emerald-400">{money(price.applied, settings.currency)}</strong></div>
           <div className="flex items-center justify-between gap-2"><span className="text-sm">Qtd. <b>{count}</b></span>
@@ -142,8 +233,10 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, s
         </article>;
       })}
       </div>
+    </>}
       {!filtered.length && <p className="p-3 text-sm">Nenhum produto encontrado.</p>}
-      <More root={listRef} hasMore={limit < filtered.length} onMore={() => setLimit(n => Math.min(n + size,filtered.length))}/>
+      <More root={listRef} hasMore={visibleLimit < filtered.length} onMore={() => setLimit(Math.min(visibleLimit + size,filtered.length))}/>
     </div>
   </section>;
 }
+

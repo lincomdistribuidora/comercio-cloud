@@ -1,3 +1,4 @@
+import { isSellerAppPath } from "../domain/sellerApp.js";
 import { sharedLocal } from "../infrastructure/localServerRepository";
 import { localFileStore } from "../infrastructure/localFileStore";
 /** Publica somente imagens vinculadas à logo ou aos cardápios por endpoint local autenticado; sem base64 no banco. */
@@ -10,7 +11,7 @@ export async function syncPublicLogo(tenantId, id) {
     {
       method: "POST",
       credentials: "same-origin",
-      headers: { "Content-Type": blob.type },
+      headers: { "Content-Type": blob.type, ...(isSellerAppPath(window.location.pathname) ? { "X-Orbita-Session": "seller" } : {}) },
       body: blob,
     },
   );

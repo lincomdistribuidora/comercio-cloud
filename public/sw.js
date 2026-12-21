@@ -1,6 +1,6 @@
 const CACHE_NAME = "orbita-app-shell-__ORBITA_BUILD_ID__";
 const PRECACHE_ASSETS = /*__ORBITA_ASSETS__*/ [];
-const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/orbita-icon.svg", "/orbita-icon-192.png", "/orbita-icon-512.png"];
+const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/seller.webmanifest", "/vendedor/index.html", "/seller-icon.svg", "/seller-icon-192.png", "/seller-icon-512.png", "/orbita-icon.svg", "/orbita-icon-192.png", "/orbita-icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -140,4 +140,5 @@ self.addEventListener("fetch", (event) => {
     })());
   }
 });
+
 

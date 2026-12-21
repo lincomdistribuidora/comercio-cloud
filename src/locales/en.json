@@ -1,4 +1,19 @@
 {
+  "sellerHeaderUX": {"editing": "Editing", "sale": "Sales screen", "history": "My sales", "communication": "Communication center", "payment": "Payment", "confirm": "Confirm sale"},
+  "voiceWindowUX": {"resize": "Resize window", "width": "Width", "height": "Height", "reset": "Restore default size"},
+  "stockPolicyUX": {"title": "Inventory settings", "description": "Choose how to handle sales with insufficient stock.", "label": "Allow sales with insufficient stock", "hint": "When enabled, a sale may leave stock negative. This option does not issue tax invoices."},
+  "cardUX": {"details": "Details", "salesFilters": "Sales filters and list"},
+  "productEditorUX": {
+    "newInfo": "New product information",
+    "editInfo": "Product information being edited",
+    "newInfoHint": "Open the sections to enter the new product details.",
+    "editInfoHint": "Review the current details and change the fields you need.",
+    "newSummary": "Add a new product to the catalog.",
+    "editSummary": "Review and update the selected product.",
+    "editing": "You are editing a product",
+    "editHint": "Changes are only recorded when you save.",
+    "saveChanges": "Save changes"
+  },
   "storePassword": {
     "title": "Set store password",
     "enable": "Enable store password",
@@ -3178,3 +3193,4 @@
     "mediaFailures": "media pending"
   }
 }
+

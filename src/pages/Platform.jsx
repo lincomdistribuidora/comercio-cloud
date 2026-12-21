@@ -1,3 +1,4 @@
+import { AgendaAdministration } from "./PlatformAgenda";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { useTranslation } from "react-i18next";
@@ -31,6 +32,7 @@ const statusStyles = {
 /** Painel global do operador: visão administrativa não confunde propriedade da loja com administração da plataforma. */
 export function Platform({ user, section = "overview" }) {
   const { t } = useTranslation();
+  const [agendaOpen, setAgendaOpen] = useState(false);
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
@@ -212,7 +214,12 @@ export function Platform({ user, section = "overview" }) {
 
   return (
     <div className="space-y-6">
+{section === "agenda" && <AgendaAdministration />}
 {section === "overview" && <>
+      <details className="rounded-2xl border border-slate-500/30 p-4" onToggle={e => setAgendaOpen(e.currentTarget.open)}>
+        <summary className="cursor-pointer font-semibold">Agenda da plataforma</summary>
+        {agendaOpen && <div className="mt-4"><AgendaAdministration /></div>}
+      </details>
       <Card title="Administração da plataforma">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div><p className="text-sm text-slate-500 dark:text-slate-300">Acompanhe os estabelecimentos cadastrados, os responsáveis e a situação de cobrança.</p><p className="mt-2 text-sm"><b>{t("email")}:</b> {user.email}</p></div>
@@ -363,3 +370,4 @@ export function Platform({ user, section = "overview" }) {
     </div>
   );
 }
+

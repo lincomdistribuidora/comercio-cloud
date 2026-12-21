@@ -1,41 +1,54 @@
+import { sellerMediaUrl } from "../domain/sellerApp.js";
 import { sharedLocal } from "../infrastructure/localServerRepository";
 import { syncPublicLogo } from "../application/publicLogo";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { companyLogo } from "../application/companyLogo";
 import { Card, Button } from "./ui";
+import { Store } from "lucide-react";
 
 /** Nunca mantém a logo da empresa anterior durante troca ou leitura assíncrona. */
-export function CompanyLogo({ tenantId, settings, preview = false, loading = false }) {
+export function CompanyLogo({ tenantId, settings, preview = false, loading = false, compact = false }) {
   const { t } = useTranslation();
   const [image, setImage] = useState(null);
   const id = settings?.logoId;
   useEffect(() => {
     let active = true,
       url = "";
-    if (id)
-      companyLogo
-        .read(tenantId, id)
-        .then((blob) => {
-          if (active && blob) {
-            url = URL.createObjectURL(blob);
-            setImage({ tenantId, id, url });
-          } else if (active && sharedLocal && settings?.publicSite?.enabled) {
-            setImage({
-              tenantId,
-              id,
-              url: `/__orbita-media/${encodeURIComponent(tenantId)}/${encodeURIComponent(id)}`,
-            });
+    if (id) {
+      const load = async () => {
+        // O servidor local compartilha a imagem entre as sessões e os endereços do Chrome.
+        if (sharedLocal) {
+          const response = await fetch(sellerMediaUrl(tenantId, id, window.location.pathname), {
+            credentials: "same-origin", cache: "no-store",
+          }).catch(() => null);
+          if (response?.ok && response.headers.get("content-type")?.startsWith("image/")) {
+            const blob = await response.blob();
+            if (active) {
+              url = URL.createObjectURL(blob);
+              setImage({ tenantId, id, url });
+            }
+            return;
           }
-        })
-        .catch(() => {});
+        }
+        const blob = await companyLogo.read(tenantId, id);
+        if (active && blob) {
+          url = URL.createObjectURL(blob);
+          setImage({ tenantId, id, url });
+        }
+      };
+      void load().catch(() => {});
+    }
     return () => {
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [tenantId, id, settings?.publicSite?.enabled]);
+  }, [tenantId, id]);
   const current =
     image?.tenantId === tenantId && image.id === id ? image.url : "";
+  if (compact) return current
+    ? <img src={current} alt="" className="h-10 w-10 shrink-0 rounded-xl border border-slate-300 bg-white object-contain dark:border-slate-700" onError={() => setImage(null)}/>
+    : <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><Store size={21}/></span>;
   return current ? (
     <img
       src={current}
@@ -61,6 +74,10 @@ export function CompanyLogoSettings({ tenantId, settings, run, busy }) {
   const [uploading, setUploading] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
+  useEffect(() => {
+    // Recupera a mídia antiga deste navegador para o servidor compartilhado.
+    if (settings?.logoId) void syncPublicLogo(tenantId, settings.logoId).catch(() => {});
+  }, [tenantId, settings?.logoId]);
   async function upload(e) {
     const input = e.currentTarget,
       file = input.files?.[0];
@@ -148,3 +165,4 @@ export function CompanyLogoSettings({ tenantId, settings, run, busy }) {
     </Card>
   );
 }
+

@@ -18,7 +18,7 @@ test("logo pertence à unidade e só seu proprietário pode alterá-la; backup p
   await repo.command(first, "createEstablishment", { name: "Outra loja" });
   const second = (await repo.memberships()).find((t) => t.id !== first).id;
   const logo = crypto.randomUUID();
-  await repo.command(first, "settings", { logoId: logo });
+  await repo.command(first, "companyLogo", { logoId: logo });
   await repo.assertLogoAccess(first, false, logo);
   await assert.rejects(() => repo.assertLogoAccess(second, false, logo));
   assert.equal((await repo.read(second)).settings.logoId, undefined);
@@ -41,10 +41,10 @@ test("logo pertence à unidade e só seu proprietário pode alterá-la; backup p
   });
   await repo.assertLogoAccess(first, false, logo);
   await assert.rejects(() => repo.assertLogoAccess(first, true));
-  await assert.rejects(() => repo.command(first, "settings", { logoId: "" }));
+  await assert.rejects(() => repo.command(first, "companyLogo", { logoId: "" }));
   await repo.logout();
   await assert.rejects(() => repo.assertLogoAccess(first, false, logo));
   await repo.login("logo@teste.com", "LogoTeste123!");
-  await repo.command(first, "settings", { logoId: "" });
+  await repo.command(first, "companyLogo", { logoId: "" });
   assert.equal((await repo.read(first)).settings.logoId, "");
 });

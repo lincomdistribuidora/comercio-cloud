@@ -311,7 +311,7 @@ export function useWorkspace(activePage = "overview") {
       }
       if (result !== false) setNotice({ key: "saved" });
       if (targetTenantId === tenantId && targetTenantId) forgetTenantPages(targetTenantId);
-      if (["archiveEstablishment", "restoreBackup", "setPlan", "onboard", "settings", "employee", "createEstablishment"].includes(action)) {
+      if (["archiveEstablishment", "restoreBackup", "setPlan", "onboard", "settings", "stockPolicy", "employee", "createEstablishment"].includes(action)) {
         const memberships = await refreshMemberships();
         if (targetTenantId === tenantId && memberships.some((item) => item.id === targetTenantId)) {
           const partial = await repository.read(targetTenantId, tenant.member, pageKey);
@@ -375,4 +375,5 @@ export function useWorkspace(activePage = "overview") {
     setNotice,
   };
 }
+
 

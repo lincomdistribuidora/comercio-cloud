@@ -41,12 +41,14 @@ export function DeveloperQualityTimeline() {
   const [configured, setConfigured] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [warning, setWarning] = useState("");
 
   const refresh = useCallback(async () => {
     try {
       const { data } = await httpsCallable(firebase.functions, "developerContributions")({ action: "qualityHistory" });
       setReports(Array.isArray(data?.reports) ? data.reports : []);
       setConfigured(data?.configured === true);
+      setWarning(data?.warning || "");
     } catch (cause) {
       setError(cause?.message || "Não foi possível carregar o histórico de desenvolvimento.");
     } finally {
@@ -61,6 +63,7 @@ export function DeveloperQualityTimeline() {
         if (!active) return;
         setReports(Array.isArray(data?.reports) ? data.reports : []);
         setConfigured(data?.configured === true);
+      setWarning(data?.warning || "");
       })
       .catch(cause => {
         if (active) setError(cause?.message || "Não foi possível carregar o histórico de desenvolvimento.");
@@ -92,6 +95,7 @@ export function DeveloperQualityTimeline() {
       <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-3 dark:border-cyan-900 dark:bg-cyan-950/30"><p className="text-xs font-semibold text-cyan-800 dark:text-cyan-200">Último build · v{reports[0]?.version || "—"}</p><p className="mt-1 text-lg font-bold">{formatBytes(reports[0]?.buildMetrics?.totalBytes)}</p><p className="text-xs text-slate-600 dark:text-slate-300">gzip {formatBytes(reports[0]?.buildMetrics?.totalGzipBytes)} · {numberOrDash(reports[0]?.buildMetrics?.assetCount)} arquivos</p>{reports[1]?.buildMetrics?.totalBytes && reports[0]?.buildMetrics?.totalBytes ? <p className="mt-1 text-xs">Variação: {reports[0].buildMetrics.totalBytes >= reports[1].buildMetrics.totalBytes ? "+" : "−"}{formatBytes(Math.abs(reports[0].buildMetrics.totalBytes - reports[1].buildMetrics.totalBytes))} em relação à versão anterior</p> : <p className="mt-1 text-xs text-slate-500">A comparação aparece após a próxima execução.</p>}</div>
     </div>
 
+    {warning && <p role="status" className="mt-4 text-sm text-amber-700 dark:text-amber-300">{warning}</p>}
     {error && <p role="alert" className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
     {loading && <p role="status" className="mt-4 text-sm text-slate-500">Carregando execuções recentes…</p>}
     {!loading && !error && reports.length === 0 && <div className="mt-4 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">

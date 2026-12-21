@@ -1,8 +1,14 @@
+import { SellerInstallButton } from "./components/SellerInstallButton";
+import { isSellerAppPath } from "./domain/sellerApp.js";
 import { StoreCommunication } from "./pages/StoreCommunication";
 import { sellerPageAllowed } from "../functions/src/domain/sellerWorkspaceAccess.js";
 import { employeeLoginUrl, employeePathFromLocation } from "./domain/employeeAccess.js";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
+import { WorkspaceNavigator, workspacePageLabel } from "./components/WorkspaceNavigator";
+import { SkipToContent } from "./components/SkipToContent";
+import { usabilityLanguage } from "./domain/workspaceUsability";
+const PublicAgenda = lazy(() => import("./pages/PlatformAgenda.jsx").then(m => ({ default: m.PublicAgenda })));
 const Menus = lazy(() => import("./pages/Menus.jsx").then((m) => ({ default: m.Menus })));
 const TransportWorkspace = lazy(() => import("./pages/TransportWorkspace.jsx").then((m) => ({ default: m.TransportWorkspace })));
 const Storefront = lazy(() => import("./pages/Storefront.jsx").then((m) => ({ default: m.Storefront })));
@@ -70,6 +76,7 @@ import {
   Palette,
   Scissors,
   Award,
+  CalendarDays,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
@@ -91,12 +98,19 @@ const Usage = workspacePage("Usage");
 const Contacts = workspacePage("Contacts");
 const BarbershopWorkspace = lazy(() => import("./pages/BarbershopWorkspace.jsx").then((m) => ({ default: m.BarbershopWorkspace })));
 const BarbershopLoyalty = lazy(() => import("./pages/BarbershopLoyalty.jsx").then((m) => ({ default: m.BarbershopLoyalty })));
-import { Button, Field, Card } from "./components/ui";
+import { Button, Field, Card, WorkspaceCardLayout } from "./components/ui";
 import { PageLoadBoundary } from "./components/PageLoadBoundary";
 import { ClientErrorReporter } from "./components/ClientErrorReporter";
 import { recordClientError } from "./observability/clientErrors";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
+  const [standalonePlatformPage, setStandalonePlatformPage] = useState("platform");
+  const [publicAgendaRoute, setPublicAgendaRoute] = useState(() => /^#\/?agenda(?:\?|$)/.test(window.location.hash));
+  useEffect(() => {
+    const update = () => setPublicAgendaRoute(/^#\/?agenda(?:\?|$)/.test(window.location.hash));
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
   const [page, setPage] = useState("overview");
   const [visitedPages, setVisitedPages] = useState(["overview"]);
   const [activeVoiceListening, setActiveVoiceListening] = useState(false);
@@ -213,7 +227,8 @@ export default function App() {
     else document.documentElement.dataset.colorVision = profile;
     return () => { delete document.documentElement.dataset.colorVision; };
   }, [appData?.settings?.accessibilityProfile]);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const navigationLanguage = usabilityLanguage(i18n.resolvedLanguage || i18n.language);
   const feedback = useMemo(() => w.error
     ? { kind: "error", text: w.error, key: `error:${w.error}` }
     : w.notice
@@ -266,8 +281,30 @@ export default function App() {
   const [sellerSection, setSellerSection] = useState("sale");
   const [sellerVisit, setSellerVisit] = useState(0);
   const [sellerSaleStep, setSellerSaleStep] = useState(0);
+  const [editingSaleName, setEditingSaleName] = useState("");
   const [sellerVoiceOpen, setSellerVoiceOpen] = useState(false);
   const [productVoiceOpen, setProductVoiceOpen] = useState(false);
+  useEffect(() => {
+    const onHeaderInteraction = (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const header = target.closest("[data-help-header]");
+      // Mantém aberto somente o painel do controle acionado.
+      document.querySelectorAll("[data-help-header] details[open]").forEach((details) => {
+        if (!details.contains(target)) details.open = false;
+      });
+      if (header && !target.closest("[data-voice-trigger]") && (sellerVoiceOpen || productVoiceOpen)) {
+        globalThis.dispatchEvent?.(new CustomEvent("orbita:stop-voice"));
+        setSellerVoiceOpen(false);
+        setProductVoiceOpen(false);
+      }
+      if (header && target.closest("[data-voice-trigger]") && (sellerVoiceOpen || productVoiceOpen)) {
+        globalThis.dispatchEvent?.(new CustomEvent("orbita:stop-voice"));
+      }
+    };
+    document.addEventListener("click", onHeaderInteraction, true);
+    return () => document.removeEventListener("click", onHeaderInteraction, true);
+  }, [sellerVoiceOpen, productVoiceOpen]);
   useEffect(() => {
     if (!sellerMenuOpen) return undefined;
     const close = event => { if (event.key === "Escape") setSellerMenuOpen(false); };
@@ -290,7 +327,7 @@ export default function App() {
     window.history.replaceState(
       null,
       "",
-      `${employeePathFromLocation(window.location) ? "/" : window.location.pathname}${query ? `?${query}` : ""}#/app`,
+      `${employeePathFromLocation(window.location) ? (isSellerAppPath(window.location.pathname) ? "/vendedor/" : "/") : window.location.pathname}${query ? `?${query}` : ""}#/app`,
     );
     const sameSessionUser = lastPageUserUid.current === currentUserUid;
     lastPageUserUid.current = currentUserUid;
@@ -379,6 +416,9 @@ export default function App() {
     pageScrollPositions.current[destination] = scrollY;
     commitNavigation(destination);
   }
+  if (publicAgendaRoute) return (
+    <Suspense fallback={<main role="status">{t("loading")}</main>}><PublicAgenda /></Suspense>
+  );
   if (storefrontRoute(window.location))
     return (
       <Suspense fallback={<main className="grid min-h-screen place-items-center"><p role="status" aria-live="polite">{t("loading")}</p></main>}>
@@ -388,9 +428,12 @@ export default function App() {
   if (workspaceLoading || (w.user && splashMinimumVisible))
     return <LoadingSplash tenantId={w.tenantId} settings={appData?.settings} message={t("loading")} />;
   if (!w.user) return (
-    <Suspense fallback={<main className="grid min-h-screen place-items-center"><p role="status" aria-live="polite">{t("loading")}</p></main>}>
-      <PublicSite theme={theme} toggleTheme={toggleTheme} />
-    </Suspense>
+    <>
+      {isSellerAppPath(window.location.pathname) && <div className="fixed right-4 top-4 z-50"><SellerInstallButton /></div>}
+      <Suspense fallback={<main className="grid min-h-screen place-items-center"><p role="status" aria-live="polite">{t("loading")}</p></main>}>
+        <PublicSite theme={theme} toggleTheme={toggleTheme} />
+      </Suspense>
+    </>
   );
   if (w.employeeAccessDenied) return <main className="mx-auto max-w-lg space-y-4 p-8">
     <h1 className="text-xl font-bold">{t("employeeAccess.title")}</h1>
@@ -436,6 +479,7 @@ export default function App() {
   if (!w.tenant && w.user.platformAdmin && !showAdminCompanySetup)
     return (
       <div className="min-h-screen bg-mist text-ink lg:flex">
+        <SkipToContent target="platform-content" />
         <aside className="flex w-full shrink-0 flex-col gap-5 border-b border-slate-200 bg-surface p-4 dark:border-slate-700 lg:min-h-screen lg:w-72 lg:border-b-0 lg:border-r">
           <h1 className="text-2xl font-bold text-brand">◉ {t("brand")}</h1>
           <div className="rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
@@ -445,9 +489,14 @@ export default function App() {
           </div>
           <nav aria-label="Navegação da plataforma" className="space-y-2">
             <p className="px-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Administração</p>
-            <div className="flex items-center gap-3 rounded-xl bg-brand/10 px-3 py-3 font-semibold text-brand">
+            <button type="button" onClick={() => setStandalonePlatformPage("platform")} aria-current={standalonePlatformPage === "platform" ? "page" : undefined}
+              className="flex w-full items-center gap-3 rounded-xl bg-brand/10 px-3 py-3 text-left font-semibold text-brand">
               <ShieldCheck size={18} /> Painel da plataforma
-            </div>
+            </button>
+            <button type="button" onClick={() => setStandalonePlatformPage("platformAgenda")} aria-current={standalonePlatformPage === "platformAgenda" ? "page" : undefined}
+              className="flex w-full items-center gap-3 rounded-xl border border-slate-300/60 px-3 py-3 text-left dark:border-slate-700">
+              <CalendarDays size={18}/> {workspacePageLabel("platformAgenda", t, navigationLanguage)}
+            </button>
           </nav>
           <button type="button" onClick={() => repository.logout()} className="mt-auto rounded-xl border border-red-200 px-3 py-2 text-left text-sm font-semibold text-red-700 dark:border-red-900 dark:text-red-300">{t("logout")}</button>
         </aside>
@@ -455,18 +504,23 @@ export default function App() {
           <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-surface/95 px-4 backdrop-blur dark:border-slate-700 sm:px-6">
             <div><p className="text-xs text-slate-500">Administração da plataforma</p><h2 className="font-semibold">Painel</h2></div>
             <div className="flex items-center gap-2">
+              <PosInfo page={standalonePlatformPage} />
               <NotificationControls user={w.user} tenantId="" />
               <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} title={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700">{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button>
             </div>
           </header>
-          <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
-            <Card title="Cadastro de empresas opcional">
+          <main id="platform-content" tabIndex={-1} className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
+            <WorkspaceNavigator pages={[["platform", ShieldCheck], ["platformAgenda", CalendarDays]]}
+              current={standalonePlatformPage} onNavigate={setStandalonePlatformPage} />
+            <WorkspaceCardLayout>
+            {standalonePlatformPage === "platform" && <Card title="Cadastro de empresas opcional">
               <p className="text-sm text-slate-600 dark:text-slate-300">Você entrou direto no painel da Órbita. Nenhuma empresa precisa ser criada agora; quando quiser, use o atalho no seletor ao lado.</p>
               <Button className="mt-4" onClick={() => setShowAdminCompanySetup(true)}>Cadastrar nova empresa para a Órbita</Button>
-            </Card>
+            </Card>}
             <Suspense fallback={<p role="status" className="p-4 text-sm text-slate-500">Carregando painel…</p>}>
-              <Platform user={w.user} run={w.run} busy={w.busy} section="overview" />
+              <Platform user={w.user} run={w.run} busy={w.busy} section={standalonePlatformPage === "platformAgenda" ? "agenda" : "overview"} />
             </Suspense>
+            </WorkspaceCardLayout>
           </main>
         </div>
         {supportReporter}
@@ -527,7 +581,7 @@ export default function App() {
     ["platformTransport", Truck],
     ["platformPlans", BookOpen], ["platformBilling", Wallet],
     ["platformUsage", Activity], ["platformPayments", Wallet],
-    ["platformNotifications", ShieldCheck],
+    ["platformNotifications", ShieldCheck], ["platformAgenda", CalendarDays],
   ] : [
     ...(member.role === "owner" || w.user.platformAdmin ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
@@ -561,7 +615,7 @@ export default function App() {
     ] : []),
   ];
   const props = {
-    sellerMode, sellerSection, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
+    sellerMode, sellerSection, onActiveSaleNameChange: setEditingSaleName, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
     productVoiceOpen, setProductVoiceOpen,
     data: w.data,
     member,
@@ -622,6 +676,7 @@ export default function App() {
     platformUsage: Platform,
     platformPayments: Platform,
     platformNotifications: Platform,
+    platformAgenda: Platform,
     platformDevelopers: Platform,
     platformTransport: Platform,
     transport: TransportWorkspace,
@@ -631,6 +686,24 @@ export default function App() {
   };
   const visiblePages = pages.filter(([id]) => member.role !== "seller" || (id !== "overview" && sellerPageAllowed(member, id)));
   const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : member.role === "seller" ? "sales" : "overview";
+  const navigationPages = sellerMode
+    ? visiblePages.flatMap(([id, Icon]) => id === "sales" ? [["sellerSale", Icon], ["sellerHistory", Icon]] : [[id, Icon]])
+    : visiblePages;
+  const navigationCurrent = sellerMode && effectivePage === "sales"
+    ? sellerSection === "history" ? "sellerHistory" : "sellerSale"
+    : effectivePage;
+  function navigateWorkspace(id) {
+    if (sellerMode) setSellerVoiceOpen(false);
+    if (sellerMode && (id === "sellerSale" || id === "sellerHistory")) {
+      setSellerVoiceOpen(false);
+      setSellerSaleStep(0);
+      setSellerSection(id === "sellerHistory" ? "history" : "sale");
+      setSellerVisit(n => n + 1);
+      navigateFromCurrentPage("sales");
+    } else {
+      navigateFromCurrentPage(id);
+    }
+  }
   return (
     <PanelBackContext.Provider value={backRegistry.register}>
       <div
@@ -650,6 +723,7 @@ export default function App() {
           appData?.settings?.fontFamily,
         )}
       >
+        <SkipToContent target="workspace-content" />
         {mobile && !sellerMode && (
           <button
             type="button"
@@ -721,12 +795,13 @@ export default function App() {
                   navigate(key);
                   setMobile(false);
                 }}
-                title={t("nav." + key)}
-                aria-label={t("nav." + key)}
+                title={workspacePageLabel(key, t, navigationLanguage)}
+                aria-label={workspacePageLabel(key, t, navigationLanguage)}
+                aria-current={page === key ? "page" : undefined}
                 className={`flex w-full items-center rounded-xl py-3 text-sm ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"} ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
               >
                 <Icon size={18} className="shrink-0" />
-                <span className={compactSidebar ? "sr-only" : ""}>{key === "platformDevelopers" ? "Desenvolvedores" : key === "platformTransport" ? "Transporte coletivo" : key === "communication" ? "Comunicação" : t("nav." + key)}</span>
+                <span className={compactSidebar ? "sr-only" : ""}>{workspacePageLabel(key, t, navigationLanguage)}</span>
               </button>
               </Fragment>
             ))}
@@ -781,29 +856,50 @@ export default function App() {
         {sellerMode && sellerMenuOpen && <div className="fixed inset-0 z-50 flex items-start justify-end bg-black/50 p-4 pt-16" onClick={() => setSellerMenuOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label="Menu do vendedor" className="w-full max-w-xs space-y-2 rounded-2xl bg-surface p-4 shadow-xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between"><b>Menu do vendedor</b><button type="button" onClick={() => setSellerMenuOpen(false)} aria-label="Fechar menu">✕</button></div>
-            {[["sale","Venda por grupo"],["history","Consultar minhas vendas"],["communication","Central de comunicação"]].map(([key,label]) =>
+            {[["sale",t("sellerHeaderUX.sale")],["history","Consultar minhas vendas"],["communication","Central de comunicação"]].map(([key,label]) =>
               <button key={key} type="button" className="block w-full rounded-xl border border-slate-400/30 p-3 text-left"
                 onClick={() => { setSellerVoiceOpen(false); setSellerSaleStep(0); if (key !== "communication") { setSellerSection(key); setSellerVisit(n => n + 1); } setSellerMenuOpen(false); navigate(key === "communication" ? "communication" : "sales"); }}>
                 {label}</button>)}
+            <div className="grid grid-cols-2 gap-2 border-t border-slate-300 pt-3 dark:border-slate-700">
+              {[["light", Sun, "Modo claro"], ["dark", Moon, "Modo escuro"]].map(([mode, Icon, label]) =>
+                <button key={mode} type="button" aria-pressed={theme === mode}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-400/40 p-3 text-sm aria-pressed:border-emerald-500 aria-pressed:text-emerald-700 dark:aria-pressed:text-emerald-300"
+                  onClick={() => { if (theme !== mode) toggleTheme(); }}><Icon size={17} aria-hidden="true" />{label}</button>
+              )}
+            </div>
             <button type="button" className="block w-full p-3 text-left text-sm" onClick={() => repository.logout()}>Sair da conta</button>
           </div>
         </div>}
-        <main className="min-w-0 flex-1">
+        <main className={"min-w-0 flex-1" + (sellerMode && effectivePage === "sales" && sellerSection === "sale" ? " seller-pos-screen" : "")}>
           <header
             data-help-header
             className={sellerMode ? "sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-3 py-2 dark:border-slate-700 sm:px-6" : "sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"}
           >
             {sellerMode && <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
-              <h1 className="mr-auto text-lg font-semibold">{effectivePage === "communication" ? "Central de comunicação" : sellerSection === "history" ? "Minhas vendas" : ["Venda por grupo", "Pagamento", "Confirmar venda"][sellerSaleStep] || "Venda por grupo"}</h1>
+              <div className="mr-auto flex min-w-0 items-center gap-3">
+                <CompanyLogo key={w.tenantId + ":" + (appData?.settings?.logoId || "")} tenantId={w.tenantId} settings={appData?.settings} compact />
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                  <h1 className="break-words text-lg font-semibold">{appData?.settings?.name || w.tenant.name || t("brand")}</h1>
+                  <span className="text-sm text-slate-600 dark:text-slate-300">› {effectivePage === "communication" ? t("sellerHeaderUX.communication") : sellerSection === "history" ? t("sellerHeaderUX.history") : sellerSaleStep === 1 ? t("sellerHeaderUX.payment") : sellerSaleStep > 1 ? t("sellerHeaderUX.confirm") : t("sellerHeaderUX.sale")}</span>
+                  {effectivePage === "sales" && sellerSection === "sale" && editingSaleName && <span className="text-sm text-slate-600 dark:text-slate-300">› {t("sellerHeaderUX.editing")} <b>{editingSaleName}</b></span>}
+                </div>
+              </div>
+              <div className="mx-auto"><WorkspaceNavigator headerOnly pages={navigationPages} current={navigationCurrent} onNavigate={navigateWorkspace} /></div>
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-              {effectivePage === "sales" && sellerSection === "sale" && <button type="button" aria-expanded={sellerVoiceOpen}
+              {effectivePage === "sales" && sellerSection === "sale" && <button type="button" data-voice-trigger aria-expanded={sellerVoiceOpen}
                 onClick={() => setSellerVoiceOpen(open => !open)} className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold">
                 <Bot size={19}/> <span>Órbit por voz</span>
               </button>}
+              <SellerInstallButton loginPath={w.tenant?.loginPath} />
               <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
               <StorageStatus userId={w.user?.uid} />
               <div className="hidden min-w-0 sm:block"><SessionGreeting user={w.user} member={member} showPhoto={false} /></div>
-              <PosInfo section={effectivePage === "communication" ? "communication" : sellerSection} saleStep={sellerSaleStep} />
+              <PosInfo page={navigationCurrent} saleStep={effectivePage === "sales" ? sellerSaleStep : 0} />
+              <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
+                title={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
+                className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-400/40">
+                {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+              </button>
               <button type="button" aria-label="Menu do vendedor" aria-expanded={sellerMenuOpen}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-400/40"
                 onClick={() => setSellerMenuOpen(true)}><Menu size={20}/></button>
@@ -836,9 +932,10 @@ export default function App() {
                 <b className="font-medium text-ink">{t("nav." + page)}</b>
               </span>}
             </div>}
+            {!sellerMode && <WorkspaceNavigator headerOnly pages={navigationPages} current={navigationCurrent} onNavigate={navigateWorkspace} />}
             {!sellerMode && <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-1 sm:justify-end xl:flex-none">
-                {effectivePage === "products" && <button type="button"
+                {effectivePage === "products" && <button type="button" data-voice-trigger
                   aria-expanded={productVoiceOpen} disabled={productVoiceOpen && activeVoiceListening}
                   onClick={() => setProductVoiceOpen(open => !open)}
                   className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold disabled:opacity-60">
@@ -846,6 +943,7 @@ export default function App() {
                 </button>}
                 <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
                 <StorageStatus userId={w.user?.uid} />
+                <PosInfo page={navigationCurrent} />
               </div>
               <div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto sm:gap-3">
                 <div className="w-[min(42vw,16rem)] min-w-0 shrink-0 xl:w-56 xl:max-w-none xl:flex-none">
@@ -874,7 +972,7 @@ export default function App() {
               </div>
             </div>}
           </header>
-          <div className="w-full p-4 lg:p-6">
+          <div id="workspace-content" tabIndex={-1} className="w-full scroll-mt-24 p-4 lg:p-6">
             {!isFirebase && (
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
                 <span>
@@ -998,6 +1096,7 @@ export default function App() {
                           key={w.tenantId + ":" + pageKey}
                           onReturn={() => navigate(w.user.platformAdmin ? "platform" : "overview")}
                         >
+                          <WorkspaceCardLayout>
                           <Suspense fallback={<Card>{t("loading")}</Card>}>
                             {Page ? (
                               <Page
@@ -1021,6 +1120,7 @@ export default function App() {
                               />
                             )}
                           </Suspense>
+                          </WorkspaceCardLayout>
                         </PageLoadBoundary>
                       </PanelBackContext.Provider>
                     </section>
@@ -1092,4 +1192,5 @@ export default function App() {
     </PanelBackContext.Provider>
   );
 }
+
 

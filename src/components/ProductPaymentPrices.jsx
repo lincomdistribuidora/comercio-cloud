@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { paymentChoices, validatePaymentPrices, unitFromPackage, productDiscountEnabled, adjustmentValue, adjustmentPrice, convertAdjustment } from "../../functions/src/domain/paymentPrices.js";
-import { Card, Field } from "./ui";
+import { Card } from "./ui";
+import { ProductField as Field, productFieldSymbols } from "./ProductField";
 
 const numberText = cents => (cents / 100).toFixed(2);
 export function ProductPaymentPrices({ initial = [], product, canManage, settings, basePrice, packSize, onUnitPriceChange, children }) {
@@ -44,7 +45,7 @@ export function ProductPaymentPrices({ initial = [], product, canManage, setting
     <Card title="Preço original da empresa" collapsible defaultOpen description="Preço padrão de venda do produto.">
       <div className="grid gap-3 sm:grid-cols-2">
         {children}
-        <Field label="Preço da embalagem fechada">
+        <Field label="Preço da embalagem fechada" icon={productFieldSymbols.Box}>
           <input type="number" min="0" step="0.01" value={packageDraft ?? (base != null && Number.isSafeInteger(base) && factor > 0 ? numberText(base * factor) : "")}
             onChange={e => changePackage(e.target.value)} onBlur={() => setPackageDraft(null)} />
         </Field>
@@ -63,13 +64,13 @@ export function ProductPaymentPrices({ initial = [], product, canManage, setting
           const price = encoded.find(item => item.id === method.id)?.price ?? base;
           return <section key={method.id} className="grid items-end gap-2 rounded-lg border border-slate-300 p-2 sm:grid-cols-[1fr_1fr_1fr_1fr] dark:border-slate-700">
             <p className="self-center font-semibold">{method.label}</p>
-            <Field label="Tipo de ajuste"><select value={row.mode} onChange={e => {
+            <Field label="Tipo de ajuste" icon={productFieldSymbols.Layers3}><select value={row.mode} onChange={e => {
               const mode = e.target.value;
               update(method.id, { mode, value:convertAdjustment(base, row.mode, row.value, mode) });
             }}>
               <option value="amount">Desconto em R$</option><option value="percent">Desconto em %</option><option value="price">Preço final em R$</option>
             </select></Field>
-            <Field label={row.mode === "price" ? "Preço final" : row.mode === "percent" ? "Desconto (%)" : "Desconto (R$)"}>
+            <Field icon={productFieldSymbols.Percent} label={row.mode === "price" ? "Preço final" : row.mode === "percent" ? "Desconto (%)" : "Desconto (R$)"}>
               <input type="text" inputMode="decimal" value={row.value} placeholder="Sem ajuste"
                 onChange={e => update(method.id, { value:e.target.value })} />
             </Field>
@@ -81,3 +82,4 @@ export function ProductPaymentPrices({ initial = [], product, canManage, setting
     </Card>
   </div>;
 }
+

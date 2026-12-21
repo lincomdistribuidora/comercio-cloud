@@ -1,6 +1,7 @@
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
+import { recentQualityArtifacts } from "./qualityArtifacts.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 import { buildDeveloperRulesets } from "./githubBranchRules.js";
 
@@ -194,13 +195,22 @@ export const developerContributions = onCall({
     }
     if (process.env.FUNCTIONS_EMULATOR === "true" && !getGithubToken()) return { configured: false, reports: [] };
     const response = await githubFetch("/repos/" + githubRepository + "/contents/reports/history.json?ref=quality-history");
-    if (response.status === 404) return { configured: false, reports: [] };
-    if (response.status < 200 || response.status >= 300) {
+    if (response.status !== 404 && (response.status < 200 || response.status >= 300)) {
       throw new HttpsError("unavailable", "Não foi possível carregar o histórico de qualidade do GitHub (HTTP " + response.status + ").");
     }
-    let stored;
-    try { stored = JSON.parse(Buffer.from(String(response.data?.content || ""), "base64").toString("utf8")); }
-    catch { throw new HttpsError("data-loss", "O histórico de qualidade armazenado no GitHub está inválido."); }
+    let stored = { reports: [] };
+    if (response.status !== 404) {
+      try { stored = JSON.parse(Buffer.from(String(response.data?.content || ""), "base64").toString("utf8")); }
+      catch { throw new HttpsError("data-loss", "O histórico de qualidade armazenado no GitHub está inválido."); }
+    }
+    let warning = "";
+    try {
+      const recent = await recentQualityArtifacts(getGithubToken());
+      const byId = new Map([...(stored.reports || []), ...recent].map(report => [report.id, report]));
+      stored = { reports: [...byId.values()].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)) };
+    } catch (error) {
+      warning = String(error.message || "Não foi possível consultar os artifacts do GitHub Actions.").slice(0, 250);
+    }
     const reports = Array.isArray(stored?.reports) ? stored.reports.slice(-50).reverse().map(item => ({
       id: String(item.id || "").slice(0, 80),
       createdAt: String(item.createdAt || "").slice(0, 40),
@@ -259,7 +269,7 @@ export const developerContributions = onCall({
         qualityGate: String(item.sonar?.qualityGate || "not_configured"),
       },
     })) : [];
-    return { configured: true, reports };
+    return { configured: true, reports, warning };
   }
 
 

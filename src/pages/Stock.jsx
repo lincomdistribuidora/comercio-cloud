@@ -5,7 +5,7 @@ import { Autocomplete } from "../components/Autocomplete";
 import { StockInventory } from "../components/StockInventory";
 import { StockHistory } from "../components/StockHistory";
 import { stockStatus } from "../domain/inventoryReports";
-import { Plus } from "lucide-react";
+import { Plus, Settings2 } from "lucide-react";
 import { ProductIcon } from "../components/ProductPicker";
 import { ProductImage } from "../components/ProductImage";
 import { useState } from "react";
@@ -33,6 +33,8 @@ export function Stock({ data: d, member, run, busy, tenantId, onOpenProducts, on
   const countedProduct = activeProducts.find(product => product.id === countProduct);
   return (
     <div className="space-y-6">
+      {member.role === "owner" && <StockPolicyCard key={String(settings.allowNegativeStock === true)}
+        enabled={settings.allowNegativeStock === true} run={run} busy={busy} />}
       {!!attention.length && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
           <span>
@@ -168,4 +170,24 @@ export function Stock({ data: d, member, run, busy, tenantId, onOpenProducts, on
       <StockHistory movements={Array.isArray(d?.movements) ? d.movements : []} locale={settings.locale} />
     </div>
   );
+}
+
+
+function StockPolicyCard({ enabled, run, busy }) {
+  const { t } = useTranslation();
+  const [allowNegativeStock, setAllowNegativeStock] = useState(enabled);
+  return <Card title={t("stockPolicyUX.title")} icon={Settings2} collapsible description={t("stockPolicyUX.description")}>
+    <form className="space-y-3" onSubmit={async (event) => {
+      event.preventDefault();
+      await run("stockPolicy", { allowNegativeStock });
+    }}>
+      <label className="flex items-start gap-3 text-sm font-medium">
+        <input type="checkbox" className="mt-0.5 w-auto" checked={allowNegativeStock}
+          onChange={(event) => setAllowNegativeStock(event.target.checked)} />
+        {t("stockPolicyUX.label")}
+      </label>
+      <p className="text-xs text-slate-600 dark:text-slate-300">{t("stockPolicyUX.hint")}</p>
+      <Button disabled={busy || allowNegativeStock === enabled}>{t("save")}</Button>
+    </form>
+  </Card>;
 }

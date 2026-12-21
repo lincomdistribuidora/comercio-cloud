@@ -9,11 +9,17 @@ import { createDemoRepository } from "../src/infrastructure/demoRepository.js";
 
 test("servidor local migra credenciais, compartilha dados e isola sessões", async () => {
   const directory = await mkdtemp(join(tmpdir(), "orbita-test-"));
-  let handler;
+  let handler, media;
   localDevelopmentServer({ directory }).configureServer({
-    middlewares: { use: (_, fn) => (handler = fn) },
+    middlewares: { use: (path, fn) => { if (path === "/__orbita") handler = fn; if (path === "/__orbita-media") media = fn; } },
   });
-  const server = http.createServer((req, res) => handler(req, res));
+  const server = http.createServer((req, res) => {
+    if (req.url.startsWith("/__orbita-media/")) {
+      req.url = req.url.slice("/__orbita-media".length);
+      return media(req, res);
+    }
+    return handler(req, res);
+  });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const url = `http://127.0.0.1:${server.address().port}`;
   const client = () => {
@@ -64,6 +70,38 @@ test("servidor local migra credenciais, compartilha dados e isola sessões", asy
     });
     assert.equal((await owner("session")).name, "Lincoln");
     assert.equal((await staff("session")).name, "Gabriel");
+    const rpc = async (method, args, cookie = "", seller = false) => {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie,
+          ...(seller ? { "X-Orbita-Session": "seller" } : {}) },
+        body: JSON.stringify({ method, args }),
+      });
+      assert.equal(response.ok, true);
+      return { cookie: response.headers.get("set-cookie")?.split(";")[0] || cookie, data: await response.json() };
+    };
+    const adminSession = await rpc("login", ["logo@teste.com", "invalid"], "").catch(() => null);
+    assert.equal(adminSession, null);
+    const adminWindow = await rpc("login", ["loja@example.com", "OwnerTeste123!"]);
+    const sellerWindow = await rpc("login", ["gabriel", "GabrielTeste123!", { tenantId:tid, method:"username" }], adminWindow.cookie, true);
+    const bothCookies = adminWindow.cookie + "; " + sellerWindow.cookie;
+    assert.equal((await rpc("session", [], bothCookies)).data.name, "Lincoln");
+    assert.equal((await rpc("session", [], bothCookies, true)).data.name, "Gabriel");
+    const logoId = crypto.randomUUID();
+    await rpc("command", [tid, "companyLogo", { logoId }], bothCookies);
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a3sAAAAASUVORK5CYII=", "base64");
+    const mediaUrl = url + "/__orbita-media/" + tid + "/" + logoId;
+    const uploaded = await fetch(mediaUrl, { method:"POST", headers:{ Cookie:bothCookies, "Content-Type":"image/png" }, body:png });
+    assert.equal(uploaded.status, 200);
+    const viewed = await fetch(mediaUrl + "?session=seller", { headers:{ Cookie:bothCookies } });
+    assert.equal(viewed.status, 200);
+    assert.equal(viewed.headers.get("content-type"), "image/png");
+    assert.equal((await fetch(mediaUrl)).status, 404);
+    assert.equal((await fetch(mediaUrl + "?session=seller", { method:"POST", headers:{ Cookie:bothCookies, "Content-Type":"image/png" }, body:png })).status, 404);
+    await rpc("logout", [], bothCookies, true);
+    assert.equal((await rpc("session", [], bothCookies)).data.name, "Lincoln");
+    assert.equal((await rpc("session", [], bothCookies, true)).data, null);
+
     assert.equal(
       (await stranger("publicTenants")).some((t) => t.id === tid),
       true,

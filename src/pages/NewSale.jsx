@@ -1,12 +1,16 @@
 import { anonymousCardAllowed, paymentChoices, productUnitPrice } from "../../functions/src/domain/paymentPrices.js";
 import { formatDateTime } from "../domain/dateTime";
 import { readSaleDraft } from "../domain/saleDraft";
+import { updateCartProduct } from "../domain/saleCart";
 import { Autocomplete } from "../components/Autocomplete";
 import { ProductIcon } from "../components/ProductPicker";
+import { SellerPosPanel } from "../components/SellerPosPanel";
+import "../components/SellerPosLayout.css";
 import { SaleProductCatalog } from "../components/SaleProductCatalog";
 import { salePriceSummary } from "../../functions/src/domain/paymentPrices.js";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { ProductImage } from "../components/ProductImage";
+import { VoicePanel, VoicePanelClose } from "../components/VoicePanel";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { matchProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
@@ -23,12 +27,32 @@ function CompactVoiceSection({ children }) {
   </details>;
 }
 function PlainSaleSection({ children }) {
-  return <section className="space-y-4">{children}</section>;
+  return <section className="seller-pos-sale">{children}</section>;
 }
-function SaleSummaryPanel({ sellerMode, title, children }) {
-  if (sellerMode) return <Card title={title} collapsible defaultOpen>{children}</Card>;
+function CatalogPanel({ sellerMode, children }) {
+  return sellerMode ? <SellerPosPanel title="Produtos para venda" panelId="catalog">{children}</SellerPosPanel> : children;
+}
+function SaleSummaryPanel({ sellerMode, title, panelId, children }) {
+  if (sellerMode) return <SellerPosPanel title={title} panelId={panelId}>{children}</SellerPosPanel>;
   return <section className="space-y-3"><h3 className="font-semibold">{title}</h3>{children}</section>;
 }
+function ClearSaleEntries({ kind, target, setTarget, onConfirm }) {
+  const label = kind === "items" ? "itens da venda" : "pagamentos";
+  return <div className="space-y-2">
+    {target === kind ? <div role="alert" className="rounded-lg border border-rose-400/50 p-3 text-sm">
+      <p>Excluir todos os {label} desta venda?</p>
+      {kind === "items" && <p className="text-xs">Os pagamentos lançados serão mantidos para revisão.</p>}
+      <div className="mt-2 flex gap-3">
+        <button type="button" className="font-semibold text-rose-600 dark:text-rose-300" onClick={onConfirm}>Confirmar exclusão</button>
+        <button type="button" onClick={() => setTarget("")}>Cancelar</button>
+      </div>
+    </div> : <button type="button" onClick={() => setTarget(kind)}
+      className="flex items-center gap-2 rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300">
+      <Trash2 size={15}/> Excluir todos os {label}
+    </button>}
+  </div>;
+}
+
 /** Rascunho por usuário/loja. Nenhuma etapa grava estoque ou caixa antes da confirmação. */
 export function NewSale({
   data: d,
@@ -37,7 +61,9 @@ export function NewSale({
   busy,
   saleContext,
   sellerMode = false,
+  sellerToolbar,
   onSaleStepChange,
+  onDraftActivity,
   sellerVoiceOpen = false,
   setSellerVoiceOpen,
 
@@ -91,29 +117,40 @@ export function NewSale({
     }
   });
   const [customerPending, setCustomerPending] = useState(false);
+  const [clearTarget, setClearTarget] = useState("");
+  function clearAll() {
+    if (clearTarget === "items") setDraft(current => ({ ...current, items:[] }));
+    if (clearTarget === "payments") setDraft(current => ({ ...current, payments:[] }));
+    setClearTarget("");
+  }
   const
     [productId, setProduct] = useState(""),
     [serviceId, setService] = useState(""),
     [itemType, setItemType] = useState(() => availableProducts.length ? "product" : "service"),
     [quantity, setQuantity] = useState(1),
     [focusRequest, setFocusRequest] = useState(null),
-    [method, setMethod] = useState(draft.priceMethod || defaultMethod),
-    [amount, setAmount] = useState(""),
+    [method, setMethod] = useState(draft.selectedMethod || draft.priceMethod || defaultMethod),
+
     [error, setError] = useState(""),
     [confirmOpen, setConfirmOpen] = useState(false),
     [discard, setDiscard] = useState(false),
     [voiceText, setVoiceText] = useState("");
+  const amount = draft.pendingAmount || "";
+  function setAmount(value) { setDraft(current => ({ ...current, pendingAmount:value })); }
   useEffect(() => {
     if (!error) return undefined;
     const timer = setTimeout(() => setError(""), 3000);
     return () => clearTimeout(timer);
   }, [error]);
   useEffect(() => { if (sellerMode) onSaleStepChange?.(0); }, [sellerMode, onSaleStepChange]);
+  useEffect(() => {
+    if (sellerMode) onDraftActivity?.({ items:draft.items.length, payments:draft.payments.length });
+  }, [sellerMode, onDraftActivity, draft.items.length, draft.payments.length]);
   const completed = useRef(false),
     submitting = useRef(false);
   useEffect(() => {
     if (!completed.current) {
-      if (draft.items.length || draft.payments.length || draft.customerId)
+      if (draft.items.length || draft.payments.length || draft.customerId || draft.pendingAmount)
         globalThis.sessionStorage?.setItem(
           draftKey,
           JSON.stringify({ ...draft, updatedAt: new Date().toISOString() }),
@@ -157,7 +194,7 @@ export function NewSale({
     }).filter(product => product && product.remaining < 0);
   function selectMethod(next) {
     setMethod(next); setAmount("");
-    if (!draft.payments.length) setDraft(current => ({...current, priceMethod:next}));
+    setDraft(current => ({ ...current, selectedMethod:next, ...(!current.payments.length ? { priceMethod:next } : {}) }));
   }
   const timestamp = () => new Date().toISOString();
   function addService(e) {
@@ -175,9 +212,8 @@ export function NewSale({
     if (count < 0 || !Number.isSafeInteger(count) || count > 1000000 || (delta > 0 && !allowNegativeStock && count > product.stock)) {
       setError(u("stockError")); return;
     }
-    const remaining = draft.items.filter(i => i.productId !== id);
-    if (count) remaining.push({ key:lines[0]?.key || crypto.randomUUID(), productId:id, quantity:count, pack:"unit", addedAt:lines[0]?.addedAt || timestamp(), editedAt:timestamp() });
-    setDraft({ ...draft, items:remaining }); setProduct(id); setError("");
+    const editedAt = timestamp();
+    setDraft(current => ({ ...current, items: updateCartProduct(current.items, id, count, editedAt, () => crypto.randomUUID()) })); setProduct(id); setError("");
   }
   function adjustLine(key, delta) {
     const line = draft.items.find(i => i.key === key);
@@ -193,6 +229,7 @@ export function NewSale({
   }
   function focusProduct(id) {
     if (!id) return;
+    window.dispatchEvent(new CustomEvent("orbita:open-pos-panel", { detail:"catalog" }));
     setItemType("product"); setProduct(id); setFocusRequest({ id, token:crypto.randomUUID() });
     document.getElementById("sale-product-catalog")?.scrollIntoView({ block:"nearest", behavior:"smooth" });
   }
@@ -326,12 +363,12 @@ export function NewSale({
           <div key={label} className={"rounded-xl border-2 p-3 " + style}><p className="text-xs font-semibold uppercase">{label}</p><p className="text-xl font-bold">{m(value)}</p></div>)}
       </div>;
   return (
-    <div className="space-y-5">
-      {sellerMode && sellerVoiceOpen && <section role="dialog" aria-label="Órbit por voz" className="fixed right-3 top-20 z-40 max-h-[75vh] w-[min(32rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto rounded-2xl border border-cyan-500/40 bg-surface p-4 shadow-xl">
-        <div className="flex items-center justify-between"><b>Órbit por voz</b><Button type="button" secondary onClick={() => setSellerVoiceOpen(false)}>Fechar</Button></div>
+    <div className={sellerMode ? "seller-pos-editor" : "space-y-5"}>
+      {sellerMode && sellerVoiceOpen && <VoicePanel>
+        <div className="flex items-center justify-between"><b>Órbit por voz</b><VoicePanelClose onClose={() => setSellerVoiceOpen(false)} /></div>
         <VoiceDictation contextLabel="vendas" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} label="Ativar Órbit" activeLabel="Parar Órbit" onTranscript={setVoiceText} />
         {voiceText && <div className="space-y-2"><Field label="Comando reconhecido" value={voiceText} onChange={e => setVoiceText(e.target.value)} /><Button type="button" onClick={applyVoiceCommand}>Aplicar ao rascunho</Button></div>}
-      </section>}
+      </VoicePanel>}
       {!sellerMode && <OrbitAIStatus />}
       {!sellerMode && <>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -372,9 +409,11 @@ export function NewSale({
                 </div>
               </VoiceContainer>}
               <ManualContainer title="Lançamento manual" collapsible defaultOpen description="Selecione produtos e ajuste as quantidades diretamente nos cards.">
-                <div className="grid gap-4 lg:grid-cols-12">
-                  <div className="space-y-4 lg:col-span-7" id="sale-product-catalog">
-                    {itemType === "product" && <SaleProductCatalog key={focusRequest?.token || "catalog"} products={availableProducts} sales={Array.isArray(d?.sales) ? d.sales : []} settings={settings} tenantId={tenantId}
+                <div className={sellerMode ? "seller-pos-columns" : "grid gap-4 lg:grid-cols-12"}>
+                  <div className={sellerMode ? "seller-pos-catalog" : "space-y-4 lg:col-span-7"} id="sale-product-catalog">
+                    <CatalogPanel sellerMode={sellerMode}>
+                      <div className="seller-pos-catalog-content">
+                        {itemType === "product" && <SaleProductCatalog products={availableProducts} sales={Array.isArray(d?.sales) ? d.sales : []} settings={settings} tenantId={tenantId} viewerId={member?.uid} configurable={sellerMode}
                       selectedId={productId} focusRequest={focusRequest} items={items} priceMethod={draft.priceMethod}
                       onSelect={setProduct} onAdjust={adjustProduct} />}
                     {itemType === "service" && pricedServices.length > 0 && <form onSubmit={addService} className="space-y-3">
@@ -384,12 +423,37 @@ export function NewSale({
                       <Field label={t("quantity")} type="number" min="1" step="1" required value={quantity} onChange={e => setQuantity(e.target.value)} />
                       <Button>{f("addItem")}</Button>
                     </form>}
+                      </div>
+                    </CatalogPanel>
                   </div>
-                  <aside className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700 lg:col-span-5 lg:sticky lg:top-4 lg:self-start">
-                    <SaleSummaryPanel sellerMode={sellerMode} title={`Itens da venda (${items.length})`}>
+                  <aside className={sellerMode ? "seller-pos-summary" : "space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700 lg:col-span-5 lg:sticky lg:top-4 lg:self-start"}>
+                    {sellerMode && sellerToolbar}
+                    <SaleSummaryPanel sellerMode={sellerMode} panelId="items" title={`Itens da venda (${items.length})`}>
+                    {sellerMode && items.length > 0 && <ClearSaleEntries kind="items" target={clearTarget} setTarget={setClearTarget} onConfirm={clearAll} />}
+                    <div className={sellerMode ? "divide-y divide-slate-400/25" : "space-y-2"}>
                     {items.map(item => {
                       const product = products.find(p => p.id === item.productId);
                       const selected = product && product.id === productId;
+                      if (sellerMode) return <div key={item.key} className={"grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 py-3 " + (selected ? "text-emerald-700 dark:text-emerald-300" : "")}>
+                        <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full [&_img]:size-full [&_img]:rounded-full [&>span]:rounded-full">
+                          {product ? (product.imageId
+                            ? <ProductImage tenantId={tenantId} product={product} fallback={<ProductIcon product={product} settings={settings} />} />
+                            : <ProductIcon product={product} settings={settings} />) : <span aria-hidden="true">•</span>}
+                        </span>
+                        <div className="min-w-0 space-y-1">
+                          {product ? <button type="button" className="text-left text-sm font-semibold hover:underline" onClick={() => focusProduct(item.productId)}>{item.product}</button> : <b className="text-sm">{item.product}</b>}
+                          <p className="text-xs text-slate-500 dark:text-slate-300">Adicionado {item.addedAt ? formatDateTime(item.addedAt) : "—"} · Editado {item.editedAt ? formatDateTime(item.editedAt) : "—"}</p>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-sm">Qtd. <b>{item.quantity}</b> · Subtotal <b>{m(item.total)}</b></p>
+                            <div className="flex gap-1">
+                              <button type="button" aria-label={"Subtrair quantidade de " + item.product} onClick={() => adjustLine(item.key, -1)} className="grid size-8 place-items-center rounded-lg border border-slate-400/35"><Minus size={15}/></button>
+                              <button type="button" aria-label={"Adicionar quantidade de " + item.product} onClick={() => adjustLine(item.key, 1)} className="grid size-8 place-items-center rounded-lg border border-slate-400/35"><Plus size={15}/></button>
+                              <button type="button" aria-label={"Remover " + item.product} onClick={() => setDraft(current => ({ ...current, items:current.items.filter(i => i.key !== item.key) }))} className="grid size-8 place-items-center rounded-lg border border-rose-400/40 bg-rose-500/10 text-rose-700 dark:text-rose-300"><Trash2 size={15}/></button>
+                            </div>
+                          </div>
+                          {item.discounted && <p className="text-xs"><span className="line-through">Original {m(item.originalUnitPrice * item.units)}</span> · Desconto {m(item.originalUnitPrice * item.units - item.total)}</p>}
+                        </div>
+                      </div>;
                       return <article key={item.key} className={"space-y-2 rounded-xl border-2 p-3 " + (selected ? "border-emerald-500" : "border-slate-300 dark:border-slate-700")}>
                         <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => focusProduct(item.productId)} disabled={!product}>
                           {product && (product.imageId ? <ProductImage tenantId={tenantId} product={product} fallback={<ProductIcon product={product} settings={settings} />} /> : <ProductIcon product={product} settings={settings} />)}
@@ -405,10 +469,11 @@ export function NewSale({
                         </div>
                       </article>;
                     })}
+                    </div>
                     {!items.length && <p className="rounded-lg border border-dashed p-4 text-sm">Use + no produto para adicioná-lo.</p>}
                     </SaleSummaryPanel>
                     {!sellerMode && <p className="border-t pt-3 text-lg font-semibold">{u("saleTotal")}: {m(total)}</p>}
-                    <SaleSummaryPanel sellerMode={sellerMode} title={sellerMode ? `Pagamentos (${draft.payments.length})` : "Pagamentos"}>
+                    <SaleSummaryPanel sellerMode={sellerMode} panelId="payments" title={sellerMode ? `Pagamentos (${draft.payments.length})` : "Pagamentos"}>
                       {customers.length ? <Autocomplete value={draft.customerId} onPendingChange={setCustomerPending}
                         onChange={id => setDraft(current => ({...current, customerId:id}))}
                         options={[{value:"", label:t("sales.walkIn")}, ...customers.map(c => ({value:c.id,label:c.name,searchText:[c.email,c.phone].join(" ")}))]} />
@@ -426,6 +491,7 @@ export function NewSale({
                           {u("fillRemaining")}
                         </Button>
                       </form>
+                      {sellerMode && draft.payments.length > 0 && <ClearSaleEntries kind="payments" target={clearTarget} setTarget={setClearTarget} onConfirm={clearAll} />}
                       <ul className="space-y-1.5" aria-label="Pagamentos lançados">
                         {draft.payments.map(payment => <li key={payment.key}
                           className="grid grid-cols-[minmax(0,1fr)_minmax(5.5rem,auto)_auto] items-center gap-2 rounded-lg border border-slate-400/25 px-2 py-2">
@@ -434,9 +500,9 @@ export function NewSale({
                             <span className="block text-xs text-slate-500 dark:text-slate-300">{formatDateTime(payment.recordedAt || "")}</span>
                           </span>
                           <b className="whitespace-nowrap text-right text-sm tabular-nums">{m(payment.amount)}</b>
-                          <button type="button" className="rounded-lg border border-rose-400/40 bg-rose-500/10 px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-500 dark:text-rose-300"
+                          <button type="button" aria-label={"Remover pagamento " + methodLabel(payment.method)} className="rounded-lg border border-rose-400/40 bg-rose-500/10 px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-500 dark:text-rose-300"
                             onClick={() => setDraft(current => ({...current, payments:current.payments.filter(p => p.key !== payment.key)}))}>
-                            {f("remove")}
+                            {sellerMode ? <Trash2 size={16}/> : f("remove")}
                           </button>
                         </li>)}
                       </ul>
@@ -472,6 +538,7 @@ export function NewSale({
             <Button type="button" secondary className="mt-3" onClick={() => setItemType("service")}>Adicionar serviço</Button>
           </div>
         )}
+        {sellerMode && !availableProducts.length && !pricedServices.length && sellerToolbar}
         {sellerMode && !availableProducts.length && !pricedServices.length && (
           <p className="text-sm text-slate-500 dark:text-slate-300">Nenhum item disponível para venda. Veja as orientações no botão de informação.</p>
         )}
@@ -482,9 +549,12 @@ export function NewSale({
             {member.role !== "seller" && can(member, "products.write") && <Button type="button" secondary className="mt-3" onClick={onOpenProducts}>Cadastrar produto</Button>}
           </div>
         )}
-        {sellerMode && <div className="space-y-2">
+        {sellerMode && <div className="seller-pos-footer space-y-2">
           {totals}
-          <Button type="button" className="min-h-[60px] w-full text-base font-semibold" disabled={busy || !items.length || remaining !== 0 || !!amount || customerPending}
+          <Button type="button" className={"min-h-[60px] w-full text-base font-semibold " +
+            (items.length || draft.payments.length ? "bg-emerald-700 disabled:bg-emerald-700 disabled:opacity-75" : "")}
+            disabled={busy || !items.length || remaining !== 0 || !!amount || customerPending}
+            title={remaining > 0 ? "Complete os pagamentos para confirmar" : undefined}
             onClick={review}>{u("finish")}</Button>
         </div>}
         {confirmOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
@@ -503,14 +573,15 @@ export function NewSale({
           </section>
         </div>}
       </SaleContainer>
-      <button
+      {!sellerMode && <button
         type="button"
         disabled={busy}
         className="text-sm text-slate-500 underline dark:text-slate-300"
         onClick={() => setDiscard(true)}
       >
         {u("discard")}
-      </button>
+      </button>}
     </div>
   );
 }
+

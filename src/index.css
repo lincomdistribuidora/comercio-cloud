@@ -141,3 +141,13 @@
 :root.dark[data-color-vision] .text-red-300, :root.dark[data-color-vision] .text-rose-300 { color: #ffaaa5 !important; }
 :root.dark[data-color-vision] .text-blue-300, :root.dark[data-color-vision] .text-sky-300 { color: #9bcfff !important; }
 :root[data-color-vision="high-contrast"] button, :root[data-color-vision="high-contrast"] input, :root[data-color-vision="high-contrast"] select, :root[data-color-vision="high-contrast"] textarea { border-width: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+

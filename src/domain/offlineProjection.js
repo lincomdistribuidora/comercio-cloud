@@ -72,9 +72,10 @@ export function projectPendingArchives(data, items) {
       result = { ...result, products:result.products.map(row => row.id === payload.id ? { ...row, imageId:payload.imageId, pendingSync:true } : row) };
       continue;
     }
-    if (["settings","websiteSettings","barbershopSettings"].includes(item.action) && result.settings) {
+    if (["settings","stockPolicy","websiteSettings","barbershopSettings"].includes(item.action) && result.settings) {
       const changes = item.action === "websiteSettings" ? { publicSite:payload } :
-        item.action === "barbershopSettings" ? { barbershop:payload } : payload;
+        item.action === "barbershopSettings" ? { barbershop:payload } :
+        item.action === "stockPolicy" ? { allowNegativeStock:payload.allowNegativeStock === true } : payload;
       result = { ...result, settings:{ ...result.settings, ...changes, pendingSync:true } };
       continue;
     }
@@ -94,3 +95,4 @@ export function projectPendingArchives(data, items) {
   }
   return result;
 }
+

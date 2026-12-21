@@ -15,7 +15,7 @@ test("rejeita caminhos externos e seleciona somente associação autorizada", ()
   assert.equal(requestedMembership([{id:"a",loginPath:"/a/b/login"}],path), undefined);
 });
 
-import { sellerPageAllowed, sellerCollectionAllowed, sellerRecord } from "../functions/src/domain/sellerWorkspaceAccess.js";
+import { sellerPageAllowed, sellerCollectionAllowed, sellerRecord, sellerSettings } from "../functions/src/domain/sellerWorkspaceAccess.js";
 test("vendedor acessa vendas e dados necessários sem acesso administrativo", () => {
   const seller = {role:"seller",permissions:["sales.create"]};
   assert.equal(sellerPageAllowed(seller,"sales"),true);
@@ -37,4 +37,10 @@ test("comunicação disponível ao vendedor sem liberar cadastros", () => {
 test("catálogo do vendedor omite custo e fornecedores", () => {
   const row = sellerRecord({role:"seller"}, "products", {name:"Coca",price:600,stock:12,cost:300,supplierOffers:["private"]}, "p");
   assert.deepEqual(row, {name:"Coca",price:600,stock:12,id:"p"});
+});
+
+test("vendedor recebe a referência da logo sem dados administrativos", () => {
+  const settings = {name:"Playbebidas",logoId:"logo-id",billing:{secret:true},publicSite:{enabled:false}};
+  assert.deepEqual(sellerSettings({role:"seller"},settings), {name:"Playbebidas",logoId:"logo-id"});
+  assert.equal(sellerSettings({role:"owner"},settings),settings);
 });

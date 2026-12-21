@@ -250,7 +250,7 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
     {message && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">{message}</p>}
     {section === "communications" ? renderCommunications() : <>
-    {!(selfServiceRole && section === "shifts") && !(readOnlyShiftRole && section === "shifts") && <Card title={editingId ? "Editar " + LABELS[section].toLowerCase() : "Novo cadastro · " + LABELS[section].toLowerCase()}>
+    {!(selfServiceRole && section === "shifts") && !(readOnlyShiftRole && section === "shifts") && <Card defaultOpen={Boolean(editingId)} title={editingId ? "Editar " + LABELS[section].toLowerCase() : "Novo cadastro · " + LABELS[section].toLowerCase()}>
       <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
         {renderForm()}
         <div className="sm:col-span-2 flex gap-2"><Button disabled={busy}>{busy ? t("transportWorkspace.saving") : editingId ? t("transportWorkspace.saveChanges") : t("transportWorkspace.saveRecord")}</Button>{editingId && <Button type="button" secondary onClick={() => { setDraft(empty[section]); setEditingId(""); }}>{t("transportWorkspace.cancelEdit")}</Button>}</div>
@@ -266,3 +266,4 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     </>}
   </main>;
 }
+

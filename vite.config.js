@@ -40,6 +40,10 @@ export default defineConfig(({ mode }) => {
       // o bundle atual tem ~664 kB sem gzip (cerca de 155 kB com gzip).
       chunkSizeWarningLimit: 700,
       rollupOptions: {
+        input: {
+          main: resolvePath(process.cwd(), "index.html"),
+          seller: resolvePath(process.cwd(), "vendedor/index.html"),
+        },
         output: {
           manualChunks(id) {
             // Mantém o SDK do Firebase e os pacotes internos no mesmo chunk.
@@ -61,4 +65,5 @@ export default defineConfig(({ mode }) => {
     },
   };
 });
+
 

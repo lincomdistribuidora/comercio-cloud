@@ -1,3 +1,4 @@
+export { platformAgenda } from "./platformAgenda.js";
 import { cancellationPayments } from "./domain/saleCancellation.js";
 import { anonymousCardAllowed } from "./domain/paymentPrices.js";
 import { canEditSale, draftTime } from "./domain/saleAccess.js";
@@ -940,7 +941,7 @@ async function handleCommand(req, meter) {
           fail("Identificador de operação já utilizado.", "already-exists");
         return receipt.get("result");
       }
-      if ((["product", "property"].includes(action) && p.id || ["settings","websiteSettings","barbershopSettings"].includes(action)) && Number.isSafeInteger(req.data?.baseRevision) &&
+      if ((["product", "property"].includes(action) && p.id || ["settings","stockPolicy","websiteSettings","barbershopSettings"].includes(action)) && Number.isSafeInteger(req.data?.baseRevision) &&
           req.data.baseRevision !== (Number(settings.workspaceRevision) || 0))
         fail("A empresa mudou desde a edição. Atualize os dados e revise o cadastro antes de reenviar.", "failed-precondition");
     }
@@ -969,7 +970,7 @@ async function handleCommand(req, meter) {
     const actionModules = {
       product: "products", productImage: "products", productIcons: "products", productCategories: "products",
       sale: "sales", saleEdit: "sales", saleCancel: "sales", approve: "sales",
-      movement: "stock", inventoryCount: "stock", stockReceipt: "stock",
+      movement: "stock", inventoryCount: "stock", stockReceipt: "stock", stockPolicy: "stock",
       menuSave: "menus", menuDelete: "menus",
       property: "property_management", propertyAttachment: "property_management", propertyScene: "property_management", propertyTour: "property_management", propertyRoom: "property_management",
       employee: "team",
@@ -2214,6 +2215,10 @@ async function handleCommand(req, meter) {
       if (logoId && !/^[a-f0-9-]{36}$/i.test(logoId))
         fail("Identificador da logo inválido.");
       set(tenant, { logoId }, true);
+    } else if (action === "stockPolicy") {
+      if (member.role !== "owner") fail("Apenas o proprietário pode configurar o estoque.", "permission-denied");
+      if (typeof p.allowNegativeStock !== "boolean") fail("Configuração de estoque inválida.", "invalid-argument");
+      set(tenant, { allowNegativeStock: p.allowNegativeStock }, true);
     } else if (action === "settings") {
       if (member.role !== "owner")
         fail(
@@ -2422,9 +2427,9 @@ async function handleCommand(req, meter) {
       { merge: true },
     );
     tx.set(tenant, { workspaceRevision: FieldValue.increment(1) }, { merge: true });
-    if (action === "settings" || action === "companyLogo")
+    if (action === "settings" || action === "stockPolicy" || action === "companyLogo")
       tx.set(db.doc(`users/${uid}`), { ownedRevision: FieldValue.increment(1) }, { merge: true });
-    meter.firestoreWrites += writes + 2 + (action === "settings" || action === "companyLogo" ? 1 : 0);
+    meter.firestoreWrites += writes + 2 + (action === "settings" || action === "stockPolicy" || action === "companyLogo" ? 1 : 0);
     const result = { ok: true, employeeCreated, ...(createdSupplierId ? { supplierId: createdSupplierId } : {}) };
     if (commandReceipt) {
       tx.create(commandReceipt, { hash: commandHash, result, actorUid: uid, createdAt: stamp() });
@@ -2739,4 +2744,5 @@ export const partnerPublicCatalog = onCall(async req => {
   const contact = partner.get("contact") || {};
   return { name: text(contact.name || "Parceiro Órbita", 80), phone: catalog.showPhone === true ? (contact.phone || "") : "", headline: catalog.headline || "Conheça a Órbita", description: catalog.description || "", items: Array.isArray(catalog.items) ? catalog.items.slice(0, 8) : [] };
 });
+
 

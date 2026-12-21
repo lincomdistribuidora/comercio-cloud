@@ -1,3 +1,127 @@
+## 0.60.1
+
+- Publica relatórios de qualidade como artifacts do Actions sem gravar na branch protegida.
+- Mantém a consulta ao histórico legado e exibe relatórios recentes do Actions na área DEV.
+
+## 0.60.0
+
+- Reconhece no histórico PRs de colaboradores integradas primeiro em outra branch quando seus commits alcançam a main.
+- Identifica a contribuição autorizada e a branch de integração nas entregas publicadas.
+
+## 0.59.5
+
+- Define quatro colunas de produtos por padrão no PDV, com preferência por vendedor e adaptação à largura disponível.
+- Aproxima o catálogo do cabeçalho e identifica a venda ativa junto às ações de rascunho.
+
+## 0.59.4
+
+- Renomeia a tela do vendedor para Tela de Venda na navegação.
+- Organiza catálogo, itens e pagamentos em painéis recolhíveis com rolagem independente em telas largas.
+- Mantém totais e confirmação no rodapé e identifica a venda em edição no cabeçalho.
+
+## 0.59.3
+
+- Mantém a posição dos itens do carrinho ao alterar quantidades.
+- Organiza os itens do PDV em linhas compactas com miniaturas circulares.
+
+## 0.59.2
+
+- Abre a seleção de rascunhos em modal com descarte confirmado.
+- Exibe ações de venda à direita somente com itens ou pagamentos lançados.
+- Compacta a lista de produtos e adapta sua altura à janela.
+
+## 0.59.1
+
+- Recolhe o seletor de vendas por padrão e o oculta enquanto não houver itens.
+- Mantém a ação discreta de nova venda sem reservar espaço para o seletor.
+
+## 0.59.0
+
+- Permite alternar vendas simultâneas por rascunho no PDV do vendedor.
+- Adiciona exclusão em lote de itens e pagamentos e visualização em lista.
+- Preserva o tipo de filtro ao selecionar produtos da venda.
+
+## 0.58.1
+
+- Corrige a gravação e a leitura da logo no ambiente local.
+- Separa a instalação de Órbita - Vendas do aplicativo principal no Chrome.
+
+## 0.58.0
+
+- Adiciona instalação independente do Órbita Vendas pelo cabeçalho do vendedor.
+- Separa a sessão do aplicativo de vendas da sessão administrativa.
+
+## 0.57.9
+
+- Exibe a logo da empresa no cabeçalho do vendedor quando cadastrada.
+- Permite a leitura local da logo por membros ativos da empresa.
+
+## 0.57.8
+
+- Abre a busca de telas junto à lupa, com ajuste automático às bordas da janela.
+- Fecha a busca ao clicar fora ou pressionar Esc e respeita movimento reduzido.
+
+## 0.57.7
+
+- Exibe o ícone e a cor dos produtos nos cartões do PDV sem duplicar o ícone quando não há foto.
+- Move a busca de telas ao cabeçalho e identifica a tela do vendedor junto à empresa.
+- Substitui o fechamento textual dos painéis de voz por um X vermelho.
+
+## 0.57.6
+
+- Permite redimensionar o painel de voz e memoriza o tamanho neste navegador.
+- Organiza o conteúdo conforme a largura disponível e fecha painéis concorrentes do cabeçalho.
+
+## 0.57.5
+
+- Move a política de vendas com saldo insuficiente para as configurações de Estoque.
+- Preserva a política ao editar empresas e filiais.
+
+## 0.57.4
+
+- Fecha os gerenciadores de produtos pelo botão X vermelho.
+- Amplia os cartões recolhíveis e adiciona ícones por finalidade.
+- Disponibiliza os modos claro e escuro no perfil do vendedor.
+
+## 0.57.3
+
+- Organiza os gerenciadores de categorias e ícones de produtos em áreas responsivas.
+- Adiciona cores sugeridas à identidade visual do produto.
+- Recolhe cartões com título no espaço de trabalho dos segmentos, preservando formulários abertos ao iniciar cadastros.
+
+## 0.57.2
+
+- Adiciona ícones aos rótulos de produtos, filtros, preços e estoque sem remover os textos.
+
+## 0.57.1
+
+- Exibe nome e logo da empresa no cabeçalho do vendedor.
+- Move as orientações de cada tela para o ícone de ajuda do cabeçalho.
+- Renomeia o preenchimento de produtos e destaca a edição com identificação e salvamento de alterações.
+
+## 0.57.0
+
+- Adiciona busca de telas por perfil e módulos disponíveis, com atalho de teclado.
+- Exibe caminho da tela e orientações contextuais em português, inglês e japonês.
+- Melhora a navegação móvel do site público e o acesso ao conteúdo por teclado.
+- Destaca campos obrigatórios e apresenta erros de validação nos campos compartilhados.
+- Respeita a preferência de movimento reduzido e orienta a revisão de filtros vazios.
+
+## 0.56.1
+
+- Reserva horários ao solicitar, bloqueia conflitos e libera a vaga ao recusar.
+- Publica convites pendentes quando há autorização explícita.
+- Preenche o período padrão de sete dias antes e depois de hoje e filtra ao sair das datas.
+- Prepara respostas de e-mail e WhatsApp com nome, horário, assunto e mensagem.
+
+## 0.56.0
+
+- Adiciona agenda pública da plataforma com solicitação de horários sem login.
+- Valida antecedência mínima de uma hora no servidor e recomenda 24 horas.
+- Permite ao administrador aceitar ou recusar convites com mensagem.
+- Oferece visibilidade opcional, contatos privados e resposta por e-mail ou WhatsApp.
+- Inclui paginação, filtros por período e cache de consultas públicas.
+
 ## 0.55.4
 
 - Adiciona cancelamento auditável de vendas com devolução de estoque e registro financeiro.
@@ -2493,3 +2617,4 @@ Vendas: filtro padrão no dia local vigente, escolha de um dia ou período inclu
 
 - Importação do legado centralizada em Backup e restauração; atalhos removidos de Produtos, Clientes e Empresas e filiais. Exportador preservado e oculto no sidebar por padrão.
 - Acesso por loja inexistente no armazenamento local explica separação de janela privada/perfis/origens, permite verificar novamente e evita pedir senha ou configuração inicial de administrador nesse destino. Login do funcionário existente no perfil original continua funcionando.
+

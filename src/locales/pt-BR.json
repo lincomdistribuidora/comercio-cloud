@@ -1,4 +1,19 @@
 {
+  "sellerHeaderUX": {"editing": "Editando", "sale": "Tela de Venda", "history": "Minhas vendas", "communication": "Central de comunicação", "payment": "Pagamento", "confirm": "Confirmar venda"},
+  "voiceWindowUX": {"resize": "Ajustar tamanho da janela", "width": "Largura", "height": "Altura", "reset": "Restaurar tamanho padrão"},
+  "stockPolicyUX": {"title": "Configurações de estoque", "description": "Defina como vender quando o saldo é insuficiente.", "label": "Permitir vendas com estoque insuficiente", "hint": "Quando ativado, a venda pode deixar o saldo negativo. Essa opção não emite nota fiscal."},
+  "cardUX": {"details": "Detalhes", "salesFilters": "Filtros e lista de vendas"},
+  "productEditorUX": {
+    "newInfo": "Informações para o novo produto",
+    "editInfo": "Informações do produto em edição",
+    "newInfoHint": "Abra os grupos para preencher os dados do novo produto.",
+    "editInfoHint": "Revise os dados atuais e altere os campos desejados.",
+    "newSummary": "Cadastre um novo produto no catálogo.",
+    "editSummary": "Revise e atualize o produto selecionado.",
+    "editing": "Você está editando um produto",
+    "editHint": "As alterações só serão gravadas ao salvar.",
+    "saveChanges": "Salvar alterações"
+  },
   "storePassword": {
     "title": "Configurar senha da loja",
     "enable": "Habilitar senha de acesso da loja",
@@ -2874,3 +2889,4 @@
     "mediaFailures": "mídias pendentes"
   }
 }
+

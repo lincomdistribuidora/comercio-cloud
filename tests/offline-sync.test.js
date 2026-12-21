@@ -46,3 +46,15 @@ test("projeção local preserva dados originais e não aplica falhas", () => {
     { action: "deleteItem", status: "failed", payload: { collection: "suppliers", id: "s1" } },
   ]), data);
 });
+
+
+test("política de estoque pendente preserva as demais configurações", () => {
+  const data = { settings: { name: "Empresa", allowNegativeStock: false } };
+  const projected = projectPendingArchives(data, [
+    { action: "stockPolicy", status: "pending", payload: { allowNegativeStock: true, name: "Outro" } },
+  ]);
+  assert.equal(projected.settings.allowNegativeStock, true);
+  assert.equal(projected.settings.name, "Empresa");
+  assert.equal(projected.settings.pendingSync, true);
+  assert.equal(data.settings.allowNegativeStock, false);
+});
