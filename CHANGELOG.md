@@ -1,3 +1,8 @@
+## 0.64.2
+
+- Evita consultas de vendas para perfis sem acesso à página.
+- Direciona vendedores sem permissão de venda para Comunicação.
+
 ## 0.64.1
 
 - Recupera os cartões de temas e as paletas visuais da implementação original de aparência.

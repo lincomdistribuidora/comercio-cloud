@@ -168,7 +168,8 @@ export default function App() {
   }, [page]);
   useEffect(() => {
     if (w.tenant?.member?.role !== "seller" || (page !== "overview" && sellerPageAllowed(w.tenant.member, page))) return undefined;
-    const frame = window.requestAnimationFrame(() => setPage("sales"));
+    const destination = sellerPageAllowed(w.tenant.member, "sales") ? "sales" : "communication";
+    const frame = window.requestAnimationFrame(() => setPage(destination));
     return () => window.cancelAnimationFrame(frame);
   }, [w.tenant?.member, page]);
   const companyAppearanceSettings = companyThemes(appData?.settings);
