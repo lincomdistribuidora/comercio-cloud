@@ -194,7 +194,7 @@ export function localDevelopmentServer({
                 )
               )
                 throw Error("Origem inválida.");
-              const token = localSessionToken(req, new URL(req.url, "http://localhost").searchParams.get("session") === "seller");
+              const token = localSessionToken(req, req.headers["x-orbita-session"] === "seller" || new URL(req.url, "http://localhost").searchParams.get("session") === "seller");
               const user = sessions.get(token);
               if (!user) throw Error("Entre na conta da loja.");
               const repo = createDemoRepository({
@@ -203,11 +203,10 @@ export function localDevelopmentServer({
               const member = (await repo.memberships()).find(
                 (t) => t.id === tenantId,
               )?.member;
-              if (
-                !member ||
-                (member.role !== "owner" &&
-                  !member.permissions.includes("website.manage"))
-              )
+              if (settings.logoId === imageId)
+                await repo.assertLogoAccess(tenantId, true);
+              else if (!member || (member.role !== "owner" &&
+                !member.permissions.includes("website.manage")))
                 throw Error("Sem permissão.");
               let size = 0;
               const chunks = [];
@@ -232,7 +231,7 @@ export function localDevelopmentServer({
               (settings.logoId !== imageId &&
                 !publicMenuImage(state.data[tenantId], imageId))
             ) {
-              const token = localSessionToken(req, new URL(req.url, "http://localhost").searchParams.get("session") === "seller"),
+              const token = localSessionToken(req, req.headers["x-orbita-session"] === "seller" || new URL(req.url, "http://localhost").searchParams.get("session") === "seller"),
                 user = sessions.get(token);
               if (!user) throw Error("Imagem indisponível.");
               const repo = createDemoRepository({

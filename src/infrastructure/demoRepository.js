@@ -1634,6 +1634,13 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
         if (typeof payload.allowNegativeStock !== "boolean") throw new Error("Configuração de estoque inválida.");
         d.settings.allowNegativeStock = payload.allowNegativeStock;
       }
+      if (action === "companyLogo") {
+        if (member.role !== "owner") throw Error("Apenas o proprietário pode alterar a logo.");
+        if (typeof payload?.logoId !== "string" ||
+          (payload.logoId && !/^[a-f0-9-]{36}$/i.test(payload.logoId)))
+          throw Error("Identificador de logo inválido.");
+        d.settings.logoId = payload.logoId;
+      }
       if (action === "settings") {
         if (payload.stockEntryReasons !== undefined) payload.stockEntryReasons = validateStockEntryReasons(payload.stockEntryReasons);
         if (member.role !== "owner") throw new Error("Apenas proprietário.");

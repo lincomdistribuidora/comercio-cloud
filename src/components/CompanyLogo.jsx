@@ -15,22 +15,30 @@ export function CompanyLogo({ tenantId, settings, preview = false, loading = fal
   useEffect(() => {
     let active = true,
       url = "";
-    if (id)
-      companyLogo
-        .read(tenantId, id)
-        .then((blob) => {
-          if (active && blob) {
-            url = URL.createObjectURL(blob);
-            setImage({ tenantId, id, url });
-          } else if (active && sharedLocal) {
-            setImage({
-              tenantId,
-              id,
-              url: sellerMediaUrl(tenantId, id, window.location.pathname),
-            });
+    if (id) {
+      const load = async () => {
+        // O servidor local compartilha a imagem entre as sessões e os endereços do Chrome.
+        if (sharedLocal) {
+          const response = await fetch(sellerMediaUrl(tenantId, id, window.location.pathname), {
+            credentials: "same-origin", cache: "no-store",
+          }).catch(() => null);
+          if (response?.ok && response.headers.get("content-type")?.startsWith("image/")) {
+            const blob = await response.blob();
+            if (active) {
+              url = URL.createObjectURL(blob);
+              setImage({ tenantId, id, url });
+            }
+            return;
           }
-        })
-        .catch(() => {});
+        }
+        const blob = await companyLogo.read(tenantId, id);
+        if (active && blob) {
+          url = URL.createObjectURL(blob);
+          setImage({ tenantId, id, url });
+        }
+      };
+      void load().catch(() => {});
+    }
     return () => {
       active = false;
       if (url) URL.revokeObjectURL(url);
@@ -66,6 +74,10 @@ export function CompanyLogoSettings({ tenantId, settings, run, busy }) {
   const [uploading, setUploading] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
+  useEffect(() => {
+    // Recupera a mídia antiga deste navegador para o servidor compartilhado.
+    if (settings?.logoId) void syncPublicLogo(tenantId, settings.logoId).catch(() => {});
+  }, [tenantId, settings?.logoId]);
   async function upload(e) {
     const input = e.currentTarget,
       file = input.files?.[0];

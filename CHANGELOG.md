@@ -1,3 +1,8 @@
+## 0.58.1
+
+- Corrige a gravação e a leitura da logo no ambiente local.
+- Separa a instalação de Órbita - Vendas do aplicativo principal no Chrome.
+
 ## 0.58.0
 
 - Adiciona instalação independente do Órbita Vendas pelo cabeçalho do vendedor.

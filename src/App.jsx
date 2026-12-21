@@ -427,9 +427,12 @@ export default function App() {
   if (workspaceLoading || (w.user && splashMinimumVisible))
     return <LoadingSplash tenantId={w.tenantId} settings={appData?.settings} message={t("loading")} />;
   if (!w.user) return (
-    <Suspense fallback={<main className="grid min-h-screen place-items-center"><p role="status" aria-live="polite">{t("loading")}</p></main>}>
-      <PublicSite theme={theme} toggleTheme={toggleTheme} />
-    </Suspense>
+    <>
+      {isSellerAppPath(window.location.pathname) && <div className="fixed right-4 top-4 z-50"><SellerInstallButton /></div>}
+      <Suspense fallback={<main className="grid min-h-screen place-items-center"><p role="status" aria-live="polite">{t("loading")}</p></main>}>
+        <PublicSite theme={theme} toggleTheme={toggleTheme} />
+      </Suspense>
+    </>
   );
   if (w.employeeAccessDenied) return <main className="mx-auto max-w-lg space-y-4 p-8">
     <h1 className="text-xl font-bold">{t("employeeAccess.title")}</h1>
