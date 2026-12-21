@@ -1,3 +1,9 @@
+## 0.59.4
+
+- Renomeia a tela do vendedor para Tela de Venda na navegação.
+- Organiza catálogo, itens e pagamentos em painéis recolhíveis com rolagem independente em telas largas.
+- Mantém totais e confirmação no rodapé e identifica a venda em edição no cabeçalho.
+
 ## 0.59.3
 
 - Mantém a posição dos itens do carrinho ao alterar quantidades.

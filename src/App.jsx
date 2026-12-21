@@ -281,6 +281,7 @@ export default function App() {
   const [sellerSection, setSellerSection] = useState("sale");
   const [sellerVisit, setSellerVisit] = useState(0);
   const [sellerSaleStep, setSellerSaleStep] = useState(0);
+  const [editingSaleName, setEditingSaleName] = useState("");
   const [sellerVoiceOpen, setSellerVoiceOpen] = useState(false);
   const [productVoiceOpen, setProductVoiceOpen] = useState(false);
   useEffect(() => {
@@ -614,7 +615,7 @@ export default function App() {
     ] : []),
   ];
   const props = {
-    sellerMode, sellerSection, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
+    sellerMode, sellerSection, onActiveSaleNameChange: setEditingSaleName, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
     productVoiceOpen, setProductVoiceOpen,
     data: w.data,
     member,
@@ -855,7 +856,7 @@ export default function App() {
         {sellerMode && sellerMenuOpen && <div className="fixed inset-0 z-50 flex items-start justify-end bg-black/50 p-4 pt-16" onClick={() => setSellerMenuOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label="Menu do vendedor" className="w-full max-w-xs space-y-2 rounded-2xl bg-surface p-4 shadow-xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between"><b>Menu do vendedor</b><button type="button" onClick={() => setSellerMenuOpen(false)} aria-label="Fechar menu">✕</button></div>
-            {[["sale","Venda por grupo"],["history","Consultar minhas vendas"],["communication","Central de comunicação"]].map(([key,label]) =>
+            {[["sale",t("sellerHeaderUX.sale")],["history","Consultar minhas vendas"],["communication","Central de comunicação"]].map(([key,label]) =>
               <button key={key} type="button" className="block w-full rounded-xl border border-slate-400/30 p-3 text-left"
                 onClick={() => { setSellerVoiceOpen(false); setSellerSaleStep(0); if (key !== "communication") { setSellerSection(key); setSellerVisit(n => n + 1); } setSellerMenuOpen(false); navigate(key === "communication" ? "communication" : "sales"); }}>
                 {label}</button>)}
@@ -869,7 +870,7 @@ export default function App() {
             <button type="button" className="block w-full p-3 text-left text-sm" onClick={() => repository.logout()}>Sair da conta</button>
           </div>
         </div>}
-        <main className="min-w-0 flex-1">
+        <main className={"min-w-0 flex-1" + (sellerMode && effectivePage === "sales" && sellerSection === "sale" ? " seller-pos-screen" : "")}>
           <header
             data-help-header
             className={sellerMode ? "sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-3 py-2 dark:border-slate-700 sm:px-6" : "sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"}
@@ -880,6 +881,7 @@ export default function App() {
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2">
                   <h1 className="break-words text-lg font-semibold">{appData?.settings?.name || w.tenant.name || t("brand")}</h1>
                   <span className="text-sm text-slate-600 dark:text-slate-300">› {effectivePage === "communication" ? t("sellerHeaderUX.communication") : sellerSection === "history" ? t("sellerHeaderUX.history") : sellerSaleStep === 1 ? t("sellerHeaderUX.payment") : sellerSaleStep > 1 ? t("sellerHeaderUX.confirm") : t("sellerHeaderUX.sale")}</span>
+                  {effectivePage === "sales" && sellerSection === "sale" && editingSaleName && <span className="text-sm text-slate-600 dark:text-slate-300">› {t("sellerHeaderUX.editing")} <b>{editingSaleName}</b></span>}
                 </div>
               </div>
               <div className="mx-auto"><WorkspaceNavigator headerOnly pages={navigationPages} current={navigationCurrent} onNavigate={navigateWorkspace} /></div>

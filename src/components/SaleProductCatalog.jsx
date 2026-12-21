@@ -184,7 +184,7 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, s
       </button>)}
       <More root={groupRef} hasMore={groupLimit < groupEntries.length} onMore={() => setGroupLimit(n => Math.min(n + groupSize,groupEntries.length))}/>
     </div>}
-    <div ref={listRef} className={view === "list" ? "overflow-auto pr-1" : "max-h-[65vh] space-y-2 overflow-y-auto pr-1"}
+    <div ref={listRef} className={view === "list" ? "pos-catalog-results overflow-auto pr-1" : "pos-catalog-results max-h-[65vh] space-y-2 overflow-y-auto pr-1"}
       style={view === "list" ? { maxHeight:listHeight } : undefined}>
     {view === "list" ? <table className="w-full border-collapse text-left">
       <thead className="sticky top-0 z-[1] bg-surface text-xs text-slate-500 dark:text-slate-300">

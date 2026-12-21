@@ -4,6 +4,8 @@ import { readSaleDraft } from "../domain/saleDraft";
 import { updateCartProduct } from "../domain/saleCart";
 import { Autocomplete } from "../components/Autocomplete";
 import { ProductIcon } from "../components/ProductPicker";
+import { SellerPosPanel } from "../components/SellerPosPanel";
+import "../components/SellerPosLayout.css";
 import { SaleProductCatalog } from "../components/SaleProductCatalog";
 import { salePriceSummary } from "../../functions/src/domain/paymentPrices.js";
 import { Minus, Plus, Trash2 } from "lucide-react";
@@ -25,10 +27,13 @@ function CompactVoiceSection({ children }) {
   </details>;
 }
 function PlainSaleSection({ children }) {
-  return <section className="space-y-4">{children}</section>;
+  return <section className="seller-pos-sale">{children}</section>;
 }
-function SaleSummaryPanel({ sellerMode, title, children }) {
-  if (sellerMode) return <Card title={title} collapsible defaultOpen>{children}</Card>;
+function CatalogPanel({ sellerMode, children }) {
+  return sellerMode ? <SellerPosPanel title="Produtos para venda" panelId="catalog">{children}</SellerPosPanel> : children;
+}
+function SaleSummaryPanel({ sellerMode, title, panelId, children }) {
+  if (sellerMode) return <SellerPosPanel title={title} panelId={panelId}>{children}</SellerPosPanel>;
   return <section className="space-y-3"><h3 className="font-semibold">{title}</h3>{children}</section>;
 }
 function ClearSaleEntries({ kind, target, setTarget, onConfirm }) {
@@ -223,6 +228,7 @@ export function NewSale({
   }
   function focusProduct(id) {
     if (!id) return;
+    window.dispatchEvent(new CustomEvent("orbita:open-pos-panel", { detail:"catalog" }));
     setItemType("product"); setProduct(id); setFocusRequest({ id, token:crypto.randomUUID() });
     document.getElementById("sale-product-catalog")?.scrollIntoView({ block:"nearest", behavior:"smooth" });
   }
@@ -356,7 +362,7 @@ export function NewSale({
           <div key={label} className={"rounded-xl border-2 p-3 " + style}><p className="text-xs font-semibold uppercase">{label}</p><p className="text-xl font-bold">{m(value)}</p></div>)}
       </div>;
   return (
-    <div className="space-y-5">
+    <div className={sellerMode ? "seller-pos-editor" : "space-y-5"}>
       {sellerMode && sellerVoiceOpen && <VoicePanel>
         <div className="flex items-center justify-between"><b>Órbit por voz</b><VoicePanelClose onClose={() => setSellerVoiceOpen(false)} /></div>
         <VoiceDictation contextLabel="vendas" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} label="Ativar Órbit" activeLabel="Parar Órbit" onTranscript={setVoiceText} />
@@ -402,9 +408,11 @@ export function NewSale({
                 </div>
               </VoiceContainer>}
               <ManualContainer title="Lançamento manual" collapsible defaultOpen description="Selecione produtos e ajuste as quantidades diretamente nos cards.">
-                <div className="grid gap-4 lg:grid-cols-12">
-                  <div className="space-y-4 lg:col-span-7" id="sale-product-catalog">
-                    {itemType === "product" && <SaleProductCatalog products={availableProducts} sales={Array.isArray(d?.sales) ? d.sales : []} settings={settings} tenantId={tenantId}
+                <div className={sellerMode ? "seller-pos-columns" : "grid gap-4 lg:grid-cols-12"}>
+                  <div className={sellerMode ? "seller-pos-catalog" : "space-y-4 lg:col-span-7"} id="sale-product-catalog">
+                    <CatalogPanel sellerMode={sellerMode}>
+                      <div className="seller-pos-catalog-content">
+                        {itemType === "product" && <SaleProductCatalog products={availableProducts} sales={Array.isArray(d?.sales) ? d.sales : []} settings={settings} tenantId={tenantId}
                       selectedId={productId} focusRequest={focusRequest} items={items} priceMethod={draft.priceMethod}
                       onSelect={setProduct} onAdjust={adjustProduct} />}
                     {itemType === "service" && pricedServices.length > 0 && <form onSubmit={addService} className="space-y-3">
@@ -414,9 +422,11 @@ export function NewSale({
                       <Field label={t("quantity")} type="number" min="1" step="1" required value={quantity} onChange={e => setQuantity(e.target.value)} />
                       <Button>{f("addItem")}</Button>
                     </form>}
+                      </div>
+                    </CatalogPanel>
                   </div>
-                  <aside className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700 lg:col-span-5 lg:sticky lg:top-4 lg:self-start">
-                    <SaleSummaryPanel sellerMode={sellerMode} title={`Itens da venda (${items.length})`}>
+                  <aside className={sellerMode ? "seller-pos-summary" : "space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700 lg:col-span-5 lg:sticky lg:top-4 lg:self-start"}>
+                    <SaleSummaryPanel sellerMode={sellerMode} panelId="items" title={`Itens da venda (${items.length})`}>
                     {sellerMode && items.length > 0 && <ClearSaleEntries kind="items" target={clearTarget} setTarget={setClearTarget} onConfirm={clearAll} />}
                     <div className={sellerMode ? "divide-y divide-slate-400/25" : "space-y-2"}>
                     {items.map(item => {
@@ -461,7 +471,7 @@ export function NewSale({
                     {!items.length && <p className="rounded-lg border border-dashed p-4 text-sm">Use + no produto para adicioná-lo.</p>}
                     </SaleSummaryPanel>
                     {!sellerMode && <p className="border-t pt-3 text-lg font-semibold">{u("saleTotal")}: {m(total)}</p>}
-                    <SaleSummaryPanel sellerMode={sellerMode} title={sellerMode ? `Pagamentos (${draft.payments.length})` : "Pagamentos"}>
+                    <SaleSummaryPanel sellerMode={sellerMode} panelId="payments" title={sellerMode ? `Pagamentos (${draft.payments.length})` : "Pagamentos"}>
                       {customers.length ? <Autocomplete value={draft.customerId} onPendingChange={setCustomerPending}
                         onChange={id => setDraft(current => ({...current, customerId:id}))}
                         options={[{value:"", label:t("sales.walkIn")}, ...customers.map(c => ({value:c.id,label:c.name,searchText:[c.email,c.phone].join(" ")}))]} />
@@ -536,7 +546,7 @@ export function NewSale({
             {member.role !== "seller" && can(member, "products.write") && <Button type="button" secondary className="mt-3" onClick={onOpenProducts}>Cadastrar produto</Button>}
           </div>
         )}
-        {sellerMode && <div className="space-y-2">
+        {sellerMode && <div className="seller-pos-footer space-y-2">
           {totals}
           <Button type="button" className={"min-h-[60px] w-full text-base font-semibold " +
             (items.length || draft.payments.length ? "bg-emerald-700 disabled:bg-emerald-700 disabled:opacity-75" : "")}

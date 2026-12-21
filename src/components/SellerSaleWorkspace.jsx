@@ -21,6 +21,12 @@ export function SellerSaleWorkspace(props) {
   }, [workspace.active]);
   const visibleSales = workspace.sales.filter(sale => hasSaleActivity(activity[sale.id]));
   const currentHasActivity = hasSaleActivity(activity[workspace.active]);
+  const activeName = currentHasActivity ? workspace.sales.find(s => s.id === workspace.active)?.name || "" : "";
+  const onActiveSaleNameChange = props.onActiveSaleNameChange;
+  useEffect(() => {
+    onActiveSaleNameChange?.(activeName);
+    return () => onActiveSaleNameChange?.("");
+  }, [activeName, onActiveSaleNameChange]);
   useEffect(() => {
     storage?.setItem(base + ":workspace", JSON.stringify(workspace));
   }, [base, storage, workspace]);
@@ -61,8 +67,8 @@ export function SellerSaleWorkspace(props) {
     remove(workspace.active);
     setDialog(false);
   }
-  return <div className="space-y-4">
-    {visibleSales.length > 0 && <div className="flex flex-wrap justify-end gap-2">
+  return <div className="seller-pos-workspace">
+    {visibleSales.length > 0 && <div className="seller-pos-toolbar flex shrink-0 flex-wrap justify-end gap-2">
       <button type="button" onClick={() => setDialog(true)} className="flex items-center gap-2 rounded-xl border border-slate-400/40 px-3 py-2 text-sm font-semibold">
         <PanelsTopLeft size={17}/> Vendas abertas ({visibleSales.length})
       </button>
