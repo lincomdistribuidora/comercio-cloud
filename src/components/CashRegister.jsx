@@ -1,3 +1,4 @@
+import { cashBusinessDate } from "../../functions/src/domain/cashPolicy.js";
 import { useCallback, useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { firebase, isFirebase } from "../infrastructure/firebase";
@@ -13,7 +14,8 @@ function parseAmount(value) {
 }
 
 /** A conferência usa saldos do servidor e exige conexão para evitar caixas concorrentes. */
-export function CashRegister({ tenantId, currency = "BRL" }) {
+export function CashRegister({ tenantId, currency = "BRL", settings, member, run, busy:workspaceBusy }) {
+  const [required, setRequired] = useState(settings?.cashRegisterRequired !== false);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -88,8 +90,23 @@ export function CashRegister({ tenantId, currency = "BRL" }) {
       execute("close", { sessionId:session.sessionId, counted:counts, expected, note });
     } catch (err) { setError(err.message); }
   }
+  async function savePolicy(value) {
+    const previous = required;
+    setRequired(value); setError("");
+    try {
+      const result = await run("cashPolicy", { cashRegisterRequired:value });
+      if (!result || result.queued) { setRequired(previous); setError("Conecte-se para salvar a configuração do caixa."); }
+    } catch (err) { setRequired(previous); setError(err.message); }
+  }
   return <Card title="Controle de caixa" collapsible description="Abertura, movimentações e conferência por forma de pagamento.">
     <div className="space-y-4">
+      {member?.role === "owner" && <label className="flex items-start gap-3 rounded-xl border border-current/20 p-3 text-sm">
+        <input type="checkbox" className="mt-1 w-auto" checked={required} disabled={workspaceBusy}
+          onChange={e => savePolicy(e.target.checked)} />
+        <span><b>Exigir caixa aberto para funcionários</b><span className="block text-xs opacity-75">
+          Ativado por padrão. Funcionários só podem vender e editar vendas do caixa aberto no dia.
+        </span></span>
+      </label>}
       <p className="text-xs opacity-75">Valores das entradas financeiras pagas com forma de pagamento registrada desde a abertura. Cartões representam recebimentos registrados, antes de taxas e repasses.</p>
       <Button type="button" secondary disabled={busy} onClick={reload}>Atualizar saldos</Button>
       {error && <p role="alert" className="text-sm text-rose-600 dark:text-rose-300">{error}</p>}
@@ -104,7 +121,9 @@ export function CashRegister({ tenantId, currency = "BRL" }) {
         <Button disabled={busy}>Abrir caixa</Button>
       </form>}
       {session?.status === "open" && <>
-        <p className="text-sm font-semibold">Caixa aberto · {new Date(session.openedAt).toLocaleString("pt-BR")}</p>
+        <p className="text-sm font-semibold">Caixa aberto · {new Date(session.openedAt).toLocaleString("pt-BR", { timeZone:"America/Sao_Paulo" })}</p>
+        {(session.businessDate || cashBusinessDate(session.openedAt)) !== cashBusinessDate() &&
+          <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">O caixa do dia anterior precisa ser fechado antes de abrir o caixa de hoje.</p>}
         <div className="overflow-x-auto"><table className="w-full text-left text-sm">
           <thead><tr>{["Forma", "Inicial", "Entradas", "Saídas", "Reforços", "Retiradas", "Esperado"].map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
           <tbody>{methods.map(id => { const b = data.balances[id] || {};
@@ -142,13 +161,61 @@ export function CashRegister({ tenantId, currency = "BRL" }) {
             <Button type="button" secondary onClick={() => setConfirmClose(false)}>Voltar</Button></div>
         </div>}
       </>}
-      {data?.history?.length > 0 && <details><summary className="cursor-pointer font-semibold">Últimos fechamentos</summary>
-        {data.history.map(row => <details key={row.sessionId} className="mt-2 rounded-lg border border-current/15 p-2">
-          <summary className="cursor-pointer">{new Date(row.closedAt).toLocaleString("pt-BR")}</summary>
-          {Object.keys(row.counted || {}).map(id => <p key={id} className="text-sm">{row.labels?.[id] || id} · Contado {format(row.counted[id])} · Diferença {format(row.difference?.[id])}</p>)}
-          {row.note && <p className="text-sm">{row.note}</p>}
-        </details>)}
-      </details>}
+      <CashClosingHistory call={call} format={format} />
     </div>
   </Card>;
+}
+
+
+function CashClosingHistory({ call, format }) {
+  const [expanded, setExpanded] = useState(false);
+  const today = cashBusinessDate();
+  const first = today.slice(0, 7) + "-01";
+  const last = new Date(Date.UTC(Number(today.slice(0,4)), Number(today.slice(5,7)), 0)).toISOString().slice(0,10);
+  const [from, setFrom] = useState(first), [to, setTo] = useState(last);
+  const [page, setPage] = useState(1), [result, setResult] = useState(null), [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    if (!expanded) return undefined;
+    Promise.resolve().then(async () => {
+      if (!active) return;
+      setResult(null); setError("");
+      if (!from || !to || from > to) { setError("Selecione um período válido."); return; }
+      try {
+        const data = await call("history", { from, to, page });
+        if (active) setResult(data);
+      } catch (err) { if (active) setError(err.message); }
+    });
+    return () => { active = false; };
+  }, [call, from, to, page, expanded]);
+  return <details onToggle={e => setExpanded(e.currentTarget.open)} className="rounded-xl border border-current/20 p-3">
+    <summary className="cursor-pointer font-semibold">Fechamentos do caixa</summary>
+    <div className="mt-3 space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="De" type="date" value={from} onChange={e => { setFrom(e.target.value); setPage(1); }} />
+        <Field label="Até" type="date" value={to} onChange={e => { setTo(e.target.value); setPage(1); }} />
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {!result && !error && <p>Consultando fechamentos…</p>}
+      {result && <>
+        <p className="text-sm font-semibold">Resumo do período · {result.total} fechamento(s)</p>
+        {Object.entries(result.summary).map(([id, row]) => <p key={id} className="text-sm">
+          {row.label} · Esperado {format(row.expected)} · Contado {format(row.counted)} · Diferença {format(row.difference)}
+        </p>)}
+        {!result.total && <p>Nenhum fechamento neste período.</p>}
+        {result.history.map(row => <details key={row.sessionId} className="rounded-lg border border-current/15 p-2">
+          <summary className="cursor-pointer">Fechamento · {new Date(row.closedAt).toLocaleString("pt-BR", { timeZone:"America/Sao_Paulo" })}</summary>
+          {Object.keys(row.counted || {}).map(id => <p key={id} className="text-sm">
+            {row.labels?.[id] || id} · Contado {format(row.counted[id])} · Diferença {format(row.difference?.[id])}
+          </p>)}
+          {row.note && <p>{row.note}</p>}
+        </details>)}
+        {result.pages > 1 && <div className="flex items-center gap-3">
+          <Button type="button" secondary disabled={page <= 1} onClick={() => setPage(p => p-1)}>Anterior</Button>
+          <span>{page} / {result.pages}</span>
+          <Button type="button" secondary disabled={page >= result.pages} onClick={() => setPage(p => p+1)}>Próxima</Button>
+        </div>}
+      </>}
+    </div>
+  </details>;
 }

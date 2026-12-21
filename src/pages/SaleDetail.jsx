@@ -1,3 +1,4 @@
+import { cashBusinessDate, cashRequired } from "../../functions/src/domain/cashPolicy.js";
 import { existingSalePayments, sameSalePayments } from "../../functions/src/domain/salePaymentEdit.js";
 import { paymentChoices } from "../../functions/src/domain/paymentPrices.js";
 import { canEditSale } from "../../functions/src/domain/saleAccess.js";
@@ -128,6 +129,9 @@ export function SaleDetail({
     ),
     canEdit = !sale.historical && !sale.tableId && ["completed","pending"].includes(sale.status) &&
       canEditSale(member, data.settings, sale, member.uid);
+  const cashStatus = data.settings?.cashRegisterStatus;
+  const cashEditAllowed = member.role === "owner" || (cashBusinessDate(sale.date) === cashBusinessDate() &&
+    (!cashRequired(data.settings) || (cashStatus?.open && cashStatus.today === cashBusinessDate())));
   const refundAmount = sale.status === "completed" ? (Array.isArray(sale.payments)
     ? sale.payments.reduce((sum, row) => sum + (Number(row.amount) || 0), 0)
     : sale.payment === "credit" ? 0 : sale.total) : 0;
@@ -217,6 +221,7 @@ export function SaleDetail({
           ))}
         </Card>
       )}
+      {sellerMode && canEdit && !cashEditAllowed && <p role="status" className="text-sm">Somente vendas do dia do caixa aberto podem ser editadas. Entre em contato com o proprietário.</p>}
       {sale.cancelPending && <p role="status">Cancelamento aguardando sincronização.</p>}
       {sale.status === "cancelled" && <Card title="Cancelamento registrado">
         <p>{formatDateTime(sale.cancelledAt)} · Responsável: {sale.cancelledBy}</p>
@@ -333,8 +338,8 @@ export function SaleDetail({
 
                 </>
               )}
-            {canEdit && !sale.pendingSync && !sale.cancelPending && <Button secondary disabled={busy} onClick={() => choose("saleEdit")}>{readDraft()?.version === (sale.version || 1) ? "Retomar edição" : "Editar venda"}</Button>}
-            {canEdit && !sale.pendingSync && !sale.cancelPending && !sale.historical && !sale.tableId && !sale.additions?.length &&
+            {canEdit && cashEditAllowed && !sale.pendingSync && !sale.cancelPending && <Button secondary disabled={busy} onClick={() => choose("saleEdit")}>{readDraft()?.version === (sale.version || 1) ? "Retomar edição" : "Editar venda"}</Button>}
+            {canEdit && cashEditAllowed && !sale.pendingSync && !sale.cancelPending && !sale.historical && !sale.tableId && !sale.additions?.length &&
               <Button secondary disabled={busy} className="text-red-600 dark:text-red-300" onClick={() => choose("saleCancel")}>Cancelar venda</Button>}
             {sale.status === "pending" && can(member, "sales.approve") && (
               <Button

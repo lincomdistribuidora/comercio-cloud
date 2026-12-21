@@ -1,3 +1,4 @@
+import { cashAvailability, cashSaleError, cashRequired } from "./domain/cashPolicy.js";
 import { validateCompanyThemes } from "./domain/companyThemes.js";
 export { cashRegister } from "./cashRegister.js";
 export { platformAgenda } from "./platformAgenda.js";
@@ -973,7 +974,7 @@ async function handleCommand(req, meter) {
     const actionModules = {
       product: "products", productImage: "products", productIcons: "products", productCategories: "products",
       sale: "sales", saleEdit: "sales", saleCancel: "sales", approve: "sales",
-      movement: "stock", inventoryCount: "stock", stockReceipt: "stock", stockPolicy: "stock",
+      cashPolicy: "finance", movement: "stock", inventoryCount: "stock", stockReceipt: "stock", stockPolicy: "stock",
       menuSave: "menus", menuDelete: "menus",
       property: "property_management", propertyAttachment: "property_management", propertyScene: "property_management", propertyTour: "property_management", propertyRoom: "property_management",
       employee: "team",
@@ -988,6 +989,14 @@ async function handleCommand(req, meter) {
       fail("O vendedor só pode operar vendas.", "permission-denied");
     let closingTable = null;
     const tableActions = ["tableOpen", "tableAdd", "tablePay", "tableClose", "tableCancel"];
+    let cashSession = null;
+    if (["sale", "saleEdit", "saleCancel"].includes(action) || action === "tableClose") {
+      cashSession = (await meteredGet(tx, tenant.collection("cashRegister").doc("current"))).data() || null;
+      const error = cashSaleError(settings, member, cashSession, now);
+      if (error) fail(error, "failed-precondition");
+      if (action === "sale" && member.role !== "owner" && cashRequired(settings) && p.cashSessionId !== cashSession?.sessionId)
+        fail("O caixa mudou. Atualize a tela e confira a venda com o proprietário.", "failed-precondition");
+    }
     if (tableActions.includes(action)) {
       need("sales.create");
       if (!enabledModules.has("sales") || settings.tablesEnabled !== true)
@@ -1004,7 +1013,7 @@ async function handleCommand(req, meter) {
             (remaining === 0 && debts.length))
           fail("Quite a comanda ou informe um único cliente para o saldo.", "failed-precondition");
         closingTable = { ref:tableRef, data:table };
-        p = { requestId:"table-" + tableRef.id, items:table.items.map(item => ({
+        p = { cashSessionId:cashSession?.sessionId || "", requestId:"table-" + tableRef.id, items:table.items.map(item => ({
           productId:item.productId, quantity:item.quantity, pack:item.pack
         })), payments:table.payments || [], customerId:debts[0]?.customerId || "" };
         action = "sale";
@@ -1458,6 +1467,8 @@ async function handleCommand(req, meter) {
         customerId,
         product: productNames.join(", "),
         quantity: items.reduce((sum, item) => sum + item.quantity, 0),
+        ...(cashAvailability(cashSession, now).open ? { cashSessionId:cashSession.sessionId,
+          cashBusinessDate:cashAvailability(cashSession, now).businessDate } : {}),
         status: pending ? "pending" : "completed",
         date: now,
         actorUid: uid,
@@ -1536,6 +1547,7 @@ async function handleCommand(req, meter) {
       const saleRef = ref("sales", identifier(p.saleId));
       const snapshot = await meteredGet(tx, saleRef), sale = snapshot.data();
       if (!sale || !canEditSale(member, settings, sale, uid)) fail("Sem permissão para cancelar esta venda.", "permission-denied");
+      { const error = cashSaleError(settings, member, cashSession, now, sale); if (error) fail(error, "failed-precondition"); }
       if (sale.status === "cancelled") return { id:saleRef.id, replayed:true };
       if (sale.historical || sale.tableId || sale.additions?.length || !["completed", "pending"].includes(sale.status))
         fail("Esta venda exige revisão do administrador e do financeiro antes do cancelamento.", "failed-precondition");
@@ -1586,6 +1598,7 @@ async function handleCommand(req, meter) {
       const saleRef = ref("sales", identifier(p.saleId));
       const snapshot = await meteredGet(tx, saleRef), sale = snapshot.data();
       if (!sale || !canEditSale(member, settings, sale, uid)) fail("Sem permissão para editar esta venda.", "permission-denied");
+      { const error = cashSaleError(settings, member, cashSession, now, sale); if (error) fail(error, "failed-precondition"); }
       if (sale.historical || sale.tableId || !["completed","pending"].includes(sale.status) || !Array.isArray(sale.items))
         fail("Esta venda não pode ser editada por este fluxo.", "failed-precondition");
       if ((sale.version || 1) !== p.version) fail("A venda foi alterada. Atualize a tela.", "failed-precondition");
@@ -2275,6 +2288,10 @@ async function handleCommand(req, meter) {
       if (logoId && !/^[a-f0-9-]{36}$/i.test(logoId))
         fail("Identificador da logo inválido.");
       set(tenant, { logoId }, true);
+    } else if (action === "cashPolicy") {
+      if (member.role !== "owner") fail("Apenas o proprietário pode configurar o caixa.", "permission-denied");
+      if (typeof p.cashRegisterRequired !== "boolean") fail("Configuração inválida.", "invalid-argument");
+      set(tenant, { cashRegisterRequired:p.cashRegisterRequired }, true);
     } else if (action === "stockPolicy") {
       if (member.role !== "owner") fail("Apenas o proprietário pode configurar o estoque.", "permission-denied");
       if (typeof p.allowNegativeStock !== "boolean") fail("Configuração de estoque inválida.", "invalid-argument");
@@ -2497,9 +2514,9 @@ async function handleCommand(req, meter) {
       { merge: true },
     );
     tx.set(tenant, { workspaceRevision: FieldValue.increment(1) }, { merge: true });
-    if (action === "settings" || action === "stockPolicy" || action === "companyLogo")
+    if (action === "settings" || action === "stockPolicy" || action === "cashPolicy" || action === "companyLogo")
       tx.set(db.doc(`users/${uid}`), { ownedRevision: FieldValue.increment(1) }, { merge: true });
-    meter.firestoreWrites += writes + 2 + (action === "settings" || action === "stockPolicy" || action === "companyLogo" ? 1 : 0);
+    meter.firestoreWrites += writes + 2 + (action === "settings" || action === "stockPolicy" || action === "cashPolicy" || action === "companyLogo" ? 1 : 0);
     const result = { ok: true, employeeCreated, ...(createdSupplierId ? { supplierId: createdSupplierId } : {}) };
     if (commandReceipt) {
       tx.create(commandReceipt, { hash: commandHash, result, actorUid: uid, createdAt: stamp() });

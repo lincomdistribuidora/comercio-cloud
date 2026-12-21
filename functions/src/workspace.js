@@ -1,3 +1,4 @@
+import { cashAvailability, cashRequired } from "./domain/cashPolicy.js";
 import { canViewSale } from "./domain/saleAccess.js";
 import { sellerPageAllowed, sellerCollectionAllowed, sellerRecord, sellerSettings } from "./domain/sellerWorkspaceAccess.js";
 import { tenantSectors } from "./domain/tenantSectors.js";
@@ -111,6 +112,12 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("stock") && canAdjustStock) names.push("receipts");
   if (enabled.has("menus") && (member.role === "owner" || member.permissions?.includes("website.manage"))) names.push("menus");
   const page = typeof req.data?.page === "string" ? req.data.page : "overview";
+  if (page === "sales" && member.role !== "owner") {
+    const current = await tenant.collection("cashRegister").doc("current").get();
+    meter.firestoreReads++;
+    effectiveSettings.cashRegisterRequired = cashRequired(settings);
+    effectiveSettings.cashRegisterStatus = cashAvailability(current.data(), new Date());
+  }
   if (page !== "offline" && !sellerPageAllowed(member, page))
     throw new HttpsError("permission-denied", "Página indisponível para este perfil.");
   if (member.role === "seller") {

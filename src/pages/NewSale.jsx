@@ -1,3 +1,4 @@
+import { cashBusinessDate, cashRequired } from "../../functions/src/domain/cashPolicy.js";
 import { allocateTender } from "../../functions/src/domain/cashRegister.js";
 import { anonymousCardAllowed, paymentChoices, productUnitPrice } from "../../functions/src/domain/paymentPrices.js";
 import { formatDateTime } from "../domain/dateTime";
@@ -75,11 +76,22 @@ export function NewSale({
   onOpenServices,
   onOpenSettings,
   onOpenProducts,
+  onRestored,
 }) {
   const products = Array.isArray(d?.products) ? d.products : [];
   const customers = (Array.isArray(d?.customers) ? d.customers : [])
     .filter(customer => !customer.archived && (!sellerMode || customer.allowSellerSelection === true));
   const settings = d?.settings || {};
+  const [businessDay, setBusinessDay] = useState(() => cashBusinessDate());
+  const cashStatus = settings.cashRegisterStatus;
+  const cashBlocked = member.role !== "owner" && cashRequired(settings) &&
+    (!cashStatus?.open || cashStatus.today !== businessDay);
+  useEffect(() => {
+    const updateDay = () => setBusinessDay(cashBusinessDate());
+    const timer = window.setInterval(updateDay, 30000);
+    window.addEventListener("focus", updateDay);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", updateDay); };
+  }, []);
   const modules = new Set(Array.isArray(settings.enabledModules) ? settings.enabledModules : []);
   const availableProducts = modules.has("products") ? products.filter((item) => !item.archived) : [];
   const servicesEnabled = modules.has("services");
@@ -308,6 +320,7 @@ export function NewSale({
       if (
         await run("sale", {
           ...draft,
+          cashSessionId:cashStatus?.sessionId || "",
           payments: draft.payments.map(payment => {
             const choice = priceChoices.find(row => row.id === payment.method);
             return { ...payment, ...(payment.change > 0 ? { changeConfirmed:changeDelivered } : {}), ...(choice?.id.startsWith("custom-") ? { label:choice.label } : {}) };
@@ -341,6 +354,12 @@ export function NewSale({
     20,
   );
   if (!can(member, "sales.create")) return <Card>{t("denied")}</Card>;
+  if (cashBlocked) return <Card title="Caixa fechado">
+    <div className="space-y-3">
+      <p role="alert">O caixa está fechado para hoje. Entre em contato com o proprietário para abrir o caixa.</p>
+      <Button type="button" secondary onClick={() => onRestored?.()}>Atualizar situação do caixa</Button>
+    </div>
+  </Card>;
   if (discard)
     return (
       <Card title={u("discardTitle")}>

@@ -1,3 +1,9 @@
+## 0.66.0
+
+- Exige caixa aberto por padrão para funcionários e limita alterações ao dia e à sessão do caixa.
+- Permite ao proprietário configurar a exigência em Financeiro.
+- Adiciona histórico de fechamentos com resumo por forma de pagamento e filtro mensal.
+
 ## 0.65.0
 
 - Permite voltar à Tela de Venda pelo nome ou logo e navegar pelo caminho da edição.

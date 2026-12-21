@@ -347,7 +347,7 @@ export const firebaseRepository = {
     const epoch = workspaceEpoch.get(tenantId) || 0;
     const request = withDeadline(httpsCallable(firebase.functions, "workspace", { timeout:12000 })({ tenantId, page })).then(async ({ data }) => {
       const prepared = await readOfflinePage(uid,tenantId,page);
-      if (prepared?.revision === data.revision) data = { ...data, ...prepared };
+      if (prepared?.revision === data.revision) data = { ...data, ...prepared, ...(page === "sales" ? { settings:data.settings } : {}) };
       if (firebase.auth.currentUser?.uid === uid && (workspaceEpoch.get(tenantId) || 0) === epoch) {
         const fetchedAt = Date.now();
         const entry = { value: data, revision: Number(data.revision) || 0, validatedAt: fetchedAt, updatedAt: fetchedAt, lastValidationFailed: false, failedSince: 0 };
@@ -530,7 +530,7 @@ export const firebaseRepository = {
   },
   /** Todas as escritas passam pelo backend, que valida usuário, empresa e capacidade. */
   async command(tenantId, action, payload, options = {}) {
-    if (isQueueable(action)) {
+    if (isQueueable(action) && !options.onlineOnly) {
       const uid = firebase.auth.currentUser?.uid;
       let seq;
       try { seq = await queueCommand(uid, tenantId, action, payload, options.baseRevision); }
@@ -572,7 +572,7 @@ export const firebaseRepository = {
         previous = data.processed;
       }
     }
-    if (
+    if (!options.onlineOnly &&
       [
 
         "tableSettings",

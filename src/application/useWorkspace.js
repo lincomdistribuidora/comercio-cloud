@@ -305,7 +305,9 @@ export function useWorkspace(activePage = "overview") {
     let result, completed = false;
     try {
       result = await repository.command(targetTenantId, action, payload,
-        isFirebase ? { baseRevision:targetTenantId === tenantId ? data?.revision : undefined } : undefined);
+        isFirebase ? { baseRevision:targetTenantId === tenantId ? data?.revision : undefined,
+          onlineOnly:targetTenantId === tenantId && tenant?.member?.role !== "owner" &&
+            data?.settings?.cashRegisterRequired !== false && ["sale","saleCancel"].includes(action) } : undefined);
       completed = result !== false;
       if (result?.queued) {
         setNotice({ key: "offline.queued" });
@@ -313,7 +315,11 @@ export function useWorkspace(activePage = "overview") {
       }
       if (result !== false) setNotice({ key: "saved" });
       if (targetTenantId === tenantId && targetTenantId) forgetTenantPages(targetTenantId);
-      if (["archiveEstablishment", "restoreBackup", "setPlan", "onboard", "settings", "stockPolicy", "employee", "createEstablishment"].includes(action)) {
+      if (action === "cashPolicy" && targetTenantId === tenantId) {
+        const fresh = await repository.fetchWorkspace(tenantId, pageKey, currentPageKey);
+        mergePageData(currentPageKey, fresh || {});
+        setReadyPageKey(currentPageKey);
+      } else if (["archiveEstablishment", "restoreBackup", "setPlan", "onboard", "settings", "stockPolicy", "employee", "createEstablishment"].includes(action)) {
         const memberships = await refreshMemberships();
         if (targetTenantId === tenantId && memberships.some((item) => item.id === targetTenantId)) {
           const partial = await repository.read(targetTenantId, tenant.member, pageKey);
@@ -343,10 +349,11 @@ export function useWorkspace(activePage = "overview") {
     try {
       if (isFirebase) {
         repository.invalidateMemberships();
-        await Promise.all([
+        const [, fresh] = await Promise.all([
           refreshMemberships(),
-          tenant ? repository.validateWorkspace(tenantId, tenant.member, pageKey, true) : Promise.resolve(),
+          tenant ? repository.fetchWorkspace(tenantId, pageKey, currentPageKey) : Promise.resolve(null),
         ]);
+        if (fresh) { mergePageData(currentPageKey, fresh); setReadyPageKey(currentPageKey); }
       } else {
         await refreshMemberships();
       }
