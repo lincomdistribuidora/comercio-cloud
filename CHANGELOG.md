@@ -1,3 +1,8 @@
+## 0.64.0
+
+- Adiciona calculadora básica ao cabeçalho do vendedor.
+- Confirma o descarte de valores ao fechar a calculadora.
+
 ## 0.63.0
 
 - Permite personalizar as versões clara e escura de cada tema da empresa.
