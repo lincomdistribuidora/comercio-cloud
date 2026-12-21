@@ -1,3 +1,8 @@
+## 0.57.8
+
+- Abre a busca de telas junto à lupa, com ajuste automático às bordas da janela.
+- Fecha a busca ao clicar fora ou pressionar Esc e respeita movimento reduzido.
+
 ## 0.57.7
 
 - Exibe o ícone e a cor dos produtos nos cartões do PDV sem duplicar o ícone quando não há foto.
