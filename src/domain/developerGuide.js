@@ -10,7 +10,7 @@ export function developerBranch(branch) {
   return /^dev-orbita-[a-zA-Z0-9-]{1,39}$/.test(branch || "") ? branch : "";
 }
 export function quoteShell(value, terminal) {
-  if (typeof value !== "string" || !value.trim() || /[\x00-\x1f\x7f]/.test(value)) throw new Error("Informe um caminho válido.");
+  if (typeof value !== "string" || !value.trim() || Array.from(value).some(char=>char.charCodeAt(0)<32||char.charCodeAt(0)===127)) throw new Error("Informe um caminho válido.");
   if (terminal === "cmd") {
     if (/["%!]/.test(value)) throw new Error("CMD: use um caminho sem aspas, % ou !; ou selecione PowerShell.");
     return '"' + value + '"';

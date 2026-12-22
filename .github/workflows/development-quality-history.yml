@@ -47,6 +47,12 @@ jobs:
           npm run lint:json -- --max-warnings 0 --output-file temp/quality-reports/eslint.json > temp/quality-reports/eslint-console.txt
         continue-on-error: true
 
+      - name: Exibir apontamentos ESLint
+        if: steps.lint.outcome == 'failure'
+        run: |
+          node -e 'const fs=require("fs"); const file="temp/quality-reports/eslint.json"; if (!fs.existsSync(file)) { console.log("ESLint não gerou JSON"); process.exit(0); } for (const f of JSON.parse(fs.readFileSync(file,"utf8"))) for (const m of f.messages) console.log(f.filePath+":"+m.line+" "+m.ruleId+" "+m.message)'
+        continue-on-error: true
+
       - name: Executar testes do frontend
         id: tests
         run: npm test
