@@ -1,3 +1,8 @@
+## 0.73.1
+
+- Faz o comando de qualidade selecionar e atualizar explicitamente a branch individual, verificar árvore limpa, instalar dependências e gerar relatórios nessa branch.
+- Explica a rejeição de relatórios de outra branch e oferece o comando de recuperação junto ao erro de importação.
+
 ## 0.73.0
 
 - Amplia o guia DEV com fluxo de contribuição, revisão, publicação administrativa, FAQ pesquisável e prompts por problema.

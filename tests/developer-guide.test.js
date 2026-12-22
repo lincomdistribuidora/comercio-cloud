@@ -28,3 +28,20 @@ test("quality import distinguishes wrong branch, dirty tree, missing steps and o
   assert.match(qualityPrompt(branch),/PR para dev, não main/);
   for(const terminal of ["powershell","gitbash","cmd","linux","mac"]) assert.match(developerCommands(terminal,"/tmp/orbita",branch).quality,/npm run quality:share/);
 });
+
+test("quality switches to the assigned branch and stops on failed preflight in all supported terminals",()=>{
+  const branch="dev-orbita-yuridev";
+  for(const terminal of ["powershell","gitbash","cmd","linux","mac"]){
+    const command=developerCommands(terminal,"D:/Area de trabalho/Órbita",branch).quality;
+    const ordered=["git status --short --branch","'status','--porcelain'","git fetch origin "+branch,"git switch "+branch,"git pull --ff-only origin "+branch,"'branch','--show-current'","git rev-parse HEAD","npm ci","npm ci --prefix functions","'status','--porcelain'","npm run quality:share"];
+    let offset=0;
+    for(const step of ordered){
+      const index=command.indexOf(step,offset);
+      assert.ok(index>=offset, terminal+": missing/out of order "+step);
+      offset=index+step.length;
+    }
+    assert.doesNotMatch(command,/git (reset|clean|merge|push)|--force/);
+    assert.match(command,terminal==="powershell"?/if \(-not \$\?\) \{ throw/:/&&/);
+    assert.doesNotMatch(command,/!==/);
+  }
+});

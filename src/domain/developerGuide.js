@@ -38,6 +38,10 @@ export function developerCommands(terminal, directory, branch) {
     "test -f .env.emulator || cp .env.emulator.example .env.emulator",
     "test -f functions/.env.demo-orbita-local || cp functions/.env.example functions/.env.demo-orbita-local",
   ];
+  // The same preflight works in PowerShell, CMD, Git Bash, Bash and Zsh.
+  // Check all tracked/untracked changes before switching: Git otherwise can carry local edits into another branch.
+  const clean = "node -e \"const status=require('node:child_process').execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim(); if(status){console.error('Existem alteracoes locais. Preserve-as antes de trocar de branch ou testar:');console.error(status);process.exit(1)}\"";
+  const confirmBranch = "node -e \"const branch=require('node:child_process').execFileSync('git',['branch','--show-current'],{encoding:'utf8'}).trim();if(branch==='" + validBranch + "'){}else{console.error('Branch incorreta: '+branch+'; esperada: " + validBranch + "');process.exit(1)}\"";
   return {
     clone: ["gh auth login", "gh auth setup-git", "git clone --branch " + validBranch + " " + DEVELOPER_REPO + " " + quoted, cd].join("\n"),
     update: block("git status --short --branch", "git switch " + validBranch, "git pull --ff-only origin " + validBranch, "npm ci", "npm ci --prefix functions"),
@@ -45,7 +49,7 @@ export function developerCommands(terminal, directory, branch) {
     emulator: block("firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage"),
     app: block("npm run dev -- --mode emulator"),
     versions: block("git branch --show-current", "git log -1 --format=%h-%cI", "node --version", "npm --version", "java -version", "git --version", "gh --version", "firebase --version", "node -p \"require('./package.json').version\"", "npm ls eslint vite react", "npm --prefix functions ls firebase-functions firebase-admin"),
-    quality: block("git status --short --branch", "npm run quality:share"),
+    quality: block("git status --short --branch", clean, "git fetch origin " + validBranch, "git switch " + validBranch, "git pull --ff-only origin " + validBranch, confirmBranch, "git status --short --branch", "git rev-parse HEAD", "npm ci", "npm ci --prefix functions", clean, "npm run quality:share"),
     diagnosis: block("git status --short --branch", "git diff --stat", "git diff -- functions/package.json functions/package-lock.json"),
     review: block("git status --short --branch", "git diff", "git diff --cached", "git log -5 --oneline"),
     syncDev: block("git fetch origin dev", "git switch " + validBranch, "git merge --no-edit origin/dev"),
@@ -60,7 +64,7 @@ export function developerPrompt(branch, request) {
 export const QUALITY_STAGES = ["eslint","i18n","audit-root","audit-functions","tests-root","functions-check","tests-functions","build-emulator","build-metrics","sonar"];
 export function parseDeveloperQuality(data, branch) {
   if (!branch || !data || !Array.isArray(data.results)) throw new Error("Selecione temp/quality-reports/summary.json (não o report.json do Firebase ou o ZIP).");
-  if (data.branch !== branch) throw new Error("Branch do relatório: " + String(data.branch || "não identificada").slice(0,100) + ". Branch atribuída: " + branch + ". Atualize a branch correta e gere um novo relatório.");
+  if (data.branch !== branch) throw new Error("Branch do relatório: " + String(data.branch || "não identificada").slice(0,100) + ". Branch atribuída: " + branch + ". O arquivo não foi importado: os testes pertencem a outra branch, não à sua contribuição. Copie o comando de validação desta página para trocar para a branch atribuída, atualizar, testar novamente e importar o novo summary.json.");
   if (!/^[a-f0-9]{40}$/.test(data.commit || "")) throw new Error("Commit ausente ou inválido. Gere novamente o relatório na pasta Git do projeto.");
   if (typeof data.createdAt !== "string" || !Number.isFinite(new Date(data.createdAt).getTime())) throw new Error("Data do relatório inválida. Gere um novo relatório.");
   const results = QUALITY_STAGES.map(name => {
