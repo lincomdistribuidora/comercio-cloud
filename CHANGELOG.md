@@ -1,3 +1,7 @@
+## 0.73.5
+
+- Corrige vulnerabilidade na dependencia postcss-selector-parser.
+
 ## 0.73.4
 
 - Separa contribuição real de simulação local em todos os capítulos; cria ou seleciona a branch simulada sem referência remota, separa relatórios/checklists e bloqueia publicação no modo simulado.
