@@ -2,18 +2,21 @@ import { createContext, useContext, useId, useState } from "react";
 import { BookOpen, ChevronDown, ChevronRight, ClipboardCheck, Code2, Copy, Database, FileCode, GitBranch, GitPullRequest, HelpCircle, MessageSquare, Settings, Terminal, Wrench } from "lucide-react";
 import { developerBranch, developerCommands, developerLocalCommands, developerPrompt, formatDeveloperDate, TERMINALS, parseDeveloperQuality, qualityPrompt } from "../domain/developerGuide";
 
+import { disclosureOpen, setDisclosureOpen, openGuideChapter } from "../domain/guideDisclosure";
 import { EXTRA_DEVELOPER_FAQ } from "../domain/developerFaq";
 
 const inputClass = "w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm dark:border-slate-600";
-// A global action resets nested disclosure preferences; each card can still toggle independently.
+// A nested group keeps its own state; automatic collapse affects siblings only.
 const GuideDisclosureContext = createContext(null);
+const GuideScopeContext = createContext("root");
 function useGuideDisclosure(defaultOpen=false) {
   const global=useContext(GuideDisclosureContext);
-  const [override,setOverride]=useState(null);
-  const revision=global?.revision??0;
-  const open=override?.revision===revision?override.open:global?.open??defaultOpen;
-  const setOpen=value=>setOverride({revision,open:value});
-  return [open,setOpen];
+  const parent=useContext(GuideScopeContext);
+  const id=useId();
+  const [localOpen,setLocalOpen]=useState(defaultOpen);
+  const open=global?disclosureOpen(global.state,parent,id,defaultOpen):localOpen;
+  const setOpen=value=>global?global.setOpen(parent,id,value):setLocalOpen(value);
+  return [open,setOpen,id];
 }
 export function CommandBlock({ command, label }) {
   const inGuide=useContext(GuideDisclosureContext)!==null;
@@ -61,13 +64,12 @@ function GuideChapter({ chapter, anchorId, expanded, onToggle, children }) {
       <Icon size={22} className="shrink-0 text-emerald-700 dark:text-emerald-300"/><span className="min-w-0 flex-1"><span className="block text-base font-bold">{title}</span><span className="mt-0.5 block text-xs font-normal text-slate-600 dark:text-slate-300">{description}</span></span>
       {expanded?<ChevronDown size={19} className="shrink-0"/>:<ChevronRight size={19} className="shrink-0"/>}
     </button></h4>
-    <div id={id} hidden={!expanded} className="min-w-0 space-y-4 p-3 text-sm leading-relaxed sm:p-4">{children}</div>
+    <div id={id} hidden={!expanded} className="min-w-0 space-y-4 p-3 text-sm leading-relaxed sm:p-4"><GuideScopeContext.Provider value={chapter}>{children}</GuideScopeContext.Provider></div>
   </section>;
 }
 const stepIcons = {"1.1":BookOpen,"1.2":Terminal,"2.1":GitBranch,"2.2":MessageSquare,"3.1":Terminal,"3.2":Settings,"3.3":Database,"3.4":Terminal,"3.5":Code2,"3.6":ClipboardCheck,"4.1":Code2,"4.2":GitBranch,"5.1":ClipboardCheck,"5.2":MessageSquare,"5.3":FileCode,"5.4":ClipboardCheck,"6.1":GitBranch,"6.2":GitPullRequest,"7.1":Database};
 function GuideStep({ number, title, children }) {
-  const [open,setOpen]=useGuideDisclosure();
-  const id=useId();
+  const [open,setOpen,id]=useGuideDisclosure();
   const Icon=stepIcons[number]||Wrench;
   return <section className="min-w-0 overflow-hidden rounded-xl border border-slate-300 dark:border-slate-700">
     <h5><button type="button" aria-expanded={open} aria-controls={id} onClick={()=>setOpen(!open)} className={"flex w-full items-center gap-2.5 px-3 py-3 text-left "+(open?"bg-emerald-50 dark:bg-emerald-950/40":"bg-slate-50 dark:bg-slate-800/70")}>
@@ -76,18 +78,17 @@ function GuideStep({ number, title, children }) {
       <span className="min-w-0 flex-1 text-sm font-bold sm:text-base">{title}</span>
       {open?<ChevronDown size={18} className="shrink-0"/>:<ChevronRight size={18} className="shrink-0"/>}
     </button></h5>
-    <div id={id} hidden={!open} className="min-w-0 space-y-2 border-t border-slate-200 p-3 dark:border-slate-700">{children}</div>
+    <div id={id} hidden={!open} className="min-w-0 space-y-2 border-t border-slate-200 p-3 dark:border-slate-700"><GuideScopeContext.Provider value={id}>{children}</GuideScopeContext.Provider></div>
   </section>;
 }
 function GuideDisclosure({ title, children, icon="help", warning=false }) {
-  const [open,setOpen]=useGuideDisclosure();
-  const id=useId();
+  const [open,setOpen,id]=useGuideDisclosure();
   const Icon=icon==="git"?GitBranch:icon==="settings"?Settings:HelpCircle;
   return <section className={"min-w-0 overflow-hidden rounded-xl border "+(warning?"border-amber-400":"border-slate-300 dark:border-slate-700")}>
     <button type="button" aria-expanded={open} aria-controls={id} onClick={()=>setOpen(!open)} className="flex w-full items-center gap-2.5 bg-slate-50 px-3 py-3 text-left dark:bg-slate-800/70">
       <Icon size={18} className="shrink-0 text-emerald-700 dark:text-emerald-300"/><span className="min-w-0 flex-1 font-semibold">{title}</span>{open?<ChevronDown size={17} className="shrink-0"/>:<ChevronRight size={17} className="shrink-0"/>}
     </button>
-    <div id={id} hidden={!open} className="min-w-0 space-y-2 border-t border-slate-200 p-3 dark:border-slate-700">{children}</div>
+    <div id={id} hidden={!open} className="min-w-0 space-y-2 border-t border-slate-200 p-3 dark:border-slate-700"><GuideScopeContext.Provider value={id}>{children}</GuideScopeContext.Provider></div>
   </section>;
 }
 const checks = ["Branch correta, atualizada e sem mudanças alheias", "npm ci nas duas pastas", "Internacionalização aprovada", "ESLint sem erros e sem avisos", "Testes frontend e Functions aprovados", "Verificação Functions e build aprovados", "Auditoria npm sem vulnerabilidades nos dois pacotes", "Sonar aprovado quando configurado; teste funcional no emulador", "Diff revisado, sem dados de clientes, tokens ou arquivos de ambiente"];
@@ -106,12 +107,14 @@ export function DeveloperSetupGuide({ profile, uid }) {
   const [settings, setSettings] = useState(()=>loadSettings(key));
   const guideId = useId();
   const [expanded, setExpanded] = useState(["local"]);
-  const [disclosure, setDisclosure] = useState({revision:0,open:null});
-  const toggleAll = open => {setExpanded(open?chapters.map(([id])=>id):[]);setDisclosure(current=>({revision:current.revision+1,open}));};
+  const [disclosure, setDisclosure] = useState({open:null,groups:{}});
+  const autoCollapse = settings.autoCollapse !== false;
+  const toggleAll = open => {setExpanded(open?chapters.map(([id])=>id):[]);setDisclosure({open,groups:{}});};
+  const setNestedOpen = (parent,id,open) => setDisclosure(current=>setDisclosureOpen(current,parent,id,open,autoCollapse));
   const [localMode, setLocalMode] = useState(()=>settings.localMode || (import.meta.env.MODE==="emulator"?"simulation":"assigned"));
   const simulation = localMode==="simulation";
-  const openChapter = chapter => {setExpanded(current=>current.includes(chapter)?current:[...current,chapter]);document.getElementById(guideId+"-"+chapter)?.scrollIntoView({block:"start"});};
-  const toggleChapter = chapter => setExpanded(current=>current.includes(chapter)?current.filter(item=>item!==chapter):[...current,chapter]);
+  const openChapter = chapter => {setExpanded(current=>openGuideChapter(current,chapter,autoCollapse));document.getElementById(guideId+"-"+chapter)?.scrollIntoView({block:"start"});};
+  const toggleChapter = chapter => setExpanded(current=>openGuideChapter(current,chapter,autoCollapse,true));
   const [request, setRequest] = useState("Implemente ou corrija o módulo: [descreva a tarefa e os critérios de aceite].");
   const [storageStatus, setStorageStatus] = useState("");
   const [localQuality,setLocalQuality]=useState(null);
@@ -174,9 +177,10 @@ export function DeveloperSetupGuide({ profile, uid }) {
     </div>
     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
       <span className="text-slate-500">{expanded.length} de {chapters.length} capítulos abertos</span>
-      <div className="flex flex-wrap gap-3"><button type="button" className="underline" onClick={()=>toggleAll(true)}>Expandir todos</button><button type="button" className="underline" onClick={()=>toggleAll(false)}>Recolher todos</button></div>
+      <div className="flex flex-wrap items-center gap-3"><button type="button" role="switch" aria-checked={autoCollapse} onClick={()=>update({autoCollapse:!autoCollapse})} className="inline-flex items-center gap-2 rounded-lg px-1 py-1 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500"><span aria-hidden="true" className={"relative h-6 w-11 shrink-0 rounded-full transition-colors "+(autoCollapse?"bg-emerald-600":"bg-slate-400 dark:bg-slate-600")}><span className={"absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform "+(autoCollapse?"translate-x-5":"translate-x-0")}/></span>Recolher automaticamente</button><button type="button" className="underline" onClick={()=>toggleAll(true)}>Expandir todos</button><button type="button" className="underline" onClick={()=>toggleAll(false)}>Recolher todos</button></div>
     </div>
-    <GuideDisclosureContext.Provider value={disclosure}><div className="mt-3 min-w-0 space-y-3">
+    <p className="mt-1 text-xs text-slate-500">Ao abrir um card, recolhe os irmãos do mesmo nível. Desative para manter vários abertos; a opção não fecha os cards atuais.</p>
+    <GuideDisclosureContext.Provider value={{state:disclosure,setOpen:setNestedOpen}}><div className="mt-3 min-w-0 space-y-3">
       <GuideChapter chapter="access" anchorId={guideId+"-access"} expanded={expanded.includes("access")} onToggle={()=>toggleChapter("access")}>
         <GuideStep number="1.1" title="Aceitar acesso e instalar ferramentas"><p>{simulation?"Na simulação, utilize um checkout local já disponível. Não é necessário aceitar convite ou conectar GitHub para simular. ":""}O administrador aprova seu perfil no Órbita, provisiona a branch e envia o convite. Aceite no GitHub com a conta vinculada. Instale Node.js 22, Git, JDK 21 e GitHub CLI. Não compartilhe sua sessão ou credenciais.</p><CommandBlock label={terminal==="gitbash"?"Instalação inicial · execute no PowerShell": "Instalar ferramentas"} command={install}/><p>Reabra o terminal após instalar. No macOS, instale Homebrew primeiro e configure o PATH no arquivo de perfil do shell para persistir. No Linux, os comandos apt são para Ubuntu/Debian; outras distribuições devem usar seu gerenciador.</p><p><a className="underline" href="https://nodejs.org/en/download" target="_blank" rel="noreferrer">Node 22</a> · <a className="underline" href="https://git-scm.com/downloads" target="_blank" rel="noreferrer">Git</a> · <a className="underline" href="https://cli.github.com/" target="_blank" rel="noreferrer">GitHub CLI</a> · <a className="underline" href="https://adoptium.net/" target="_blank" rel="noreferrer">Java</a> · <a className="underline" href="https://brew.sh/" target="_blank" rel="noreferrer">Homebrew</a></p></GuideStep><GuideStep number="1.2" title="Instalar Firebase CLI e clonar"><CommandBlock label="Após instalar Node 22" command="npm install --global firebase-tools"/>{commands?.clone&&<CommandBlock label="Autenticar e clonar na pasta configurada (nova ou vazia)" command={commands.clone}/>}</GuideStep>
       </GuideChapter>
