@@ -1,3 +1,9 @@
+## 0.71.2
+
+- Inclui a narração selecionada na prévia em todos os modos de exportação, inclusive rascunhos.
+- Captura automaticamente a reprodução das vozes do navegador mediante autorização de áudio do sistema, sem microfone e sem salvar a imagem compartilhada; valida áudio não silencioso.
+- Preserva a prioridade da narração personalizada opcional e unifica a seleção de voz da prévia e do filme.
+
 ## 0.71.1
 
 - Corrige a exportação de vídeos do Estúdio do Órbit com captura WebM e finalização MP4 H.264/AAC pelo FFmpeg local.

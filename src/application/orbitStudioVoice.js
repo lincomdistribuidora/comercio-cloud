@@ -37,3 +37,25 @@ export async function generateNativeStudioVoice(project,scene,choice,nativeVoice
   if(blob.size<44)throw new Error("O Windows retornou um áudio vazio.");
   return blob;
 }
+
+// Both preview and all export modes select the same synthesis path.
+export function studioVoiceSource(choice,nativeVoices,settings){
+  const native=matchNativeVoice(choice,nativeVoices);
+  if(native&&(native.engine!=="sapi"||choice.nativeOnly||settings?.pitch===1))return "native";
+  return choice&&!choice.nativeOnly?"browser":"unavailable";
+}
+export function studioNarrationSource(project,scene,choices,nativeVoices){
+  if(scene.audio)return "custom";
+  if(!scene.narration.trim())return "none";
+  const settings=studioVoiceFor(project,scene);
+  return studioVoiceSource(chooseStudioVoice(settings,choices),nativeVoices,settings);
+}
+
+// Draft status affects missing screen captures, never the audio priority.
+export async function resolveStudioNarration(scene,generateAudio,signal){
+  if(scene.audio)return scene.audio;
+  if(!scene.narration.trim())return null;
+  const audio=await generateAudio?.(scene,signal);
+  if(!audio)throw new Error("Não foi possível gerar a narração de: "+scene.title);
+  return audio;
+}

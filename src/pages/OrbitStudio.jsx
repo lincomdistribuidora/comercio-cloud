@@ -6,7 +6,8 @@ import { readStudioProject, writeStudioProject } from "../application/orbitStudi
 import { decodeStudioAudio, drawStudioFrame, downloadStudioFile, exportStudioVideo, supportedStudioFormat } from "../application/orbitStudioRender";
 
 import { studioMp4Available } from "../application/orbitStudioVideoFile";
-import { listNativeStudioVoices, studioVoiceChoices, chooseStudioVoice, matchNativeVoice, generateNativeStudioVoice } from "../application/orbitStudioVoice";
+import { listNativeStudioVoices, studioVoiceChoices, chooseStudioVoice, matchNativeVoice, generateNativeStudioVoice, studioVoiceSource, studioNarrationSource } from "../application/orbitStudioVoice";
+import { supportsStudioSpeechCapture, openStudioSpeechCapture, captureStudioSpeech, createStudioUtterance } from "../application/orbitStudioSpeechCapture";
 import { openStudioMedia, studioMediaType, startStudioMedia, pauseStudioMedia, displayRecordingFormat } from "../application/orbitStudioMedia";
 
 const control = "w-full rounded-xl border border-slate-300 bg-surface px-3 py-2 text-sm dark:border-slate-600";
@@ -37,14 +38,20 @@ function StudioEditor({ uid }) {
   const index = project.scenes.indexOf(scene);
   const total = project.scenes.reduce((sum, item) => sum + sceneSeconds(item), 0);
   const format = supportedStudioFormat();
-  const missing = project.scenes.filter(item => item.narration.trim() && !item.audio).length;
+  
   const missingMedia=project.scenes.filter(sceneNeedsMedia).length;
   const voiceSettings=studioVoiceFor(project,scene);
   const speakerName=scene.speaker==="owner"?project.ownerName:"Órbit";
   const choices=studioVoiceChoices(voices,nativeVoices);
   const chosen=chooseStudioVoice(voiceSettings,choices);
   const nativeChoice=matchNativeVoice(chosen,nativeVoices);
-  const unexportable=project.scenes.filter(item=>item.narration.trim()&&!item.audio&&!matchNativeVoice(chooseStudioVoice(studioVoiceFor(project,item),choices),nativeVoices));
+  const source=studioVoiceSource(chosen,nativeVoices,voiceSettings);
+  const speechCaptureReady=supportsStudioSpeechCapture();
+  const sources=project.scenes.map(item=>studioNarrationSource(project,item,choices,nativeVoices));
+  const nativeCount=sources.filter(value=>value==="native").length;
+  const browserCount=sources.filter(value=>value==="browser").length;
+  const customCount=sources.filter(value=>value==="custom").length;
+  const unavailableCount=sources.filter(value=>value==="unavailable"||value==="browser"&&!speechCaptureReady).length;
   useEffect(()=>{
     const controller=new AbortController();
     if(!import.meta.env.DEV)return ()=>controller.abort();
@@ -179,8 +186,7 @@ function StudioEditor({ uid }) {
     if(!scene.narration.trim())throw new Error("Escreva a fala do personagem.");
     if(!chosen)throw new Error("Nenhuma voz pt-BR disponível. Instale uma voz em português no Windows ou escolha uma voz em português disponível.");
     if(!globalThis.speechSynthesis || !globalThis.SpeechSynthesisUtterance)throw new Error("Síntese de fala indisponível neste navegador.");
-    const utterance=new SpeechSynthesisUtterance(scene.narration);utterance.voice=chosen;utterance.lang=chosen.lang;
-    utterance.rate=voiceSettings.rate;utterance.pitch=voiceSettings.pitch;utterance.volume=voiceSettings.volume;
+    const utterance=createStudioUtterance(scene.narration,chosen,voiceSettings);
     runtime.current.utterance=utterance;
     utterance.onend=()=>{if(runtime.current.utterance===utterance){runtime.current.utterance=null;onEnd();}};
     utterance.onerror=event=>{if(runtime.current.utterance===utterance){runtime.current.utterance=null;failure(new Error("Não foi possível reproduzir a voz: "+event.error));stopPlayback();}};
@@ -195,7 +201,7 @@ function StudioEditor({ uid }) {
     clearPlayback();setError("");setBusy("voice");
     const controller=new AbortController();runtime.current.voiceController=controller;
     try{
-      if(nativeChoice){
+      if(source==="native"){
         const blob=await generateNativeStudioVoice(project,scene,chosen,nativeVoices,controller.signal);
         if(controller.signal.aborted)return;
         playAudio(stopPlayback,blob);
@@ -206,7 +212,7 @@ function StudioEditor({ uid }) {
     clearPlayback();setError("");setBusy("preview");
     try {
       if(scene.audio)playAudio();else if(scene.narration.trim()&&chosen){
-        if(chosen.nativeOnly){
+        if(source==="native"){
           const controller=new AbortController();runtime.current.voiceController=controller;
           const blob=await generateNativeStudioVoice(project,scene,chosen,nativeVoices,controller.signal);
           if(controller.signal.aborted)return;
@@ -245,20 +251,29 @@ function StudioEditor({ uid }) {
   async function exportVideo(scope="all",draft=false) {
     const target=scope==="scene"?{...project,scenes:[scene]}:project;
     const pending=target.scenes.filter(sceneNeedsMedia);
-    const unavailable=target.scenes.filter(item=>item.narration.trim()&&!item.audio&&!matchNativeVoice(chooseStudioVoice(studioVoiceFor(project,item),choices),nativeVoices));
+    const plan=target.scenes.map(item=>({item,source:studioNarrationSource(project,item,choices,nativeVoices)}));
+    const unavailable=plan.filter(entry=>entry.source==="unavailable"||entry.source==="browser"&&!speechCaptureReady);
+    const needsCapture=plan.some(entry=>entry.source==="browser");
     if(!draft&&pending.length){failure(new Error("Vincule as capturas de: "+pending.map(item=>item.title).join(", ")+". Para testar, use Exportar rascunho."));return;}
-    if(!draft&&unavailable.length){failure(new Error("Voz não exportável em: "+unavailable.map(item=>item.title).join(", ")+". Selecione uma voz do Windows com indicação de exportação ou vincule um áudio opcional."));return;}
-    if(draft&&!globalThis.confirm("Exportar rascunho? Cenas sem áudio vinculado ficarão sem narração e capturas pendentes aparecerão como espaço reservado."))return;
+    if(unavailable.length){failure(new Error("Não foi possível preparar a voz em: "+unavailable.map(entry=>entry.item.title).join(", ")+". Escolha uma voz disponível no Chrome/Edge ou uma voz nativa; a gravação própria continua opcional."));return;}
+    if(draft&&pending.length&&!needsCapture&&!globalThis.confirm("Exportar rascunho com a narração da prévia? Capturas pendentes aparecerão como espaço reservado."))return;
     clearPlayback();setBusy("export");setProgress(0);setRenderPhase("Preparando vídeo…");setError("");
     const controller=new AbortController();runtime.current.controller=controller;
+    let capture;
     try {
-      const result=await exportStudioVideo(target,{signal:controller.signal,draft,outputFormat,onPhase:setRenderPhase,generateAudio:async(item,signal)=>{
+      if(needsCapture){setRenderPhase("Aguardando autorização para capturar o áudio da prévia…");capture=await openStudioSpeechCapture(controller.signal);}
+      const result=await exportStudioVideo(target,{signal:controller.signal,draft,outputFormat,onPhase:setRenderPhase,onAudioPrepared:()=>{capture?.dispose();capture=null;},generateAudio:async(item,signal)=>{
+        const settings=studioVoiceFor(project,item),voice=chooseStudioVoice(settings,choices);
+        if(studioVoiceSource(voice,nativeVoices,settings)==="browser"){
+          setRenderPhase("Capturando a voz da prévia: "+item.title);
+          return captureStudioSpeech(capture,item.narration,voice,settings,signal);
+        }
         setRenderPhase("Gerando voz: "+item.title);
-        return generateNativeStudioVoice(project,item,chooseStudioVoice(studioVoiceFor(project,item),choices),nativeVoices,signal);
+        return generateNativeStudioVoice(project,item,voice,nativeVoices,signal);
       },onProgress:value=>{setRenderPhase("Renderizando vídeo…");setProgress(value);}});
       if(runtime.current.mounted){downloadStudioFile(result.blob,"orbita-"+(draft?"rascunho":scope==="scene"?"cena":"video")+"."+result.extension);message("Vídeo "+result.extension.toUpperCase()+" exportado.");}
     } catch(cause){if(runtime.current.mounted){if(cause.name==="AbortError")message("Exportação cancelada.");else failure(cause);}}
-    finally{runtime.current.controller=null;if(runtime.current.mounted){setBusy("");setRenderPhase("");}}
+    finally{capture?.dispose();runtime.current.controller=null;if(runtime.current.mounted){setBusy("");setRenderPhase("");}}
   }
   if(!ready)return <Card><p role="status">Carregando estúdio local…</p></Card>;
   return <div className="space-y-4">
@@ -342,11 +357,11 @@ function StudioEditor({ uid }) {
           {!scene.media&&<p className="mt-2 text-sm text-amber-700 dark:text-amber-300">Vincule uma captura para exportar esta cena de tela real.</p>}
         </Card>}
         <Card title={"Direção de voz · "+speakerName}>
-          <p className={info}>Escolha a voz do personagem. No Windows local, as vozes compatíveis serão convertidas automaticamente em WAV na exportação; vozes apenas do navegador servem para prévia.</p>
+          <p className={info}>Escolha a voz do personagem. A prévia e todos os vídeos usam a mesma voz. Se o Windows não gerar arquivos diretamente, o estúdio captura a reprodução da voz com sua autorização.</p>
           <fieldset disabled={!!busy} className="mt-3 grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2"><Field label={"Voz de "+speakerName}><select className={control} value={chosen?.voiceURI||""} onChange={event=>patchVoice({uri:event.target.value})}>
               {!chosen&&<option value="">Nenhuma voz pt-BR instalada</option>}
-              {choices.map(voice=><option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang} {matchNativeVoice(voice,nativeVoices)?"(exportável)": "(somente prévia)"}</option>)}
+              {choices.map(voice=><option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang} {studioVoiceSource(voice,nativeVoices,voiceSettings)==="native"?"(geração direta)": "(captura da prévia)"}</option>)}
             </select></Field></div>
             {[["rate","Velocidade",.65,1.4],["pitch","Tom (grave/agudo)",.5,1.6],["volume","Volume",0,1]].map(([key,label,min,max])=><Field key={key} label={label+": "+voiceSettings[key].toFixed(2)}><input type="range" min={min} max={max} step=".05" value={voiceSettings[key]} onChange={event=>patchVoice({[key]:Number(event.target.value)})}/></Field>)}
             <Button secondary onClick={()=>patchVoice({rate:1,pitch:1,volume:1})}>Restaurar ajustes</Button>
@@ -355,7 +370,7 @@ function StudioEditor({ uid }) {
             <Button disabled={!!busy||!chosen||!scene.narration.trim()} onClick={testVoice}><AudioLines size={16} className="inline"/> Ouvir voz de teste</Button>
             {busy==="voice"&&<Button secondary onClick={stopPlayback}>Parar voz</Button>}
           </div>
-          <p className={"mt-2 "+info}>{voiceLoading?"Verificando as vozes instaladas no Windows…":nativeChoice?(nativeChoice.engine==="winrt"?"Voz pronta para gerar automaticamente (Windows, com velocidade e tom).":"Voz pronta para gerar automaticamente (Windows SAPI, velocidade; tom somente na prévia)."):(nativeVoices.length?"Esta voz não pode ser exportada automaticamente. Escolha uma voz marcada como exportável.":"Não foi possível localizar vozes exportáveis no Windows neste ambiente. "+(voiceError?"Reinicie o Vite no modo emulador e confira as vozes instaladas.":"") )}</p>
+          <p className={"mt-2 "+info}>{voiceLoading?"Verificando as vozes instaladas no Windows…":source==="native"?(nativeChoice?.engine==="winrt"?"Voz pronta para geração direta, com velocidade e tom.":"Voz SAPI pronta para geração direta; o motor não aplica ajuste de tom.") :source==="browser"?(speechCaptureReady?"Voz disponível para prévia e exportação. Na exportação, autorize o áudio do sistema.":"Use Chrome ou Edge para exportar a voz desta prévia."):"Nenhuma voz disponível. Confira as vozes instaladas."}{voiceError&&<span className="block">Geração direta indisponível: {voiceError}</span>}</p>
           <hr className="my-4 border-slate-200 dark:border-slate-700"/>
           <h3 className="mb-2 text-sm font-bold">Áudio personalizado (opcional)</h3>
           <p className={info}>Só vincule ou grave se desejar substituir a voz selecionada por uma narração própria. O arquivo vinculado tem prioridade; remova-o para voltar à voz automática.</p>
@@ -367,13 +382,13 @@ function StudioEditor({ uid }) {
           </div>
           {scene.audio&&<p className="mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">{scene.audioName} · {formatStudioTime(scene.audioSeconds)}</p>}
           {busy==="record"&&<p role="status" className="mt-2 text-sm text-red-600">● Gravando microfone… máximo de 175 segundos.</p>}
-          <p className={"mt-3 "+info}>Para gerar várias falas offline no Windows: exporte o roteiro JSON, use o script <code>scripts/studio-voice.ps1</code> e importe os WAVs gerados pelo ID da cena. O tom é exclusivo da prévia; o script utiliza voz e velocidade disponíveis no Windows; use -VozProprietario para escolher uma segunda voz. O volume é aplicado pelo estúdio.</p>
+          <p className={"mt-3 "+info}>Para gerar várias falas offline no Windows: exporte o roteiro JSON, use o script <code>scripts/studio-voice.ps1</code> e importe os WAVs gerados pelo ID da cena. O script SAPI utiliza voz e velocidade disponíveis no Windows; use -VozProprietario para escolher uma segunda voz. O volume é aplicado pelo estúdio.</p>
         </Card>
       </div>
     </div>
     <Card title="Exportação do filme">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><p className="text-sm font-semibold">1280 × 720 · 24 fps · {formatStudioTime(total)} · {format?outputFormat.toUpperCase():"Indisponível"}</p><p className={info}>{missing? (missing-unexportable.length)+" cena(s) com voz automática; "+unexportable.length+" com voz pendente.": "Todas as cenas narradas possuem áudio personalizado."} {missingMedia?missingMedia+" cena(s) de tela real precisam de captura.":"Capturas obrigatórias vinculadas."} Exportação em tempo real; mantenha esta página aberta e visível.</p></div>
+        <div><p className="text-sm font-semibold">1280 × 720 · 24 fps · {formatStudioTime(total)} · {format?outputFormat.toUpperCase():"Indisponível"}</p><p className={info}>{nativeCount+browserCount} cena(s) com voz automática ({nativeCount} direta, {browserCount} pela prévia); {customCount} personalizada(s). {unavailableCount>0?unavailableCount+" sem voz disponível.":""} {missingMedia?missingMedia+" cena(s) de tela real precisam de captura.":"Capturas obrigatórias vinculadas."} Exportação em tempo real; mantenha esta página aberta e visível.</p></div>
         {busy==="export"?<Button secondary onClick={()=>runtime.current.controller?.abort()}>Cancelar exportação</Button>:<Button disabled={!!busy||!format||voiceLoading||mp4Checking} onClick={()=>void exportVideo()}><Film size={17} className="inline"/> Exportar vídeo</Button>}
       </div>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -385,10 +400,11 @@ function StudioEditor({ uid }) {
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button secondary disabled={!!busy||!format||voiceLoading||mp4Checking} onClick={()=>void exportVideo("scene")}>Exportar cena selecionada</Button>
-        <Button secondary disabled={!!busy||!format||mp4Checking} onClick={()=>void exportVideo("all",true)}>Exportar rascunho (sem gerar voz)</Button>
+        <Button secondary disabled={!!busy||!format||voiceLoading||mp4Checking} onClick={()=>void exportVideo("all",true)}>Exportar rascunho</Button>
       </div>
+      {browserCount>0&&<p className={"mt-3 "+info}>Para exportar as vozes da prévia, escolha <strong>Tela inteira</strong> e marque <strong>Compartilhar áudio do sistema</strong> na permissão do navegador. Feche músicas, chamadas e notificações durante a captura. O estúdio grava somente o áudio; a imagem compartilhada não entra no filme e nenhum microfone é usado.</p>}
       {busy==="export"&&<div className="mt-3"><p role="status" className={info}>{renderPhase}</p><progress max={1} value={progress} className="w-full"/><p role="status" className={info}>{Math.round(progress*100)}% renderizado</p></div>}
-      <p className={"mt-3 "+info}>A gravação usa WebM e verifica a duração; com FFmpeg local, o MP4 é finalizado em H.264/AAC. Não é baixado um arquivo que falhar na validação. Os personagens são ilustrativos. As cenas de demonstração exibem apenas as capturas vinculadas por você; o estúdio não executa operações ou consulta dados comerciais automaticamente.</p>
+      <p className={"mt-3 "+info}>Rascunho, cena e vídeo final incluem a narração da prévia. O rascunho permite capturas de tela pendentes. A gravação usa WebM e verifica a duração; com FFmpeg local, o MP4 é finalizado em H.264/AAC. Não é baixado um arquivo que falhar na validação. Os personagens são ilustrativos. As cenas de demonstração exibem apenas as capturas vinculadas por você; o estúdio não executa operações ou consulta dados comerciais automaticamente.</p>
     </Card>
   </div>;
 }

@@ -49,7 +49,7 @@ O layout **Apresentação individual** mostra somente o personagem selecionado. 
 
 No Windows com `npm run dev -- --mode emulator` (ou modo local), o estúdio consulta vozes portuguesas instaladas pelo Windows Runtime e pelo SAPI. A opção marcada **exportável** é convertida automaticamente em WAV durante a exportação; por exemplo, se Microsoft Daniel estiver instalado e disponível no mecanismo de síntese local. As vozes apenas do navegador seguem disponíveis para prévia, mas não podem ser gravadas diretamente pela Web Speech API. A voz WinRT usa velocidade e tom; SAPI apenas velocidade, com volume aplicado na composição do vídeo. Não há serviços pagos, rede externa ou instalação automática de vozes. O endpoint é somente do Vite local, não existe no build de produção.
 
-O áudio personalizado agora é opcional; um arquivo vinculado prevalece sobre a voz automática. Remova-o para usar a voz escolhida. A exportação final gera as narrações ausentes; se a voz não for exportável, informa as cenas pendentes sem trocar a voz silenciosamente. **Exportar cena selecionada** produz um vídeo separado. **Exportar rascunho** usa apenas os áudios vinculados e espaços reservados de capturas faltantes, com confirmação.
+O áudio personalizado agora é opcional; um arquivo vinculado prevalece sobre a voz automática. Remova-o para usar a voz escolhida. A exportação final gera as narrações ausentes; se a voz não for exportável, informa as cenas pendentes sem trocar a voz silenciosamente. **Exportar cena selecionada** produz um vídeo separado. **Exportar rascunho** permite espaços reservados de capturas faltantes; desde 0.71.2 também inclui a narração automática.
 
 Reinicie o Vite após atualizar. A disponibilidade de cada voz depende da versão do Windows e dos pacotes locais. O WinRT/SAPI deve ser validado no Windows; os testes do servidor simulam a geração de WAV.
 
@@ -61,4 +61,11 @@ O estúdio não grava MP4 diretamente pelo MediaRecorder: grava WebM e, no Vite 
     ffmpeg -version
     ffprobe -version
 
-Abra um novo terminal após a instalação e reinicie o Vite. O seletor de formato indica se o MP4 local está disponível. A gravação é validada antes do download (duração, formato e, no MP4, faixa de áudio esperada). O rascunho sem áudios vinculados continua sem narração, por definição. Na produção ou sem FFmpeg, a saída é WebM; a conversão manual acima continua possível. Não há envio para nuvem, e os arquivos temporários locais são removidos após a conversão. Limite de 512 MB por arquivo.
+Abra um novo terminal após a instalação e reinicie o Vite. O seletor de formato indica se o MP4 local está disponível. A gravação é validada antes do download (duração, formato e, no MP4, faixa de áudio esperada). Desde 0.71.2, o rascunho inclui narração automática conforme a prévia. Na produção ou sem FFmpeg, a saída é WebM; a conversão manual acima continua possível. Não há envio para nuvem, e os arquivos temporários locais são removidos após a conversão. Limite de 512 MB por arquivo.
+
+
+## Voz da prévia em todos os vídeos (0.71.2)
+
+Ambos os personagens usam o mesmo caminho de síntese na prévia e na exportação. O áudio importado ou gravado continua opcional e prevalece se vinculado. Quando o motor local não consegue gerar diretamente a voz selecionada (por exemplo, Microsoft Daniel disponível só no navegador), a exportação solicita permissão de captura. No Chrome/Edge do Windows, escolha **Tela inteira** e habilite **Compartilhar áudio do sistema**. Nenhuma imagem compartilhada é incluída no filme; o estúdio grava somente a faixa de áudio durante a fala, encerra a captura após preparar a narração e aplica o volume configurado no mixer. Desative outras fontes de som e notificações: a faixa do sistema pode capturá-las. Não usa microfone. Se o navegador não compartilhar o áudio ou se a captura for silenciosa, a exportação falha explicitamente, sem baixar um vídeo mudo. O suporte depende do navegador e do sistema; a permissão não pode ser persistida pela aplicação. Rascunho e filme final usam o mesmo fluxo de narração; a diferença é a exigência das capturas reais.
+
+A voz nativa direta evita o compartilhamento quando disponível. O mecanismo SAPI não implementa o tom; para uma voz do navegador com esse ajuste, o estúdio usa a captura da prévia. O teste real do compartilhamento de áudio deve ser realizado no Windows.

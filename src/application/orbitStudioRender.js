@@ -1,5 +1,6 @@
 import { sceneSeconds, MAX_DURATION, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, sceneNeedsMedia, containStudioMedia } from "../domain/orbitStudio.js";
 import { openStudioMedia, startStudioMedia, pauseStudioMedia } from "./orbitStudioMedia.js";
+import { resolveStudioNarration } from "./orbitStudioVoice.js";
 import { verifyStudioWebm, finalizeStudioMp4 } from "./orbitStudioVideoFile.js";
 export const STUDIO_WIDTH = 1280;
 export const STUDIO_HEIGHT = 720;
@@ -169,11 +170,11 @@ export function downloadStudioFile(blob, filename) {
   const link=document.createElement("a");link.href=url;link.download=filename;link.click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-export async function exportStudioVideo(project, { signal, onProgress=()=>{}, generateAudio, draft=false, outputFormat="webm", onPhase=()=>{} }={}) {
+export async function exportStudioVideo(project, { signal, onProgress=()=>{}, generateAudio, draft=false, outputFormat="webm", onPhase=()=>{}, onAudioPrepared=()=>{} }={}) {
   const format=supportedStudioFormat();
   if(!format || !HTMLCanvasElement.prototype.captureStream || !globalThis.AudioContext) throw new Error("Este navegador não suporta a exportação. Teste no Chrome ou Edge atualizado.");
   if(!draft&&project.scenes.some(sceneNeedsMedia))throw new Error("Vincule uma captura a todas as cenas de tela real antes de exportar.");
-  if(!draft&&!generateAudio&&project.scenes.some(scene=>scene.narration.trim()&&!scene.audio)) throw new Error("Selecione uma voz exportável ou vincule áudio antes de exportar.");
+  if(!generateAudio&&project.scenes.some(scene=>scene.narration.trim()&&!scene.audio)) throw new Error("Selecione uma voz exportável ou vincule áudio antes de exportar.");
   const canvas=document.createElement("canvas");canvas.width=STUDIO_WIDTH;canvas.height=STUDIO_HEIGHT;
   const context=new AudioContext(), destination=context.createMediaStreamDestination();
   const sources=[], resources=[];let stream,recorder,raf,visibilityHandler;
@@ -183,10 +184,10 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
     const decoded=[];
     for(const scene of project.scenes){
       check();
-      const blob=scene.audio||(scene.narration.trim()&&generateAudio&&!draft?await generateAudio(scene,signal):null);
-      if(!draft&&scene.narration.trim()&&!blob)throw new Error("Não foi possível gerar a narração de: "+scene.title);
+      const blob=await resolveStudioNarration(scene,generateAudio,signal);
       decoded.push(blob?await decodeStudioAudio(blob,context):null);
     }
+    onAudioPrepared();
     check();
     for(const scene of project.scenes){
       resources.push(STUDIO_LAYOUTS[scene.layout]?.requiresMedia && scene.media?await openStudioMedia(scene.media,scene.mediaType,scene.mediaSeconds):null);check();
