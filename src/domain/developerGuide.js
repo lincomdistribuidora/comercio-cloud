@@ -18,9 +18,8 @@ export function quoteShell(value, terminal) {
   if (terminal === "powershell") return "'" + value.replaceAll("'", "''") + "'";
   return "'" + value.replaceAll("'", "'\"'\"'") + "'";
 }
-export function developerCommands(terminal, directory, branch) {
-  const validBranch = developerBranch(branch);
-  if (!validBranch) throw new Error("Aguarde a atribuição da branch pelo administrador.");
+function commandContext(terminal, directory) {
+  if (!TERMINALS.some(item=>item.id===terminal)) throw new Error("Selecione um terminal válido.");
   let path = directory;
   if (terminal === "gitbash") path = path.replaceAll("\\", "/").replace(/^([A-Za-z]):\//, (_, drive) => "/" + drive.toLowerCase() + "/");
   const quoted = quoteShell(path, terminal);
@@ -28,9 +27,14 @@ export function developerCommands(terminal, directory, branch) {
   const block = (...commands) => terminal === "powershell"
     ? ["& {", "  " + cd + " -ErrorAction Stop", ...commands.flatMap(command=>["  "+command, "  if (-not $?) { throw 'Etapa falhou; revise antes de continuar.' }"]), "}"].join("\n")
     : [cd, ...commands.map(command=>terminal==="cmd"?command:"{ "+command+"; }")].join(" && ");
+  const setEnv = (name,value) => terminal === "powershell" ? '$env:'+name+'="'+value+'"' : terminal === "cmd" ? 'set "'+name+'='+value+'"' : 'export '+name+'="'+value+'"';
+  return {quoted, cd, block, setEnv};
+}
+export function developerLocalCommands(terminal, directory) {
+  const {block,setEnv} = commandContext(terminal,directory);
   const env = terminal === "powershell" ? [
-    "if (!(Test-Path .env.emulator)) { Copy-Item .env.emulator.example .env.emulator }",
-    "if (!(Test-Path functions/.env.demo-orbita-local)) { Copy-Item functions/.env.example functions/.env.demo-orbita-local }",
+    "if (!(Test-Path .env.emulator)) { Copy-Item .env.emulator.example .env.emulator -ErrorAction Stop }",
+    "if (!(Test-Path functions/.env.demo-orbita-local)) { Copy-Item functions/.env.example functions/.env.demo-orbita-local -ErrorAction Stop }",
   ] : terminal === "cmd" ? [
     "if not exist .env.emulator copy .env.emulator.example .env.emulator",
     "if not exist functions\\.env.demo-orbita-local copy functions\\.env.example functions\\.env.demo-orbita-local",
@@ -38,24 +42,36 @@ export function developerCommands(terminal, directory, branch) {
     "test -f .env.emulator || cp .env.emulator.example .env.emulator",
     "test -f functions/.env.demo-orbita-local || cp functions/.env.example functions/.env.demo-orbita-local",
   ];
+  const emulator = block(setEnv("FUNCTIONS_DISCOVERY_TIMEOUT","60"), "firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage");
+  // Explicitly force the demo project and emulator adapter, even if the user's shell has production variables.
+  const demoEnv = {VITE_DATA_ADAPTER:"firebase",VITE_FIREBASE_API_KEY:"demo-api-key",VITE_FIREBASE_AUTH_DOMAIN:"localhost",VITE_FIREBASE_PROJECT_ID:"demo-orbita-local",VITE_FIREBASE_STORAGE_BUCKET:"demo-orbita-local.appspot.com",VITE_FIREBASE_MESSAGING_SENDER_ID:"1234567890",VITE_FIREBASE_APP_ID:"1:1234567890:web:demo-orbita-local",VITE_FUNCTIONS_REGION:"southamerica-east1",VITE_USE_EMULATORS:"true"};
+  return {
+    localInstall: block("git status --short --branch", "npm ci", "npm ci --prefix functions"),
+    env: block(...env),
+    emulator,
+    app: block(...Object.entries(demoEnv).map(([name,value])=>setEnv(name,value)), "npm run dev -- --mode emulator"),
+    versions: block("git branch --show-current", "git rev-parse HEAD", "node --version", "npm --version", "java -version", "git --version", "gh --version", "firebase --version", "node -p \"require('./package.json').version\"", "npm ls eslint vite react", "npm --prefix functions ls firebase-functions firebase-admin"),
+    timeout: emulator,
+  };
+}
+export function developerCommands(terminal, directory, branch) {
+  const validBranch = developerBranch(branch);
+  if (!validBranch) throw new Error("Aguarde a atribuição da branch pelo administrador.");
+  const {quoted,cd,block} = commandContext(terminal,directory);
   // The same preflight works in PowerShell, CMD, Git Bash, Bash and Zsh.
   // Check all tracked/untracked changes before switching: Git otherwise can carry local edits into another branch.
   const clean = "node -e \"const status=require('node:child_process').execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim(); if(status){console.error('Existem alteracoes locais. Preserve-as antes de trocar de branch ou testar:');console.error(status);process.exit(1)}\"";
   const confirmBranch = "node -e \"const branch=require('node:child_process').execFileSync('git',['branch','--show-current'],{encoding:'utf8'}).trim();if(branch==='" + validBranch + "'){}else{console.error('Branch incorreta: '+branch+'; esperada: " + validBranch + "');process.exit(1)}\"";
   return {
     clone: ["gh auth login", "gh auth setup-git", "git clone --branch " + validBranch + " " + DEVELOPER_REPO + " " + quoted, cd].join("\n"),
-    update: block("git status --short --branch", "git switch " + validBranch, "git pull --ff-only origin " + validBranch, "npm ci", "npm ci --prefix functions"),
-    env: block(...env),
-    emulator: block("firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage"),
-    app: block("npm run dev -- --mode emulator"),
-    versions: block("git branch --show-current", "git log -1 --format=%h-%cI", "node --version", "npm --version", "java -version", "git --version", "gh --version", "firebase --version", "node -p \"require('./package.json').version\"", "npm ls eslint vite react", "npm --prefix functions ls firebase-functions firebase-admin"),
+    ...developerLocalCommands(terminal,directory),
+    update: block("git status --short --branch", clean, "git fetch origin " + validBranch, "git switch " + validBranch, "git pull --ff-only origin " + validBranch, confirmBranch, "npm ci", "npm ci --prefix functions"),
     quality: block("git status --short --branch", clean, "git fetch origin " + validBranch, "git switch " + validBranch, "git pull --ff-only origin " + validBranch, confirmBranch, "git status --short --branch", "git rev-parse HEAD", "npm ci", "npm ci --prefix functions", clean, "npm run quality:share"),
     diagnosis: block("git status --short --branch", "git diff --stat", "git diff -- functions/package.json functions/package-lock.json"),
     review: block("git status --short --branch", "git diff", "git diff --cached", "git log -5 --oneline"),
     syncDev: block("git fetch origin dev", "git switch " + validBranch, "git merge --no-edit origin/dev"),
     changes: block("git fetch origin dev", "git diff --stat origin/dev...HEAD", "git diff --name-only origin/dev...HEAD -- functions firebase.json firestore.rules firestore.indexes.json storage.rules"),
     push: block("git switch " + validBranch, "git branch --show-current", "git status --short", "git push origin " + validBranch + ":refs/heads/" + validBranch),
-    timeout: block(terminal === "powershell" ? '$env:FUNCTIONS_DISCOVERY_TIMEOUT="60"' : terminal === "cmd" ? "set FUNCTIONS_DISCOVERY_TIMEOUT=60" : "export FUNCTIONS_DISCOVERY_TIMEOUT=60", "firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage"),
   };
 }
 export function developerPrompt(branch, request) {

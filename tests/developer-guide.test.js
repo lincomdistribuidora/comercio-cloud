@@ -45,3 +45,21 @@ test("quality switches to the assigned branch and stops on failed preflight in a
     assert.doesNotMatch(command,/!==/);
   }
 });
+
+test("local simulation starts demo services independently of an assigned GitHub branch",async()=>{
+  const {developerLocalCommands}=await import("../src/domain/developerGuide.js");
+  for(const terminal of ["powershell","gitbash","cmd","linux","mac"]){
+    const local=developerLocalCommands(terminal,"D:/Area de trabalho/Órbita");
+    assert.match(local.localInstall,/npm ci --prefix functions/);
+    for(const command of [local.localInstall,local.env,local.emulator,local.app]) {
+      assert.doesNotMatch(command,/git (switch|fetch|pull|push|merge|reset)|firebase deploy/);
+    }
+    assert.match(local.env,/\.env\.emulator\.example/);
+    assert.match(local.emulator,/FUNCTIONS_DISCOVERY_TIMEOUT.*60/);
+    assert.match(local.emulator,/firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage/);
+    assert.match(local.app,/VITE_FIREBASE_PROJECT_ID=["]?demo-orbita-local/);
+    assert.match(local.app,/VITE_USE_EMULATORS=["]?true/);
+    assert.match(local.app,/npm run dev -- --mode emulator/);
+    assert.equal(local.app,developerCommands(terminal,"D:/Area de trabalho/Órbita","dev-orbita-yuri").app);
+  }
+});

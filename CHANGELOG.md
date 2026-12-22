@@ -1,3 +1,9 @@
+## 0.73.2
+
+- Reorganiza o manual DEV em oito cards numerados, recolhíveis e independentes, com subetapas, atalhos e ações de expandir/recolher todos.
+- Separa inicialização da branch pessoal real da simulação no checkout atual, com comandos de instalação, configuração e dois terminais para emuladores e Vite.
+- Explicita o projeto de demonstração nas variáveis de inicialização do frontend, sem alterar as proteções da validação individual.
+
 ## 0.73.1
 
 - Faz o comando de qualidade selecionar e atualizar explicitamente a branch individual, verificar árvore limpa, instalar dependências e gerar relatórios nessa branch.
