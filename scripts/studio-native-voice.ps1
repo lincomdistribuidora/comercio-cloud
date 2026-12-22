@@ -8,21 +8,22 @@ try {
   $nativeVoices = @()
   $sapiVoices = @()
   $sapi = $null
+  $diagnostics = @()
   try {
     Add-Type -AssemblyName System.Runtime.WindowsRuntime
     $null = [Windows.Media.SpeechSynthesis.SpeechSynthesizer, Windows.Media.SpeechSynthesis, ContentType=WindowsRuntime]
     $null = [Windows.Media.SpeechSynthesis.SpeechSynthesisStream, Windows.Media.SpeechSynthesis, ContentType=WindowsRuntime]
     $nativeVoices = @([Windows.Media.SpeechSynthesis.SpeechSynthesizer]::AllVoices | Where-Object { $_.Language -like "pt*" })
-  } catch { $nativeVoices = @() }
+  } catch { $nativeVoices = @(); $diagnostics += ("WinRT: " + $_.Exception.Message) }
   try {
     Add-Type -AssemblyName System.Speech
     $sapi = New-Object System.Speech.Synthesis.SpeechSynthesizer
     $sapiVoices = @($sapi.GetInstalledVoices() | Where-Object Enabled | ForEach-Object VoiceInfo | Where-Object { $_.Culture.Name -like "pt*" })
-  } catch { $sapiVoices = @() }
+  } catch { $sapiVoices = @(); $diagnostics += ("SAPI: " + $_.Exception.Message) }
   $voices = @()
   foreach ($v in $nativeVoices) { $voices += @{ id = "winrt:" + $v.Id; name = $v.DisplayName; lang = $v.Language; engine = "winrt" } }
   foreach ($v in $sapiVoices) { $voices += @{ id = "sapi:" + $v.Name; name = $v.Name; lang = $v.Culture.Name; engine = "sapi" } }
-  if ($request.action -eq "list") { Write-Result @{ voices = @($voices) }; return }
+  if ($request.action -eq "list") { Write-Result @{ voices = @($voices); diagnostics = @($diagnostics) }; return }
   if ($request.action -ne "synthesize") { throw "Operacao invalida." }
   $voice = $voices | Where-Object { $_.id -eq $request.voiceId } | Select-Object -First 1
   if (-not $voice) { throw "A voz selecionada nao esta disponivel para gerar arquivos no Windows." }
@@ -48,7 +49,7 @@ try {
         $task.GetAwaiter().GetResult() | Out-Null
         $speech = $task.Result
         try {
-          $stream = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($speech)
+          $stream = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($speech.GetInputStreamAt(0))
           try { $stream.CopyTo($memory) } finally { $stream.Dispose() }
         } finally { $speech.Dispose() }
       } finally { $synth.Dispose() }
@@ -57,7 +58,18 @@ try {
       $sapi.Rate = [int][Math]::Round(($rate - 1) * 10)
       $sapi.Volume = 100
       $sapi.SetOutputToWaveStream($memory)
-      try { $sapi.Speak($narration) } finally { $sapi.SetOutputToNull() }
+      try {
+        if ([Math]::Abs($pitch - 1.0) -lt 0.001) { $sapi.Speak($narration) }
+        else {
+          # SAPI supports SSML prosody, although individual engines may interpret
+          # the requested pitch differently. Never switch to screen capture.
+          $relativePitch = [int][Math]::Round(($pitch - 1.0) * 100)
+          $pitchValue = $relativePitch.ToString("+0;-0;0", [Globalization.CultureInfo]::InvariantCulture) + "%"
+          $escapedText = [Security.SecurityElement]::Escape($narration)
+          $ssml = '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="' + $voice.lang + '"><prosody pitch="' + $pitchValue + '">' + $escapedText + '</prosody></speak>'
+          $sapi.SpeakSsml($ssml)
+        }
+      } finally { $sapi.SetOutputToNull() }
     }
     Write-Result @{ voice = $voice; wav = [Convert]::ToBase64String($memory.ToArray()) }
   } finally { $memory.Dispose() }

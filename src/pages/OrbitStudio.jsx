@@ -7,7 +7,8 @@ import { decodeStudioAudio, drawStudioFrame, downloadStudioFile, exportStudioVid
 
 import { studioMp4Available } from "../application/orbitStudioVideoFile";
 import { listNativeStudioVoices, studioVoiceChoices, chooseStudioVoice, matchNativeVoice, generateNativeStudioVoice, studioVoiceSource, studioNarrationSource } from "../application/orbitStudioVoice";
-import { supportsStudioSpeechCapture, openStudioSpeechCapture, captureStudioSpeech, createStudioUtterance } from "../application/orbitStudioSpeechCapture";
+import { createStudioUtterance } from "../application/orbitStudioSpeechCapture";
+import { normalizeStudioVoice } from "../application/orbitStudioLoudness";
 import { openStudioMedia, studioMediaType, startStudioMedia, pauseStudioMedia, displayRecordingFormat } from "../application/orbitStudioMedia";
 
 const control = "w-full rounded-xl border border-slate-300 bg-surface px-3 py-2 text-sm dark:border-slate-600";
@@ -22,6 +23,7 @@ function StudioEditor({ uid }) {
   const [nativeVoices,setNativeVoices]=useState([]);
   const [voiceLoading,setVoiceLoading]=useState(import.meta.env.DEV);
   const [voiceError,setVoiceError]=useState("");
+  const [voiceRefresh,setVoiceRefresh]=useState(0);
   const [renderPhase,setRenderPhase]=useState("");
   const [mp4Ready,setMp4Ready]=useState(false);
   const [mp4Checking,setMp4Checking]=useState(import.meta.env.DEV);
@@ -52,13 +54,15 @@ function StudioEditor({ uid }) {
   const choices=studioVoiceChoices(voices,nativeVoices);
   const chosen=chooseStudioVoice(voiceSettings,choices);
   const nativeChoice=matchNativeVoice(chosen,nativeVoices);
-  const source=studioVoiceSource(chosen,nativeVoices,voiceSettings);
-  const speechCaptureReady=supportsStudioSpeechCapture();
+  const source=studioVoiceSource(chosen,nativeVoices);
   const sources=project.scenes.map(item=>studioNarrationSource(project,item,choices,nativeVoices));
   const nativeCount=sources.filter(value=>value==="native").length;
-  const browserCount=sources.filter(value=>value==="browser").length;
   const customCount=sources.filter(value=>value==="custom").length;
-  const unavailableCount=sources.filter(value=>value==="unavailable"||value==="browser"&&!speechCaptureReady).length;
+  const unavailableCount=sources.filter(value=>value==="unavailable").length;
+  const substituteVoices=[["Órbit",project.voice],[project.ownerName,project.ownerVoice]].flatMap(([name,settings])=>{
+    const voice=chooseStudioVoice(settings,choices);
+    return settings?.uri&&voice&&settings.uri!==voice.voiceURI&&matchNativeVoice(voice,nativeVoices)?[name+": "+voice.name]:[];
+  });
   useEffect(()=>{
     const controller=new AbortController();
     if(!import.meta.env.DEV)return ()=>controller.abort();
@@ -68,9 +72,9 @@ function StudioEditor({ uid }) {
   useEffect(()=>{
     const controller=new AbortController();
     if(!import.meta.env.DEV)return ()=>controller.abort();
-    listNativeStudioVoices(controller.signal).then(result=>{if(!controller.signal.aborted)setNativeVoices(result);}).catch(cause=>{if(!controller.signal.aborted)setVoiceError(cause.message);}).finally(()=>{if(!controller.signal.aborted)setVoiceLoading(false);});
+    listNativeStudioVoices(controller.signal).then(result=>{if(!controller.signal.aborted){setNativeVoices(result);setVoiceError(result.length?"":"Nenhuma voz portuguesa foi encontrada pelo sintetizador do Windows.");}}).catch(cause=>{if(!controller.signal.aborted){setNativeVoices([]);setVoiceError(cause.message);}}).finally(()=>{if(!controller.signal.aborted)setVoiceLoading(false);});
     return ()=>controller.abort();
-  },[]);
+  },[voiceRefresh]);
   useEffect(() => {
     const resources = runtime.current; resources.mounted = true;
     let active = true;
@@ -204,12 +208,17 @@ function StudioEditor({ uid }) {
     audio.onended=()=>{if(r.audio===audio)onEnd();};
     audio.play().catch(cause=>{if(r.audio===audio){failure(cause);stopPlayback();}});
   }
+  async function prepareAutomaticVoice(item,voice,signal){
+    const raw=await generateNativeStudioVoice(project,item,voice,nativeVoices,signal);
+    if(signal?.aborted)throw new DOMException("Cancelado.","AbortError");
+    return normalizeStudioVoice(raw);
+  }
   async function testVoice() {
     clearPlayback();setError("");setBusy("voice");
     const controller=new AbortController();runtime.current.voiceController=controller;
     try{
       if(source==="native"){
-        const blob=await generateNativeStudioVoice(project,scene,chosen,nativeVoices,controller.signal);
+        const blob=await prepareAutomaticVoice(scene,chosen,controller.signal);
         if(controller.signal.aborted)return;
         playAudio(stopPlayback,blob);
       }else speak(stopPlayback);
@@ -221,7 +230,7 @@ function StudioEditor({ uid }) {
       if(scene.audio)playAudio();else if(scene.narration.trim()&&chosen){
         if(source==="native"){
           const controller=new AbortController();runtime.current.voiceController=controller;
-          const blob=await generateNativeStudioVoice(project,scene,chosen,nativeVoices,controller.signal);
+          const blob=await prepareAutomaticVoice(scene,chosen,controller.signal);
           if(controller.signal.aborted)return;
           playAudio(()=>{},blob);
         }else speak();
@@ -261,34 +270,26 @@ function StudioEditor({ uid }) {
     const target={...project,scenes:studioExportScenes(project.scenes,excludedScenes,scope,scene.id)};
     const pending=target.scenes.filter(sceneNeedsMedia);
     const plan=target.scenes.map(item=>({item,source:studioNarrationSource(project,item,choices,nativeVoices)}));
-    const unavailable=plan.filter(entry=>entry.source==="unavailable"||entry.source==="browser"&&!speechCaptureReady);
-    const needsCapture=plan.some(entry=>entry.source==="browser");
+    const unavailable=plan.filter(entry=>entry.source==="unavailable");
     if(!target.scenes.length){setExportFeedback({error:true,text:"Selecione pelo menos uma cena para exportar."});return;}
-    if(unavailable.length){setExportFeedback({error:true,text:"Não foi possível preparar a voz em: "+unavailable.map(entry=>entry.item.title).join(", ")+". Escolha uma voz disponível no Chrome/Edge ou uma voz nativa."});return;}
-    if(pending.length)setExportWarning("O vídeo incluirá as cenas sem captura, exatamente com o quadro reservado da prévia: "+pending.map(item=>item.title).join(", ")+".");
+    if(unavailable.length){setExportFeedback({error:true,text:"Não foi possível preparar a voz em: "+unavailable.map(entry=>entry.item.title).join(", ")+". Atualize as vozes locais do Windows na seção Direção de voz. Não haverá solicitação de compartilhamento de tela."});return;}
+    const warnings=[];
+    if(pending.length)warnings.push("O vídeo incluirá as cenas sem captura, exatamente com o quadro reservado da prévia: "+pending.map(item=>item.title).join(", ")+".");
+    if(substituteVoices.length)warnings.push("Voz salva indisponível; a prévia e o filme usarão a alternativa local exibida: "+substituteVoices.join("; ")+".");
+    setExportWarning(warnings.join(" "));
     clearPlayback();setBusy("export");setProgress(0);setRenderPhase("Preparando vídeo…");setError("");setStatus("");
     const controller=new AbortController();runtime.current.controller=controller;
-    let capture,audioContext;
+    let audioContext;
     try {
-      // Unlock Web Audio while still in the original button click. Do not wait
-      // for it before opening the share picker (which also needs user activation).
+      // Unlock Web Audio in the original export click.
       audioContext=new AudioContext();
       const audioReady=audioContext.resume();
       audioReady.catch(()=>{});
-      if(needsCapture){
-        setRenderPhase("Aguardando autorização do áudio do sistema…");
-        capture=await openStudioSpeechCapture(controller.signal);
-        setRenderPhase("Áudio autorizado. Preparando as falas…");
-      }
-      const result=await exportStudioVideo(target,{signal:controller.signal,outputFormat,audioContext,audioReady,onPhase:setRenderPhase,onAudioPrepared:()=>{capture?.dispose();capture=null;},generateAudio:async(item,signal)=>{
-        const settings=studioVoiceFor(project,item),voice=chooseStudioVoice(settings,choices);
+      const result=await exportStudioVideo(target,{signal:controller.signal,outputFormat,audioContext,audioReady,onPhase:setRenderPhase,generateAudio:async(item,signal)=>{
+        const voice=chooseStudioVoice(studioVoiceFor(project,item),choices);
         const number=target.scenes.indexOf(item)+1, prefix="Cena "+number+"/"+target.scenes.length+" · "+item.title;
-        if(studioVoiceSource(voice,nativeVoices,settings)==="browser"){
-          setRenderPhase(prefix+" — preparando a fala da prévia…");
-          return captureStudioSpeech(capture,item.narration,voice,settings,signal,phase=>setRenderPhase(prefix+" — "+phase));
-        }
-        setRenderPhase(prefix+" — gerando voz…");
-        return generateNativeStudioVoice(project,item,voice,nativeVoices,signal);
+        setRenderPhase(prefix+" — gerando e nivelando a voz local…");
+        return prepareAutomaticVoice(item,voice,signal);
       },onProgress:setProgress});
       if(runtime.current.mounted){
         const filename="orbita-"+(draft?"rascunho":scope==="selection"?"selecao":scope==="scene"?"cena":"video")+"."+result.extension;
@@ -299,7 +300,6 @@ function StudioEditor({ uid }) {
       setExportFeedback(controller.signal.aborted?{error:false,text:"Exportação cancelada."}:{error:true,text:cause.message||"Não foi possível exportar o vídeo."});
     }}
     finally{
-      capture?.dispose();
       if(audioContext&&audioContext.state!=="closed")void audioContext.close().catch(()=>{});
       runtime.current.controller=null;
       if(runtime.current.mounted){setBusy("");setRenderPhase("");}
@@ -357,7 +357,7 @@ function StudioEditor({ uid }) {
           <p className={info}>{exportSelection.length} selecionada(s) · {formatStudioTime(selectionSeconds)}{selectedMissing.length>0?" · "+selectedMissing.length+" sem captura":""}</p>
           <Button className="w-full" disabled={exportDisabled||!exportSelection.length} onClick={()=>void exportVideo("selection")}><Film size={16} className="inline"/> Exportar seleção</Button>
           {selectedMissing.length>0&&<p className={info}>Cenas sem captura serão exportadas com o espaço reservado que aparece na prévia.</p>}
-          {exportSelection.some(item=>studioNarrationSource(project,item,choices,nativeVoices)==="browser")&&<p className={info}>Para gravar a voz da prévia, escolha Tela inteira e ative Compartilhar áudio do sistema. Não é necessário vincular áudio.</p>}
+          
           {exportFeedbackPanel()}
         </div>
       </Card>
@@ -365,7 +365,7 @@ function StudioEditor({ uid }) {
         <Card title={"Cena "+(index+1)+" · direção"}>
           <canvas ref={canvas} width={1280} height={720} aria-label="Prévia da composição da cena e da captura vinculada" className="aspect-video w-full rounded-xl bg-slate-950"/>
           <div className="mt-3 flex flex-wrap gap-2">
-            {busy==="preview"||busy==="voice"||busy==="listen"?<Button onClick={stopPlayback}><Square size={16} className="inline"/> Parar</Button>:<Button disabled={!!busy||!!scene.media&&STUDIO_LAYOUTS[scene.layout]?.requiresMedia&&!mediaReady} onClick={preview}><Play size={16} className="inline"/> Prévia animada</Button>}
+            {busy==="preview"||busy==="voice"||busy==="listen"?<Button onClick={stopPlayback}><Square size={16} className="inline"/> Parar</Button>:<Button disabled={!!busy||voiceLoading||!!scene.media&&STUDIO_LAYOUTS[scene.layout]?.requiresMedia&&!mediaReady} onClick={preview}><Play size={16} className="inline"/> Prévia animada</Button>}
             <Button secondary disabled={!!busy||index===0} onClick={()=>update({scenes:moveStudioScene(project.scenes,scene.id,-1)})}><ChevronUp size={16} className="inline"/> Subir</Button>
             <Button secondary disabled={!!busy||index===project.scenes.length-1} onClick={()=>update({scenes:moveStudioScene(project.scenes,scene.id,1)})}><ChevronDown size={16} className="inline"/> Descer</Button>
             <Button secondary className="text-red-600" disabled={!!busy||project.scenes.length===1} onClick={removeScene}><Trash2 size={16} className="inline"/> Excluir</Button>
@@ -408,20 +408,22 @@ function StudioEditor({ uid }) {
           {!scene.media&&<p className="mt-2 text-sm text-amber-700 dark:text-amber-300">Sem captura vinculada: a cena será exportada com o espaço reservado da prévia.</p>}
         </Card>}
         <Card title={"Direção de voz · "+speakerName}>
-          <p className={info}>Escolha a voz do personagem. A prévia e todos os vídeos usam a mesma voz. Se o Windows não gerar arquivos diretamente, o estúdio captura a reprodução da voz com sua autorização.</p>
+          <p className={info}>Escolha uma voz local do Windows. O estúdio gera a narração diretamente e nivela o volume automático na prévia e na exportação, sem compartilhar tela.</p>
           <fieldset disabled={!!busy} className="mt-3 grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2"><Field label={"Voz de "+speakerName}><select className={control} value={chosen?.voiceURI||""} onChange={event=>patchVoice({uri:event.target.value})}>
               {!chosen&&<option value="">Nenhuma voz pt-BR instalada</option>}
-              {choices.map(voice=><option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang} {studioVoiceSource(voice,nativeVoices,voiceSettings)==="native"?"(geração direta)": "(captura da prévia)"}</option>)}
+              {choices.map(voice=><option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang} {studioVoiceSource(voice,nativeVoices)==="native"?"(geração direta)": "(somente prévia)"}</option>)}
             </select></Field></div>
             {[["rate","Velocidade",.65,1.4],["pitch","Tom (grave/agudo)",.5,1.6],["volume","Volume",0,1]].map(([key,label,min,max])=><Field key={key} label={label+": "+voiceSettings[key].toFixed(2)}><input type="range" min={min} max={max} step=".05" value={voiceSettings[key]} onChange={event=>patchVoice({[key]:Number(event.target.value)})}/></Field>)}
             <Button secondary onClick={()=>patchVoice({rate:1,pitch:1,volume:1})}>Restaurar ajustes</Button>
           </fieldset>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button disabled={!!busy||!chosen||!scene.narration.trim()} onClick={testVoice}><AudioLines size={16} className="inline"/> Ouvir voz de teste</Button>
+            <Button disabled={!!busy||voiceLoading||!chosen||!scene.narration.trim()} onClick={testVoice}><AudioLines size={16} className="inline"/> Ouvir voz de teste</Button>
             {busy==="voice"&&<Button secondary onClick={stopPlayback}>Parar voz</Button>}
           </div>
-          <p className={"mt-2 "+info}>{voiceLoading?"Verificando as vozes instaladas no Windows…":source==="native"?(nativeChoice?.engine==="winrt"?"Voz pronta para geração direta, com velocidade e tom.":"Voz SAPI pronta para geração direta; o motor não aplica ajuste de tom.") :source==="browser"?(speechCaptureReady?"Voz disponível para prévia e exportação. Na exportação, autorize o áudio do sistema.":"Use Chrome ou Edge para exportar a voz desta prévia."):"Nenhuma voz disponível. Confira as vozes instaladas."}{voiceError&&<span className="block">Geração direta indisponível: {voiceError}</span>}</p>
+          <p className={"mt-2 "+info}>{voiceLoading?"Verificando as vozes instaladas no Windows…":source==="native"?(nativeChoice?.engine==="winrt"?"Voz local pronta, com velocidade e tom.":"Voz SAPI pronta; ajuste de tom depende do motor de voz."):"Voz do navegador disponível apenas para prévia. Para exportar sem compartilhamento, instale/atualize as vozes locais do Windows."}{voiceError&&<span className="block">Diagnóstico: {voiceError}</span>}</p>
+          {!voiceLoading&&voiceSettings.uri&&chosen&&voiceSettings.uri!==chosen.voiceURI&&<p role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-300">A voz salva não está disponível para geração direta. A prévia e o filme usam {chosen.name}, exibida acima. Selecione outra voz local se desejar.</p>}
+          {import.meta.env.DEV&&<Button secondary disabled={!!busy||voiceLoading} onClick={()=>{setVoiceLoading(true);setVoiceError("");setVoiceRefresh(value=>value+1);}}>Atualizar vozes locais</Button>}
           <hr className="my-4 border-slate-200 dark:border-slate-700"/>
           <h3 className="mb-2 text-sm font-bold">Áudio personalizado (opcional)</h3>
           <p className={info}>Só vincule ou grave se desejar substituir a voz selecionada por uma narração própria. O arquivo vinculado tem prioridade; remova-o para voltar à voz automática.</p>
@@ -439,7 +441,7 @@ function StudioEditor({ uid }) {
     </div>
     <Card title="Exportação do filme">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><p className="text-sm font-semibold">1280 × 720 · 24 fps · {formatStudioTime(total)} · {format?outputFormat.toUpperCase():"Indisponível"}</p><p className={info}>{nativeCount+browserCount} cena(s) com voz automática ({nativeCount} direta, {browserCount} pela prévia); {customCount} personalizada(s). {unavailableCount>0?unavailableCount+" sem voz disponível.":""} {missingMedia?missingMedia+" cena(s) sem captura serão exportadas com o quadro reservado da prévia.":"Capturas disponíveis vinculadas."} Exportação em tempo real; mantenha esta página aberta e visível.</p></div>
+        <div><p className="text-sm font-semibold">1280 × 720 · 24 fps · {formatStudioTime(total)} · {format?outputFormat.toUpperCase():"Indisponível"}</p><p className={info}>{nativeCount} cena(s) com voz automática local; {customCount} personalizada(s). {unavailableCount>0?unavailableCount+" sem voz disponível.":""} {missingMedia?missingMedia+" cena(s) sem captura serão exportadas com o quadro reservado da prévia.":"Capturas disponíveis vinculadas."} Exportação em tempo real; mantenha esta página aberta e visível.</p></div>
         <Button disabled={exportDisabled} onClick={()=>void exportVideo()}><Film size={17} className="inline"/> Exportar vídeo completo</Button>
       </div>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -454,7 +456,8 @@ function StudioEditor({ uid }) {
         <Button secondary disabled={exportDisabled} onClick={()=>void exportVideo("scene")}>Exportar cena em edição</Button>
         <Button secondary disabled={!!busy||!format||voiceLoading||mp4Checking} onClick={()=>void exportVideo("all",true)}>Exportar rascunho</Button>
       </div>
-      {browserCount>0&&<p className={"mt-3 "+info}>Para exportar as vozes da prévia, escolha <strong>Tela inteira</strong> e marque <strong>Compartilhar áudio do sistema</strong> na permissão do navegador. Feche músicas, chamadas e notificações durante a captura. O estúdio grava somente o áudio; a imagem compartilhada não entra no filme e nenhum microfone é usado.</p>}
+      {substituteVoices.length>0&&<p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Voz salva indisponível; prévia e vídeo usam a alternativa local: {substituteVoices.join("; ")}.</p>}
+      <p className={"mt-3 "+info}>A narração automática usa o Windows local, sem pedir captura de tela. Se nenhuma voz direta estiver disponível, atualize as vozes em Direção de voz.</p>
       <div className="mt-3">{exportFeedbackPanel()}</div>
       <p className={"mt-3 "+info}>Rascunho, cena e vídeo final incluem a narração da prévia. Todos os modos permitem capturas de tela pendentes, mantendo a composição da prévia. A gravação usa WebM e verifica a duração; com FFmpeg local, o MP4 é finalizado em H.264/AAC. Não é baixado um arquivo que falhar na validação. Os personagens são ilustrativos. As cenas de demonstração exibem apenas as capturas vinculadas por você; o estúdio não executa operações ou consulta dados comerciais automaticamente.</p>
     </Card>

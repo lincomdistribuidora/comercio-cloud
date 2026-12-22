@@ -30,7 +30,7 @@ function runWindowsVoice(input, signal) {
   });
 }
 export function studioNativeVoicePlugin({platform=process.platform,synthesize=runWindowsVoice}={}) {
-  let active=false;
+  let active=false,listPending=null;
   return { name:"orbita-studio-native-voice",apply:"serve",configureServer(server){
     server.middlewares.use("/__orbita-studio-voice",async(req,res)=>{
       res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");
@@ -38,8 +38,7 @@ export function studioNativeVoicePlugin({platform=process.platform,synthesize=ru
       const host=req.headers.host||"";
       if(!["127.0.0.1","::1","::ffff:127.0.0.1"].includes(req.socket.remoteAddress)||! /^(localhost|127\.0\.0\.1):\d+$/.test(host)||req.headers.origin!==`http://${host}`||req.method!=="POST"||req.headers["content-type"]!=="application/json"||req.headers["x-orbita-studio"]!=="1"){reply(403,{error:"A síntese é exclusiva do estúdio local."});return;}
       if(platform!=="win32"){reply(200,{voices:[],unavailable:"A geração automática exige Windows local."});return;}
-      if(active){reply(429,{error:"Aguarde a geração de voz em andamento."});return;}
-      active=true;
+      let ownsSynthesis=false;
       const controller=new AbortController();
       const cancel=()=>{if(!res.writableEnded)controller.abort();};
       res.on("close",cancel);
@@ -47,13 +46,21 @@ export function studioNativeVoicePlugin({platform=process.platform,synthesize=ru
         let bytes=0,body=[];
         for await(const chunk of req){bytes+=chunk.length;if(bytes>20000)throw new Error("Solicitação muito extensa.");body.push(chunk);}
         const input=validateVoiceRequest(JSON.parse(Buffer.concat(body).toString("utf8")));
+        if(input.action==="list"){
+          // React StrictMode can abort and immediately restart discovery. Share the
+          // query without tying it to either request's cancellation.
+          if(!listPending)listPending=Promise.resolve().then(()=>synthesize(input)).finally(()=>{listPending=null;});
+          const result=await listPending;
+          reply(200,{voices:result.voices||[],diagnostics:result.diagnostics||[]});return;
+        }
+        if(active){reply(429,{error:"Aguarde a geração de voz em andamento."});return;}
+        active=true;ownsSynthesis=true;
         const result=await synthesize(input,controller.signal);
-        if(input.action==="list"){reply(200,{voices:result.voices||[]});return;}
         const binary=Buffer.from(result.wav||"","base64");
         if(binary.length<44||binary.length>25*1024*1024||binary.toString("ascii",0,4)!=="RIFF"||binary.toString("ascii",8,12)!=="WAVE")throw new Error("O Windows não retornou um WAV válido.");
         res.statusCode=200;res.setHeader("Content-Type","audio/wav");res.end(binary);
       }catch(cause){reply(400,{error:cause.message||"Falha ao gerar voz."});}
-      finally{active=false;res.removeListener("close",cancel);}
+      finally{if(ownsSynthesis)active=false;res.removeListener("close",cancel);}
     });
   }};
 }

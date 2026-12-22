@@ -1,3 +1,9 @@
+## 0.71.4
+
+- Retira o compartilhamento de tela e áudio da exportação do Estúdio do Órbit: narração automática é sintetizada diretamente pelo Windows local.
+- Evita disputa entre consultas simultâneas de vozes e permite atualizar a lista; prioriza vozes locais e informa alternativas quando a voz salva não está disponível.
+- Nivela o volume de fala automática na prévia e no vídeo, preservando o controle de volume e a prioridade do áudio personalizado.
+
 ## 0.71.3
 
 - Permite marcar as cenas do Estúdio do Órbit e exportar a seleção em ordem, com todas marcadas por padrão.

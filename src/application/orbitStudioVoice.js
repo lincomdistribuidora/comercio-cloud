@@ -1,6 +1,6 @@
 import { studioVoiceFor } from "../domain/orbitStudio.js";
 
-const nameKey = name => String(name||"").toLowerCase().replace(/\s+-\s+.*$/,"").replace(/\s*\([^)]*\)\s*$/,"").trim();
+const nameKey = name => String(name||"").toLowerCase().replace(/\s+-\s+.*$/,"").replace(/\s*\([^)]*\)\s*$/,"").replace(/\s+(desktop|onecore)$/i,"").trim();
 export function matchNativeVoice(browserVoice, nativeVoices) {
   if(!browserVoice)return null;
   if(browserVoice.voiceURI?.startsWith("native:"))return nativeVoices.find(v=>"native:"+v.id===browserVoice.voiceURI)||null;
@@ -13,7 +13,10 @@ export function studioVoiceChoices(browserVoices,nativeVoices){
   for(const voice of nativeVoices){
     if(!choices.some(v=>matchNativeVoice(v,[voice]))) choices.push({voiceURI:"native:"+voice.id,name:voice.name,lang:voice.lang,localService:true,nativeOnly:true});
   }
-  return choices;
+  // Expose directly synthesizable voices whenever installed. Browser-only
+  // choices remain available for a visual/audible preview if none are found.
+  const direct=choices.filter(voice=>matchNativeVoice(voice,nativeVoices));
+  return direct.length?direct:choices;
 }
 export function chooseStudioVoice(settings,choices){
   return choices.find(v=>v.voiceURI===settings?.uri)||choices.find(v=>/^pt[-_]BR$/i.test(v.lang)&&v.localService)||choices.find(v=>/^pt[-_]BR$/i.test(v.lang))||null;
@@ -25,7 +28,10 @@ async function requestVoice(input, signal){
 }
 export async function listNativeStudioVoices(signal){
   const response=await requestVoice({action:"list"},signal);
-  const result=await response.json();return Array.isArray(result.voices)?result.voices:[];
+  const result=await response.json();
+  const voices=Array.isArray(result.voices)?result.voices:[];
+  if(!voices.length&&result.diagnostics?.length)throw new Error(result.diagnostics.join(" · "));
+  return voices;
 }
 export async function generateNativeStudioVoice(project,scene,choice,nativeVoices,signal) {
   const match=matchNativeVoice(choice,nativeVoices);
@@ -39,16 +45,14 @@ export async function generateNativeStudioVoice(project,scene,choice,nativeVoice
 }
 
 // Both preview and all export modes select the same synthesis path.
-export function studioVoiceSource(choice,nativeVoices,settings){
-  const native=matchNativeVoice(choice,nativeVoices);
-  if(native&&(native.engine!=="sapi"||choice.nativeOnly||settings?.pitch===1))return "native";
-  return choice&&!choice.nativeOnly?"browser":"unavailable";
+export function studioVoiceSource(choice,nativeVoices){
+  return matchNativeVoice(choice,nativeVoices)?"native":"unavailable";
 }
 export function studioNarrationSource(project,scene,choices,nativeVoices){
   if(scene.audio)return "custom";
   if(!scene.narration.trim())return "none";
   const settings=studioVoiceFor(project,scene);
-  return studioVoiceSource(chooseStudioVoice(settings,choices),nativeVoices,settings);
+  return studioVoiceSource(chooseStudioVoice(settings,choices),nativeVoices);
 }
 
 // Draft status affects missing screen captures, never the audio priority.

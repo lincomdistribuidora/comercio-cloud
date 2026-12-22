@@ -5,15 +5,15 @@ import { createStudioProject } from "../src/domain/orbitStudio.js";
 import { hasStudioSpeechSignal,openStudioSpeechCapture,captureStudioSpeech } from "../src/application/orbitStudioSpeechCapture.js";
 
 const voice={voiceURI:"Microsoft Daniel",name:"Microsoft Daniel - Portuguese (Brazil)",lang:"pt-BR",localService:true};
-test("browser-only Microsoft voice is automatic, without an imported WAV",()=>{
+test("browser-only voices never trigger sharing; directly exportable Microsoft voices work at any pitch",()=>{
   const project=createStudioProject(),scene={...project.scenes[0],audio:null,narration:"Olá!"};
-  assert.equal(studioNarrationSource(project,scene,[voice],[]),"browser");
+  assert.equal(studioNarrationSource(project,scene,[voice],[]),"unavailable");
   assert.equal(studioNarrationSource(project,{...scene,narration:""},[voice],[]),"none");
   assert.equal(studioNarrationSource(project,{...scene,audio:new Blob(["custom"])},[voice],[]),"custom");
   assert.equal(studioNarrationSource(project,scene,[],[]),"unavailable");
   const native={id:"winrt:Daniel",name:"Microsoft Daniel",lang:"pt-BR",engine:"winrt"};
   assert.equal(studioVoiceSource(voice,[native],{pitch:1.1}),"native");
-  assert.equal(studioVoiceSource(voice,[{...native,engine:"sapi"}],{pitch:1.1}),"browser");
+  assert.equal(studioVoiceSource(voice,[{...native,engine:"sapi"}],{pitch:1.1}),"native");
 });
 test("every export resolves personalized audio first and never skips a scripted narration",async()=>{
   const recorded=new Blob(["recorded"]),generated=new Blob(["generated"]);
