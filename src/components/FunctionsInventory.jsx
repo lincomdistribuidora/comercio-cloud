@@ -16,7 +16,14 @@ export function FunctionsInventory({ admin=false }) {
     catch(cause){setError(cause.message||"Não foi possível carregar o inventário.");}
     finally{setBusy(false);}
   },[]);
-  useEffect(()=>{void refresh();},[refresh]);
+  useEffect(()=>{
+    let active=true;
+    httpsCallable(firebase.functions,"developerContributions")({action:"functionsInventory"})
+      .then(result=>{if(active){setReport(result.data?.report||null);setError("");}})
+      .catch(cause=>{if(active)setError(cause.message||"Não foi possível carregar o inventário.");})
+      .finally(()=>{if(active)setBusy(false);});
+    return ()=>{active=false;};
+  },[]);
   async function upload(event) {
     const file=event.target.files?.[0];event.target.value="";
     if(!file)return;
