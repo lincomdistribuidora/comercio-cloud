@@ -91,3 +91,14 @@ export function containStudioMedia(sourceWidth, sourceHeight, x, y, width, heigh
   const w=sourceWidth*scale,h=sourceHeight*scale;
   return {x:x+(width-w)/2,y:y+(height-h)/2,width:w,height:h};
 }
+
+// Export selection is independent from the currently edited scene. New scenes
+// are included by default and the original storyboard order is preserved.
+export function studioExportScenes(scenes, excludedIds = [], scope = "all", currentId) {
+  if(scope==="scene")return scenes.filter(scene=>scene.id===currentId);
+  if(scope==="selection"){
+    const excluded=new Set(excludedIds);
+    return scenes.filter(scene=>!excluded.has(scene.id));
+  }
+  return [...scenes];
+}

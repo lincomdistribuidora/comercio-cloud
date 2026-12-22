@@ -1,5 +1,6 @@
-import { sceneSeconds, MAX_DURATION, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, sceneNeedsMedia, containStudioMedia } from "../domain/orbitStudio.js";
+import { sceneSeconds, MAX_DURATION, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, containStudioMedia } from "../domain/orbitStudio.js";
 import { openStudioMedia, startStudioMedia, pauseStudioMedia } from "./orbitStudioMedia.js";
+import { waitStudioOperation } from "./orbitStudioAsync.js";
 import { resolveStudioNarration } from "./orbitStudioVoice.js";
 import { verifyStudioWebm, finalizeStudioMp4 } from "./orbitStudioVideoFile.js";
 export const STUDIO_WIDTH = 1280;
@@ -170,17 +171,18 @@ export function downloadStudioFile(blob, filename) {
   const link=document.createElement("a");link.href=url;link.download=filename;link.click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-export async function exportStudioVideo(project, { signal, onProgress=()=>{}, generateAudio, draft=false, outputFormat="webm", onPhase=()=>{}, onAudioPrepared=()=>{} }={}) {
+export async function exportStudioVideo(project, { signal, onProgress=()=>{}, generateAudio, outputFormat="webm", onPhase=()=>{}, onAudioPrepared=()=>{}, audioContext, audioReady }={}) {
   const format=supportedStudioFormat();
   if(!format || !HTMLCanvasElement.prototype.captureStream || !globalThis.AudioContext) throw new Error("Este navegador não suporta a exportação. Teste no Chrome ou Edge atualizado.");
-  if(!draft&&project.scenes.some(sceneNeedsMedia))throw new Error("Vincule uma captura a todas as cenas de tela real antes de exportar.");
+  if(!project.scenes.length)throw new Error("Selecione pelo menos uma cena.");
   if(!generateAudio&&project.scenes.some(scene=>scene.narration.trim()&&!scene.audio)) throw new Error("Selecione uma voz exportável ou vincule áudio antes de exportar.");
   const canvas=document.createElement("canvas");canvas.width=STUDIO_WIDTH;canvas.height=STUDIO_HEIGHT;
-  const context=new AudioContext(), destination=context.createMediaStreamDestination();
+  const context=audioContext||new AudioContext(), destination=context.createMediaStreamDestination();
   const sources=[], resources=[];let stream,recorder,raf,visibilityHandler;
   const check=()=>{if(signal?.aborted) throw new DOMException("Exportação cancelada.","AbortError");};
   try {
-    await context.resume();check();
+    onPhase("Preparando o áudio do filme…");
+    await waitStudioOperation(audioReady||context.resume(),{signal,timeout:12000,message:"O navegador ainda não liberou o áudio. Volte à aba do estúdio e clique novamente em exportar."});check();
     const decoded=[];
     for(const scene of project.scenes){
       check();
@@ -188,6 +190,7 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
       decoded.push(blob?await decodeStudioAudio(blob,context):null);
     }
     onAudioPrepared();
+    onPhase("Preparando imagens e capturas…");
     check();
     for(const scene of project.scenes){
       resources.push(STUDIO_LAYOUTS[scene.layout]?.requiresMedia && scene.media?await openStudioMedia(scene.media,scene.mediaType,scene.mediaSeconds):null);check();
@@ -206,6 +209,7 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
     // Attach a rejection handler immediately even if the animation is still running.
     complete.catch(()=>{});
     // Gather the final recording in a single container rather than concatenating timeslices.
+    onPhase("Renderizando vídeo…");
     recorder.start();
     const start=context.currentTime+.15;const wallStart=performance.now()+150;let offset=0;
     decoded.forEach((buffer,i)=>{if(buffer){const source=context.createBufferSource();source.buffer=buffer;const gain=context.createGain();gain.gain.value=studioVoiceFor(project,project.scenes[i]).volume;source.connect(gain);gain.connect(destination);source.start(start+offset);sources.push(source);}offset+=lengths[i];});
@@ -233,7 +237,7 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
       };
       paint();
     });
-    recorder.stop();const blob=await complete;check();
+    recorder.stop();const blob=await waitStudioOperation(complete,{signal,timeout:15000,message:"O navegador não finalizou a gravação do vídeo."});check();
     if(!blob.size)throw new Error("O vídeo gerado ficou vazio.");
     onPhase("Validando a gravação…");
     if(outputFormat==="mp4"){
@@ -249,6 +253,6 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
     for(const source of sources){try{source.stop();}catch{/* ended */}}
     for(const track of stream?.getTracks()||[])track.stop();
     for(const track of destination.stream.getTracks())track.stop();
-    await context.close();
+    if(!audioContext)await context.close();
   }
 }

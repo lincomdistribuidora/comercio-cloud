@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AudioLines, ChevronDown, ChevronUp, Clapperboard, Download, Film, Monitor, Mic, Play, Plus, Save, Square, Trash2, Upload } from "lucide-react";
 import { Button, Card, Field } from "../components/ui";
-import { createStudioProject, makeScene, normalizeStudioProject, moveStudioScene, portableStudioProject, formatStudioTime, sceneSeconds, STUDIO_SCENES, MAX_SCENES, MAX_AUDIO_BYTES, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, sceneNeedsMedia, MAX_MEDIA_BYTES } from "../domain/orbitStudio";
+import { createStudioProject, makeScene, normalizeStudioProject, moveStudioScene, portableStudioProject, formatStudioTime, sceneSeconds, STUDIO_SCENES, MAX_SCENES, MAX_AUDIO_BYTES, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, sceneNeedsMedia, studioExportScenes, MAX_MEDIA_BYTES } from "../domain/orbitStudio";
 import { readStudioProject, writeStudioProject } from "../application/orbitStudioStorage";
 import { decodeStudioAudio, drawStudioFrame, downloadStudioFile, exportStudioVideo, supportedStudioFormat } from "../application/orbitStudioRender";
 
@@ -15,6 +15,9 @@ const info = "text-xs leading-relaxed text-slate-600 dark:text-slate-300";
 function StudioEditor({ uid }) {
   const [project, setProject] = useState(createStudioProject);
   const [selected, setSelected] = useState("");
+  const [excludedScenes,setExcludedScenes]=useState([]);
+  const [exportFeedback,setExportFeedback]=useState(null);
+  const [exportWarning,setExportWarning]=useState("");
   const [voices, setVoices] = useState([]);
   const [nativeVoices,setNativeVoices]=useState([]);
   const [voiceLoading,setVoiceLoading]=useState(import.meta.env.DEV);
@@ -40,6 +43,10 @@ function StudioEditor({ uid }) {
   const format = supportedStudioFormat();
   
   const missingMedia=project.scenes.filter(sceneNeedsMedia).length;
+  const exportSelection=studioExportScenes(project.scenes,excludedScenes,"selection");
+  const selectionSeconds=exportSelection.reduce((sum,item)=>sum+sceneSeconds(item),0);
+  const selectedMissing=exportSelection.filter(sceneNeedsMedia);
+  const exportDisabled=!!busy||!format||voiceLoading||mp4Checking;
   const voiceSettings=studioVoiceFor(project,scene);
   const speakerName=scene.speaker==="owner"?project.ownerName:"Órbit";
   const choices=studioVoiceChoices(voices,nativeVoices);
@@ -68,7 +75,7 @@ function StudioEditor({ uid }) {
     const resources = runtime.current; resources.mounted = true;
     let active = true;
     readStudioProject(uid).then(saved => {
-      if (active && saved) { const restored=normalizeStudioProject(saved); setProject(restored); setSelected(restored.scenes[0].id); }
+      if (active && saved) { const restored=normalizeStudioProject(saved); setProject(restored); setExcludedScenes([]); setSelected(restored.scenes[0].id); }
     }).catch(() => { if (active) setError("Não foi possível ler o projeto local. Você pode criar um novo e usar a exportação do roteiro."); }).finally(() => { if (active) setReady(true); });
     const synth=globalThis.speechSynthesis;
     const refresh = () => setVoices(synth?.getVoices() || []);
@@ -113,7 +120,7 @@ function StudioEditor({ uid }) {
   }
   function removeScene() {
     if(project.scenes.length<=1 || !globalThis.confirm("Remover esta cena, sua narração e captura?"))return;
-    const scenes=project.scenes.filter(item=>item.id!==scene.id);update({scenes});setSelected(scenes[Math.max(0,index-1)].id);
+    const scenes=project.scenes.filter(item=>item.id!==scene.id);setExcludedScenes(current=>current.filter(id=>id!==scene.id));update({scenes});setSelected(scenes[Math.max(0,index-1)].id);
   }
   async function save() {
     setBusy("save");try{await writeStudioProject(uid,normalizeStudioProject(project));setDirty(false);message("Projeto, capturas e áudios salvos neste navegador.");}catch(cause){failure(cause);}finally{setBusy("");}
@@ -124,7 +131,7 @@ function StudioEditor({ uid }) {
   async function importScript(file) {
     if(!file)return;
     if(!globalThis.confirm("Substituir o roteiro atual? Os áudios e capturas vinculados do projeto atual serão removidos."))return;
-    try{if(file.size>1024*1024)throw new Error("O roteiro deve ter até 1 MB.");const next=normalizeStudioProject(JSON.parse(await file.text()));setProject(next);setSelected(next.scenes[0].id);setDirty(true);message("Roteiro importado. Vincule os áudios e capturas das cenas.");}catch(cause){failure(cause);}
+    try{if(file.size>1024*1024)throw new Error("O roteiro deve ter até 1 MB.");const next=normalizeStudioProject(JSON.parse(await file.text()));setProject(next);setExcludedScenes([]);setSelected(next.scenes[0].id);setDirty(true);message("Roteiro importado. Vincule os áudios e capturas das cenas.");}catch(cause){failure(cause);}
   }
   async function attachAudio(id,file) {
     if(!file?.size || file.size>MAX_AUDIO_BYTES)throw new Error("Escolha um áudio válido de até 25 MB.");
@@ -249,31 +256,61 @@ function StudioEditor({ uid }) {
     } catch(cause){r.stream?.getTracks().forEach(track=>track.stop());if(r.mounted){failure(cause);setBusy("");}}
   }
   async function exportVideo(scope="all",draft=false) {
-    const target=scope==="scene"?{...project,scenes:[scene]}:project;
+    if(runtime.current.controller)return;
+    setExportFeedback(null);setExportWarning("");
+    const target={...project,scenes:studioExportScenes(project.scenes,excludedScenes,scope,scene.id)};
     const pending=target.scenes.filter(sceneNeedsMedia);
     const plan=target.scenes.map(item=>({item,source:studioNarrationSource(project,item,choices,nativeVoices)}));
     const unavailable=plan.filter(entry=>entry.source==="unavailable"||entry.source==="browser"&&!speechCaptureReady);
     const needsCapture=plan.some(entry=>entry.source==="browser");
-    if(!draft&&pending.length){failure(new Error("Vincule as capturas de: "+pending.map(item=>item.title).join(", ")+". Para testar, use Exportar rascunho."));return;}
-    if(unavailable.length){failure(new Error("Não foi possível preparar a voz em: "+unavailable.map(entry=>entry.item.title).join(", ")+". Escolha uma voz disponível no Chrome/Edge ou uma voz nativa; a gravação própria continua opcional."));return;}
-    if(draft&&pending.length&&!needsCapture&&!globalThis.confirm("Exportar rascunho com a narração da prévia? Capturas pendentes aparecerão como espaço reservado."))return;
-    clearPlayback();setBusy("export");setProgress(0);setRenderPhase("Preparando vídeo…");setError("");
+    if(!target.scenes.length){setExportFeedback({error:true,text:"Selecione pelo menos uma cena para exportar."});return;}
+    if(unavailable.length){setExportFeedback({error:true,text:"Não foi possível preparar a voz em: "+unavailable.map(entry=>entry.item.title).join(", ")+". Escolha uma voz disponível no Chrome/Edge ou uma voz nativa."});return;}
+    if(pending.length)setExportWarning("O vídeo incluirá as cenas sem captura, exatamente com o quadro reservado da prévia: "+pending.map(item=>item.title).join(", ")+".");
+    clearPlayback();setBusy("export");setProgress(0);setRenderPhase("Preparando vídeo…");setError("");setStatus("");
     const controller=new AbortController();runtime.current.controller=controller;
-    let capture;
+    let capture,audioContext;
     try {
-      if(needsCapture){setRenderPhase("Aguardando autorização para capturar o áudio da prévia…");capture=await openStudioSpeechCapture(controller.signal);}
-      const result=await exportStudioVideo(target,{signal:controller.signal,draft,outputFormat,onPhase:setRenderPhase,onAudioPrepared:()=>{capture?.dispose();capture=null;},generateAudio:async(item,signal)=>{
+      // Unlock Web Audio while still in the original button click. Do not wait
+      // for it before opening the share picker (which also needs user activation).
+      audioContext=new AudioContext();
+      const audioReady=audioContext.resume();
+      audioReady.catch(()=>{});
+      if(needsCapture){
+        setRenderPhase("Aguardando autorização do áudio do sistema…");
+        capture=await openStudioSpeechCapture(controller.signal);
+        setRenderPhase("Áudio autorizado. Preparando as falas…");
+      }
+      const result=await exportStudioVideo(target,{signal:controller.signal,outputFormat,audioContext,audioReady,onPhase:setRenderPhase,onAudioPrepared:()=>{capture?.dispose();capture=null;},generateAudio:async(item,signal)=>{
         const settings=studioVoiceFor(project,item),voice=chooseStudioVoice(settings,choices);
+        const number=target.scenes.indexOf(item)+1, prefix="Cena "+number+"/"+target.scenes.length+" · "+item.title;
         if(studioVoiceSource(voice,nativeVoices,settings)==="browser"){
-          setRenderPhase("Capturando a voz da prévia: "+item.title);
-          return captureStudioSpeech(capture,item.narration,voice,settings,signal);
+          setRenderPhase(prefix+" — preparando a fala da prévia…");
+          return captureStudioSpeech(capture,item.narration,voice,settings,signal,phase=>setRenderPhase(prefix+" — "+phase));
         }
-        setRenderPhase("Gerando voz: "+item.title);
+        setRenderPhase(prefix+" — gerando voz…");
         return generateNativeStudioVoice(project,item,voice,nativeVoices,signal);
-      },onProgress:value=>{setRenderPhase("Renderizando vídeo…");setProgress(value);}});
-      if(runtime.current.mounted){downloadStudioFile(result.blob,"orbita-"+(draft?"rascunho":scope==="scene"?"cena":"video")+"."+result.extension);message("Vídeo "+result.extension.toUpperCase()+" exportado.");}
-    } catch(cause){if(runtime.current.mounted){if(cause.name==="AbortError")message("Exportação cancelada.");else failure(cause);}}
-    finally{capture?.dispose();runtime.current.controller=null;if(runtime.current.mounted){setBusy("");setRenderPhase("");}}
+      },onProgress:setProgress});
+      if(runtime.current.mounted){
+        const filename="orbita-"+(draft?"rascunho":scope==="selection"?"selecao":scope==="scene"?"cena":"video")+"."+result.extension;
+        downloadStudioFile(result.blob,filename);
+        setExportFeedback({error:false,text:"Vídeo "+result.extension.toUpperCase()+" gerado: "+filename+" ("+target.scenes.length+" cena(s)). Confira os downloads."});
+      }
+    } catch(cause){if(runtime.current.mounted){
+      setExportFeedback(controller.signal.aborted?{error:false,text:"Exportação cancelada."}:{error:true,text:cause.message||"Não foi possível exportar o vídeo."});
+    }}
+    finally{
+      capture?.dispose();
+      if(audioContext&&audioContext.state!=="closed")void audioContext.close().catch(()=>{});
+      runtime.current.controller=null;
+      if(runtime.current.mounted){setBusy("");setRenderPhase("");}
+    }
+  }
+  function exportFeedbackPanel(){
+    return <div className="space-y-2">
+      {exportWarning&&<p role="status" className="rounded-xl bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-100">{exportWarning}</p>}
+      {busy==="export"&&<div role="status" aria-live="polite" className="rounded-xl border border-cyan-500/50 p-3"><p className="text-sm font-semibold">{renderPhase}</p><progress aria-label="Progresso de renderização" max={1} value={progress} className="mt-2 w-full"/><p className={info}>{Math.round(progress*100)}% renderizado · mantenha esta aba aberta</p><Button secondary onClick={()=>runtime.current.controller?.abort()}>Cancelar exportação</Button></div>}
+      {exportFeedback&&<p role={exportFeedback.error?"alert":"status"} className={"rounded-xl p-3 text-sm "+(exportFeedback.error?"bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200":"bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200")}>{exportFeedback.text}</p>}
+    </div>;
   }
   if(!ready)return <Card><p role="status">Carregando estúdio local…</p></Card>;
   return <div className="space-y-4">
@@ -296,19 +333,33 @@ function StudioEditor({ uid }) {
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <Button secondary onClick={exportScript}><Download size={16} className="inline"/> Exportar roteiro JSON</Button>
           <label className="cursor-pointer rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600"><Upload size={16} className="inline"/> Importar roteiro<input type="file" accept=".json,application/json" className="sr-only" onChange={event=>{const file=event.target.files[0];event.target.value="";void importScript(file);}}/></label>
-          <Button secondary onClick={()=>{if(globalThis.confirm("Carregar o exemplo com dois personagens da Play Bebidas? Isso substitui o roteiro atual, áudios e capturas.")){const next=createStudioProject();update(next);setSelected(next.scenes[0].id);}}}>Carregar exemplo em dupla · Play Bebidas</Button>
+          <Button secondary onClick={()=>{if(globalThis.confirm("Carregar o exemplo com dois personagens da Play Bebidas? Isso substitui o roteiro atual, áudios e capturas.")){const next=createStudioProject();update(next);setExcludedScenes([]);setSelected(next.scenes[0].id);}}}>Carregar exemplo em dupla · Play Bebidas</Button>
         </div>
       </fieldset>
     </Card>
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(215px,1fr)_minmax(0,2.5fr)]">
       <Card title="Roteiro por cenas">
         <div className="mb-3 flex items-center justify-between text-xs text-slate-500"><span>{project.scenes.length} cenas · {formatStudioTime(total)}</span><Button secondary disabled={!!busy||project.scenes.length>=MAX_SCENES} onClick={addScene}><Plus size={16} className="inline"/> Nova</Button></div>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <span className={info}>{exportSelection.length} de {project.scenes.length} selecionadas</span>
+          <div className="flex gap-2"><button type="button" className="text-xs font-semibold text-cyan-600 dark:text-cyan-300" disabled={!!busy||!excludedScenes.length} onClick={()=>setExcludedScenes([])}>Todas</button><button type="button" className="text-xs font-semibold text-slate-500" disabled={!!busy||!exportSelection.length} onClick={()=>setExcludedScenes(project.scenes.map(item=>item.id))}>Nenhuma</button></div>
+        </div>
         <ol className="space-y-2">
-          {project.scenes.map((item,i)=><li key={item.id}><button type="button" disabled={!!busy} onClick={()=>setSelected(item.id)} aria-current={item.id===scene.id?"step":undefined} className={"w-full rounded-xl border p-3 text-left "+(item.id===scene.id?"border-cyan-500 bg-cyan-50 dark:bg-cyan-950":"border-slate-200 dark:border-slate-700")}>
-            <span className="block truncate text-sm font-semibold">{i+1}. {item.title||"Sem título"}</span>
-            <span className="mt-1 block text-xs text-slate-500">{STUDIO_LAYOUTS[item.layout]?.label} · {item.speaker==="owner"?project.ownerName:"Órbit"}<br/>{formatStudioTime(sceneSeconds(item))} · {sceneNeedsMedia(item)?"Falta captura · ":""}{item.audio?"Áudio vinculado":item.narration?(matchNativeVoice(chooseStudioVoice(studioVoiceFor(project,item),choices),nativeVoices)?"Voz automática":"Voz pendente"):"Sem narração"}</span>
-          </button></li>)}
+          {project.scenes.map((item,i)=><li key={item.id} className={"flex items-center gap-2 rounded-xl border p-2 "+(item.id===scene.id?"border-cyan-500 bg-cyan-50 dark:bg-cyan-950":"border-slate-200 dark:border-slate-700")}>
+            <input type="checkbox" className="h-5 w-5 shrink-0 accent-cyan-600" aria-label={"Incluir "+(item.title||"cena "+(i+1))+" na exportação"} checked={!excludedScenes.includes(item.id)} disabled={!!busy} onChange={event=>{const checked=event.target.checked;setExcludedScenes(current=>checked?current.filter(id=>id!==item.id):[...current,item.id]);}}/>
+            <button type="button" disabled={!!busy} onClick={()=>setSelected(item.id)} aria-current={item.id===scene.id?"step":undefined} className="min-w-0 flex-1 py-1 text-left">
+              <span className="block truncate text-sm font-semibold">{i+1}. {item.title||"Sem título"}</span>
+              <span className="mt-1 block text-xs text-slate-500">{STUDIO_LAYOUTS[item.layout]?.label} · {item.speaker==="owner"?project.ownerName:"Órbit"}<br/>{formatStudioTime(sceneSeconds(item))} · {sceneNeedsMedia(item)?"Sem captura · ":""}{item.audio?"Áudio vinculado":item.narration?(sources[i]==="unavailable"?"Voz indisponível":"Voz automática"):"Sem narração"}</span>
+            </button>
+          </li>)}
         </ol>
+        <div className="mt-3 space-y-2">
+          <p className={info}>{exportSelection.length} selecionada(s) · {formatStudioTime(selectionSeconds)}{selectedMissing.length>0?" · "+selectedMissing.length+" sem captura":""}</p>
+          <Button className="w-full" disabled={exportDisabled||!exportSelection.length} onClick={()=>void exportVideo("selection")}><Film size={16} className="inline"/> Exportar seleção</Button>
+          {selectedMissing.length>0&&<p className={info}>Cenas sem captura serão exportadas com o espaço reservado que aparece na prévia.</p>}
+          {exportSelection.some(item=>studioNarrationSource(project,item,choices,nativeVoices)==="browser")&&<p className={info}>Para gravar a voz da prévia, escolha Tela inteira e ative Compartilhar áudio do sistema. Não é necessário vincular áudio.</p>}
+          {exportFeedbackPanel()}
+        </div>
       </Card>
       <div className="min-w-0 space-y-4">
         <Card title={"Cena "+(index+1)+" · direção"}>
@@ -354,7 +405,7 @@ function StudioEditor({ uid }) {
           {busy==="screenRecord"&&<p role="status" className="mt-2 text-sm text-red-600">● Gravando tela (máximo 175 segundos). Use o botão de parar do navegador ou volte aqui.</p>}
           {scene.media&&<p className="mt-2 text-sm font-semibold">{scene.mediaName} · {scene.mediaType==="image"?"Imagem":formatStudioTime(scene.mediaSeconds)} {mediaReady?"· Pronta para prévia":""}</p>}
           {mediaError&&<p role="alert" className="mt-2 text-sm text-red-600">{mediaError}</p>}
-          {!scene.media&&<p className="mt-2 text-sm text-amber-700 dark:text-amber-300">Vincule uma captura para exportar esta cena de tela real.</p>}
+          {!scene.media&&<p className="mt-2 text-sm text-amber-700 dark:text-amber-300">Sem captura vinculada: a cena será exportada com o espaço reservado da prévia.</p>}
         </Card>}
         <Card title={"Direção de voz · "+speakerName}>
           <p className={info}>Escolha a voz do personagem. A prévia e todos os vídeos usam a mesma voz. Se o Windows não gerar arquivos diretamente, o estúdio captura a reprodução da voz com sua autorização.</p>
@@ -388,8 +439,8 @@ function StudioEditor({ uid }) {
     </div>
     <Card title="Exportação do filme">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><p className="text-sm font-semibold">1280 × 720 · 24 fps · {formatStudioTime(total)} · {format?outputFormat.toUpperCase():"Indisponível"}</p><p className={info}>{nativeCount+browserCount} cena(s) com voz automática ({nativeCount} direta, {browserCount} pela prévia); {customCount} personalizada(s). {unavailableCount>0?unavailableCount+" sem voz disponível.":""} {missingMedia?missingMedia+" cena(s) de tela real precisam de captura.":"Capturas obrigatórias vinculadas."} Exportação em tempo real; mantenha esta página aberta e visível.</p></div>
-        {busy==="export"?<Button secondary onClick={()=>runtime.current.controller?.abort()}>Cancelar exportação</Button>:<Button disabled={!!busy||!format||voiceLoading||mp4Checking} onClick={()=>void exportVideo()}><Film size={17} className="inline"/> Exportar vídeo</Button>}
+        <div><p className="text-sm font-semibold">1280 × 720 · 24 fps · {formatStudioTime(total)} · {format?outputFormat.toUpperCase():"Indisponível"}</p><p className={info}>{nativeCount+browserCount} cena(s) com voz automática ({nativeCount} direta, {browserCount} pela prévia); {customCount} personalizada(s). {unavailableCount>0?unavailableCount+" sem voz disponível.":""} {missingMedia?missingMedia+" cena(s) sem captura serão exportadas com o quadro reservado da prévia.":"Capturas disponíveis vinculadas."} Exportação em tempo real; mantenha esta página aberta e visível.</p></div>
+        <Button disabled={exportDisabled} onClick={()=>void exportVideo()}><Film size={17} className="inline"/> Exportar vídeo completo</Button>
       </div>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <Field label="Formato de saída"><select className={control} value={outputFormat} onChange={event=>setOutputFormat(event.target.value)} disabled={!!busy||mp4Checking}>
@@ -399,12 +450,13 @@ function StudioEditor({ uid }) {
         <p className={info}>{mp4Checking?"Verificando FFmpeg…":mp4Ready?"FFmpeg encontrado. O MP4 passa por conversão e validação antes do download.":"Para MP4 compatível com o Windows, instale FFmpeg e reinicie o Vite. Enquanto isso, exporte WebM e abra no Chrome ou Edge."}</p>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button secondary disabled={!!busy||!format||voiceLoading||mp4Checking} onClick={()=>void exportVideo("scene")}>Exportar cena selecionada</Button>
+        <Button disabled={exportDisabled||!exportSelection.length} onClick={()=>void exportVideo("selection")}>Exportar seleção ({exportSelection.length})</Button>
+        <Button secondary disabled={exportDisabled} onClick={()=>void exportVideo("scene")}>Exportar cena em edição</Button>
         <Button secondary disabled={!!busy||!format||voiceLoading||mp4Checking} onClick={()=>void exportVideo("all",true)}>Exportar rascunho</Button>
       </div>
       {browserCount>0&&<p className={"mt-3 "+info}>Para exportar as vozes da prévia, escolha <strong>Tela inteira</strong> e marque <strong>Compartilhar áudio do sistema</strong> na permissão do navegador. Feche músicas, chamadas e notificações durante a captura. O estúdio grava somente o áudio; a imagem compartilhada não entra no filme e nenhum microfone é usado.</p>}
-      {busy==="export"&&<div className="mt-3"><p role="status" className={info}>{renderPhase}</p><progress max={1} value={progress} className="w-full"/><p role="status" className={info}>{Math.round(progress*100)}% renderizado</p></div>}
-      <p className={"mt-3 "+info}>Rascunho, cena e vídeo final incluem a narração da prévia. O rascunho permite capturas de tela pendentes. A gravação usa WebM e verifica a duração; com FFmpeg local, o MP4 é finalizado em H.264/AAC. Não é baixado um arquivo que falhar na validação. Os personagens são ilustrativos. As cenas de demonstração exibem apenas as capturas vinculadas por você; o estúdio não executa operações ou consulta dados comerciais automaticamente.</p>
+      <div className="mt-3">{exportFeedbackPanel()}</div>
+      <p className={"mt-3 "+info}>Rascunho, cena e vídeo final incluem a narração da prévia. Todos os modos permitem capturas de tela pendentes, mantendo a composição da prévia. A gravação usa WebM e verifica a duração; com FFmpeg local, o MP4 é finalizado em H.264/AAC. Não é baixado um arquivo que falhar na validação. Os personagens são ilustrativos. As cenas de demonstração exibem apenas as capturas vinculadas por você; o estúdio não executa operações ou consulta dados comerciais automaticamente.</p>
     </Card>
   </div>;
 }

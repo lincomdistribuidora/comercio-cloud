@@ -1,3 +1,9 @@
+## 0.71.3
+
+- Permite marcar as cenas do Estúdio do Órbit e exportar a seleção em ordem, com todas marcadas por padrão.
+- Exporta qualquer cena sem captura real com o mesmo quadro reservado da prévia, mediante aviso não bloqueante em todos os modos.
+- Inicia o contexto de áudio no clique de exportação e exibe as etapas da autorização, narração, renderização e erros junto aos botões; limita esperas do navegador.
+
 ## 0.71.2
 
 - Inclui a narração selecionada na prévia em todos os modos de exportação, inclusive rascunhos.
