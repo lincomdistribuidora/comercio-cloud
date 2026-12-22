@@ -45,3 +45,7 @@ temp/quality-reports/
 
 # Logs locales de depuração; nunca enviar ao repositório.
 logs/local/
+
+# Inventários e recibos locais de publicação das Functions.
+temp/functions-inventory/
+

@@ -8,6 +8,7 @@ import { useTheme } from "../application/useTheme";
 import { HelpTour } from "../components/HelpTour";
 import { OrbiAvatar } from "../components/OrbiAvatar";
 import { NotificationPreferences } from "../components/NotificationPreferences";
+import { FunctionsInventory } from "../components/FunctionsInventory";
 import { DeveloperSetupGuide } from "../components/DeveloperSetupGuide";
 import { DeveloperQualityTimeline } from "../components/DeveloperQualityTimeline";
 import { DeveloperPortfolioEditor } from "../components/DeveloperPortfolioEditor";
@@ -426,7 +427,7 @@ export function PartnerPortal() {
                 {devProfile.status === "active" && <><p className="mt-2 text-sm">Branch individual de referência: <code className="rounded bg-slate-100 px-2 py-1 dark:bg-slate-800">{devProfile.branchName || "dev-orbita-" + devProfile.githubUsername.toLowerCase()}</code></p><p className="mt-2 text-sm">{devProfile.githubAccessStatus === "granted" ? t("partnerPortal.githubGranted") : devProfile.githubAccessStatus === "invited" ? t("partnerPortal.githubInvited") : devProfile.githubAccessStatus === "simulated" ? t("partnerPortal.githubSimulated") : devProfile.githubAccessStatus === "revoked" ? t("partnerPortal.githubRevoked") : t("partnerPortal.githubNotConfigured")}</p>{devProfile.githubInvitationUrl && <a className="mt-2 inline-block text-sm text-blue-700 underline dark:text-blue-300" href={devProfile.githubInvitationUrl} target="_blank" rel="noreferrer">Abrir convite GitHub</a>}<p className="mt-2 text-xs text-slate-500">{t("partnerPortal.branchInfo")}</p><Button type="button" secondary disabled={devBusy} onClick={deactivateDeveloperAccess}>Desativar meu perfil DEV</Button></>}
                 {!["pending","active"].includes(devProfile.status) && <div className="mt-4"><Button type="button" disabled={devBusy || !devProfile.githubUsername} onClick={requestDeveloperAccess}>{devBusy ? "Enviando…" : "Solicitar acesso DEV"}</Button>{!devProfile.githubUsername && <p className="mt-2 text-xs text-slate-500">Vincule sua conta GitHub antes de solicitar.</p>}</div>}
               </div>
-              {devProfile.status === "active" && <><DeveloperQualityTimeline /><DeveloperPortfolioEditor profile={devProfile} onSaved={portfolio=>setDevProfile(current=>({...current,portfolio}))} /><DeveloperSetupGuide profile={devProfile} /></>}
+              {devProfile.status === "active" && <><DeveloperQualityTimeline /><FunctionsInventory /><DeveloperPortfolioEditor profile={devProfile} onSaved={portfolio=>setDevProfile(current=>({...current,portfolio}))} /><DeveloperSetupGuide key={userUid + ":" + devProfile.githubUsername} profile={devProfile} uid={userUid} /></>}
             </div>}
           </section>}
 
@@ -494,3 +495,4 @@ export function PartnerPortal() {
     </div>
   </div>;
 }
+

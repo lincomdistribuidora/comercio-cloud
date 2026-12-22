@@ -1,6 +1,6 @@
 {
   "name": "comercio-cloud",
-  "version": "0.71.4",
+  "version": "0.72.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -16,6 +16,7 @@
     "lint": "npm run i18n:check && eslint .",
     "lint:json": "eslint . --format json",
     "sonar": "sonar-scanner-npm",
+    "functions:inventory": "node scripts/functions-inventory.mjs",
     "quality:report": "node scripts/quality-report.mjs",
     "quality:build-metrics": "node scripts/measure-build.mjs",
     "deploy:function": "node scripts/deploy-functions-sequential.mjs",
