@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, ChevronDown, ChevronUp, Clapperboard, Download, Film, Monitor, Mic, Play, Plus, Save, Square, Trash2, Upload } from "lucide-react";
 import { Button, Card, Field } from "../components/ui";
 import { createStudioProject, makeScene, normalizeStudioProject, moveStudioScene, portableStudioProject, formatStudioTime, sceneSeconds, STUDIO_SCENES, MAX_SCENES, MAX_AUDIO_BYTES, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, sceneNeedsMedia, studioExportScenes, MAX_MEDIA_BYTES } from "../domain/orbitStudio";
@@ -34,8 +34,7 @@ function StudioEditor({ uid }) {
   const [ready, setReady] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [mediaReady, setMediaReady] = useState(false);
-  const [mediaError, setMediaError] = useState("");
+  const [mediaLoad, setMediaLoad] = useState(null);
   const mediaResource=useRef(null);
   const canvas = useRef(null);
   const runtime = useRef({ mounted: false, stream: null, recorder: null, audio: null, url: null, animation: null, controller: null, timer: null, utterance: null });
@@ -94,16 +93,20 @@ function StudioEditor({ uid }) {
     };
   }, [uid]);
   const sceneMedia=scene.media, sceneMediaType=scene.mediaType, sceneMediaSeconds=scene.mediaSeconds, sceneLayout=scene.layout;
+  const mediaRequest=useMemo(()=>({blob:sceneMedia,type:sceneMediaType,seconds:sceneMediaSeconds,layout:sceneLayout}),[sceneMedia,sceneMediaType,sceneMediaSeconds,sceneLayout]);
+  const mediaReady=mediaLoad?.request===mediaRequest&&mediaLoad.ready;
+  const mediaError=mediaLoad?.request===mediaRequest?mediaLoad.error:"";
   useEffect(()=>{
     let active=true, resource;
-    setMediaReady(false);setMediaError("");mediaResource.current=null;
-    if(sceneMedia&&STUDIO_LAYOUTS[sceneLayout]?.requiresMedia){
-      openStudioMedia(sceneMedia,sceneMediaType,sceneMediaSeconds).then(result=>{
-        if(!active){result.dispose();return;}resource=result;mediaResource.current=result;setMediaReady(true);
-      }).catch(cause=>{if(active)setMediaError(cause.message);});
+    mediaResource.current=null;
+    if(mediaRequest.blob&&STUDIO_LAYOUTS[mediaRequest.layout]?.requiresMedia){
+      openStudioMedia(mediaRequest.blob,mediaRequest.type,mediaRequest.seconds).then(result=>{
+        if(!active){result.dispose();return;}resource=result;mediaResource.current=result;
+        setMediaLoad({request:mediaRequest,ready:true,error:""});
+      }).catch(cause=>{if(active)setMediaLoad({request:mediaRequest,ready:false,error:cause.message});});
     }
     return ()=>{active=false;resource?.dispose();if(mediaResource.current===resource)mediaResource.current=null;};
-  },[sceneMedia,sceneMediaType,sceneMediaSeconds,sceneLayout]);
+  },[mediaRequest]);
   useEffect(() => {
     if (canvas.current && !["preview","export"].includes(busy)) drawStudioFrame(canvas.current,project,scene,0,false,0,mediaResource.current);
   },[project,scene,busy,mediaReady,ready]);
