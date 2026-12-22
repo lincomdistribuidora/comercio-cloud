@@ -64,3 +64,12 @@ export function buildDeveloperRulesets(profiles = [], ownerId, actorIds = {}) {
 
   return rulesets;
 }
+
+
+/** Respect the administrator's explicit last-push approval preference on resynchronization. */
+export function preserveLastPushApproval(desired, existing) {
+  if (desired.name !== "orbita-main-pr-review") return desired;
+  const current = existing?.rules?.find(rule => rule.type === "pull_request")?.parameters?.require_last_push_approval;
+  if (typeof current !== "boolean") return desired;
+  return {...desired, rules: desired.rules.map(rule=>rule.type==="pull_request"?{...rule,parameters:{...rule.parameters,require_last_push_approval:current}}:rule)};
+}

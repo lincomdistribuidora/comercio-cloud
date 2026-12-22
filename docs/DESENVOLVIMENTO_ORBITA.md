@@ -1,0 +1,39 @@
+# Desenvolvimento do Órbita
+
+A documentação interativa fica em Sócio → Desenvolver com Órbita, após aprovação do perfil DEV. Configure o caminho da pasta e terminal; os blocos usam sua branch pessoal atribuída pelo servidor e podem ser copiados. O navegador salva preferências localmente, separadas por perfil (não envia caminhos pessoais ao servidor).
+
+## Fluxo
+1. Aceitar convite GitHub e configurar Git, Node.js 22, JDK 21, GitHub CLI e Firebase CLI. Instale Node 22 e gh pelos sites oficiais. Windows: PowerShell, Git Bash ou CMD; macOS: zsh/bash; Linux: bash.
+2. Opcional: conectar GitHub no ChatGPT (Configurações → Plugins/Apps → GitHub). Autorizar somente a conta/repositório correto. Consulte https://help.openai.com/pt-br/articles/11145903-connecting-github-to-chatgpt. A disponibilidade de escrita varia por interface/plano; nunca compartilhar tokens.
+3. Clonar a branch pessoal, instalar `npm ci` e `npm ci --prefix functions`. Copiar os arquivos de ambiente de exemplo apenas quando inexistentes. Usar exclusivamente o projeto demo-orbita-local.
+4. Em terminais separados, executar `firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage` e `npm run dev -- --mode emulator`.
+5. Antes de qualquer PR executar `npm run quality:report`. Revisar relatórios em temp/quality-reports: internacionalização, ESLint (zero avisos/erros), testes, verificação das Functions, build, métricas e auditorias npm das duas pastas. Sonar é condicional à configuração. Não utilizar npm audit fix --force nem suprimir regras.
+6. Registrar os testes funcionais e enviar somente a branch pessoal. PR para dev; administração revisa integração e PR dev → main. Não publicar em produção como colaborador.
+
+## Inventário de Functions (admin autorizado)
+Instale Google Cloud CLI: https://cloud.google.com/sdk/docs/install. Faça login com uma conta com leitura de Cloud Functions. Execute da raiz:
+
+```
+gcloud auth login
+git fetch origin --prune
+npm run functions:inventory
+```
+
+Importe temp/functions-inventory/report.json em Administração → Desenvolvedores Órbita. O relatório sanitizado fica disponível também aos DEV ativos. É uma fotografia da consulta, não telemetria ao vivo. O Firebase fornece updateTime/revision, não a versão SemVer do Git. Sem recibo confirmado, a versão fica desconhecida mesmo que a Function exista. Guarde temp/functions-inventory/receipts.json (sem segredos), faça backup; o histórico anterior não pode ser reconstruído com certeza apenas pelos horários.
+
+Para futuras publicações, somente na main limpa e igual a origin/main, com autorização de produção:
+
+```
+git switch main
+git pull --ff-only origin main
+npm run functions:inventory -- --deploy NOME_DA_FUNCTION
+```
+
+O comando chama o deploy sequencial existente para um endpoint, verifica revisão ativa nova no Google Cloud e registra commit, versão e assinatura do código. Reimportar o relatório após a publicação. Mudanças no index/manifesto, dependências compartilhadas e Firebase config são analisadas conservadoramente; importações dinâmicas ou config externa exigem revisão manual. Não há exclusão automática, nem deploy geral, nem alteração de IAM. Regras Firestore/Storage, índices e secrets são tratados separadamente. Para deploy externo, sem recibo, a versão fica desconhecida. Não interpretar ausência de pendências conhecidas como confirmação de todas as versões.
+
+## FAQ
+- Timeout Functions: ver Node 22, dependências, inicialização e logs. Diagnóstico: FUNCTIONS_DISCOVERY_TIMEOUT=60 (sintaxe depende do terminal), reiniciar emulador.
+- ESLint: analisar arquivo, linha e regra; corrigir causa. npm audit nas duas pastas: atualizar menor versão compatível e testar.
+- Portas: identificar processo antes de encerrar; nunca finalizar processos não reconhecidos.
+- Credenciais: rotacionar/revogar na origem, notificar administração, nunca colar valores em IA. Para chave de criptografia, planejar migração. Secrets de produção gerenciados apenas pela administração.
+- Se a regra de aprovação do último push bloquear: revisão independente, não remover proteção por conta própria.

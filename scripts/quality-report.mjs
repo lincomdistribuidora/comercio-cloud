@@ -45,6 +45,10 @@ const eslint = await execute(
   "eslint-console.txt",
 );
 
+await execute("i18n", npmCommand, ["run", "i18n:check"], "i18n.txt");
+await execute("audit-root", npmCommand, ["audit", "--json"], "npm-audit-root.json");
+await execute("audit-functions", npmCommand, ["audit", "--prefix", "functions", "--json"], "npm-audit-functions.json");
+
 let lintSummary = { errors: null, warnings: null };
 try {
   const parsed = JSON.parse(await readFile(eslintJsonPath, "utf8"));
@@ -85,6 +89,8 @@ if (process.env.SONAR_TOKEN) {
 const summary = {
   createdAt: new Date().toISOString(),
   version: projectVersion,
+  branch: spawnSync("git", ["branch", "--show-current"], { cwd: root, encoding: "utf8" }).stdout?.trim() || "",
+  commit: spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).stdout?.trim() || "",
   lint: lintSummary,
   results,
 };
@@ -96,3 +102,4 @@ for (const item of results) {
   console.log(`- ${item.name}: ${state} → ${item.report}`);
 }
 if (results.some((item) => item.exitCode !== null && item.exitCode !== 0)) process.exitCode = 1;
+

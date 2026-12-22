@@ -1,3 +1,4 @@
+import { FunctionsInventory } from "../components/FunctionsInventory";
 import { AgendaAdministration } from "./PlatformAgenda";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { httpsCallable } from "firebase/functions";
@@ -293,6 +294,7 @@ export function Platform({ user, section = "overview" }) {
 
 </>}
       {section === "developers" && <Card title="Desenvolvedores Órbita">
+        <FunctionsInventory admin />
         <div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-300">Analise solicitações de sócios e gerencie os perfis ativos. Somente a administração da plataforma pode aprovar ou desativar um perfil.</p><Button secondary disabled={developerLoading} onClick={reloadDevelopers}>{developerLoading ? "Atualizando…" : "Atualizar lista"}</Button></div>
         {developerError && <p role="alert" className="mt-4 text-sm text-red-600">{developerError}</p>}
         {developerLoading && <p role="status" className="mt-4 text-sm text-slate-500">Carregando solicitações e perfis ativos…</p>}

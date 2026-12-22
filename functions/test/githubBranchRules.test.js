@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildDeveloperRulesets } from "../src/githubBranchRules.js";
+import { buildDeveloperRulesets, preserveLastPushApproval } from "../src/githubBranchRules.js";
 
 test("main sempre exige PR aprovado por code owner", () => {
   const [main] = buildDeveloperRulesets([], 1, {});
@@ -31,4 +31,14 @@ test("escrita ampla não cria regra de branch pessoal para o desenvolvedor", () 
   const rulesets = buildDeveloperRulesets(profiles, 10, { widewriter: 30 });
   assert.equal(rulesets.length, 1);
   assert.equal(rulesets[0].name, "orbita-main-pr-review");
+});
+
+
+test("resync honors explicit last-push preference without weakening other protections", () => {
+  const [main] = buildDeveloperRulesets([], 1, {});
+  const updated = preserveLastPushApproval(main, {rules:[{type:"pull_request", parameters:{require_last_push_approval:false}}]});
+  assert.equal(updated.rules[0].parameters.require_last_push_approval,false);
+  assert.equal(updated.rules[0].parameters.require_code_owner_review,true);
+  assert.equal(updated.rules[0].parameters.required_approving_review_count,1);
+  assert.equal(preserveLastPushApproval(main, null).rules[0].parameters.require_last_push_approval,true);
 });

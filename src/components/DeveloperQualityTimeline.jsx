@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { Activity, AlertTriangle, CheckCircle2, Clock3, ExternalLink, RefreshCw, ShieldCheck } from "lucide-react";
+import { formatDeveloperDate as formatDate } from "../domain/developerGuide";
 import { firebase } from "../infrastructure/firebase";
 
 const statusLabel = status => ({
@@ -18,10 +19,6 @@ const statusTone = status => ["success", "passed"].includes(status)
   : ["failure", "findings"].includes(status)
     ? "text-rose-700 dark:text-rose-300"
     : "text-amber-700 dark:text-amber-300";
-const formatDate = value => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Data indisponível" : date.toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "short" });
-};
 const numberOrDash = value => Number.isSafeInteger(value) ? value : "—";
 const formatBytes = value => {
   if (!Number.isSafeInteger(value) || value < 0) return "—";
@@ -121,3 +118,4 @@ export function DeveloperQualityTimeline() {
     </ol>}
   </section>;
 }
+

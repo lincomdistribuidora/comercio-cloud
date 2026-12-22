@@ -3,7 +3,8 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { recentQualityArtifacts } from "./qualityArtifacts.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
-import { buildDeveloperRulesets } from "./githubBranchRules.js";
+import { sanitizeFunctionsInventory } from "./domain/functionsInventory.js";
+import { buildDeveloperRulesets, preserveLastPushApproval } from "./githubBranchRules.js";
 
 const db = () => getFirestore();
 const contributors = () => db().collection("developerContributors");
@@ -96,7 +97,10 @@ async function syncGithubRules(activeOverrides = []) {
   for (const ruleset of desired) {
     const existing = current.find(item => item.name === ruleset.name && item.source_type === "Repository");
     if (existing) {
-      await githubRulesetRequest("/repos/" + githubRepository + "/rulesets/" + existing.id, { method: "PUT", body: ruleset });
+      const currentDetails = ruleset.name === "orbita-main-pr-review"
+        ? (await githubRulesetRequest("/repos/" + githubRepository + "/rulesets/" + existing.id)).data
+        : null;
+      await githubRulesetRequest("/repos/" + githubRepository + "/rulesets/" + existing.id, { method: "PUT", body: preserveLastPushApproval(ruleset, currentDetails) });
     } else {
       await githubRulesetRequest("/repos/" + githubRepository + "/rulesets", { method: "POST", body: ruleset });
     }
@@ -187,6 +191,22 @@ export const developerContributions = onCall({
 
   const uid = requireUser(request);
   const ref = contributors().doc(uid);
+
+  if (action === "functionsInventory" || action === "saveFunctionsInventory") {
+    const admin = isPlatformOperator(request.auth.token);
+    const inventory = db().doc("platformDevelopment/functionsInventory");
+    if (action === "saveFunctionsInventory") {
+      if (!admin) throw new HttpsError("permission-denied", "Somente a administração pode publicar o inventário.");
+      let report;
+      try { report = sanitizeFunctionsInventory(request.data?.report); }
+      catch (error) { throw new HttpsError("invalid-argument", error.message); }
+      await inventory.set({ report, importedAt: FieldValue.serverTimestamp(), importedBy: uid });
+      return { report };
+    }
+    if (!admin && (await ref.get()).get("status") !== "active") throw new HttpsError("permission-denied", "Acesso exclusivo de desenvolvedores ativos.");
+    const stored = await inventory.get();
+    return { report: stored.get("report") || null, importedAt: stored.get("importedAt")?.toDate()?.toISOString() || null };
+  }
 
   if (action === "qualityHistory") {
     const profile = await ref.get();
@@ -498,3 +518,4 @@ export const developerContributions = onCall({
 
   throw new HttpsError("invalid-argument", "Ação de desenvolvedor inválida.");
 });
+

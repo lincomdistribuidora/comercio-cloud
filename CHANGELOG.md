@@ -1,3 +1,9 @@
+## 0.72.0
+
+- Organiza documentação DEV por capítulos, com comandos personalizados por branch, diretório e terminal, integração ChatGPT, checklist e FAQ.
+- Adiciona auditorias npm ao relatório local e inventário de Functions com referências Git, metadados Firebase e recibos de deploy por endpoint.
+- Publica inventário sanitizado para administradores e desenvolvedores ativos.
+
 ## 0.71.4
 
 - Retira o compartilhamento de tela e áudio da exportação do Estúdio do Órbit: narração automática é sintetizada diretamente pelo Windows local.
