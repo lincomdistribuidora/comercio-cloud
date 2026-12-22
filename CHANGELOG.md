@@ -1,3 +1,9 @@
+## 0.69.0
+
+- Adiciona o Estúdio do Órbit ao administrador da plataforma, com roteiro por cenas, prévia animada e direção de voz.
+- Permite importar/gravar narrações, salvar o projeto localmente e exportar vídeos com áudio e legendas.
+- Inclui roteiro demonstrativo da Play Bebidas e script de narração offline no Windows.
+
 ## 0.68.0
 
 - Valida a política e a sessão do caixa no servidor antes de cada venda online.

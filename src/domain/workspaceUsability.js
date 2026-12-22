@@ -15,6 +15,10 @@ const tips = {
     ["Escolha o período para localizar suas vendas.", "Choose a date range to find your sales.", "期間を選んで自分の売上を検索します。"],
     ["Abra uma venda para conferir os detalhes.", "Open a sale to review its details.", "売上を開いて詳細を確認します。"],
   ],
+  platformStudio: [
+    ["Escreva o roteiro e teste a voz antes de vincular os áudios.", "Write the script and test the voice before attaching audio.", "台本を書き、音声を追加する前に声を試します。"],
+    ["Salve localmente e exporte o vídeo com os áudios das cenas.", "Save locally and export the video with scene audio.", "ローカル保存し、シーンの音声と動画を書き出します。"],
+  ],
   platformAgenda: [
     ["Abra um convite pendente para conferir a solicitação.", "Open a pending invitation to review the request.", "保留中の招待を開いて内容を確認します。"],
     ["Aceite ou recuse e use o canal escolhido para enviar a resposta.", "Accept or decline and use the chosen channel to send the reply.", "承認または拒否し、選択された方法で返信します。"],
@@ -145,6 +149,7 @@ const aliases = {
   settings: "configuração ajustes empresa settings 設定",
   vouchers: "vale adiantamento voucher 立替",
   platformAgenda: "agenda reunião convite schedule calendar 予定",
+  platformStudio: "vídeo animacao animação roteiro diretor voz narração filme studio video script voice animation 動画 音声",
 };
 const special = {
   vouchers: "finance", quality: "reports",

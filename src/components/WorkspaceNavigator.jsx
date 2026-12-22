@@ -12,7 +12,7 @@ const copy = [
     all: "Telas disponíveis", none: "Nenhuma tela encontrada. Tente outro termo.",
     workspace: "Área de trabalho", guide: "Como usar esta tela", close: "Fechar",
     sellerSale: "Tela de Venda", sellerHistory: "Minhas vendas", communication: "Comunicação",
-    platformAgenda: "Agenda da plataforma", platformDevelopers: "Desenvolvedores", platformTransport: "Transporte coletivo · solicitações",
+    platformStudio: "Estúdio do Órbit", platformAgenda: "Agenda da plataforma", platformDevelopers: "Desenvolvedores", platformTransport: "Transporte coletivo · solicitações",
     vouchers: "Vales", tables: "Mesas e comandas",
   },
   {
@@ -20,7 +20,7 @@ const copy = [
     all: "Available screens", none: "No screens found. Try another term.",
     workspace: "Workspace", guide: "How to use this screen", close: "Close",
     sellerSale: "Sales screen", sellerHistory: "My sales", communication: "Communication",
-    platformAgenda: "Platform calendar", platformDevelopers: "Developers", platformTransport: "Public transportation · requests",
+    platformStudio: "Orbit studio", platformAgenda: "Platform calendar", platformDevelopers: "Developers", platformTransport: "Public transportation · requests",
     vouchers: "Vouchers", tables: "Tables and tabs",
   },
   {
@@ -28,11 +28,11 @@ const copy = [
     all: "利用可能な画面", none: "画面が見つかりません。別の語句を試してください。",
     workspace: "作業スペース", guide: "この画面の使い方", close: "閉じる",
     sellerSale: "販売画面", sellerHistory: "自分の売上", communication: "連絡",
-    platformAgenda: "プラットフォームの予定", platformDevelopers: "開発者", platformTransport: "公共交通 · 申請",
+    platformStudio: "オービットスタジオ", platformAgenda: "プラットフォームの予定", platformDevelopers: "開発者", platformTransport: "公共交通 · 申請",
     vouchers: "立替", tables: "テーブルと伝票",
   },
 ];
-const specialLabels = new Set(["sellerSale", "sellerHistory", "communication", "platformAgenda", "platformDevelopers", "platformTransport", "vouchers", "tables"]);
+const specialLabels = new Set(["sellerSale", "sellerHistory", "communication", "platformAgenda", "platformStudio", "platformDevelopers", "platformTransport", "vouchers", "tables"]);
 
 export function workspacePageLabel(id, t, language) {
   return specialLabels.has(id) ? copy[language][id] : t("nav." + id, { defaultValue: id });
