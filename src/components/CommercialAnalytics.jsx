@@ -1,9 +1,10 @@
+import { PaymentBreakdown } from "./PaymentBreakdown";
 import { useTranslation } from "react-i18next";
 import { commercialAnalytics } from "../domain/commercialAnalytics";
 import { Card, Table, Cell } from "./ui";
 import { money } from "../pages/shared";
 /** Vendas por competência da empresa selecionada, incluindo histórico sem duplicar o caixa. */
-export function CommercialAnalytics({ data, month }) {
+export function CommercialAnalytics({ data, month, report }) {
   const { t } = useTranslation();
   const safeData = {
     ...(data || {}),
@@ -12,7 +13,7 @@ export function CommercialAnalytics({ data, month }) {
     entries: Array.isArray(data?.entries) ? data.entries : [],
   };
   const u = (k) => t("upgrade." + k);
-  const a = commercialAnalytics(safeData, month);
+  const a = report || commercialAnalytics(safeData, month);
   const m = (n) => money(n, safeData.settings.currency || "BRL");
   return (
     <Card title={u("commercialReport")}>
@@ -35,6 +36,8 @@ export function CommercialAnalytics({ data, month }) {
       <p className="my-4 text-sm text-slate-500 dark:text-slate-300">
         {u("commercialHint")}
       </p>
+      {report && <div className="my-5"><PaymentBreakdown methods={report.methods} paidMethods={report.paidMethods} costMethods={report.costMethods}
+        unpaid={report.unpaid} settings={safeData.settings}/></div>}
       <Table
         headers={[t("date"), u("salesCount"), u("salesTotal")]}
         empty={!a.days.length}

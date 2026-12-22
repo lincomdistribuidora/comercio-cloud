@@ -36,7 +36,22 @@ export function companyAppearance(color, accent, font = "system") {
     : ink === "#ffffff"
       ? "#6ee7b7"
       : "#065f46";
-  if (score(brand) < 4.5) brand = ink;
+  if (score(brand) < 4.5) {
+    const accentRgb = rgb(brand);
+    const inkRgb = rgb(ink);
+    for (let step = 1; step <= 100; step += 1) {
+      const amount = step / 100;
+      const adjusted = toHex(
+        accentRgb.map((channel, index) =>
+          Math.round(channel + (inkRgb[index] - channel) * amount),
+        ),
+      );
+      if (score(adjusted) >= 4.5) {
+        brand = adjusted;
+        break;
+      }
+    }
+  }
   return {
     ...typography,
     backgroundColor: color,

@@ -92,12 +92,15 @@
   }
 }
 
-/* Cor da empresa mantém textos secundários legíveis sobre a superfície derivada. */
-[data-company-theme] .text-slate-500,
-[data-company-theme] .text-slate-400,
-[data-company-theme] .dark\:text-slate-300,
-[data-company-theme] .dark\:text-slate-400 {
-  color: rgb(var(--ink));
+/* O tema da empresa escolhe tinta preta ou branca e elimina textos cinza apagados. */
+[data-company-theme] :is(
+  [class*="text-slate-"], [class*="dark:text-slate-"],
+  [class*="text-gray-"], [class*="dark:text-gray-"],
+  [class*="text-zinc-"], [class*="dark:text-zinc-"],
+  [class*="text-neutral-"], [class*="dark:text-neutral-"],
+  [class*="text-stone-"], [class*="dark:text-stone-"]
+) {
+  color: rgb(var(--ink)) !important;
 }
 
 [data-company-dark] .text-amber-700 {
@@ -151,3 +154,43 @@
   }
 }
 
+
+/* Cores opcionais escolhidas pelo proprietário para cada grupo de cards. */
+[data-card-colors~="general"] .company-card {
+  --card-bg: var(--card-general-bg); --card-surface: var(--card-general-surface);
+  --card-ink: var(--card-general-ink); --card-brand: var(--card-general-brand);
+}
+[data-card-colors~="catalog"] [data-pos-card="catalog"] {
+  --card-bg: var(--card-catalog-bg); --card-surface: var(--card-catalog-surface);
+  --card-ink: var(--card-catalog-ink); --card-brand: var(--card-catalog-brand);
+}
+[data-card-colors~="items"] [data-pos-card="items"] {
+  --card-bg: var(--card-items-bg); --card-surface: var(--card-items-surface);
+  --card-ink: var(--card-items-ink); --card-brand: var(--card-items-brand);
+}
+[data-card-colors~="payments"] [data-pos-card="payments"] {
+  --card-bg: var(--card-payments-bg); --card-surface: var(--card-payments-surface);
+  --card-ink: var(--card-payments-ink); --card-brand: var(--card-payments-brand);
+}
+[data-card-colors~="general"] .company-card,
+[data-card-colors~="catalog"] [data-pos-card="catalog"],
+[data-card-colors~="items"] [data-pos-card="items"],
+[data-card-colors~="payments"] [data-pos-card="payments"] {
+  --surface: var(--card-surface); --ink: var(--card-ink); --brand: var(--card-brand);
+  background-color: rgb(var(--card-bg)); color: rgb(var(--card-ink));
+}
+
+/* O fundo do produto é independente da área do catálogo e da cor de identificação. */
+[data-card-colors~="productTile"] [data-pos-card="productTile"] {
+  --card-bg: var(--card-productTile-bg); --card-surface: var(--card-productTile-surface);
+  --card-ink: var(--card-productTile-ink); --card-brand: var(--card-productTile-brand);
+}
+[data-card-colors~="catalog"]:not([data-card-colors~="productTile"]) [data-pos-card="productTile"] {
+  --card-bg: var(--card-catalog-bg); --card-surface: var(--card-catalog-surface);
+  --card-ink: var(--card-catalog-ink); --card-brand: var(--card-catalog-brand);
+}
+[data-card-colors~="productTile"] [data-pos-card="productTile"],
+[data-card-colors~="catalog"]:not([data-card-colors~="productTile"]) [data-pos-card="productTile"] {
+  --surface: var(--card-surface); --ink: var(--card-ink); --brand: var(--card-brand);
+  background-color: rgb(var(--card-bg)); color: rgb(var(--card-ink));
+}

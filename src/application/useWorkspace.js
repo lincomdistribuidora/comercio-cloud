@@ -1,3 +1,5 @@
+import { salesSubscriptionAllowed } from "../domain/salesAccess.js";
+import { sellerPageAllowed } from "../../functions/src/domain/sellerWorkspaceAccess.js";
 import { employeePathFromLocation, requestedMembership } from "../domain/employeeAccess.js";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { repository } from "./repository";
@@ -36,13 +38,14 @@ export function useWorkspace(activePage = "overview") {
     }
     setErrorState(errorMessage);
   }, [pageKey]);
+  const tenant = tenants.find((x) => x.id === tenantId);
   const currentPageKey = `${user?.uid || ""}:${tenantId}:${pageKey}`;
   const salesScopeKey = `${user?.uid || ""}:${tenantId}`;
   const requestedSalesLimit = ["sales", "reports"].includes(pageKey) ? 10_000 : 8;
   const retainedSalesLimit = salesListenerLimits[salesScopeKey] || 8;
   const liveSalesLimit = Math.max(requestedSalesLimit, retainedSalesLimit);
   const shouldListenSales = isFirebase && Boolean(user?.uid && tenantId) &&
-    ["reports", "sales"].includes(pageKey);
+    salesSubscriptionAllowed(tenant?.member, pageKey);
   const userUid = user?.uid;
   const data = projectPendingArchives(pageDataByKey[currentPageKey] || null,
     queuedChanges.filter((item) => item.uid === userUid && item.tenantId === tenantId));
@@ -112,8 +115,6 @@ export function useWorkspace(activePage = "overview") {
       });
     return () => { active = false; };
   }, [userUid, setError]);
-  const tenant = tenants.find((x) => x.id === tenantId);
-
   useEffect(() => {
     if (!isFirebase || !userUid || !tenantId) return undefined;
     let active = true;
@@ -243,7 +244,8 @@ export function useWorkspace(activePage = "overview") {
 
   useEffect(() => {
     let active = true;
-    if (!userUid || activeUserUid.current !== userUid || !tenant) return () => { active = false; };
+    if (!userUid || activeUserUid.current !== userUid || !tenant ||
+        !sellerPageAllowed(tenant.member, pageKey)) return () => { active = false; };
     const onWorkspaceUpdate = (event) => {
       if (active && activeUserUid.current === userUid && event.detail?.key === currentPageKey) mergePageData(currentPageKey, event.detail.data || {});
     };
@@ -303,7 +305,9 @@ export function useWorkspace(activePage = "overview") {
     let result, completed = false;
     try {
       result = await repository.command(targetTenantId, action, payload,
-        isFirebase ? { baseRevision:targetTenantId === tenantId ? data?.revision : undefined } : undefined);
+        isFirebase ? { baseRevision:targetTenantId === tenantId ? data?.revision : undefined,
+          onlineOnly:action === "sale" || (targetTenantId === tenantId && tenant?.member?.role !== "owner" &&
+            data?.settings?.cashRegisterRequired !== false && action === "saleCancel") } : undefined);
       completed = result !== false;
       if (result?.queued) {
         setNotice({ key: "offline.queued" });
@@ -311,7 +315,11 @@ export function useWorkspace(activePage = "overview") {
       }
       if (result !== false) setNotice({ key: "saved" });
       if (targetTenantId === tenantId && targetTenantId) forgetTenantPages(targetTenantId);
-      if (["archiveEstablishment", "restoreBackup", "setPlan", "onboard", "settings", "stockPolicy", "employee", "createEstablishment"].includes(action)) {
+      if (action === "cashPolicy" && targetTenantId === tenantId) {
+        const fresh = await repository.fetchWorkspace(tenantId, pageKey, currentPageKey);
+        mergePageData(currentPageKey, fresh || {});
+        setReadyPageKey(currentPageKey);
+      } else if (["archiveEstablishment", "restoreBackup", "setPlan", "onboard", "settings", "stockPolicy", "employee", "createEstablishment"].includes(action)) {
         const memberships = await refreshMemberships();
         if (targetTenantId === tenantId && memberships.some((item) => item.id === targetTenantId)) {
           const partial = await repository.read(targetTenantId, tenant.member, pageKey);
@@ -341,10 +349,11 @@ export function useWorkspace(activePage = "overview") {
     try {
       if (isFirebase) {
         repository.invalidateMemberships();
-        await Promise.all([
+        const [, fresh] = await Promise.all([
           refreshMemberships(),
-          tenant ? repository.validateWorkspace(tenantId, tenant.member, pageKey, true) : Promise.resolve(),
+          tenant ? repository.fetchWorkspace(tenantId, pageKey, currentPageKey) : Promise.resolve(null),
         ]);
+        if (fresh) { mergePageData(currentPageKey, fresh); setReadyPageKey(currentPageKey); }
       } else {
         await refreshMemberships();
       }

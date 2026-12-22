@@ -1,3 +1,5 @@
+import { financialMonth, financialBreakdown } from "./domain/financialBreakdown.js";
+import { cashAvailability, cashRequired } from "./domain/cashPolicy.js";
 import { canViewSale } from "./domain/saleAccess.js";
 import { sellerPageAllowed, sellerCollectionAllowed, sellerRecord, sellerSettings } from "./domain/sellerWorkspaceAccess.js";
 import { tenantSectors } from "./domain/tenantSectors.js";
@@ -53,6 +55,36 @@ export async function workspaceSnapshot(db, req, meter) {
   meter.authorized = true;
   meter.tenantId = tid;
   meter.uid = uid;
+  if (req.data?.financialPeriod !== undefined) {
+    if (member.role === "seller" || !(member.role === "owner" || member.permissions?.includes("finance.manage")) ||
+        (Array.isArray(settings.enabledModules) && !settings.enabledModules.includes("finance")))
+      throw new HttpsError("permission-denied", "Sem acesso ao relatório financeiro.");
+    let range;
+    try { range = financialMonth(req.data.financialPeriod); }
+    catch (error) { throw new HttpsError("invalid-argument", error.message); }
+    const entriesQuery = tenant.collection("entries").where("due", ">=", range.first).where("due", "<=", range.last).limit(5001);
+    if (req.data.expensesOnly === true) {
+      const page = req.data.expensePage ?? 1;
+      if (!Number.isSafeInteger(page) || page < 1 || page > 100) throw new HttpsError("invalid-argument", "Página inválida.");
+      const snap = await entriesQuery.get();
+      meter.firestoreReads += Math.max(1, snap.size);
+      if (snap.size > 5000) throw new HttpsError("failed-precondition", "Mais de 5.000 lançamentos no mês. Solicite revisão do período.");
+      const expenses = snap.docs.filter(d => d.get("kind") === "expense").map(d => ({ id:d.id, ...d.data() }));
+      return { expenses:expenses.slice((page-1)*50,page*50), total:expenses.length, pages:Math.max(1,Math.ceil(expenses.length/50)) };
+    }
+    const [sales, entries] = await Promise.all([
+      tenant.collection("sales").where("date", ">=", range.first).where("date", "<", range.end).limit(5001).get(),
+      entriesQuery.get()
+    ]);
+    meter.firestoreReads += Math.max(1,sales.size) + Math.max(1,entries.size);
+    if (sales.size > 5000 || entries.size > 5000)
+      throw new HttpsError("failed-precondition", "Mais de 5.000 registros no mês. Solicite revisão do relatório.");
+    const records = entries.docs.map(d => ({ id:d.id, ...d.data() }));
+    return { ...financialBreakdown(sales.docs.map(d => d.data()), records, req.data.financialPeriod),
+      entries:records.map(({ id, description, amount, due, kind, category, status, method, supplierId, supplierName }) =>
+        ({ id, description:description || "", amount, due, kind, category:category || "", status, ...(method ? { method } : {}),
+          ...(supplierId ? { supplierId, supplierName:supplierName || "" } : {}) })) };
+  }
   const revision = Number(settings.workspaceRevision) || 0;
   if (req.data?.checkOnly === true) return { revision };
   const industryModules = {
@@ -103,7 +135,10 @@ export async function workspaceSnapshot(db, req, meter) {
   if ((enabled.has("team") || (sectors.includes("public_transport") && enabled.has("transport_staff"))) && canManageEmployees) names.push("employees");
   if (enabled.has("property_management") && (member.role === "owner" || member.permissions?.includes("properties.manage"))) names.push("properties");
   if (enabled.has("employee_vouchers") && (member.role === "owner" || member.voucherEnabled === true || member.voucherHistoryEnabled === true)) names.push("employeeLedger");
-  if (enabled.has("finance") && (member.role === "owner" || member.permissions?.includes("finance.manage"))) names.push("entries", "customerLedger");
+  if (enabled.has("finance") && (member.role === "owner" || member.permissions?.includes("finance.manage"))) {
+    names.push("entries", "customerLedger");
+    if (!names.includes("suppliers")) names.push("suppliers");
+  }
   if (enabled.has("services")) names.push("serviceVisits");
   if (enabled.has("loyalty")) names.push("loyaltyVisits");
   if (enabled.has("appointments")) names.push("appointments");
@@ -111,6 +146,12 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("stock") && canAdjustStock) names.push("receipts");
   if (enabled.has("menus") && (member.role === "owner" || member.permissions?.includes("website.manage"))) names.push("menus");
   const page = typeof req.data?.page === "string" ? req.data.page : "overview";
+  if (page === "sales") {
+    const current = await tenant.collection("cashRegister").doc("current").get();
+    meter.firestoreReads++;
+    effectiveSettings.cashRegisterRequired = cashRequired(settings);
+    effectiveSettings.cashRegisterStatus = { ...cashAvailability(current.data(), new Date()), policyVersion:settings.cashPolicyVersion || 0 };
+  }
   if (page !== "offline" && !sellerPageAllowed(member, page))
     throw new HttpsError("permission-denied", "Página indisponível para este perfil.");
   if (member.role === "seller") {
@@ -165,6 +206,7 @@ export async function workspaceSnapshot(db, req, meter) {
     team: ["employees", "audit"],
     vouchers: ["employees", "employeeLedger"],
     finance: ["entries", "suppliers"],
+    expenses: ["suppliers"],
     backup: names,
   };
   const requestedNames = page === "backup"

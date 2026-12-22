@@ -10,12 +10,13 @@ const BACKUP_COLLECTIONS = [
   "products", "customers", "suppliers", "sales", "movements", "entries",
   "employees", "customerLedger", "employeeLedger", "imports", "receipts", "tables", "menus",
   "properties", "serviceVisits", "appointments", "loyaltyVisits",
+  "cashRegister", "cashRegisterHistory",
 ];
 const BACKUP_SETTINGS = [
   "name", "sector", "sectors", "enabledModules", "currency", "locale", "salePolicy",
   "allowNegativeStock", "allowAnonymousCardPayments", "allowUninvoicedPurchases", "loginMethods", "location", "website",
   "tablesEnabled", "logoId", "publicSite", "productIcons", "productCategories",
-  "requireVoiceProfile", "fontFamily", "accessibilityProfile", "backgroundColor", "accentColor",
+  "requireVoiceProfile", "fontFamily", "accessibilityProfile", "backgroundColor", "accentColor", "appearanceThemes", "appearanceThemeId", "appearanceDefaultMode",
   "accountSlug", "storeSlug",
 ];
 const PAGE_SIZE = 100;

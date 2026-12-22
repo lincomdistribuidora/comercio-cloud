@@ -1,3 +1,67 @@
+## 0.68.0
+
+- Valida a política e a sessão do caixa no servidor antes de cada venda online.
+- Separa o cadastro e acompanhamento de despesas.
+- Detalha vendas e lançamentos financeiros por forma de pagamento.
+
+## 0.67.0
+
+- Cria a página Caixa com abertura, movimentos, conferência e relatórios separados.
+- Destaca dinheiro e permite consultar atividades por funcionário.
+- Atalha a conferência de mercadorias no Estoque.
+
+## 0.66.0
+
+- Exige caixa aberto por padrão para funcionários e limita alterações ao dia e à sessão do caixa.
+- Permite ao proprietário configurar a exigência em Financeiro.
+- Adiciona histórico de fechamentos com resumo por forma de pagamento e filtro mensal.
+
+## 0.65.0
+
+- Permite voltar à Tela de Venda pelo nome ou logo e navegar pelo caminho da edição.
+- Permite corrigir pagamentos de vendas com conferência, motivo e registros financeiros e de auditoria.
+- Preserva o rascunho de edição na sessão do navegador.
+
+## 0.64.3
+
+- Permite configurar o fundo dos cards de produtos da venda por tema e modo.
+- Exibe a prévia da cor no cadastro e preserva a cor de identificação do produto.
+
+## 0.64.2
+
+- Evita consultas de vendas para perfis sem acesso à página.
+- Direciona vendedores sem permissão de venda para Comunicação.
+
+## 0.64.1
+
+- Recupera os cartões de temas e as paletas visuais da implementação original de aparência.
+- Restaura as cores originais nos dois modos e permite personalizar cards gerais, produtos, itens e pagamentos.
+- Aplica as cores escolhidas ao painel e à Tela de Venda com contraste de texto.
+
+## 0.64.0
+
+- Adiciona calculadora básica ao cabeçalho do vendedor.
+- Confirma o descarte de valores ao fechar a calculadora.
+
+## 0.63.0
+
+- Permite personalizar as versões clara e escura de cada tema da empresa.
+- Aplica as cores e a fonte escolhidas ao painel e à Tela de Venda do vendedor.
+- Preserva cores legadas e separa a preferência de modo por usuário e empresa.
+
+## 0.62.0
+
+- Calcula e exibe o troco em dinheiro, com confirmação da entrega antes de registrar a venda.
+- Adiciona controle de caixa com abertura, reforços, retiradas e fechamento por forma de pagamento.
+- Registra diferenças de conferência e mantém histórico dos fechamentos.
+- Inclui os registros de caixa na exportação de backup.
+
+## 0.61.0
+
+- Integra a personalização de aparência com temas, cores, fontes e prévia da loja.
+- Melhora o contraste e sincroniza as cores do menu e dos avisos com o tema.
+- Preserva a navegação e os recursos da Tela de Venda e demais atualizações da versão anterior.
+
 ## 0.60.1
 
 - Publica relatórios de qualidade como artifacts do Actions sem gravar na branch protegida.

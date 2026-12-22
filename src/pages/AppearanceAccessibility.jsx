@@ -1,9 +1,9 @@
 import { AppearanceFields } from "../components/AppearanceFields";
 import { normalizeModulesForIndustries } from "../domain/industryCatalog";
-import { Card, Button } from "../components/ui";
+import { Card } from "../components/ui";
 
 /** Aparência da empresa e opções de acessibilidade, separadas das configurações operacionais. */
-export function AppearanceAccessibility({ data, member, run, busy }) {
+export function AppearanceAccessibility({ data, member, run, busy, tenantId }) {
   const settings = data?.settings || {};
   if (member.role !== "owner") return <Card>Apenas o proprietário pode alterar a aparência da empresa.</Card>;
 
@@ -28,6 +28,9 @@ export function AppearanceAccessibility({ data, member, run, busy }) {
       sectors,
       modules,
       currency: settings.currency || "BRL",
+      appearanceThemes:JSON.parse(form.get("appearanceThemes") || "{}"),
+      appearanceThemeId:form.get("appearanceThemeId"),
+      appearanceDefaultMode:form.get("appearanceDefaultMode"),
       backgroundColor: form.get("backgroundColor") || "",
       accentColor: form.get("accentColor") || "",
       fontFamily: form.get("fontFamily") || "system",
@@ -41,20 +44,10 @@ export function AppearanceAccessibility({ data, member, run, busy }) {
   }
 
   return (
-    <div className="space-y-6">
-      <header>
-        <p className="text-xs font-bold uppercase tracking-[.18em] text-brand">Órbita · Preferências da empresa</p>
-        <h1 className="mt-2 text-3xl font-bold">Aparência e acessibilidade</h1>
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">Personalize as cores, a fonte e as opções de acessibilidade do painel e do site público da empresa.</p>
-      </header>
-      <Card title="Identidade visual e acessibilidade">
-        <form onSubmit={saveAppearance} className="space-y-5">
-          <AppearanceFields settings={settings} />
-          <div className="flex justify-end">
-            <Button disabled={busy}>{busy ? "Salvando..." : "Salvar aparência"}</Button>
-          </div>
-        </form>
-      </Card>
+    <div>
+      <form onSubmit={saveAppearance}>
+        <AppearanceFields settings={settings} busy={busy} tenantId={tenantId} />
+      </form>
     </div>
   );
 }

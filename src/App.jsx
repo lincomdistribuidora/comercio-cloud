@@ -1,3 +1,8 @@
+import { CashPage } from "./pages/CashPage";
+import { Expenses } from "./pages/Expenses";
+import { ReceiptText } from "lucide-react";
+import { companyThemes } from "../functions/src/domain/companyThemes.js";
+import { SellerCalculator } from "./components/SellerCalculator";
 import { SellerInstallButton } from "./components/SellerInstallButton";
 import { isSellerAppPath } from "./domain/sellerApp.js";
 import { StoreCommunication } from "./pages/StoreCommunication";
@@ -25,6 +30,7 @@ import { IndustrySetupFields } from "./components/IndustrySetupFields";
 import { OrbitWelcome } from "./components/OrbitWelcome";
 import { websiteSuggestions, normalizeModulesForIndustries, industryLabels } from "./domain/industryCatalog";
 import { companyAppearance } from "./domain/companyAppearance";
+import { companyCardAppearance } from "./domain/companyCardAppearance.js";
 const Procurement = lazy(() => import("./components/Procurement.jsx").then((m) => ({ default: m.Procurement })));
 const LegacyExport = lazy(() => import("./pages/LegacyExport.jsx").then((m) => ({ default: m.LegacyExport })));
 import { legacyExportMenuVisible } from "./domain/legacyExport";
@@ -56,6 +62,7 @@ import {
   Users,
   Warehouse,
   Wallet,
+  Banknote,
   Settings as SettingsIcon,
   Activity,
   LogOut,
@@ -77,6 +84,7 @@ import {
   Scissors,
   Award,
   CalendarDays,
+  Calculator,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
@@ -164,10 +172,17 @@ export default function App() {
   }, [page]);
   useEffect(() => {
     if (w.tenant?.member?.role !== "seller" || (page !== "overview" && sellerPageAllowed(w.tenant.member, page))) return undefined;
-    const frame = window.requestAnimationFrame(() => setPage("sales"));
+    const destination = sellerPageAllowed(w.tenant.member, "sales") ? "sales" : "communication";
+    const frame = window.requestAnimationFrame(() => setPage(destination));
     return () => window.cancelAnimationFrame(frame);
   }, [w.tenant?.member, page]);
-  const { theme, toggleTheme } = useTheme();
+  const companyAppearanceSettings = companyThemes(appData?.settings);
+  const { theme, toggleTheme } = useTheme(w.user?.uid && w.tenantId ? {
+    preferenceKey:`orbita-theme:${w.user.uid}:${w.tenantId}`,
+    defaultMode:companyAppearanceSettings.mode
+  } : undefined);
+  const activeCompanyColors = companyAppearanceSettings.themes[companyAppearanceSettings.id][theme];
+  const cardAppearance = companyCardAppearance(activeCompanyColors, appData?.settings?.fontFamily);
   const [partnerAccessState, setPartnerAccessState] = useState(null);
   const partnerAccess = partnerAccessState && partnerAccessState.uid === w.user?.uid
     ? partnerAccessState.value
@@ -278,10 +293,12 @@ export default function App() {
     [showBusinesses, setShowBusinesses] = useState(false),
     [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("orbita:sidebar-collapsed") === "true");
   const [sellerMenuOpen, setSellerMenuOpen] = useState(false);
+  const [sellerCalculatorOpen, setSellerCalculatorOpen] = useState(false);
   const [sellerSection, setSellerSection] = useState("sale");
   const [sellerVisit, setSellerVisit] = useState(0);
   const [sellerSaleStep, setSellerSaleStep] = useState(0);
   const [editingSaleName, setEditingSaleName] = useState("");
+  const [saleTrail, setSaleTrail] = useState([]);
   const [sellerVoiceOpen, setSellerVoiceOpen] = useState(false);
   const [productVoiceOpen, setProductVoiceOpen] = useState(false);
   useEffect(() => {
@@ -599,7 +616,7 @@ export default function App() {
     ...(hasModule("loyalty") ? [["loyalty", Award]] : []),
     ...(hasModule("suppliers") ? [["suppliers", Truck]] : []),
     ...((hasModule("team") || hasModule("transport_staff")) && can(member, "employees.manage") ? [["team", Users]] : []),
-    ...(hasModule("finance") && can(member, "finance.manage") ? [["finance", Wallet]] : []),
+    ...(hasModule("finance") && can(member, "finance.manage") ? [["cash", Banknote], ["expenses", ReceiptText], ["finance", Wallet]] : []),
     ...(hasModule("website") && can(member, "website.manage") ? [["website", Building2]] : []),
     ...(hasModule("menus") && can(member, "website.manage") ? [["menus", BookOpen]] : []),
     ...(hasModule("employee_vouchers") && (member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (appData?.employeeLedger?.length || 0) > 0) ? [["vouchers", Wallet]] : []),
@@ -615,7 +632,7 @@ export default function App() {
     ] : []),
   ];
   const props = {
-    sellerMode, sellerSection, onActiveSaleNameChange: setEditingSaleName, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
+    sellerMode, sellerSection, onSaleTrailChange: setSaleTrail, onActiveSaleNameChange: setEditingSaleName, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
     productVoiceOpen, setProductVoiceOpen,
     data: w.data,
     member,
@@ -624,6 +641,8 @@ export default function App() {
     tenantId: w.tenantId,
     tenantName: w.tenant.name,
     onRestored: w.reload,
+    onOpenCash: () => { navigateFromCurrentPage("cash"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenStock: () => { navigateFromCurrentPage("stock"); setMobile(false); window.scrollTo({ top: 0 }); },
     onOpenServices: () => { navigateFromCurrentPage("services"); setMobile(false); window.scrollTo({ top: 0 }); },
     onOpenProducts: () => { navigateFromCurrentPage("products"); setMobile(false); window.scrollTo({ top: 0 }); },
     onOpenSuppliers: () => { navigateFromCurrentPage("suppliers"); setMobile(false); window.scrollTo({ top: 0 }); },
@@ -662,6 +681,8 @@ export default function App() {
     vouchers: EmployeeVouchers,
     team: Team,
     finance: Finance,
+    expenses: Expenses,
+    cash: CashPage,
     settings: Settings,
     appearance: AppearanceAccessibility,
     website: WebsiteSettings,
@@ -709,19 +730,11 @@ export default function App() {
       <div
         className="min-h-screen lg:flex"
         data-help-app
-        data-company-theme={!!appData?.settings?.backgroundColor || undefined}
-        data-company-dark={
-          companyAppearance(
-            appData?.settings?.backgroundColor,
-            appData?.settings?.accentColor,
-            appData?.settings?.fontFamily,
-          )?.color === "#ffffff" || undefined
-        }
-        style={companyAppearance(
-          appData?.settings?.backgroundColor,
-          appData?.settings?.accentColor,
-          appData?.settings?.fontFamily,
-        )}
+        data-company-theme={!!w.tenantId || undefined}
+        data-card-colors={w.tenantId ? cardAppearance.ids : undefined}
+        data-company-dark={w.tenantId && theme === "dark" || undefined}
+        style={w.tenantId ? { ...companyAppearance(activeCompanyColors.background, activeCompanyColors.accent,
+          appData?.settings?.fontFamily), ...cardAppearance.style } : undefined}
       >
         <SkipToContent target="workspace-content" />
         {mobile && !sellerMode && (
@@ -798,7 +811,7 @@ export default function App() {
                 title={workspacePageLabel(key, t, navigationLanguage)}
                 aria-label={workspacePageLabel(key, t, navigationLanguage)}
                 aria-current={page === key ? "page" : undefined}
-                className={`flex w-full items-center rounded-xl py-3 text-sm ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"} ${page === key ? "bg-emerald-50 dark:bg-emerald-950 font-semibold text-brand" : "text-slate-500 dark:text-slate-300 hover:bg-mist"}`}
+                className={`flex w-full items-center rounded-xl py-3 text-sm ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"} ${page === key ? "bg-brand text-mist font-semibold" : "text-slate-500 hover:bg-black/5 dark:hover:bg-white/5"}` }
               >
                 <Icon size={18} className="shrink-0" />
                 <span className={compactSidebar ? "sr-only" : ""}>{workspacePageLabel(key, t, navigationLanguage)}</span>
@@ -877,12 +890,33 @@ export default function App() {
           >
             {sellerMode && <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
               <div className="mr-auto flex min-w-0 items-center gap-3">
-                <CompanyLogo key={w.tenantId + ":" + (appData?.settings?.logoId || "")} tenantId={w.tenantId} settings={appData?.settings} compact />
-                <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-                  <h1 className="break-words text-lg font-semibold">{appData?.settings?.name || w.tenant.name || t("brand")}</h1>
-                  <span className="text-sm text-slate-600 dark:text-slate-300">› {effectivePage === "communication" ? t("sellerHeaderUX.communication") : sellerSection === "history" ? t("sellerHeaderUX.history") : sellerSaleStep === 1 ? t("sellerHeaderUX.payment") : sellerSaleStep > 1 ? t("sellerHeaderUX.confirm") : t("sellerHeaderUX.sale")}</span>
-                  {effectivePage === "sales" && sellerSection === "sale" && editingSaleName && <span className="text-sm text-slate-600 dark:text-slate-300">› {t("sellerHeaderUX.editing")} <b>{editingSaleName}</b></span>}
-                </div>
+                <button type="button" aria-label="Ir para Tela de Venda" title="Tela de Venda"
+                  onClick={() => { if (effectivePage !== "sales" || sellerSection !== "sale") navigateWorkspace("sellerSale"); }}>
+                  <CompanyLogo key={w.tenantId + ":" + (appData?.settings?.logoId || "")} tenantId={w.tenantId} settings={appData?.settings} compact />
+                </button>
+                <nav aria-label="Caminho da venda" className="flex min-w-0 flex-wrap items-center gap-x-2">
+                  <h1 className="break-words text-lg font-semibold">
+                    <button type="button" onClick={() => { if (effectivePage !== "sales" || sellerSection !== "sale") navigateWorkspace("sellerSale"); }}>
+                      {appData?.settings?.name || w.tenant.name || t("brand")}
+                    </button>
+                  </h1>
+                  <span className="text-sm text-slate-600 dark:text-slate-300">›</span>
+                  {effectivePage === "communication" ? <span>{t("sellerHeaderUX.communication")}</span> : <>
+                    {sellerSection === "history" || sellerSaleStep > 0 || editingSaleName ?
+                      <button type="button" className="text-sm underline" onClick={() => navigateWorkspace("sellerSale")}>{t("sellerHeaderUX.sale")}</button>
+                      : <span className="text-sm" aria-current="page">{t("sellerHeaderUX.sale")}</span>}
+                    {sellerSection === "history" && <>
+                      <span>›</span>
+                      {saleTrail.length ? <button type="button" className="text-sm underline" onClick={() => navigateWorkspace("sellerHistory")}>{t("sellerHeaderUX.history")}</button>
+                        : <span className="text-sm" aria-current="page">{t("sellerHeaderUX.history")}</span>}
+                      {saleTrail.map((item, i) => <span key={i} className="flex items-center gap-2 text-sm"><span>›</span>
+                        {item.navigate ? <button type="button" className="underline" onClick={item.navigate}>{item.label}</button> : <b aria-current="page">{item.label}</b>}
+                      </span>)}
+                    </>}
+                    {sellerSection === "sale" && sellerSaleStep > 0 && <><span>›</span><span>{sellerSaleStep === 1 ? t("sellerHeaderUX.payment") : t("sellerHeaderUX.confirm")}</span></>}
+                    {sellerSection === "sale" && editingSaleName && <><span>›</span><b>{t("sellerHeaderUX.editing")} {editingSaleName}</b></>}
+                  </>}
+                </nav>
               </div>
               <div className="mx-auto"><WorkspaceNavigator headerOnly pages={navigationPages} current={navigationCurrent} onNavigate={navigateWorkspace} /></div>
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
@@ -890,6 +924,10 @@ export default function App() {
                 onClick={() => setSellerVoiceOpen(open => !open)} className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold">
                 <Bot size={19}/> <span>Órbit por voz</span>
               </button>}
+              <button type="button" aria-label="Abrir calculadora" title="Calculadora"
+                onClick={() => { setSellerVoiceOpen(false); setSellerCalculatorOpen(true); }}
+                className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-400/40 hover:bg-slate-500/10"><Calculator size={19}/></button>
+              {sellerCalculatorOpen && <SellerCalculator onClose={() => setSellerCalculatorOpen(false)} />}
               <SellerInstallButton loginPath={w.tenant?.loginPath} />
               <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
               <StorageStatus userId={w.user?.uid} />
@@ -1054,7 +1092,7 @@ export default function App() {
             {!sellerMode && w.notice && (
               <div
                 role="status"
-                className="mb-5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 p-4 text-sm text-brand"
+                className="mb-5 rounded-xl border border-current/15 bg-surface p-4 text-sm text-ink"
               >
                 {t(w.notice.key, w.notice.values)}
                 <button

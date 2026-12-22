@@ -1,5 +1,9 @@
+import { cashAvailability, cashSaleError, cashRequired, cashCheckoutError } from "./domain/cashPolicy.js";
+import { validateCompanyThemes } from "./domain/companyThemes.js";
+export { cashRegister } from "./cashRegister.js";
 export { platformAgenda } from "./platformAgenda.js";
 import { cancellationPayments } from "./domain/saleCancellation.js";
+import { existingSalePayments, prepareSalePaymentEdit } from "./domain/salePaymentEdit.js";
 import { anonymousCardAllowed } from "./domain/paymentPrices.js";
 import { canEditSale, draftTime } from "./domain/saleAccess.js";
 export { storeCommunication } from "./storeCommunication.js";
@@ -970,7 +974,7 @@ async function handleCommand(req, meter) {
     const actionModules = {
       product: "products", productImage: "products", productIcons: "products", productCategories: "products",
       sale: "sales", saleEdit: "sales", saleCancel: "sales", approve: "sales",
-      movement: "stock", inventoryCount: "stock", stockReceipt: "stock", stockPolicy: "stock",
+      cashPolicy: "finance", movement: "stock", inventoryCount: "stock", stockReceipt: "stock", stockPolicy: "stock",
       menuSave: "menus", menuDelete: "menus",
       property: "property_management", propertyAttachment: "property_management", propertyScene: "property_management", propertyTour: "property_management", propertyRoom: "property_management",
       employee: "team",
@@ -985,6 +989,20 @@ async function handleCommand(req, meter) {
       fail("O vendedor só pode operar vendas.", "permission-denied");
     let closingTable = null;
     const tableActions = ["tableOpen", "tableAdd", "tablePay", "tableClose", "tableCancel"];
+    let cashSession = null;
+    if (["sale", "saleEdit", "saleCancel"].includes(action) || action === "tableClose") {
+      cashSession = (await meteredGet(tx, tenant.collection("cashRegister").doc("current"))).data() || null;
+      const error = cashSaleError(settings, member, cashSession, now);
+      if (error) fail(error, "failed-precondition");
+      if (["sale", "tableClose"].includes(action) && cashRequired(settings) && !cashAvailability(cashSession, now).open)
+        fail("O caixa está fechado para hoje. Entre em contato com o proprietário.", "failed-precondition");
+      if (action === "sale") {
+        const checkoutError = cashCheckoutError(settings, cashSession, now, {
+          queued:!!req.data?.commandId, policyVersion:p.cashPolicyVersion, sessionId:p.cashSessionId
+        });
+        if (checkoutError) fail(checkoutError, "failed-precondition");
+      }
+    }
     if (tableActions.includes(action)) {
       need("sales.create");
       if (!enabledModules.has("sales") || settings.tablesEnabled !== true)
@@ -1001,7 +1019,7 @@ async function handleCommand(req, meter) {
             (remaining === 0 && debts.length))
           fail("Quite a comanda ou informe um único cliente para o saldo.", "failed-precondition");
         closingTable = { ref:tableRef, data:table };
-        p = { requestId:"table-" + tableRef.id, items:table.items.map(item => ({
+        p = { cashSessionId:cashSession?.sessionId || "", requestId:"table-" + tableRef.id, items:table.items.map(item => ({
           productId:item.productId, quantity:item.quantity, pack:item.pack
         })), payments:table.payments || [], customerId:debts[0]?.customerId || "" };
         action = "sale";
@@ -1419,7 +1437,17 @@ async function handleCommand(req, meter) {
               const custom = !Array.isArray(settings.paymentMethods) && typeof payment.label === "string" && payment.label.length <= 60 &&
                 payment.method?.startsWith("custom-") && customPaymentId(payment.label) === payment.method;
               const method = custom ? payment.method : one(payment.method, choices.map(choice => choice.id));
-              return { method, amount:integer(payment.amount, 1, 1e11), recordedAt:draftTime(payment.recordedAt, now), ...(custom ? { label:payment.label.trim() } : {}) };
+              const amount = integer(payment.amount, 1, 1e11);
+              let tender = {};
+              if (payment.tendered !== undefined || payment.change !== undefined) {
+                if (method !== "cash") fail("Troco é permitido apenas em dinheiro.");
+                const tendered = integer(payment.tendered ?? amount, amount, 1e11);
+                const change = tendered - amount;
+                if (payment.change !== undefined && payment.change !== change) fail("Troco inválido.");
+                if (change > 0 && payment.changeConfirmed !== true) fail("Confirme a entrega do troco.");
+                tender = { tendered, change, ...(change > 0 ? { changeConfirmed:true } : {}) };
+              }
+              return { method, amount, ...tender, recordedAt:draftTime(payment.recordedAt, now), ...(custom ? { label:payment.label.trim() } : {}) };
             });
           })();
       const paid = integer(payments.reduce((sum, payment) => sum + payment.amount, 0), 0, total);
@@ -1445,6 +1473,8 @@ async function handleCommand(req, meter) {
         customerId,
         product: productNames.join(", "),
         quantity: items.reduce((sum, item) => sum + item.quantity, 0),
+        ...(cashAvailability(cashSession, now).open ? { cashSessionId:cashSession.sessionId,
+          cashBusinessDate:cashAvailability(cashSession, now).businessDate } : {}),
         status: pending ? "pending" : "completed",
         date: now,
         actorUid: uid,
@@ -1523,6 +1553,7 @@ async function handleCommand(req, meter) {
       const saleRef = ref("sales", identifier(p.saleId));
       const snapshot = await meteredGet(tx, saleRef), sale = snapshot.data();
       if (!sale || !canEditSale(member, settings, sale, uid)) fail("Sem permissão para cancelar esta venda.", "permission-denied");
+      { const error = cashSaleError(settings, member, cashSession, now, sale); if (error) fail(error, "failed-precondition"); }
       if (sale.status === "cancelled") return { id:saleRef.id, replayed:true };
       if (sale.historical || sale.tableId || sale.additions?.length || !["completed", "pending"].includes(sale.status))
         fail("Esta venda exige revisão do administrador e do financeiro antes do cancelamento.", "failed-precondition");
@@ -1573,6 +1604,7 @@ async function handleCommand(req, meter) {
       const saleRef = ref("sales", identifier(p.saleId));
       const snapshot = await meteredGet(tx, saleRef), sale = snapshot.data();
       if (!sale || !canEditSale(member, settings, sale, uid)) fail("Sem permissão para editar esta venda.", "permission-denied");
+      { const error = cashSaleError(settings, member, cashSession, now, sale); if (error) fail(error, "failed-precondition"); }
       if (sale.historical || sale.tableId || !["completed","pending"].includes(sale.status) || !Array.isArray(sale.items))
         fail("Esta venda não pode ser editada por este fluxo.", "failed-precondition");
       if ((sale.version || 1) !== p.version) fail("A venda foi alterada. Atualize a tela.", "failed-precondition");
@@ -1584,11 +1616,29 @@ async function handleCommand(req, meter) {
       }).filter(item => item.quantity > 0);
       if (!items.length) fail("Mantenha pelo menos um item na venda.");
       const total = integer(items.reduce((sum, item) => sum + item.total, 0), 1, 1e11);
-      const paid = (sale.payments || []).reduce((sum, payment) => sum + payment.amount, 0);
-      if (sale.status === "completed" && Number(sale.outstanding || 0) !== sale.total - paid)
+      const previousPayments = existingSalePayments(sale);
+      const previousPaid = previousPayments.reduce((sum, payment) => sum + payment.amount, 0);
+      let paymentEdit = { previous:previousPayments, payments:previousPayments, paid:previousPaid, changed:false };
+      if (p.payments !== undefined) {
+        try { paymentEdit = prepareSalePaymentEdit(sale, p.payments, settings, total, now); }
+        catch (error) { fail(error.message, "failed-precondition"); }
+      }
+      const paid = paymentEdit.paid;
+      const reason = text(p.reason || "", 300, false);
+      if (paymentEdit.changed && reason.trim().length < 3) fail("Informe o motivo da alteração dos pagamentos.");
+      if (paymentEdit.changed && sale.status === "completed" && p.paymentChangeConfirmed !== true)
+        fail("Confirme o ajuste dos pagamentos nos meios utilizados.", "failed-precondition");
+      if (sale.status === "completed" && Number(sale.outstanding || 0) !== sale.total - previousPaid)
         fail("Esta venda possui recebimentos posteriores. Revise os lançamentos financeiros antes de editar.", "failed-precondition");
-      if (sale.status === "completed" && (total < paid || (!sale.customerId && total !== paid)))
-        fail("A edição exige ajuste de pagamento. Vendas quitadas sem cliente e valores já recebidos precisam de estorno ou novo lançamento.", "failed-precondition");
+      if (paid > total || (!sale.customerId && total !== paid))
+        fail("Ajuste os pagamentos ao total da venda ou identifique o cliente.", "failed-precondition");
+      if (paymentEdit.changed && (sale.tableId || sale.additions?.length))
+        fail("Esta venda exige revisão financeira.", "failed-precondition");
+      if (paymentEdit.changed && sale.status === "completed" && sale.customerId) {
+        const ledger = await meteredGet(tx, tenant.collection("customerLedger").where("saleId", "==", saleRef.id).limit(101));
+        if (ledger.size > 100 || ledger.docs.some(doc => doc.get("allocationSaleId")))
+          fail("Esta venda tem recebimentos posteriores. Revise-os no financeiro antes de editar.", "failed-precondition");
+      }
       const changes = new Map();
       for (const item of sale.items) if (item.productId) changes.set(item.productId, (changes.get(item.productId) || 0) + item.quantity);
       for (const item of items) if (item.productId) changes.set(item.productId, (changes.get(item.productId) || 0) - item.quantity);
@@ -1608,9 +1658,38 @@ async function handleCommand(req, meter) {
           description:"Ajuste de venda", amount:sale.total - total, createdAt:stamp()
         });
       }
+      if (paymentEdit.changed && sale.status === "completed") {
+        const prefix = saleRef.id + "-payment-edit-" + ((sale.version || 1) + 1);
+        paymentEdit.previous.forEach((payment, i) => set(ref("entries", prefix + "-out-" + i), {
+          sourceId:saleRef.id, saleId:saleRef.id, customerId:sale.customerId || "",
+          description:"Estorno de pagamento na edição • " + payment.method, amount:payment.amount,
+          kind:"expense", status:"paid", category:"salePaymentAdjustment", method:payment.method,
+          due:now.slice(0,10), createdAt:stamp()
+        }));
+        paymentEdit.payments.forEach((payment, i) => set(ref("entries", prefix + "-in-" + i), {
+          sourceId:saleRef.id, saleId:saleRef.id, customerId:sale.customerId || "",
+          description:"Pagamento ajustado • " + payment.method, amount:payment.amount,
+          kind:"income", status:"paid", category:"salePaymentAdjustment", method:payment.method,
+          due:now.slice(0,10), paymentRecordedAt:payment.recordedAt || now, createdAt:stamp()
+        }));
+        if (sale.customerId) {
+          if (previousPaid) set(ref("customerLedger", prefix + "-out"), {
+            customerId:sale.customerId, saleId:saleRef.id, date:now, kind:"paymentReversal",
+            description:"Estorno de pagamento na edição: " + reason, amount:-previousPaid, createdAt:stamp()
+          });
+          if (paid) set(ref("customerLedger", prefix + "-in"), {
+            customerId:sale.customerId, saleId:saleRef.id, date:now, kind:"payment",
+            description:"Pagamento ajustado: " + reason, amount:paid, payments:paymentEdit.payments, createdAt:stamp()
+          });
+        }
+      }
       const revision = { actorUid:uid, date:now, previousTotal:sale.total, total,
-        previousItems:sale.items, items, reason:text(p.reason || "", 300, false) };
-      set(saleRef, { items, total, quantity:items.reduce((sum,item) => sum + item.quantity,0),
+        previousItems:sale.items, items, reason,
+        ...(paymentEdit.changed ? { previousPayments:paymentEdit.previous, payments:paymentEdit.payments } : {}) };
+      set(saleRef, { items, total,
+        ...(paymentEdit.changed ? { payments:paymentEdit.payments,
+          payment:paymentEdit.payments.length === 1 ? paymentEdit.payments[0].method : paid === 0 ? "credit" : "mixed" } : {}),
+        quantity:items.reduce((sum,item) => sum + item.quantity,0),
         product:[...new Set(items.map(item => item.product))].join(", "),
         outstanding:sale.status === "completed" ? total - paid : 0,
         version:(sale.version || 1) + 1, updatedAt:now, updatedBy:uid,
@@ -2183,6 +2262,7 @@ async function handleCommand(req, meter) {
         kind: one(p.kind, ["income", "expense"]),
         category: one(p.category, ["fixed", "variable"]),
         status: one(p.status, ["paid", "planned"]),
+        ...(p.method ? { method:one(p.method, paymentChoices([], settings).map(row => row.id)) } : {}),
         ...(supplierId ? { supplierId, supplierName } : {}),
         createdAt: stamp(),
       });
@@ -2192,7 +2272,8 @@ async function handleCommand(req, meter) {
         es = await meteredGet(tx, er);
       if (!es.exists) fail("Lançamento não encontrado.");
       if (es.data().status === "paid") return { alreadyPaid: true };
-      set(er, { status: "paid", paidAt: stamp(), paidBy: uid }, true);
+      set(er, { status: "paid", paidAt: stamp(), paidBy: uid,
+        ...(p.method ? { method:one(p.method, paymentChoices([], settings).map(row => row.id)) } : {}) }, true);
     } else if (action === "websiteSettings") {
       need("website.manage");
       let site;
@@ -2215,6 +2296,10 @@ async function handleCommand(req, meter) {
       if (logoId && !/^[a-f0-9-]{36}$/i.test(logoId))
         fail("Identificador da logo inválido.");
       set(tenant, { logoId }, true);
+    } else if (action === "cashPolicy") {
+      if (member.role !== "owner") fail("Apenas o proprietário pode configurar o caixa.", "permission-denied");
+      if (typeof p.cashRegisterRequired !== "boolean") fail("Configuração inválida.", "invalid-argument");
+      set(tenant, { cashRegisterRequired:p.cashRegisterRequired, cashPolicyVersion:FieldValue.increment(1) }, true);
     } else if (action === "stockPolicy") {
       if (member.role !== "owner") fail("Apenas o proprietário pode configurar o estoque.", "permission-denied");
       if (typeof p.allowNegativeStock !== "boolean") fail("Configuração de estoque inválida.", "invalid-argument");
@@ -2256,9 +2341,17 @@ async function handleCommand(req, meter) {
       const allowNegativeStock = enabledModules.includes("stock") && (p.allowNegativeStock === undefined
         ? settings.allowNegativeStock === true
         : p.allowNegativeStock);
+      let themeSettings = {};
+      if (p.appearanceThemes !== undefined) {
+        try {
+          const themes = validateCompanyThemes(p.appearanceThemes, p.appearanceThemeId, p.appearanceDefaultMode);
+          themeSettings = { appearanceThemes:themes, appearanceThemeId:p.appearanceThemeId, appearanceDefaultMode:p.appearanceDefaultMode };
+        } catch (error) { fail(error.message); }
+      }
       const clearBackground = p.clearBackground === true || p.clearBackground === "on";
-      const backgroundColor = clearBackground ? "" : text(p.backgroundColor ?? settings.backgroundColor ?? "", 7, false);
-      const accentColor = clearBackground ? "" : text(p.accentColor ?? settings.accentColor ?? "", 7, false);
+      const selectedColors = themeSettings.appearanceThemes?.[themeSettings.appearanceThemeId]?.[themeSettings.appearanceDefaultMode];
+      const backgroundColor = clearBackground ? "" : selectedColors?.background || text(p.backgroundColor ?? settings.backgroundColor ?? "", 7, false);
+      const accentColor = clearBackground ? "" : selectedColors?.accent || text(p.accentColor ?? settings.accentColor ?? "", 7, false);
       if ((backgroundColor && !/^#[0-9a-f]{6}$/i.test(backgroundColor)) ||
           (accentColor && !/^#[0-9a-f]{6}$/i.test(accentColor)))
         fail("Informe cores válidas no formato hexadecimal.");
@@ -2308,6 +2401,8 @@ async function handleCommand(req, meter) {
           currency,
           backgroundColor,
           accentColor,
+          ...themeSettings,
+          ...(clearBackground ? { appearanceThemes:FieldValue.delete(), appearanceThemeId:FieldValue.delete(), appearanceDefaultMode:FieldValue.delete() } : {}),
           fontFamily,
           accessibilityProfile,
           location: text(p.location || "", 300, false),
@@ -2413,7 +2508,7 @@ async function handleCommand(req, meter) {
       : action === "inventoryCount" ? { productId:p.productId, counted:p.counted, kind:p.kind, reason:p.reason }
       : action === "product" ? { productId:p.id || "", name:p.name, ...(p.openingInventory ? { counted:p.openingInventory.counted, reason:p.openingInventory.reason } : {}) }
       : action === "movement" ? { productId:p.productId, reason:p.reason }
-      : ["saleEdit", "saleCancel"].includes(action) ? { saleId:p.saleId, reason:p.reason || "" }
+      : ["saleEdit", "saleCancel"].includes(action) ? { saleId:p.saleId, reason:p.reason || "", ...(action === "saleEdit" ? { paymentsSubmitted:p.payments !== undefined } : {}) }
       : action === "sale" ? { saleId:p.requestId }
       : {};
     set(ref("audit"), { action, actorUid: uid, date: now, detail:auditDetail, createdAt: stamp() });
@@ -2427,9 +2522,9 @@ async function handleCommand(req, meter) {
       { merge: true },
     );
     tx.set(tenant, { workspaceRevision: FieldValue.increment(1) }, { merge: true });
-    if (action === "settings" || action === "stockPolicy" || action === "companyLogo")
+    if (action === "settings" || action === "stockPolicy" || action === "cashPolicy" || action === "companyLogo")
       tx.set(db.doc(`users/${uid}`), { ownedRevision: FieldValue.increment(1) }, { merge: true });
-    meter.firestoreWrites += writes + 2 + (action === "settings" || action === "stockPolicy" || action === "companyLogo" ? 1 : 0);
+    meter.firestoreWrites += writes + 2 + (action === "settings" || action === "stockPolicy" || action === "cashPolicy" || action === "companyLogo" ? 1 : 0);
     const result = { ok: true, employeeCreated, ...(createdSupplierId ? { supplierId: createdSupplierId } : {}) };
     if (commandReceipt) {
       tx.create(commandReceipt, { hash: commandHash, result, actorUid: uid, createdAt: stamp() });
