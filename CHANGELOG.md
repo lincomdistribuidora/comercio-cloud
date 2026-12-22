@@ -1,3 +1,9 @@
+## 0.71.0
+
+- Adiciona apresentação individual no Estúdio do Órbit e corrige a legenda do menu no cabeçalho.
+- Integra a geração automática de narração via vozes locais do Windows no emulador, com áudio personalizado opcional.
+- Permite exportar cena selecionada e rascunho, com feedback explícito de pendências.
+
 ## 0.70.0
 
 - Permite escolher o layout de cada cena do Estúdio do Órbit, com apresentação em dupla, aula com tela real, tela cheia ou quadro ilustrativo.

@@ -109,6 +109,7 @@
     "resetSent": "Solicitação enviada. Verifique seu e-mail."
   },
   "nav": {
+    "platformStudio": "Estúdio do Órbit",
     "expenses": "Despesas",
     "cash": "Caixa",
     "overview": "Visão geral",

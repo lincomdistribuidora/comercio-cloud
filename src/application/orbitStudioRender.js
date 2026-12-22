@@ -84,7 +84,19 @@ export function drawStudioFrame(canvas, project, scene, elapsed = 0, talking = f
   titleLines.forEach((line,index)=>text(ctx,line,48,101+index*42,38,"#f7fbff",700));
   const ownerTalking=talking&&scene.speaker==="owner", orbitTalking=talking&&!ownerTalking;
   const layout=scene.layout||"board";
-  if(layout==="dialogue") {
+  if(layout==="solo") {
+    rounded(ctx,48,174,1184,385,24,"#102b43");
+    ctx.fillStyle="#184260";ctx.fillRect(48,470,1184,89);
+    const isOwner=scene.speaker==="owner", x=scene.visual.trim()?310:640;
+    if(isOwner)owner(ctx,project,elapsed,ownerTalking,x,350,.9);
+    else robot(ctx,elapsed,accent,orbitTalking,x,350,.9);
+    compactName(ctx,isOwner?(project.ownerName||"Proprietário"):"ÓRBIT",x,536,isOwner?"#f7fbff":accent,240);
+    const lines=scene.visual.split("\n").filter(Boolean).slice(0,4);
+    if(lines.length){
+      rounded(ctx,570,210,615,310,22,"#143550");
+      lines.forEach((item,i)=>wrap(ctx,item,550,2,"600 25px system-ui").forEach((line,j)=>text(ctx,line,600,258+i*63+j*26,25,"#d4e8f3",600)));
+    }
+  } else if(layout==="dialogue") {
     rounded(ctx,48,174,1184,385,24,"#102b43");
     ctx.fillStyle="#184260";ctx.fillRect(48,470,1184,89);
     // Speech alternates by scene; highlighted name identifies the active character.
@@ -154,18 +166,25 @@ export function downloadStudioFile(blob, filename) {
   const link=document.createElement("a");link.href=url;link.download=filename;link.click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-export async function exportStudioVideo(project, { signal, onProgress=()=>{} }={}) {
+export async function exportStudioVideo(project, { signal, onProgress=()=>{}, generateAudio, draft=false }={}) {
   const format=supportedStudioFormat();
   if(!format || !HTMLCanvasElement.prototype.captureStream || !globalThis.AudioContext) throw new Error("Este navegador não suporta a exportação. Teste no Chrome ou Edge atualizado.");
-  if(project.scenes.some(sceneNeedsMedia))throw new Error("Vincule uma captura a todas as cenas de tela real antes de exportar.");
-  if(project.scenes.some(scene=>scene.narration.trim()&&!scene.audio)) throw new Error("Vincule áudio a todas as cenas narradas antes de exportar.");
+  if(!draft&&project.scenes.some(sceneNeedsMedia))throw new Error("Vincule uma captura a todas as cenas de tela real antes de exportar.");
+  if(!draft&&!generateAudio&&project.scenes.some(scene=>scene.narration.trim()&&!scene.audio)) throw new Error("Selecione uma voz exportável ou vincule áudio antes de exportar.");
   const canvas=document.createElement("canvas");canvas.width=STUDIO_WIDTH;canvas.height=STUDIO_HEIGHT;
   const context=new AudioContext(), destination=context.createMediaStreamDestination();
   const sources=[], resources=[];let stream,recorder,raf,visibilityHandler;
   const check=()=>{if(signal?.aborted) throw new DOMException("Exportação cancelada.","AbortError");};
   try {
     await context.resume();check();
-    const decoded=await Promise.all(project.scenes.map(scene=>scene.audio?decodeStudioAudio(scene.audio,context):null));check();
+    const decoded=[];
+    for(const scene of project.scenes){
+      check();
+      const blob=scene.audio||(scene.narration.trim()&&generateAudio&&!draft?await generateAudio(scene,signal):null);
+      if(!draft&&scene.narration.trim()&&!blob)throw new Error("Não foi possível gerar a narração de: "+scene.title);
+      decoded.push(blob?await decodeStudioAudio(blob,context):null);
+    }
+    check();
     for(const scene of project.scenes){
       resources.push(STUDIO_LAYOUTS[scene.layout]?.requiresMedia && scene.media?await openStudioMedia(scene.media,scene.mediaType,scene.mediaSeconds):null);check();
     }
@@ -202,7 +221,7 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{} }={
           activeIndex=index;
           startStudioMedia(resources[index]).catch(cause=>finish(cause));
         }
-        drawStudioFrame(canvas,project,project.scenes[index],time-cursor,!!decoded[index]&&time-cursor<decoded[index].duration,time/total,resources[index]);
+        drawStudioFrame(canvas,project,{...project.scenes[index],duration:lengths[index]},time-cursor,!!decoded[index]&&time-cursor<decoded[index].duration,time/total,resources[index]);
         onProgress(Math.min(1,time/total));
         if(time>=total)finish();else raf=requestAnimationFrame(paint);
       };

@@ -9,6 +9,7 @@ export const STUDIO_SCENES = {
   custom: { label: "Cena personalizada", items: [] },
 };
 export const STUDIO_LAYOUTS = {
+  solo: { label: "Apresentação individual", description: "Apenas o personagem escolhido, em destaque.", requiresMedia: false },
   dialogue: { label: "Apresentação em dupla", description: "Órbit e proprietário conversando no cenário.", requiresMedia: false },
   coaching: { label: "Aula com tela real", description: "Captura do sistema em destaque e os dois personagens ao lado.", requiresMedia: true },
   screen: { label: "Demonstração em tela cheia", description: "Demonstração real com a tela ocupando o vídeo.", requiresMedia: true },

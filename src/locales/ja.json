@@ -105,6 +105,7 @@
     "resetSent": "リクエストを送信しました。メールをご確認ください。"
   },
   "nav": {
+    "platformStudio": "オービットスタジオ",
     "expenses": "経費",
     "cash": "レジ",
     "overview": "概要",

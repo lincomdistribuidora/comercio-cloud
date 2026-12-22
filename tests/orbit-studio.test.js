@@ -82,3 +82,11 @@ test("capture contains the whole image and rendering uses the attached media onl
   for(const layout of ["board","dialogue","coaching","screen"])drawStudioFrame(canvas,project,{...project.scenes[0],layout},2,true,.5,media);
   assert.equal(calls,2);
 });
+
+test("individual presentation remains independent of screen captures",()=>{
+  const project=createStudioProject();
+  const item={...project.scenes[0],layout:"solo",speaker:"owner"};
+  const normalized=normalizeStudioProject({...project,scenes:[item]});
+  assert.equal(normalized.scenes[0].layout,"solo");
+  assert.equal(sceneNeedsMedia(normalized.scenes[0]),false);
+});
