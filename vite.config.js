@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from "vite";
 import { resolve as resolvePath } from "node:path";
 import react from "@vitejs/plugin-react";
 import { localDevelopmentServer } from "./server/localDevelopmentServer.js";
+import { studioVideoExportPlugin } from "./server/studioVideoExport.js";
 import { studioNativeVoicePlugin } from "./server/studioNativeVoice.js";
 import { offlineBuildPlugin } from "./scripts/offline-build-plugin.js";
 export default defineConfig(({ mode }) => {
@@ -26,7 +27,7 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
-      ...(mode === "emulator" || mode === "local" ? [studioNativeVoicePlugin()] : []),
+      ...(mode === "emulator" || mode === "local" ? [studioNativeVoicePlugin(),studioVideoExportPlugin()] : []),
       offlineBuildPlugin(),
       localDevelopmentServer({
         instagramConfig: {

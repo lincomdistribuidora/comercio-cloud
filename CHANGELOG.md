@@ -1,3 +1,8 @@
+## 0.71.1
+
+- Corrige a exportação de vídeos do Estúdio do Órbit com captura WebM e finalização MP4 H.264/AAC pelo FFmpeg local.
+- Confere formato e duração antes de liberar o download; evita arquivos incompletos e mantém WebM como opção explícita.
+
 ## 0.71.0
 
 - Adiciona apresentação individual no Estúdio do Órbit e corrige a legenda do menu no cabeçalho.

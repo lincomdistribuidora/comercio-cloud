@@ -5,6 +5,7 @@ import { createStudioProject, makeScene, normalizeStudioProject, moveStudioScene
 import { readStudioProject, writeStudioProject } from "../application/orbitStudioStorage";
 import { decodeStudioAudio, drawStudioFrame, downloadStudioFile, exportStudioVideo, supportedStudioFormat } from "../application/orbitStudioRender";
 
+import { studioMp4Available } from "../application/orbitStudioVideoFile";
 import { listNativeStudioVoices, studioVoiceChoices, chooseStudioVoice, matchNativeVoice, generateNativeStudioVoice } from "../application/orbitStudioVoice";
 import { openStudioMedia, studioMediaType, startStudioMedia, pauseStudioMedia, displayRecordingFormat } from "../application/orbitStudioMedia";
 
@@ -15,9 +16,12 @@ function StudioEditor({ uid }) {
   const [selected, setSelected] = useState("");
   const [voices, setVoices] = useState([]);
   const [nativeVoices,setNativeVoices]=useState([]);
-  const [voiceLoading,setVoiceLoading]=useState(true);
+  const [voiceLoading,setVoiceLoading]=useState(import.meta.env.DEV);
   const [voiceError,setVoiceError]=useState("");
   const [renderPhase,setRenderPhase]=useState("");
+  const [mp4Ready,setMp4Ready]=useState(false);
+  const [mp4Checking,setMp4Checking]=useState(import.meta.env.DEV);
+  const [outputFormat,setOutputFormat]=useState("webm");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -43,7 +47,13 @@ function StudioEditor({ uid }) {
   const unexportable=project.scenes.filter(item=>item.narration.trim()&&!item.audio&&!matchNativeVoice(chooseStudioVoice(studioVoiceFor(project,item),choices),nativeVoices));
   useEffect(()=>{
     const controller=new AbortController();
-    if(!import.meta.env.DEV){setVoiceLoading(false);return ()=>controller.abort();}
+    if(!import.meta.env.DEV)return ()=>controller.abort();
+    studioMp4Available(controller.signal).then(value=>{if(!controller.signal.aborted){setMp4Ready(value);if(value)setOutputFormat("mp4");}}).catch(()=>{}).finally(()=>{if(!controller.signal.aborted)setMp4Checking(false);});
+    return ()=>controller.abort();
+  },[]);
+  useEffect(()=>{
+    const controller=new AbortController();
+    if(!import.meta.env.DEV)return ()=>controller.abort();
     listNativeStudioVoices(controller.signal).then(result=>{if(!controller.signal.aborted)setNativeVoices(result);}).catch(cause=>{if(!controller.signal.aborted)setVoiceError(cause.message);}).finally(()=>{if(!controller.signal.aborted)setVoiceLoading(false);});
     return ()=>controller.abort();
   },[]);
@@ -242,7 +252,7 @@ function StudioEditor({ uid }) {
     clearPlayback();setBusy("export");setProgress(0);setRenderPhase("Preparando vídeo…");setError("");
     const controller=new AbortController();runtime.current.controller=controller;
     try {
-      const result=await exportStudioVideo(target,{signal:controller.signal,draft,generateAudio:async(item,signal)=>{
+      const result=await exportStudioVideo(target,{signal:controller.signal,draft,outputFormat,onPhase:setRenderPhase,generateAudio:async(item,signal)=>{
         setRenderPhase("Gerando voz: "+item.title);
         return generateNativeStudioVoice(project,item,chooseStudioVoice(studioVoiceFor(project,item),choices),nativeVoices,signal);
       },onProgress:value=>{setRenderPhase("Renderizando vídeo…");setProgress(value);}});
@@ -363,15 +373,22 @@ function StudioEditor({ uid }) {
     </div>
     <Card title="Exportação do filme">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><p className="text-sm font-semibold">1280 × 720 · 24 fps · {formatStudioTime(total)} · {format?.extension.toUpperCase()||"Indisponível"}</p><p className={info}>{missing? (missing-unexportable.length)+" cena(s) com voz automática; "+unexportable.length+" com voz pendente.": "Todas as cenas narradas possuem áudio personalizado."} {missingMedia?missingMedia+" cena(s) de tela real precisam de captura.":"Capturas obrigatórias vinculadas."} Exportação em tempo real; mantenha esta página aberta e visível.</p></div>
-        {busy==="export"?<Button secondary onClick={()=>runtime.current.controller?.abort()}>Cancelar exportação</Button>:<Button disabled={!!busy||!format||voiceLoading} onClick={()=>void exportVideo()}><Film size={17} className="inline"/> Exportar vídeo</Button>}
+        <div><p className="text-sm font-semibold">1280 × 720 · 24 fps · {formatStudioTime(total)} · {format?outputFormat.toUpperCase():"Indisponível"}</p><p className={info}>{missing? (missing-unexportable.length)+" cena(s) com voz automática; "+unexportable.length+" com voz pendente.": "Todas as cenas narradas possuem áudio personalizado."} {missingMedia?missingMedia+" cena(s) de tela real precisam de captura.":"Capturas obrigatórias vinculadas."} Exportação em tempo real; mantenha esta página aberta e visível.</p></div>
+        {busy==="export"?<Button secondary onClick={()=>runtime.current.controller?.abort()}>Cancelar exportação</Button>:<Button disabled={!!busy||!format||voiceLoading||mp4Checking} onClick={()=>void exportVideo()}><Film size={17} className="inline"/> Exportar vídeo</Button>}
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <Field label="Formato de saída"><select className={control} value={outputFormat} onChange={event=>setOutputFormat(event.target.value)} disabled={!!busy||mp4Checking}>
+          <option value="webm">WebM (reprodução no navegador)</option>
+          <option value="mp4" disabled={!mp4Ready}>MP4 · H.264/AAC (FFmpeg local)</option>
+        </select></Field>
+        <p className={info}>{mp4Checking?"Verificando FFmpeg…":mp4Ready?"FFmpeg encontrado. O MP4 passa por conversão e validação antes do download.":"Para MP4 compatível com o Windows, instale FFmpeg e reinicie o Vite. Enquanto isso, exporte WebM e abra no Chrome ou Edge."}</p>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button secondary disabled={!!busy||!format||voiceLoading} onClick={()=>void exportVideo("scene")}>Exportar cena selecionada</Button>
-        <Button secondary disabled={!!busy||!format} onClick={()=>void exportVideo("all",true)}>Exportar rascunho (sem gerar voz)</Button>
+        <Button secondary disabled={!!busy||!format||voiceLoading||mp4Checking} onClick={()=>void exportVideo("scene")}>Exportar cena selecionada</Button>
+        <Button secondary disabled={!!busy||!format||mp4Checking} onClick={()=>void exportVideo("all",true)}>Exportar rascunho (sem gerar voz)</Button>
       </div>
       {busy==="export"&&<div className="mt-3"><p role="status" className={info}>{renderPhase}</p><progress max={1} value={progress} className="w-full"/><p role="status" className={info}>{Math.round(progress*100)}% renderizado</p></div>}
-      <p className={"mt-3 "+info}>A disponibilidade de MP4 depende do navegador; se sair em WebM, converta para MP4 com FFmpeg. Os personagens são ilustrativos. As cenas de demonstração exibem apenas as capturas vinculadas por você; o estúdio não executa operações ou consulta dados comerciais automaticamente.</p>
+      <p className={"mt-3 "+info}>A gravação usa WebM e verifica a duração; com FFmpeg local, o MP4 é finalizado em H.264/AAC. Não é baixado um arquivo que falhar na validação. Os personagens são ilustrativos. As cenas de demonstração exibem apenas as capturas vinculadas por você; o estúdio não executa operações ou consulta dados comerciais automaticamente.</p>
     </Card>
   </div>;
 }

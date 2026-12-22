@@ -8,7 +8,7 @@ O estúdio é local, disponível no menu do administrador com ou sem estabelecim
 2. Ajuste o título, empresa, cor do personagem, legendas e cenas. Reordene as cenas e ajuste conteúdo e duração.
 3. Selecione uma voz brasileira instalada no navegador e ouça, ajustando velocidade, tom e volume. A disponibilidade e a qualidade dependem do sistema e navegador; vozes online podem usar serviço externo do próprio navegador. Nenhuma voz inglesa é escolhida automaticamente.
 4. Vincule o áudio definitivo (arquivo ou gravação do microfone). O áudio da Web Speech API não pode ser capturado diretamente; o exportador exige um arquivo para toda cena com fala. Escute o áudio final antes de exportar. As legendas e boca do personagem são aproximadas, não sincronização fonética.
-5. Salve o projeto no dispositivo. Exporte o vídeo, mantendo a aba em primeiro plano durante toda a renderização. O navegador define o suporte a MP4; quando indisponível, o estúdio exporta WebM real.
+5. Salve o projeto no dispositivo. Exporte o vídeo, mantendo a aba em primeiro plano durante toda a renderização. A gravação usa WebM; no ambiente local, o FFmpeg finaliza MP4 quando instalado (veja a seção 0.71.1).
 
 ## Voz offline no Windows (opcional)
 
@@ -52,3 +52,13 @@ No Windows com `npm run dev -- --mode emulator` (ou modo local), o estúdio cons
 O áudio personalizado agora é opcional; um arquivo vinculado prevalece sobre a voz automática. Remova-o para usar a voz escolhida. A exportação final gera as narrações ausentes; se a voz não for exportável, informa as cenas pendentes sem trocar a voz silenciosamente. **Exportar cena selecionada** produz um vídeo separado. **Exportar rascunho** usa apenas os áudios vinculados e espaços reservados de capturas faltantes, com confirmação.
 
 Reinicie o Vite após atualizar. A disponibilidade de cada voz depende da versão do Windows e dos pacotes locais. O WinRT/SAPI deve ser validado no Windows; os testes do servidor simulam a geração de WAV.
+
+## Exportação compatível (0.71.1)
+
+O estúdio não grava MP4 diretamente pelo MediaRecorder: grava WebM e, no Vite local/emulador, pode converter para MP4 H.264 (yuv420p) e AAC, quando houver áudio. Instale gratuitamente o FFmpeg no Windows:
+
+    winget install --id Gyan.FFmpeg --exact
+    ffmpeg -version
+    ffprobe -version
+
+Abra um novo terminal após a instalação e reinicie o Vite. O seletor de formato indica se o MP4 local está disponível. A gravação é validada antes do download (duração, formato e, no MP4, faixa de áudio esperada). O rascunho sem áudios vinculados continua sem narração, por definição. Na produção ou sem FFmpeg, a saída é WebM; a conversão manual acima continua possível. Não há envio para nuvem, e os arquivos temporários locais são removidos após a conversão. Limite de 512 MB por arquivo.

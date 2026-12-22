@@ -1,5 +1,6 @@
 import { sceneSeconds, MAX_DURATION, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, sceneNeedsMedia, containStudioMedia } from "../domain/orbitStudio.js";
 import { openStudioMedia, startStudioMedia, pauseStudioMedia } from "./orbitStudioMedia.js";
+import { verifyStudioWebm, finalizeStudioMp4 } from "./orbitStudioVideoFile.js";
 export const STUDIO_WIDTH = 1280;
 export const STUDIO_HEIGHT = 720;
 function rounded(ctx, x, y, w, h, r, fill) {
@@ -151,8 +152,10 @@ export function drawStudioFrame(canvas, project, scene, elapsed = 0, talking = f
 }
 export function supportedStudioFormat(Recorder = globalThis.MediaRecorder) {
   if (!Recorder?.isTypeSupported) return null;
-  for (const mime of ["video/mp4;codecs=avc1.42001E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"]) {
-    if (Recorder.isTypeSupported(mime)) return { mime, extension: mime.startsWith("video/mp4")?"mp4":"webm" };
+  // Never use the broken native MP4/H.264 path: record WebM then finalize
+  // through FFmpeg where available.
+  for (const mime of ["video/webm;codecs=vp8,opus","video/webm;codecs=vp9,opus","video/webm"]) {
+    if (Recorder.isTypeSupported(mime)) return { mime, extension: "webm" };
   }
   return null;
 }
@@ -166,7 +169,7 @@ export function downloadStudioFile(blob, filename) {
   const link=document.createElement("a");link.href=url;link.download=filename;link.click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-export async function exportStudioVideo(project, { signal, onProgress=()=>{}, generateAudio, draft=false }={}) {
+export async function exportStudioVideo(project, { signal, onProgress=()=>{}, generateAudio, draft=false, outputFormat="webm", onPhase=()=>{} }={}) {
   const format=supportedStudioFormat();
   if(!format || !HTMLCanvasElement.prototype.captureStream || !globalThis.AudioContext) throw new Error("Este navegador não suporta a exportação. Teste no Chrome ou Edge atualizado.");
   if(!draft&&project.scenes.some(sceneNeedsMedia))throw new Error("Vincule uma captura a todas as cenas de tela real antes de exportar.");
@@ -191,7 +194,7 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
     const lengths=project.scenes.map((scene,i)=>Math.max(sceneSeconds(scene),decoded[i]?decoded[i].duration+.4:0,resources[i]?.seconds||0));
     const total=lengths.reduce((a,b)=>a+b,0);
     drawStudioFrame(canvas,project,project.scenes[0],0,false,0,resources[0]);stream=canvas.captureStream(24);
-    for(const track of destination.stream.getAudioTracks())stream.addTrack(track);
+    if(decoded.some(Boolean))for(const track of destination.stream.getAudioTracks())stream.addTrack(track);
     recorder=new MediaRecorder(stream,{mimeType:format.mime,videoBitsPerSecond:2500000,audioBitsPerSecond:128000});
     const chunks=[];
     const complete=new Promise((resolve,reject)=>{
@@ -201,8 +204,9 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
     });
     // Attach a rejection handler immediately even if the animation is still running.
     complete.catch(()=>{});
-    recorder.start(1000);
-    const start=context.currentTime+.15;let offset=0;
+    // Gather the final recording in a single container rather than concatenating timeslices.
+    recorder.start();
+    const start=context.currentTime+.15;const wallStart=performance.now()+150;let offset=0;
     decoded.forEach((buffer,i)=>{if(buffer){const source=context.createBufferSource();source.buffer=buffer;const gain=context.createGain();gain.gain.value=studioVoiceFor(project,project.scenes[i]).volume;source.connect(gain);gain.connect(destination);source.start(start+offset);sources.push(source);}offset+=lengths[i];});
     await new Promise((resolve,reject)=>{
       let ended=false, activeIndex=-1;
@@ -214,7 +218,8 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
       const paint=()=>{
         if(signal?.aborted){abort();return;}
         if(recorder.state==="inactive"){finish(new Error("Gravação interrompida pelo navegador."));return;}
-        const time=Math.max(0,context.currentTime-start);let cursor=0,index=0;
+        const time=Math.max(0,(performance.now()-wallStart)/1000);
+        if(decoded.some(Boolean)&&Math.abs(Math.max(0,context.currentTime-start)-time)>1.0){finish(new Error("A sincronização de áudio foi interrompida. Mantenha a aba ativa e tente novamente."));return;}let cursor=0,index=0;
         while(index<lengths.length-1 && time>=cursor+lengths[index]){cursor+=lengths[index];index++;}
         if(activeIndex!==index){
           if(activeIndex>=0)pauseStudioMedia(resources[activeIndex]);
@@ -229,7 +234,13 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
     });
     recorder.stop();const blob=await complete;check();
     if(!blob.size)throw new Error("O vídeo gerado ficou vazio.");
-    return {blob,extension:blob.type.startsWith("video/mp4")?"mp4":format.extension};
+    onPhase("Validando a gravação…");
+    if(outputFormat==="mp4"){
+      onPhase("Finalizando MP4 compatível no FFmpeg…");
+      return {blob:await finalizeStudioMp4(blob,{duration:total,hasAudio:decoded.some(Boolean),signal}),extension:"mp4"};
+    }
+    await verifyStudioWebm(blob,total,signal);
+    return {blob,extension:"webm"};
   } finally {
     if(visibilityHandler)document.removeEventListener("visibilitychange",visibilityHandler);
     cancelAnimationFrame(raf);if(recorder?.state==="recording")recorder.stop();

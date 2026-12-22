@@ -35,8 +35,8 @@ test("local saves retain the audio and isolate each administrator",async()=>{
   assert.equal(await loaded.scenes[0].audio.text(),"voice");
   assert.equal(await readStudioProject("admin-b"),null);
 });
-test("MP4 preferred when compatible, otherwise WebM, no invented MIME",()=>{
-  assert.equal(supportedStudioFormat({isTypeSupported:m=>m==="video/mp4"}).extension,"mp4");
+test("WebM preferred to avoid defective browser MP4, no invented MIME",()=>{
+  assert.equal(supportedStudioFormat({isTypeSupported:m=>m==="video/mp4"}),null);
   assert.equal(supportedStudioFormat({isTypeSupported:m=>m.includes("vp8")}).extension,"webm");
   assert.equal(supportedStudioFormat({isTypeSupported:()=>false}),null);
 });
