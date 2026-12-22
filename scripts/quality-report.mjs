@@ -99,6 +99,7 @@ if (process.env.SONAR_TOKEN) {
 }
 
 const summary = {
+  simulation: process.argv.includes("--simulation"),
   createdAt: new Date().toISOString(),
   version: projectVersion,
   branch: start.branch,

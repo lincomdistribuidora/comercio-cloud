@@ -1,3 +1,8 @@
+## 0.73.4
+
+- Separa contribuição real de simulação local em todos os capítulos; cria ou seleciona a branch simulada sem referência remota, separa relatórios/checklists e bloqueia publicação no modo simulado.
+- Documenta recuperação segura de EPERM/EBUSY em esbuild com diagnóstico por terminal e preservação dos lockfiles.
+
 ## 0.73.3
 
 - Torna subetapas, comandos, integrações opcionais e FAQ recolhíveis, com títulos destacados, ícones e cópia disponível mesmo com código recolhido.

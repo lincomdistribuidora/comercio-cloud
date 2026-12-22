@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { developerCommands, developerPrompt, formatDeveloperDate, quoteShell } from "../src/domain/developerGuide.js";
 test("commands safely interpolate branch and directory for PowerShell, Git Bash, CMD and Unix",()=>{
   const branch="dev-orbita-yuri";
@@ -81,4 +85,61 @@ test("review, backend comparison and push guard the assigned branch instead of t
     assert.ok(commands.syncDev.indexOf("'status','--porcelain'")<commands.syncDev.indexOf("git switch "+branch));
     assert.ok(commands.syncDev.indexOf("esperada: "+branch)<commands.syncDev.indexOf("git merge --no-edit origin/dev"));
   }
+});
+
+test("simulation commands isolate the local branch and never offer remote publication",()=>{
+  const branch="dev-orbita-yuridev";
+  for(const terminal of ["powershell","gitbash","cmd","linux","mac"]){
+    const commands=developerCommands(terminal,"D:/Area de trabalho/Órbita",branch,"simulation");
+    assert.equal(commands.clone,null);
+    assert.equal(commands.push,null);
+    for(const command of Object.values(commands).filter(Boolean)) assert.doesNotMatch(command,/git (fetch|pull|push|clone)|firebase deploy/);
+    assert.match(commands.quality,/'switch','--no-track','-c','dev-orbita-yuridev','refs\/heads\/dev'/);
+    assert.match(commands.quality,/npm run quality:share -- --simulation/);
+    assert.match(commands.syncDev,/git merge --ff-only refs\/heads\/dev/);
+    assert.match(commands.changes,/refs\/heads\/dev\.\.\.refs\/heads\/dev-orbita-yuridev/);
+    assert.match(commands.dependencyDiagnostics,/esbuild|\[e\]sbuild/);
+    assert.doesNotMatch(commands.dependencyDiagnostics,/taskkill|Stop-Process|kill -/);
+  }
+});
+
+test("simulated quality reports cannot be imported as real contributions",async()=>{
+  const {parseDeveloperQuality,QUALITY_STAGES,qualityPrompt}=await import("../src/domain/developerGuide.js");
+  const branch="dev-orbita-yuridev";
+  const report={branch,commit:"a".repeat(40),version:"0.73.4",createdAt:"2026-12-22T15:00:00Z",dirty:false,changedDuringRun:false,simulation:true,lint:{errors:0,warnings:0},results:QUALITY_STAGES.map(name=>({name,exitCode:0}))};
+  assert.equal(parseDeveloperQuality(report,branch,"simulation").passed,true);
+  assert.throws(()=>parseDeveloperQuality(report,branch),/simulação não qualifica/);
+  assert.throws(()=>parseDeveloperQuality({...report,simulation:false},branch,"simulation"),/não marcado/);
+  assert.throws(()=>parseDeveloperQuality({...report,branch:"dev"},branch,"simulation"),/Branch do relatório/);
+  assert.match(qualityPrompt(branch,"simulation"),/não autorize PR/);
+});
+
+test("generated Bash simulation creates a local branch without remote and preserves dirty work", {skip:process.platform==="win32"},()=>{
+  const directory=mkdtempSync(join(tmpdir(),"orbita simulation "));
+  const git=(...args)=>execFileSync("git",args,{cwd:directory,encoding:"utf8"}).trim();
+  try {
+    git("init","-b","dev");
+    git("config","user.email","test@example.invalid");
+    git("config","user.name","Test");
+    git("commit","--allow-empty","-m","base");
+    const base=git("rev-parse","HEAD");
+    const bin=join(directory,"bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin,"npm"),"#!/bin/sh\nexit 0\n",{mode:0o755});
+    git("config","core.excludesFile",join(directory,".local-exclude"));
+    writeFileSync(join(directory,".local-exclude"),"bin/\n.local-exclude\n");
+    const command=developerCommands("linux",directory,"dev-orbita-yuridev","simulation").quality;
+    const run=()=>spawnSync("bash",["-c",command],{encoding:"utf8",env:{...process.env,PATH:bin+":"+process.env.PATH}});
+    const first=run();
+    assert.equal(first.status,0,first.stderr);
+    assert.equal(git("branch","--show-current"),"dev-orbita-yuridev");
+    assert.equal(git("rev-parse","HEAD"),base);
+    assert.equal(git("remote"),"");
+    assert.equal(run().status,0);
+    git("switch","dev");
+    writeFileSync(join(directory,"pending.txt"),"preserve me");
+    assert.notEqual(run().status,0);
+    assert.equal(git("branch","--show-current"),"dev");
+    assert.match(git("status","--short"),/pending.txt/);
+  } finally {rmSync(directory,{recursive:true,force:true});}
 });

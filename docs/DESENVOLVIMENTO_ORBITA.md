@@ -1,8 +1,8 @@
 # Desenvolvimento do Órbita
 
-A documentação interativa fica em Sócio → Desenvolver com Órbita, após aprovação do perfil DEV. Configure o caminho da pasta e terminal; os blocos usam sua branch pessoal atribuída pelo servidor e podem ser copiados. O navegador salva preferências localmente, separadas por perfil (não envia caminhos pessoais ao servidor).
+A documentação interativa fica em Sócio → Desenvolver com Órbita, após aprovação do perfil DEV. Configure o caminho da pasta, terminal e modo de trabalho; os blocos usam sua branch pessoal atribuída pelo servidor e podem ser copiados. O navegador salva preferências localmente, separadas por perfil (não envia caminhos pessoais ao servidor).
 
-## Fluxo
+## Fluxo de contribuição real (branch remota provisionada)
 1. Aceitar convite GitHub e configurar Git, Node.js 22, JDK 21, GitHub CLI e Firebase CLI. Instale Node 22 e gh pelos sites oficiais. Windows: PowerShell, Git Bash ou CMD; macOS: zsh/bash; Linux: bash.
 2. Opcional: conectar GitHub no ChatGPT (Configurações → Plugins/Apps → GitHub). Autorizar somente a conta/repositório correto. Consulte https://help.openai.com/pt-br/articles/11145903-connecting-github-to-chatgpt. A disponibilidade de escrita varia por interface/plano; nunca compartilhar tokens.
 3. Clonar a branch pessoal, instalar `npm ci` e `npm ci --prefix functions`. Copiar os arquivos de ambiente de exemplo apenas quando inexistentes. Usar exclusivamente o projeto demo-orbita-local.
@@ -38,7 +38,7 @@ O comando chama o deploy sequencial existente para um endpoint, verifica revisã
 - Credenciais: rotacionar/revogar na origem, notificar administração, nunca colar valores em IA. Para chave de criptografia, planejar migração. Secrets de produção gerenciados apenas pela administração.
 - Se a regra de aprovação do último push bloquear: revisão independente, não remover proteção por conta própria.
 
-## Roteiro prático: implementar, validar e compartilhar com IA
+## Roteiro prático: implementar, validar e compartilhar com IA (contribuição real)
 
 1. Na página Sócio → Desenvolver com Órbita, configure o caminho absoluto e o terminal. Use os botões de copiar para clonar/atualizar a branch pessoal. Confirme `git status --short --branch` antes de editar. Não use a main para desenvolvimento.
 2. Defina a tarefa, perfil, critérios de aceite e teste com dados fictícios. Utilize o prompt de desenvolvimento para ChatGPT ou trabalhe localmente. Após a IA publicar na branch pessoal, atualize-a pelo capítulo Ambiente local.
@@ -76,10 +76,10 @@ A branch tem que ser main, os hashes devem coincidir e o status não pode listar
 
 ## Iniciar em modo desenvolvedor (capítulo 3)
 
-Os oito capítulos do manual são cards numerados que podem ser abertos e fechados independentemente; os atalhos levam diretamente à inicialização, qualidade e FAQ. Na inicialização, selecione um dos dois fluxos:
+Os oito capítulos do manual são cards numerados que podem ser abertos e fechados independentemente; os atalhos levam diretamente à inicialização, qualidade e FAQ. No topo do guia, selecione um dos dois fluxos. O modo vale para todos os capítulos e fica salvo neste navegador. No Vite em modo emulator, a simulação é a preferência inicial:
 
 - **Branch pessoal:** preserva alterações locais (interrompe se houver), busca e troca para a branch atribuída, atualiza com pull --ff-only, confirma a branch e instala dependências.
-- **Simulação no checkout atual:** instala dependências sem trocar ou criar branches. Útil para testar cadastro, aceite e vínculo simulados no emulador. Um aceite simulado não cria uma branch GitHub real e não autoriza importar um relatório da dev como contribuição individual.
+- **Simulação local:** antes da atribuição simulada, instale no checkout atual para iniciar o emulador. Após o aceite fictício, os comandos selecionam a branch pessoal local existente ou criam a branch a partir de dev local, sem buscar, puxar ou publicar a referência simulada no GitHub. Nenhum commit existente é descartado. A integração opcional de dev local usa somente fast-forward; divergências exigem revisão manual. Não publique a branch simulada.
 
 Siga as subetapas numeradas e copie os blocos do terminal escolhido:
 1. Feche os servidores anteriores com Ctrl+C; instale dependências no checkout pretendido.
@@ -89,10 +89,32 @@ Siga as subetapas numeradas e copie os blocos do terminal escolhido:
 5. Abra a URL que o Vite informar, normalmente http://localhost:5173, confira o aviso de emulação e use dados fictícios. Abra http://localhost:5173/#/parceiros/portal para o perfil DEV.
 6. Terminal opcional: confira versões, branch e commit; finalize os servidores com Ctrl+C.
 
-A validação da contribuição permanece no capítulo 5: exige a branch individual real; não troque ou publique branches automaticamente durante uma simulação.
+O capítulo 5 verifica a branch atribuída nos dois modos, mas em simulação executa `npm run quality:share -- --simulation` (sem fetch/pull), com marcação no summary.json. Importação de relatório simulado só no modo simulação; contribuição real recusa esse arquivo. Checklists são separados e a publicação é indisponível no modo simulado. Não altere manualmente o JSON para passar na validação. Para passar a contribuir realmente, confirme o provisionamento e revise se há commits locais de simulação antes de selecionar a contribuição real; em dúvida, mantenha um checkout separado.
+
+### Recuperação segura: EPERM / EBUSY / esbuild.exe
+
+1. Interrompa Vite e Firebase Emulator com Ctrl+C em seus terminais originais antes de qualquer instalação ou geração de relatório.
+2. Se houver bloqueio de arquivo (EPERM/EBUSY ao remover esbuild.exe), identifique o processo e o caminho. PowerShell:
+   ```powershell
+   Get-Process -Name esbuild -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, Path
+   ```
+   CMD ou Git Bash no Windows:
+   ```
+   powershell.exe -NoProfile -Command "Get-Process -Name esbuild -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, Path"
+   ```
+   Linux e macOS (Bash/Zsh):
+   ```bash
+   ps -ax -o pid=,command= | grep '[e]sbuild' || true
+   ```
+3. Encerre somente o processo reconhecido do próprio projeto pelo terminal original ou gerenciador de tarefas. Se persistir, reinicie o computador e revise permissões e eventual bloqueio por software de segurança com o administrador da máquina. Não desative antivírus, não execute como administrador por padrão, não mate todos os processos Node, não exclua lockfiles e não use npm install para mascarar o erro.
+4. Repita o bloco de instalação/qualidade inteiro. Em caso de falha, os comandos interrompem a execução; não inicie Vite com uma instalação incompleta.
+
+### Branch remota ausente
+
+`fatal: couldn't find remote ref dev-orbita-...` significa que o Git não encontrou a referência remota solicitada. Em simulação, selecione Simulação local: use dev local já disponível e o bloco do capítulo 5, sem fetch/pull da branch pessoal. Em contribuição real, interrompa e peça confirmação de nome, conta e provisionamento à administração. Não crie uma branch remota para contornar o erro. Para testar uma nova versão, atualize dev real separadamente e, com árvore limpa, use o bloco do capítulo 4 para avançar a branch simulada por fast-forward. Se divergir, não use reset/force; preserve os commits.
 
 ### Navegação e identificação da branch
 
 Capítulos, subetapas numeradas, blocos de comandos e orientações opcionais/FAQ podem ser recolhidos individualmente. Expandir/recolher todos também controla os níveis internos; o botão Copiar do bloco de comandos continua disponível quando o código está recolhido.
 
-Os comandos de revisão, comparação e envio verificam primeiro se a branch individual atribuída está ativa; se não estiver, interrompem sem trocar ou descartar alterações. Use a atualização da branch pessoal no capítulo 3 quando necessário. A comparação usa explicitamente origin/dev...refs/heads/<branch-atribuída> para commits e lista mudanças locais de backend separadamente. Integrar dev é uma operação distinta, que exige árvore limpa, busca as referências e confirma a branch de destino antes do merge. Nenhum desses comandos publica em main ou faz deploy.
+Os comandos de revisão, comparação e envio verificam primeiro se a branch individual atribuída está ativa; se não estiver, interrompem sem trocar ou descartar alterações. Use a atualização da branch pessoal no capítulo 3 quando necessário. A comparação usa explicitamente origin/dev...refs/heads/<branch-atribuída> em contribuição real e refs/heads/dev...refs/heads/<branch-atribuída> em simulação para commits e lista mudanças locais de backend separadamente. Integrar dev é uma operação distinta, que exige árvore limpa e confirma a branch de destino antes do merge; o modo simulado não busca referências remotas. Nenhum desses comandos publica em main ou faz deploy.

@@ -52,9 +52,14 @@ export function developerLocalCommands(terminal, directory) {
     app: block(...Object.entries(demoEnv).map(([name,value])=>setEnv(name,value)), "npm run dev -- --mode emulator"),
     versions: block("git branch --show-current", "git rev-parse HEAD", "node --version", "npm --version", "java -version", "git --version", "gh --version", "firebase --version", "node -p \"require('./package.json').version\"", "npm ls eslint vite react", "npm --prefix functions ls firebase-functions firebase-admin"),
     timeout: emulator,
+    dependencyDiagnostics: block(terminal === "powershell"
+      ? "Get-Process -Name esbuild -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, Path"
+      : terminal === "cmd" || terminal === "gitbash"
+        ? 'powershell.exe -NoProfile -Command "Get-Process -Name esbuild -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, Path"'
+        : "ps -ax -o pid=,command= | grep '[e]sbuild' || true"),
   };
 }
-export function developerCommands(terminal, directory, branch) {
+export function developerCommands(terminal, directory, branch, mode = "assigned") {
   const validBranch = developerBranch(branch);
   if (!validBranch) throw new Error("Aguarde a atribuição da branch pelo administrador.");
   const {quoted,cd,block} = commandContext(terminal,directory);
@@ -62,25 +67,33 @@ export function developerCommands(terminal, directory, branch) {
   // Check all tracked/untracked changes before switching: Git otherwise can carry local edits into another branch.
   const clean = "node -e \"const status=require('node:child_process').execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim(); if(status){console.error('Existem alteracoes locais. Preserve-as antes de trocar de branch ou testar:');console.error(status);process.exit(1)}\"";
   const confirmBranch = "node -e \"const branch=require('node:child_process').execFileSync('git',['branch','--show-current'],{encoding:'utf8'}).trim();if(branch==='" + validBranch + "'){}else{console.error('Branch incorreta: '+branch+'; esperada: " + validBranch + "');process.exit(1)}\"";
+  if (mode !== "assigned" && mode !== "simulation") throw new Error("Selecione um modo válido.");
+  const simulation = mode === "simulation";
+  // A simulated identity never needs a remote ref. Existing local commits are retained.
+  const selectLocal = "node -e \"const g=require('node:child_process');const result=g.spawnSync('git',['show-ref','--verify','--quiet','refs/heads/" + validBranch + "']);if(result.status===0){g.execFileSync('git',['switch','--no-guess','" + validBranch + "'],{stdio:'inherit'})}else if(result.status===1){g.execFileSync('git',['switch','--no-track','-c','" + validBranch + "','refs/heads/dev'],{stdio:'inherit'})}else{console.error('Falha ao verificar branch local');process.exit(1)}\"";
+  const select = simulation ? [selectLocal] : ["git fetch origin " + validBranch, "git switch " + validBranch, "git pull --ff-only origin " + validBranch];
+  const base = simulation ? "refs/heads/dev" : "origin/dev";
   return {
-    clone: ["gh auth login", "gh auth setup-git", "git clone --branch " + validBranch + " " + DEVELOPER_REPO + " " + quoted, cd].join("\n"),
+    clone: simulation ? null : ["gh auth login", "gh auth setup-git", "git clone --branch " + validBranch + " " + DEVELOPER_REPO + " " + quoted, cd].join("\n"),
     ...developerLocalCommands(terminal,directory),
-    update: block("git status --short --branch", clean, "git fetch origin " + validBranch, "git switch " + validBranch, "git pull --ff-only origin " + validBranch, confirmBranch, "npm ci", "npm ci --prefix functions"),
-    quality: block("git status --short --branch", clean, "git fetch origin " + validBranch, "git switch " + validBranch, "git pull --ff-only origin " + validBranch, confirmBranch, "git status --short --branch", "git rev-parse HEAD", "npm ci", "npm ci --prefix functions", clean, "npm run quality:share"),
+    update: block("git status --short --branch", clean, ...select, confirmBranch, "npm ci", "npm ci --prefix functions"),
+    quality: block("git status --short --branch", clean, ...select, confirmBranch, "git status --short --branch", "git rev-parse HEAD", "npm ci", "npm ci --prefix functions", clean, simulation ? "npm run quality:share -- --simulation" : "npm run quality:share"),
     diagnosis: block("git status --short --branch", "git diff --stat", "git diff -- functions/package.json functions/package-lock.json"),
     review: block(confirmBranch, "git status --short --branch", "git --no-pager diff", "git --no-pager diff --cached", "git --no-pager log -5 --oneline refs/heads/" + validBranch),
-    syncDev: block("git status --short --branch", clean, "git fetch origin " + validBranch, "git fetch origin dev", "git switch " + validBranch, confirmBranch, "git merge --no-edit origin/dev"),
-    changes: block(confirmBranch, "git status --short --branch", "git fetch origin dev", "git --no-pager diff --stat origin/dev...refs/heads/" + validBranch, "git --no-pager diff --name-only origin/dev...refs/heads/" + validBranch + " -- functions firebase.json firestore.rules firestore.indexes.json storage.rules", "git status --short -- functions firebase.json firestore.rules firestore.indexes.json storage.rules"),
-    push: block(confirmBranch, clean, "git status --short --branch", "git push origin refs/heads/" + validBranch + ":refs/heads/" + validBranch),
+    syncDev: simulation ? block("git status --short --branch", clean, selectLocal, confirmBranch, "git merge --ff-only refs/heads/dev") : block("git status --short --branch", clean, "git fetch origin " + validBranch, "git fetch origin dev", "git switch " + validBranch, confirmBranch, "git merge --no-edit origin/dev"),
+    changes: block(confirmBranch, "git status --short --branch", ...(simulation ? [] : ["git fetch origin dev"]), "git --no-pager diff --stat " + base + "...refs/heads/" + validBranch, "git --no-pager diff --name-only " + base + "...refs/heads/" + validBranch + " -- functions firebase.json firestore.rules firestore.indexes.json storage.rules", "git status --short -- functions firebase.json firestore.rules firestore.indexes.json storage.rules"),
+    push: simulation ? null : block(confirmBranch, clean, "git status --short --branch", "git push origin refs/heads/" + validBranch + ":refs/heads/" + validBranch),
   };
 }
-export function developerPrompt(branch, request) {
-  return "Repositório lincomdistribuidora/comercio-cloud. Trabalhe exclusivamente na minha branch " + (developerBranch(branch) || "[branch atribuída]") + ". Não altere dev/main, regras de proteção, secrets ou produção. " + request + " Preserve outros módulos, revise o diff, use Node 22 e execute npm run i18n:check e npm run quality:report. Corrija erros, avisos e vulnerabilidades sem suprimir regras ou usar npm audit fix --force. Informe arquivos, testes realmente executados, limitações, Functions afetadas e comandos para testar localmente. Não faça merge ou deploy.";
+export function developerPrompt(branch, request, mode = "assigned") {
+  return "Repositório lincomdistribuidora/comercio-cloud. Trabalhe exclusivamente na minha branch " + (developerBranch(branch) || "[branch atribuída]") + (mode === "simulation" ? ". Simulação exclusivamente local, sem branch remota: não busque, envie ou publique referências, não abra PR. " : ". ") + "Não altere dev/main, regras de proteção, secrets ou produção. " + request + " Preserve outros módulos, revise o diff, use Node 22 e execute npm run i18n:check e npm run quality:report. Corrija erros, avisos e vulnerabilidades sem suprimir regras ou usar npm audit fix --force. Informe arquivos, testes realmente executados, limitações, Functions afetadas e comandos para testar localmente. Não faça merge ou deploy.";
 }
 export const QUALITY_STAGES = ["eslint","i18n","audit-root","audit-functions","tests-root","functions-check","tests-functions","build-emulator","build-metrics","sonar"];
-export function parseDeveloperQuality(data, branch) {
+export function parseDeveloperQuality(data, branch, mode = "assigned") {
   if (!branch || !data || !Array.isArray(data.results)) throw new Error("Selecione temp/quality-reports/summary.json (não o report.json do Firebase ou o ZIP).");
-  if (data.branch !== branch) throw new Error("Branch do relatório: " + String(data.branch || "não identificada").slice(0,100) + ". Branch atribuída: " + branch + ". O arquivo não foi importado: os testes pertencem a outra branch, não à sua contribuição. Copie o comando de validação desta página para trocar para a branch atribuída, atualizar, testar novamente e importar o novo summary.json.");
+  if (data.branch !== branch) throw new Error("Branch do relatório: " + String(data.branch || "não identificada").slice(0,100) + ". Branch atribuída: " + branch + ". O arquivo não foi importado: os testes pertencem a outra branch, não à sua contribuição. Copie o comando de validação do modo selecionado para testar na branch atribuída e importar o novo summary.json. Na simulação, não é necessário que exista uma branch remota.");
+  if (mode === "simulation" && data.simulation !== true) throw new Error("Relatório não marcado como simulação. Gere novamente com npm run quality:share -- --simulation.");
+  if (mode !== "simulation" && data.simulation === true) throw new Error("Relatório de simulação não qualifica contribuição real. Selecione o modo Simulação local ou gere uma nova validação na branch remota atribuída.");
   if (!/^[a-f0-9]{40}$/.test(data.commit || "")) throw new Error("Commit ausente ou inválido. Gere novamente o relatório na pasta Git do projeto.");
   if (typeof data.createdAt !== "string" || !Number.isFinite(new Date(data.createdAt).getTime())) throw new Error("Data do relatório inválida. Gere um novo relatório.");
   const results = QUALITY_STAGES.map(name => {
@@ -91,10 +104,10 @@ export function parseDeveloperQuality(data, branch) {
   const lint = {errors:Number.isInteger(data.lint?.errors)?data.lint.errors:null,warnings:Number.isInteger(data.lint?.warnings)?data.lint.warnings:null};
   const confirmed = data.dirty === false && data.changedDuringRun === false;
   const passed = confirmed && lint.errors===0 && lint.warnings===0 && results.every(result=>result.exitCode===0&&!result.skipped || result.name==="sonar"&&result.skipped);
-  return {version:String(data.version||"").slice(0,40),branch,commit:data.commit,createdAt:data.createdAt,results,lint,confirmed,passed,dirty:data.dirty===true||data.changedDuringRun===true};
+  return {simulation:data.simulation===true,version:String(data.version||"").slice(0,40),branch,commit:data.commit,createdAt:data.createdAt,results,lint,confirmed,passed,dirty:data.dirty===true||data.changedDuringRun===true};
 }
-export function qualityPrompt(branch) {
-  return developerPrompt(branch,"Analise o ZIP da execução atual de qualidade que vou anexar. Identifique versão, branch, commit, data, mudanças locais, ESLint, vulnerabilidades, testes (inclusive ignorados), build e Sonar. Diferencie sucesso, falha e ausência de evidência. Se houver falhas, proponha correções e comandos de reteste. Informe se posso abrir PR para dev, não main; se houver Functions alteradas, informe as candidatas ao administrador, sem publicar. Não presuma versões em produção.");
+export function qualityPrompt(branch, mode = "assigned") {
+  return developerPrompt(branch,"Analise o ZIP da execução atual de qualidade que vou anexar. Identifique versão, branch, commit, data, mudanças locais, ESLint, vulnerabilidades, testes (inclusive ignorados), build e Sonar. Diferencie sucesso, falha e ausência de evidência. Se houver falhas, proponha correções e comandos de reteste. " + (mode === "simulation" ? "Informe apenas se os testes locais foram satisfatórios; não autorize PR ou publicação." : "Informe se posso abrir PR para dev, não main; se houver Functions alteradas, informe as candidatas ao administrador, sem publicar.") + " Não presuma versões em produção.", mode);
 }
 export const formatDeveloperDate = value => {
   if (!value || !Number.isFinite(new Date(value).getTime())) return "—";
