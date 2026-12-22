@@ -1,6 +1,6 @@
 import { CashPage } from "./pages/CashPage";
 import { Expenses } from "./pages/Expenses";
-import { ReceiptText } from "lucide-react";
+import { ReceiptText, Clapperboard } from "lucide-react";
 import { companyThemes } from "../functions/src/domain/companyThemes.js";
 import { SellerCalculator } from "./components/SellerCalculator";
 import { SellerInstallButton } from "./components/SellerInstallButton";
@@ -43,6 +43,7 @@ const PublicSite = lazy(() => import("./pages/PublicSite.jsx").then((m) => ({ de
 const Businesses = lazy(() => import("./pages/Businesses.jsx").then((m) => ({ default: m.Businesses })));
 const AppearanceAccessibility = lazy(() => import("./pages/AppearanceAccessibility.jsx").then((m) => ({ default: m.AppearanceAccessibility })));
 const PropertyManagement = lazy(() => import("./pages/PropertyManagement.jsx").then((m) => ({ default: m.PropertyManagement })));
+const OrbitStudio = lazy(() => import("./pages/OrbitStudio.jsx").then(m => ({ default: m.OrbitStudio })));
 const Platform = lazy(() => import("./pages/Platform.jsx").then((m) => ({ default: m.Platform })));
 const QualityManagement = lazy(() => import("./pages/QualityManagement.jsx").then((m) => ({ default: m.QualityManagement })));
 const Files = lazy(() => import("./pages/Files.jsx").then((m) => ({ default: m.Files })));
@@ -514,6 +515,10 @@ export default function App() {
               className="flex w-full items-center gap-3 rounded-xl border border-slate-300/60 px-3 py-3 text-left dark:border-slate-700">
               <CalendarDays size={18}/> {workspacePageLabel("platformAgenda", t, navigationLanguage)}
             </button>
+            <button type="button" onClick={() => setStandalonePlatformPage("platformStudio")} aria-current={standalonePlatformPage === "platformStudio" ? "page" : undefined}
+              className="flex w-full items-center gap-3 rounded-xl border border-slate-300/60 px-3 py-3 text-left dark:border-slate-700">
+              <Clapperboard size={18}/> {workspacePageLabel("platformStudio", t, navigationLanguage)}
+            </button>
           </nav>
           <button type="button" onClick={() => repository.logout()} className="mt-auto rounded-xl border border-red-200 px-3 py-2 text-left text-sm font-semibold text-red-700 dark:border-red-900 dark:text-red-300">{t("logout")}</button>
         </aside>
@@ -527,7 +532,7 @@ export default function App() {
             </div>
           </header>
           <main id="platform-content" tabIndex={-1} className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
-            <WorkspaceNavigator pages={[["platform", ShieldCheck], ["platformAgenda", CalendarDays]]}
+            <WorkspaceNavigator pages={[["platform", ShieldCheck], ["platformAgenda", CalendarDays], ["platformStudio", Clapperboard]]}
               current={standalonePlatformPage} onNavigate={setStandalonePlatformPage} />
             <WorkspaceCardLayout>
             {standalonePlatformPage === "platform" && <Card title="Cadastro de empresas opcional">
@@ -535,7 +540,7 @@ export default function App() {
               <Button className="mt-4" onClick={() => setShowAdminCompanySetup(true)}>Cadastrar nova empresa para a Órbita</Button>
             </Card>}
             <Suspense fallback={<p role="status" className="p-4 text-sm text-slate-500">Carregando painel…</p>}>
-              <Platform user={w.user} run={w.run} busy={w.busy} section={standalonePlatformPage === "platformAgenda" ? "agenda" : "overview"} />
+              {standalonePlatformPage === "platformStudio" ? <OrbitStudio user={w.user} /> : <Platform user={w.user} run={w.run} busy={w.busy} section={standalonePlatformPage === "platformAgenda" ? "agenda" : "overview"} />}
             </Suspense>
             </WorkspaceCardLayout>
           </main>
@@ -598,7 +603,7 @@ export default function App() {
     ["platformTransport", Truck],
     ["platformPlans", BookOpen], ["platformBilling", Wallet],
     ["platformUsage", Activity], ["platformPayments", Wallet],
-    ["platformNotifications", ShieldCheck], ["platformAgenda", CalendarDays],
+    ["platformNotifications", ShieldCheck], ["platformAgenda", CalendarDays], ["platformStudio", Clapperboard],
   ] : [
     ...(member.role === "owner" || w.user.platformAdmin ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
@@ -1109,6 +1114,14 @@ export default function App() {
               ].filter((pageKey) => pageKey === effectivePage || visiblePages.some(([visibleKey]) => visibleKey === pageKey))
                 .map((pageKey) => {
                   const isActive = pageKey === effectivePage;
+                  // The local director studio needs no tenant data and must release media on navigation.
+                  if (pageKey === "platformStudio") return isActive && w.user.platformAdmin ? (
+                    <section key={pageKey} data-page-view={pageKey}>
+                      <PageLoadBoundary pageName={pageKey} onReturn={() => navigate("platform")}>
+                        <Suspense fallback={<Card>{t("loading")}</Card>}><OrbitStudio user={w.user} /></Suspense>
+                      </PageLoadBoundary>
+                    </section>
+                  ) : null;
                   const snapshotKey = `${w.user.uid}:${w.tenantId}:${pageKey}`;
                   const viewData = isActive ? (w.data || pageSnapshots[snapshotKey]) : pageSnapshots[snapshotKey];
                   if (!viewData) {

@@ -1,0 +1,83 @@
+# Estúdio do Órbit (administrador da plataforma)
+ 
+O estúdio é local, disponível no menu do administrador com ou sem estabelecimento. Não usa Functions, Firestore, Storage ou serviços pagos. O roteiro e os arquivos de áudio são salvos explicitamente por UID no IndexedDB do navegador, sem sincronização entre dispositivos. Exporte JSON para transportar o roteiro; leve também os arquivos de áudio separadamente.
+
+## Dirigir um vídeo
+
+1. Abra Estúdio do Órbit. O exemplo é a Play Bebidas, com dados fictícios.
+2. Ajuste o título, empresa, cor do personagem, legendas e cenas. Reordene as cenas e ajuste conteúdo e duração.
+3. Selecione uma voz brasileira instalada no navegador e ouça, ajustando velocidade, tom e volume. A disponibilidade e a qualidade dependem do sistema e navegador; vozes online podem usar serviço externo do próprio navegador. Nenhuma voz inglesa é escolhida automaticamente.
+4. Vincule o áudio definitivo (arquivo ou gravação do microfone). O áudio da Web Speech API não pode ser capturado diretamente; o exportador exige um arquivo para toda cena com fala. Escute o áudio final antes de exportar. As legendas e boca do personagem são aproximadas, não sincronização fonética.
+5. Salve o projeto no dispositivo. Exporte o vídeo, mantendo a aba em primeiro plano durante toda a renderização. A gravação usa WebM; no ambiente local, o FFmpeg finaliza MP4 quando instalado (veja a seção 0.71.1).
+
+## Voz offline no Windows (opcional)
+
+Em Windows PowerShell 5.1, liste as vozes instaladas:
+    
+    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/studio-voice.ps1 -ListarVozes
+
+Exporte o JSON do roteiro na página, então:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/studio-voice.ps1 -Roteiro "$HOME\Downloads\orbita-roteiro.json" -Saida ".\orbita-narracoes"
+
+Use `-Voz "nome da voz"` para escolher outra voz portuguesa retornada pela lista. Se não houver voz pt-BR instalada, configure-a nas opções de idioma do Windows. A voz do navegador pode ser diferente da voz SAPI exposta ao PowerShell. O script gera WAVs com os IDs das cenas e não altera o sistema. Use "Importar WAVs do roteiro" na página para vincular os arquivos. Como alternativa, produza áudios com Piper ou gravação humana e importe os arquivos. O script SAPI não gera voz neural nem clona voz.
+
+## Converter WebM para MP4
+
+Com FFmpeg instalado localmente:
+
+    ffmpeg -i orbita-video.webm -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart orbita-video.mp4
+
+Não há renderização 3D, Remotion/Blender ou Piper embarcado nesta primeira versão. A geração usa Canvas e MediaRecorder; a prévia e a exportação têm a mesma composição gráfica 2D, com telas sempre identificadas como ilustrativas.
+
+## Layouts, personagens e operação real (0.70.0)
+
+Carregue o exemplo em dupla da Play Bebidas (substitui o roteiro atual, mediante confirmação). O projeto existente continua disponível e os roteiros antigos usam o quadro ilustrativo por padrão.
+
+- **Apresentação em dupla:** personagem Órbit e avatar do proprietário; escolha quem fala em cada cena. Para um diálogo, crie cenas alternadas com o mesmo layout.
+- **Aula com tela real:** personagens ao lado de uma captura real.
+- **Demonstração em tela cheia:** prioriza a captura do sistema, com legenda opcional.
+- **Quadro ilustrativo:** mantém o modelo anterior.
+
+No projeto, ajuste o nome, tom de pele e roupa do proprietário. Cada personagem tem sua própria configuração de voz (teste do navegador, não incorporado na exportação). Para o script Windows, `-Voz` seleciona a voz do Órbit e `-VozProprietario` seleciona a do proprietário; os nomes precisam estar disponíveis em `-ListarVozes`. A gravação e importação de áudio definitivo continuam por cena.
+
+Para demonstração real, abra uma segunda aba do ambiente local de teste, em uma conta/perfil adequado. Escolha um layout de tela real e use **Gravar tela / aba**. Autorize apenas a aba do sistema desejada, opere manualmente o cadastro, PDV, relatórios etc. Depois clique em parar compartilhamento no navegador ou em **Finalizar captura**. O vídeo capturado não inclui áudio; limite de 175 s por gravação e 100 MB por vídeo. Também é possível importar PNG/JPEG/WebP (15 MB) ou MP4/WebM (100 MB e até 180 s; conforme suporte do navegador). A duração da cena acompanha a captura, e se a narração for mais longa o último quadro permanece. As capturas ficam no IndexedDB local por administrador, mediante salvamento explícito; o JSON não contém mídias. O exportador mantém as cenas ilustrativas identificadas; a partir de 0.71.3, não bloqueia cenas sem captura, preservando o quadro reservado. Não executa ações automaticamente, não acessa dados do cliente e não envia capturas ao Firebase. Revise a captura para evitar expor dados pessoais ou credenciais antes de divulgar o filme.
+
+## Voz automática do Windows e apresentação individual (0.71.0)
+
+O layout **Apresentação individual** mostra somente o personagem selecionado. Projetos anteriores mantêm seus layouts, falas e mídias.
+
+No Windows com `npm run dev -- --mode emulator` (ou modo local), o estúdio consulta vozes portuguesas instaladas pelo Windows Runtime e pelo SAPI. A opção marcada **exportável** é convertida automaticamente em WAV durante a exportação; por exemplo, se Microsoft Daniel estiver instalado e disponível no mecanismo de síntese local. As vozes apenas do navegador seguem disponíveis para prévia, mas não podem ser gravadas diretamente pela Web Speech API. A voz WinRT usa velocidade e tom; SAPI apenas velocidade, com volume aplicado na composição do vídeo. Não há serviços pagos, rede externa ou instalação automática de vozes. O endpoint é somente do Vite local, não existe no build de produção.
+
+O áudio personalizado agora é opcional; um arquivo vinculado prevalece sobre a voz automática. Remova-o para usar a voz escolhida. A exportação final gera as narrações ausentes; se a voz não for exportável, informa as cenas pendentes sem trocar a voz silenciosamente. **Exportar cena selecionada** produz um vídeo separado. **Exportar rascunho** permite espaços reservados de capturas faltantes; desde 0.71.2 também inclui a narração automática.
+
+Reinicie o Vite após atualizar. A disponibilidade de cada voz depende da versão do Windows e dos pacotes locais. O WinRT/SAPI deve ser validado no Windows; os testes do servidor simulam a geração de WAV.
+
+## Exportação compatível (0.71.1)
+
+O estúdio não grava MP4 diretamente pelo MediaRecorder: grava WebM e, no Vite local/emulador, pode converter para MP4 H.264 (yuv420p) e AAC, quando houver áudio. Instale gratuitamente o FFmpeg no Windows:
+
+    winget install --id Gyan.FFmpeg --exact
+    ffmpeg -version
+    ffprobe -version
+
+Abra um novo terminal após a instalação e reinicie o Vite. O seletor de formato indica se o MP4 local está disponível. A gravação é validada antes do download (duração, formato e, no MP4, faixa de áudio esperada). Desde 0.71.2, o rascunho inclui narração automática conforme a prévia. Na produção ou sem FFmpeg, a saída é WebM; a conversão manual acima continua possível. Não há envio para nuvem, e os arquivos temporários locais são removidos após a conversão. Limite de 512 MB por arquivo.
+
+
+## Voz da prévia em todos os vídeos (0.71.2)
+
+Ambos os personagens usam o mesmo caminho de síntese na prévia e na exportação. O áudio importado ou gravado continua opcional e prevalece se vinculado. Quando o motor local não consegue gerar diretamente a voz selecionada (por exemplo, Microsoft Daniel disponível só no navegador), a exportação solicita permissão de captura. No Chrome/Edge do Windows, escolha **Tela inteira** e habilite **Compartilhar áudio do sistema**. Nenhuma imagem compartilhada é incluída no filme; o estúdio grava somente a faixa de áudio durante a fala, encerra a captura após preparar a narração e aplica o volume configurado no mixer. Desative outras fontes de som e notificações: a faixa do sistema pode capturá-las. Não usa microfone. Se o navegador não compartilhar o áudio ou se a captura for silenciosa, a exportação falha explicitamente, sem baixar um vídeo mudo. O suporte depende do navegador e do sistema; a permissão não pode ser persistida pela aplicação. Rascunho e filme final usam o mesmo fluxo de narração; a partir de 0.71.3, ambos também permitem capturas reais pendentes.
+
+A voz nativa direta evita o compartilhamento quando disponível. O mecanismo SAPI não implementa o tom; para uma voz do navegador com esse ajuste, o estúdio usa a captura da prévia. O teste real do compartilhamento de áudio deve ser realizado no Windows.
+
+
+## Seleção de cenas e exportação sem capturas (0.71.3)
+
+Todas as cenas começam marcadas; as caixas da lista escolhem quais entram em **Exportar seleção**, preservando a ordem do roteiro. Clicar no título continua abrindo a cena para edição independentemente da marcação. **Exportar vídeo completo** e **Exportar rascunho** incluem todas; **Exportar cena em edição** inclui apenas a atual. Todos aceitam capturas faltantes, avisando quais cenas terão o mesmo quadro reservado da prévia. A seleção é local à sessão e não modifica o roteiro salvo.
+
+Quando a voz depende da captura do áudio do sistema, o contexto de áudio é liberado no clique, antes da janela de compartilhamento. Escolha Tela inteira e habilite Compartilhar áudio do sistema; não interrompa o compartilhamento até terminar a etapa de falas. As etapas e mensagens de erro ficam visíveis junto aos botões e permitem cancelar. O navegador pode impedir o compartilhamento ou a reprodução; nesses casos o estúdio informa a falha, sem exportar uma narração silenciosa. Teste a seleção de uma cena no Windows antes do filme completo.
+
+
+## Exportação direta e nivelamento de voz (0.71.4)
+
+O compartilhamento de áudio do sistema usado nas versões 0.71.2–0.71.3 foi retirado da exportação, inclusive rascunhos e seleção. O Windows gera WAV diretamente pelo WinRT ou SAPI; os controles de velocidade e tom não acionam captura. O tom via SSML depende do motor SAPI. Prévia e exportação utilizam a mesma voz local e o mesmo nivelamento automático (RMS dos trechos ativos, teto de pico e ganho limitado); o controle de volume permanece aplicado separadamente. Áudio personalizado não é normalizado. Se a antiga voz escolhida só estiver no navegador, uma alternativa disponível localmente aparece explicitamente na interface; se não houver nenhuma, a prévia de navegador continua disponível, mas o exportador informa a indisponibilidade e não cria filme mudo. **Atualizar vozes locais** consulta novamente o serviço local. No Windows, instale vozes pt-BR por Configurações > Hora e idioma > Fala e reinicie o Vite. Não há modificações no registro, serviços pagos ou captura do microfone. Gravar tela/aba como mídia de uma cena continua sendo uma ação separada e opcional.

@@ -1,3 +1,44 @@
+## 0.71.4
+
+- Retira o compartilhamento de tela e áudio da exportação do Estúdio do Órbit: narração automática é sintetizada diretamente pelo Windows local.
+- Evita disputa entre consultas simultâneas de vozes e permite atualizar a lista; prioriza vozes locais e informa alternativas quando a voz salva não está disponível.
+- Nivela o volume de fala automática na prévia e no vídeo, preservando o controle de volume e a prioridade do áudio personalizado.
+
+## 0.71.3
+
+- Permite marcar as cenas do Estúdio do Órbit e exportar a seleção em ordem, com todas marcadas por padrão.
+- Exporta qualquer cena sem captura real com o mesmo quadro reservado da prévia, mediante aviso não bloqueante em todos os modos.
+- Inicia o contexto de áudio no clique de exportação e exibe as etapas da autorização, narração, renderização e erros junto aos botões; limita esperas do navegador.
+
+## 0.71.2
+
+- Inclui a narração selecionada na prévia em todos os modos de exportação, inclusive rascunhos.
+- Captura automaticamente a reprodução das vozes do navegador mediante autorização de áudio do sistema, sem microfone e sem salvar a imagem compartilhada; valida áudio não silencioso.
+- Preserva a prioridade da narração personalizada opcional e unifica a seleção de voz da prévia e do filme.
+
+## 0.71.1
+
+- Corrige a exportação de vídeos do Estúdio do Órbit com captura WebM e finalização MP4 H.264/AAC pelo FFmpeg local.
+- Confere formato e duração antes de liberar o download; evita arquivos incompletos e mantém WebM como opção explícita.
+
+## 0.71.0
+
+- Adiciona apresentação individual no Estúdio do Órbit e corrige a legenda do menu no cabeçalho.
+- Integra a geração automática de narração via vozes locais do Windows no emulador, com áudio personalizado opcional.
+- Permite exportar cena selecionada e rascunho, com feedback explícito de pendências.
+
+## 0.70.0
+
+- Permite escolher o layout de cada cena do Estúdio do Órbit, com apresentação em dupla, aula com tela real, tela cheia ou quadro ilustrativo.
+- Adiciona avatar personalizável do proprietário, vozes independentes e roteiro em diálogo.
+- Permite importar imagens e vídeos ou gravar uma aba do sistema e renderizar a captura com a narração.
+
+## 0.69.0
+
+- Adiciona o Estúdio do Órbit ao administrador da plataforma, com roteiro por cenas, prévia animada e direção de voz.
+- Permite importar/gravar narrações, salvar o projeto localmente e exportar vídeos com áudio e legendas.
+- Inclui roteiro demonstrativo da Play Bebidas e script de narração offline no Windows.
+
 ## 0.68.0
 
 - Valida a política e a sessão do caixa no servidor antes de cada venda online.
