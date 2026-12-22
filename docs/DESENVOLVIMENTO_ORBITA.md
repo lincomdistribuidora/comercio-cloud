@@ -90,3 +90,9 @@ Siga as subetapas numeradas e copie os blocos do terminal escolhido:
 6. Terminal opcional: confira versões, branch e commit; finalize os servidores com Ctrl+C.
 
 A validação da contribuição permanece no capítulo 5: exige a branch individual real; não troque ou publique branches automaticamente durante uma simulação.
+
+### Navegação e identificação da branch
+
+Capítulos, subetapas numeradas, blocos de comandos e orientações opcionais/FAQ podem ser recolhidos individualmente. Expandir/recolher todos também controla os níveis internos; o botão Copiar do bloco de comandos continua disponível quando o código está recolhido.
+
+Os comandos de revisão, comparação e envio verificam primeiro se a branch individual atribuída está ativa; se não estiver, interrompem sem trocar ou descartar alterações. Use a atualização da branch pessoal no capítulo 3 quando necessário. A comparação usa explicitamente origin/dev...refs/heads/<branch-atribuída> para commits e lista mudanças locais de backend separadamente. Integrar dev é uma operação distinta, que exige árvore limpa, busca as referências e confirma a branch de destino antes do merge. Nenhum desses comandos publica em main ou faz deploy.

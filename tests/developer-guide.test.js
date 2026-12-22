@@ -63,3 +63,22 @@ test("local simulation starts demo services independently of an assigned GitHub 
     assert.equal(local.app,developerCommands(terminal,"D:/Area de trabalho/Órbita","dev-orbita-yuri").app);
   }
 });
+
+test("review, backend comparison and push guard the assigned branch instead of trusting HEAD",()=>{
+  const branch="dev-orbita-yuridev";
+  for(const terminal of ["powershell","gitbash","cmd","linux","mac"]){
+    const commands=developerCommands(terminal,"D:/Area de trabalho/Órbita",branch);
+    for(const name of ["review","changes","push"]) {
+      assert.match(commands[name],new RegExp("esperada: "+branch));
+      assert.doesNotMatch(commands[name],/git switch|git reset|--force/);
+    }
+    assert.ok(commands.review.indexOf("esperada: "+branch)<commands.review.indexOf("git --no-pager diff"));
+    assert.match(commands.changes,new RegExp("origin/dev\\.\\.\\.refs/heads/"+branch));
+    assert.doesNotMatch(commands.changes,/origin\/dev\.\.\.HEAD/);
+    assert.match(commands.changes,/git status --short -- functions/);
+    assert.match(commands.push,new RegExp("refs/heads/"+branch+":refs/heads/"+branch));
+    assert.ok(commands.push.indexOf("'status','--porcelain'")<commands.push.indexOf("git push"));
+    assert.ok(commands.syncDev.indexOf("'status','--porcelain'")<commands.syncDev.indexOf("git switch "+branch));
+    assert.ok(commands.syncDev.indexOf("esperada: "+branch)<commands.syncDev.indexOf("git merge --no-edit origin/dev"));
+  }
+});

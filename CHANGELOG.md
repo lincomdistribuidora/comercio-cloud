@@ -1,3 +1,9 @@
+## 0.73.3
+
+- Torna subetapas, comandos, integrações opcionais e FAQ recolhíveis, com títulos destacados, ícones e cópia disponível mesmo com código recolhido.
+- Aplica expandir/recolher todos aos três níveis da documentação.
+- Exige a branch pessoal ativa para revisão, comparação de backend e push; compara explicitamente sua referência local com origin/dev e lista alterações locais de backend. A integração de dev verifica árvore limpa antes da troca.
+
 ## 0.73.2
 
 - Reorganiza o manual DEV em oito cards numerados, recolhíveis e independentes, com subetapas, atalhos e ações de expandir/recolher todos.

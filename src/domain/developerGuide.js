@@ -68,10 +68,10 @@ export function developerCommands(terminal, directory, branch) {
     update: block("git status --short --branch", clean, "git fetch origin " + validBranch, "git switch " + validBranch, "git pull --ff-only origin " + validBranch, confirmBranch, "npm ci", "npm ci --prefix functions"),
     quality: block("git status --short --branch", clean, "git fetch origin " + validBranch, "git switch " + validBranch, "git pull --ff-only origin " + validBranch, confirmBranch, "git status --short --branch", "git rev-parse HEAD", "npm ci", "npm ci --prefix functions", clean, "npm run quality:share"),
     diagnosis: block("git status --short --branch", "git diff --stat", "git diff -- functions/package.json functions/package-lock.json"),
-    review: block("git status --short --branch", "git diff", "git diff --cached", "git log -5 --oneline"),
-    syncDev: block("git fetch origin dev", "git switch " + validBranch, "git merge --no-edit origin/dev"),
-    changes: block("git fetch origin dev", "git diff --stat origin/dev...HEAD", "git diff --name-only origin/dev...HEAD -- functions firebase.json firestore.rules firestore.indexes.json storage.rules"),
-    push: block("git switch " + validBranch, "git branch --show-current", "git status --short", "git push origin " + validBranch + ":refs/heads/" + validBranch),
+    review: block(confirmBranch, "git status --short --branch", "git --no-pager diff", "git --no-pager diff --cached", "git --no-pager log -5 --oneline refs/heads/" + validBranch),
+    syncDev: block("git status --short --branch", clean, "git fetch origin " + validBranch, "git fetch origin dev", "git switch " + validBranch, confirmBranch, "git merge --no-edit origin/dev"),
+    changes: block(confirmBranch, "git status --short --branch", "git fetch origin dev", "git --no-pager diff --stat origin/dev...refs/heads/" + validBranch, "git --no-pager diff --name-only origin/dev...refs/heads/" + validBranch + " -- functions firebase.json firestore.rules firestore.indexes.json storage.rules", "git status --short -- functions firebase.json firestore.rules firestore.indexes.json storage.rules"),
+    push: block(confirmBranch, clean, "git status --short --branch", "git push origin refs/heads/" + validBranch + ":refs/heads/" + validBranch),
   };
 }
 export function developerPrompt(branch, request) {
