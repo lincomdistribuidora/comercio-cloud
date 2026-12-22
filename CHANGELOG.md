@@ -1,3 +1,36 @@
+## 0.73.5
+
+- Corrige vulnerabilidade na dependencia postcss-selector-parser.
+
+## 0.73.4
+
+- Separa contribuição real de simulação local em todos os capítulos; cria ou seleciona a branch simulada sem referência remota, separa relatórios/checklists e bloqueia publicação no modo simulado.
+- Documenta recuperação segura de EPERM/EBUSY em esbuild com diagnóstico por terminal e preservação dos lockfiles.
+
+## 0.73.3
+
+- Torna subetapas, comandos, integrações opcionais e FAQ recolhíveis, com títulos destacados, ícones e cópia disponível mesmo com código recolhido.
+- Aplica expandir/recolher todos aos três níveis da documentação.
+- Exige a branch pessoal ativa para revisão, comparação de backend e push; compara explicitamente sua referência local com origin/dev e lista alterações locais de backend. A integração de dev verifica árvore limpa antes da troca.
+
+## 0.73.2
+
+- Reorganiza o manual DEV em oito cards numerados, recolhíveis e independentes, com subetapas, atalhos e ações de expandir/recolher todos.
+- Separa inicialização da branch pessoal real da simulação no checkout atual, com comandos de instalação, configuração e dois terminais para emuladores e Vite.
+- Explicita o projeto de demonstração nas variáveis de inicialização do frontend, sem alterar as proteções da validação individual.
+
+## 0.73.1
+
+- Faz o comando de qualidade selecionar e atualizar explicitamente a branch individual, verificar árvore limpa, instalar dependências e gerar relatórios nessa branch.
+- Explica a rejeição de relatórios de outra branch e oferece o comando de recuperação junto ao erro de importação.
+
+## 0.73.0
+
+- Amplia o guia DEV com fluxo de contribuição, revisão, publicação administrativa, FAQ pesquisável e prompts por problema.
+- Gera pacote ZIP da execução atual de qualidade, inclusive em caso de falhas; identifica branch, commit e alterações locais.
+- Melhora o diagnóstico de importação de relatórios e do bloqueio de deploy com árvore local suja, sem relaxar proteções.
+- Ignora arquivos temporários e dados dos emuladores no Git.
+
 ## 0.72.0
 
 - Organiza documentação DEV por capítulos, com comandos personalizados por branch, diretório e terminal, integração ChatGPT, checklist e FAQ.

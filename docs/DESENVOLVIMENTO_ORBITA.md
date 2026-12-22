@@ -1,8 +1,8 @@
 # Desenvolvimento do Órbita
 
-A documentação interativa fica em Sócio → Desenvolver com Órbita, após aprovação do perfil DEV. Configure o caminho da pasta e terminal; os blocos usam sua branch pessoal atribuída pelo servidor e podem ser copiados. O navegador salva preferências localmente, separadas por perfil (não envia caminhos pessoais ao servidor).
+A documentação interativa fica em Sócio → Desenvolver com Órbita, após aprovação do perfil DEV. Configure o caminho da pasta, terminal e modo de trabalho; os blocos usam sua branch pessoal atribuída pelo servidor e podem ser copiados. O navegador salva preferências localmente, separadas por perfil (não envia caminhos pessoais ao servidor).
 
-## Fluxo
+## Fluxo de contribuição real (branch remota provisionada)
 1. Aceitar convite GitHub e configurar Git, Node.js 22, JDK 21, GitHub CLI e Firebase CLI. Instale Node 22 e gh pelos sites oficiais. Windows: PowerShell, Git Bash ou CMD; macOS: zsh/bash; Linux: bash.
 2. Opcional: conectar GitHub no ChatGPT (Configurações → Plugins/Apps → GitHub). Autorizar somente a conta/repositório correto. Consulte https://help.openai.com/pt-br/articles/11145903-connecting-github-to-chatgpt. A disponibilidade de escrita varia por interface/plano; nunca compartilhar tokens.
 3. Clonar a branch pessoal, instalar `npm ci` e `npm ci --prefix functions`. Copiar os arquivos de ambiente de exemplo apenas quando inexistentes. Usar exclusivamente o projeto demo-orbita-local.
@@ -37,3 +37,84 @@ O comando chama o deploy sequencial existente para um endpoint, verifica revisã
 - Portas: identificar processo antes de encerrar; nunca finalizar processos não reconhecidos.
 - Credenciais: rotacionar/revogar na origem, notificar administração, nunca colar valores em IA. Para chave de criptografia, planejar migração. Secrets de produção gerenciados apenas pela administração.
 - Se a regra de aprovação do último push bloquear: revisão independente, não remover proteção por conta própria.
+
+## Roteiro prático: implementar, validar e compartilhar com IA (contribuição real)
+
+1. Na página Sócio → Desenvolver com Órbita, configure o caminho absoluto e o terminal. Use os botões de copiar para clonar/atualizar a branch pessoal. Confirme `git status --short --branch` antes de editar. Não use a main para desenvolvimento.
+2. Defina a tarefa, perfil, critérios de aceite e teste com dados fictícios. Utilize o prompt de desenvolvimento para ChatGPT ou trabalhe localmente. Após a IA publicar na branch pessoal, atualize-a pelo capítulo Ambiente local.
+3. Revise `git diff`, `git diff --cached` e os arquivos alterados. Adicione somente os arquivos pretendidos e crie um commit. Se a branch precisa de mudanças de dev, integre-as na sua branch limpa e resolva os conflitos antes dos testes; não use force push.
+4. Copie o bloco **Trocar para sua branch, atualizar, testar e gerar ZIP** do capítulo Qualidade. Encerre os processos Vite/emulador antes de executá-lo: ele verifica se há alterações locais, busca a branch atribuída, troca para ela, atualiza com pull --ff-only, verifica o nome/commit, instala as dependências nas duas pastas e executa `npm run quality:share`. Se houver alterações, conflito, ausência da branch ou falha de instalação, pare e resolva a causa; não force nem descarte arquivos. A branch pessoal deve existir no GitHub e conter o script quality:share (se estiver desatualizada, integre dev conscientemente, pelo capítulo 4 — Implementação e correções). O terminal permanece na branch pessoal; relatórios da dev integrada ou main não validam a contribuição individual. O comando executa a qualidade e cria **um ZIP novo em temp/quality-reports/** mesmo se houver etapas falhas. A saída indica o nome exato; não compacte toda a pasta temp. O ZIP lista somente saídas da execução atual, não inclui .env, dados de emulação, recibos ou logs antigos. Logs de testes podem conter informações sensíveis: revise antes de compartilhar. Não edite o código durante a execução.
+5. Na aba Qualidade, importe **temp/quality-reports/summary.json**. Deve ser da branch atribuída, com commit e data identificados. Uma árvore alterada ou relatório antigo não comprova o commit. Sonar sem token é não executado; testes ignorados e quality gate exigem verificação própria.
+6. Use o botão para copiar o prompt de análise, abra ChatGPT e anexe manualmente o ZIP mais recente. Peça correção das falhas sem reduzir segurança. Use o FAQ pesquisável para encontrar prompts e comandos por erro. Gere relatório novamente após a correção e novo commit.
+7. Revise a PR: objetivo, versão, commit, requisitos, evidências de teste (inclusive ignorados), mudanças de backend, riscos e validação manual. Envie a branch pessoal e abra PR para dev. Acompanhe Actions no commit atual; corrija falhas na mesma branch. A administração revisa e integra, testa dev, abre PR dev → main, aguarda checks e revisores e somente então autoriza merge e publicação.
+8. No Render, confira a versão e o deploy do commit da main. O frontend e as Functions podem ter versões diferentes. O administrador consulta o inventário e publica só endpoints comprovadamente necessários. Importe **temp/functions-inventory/report.json** em Administração → Desenvolvedores → Functions · GitHub e Firebase produção. Não confunda com o summary.json da qualidade.
+
+### Diagnóstico de bloqueio de deploy
+
+Na máquina administrativa, antes de qualquer deploy:
+
+```
+git fetch origin
+git branch --show-current
+git status --short --branch
+git rev-parse HEAD
+git rev-parse origin/main
+git diff -- functions/package.json functions/package-lock.json
+```
+
+A branch tem que ser main, os hashes devem coincidir e o status não pode listar arquivos. Revise mudanças legítimas e preserve-as em uma branch de desenvolvimento ou stash seletivo, nunca descarte tudo com reset/clean. `temp/` e `.emulator-data/` são ignorados no Git (preserve os recibos e os dados locais). Execute `npm ci --prefix functions`, confira novamente o status e, somente com autorização, use o comando de deploy granular acima. O script não permite contornar a proteção e agora informa os arquivos pendentes.
+
+### Outros erros recorrentes
+- **npm ci / ERESOLVE:** confira Node 22 e divergência de manifest/lockfile nas duas pastas; corrija na branch pessoal, sem force ou legacy-peer-deps.
+- **Relatório de branch incorreta:** faça pull da branch atribuída e gere nova execução; não edite o JSON para passar na validação.
+- **Build top-level await, MIME text/jsx ou tela branca:** investigue logs do build e console/rede; preserve o target e confirme o artefato no ambiente correto.
+- **i18n:** chave objeto em vez de string ou tradução ausente; revise PT/EN/JA e teste no navegador.
+- **Testes ignorados:** informe requisitos de emulador/FFmpeg; não confunda skipped com sucesso.
+- **Sonar:** consultar quality gate real e cobertura; se não executou, declare a limitação e não compartilhe tokens.
+- **PR bloqueada:** conferir Actions, checks obrigatórios e revisão independente. Nunca desativar proteções para publicar.
+- **Firebase permission-denied/internal:** reproduzir no emulador com perfil fictício e revisar regras, autorização e isolamento entre tenants; nunca desabilitar regras.
+
+## Iniciar em modo desenvolvedor (capítulo 3)
+
+Os oito capítulos do manual são cards numerados que podem ser abertos e fechados independentemente; os atalhos levam diretamente à inicialização, qualidade e FAQ. No topo do guia, selecione um dos dois fluxos. O modo vale para todos os capítulos e fica salvo neste navegador. No Vite em modo emulator, a simulação é a preferência inicial:
+
+- **Branch pessoal:** preserva alterações locais (interrompe se houver), busca e troca para a branch atribuída, atualiza com pull --ff-only, confirma a branch e instala dependências.
+- **Simulação local:** antes da atribuição simulada, instale no checkout atual para iniciar o emulador. Após o aceite fictício, os comandos selecionam a branch pessoal local existente ou criam a branch a partir de dev local, sem buscar, puxar ou publicar a referência simulada no GitHub. Nenhum commit existente é descartado. A integração opcional de dev local usa somente fast-forward; divergências exigem revisão manual. Não publique a branch simulada.
+
+Siga as subetapas numeradas e copie os blocos do terminal escolhido:
+1. Feche os servidores anteriores com Ctrl+C; instale dependências no checkout pretendido.
+2. Prepare os arquivos .env.emulator e functions/.env.demo-orbita-local se inexistentes. Verifique também functions/.env.local e functions/.secret.local; use exclusivamente valores fictícios e não conecte serviços externos de produção.
+3. Terminal 1: defina FUNCTIONS_DISCOVERY_TIMEOUT=60 na sessão e execute `firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage`. Aguarde a confirmação e verifique carregamento das Functions, não apenas a mensagem de emuladores prontos.
+4. Terminal 2: execute o bloco que define as variáveis VITE_* de demonstração e `npm run dev -- --mode emulator`. O frontend usa explicitamente demo-orbita-local e VITE_USE_EMULATORS=true. Os ajustes são da sessão do terminal, não do ambiente de produção.
+5. Abra a URL que o Vite informar, normalmente http://localhost:5173, confira o aviso de emulação e use dados fictícios. Abra http://localhost:5173/#/parceiros/portal para o perfil DEV.
+6. Terminal opcional: confira versões, branch e commit; finalize os servidores com Ctrl+C.
+
+O capítulo 5 verifica a branch atribuída nos dois modos, mas em simulação executa `npm run quality:share -- --simulation` (sem fetch/pull), com marcação no summary.json. Importação de relatório simulado só no modo simulação; contribuição real recusa esse arquivo. Checklists são separados e a publicação é indisponível no modo simulado. Não altere manualmente o JSON para passar na validação. Para passar a contribuir realmente, confirme o provisionamento e revise se há commits locais de simulação antes de selecionar a contribuição real; em dúvida, mantenha um checkout separado.
+
+### Recuperação segura: EPERM / EBUSY / esbuild.exe
+
+1. Interrompa Vite e Firebase Emulator com Ctrl+C em seus terminais originais antes de qualquer instalação ou geração de relatório.
+2. Se houver bloqueio de arquivo (EPERM/EBUSY ao remover esbuild.exe), identifique o processo e o caminho. PowerShell:
+   ```powershell
+   Get-Process -Name esbuild -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, Path
+   ```
+   CMD ou Git Bash no Windows:
+   ```
+   powershell.exe -NoProfile -Command "Get-Process -Name esbuild -ErrorAction SilentlyContinue | Select-Object Id, ProcessName, Path"
+   ```
+   Linux e macOS (Bash/Zsh):
+   ```bash
+   ps -ax -o pid=,command= | grep '[e]sbuild' || true
+   ```
+3. Encerre somente o processo reconhecido do próprio projeto pelo terminal original ou gerenciador de tarefas. Se persistir, reinicie o computador e revise permissões e eventual bloqueio por software de segurança com o administrador da máquina. Não desative antivírus, não execute como administrador por padrão, não mate todos os processos Node, não exclua lockfiles e não use npm install para mascarar o erro.
+4. Repita o bloco de instalação/qualidade inteiro. Em caso de falha, os comandos interrompem a execução; não inicie Vite com uma instalação incompleta.
+
+### Branch remota ausente
+
+`fatal: couldn't find remote ref dev-orbita-...` significa que o Git não encontrou a referência remota solicitada. Em simulação, selecione Simulação local: use dev local já disponível e o bloco do capítulo 5, sem fetch/pull da branch pessoal. Em contribuição real, interrompa e peça confirmação de nome, conta e provisionamento à administração. Não crie uma branch remota para contornar o erro. Para testar uma nova versão, atualize dev real separadamente e, com árvore limpa, use o bloco do capítulo 4 para avançar a branch simulada por fast-forward. Se divergir, não use reset/force; preserve os commits.
+
+### Navegação e identificação da branch
+
+Capítulos, subetapas numeradas, blocos de comandos e orientações opcionais/FAQ podem ser recolhidos individualmente. Expandir/recolher todos também controla os níveis internos; o botão Copiar do bloco de comandos continua disponível quando o código está recolhido.
+
+Os comandos de revisão, comparação e envio verificam primeiro se a branch individual atribuída está ativa; se não estiver, interrompem sem trocar ou descartar alterações. Use a atualização da branch pessoal no capítulo 3 quando necessário. A comparação usa explicitamente origin/dev...refs/heads/<branch-atribuída> em contribuição real e refs/heads/dev...refs/heads/<branch-atribuída> em simulação para commits e lista mudanças locais de backend separadamente. Integrar dev é uma operação distinta, que exige árvore limpa e confirma a branch de destino antes do merge; o modo simulado não busca referências remotas. Nenhum desses comandos publica em main ou faz deploy.

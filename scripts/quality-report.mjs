@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { zipSync } from "fflate";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -8,6 +9,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const reportDir = path.join(root, "temp", "quality-reports");
 const projectVersion = JSON.parse(await readFile(path.join(root, "package.json"), "utf8")).version;
 await mkdir(reportDir, { recursive: true });
+const share = process.argv.includes("--share");
+const git = (...args) => {
+  const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  if (result.status !== 0) throw new Error("Não foi possível identificar o estado Git do relatório.");
+  return result.stdout.trim();
+};
+const start = { branch: git("branch", "--show-current"), commit: git("rev-parse", "HEAD"), status: git("status", "--porcelain") };
+// Remove only outputs that might otherwise be mistaken for results of this run.
+await Promise.all(["summary.json", "eslint.json"].map(name => rm(path.join(reportDir, name), { force: true })));
 
 const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
 const windows = process.platform === "win32";
@@ -20,6 +30,7 @@ async function execute(name, command, args, reportName) {
     windowsHide: true,
     shell: windows && command.toLowerCase().endsWith(".cmd"),
     env: process.env,
+    maxBuffer: 32 * 1024 * 1024,
   });
   const stdout = result.stdout || "";
   const stderr = result.stderr || "";
@@ -30,6 +41,7 @@ async function execute(name, command, args, reportName) {
     "",
     stdout,
     stderr ? `\n--- stderr ---\n${stderr}` : "",
+    result.error ? String(result.error.message) : "",
   ].join("\n");
   results.push({ name, exitCode, report: reportName });
   await writeFile(path.join(reportDir, reportName), combined, "utf8");
@@ -71,7 +83,7 @@ if (build.exitCode === 0) {
   await execute("build-metrics", process.execPath, [path.join(root, "scripts", "measure-build.mjs")], "build-metrics.txt");
 } else {
   results.push({ name: "build-metrics", exitCode: null, skipped: true, report: "build-metrics.txt" });
-  await writeFile(path.join(reportDir, "build-metrics.txt"), "Ignorado: o build não foi concluído.\\n", "utf8");
+  await writeFile(path.join(reportDir, "build-metrics.txt"), "Ignorado: o build não foi concluído.\n", "utf8");
 }
 
 if (process.env.SONAR_TOKEN) {
@@ -87,10 +99,13 @@ if (process.env.SONAR_TOKEN) {
 }
 
 const summary = {
+  simulation: process.argv.includes("--simulation"),
   createdAt: new Date().toISOString(),
   version: projectVersion,
-  branch: spawnSync("git", ["branch", "--show-current"], { cwd: root, encoding: "utf8" }).stdout?.trim() || "",
-  commit: spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).stdout?.trim() || "",
+  branch: start.branch,
+  commit: start.commit,
+  dirty: Boolean(start.status || git("status", "--porcelain")),
+  changedDuringRun: start.branch !== git("branch", "--show-current") || start.commit !== git("rev-parse", "HEAD") || start.status !== git("status", "--porcelain"),
   lint: lintSummary,
   results,
 };
@@ -101,5 +116,17 @@ for (const item of results) {
   const state = item.skipped ? "ignorado" : item.exitCode === 0 ? "OK" : `falhou (${item.exitCode})`;
   console.log(`- ${item.name}: ${state} → ${item.report}`);
 }
+if (share) {
+  // Explicit allowlist: no environment files, emulator data, inventory receipts or historic logs.
+  const files = {};
+  for (const name of ["summary.json", ...results.map(item => item.report), ...(lintSummary.parseError ? [] : ["eslint.json"])]) {
+    files[name] = new Uint8Array(await readFile(path.join(reportDir, name)));
+  }
+  const filename = "orbita-qualidade-" + summary.createdAt.replace(/[:.]/g, "-") + ".zip";
+  await writeFile(path.join(reportDir, filename), zipSync(files));
+  console.log("Pacote para análise: temp/quality-reports/" + filename);
+  console.log("Revise o conteúdo antes de compartilhar: logs podem conter caminhos ou dados sensíveis.");
+}
+if (summary.dirty || summary.changedDuringRun) console.warn("Relatório de árvore local alterada ou modificada durante a execução; não certifica o commit. Refaça após commit, sem editar durante os testes.");
 if (results.some((item) => item.exitCode !== null && item.exitCode !== 0)) process.exitCode = 1;
 

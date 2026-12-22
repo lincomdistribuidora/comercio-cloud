@@ -41,11 +41,11 @@ functions/node_modules/
 
 # Relatórios locais de qualidade e análise estática (não versionar)
 .scannerwork/
-temp/quality-reports/
+/temp/
 
 # Logs locales de depuração; nunca enviar ao repositório.
 logs/local/
 
 # Inventários e recibos locais de publicação das Functions.
-temp/functions-inventory/
+/.emulator-data/
 
