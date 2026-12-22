@@ -8,6 +8,16 @@ export const STUDIO_SCENES = {
   finance: { label: "Controle financeiro", items: ["Vendas: R$ 14,00", "Pix recebido: R$ 14,00", "Estoque: 46 e 23 unidades"] },
   custom: { label: "Cena personalizada", items: [] },
 };
+export const STUDIO_LAYOUTS = {
+  dialogue: { label: "Apresentação em dupla", description: "Órbit e proprietário conversando no cenário.", requiresMedia: false },
+  coaching: { label: "Aula com tela real", description: "Captura do sistema em destaque e os dois personagens ao lado.", requiresMedia: true },
+  screen: { label: "Demonstração em tela cheia", description: "Demonstração real com a tela ocupando o vídeo.", requiresMedia: true },
+  board: { label: "Quadro ilustrativo", description: "Modelo original com Órbit e informações em cartões.", requiresMedia: false },
+};
+export const STUDIO_SPEAKERS = { orbit: "Órbit", owner: "Proprietário" };
+export const AVATAR_SKINS = { light: "#edb994", medium: "#bb8158", dark: "#80503b" };
+export const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 export const MAX_SCENES = 40;
 export const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 export const MAX_DURATION = 180;
@@ -15,7 +25,7 @@ export const DEFAULT_VOICE = { uri: "", rate: 1, pitch: 1, volume: 1 };
 const clamp = (value, minimum, maximum, fallback) => Number.isFinite(Number(value)) ? Math.max(minimum, Math.min(maximum, Number(value))) : fallback;
 export function makeScene(kind = "custom", id = crypto.randomUUID()) {
   const type = STUDIO_SCENES[kind] ? kind : "custom";
-  return { id, kind: type, title: STUDIO_SCENES[type].label, narration: "", visual: STUDIO_SCENES[type].items.join("\n"), duration: 8, audio: null, audioName: "", audioSeconds: 0 };
+  return { id, kind: type, layout: "board", speaker: "orbit", media: null, mediaType: "", mediaName: "", mediaSeconds: 0, title: STUDIO_SCENES[type].label, narration: "", visual: STUDIO_SCENES[type].items.join("\n"), duration: 8, audio: null, audioName: "", audioSeconds: 0 };
 }
 export function createStudioProject() {
   const scripts = [
@@ -27,7 +37,13 @@ export function createStudioProject() {
     ["sale", "O cliente pede duas águas e um refrigerante. O vendedor confere o total de quatorze reais e registra o pagamento por Pix."],
     ["finance", "O proprietário acompanha as vendas, os recebimentos e as movimentações de estoque. Órbita: sua empresa, suas escolhas."],
   ];
-  return { name: "Órbita — Um dia na Play Bebidas", company: "Play Bebidas", accent: "#45dfe9", captions: true, voice: { ...DEFAULT_VOICE }, scenes: scripts.map(([kind, narration]) => ({ ...makeScene(kind), narration, duration: 12 })) };
+  const scenes = scripts.map(([kind, narration]) => ({ ...makeScene(kind), narration, duration: 12, layout: kind === "introduction" ? "dialogue" : "coaching" }));
+  scenes[0].narration = "Olá! Eu sou o Órbit. Vamos conhecer a rotina da Play Bebidas e aprender a operar o Órbita juntos?";
+  scenes.splice(1, 0, { ...makeScene("custom"), title: "O proprietário entra em cena", visual: "Cadastro • Produtos • Vendas • Relatórios", speaker: "owner", layout: "dialogue", narration: "Olá, Órbit! Quero organizar minha distribuidora, registrar as vendas e acompanhar meus resultados.", duration: 10 });
+  scenes.find(scene=>scene.kind==="sale").speaker="owner";
+  scenes.find(scene=>scene.kind==="sale").narration="Vou adicionar duas águas e um refrigerante ao carrinho, conferir o total e registrar o pagamento via Pix.";
+  scenes.find(scene=>scene.kind==="finance").layout="screen";
+  return { name: "Órbita — Um dia na Play Bebidas", company: "Play Bebidas", accent: "#45dfe9", ownerName: "Proprietário", ownerSkin: "medium", ownerShirt: "#2874c7", captions: true, voice: { ...DEFAULT_VOICE }, ownerVoice: { ...DEFAULT_VOICE }, scenes };
 }
 export function normalizeStudioProject(project) {
   if (!project || !Array.isArray(project.scenes) || !project.scenes.length || project.scenes.length > MAX_SCENES) throw new Error("Roteiro inválido: informe de 1 a 40 cenas.");
@@ -37,13 +53,18 @@ export function normalizeStudioProject(project) {
     seen.add(id);
     const kind = STUDIO_SCENES[scene.kind] ? scene.kind : "custom";
     const audio = scene.audio instanceof Blob && scene.audio.size <= MAX_AUDIO_BYTES ? scene.audio : null;
-    return { id, kind, title: String(scene.title || "").slice(0, 100), narration: String(scene.narration || "").slice(0, 1500), visual: String(scene.visual || "").slice(0, 500), duration: clamp(scene.duration, 2, MAX_DURATION, 8), audio, audioName: audio ? String(scene.audioName || "Narração") : "", audioSeconds: audio ? clamp(scene.audioSeconds, 0, MAX_DURATION, 0) : 0 };
+    const layout = Object.hasOwn(STUDIO_LAYOUTS, scene.layout) ? scene.layout : "board";
+    const speaker = Object.hasOwn(STUDIO_SPEAKERS, scene.speaker) ? scene.speaker : "orbit";
+    const mediaType = scene.mediaType === "video" || scene.mediaType === "image" ? scene.mediaType : "";
+    const media = scene.media instanceof Blob && scene.media.size > 0 && mediaType && scene.media.size <= (mediaType==="image"?MAX_IMAGE_BYTES:MAX_MEDIA_BYTES) ? scene.media : null;
+    return { id, kind, layout, speaker, media, mediaType: media ? mediaType : "", mediaName: media ? String(scene.mediaName || "Captura").slice(0,160) : "", mediaSeconds: media && mediaType==="video" ? clamp(scene.mediaSeconds,0,MAX_DURATION,0) : 0, title: String(scene.title || "").slice(0, 100), narration: String(scene.narration || "").slice(0, 1500), visual: String(scene.visual || "").slice(0, 500), duration: clamp(scene.duration, 2, MAX_DURATION, 8), audio, audioName: audio ? String(scene.audioName || "Narração") : "", audioSeconds: audio ? clamp(scene.audioSeconds, 0, MAX_DURATION, 0) : 0 };
   });
-  return { name: String(project.name || "Novo roteiro").slice(0, 100), company: String(project.company || "Minha empresa").slice(0, 80), accent: /^#[0-9a-f]{6}$/i.test(project.accent) ? project.accent : "#45dfe9", captions: project.captions !== false,
-    voice: { uri: String(project.voice?.uri || ""), rate: clamp(project.voice?.rate ?? 1, .65, 1.4, 1), pitch: clamp(project.voice?.pitch ?? 1, .5, 1.6, 1), volume: clamp(project.voice?.volume ?? 1, 0, 1, 1) }, scenes };
+  const normalizeVoice = voice => ({ uri: String(voice?.uri || ""), rate: clamp(voice?.rate ?? 1, .65, 1.4, 1), pitch: clamp(voice?.pitch ?? 1, .5, 1.6, 1), volume: clamp(voice?.volume ?? 1, 0, 1, 1) });
+  return { ownerName: String(project.ownerName || "Proprietário").slice(0,60), ownerSkin: Object.hasOwn(AVATAR_SKINS, project.ownerSkin) ? project.ownerSkin : "medium", ownerShirt: /^#[0-9a-f]{6}$/i.test(project.ownerShirt) ? project.ownerShirt : "#2874c7", name: String(project.name || "Novo roteiro").slice(0, 100), company: String(project.company || "Minha empresa").slice(0, 80), accent: /^#[0-9a-f]{6}$/i.test(project.accent) ? project.accent : "#45dfe9", captions: project.captions !== false,
+    voice: normalizeVoice(project.voice), ownerVoice: normalizeVoice(project.ownerVoice), scenes };
 }
 export function sceneSeconds(scene) {
-  return Math.max(scene.duration, scene.audio ? Math.min(MAX_DURATION, scene.audioSeconds + .4) : 0);
+  return Math.max(scene.duration, scene.audio ? Math.min(MAX_DURATION, scene.audioSeconds + .4) : 0, scene.media && scene.mediaType==="video" && STUDIO_LAYOUTS[scene.layout]?.requiresMedia ? scene.mediaSeconds : 0);
 }
 export function moveStudioScene(scenes, id, offset) {
   const index = scenes.findIndex(scene => scene.id === id), next = index + offset;
@@ -51,8 +72,21 @@ export function moveStudioScene(scenes, id, offset) {
   const result = [...scenes]; [result[index], result[next]] = [result[next], result[index]]; return result;
 }
 export function portableStudioProject(project) {
-  return { ...project, scenes: project.scenes.map(({ audio: _audio, audioName: _audioName, audioSeconds: _audioSeconds, ...scene }) => scene) };
+  return { ...project, scenes: project.scenes.map(({ audio: _audio, audioName: _audioName, audioSeconds: _audioSeconds, media: _media, mediaName: _mediaName, mediaType: _mediaType, mediaSeconds: _mediaSeconds, ...scene }) => scene) };
 }
 export function formatStudioTime(seconds) {
   const n = Math.ceil(seconds); return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
+}
+
+export function studioVoiceFor(project, scene) {
+  return (scene.speaker === "owner" ? project.ownerVoice : project.voice) || DEFAULT_VOICE;
+}
+export function sceneNeedsMedia(scene) {
+  return !!STUDIO_LAYOUTS[scene.layout]?.requiresMedia && !scene.media;
+}
+export function containStudioMedia(sourceWidth, sourceHeight, x, y, width, height) {
+  if (!(sourceWidth > 0 && sourceHeight > 0 && width > 0 && height > 0)) return null;
+  const scale = Math.min(width/sourceWidth,height/sourceHeight);
+  const w=sourceWidth*scale,h=sourceHeight*scale;
+  return {x:x+(width-w)/2,y:y+(height-h)/2,width:w,height:h};
 }

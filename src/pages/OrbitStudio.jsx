@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, ChevronDown, ChevronUp, Clapperboard, Download, Film, Mic, Play, Plus, Save, Square, Trash2, Upload } from "lucide-react";
+import { AudioLines, ChevronDown, ChevronUp, Clapperboard, Download, Film, Monitor, Mic, Play, Plus, Save, Square, Trash2, Upload } from "lucide-react";
 import { Button, Card, Field } from "../components/ui";
-import { createStudioProject, makeScene, normalizeStudioProject, moveStudioScene, portableStudioProject, formatStudioTime, sceneSeconds, STUDIO_SCENES, MAX_SCENES, MAX_AUDIO_BYTES } from "../domain/orbitStudio";
+import { createStudioProject, makeScene, normalizeStudioProject, moveStudioScene, portableStudioProject, formatStudioTime, sceneSeconds, STUDIO_SCENES, MAX_SCENES, MAX_AUDIO_BYTES, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, sceneNeedsMedia, MAX_MEDIA_BYTES } from "../domain/orbitStudio";
 import { readStudioProject, writeStudioProject } from "../application/orbitStudioStorage";
 import { decodeStudioAudio, drawStudioFrame, downloadStudioFile, exportStudioVideo, supportedStudioFormat } from "../application/orbitStudioRender";
+
+import { openStudioMedia, studioMediaType, startStudioMedia, pauseStudioMedia, displayRecordingFormat } from "../application/orbitStudioMedia";
 
 const control = "w-full rounded-xl border border-slate-300 bg-surface px-3 py-2 text-sm dark:border-slate-600";
 const info = "text-xs leading-relaxed text-slate-600 dark:text-slate-300";
@@ -17,6 +19,9 @@ function StudioEditor({ uid }) {
   const [ready, setReady] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [mediaReady, setMediaReady] = useState(false);
+  const [mediaError, setMediaError] = useState("");
+  const mediaResource=useRef(null);
   const canvas = useRef(null);
   const runtime = useRef({ mounted: false, stream: null, recorder: null, audio: null, url: null, animation: null, controller: null, timer: null, utterance: null });
   const scene = project.scenes.find(item => item.id === selected) || project.scenes[0];
@@ -24,9 +29,12 @@ function StudioEditor({ uid }) {
   const total = project.scenes.reduce((sum, item) => sum + sceneSeconds(item), 0);
   const format = supportedStudioFormat();
   const missing = project.scenes.filter(item => item.narration.trim() && !item.audio).length;
+  const missingMedia=project.scenes.filter(sceneNeedsMedia).length;
+  const voiceSettings=studioVoiceFor(project,scene);
+  const speakerName=scene.speaker==="owner"?project.ownerName:"Órbit";
   const ptVoices = voices.filter(voice => /^pt[-_]BR$/i.test(voice.lang));
   const otherPt = voices.filter(voice => /^pt/i.test(voice.lang) && !/^pt[-_]BR$/i.test(voice.lang));
-  const chosen = ptVoices.find(voice => voice.voiceURI === project.voice.uri) || otherPt.find(voice => voice.voiceURI === project.voice.uri) || ptVoices.find(voice => voice.localService) || ptVoices[0] || null;
+  const chosen = ptVoices.find(voice => voice.voiceURI === voiceSettings.uri) || otherPt.find(voice => voice.voiceURI === voiceSettings.uri) || ptVoices.find(voice => voice.localService) || ptVoices[0] || null;
   useEffect(() => {
     const resources = runtime.current; resources.mounted = true;
     let active = true;
@@ -45,18 +53,29 @@ function StudioEditor({ uid }) {
       resources.stream?.getTracks().forEach(track=>track.stop());
     };
   }, [uid]);
+  const sceneMedia=scene.media, sceneMediaType=scene.mediaType, sceneMediaSeconds=scene.mediaSeconds, sceneLayout=scene.layout;
+  useEffect(()=>{
+    let active=true, resource;
+    setMediaReady(false);setMediaError("");mediaResource.current=null;
+    if(sceneMedia&&STUDIO_LAYOUTS[sceneLayout]?.requiresMedia){
+      openStudioMedia(sceneMedia,sceneMediaType,sceneMediaSeconds).then(result=>{
+        if(!active){result.dispose();return;}resource=result;mediaResource.current=result;setMediaReady(true);
+      }).catch(cause=>{if(active)setMediaError(cause.message);});
+    }
+    return ()=>{active=false;resource?.dispose();if(mediaResource.current===resource)mediaResource.current=null;};
+  },[sceneMedia,sceneMediaType,sceneMediaSeconds,sceneLayout]);
   useEffect(() => {
-    if (canvas.current && !["preview","export"].includes(busy)) drawStudioFrame(canvas.current,project,scene);
-  },[project,scene,busy]);
+    if (canvas.current && !["preview","export"].includes(busy)) drawStudioFrame(canvas.current,project,scene,0,false,0,mediaResource.current);
+  },[project,scene,busy,mediaReady,ready]);
   function update(change) { setProject(current => ({ ...current, ...change })); setDirty(true); }
-  function patchVoice(change) {setProject(current=>({...current,voice:{...current.voice,...change}}));setDirty(true);}
+  function patchVoice(change) {const key=scene.speaker==="owner"?"ownerVoice":"voice";setProject(current=>({...current,[key]:{...studioVoiceFor(current,scene),...change}}));setDirty(true);}
   function patchScene(id, change) {setProject(current=>({...current,scenes:current.scenes.map(item=>item.id===id?{...item,...change}:item)}));setDirty(true);}
   function message(value) {setStatus(value);setError("");}
   function failure(cause) {setError(cause?.message||String(cause));setStatus("");}
   function clearPlayback() {
     const r=runtime.current;r.utterance=null;globalThis.speechSynthesis?.cancel();
     r.audio?.pause();r.audio=null;if(r.url)URL.revokeObjectURL(r.url);r.url=null;
-    cancelAnimationFrame(r.animation);
+    cancelAnimationFrame(r.animation);pauseStudioMedia(mediaResource.current,true);
   }
   function stopPlayback() {clearPlayback();setBusy("");}
   function addScene() {
@@ -64,19 +83,19 @@ function StudioEditor({ uid }) {
     const item=makeScene();update({scenes:[...project.scenes,item]});setSelected(item.id);
   }
   function removeScene() {
-    if(project.scenes.length<=1 || !globalThis.confirm("Remover esta cena e sua narração?"))return;
+    if(project.scenes.length<=1 || !globalThis.confirm("Remover esta cena, sua narração e captura?"))return;
     const scenes=project.scenes.filter(item=>item.id!==scene.id);update({scenes});setSelected(scenes[Math.max(0,index-1)].id);
   }
   async function save() {
-    setBusy("save");try{await writeStudioProject(uid,normalizeStudioProject(project));setDirty(false);message("Projeto e áudios salvos neste navegador.");}catch(cause){failure(cause);}finally{setBusy("");}
+    setBusy("save");try{await writeStudioProject(uid,normalizeStudioProject(project));setDirty(false);message("Projeto, capturas e áudios salvos neste navegador.");}catch(cause){failure(cause);}finally{setBusy("");}
   }
   function exportScript() {
-    downloadStudioFile(new Blob([JSON.stringify(portableStudioProject(project),null,2)],{type:"application/json"}),"orbita-roteiro.json");message("Roteiro exportado (sem os arquivos de áudio).");
+    downloadStudioFile(new Blob([JSON.stringify(portableStudioProject(project),null,2)],{type:"application/json"}),"orbita-roteiro.json");message("Roteiro exportado (sem áudios e capturas).");
   }
   async function importScript(file) {
     if(!file)return;
-    if(!globalThis.confirm("Substituir o roteiro atual? Os áudios vinculados do projeto atual serão removidos."))return;
-    try{if(file.size>1024*1024)throw new Error("O roteiro deve ter até 1 MB.");const next=normalizeStudioProject(JSON.parse(await file.text()));setProject(next);setSelected(next.scenes[0].id);setDirty(true);message("Roteiro importado. Vincule os áudios das cenas.");}catch(cause){failure(cause);}
+    if(!globalThis.confirm("Substituir o roteiro atual? Os áudios e capturas vinculados do projeto atual serão removidos."))return;
+    try{if(file.size>1024*1024)throw new Error("O roteiro deve ter até 1 MB.");const next=normalizeStudioProject(JSON.parse(await file.text()));setProject(next);setSelected(next.scenes[0].id);setDirty(true);message("Roteiro importado. Vincule os áudios e capturas das cenas.");}catch(cause){failure(cause);}
   }
   async function attachAudio(id,file) {
     if(!file?.size || file.size>MAX_AUDIO_BYTES)throw new Error("Escolha um áudio válido de até 25 MB.");
@@ -93,19 +112,60 @@ function StudioEditor({ uid }) {
     }
     if(runtime.current.mounted){setBusy("");if(failures.length)failure(new Error(count+" áudio(s) vinculado(s). "+failures.join("; ")));else message(count+" áudio(s) vinculado(s).");}
   }
+  async function attachMedia(file, id=scene.id, knownSeconds=0) {
+    if(!file)return;
+    setBusy("media");setError("");
+    try {
+      const type=studioMediaType(file), resource=await openStudioMedia(file,type,knownSeconds);
+      const seconds=resource.seconds;resource.dispose();
+      if(runtime.current.mounted){
+        patchScene(id,{media:file,mediaType:type,mediaName:file.name||"Captura do sistema",mediaSeconds:seconds});
+        message("Captura vinculada à cena. Revise se há informações sensíveis antes de publicar.");
+      }
+    }catch(cause){if(runtime.current.mounted)failure(cause);}
+    finally{if(runtime.current.mounted)setBusy("");}
+  }
+  async function recordScreen() {
+    const mime=displayRecordingFormat();
+    if(!navigator.mediaDevices?.getDisplayMedia||!mime){failure(new Error("Captura de tela indisponível. Use Chrome/Edge atualizado ou importe uma gravação."));return;}
+    setBusy("screenPending");setError("");
+    const r=runtime.current;
+    try {
+      const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:24,max:30}},audio:false});
+      if(!r.mounted){stream.getTracks().forEach(track=>track.stop());return;}
+      r.stream=stream;
+      const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000});r.recorder=recorder;
+      const chunks=[];let bytes=0, oversized=false;
+      const id=scene.id,start=performance.now();
+      const stop=()=>{if(recorder.state==="recording")recorder.stop();};
+      stream.getVideoTracks()[0]?.addEventListener("ended",stop,{once:true});
+      recorder.ondataavailable=event=>{bytes+=event.data.size;if(bytes>MAX_MEDIA_BYTES){oversized=true;stop();return;}if(event.data.size)chunks.push(event.data);};
+      recorder.onerror=()=>{clearTimeout(r.timer);recorder.onstop=null;stream.getTracks().forEach(track=>track.stop());r.stream=null;r.recorder=null;if(r.mounted){failure(new Error("Falha na gravação da tela."));setBusy("");}};
+      recorder.onstop=()=>{
+        clearTimeout(r.timer);stream.getTracks().forEach(track=>track.stop());r.stream=null;r.recorder=null;
+        if(!r.mounted)return;
+        if(oversized){failure(new Error("Captura excedeu 100 MB. Grave um trecho menor."));setBusy("");return;}
+        const type=recorder.mimeType||mime;
+        void attachMedia(new File(chunks,"captura-orbita."+(type.includes("mp4")?"mp4":"webm"),{type}),id,(performance.now()-start)/1000);
+      };
+      recorder.start(500);setBusy("screenRecord");
+      r.timer=setTimeout(stop,175000);
+      message("Gravação iniciada. Opere o Órbita na aba compartilhada e volte para finalizar.");
+    }catch(cause){r.stream?.getTracks().forEach(track=>track.stop());if(r.mounted){failure(cause);setBusy("");}}
+  }
   function speak(onEnd=()=>{}) {
-    if(!scene.narration.trim())throw new Error("Escreva a fala do Órbit.");
+    if(!scene.narration.trim())throw new Error("Escreva a fala do personagem.");
     if(!chosen)throw new Error("Nenhuma voz pt-BR disponível. Instale uma voz em português no Windows ou escolha uma voz em português disponível.");
     if(!globalThis.speechSynthesis || !globalThis.SpeechSynthesisUtterance)throw new Error("Síntese de fala indisponível neste navegador.");
     const utterance=new SpeechSynthesisUtterance(scene.narration);utterance.voice=chosen;utterance.lang=chosen.lang;
-    utterance.rate=project.voice.rate;utterance.pitch=project.voice.pitch;utterance.volume=project.voice.volume;
+    utterance.rate=voiceSettings.rate;utterance.pitch=voiceSettings.pitch;utterance.volume=voiceSettings.volume;
     runtime.current.utterance=utterance;
     utterance.onend=()=>{if(runtime.current.utterance===utterance){runtime.current.utterance=null;onEnd();}};
     utterance.onerror=event=>{if(runtime.current.utterance===utterance){runtime.current.utterance=null;failure(new Error("Não foi possível reproduzir a voz: "+event.error));stopPlayback();}};
     speechSynthesis.speak(utterance);
   }
   function playAudio(onEnd=()=>{}) {
-    const r=runtime.current;r.url=URL.createObjectURL(scene.audio);const audio=new Audio(r.url);r.audio=audio;audio.volume=project.voice.volume;
+    const r=runtime.current;r.url=URL.createObjectURL(scene.audio);const audio=new Audio(r.url);r.audio=audio;audio.volume=voiceSettings.volume;
     audio.onended=()=>{if(r.audio===audio)onEnd();};
     audio.play().catch(cause=>{if(r.audio===audio){failure(cause);stopPlayback();}});
   }
@@ -113,11 +173,12 @@ function StudioEditor({ uid }) {
   function preview() {
     clearPlayback();setError("");setBusy("preview");
     try {
-      if(scene.audio)playAudio();else if(scene.narration.trim())speak();
+      if(scene.audio)playAudio();else if(scene.narration.trim()&&chosen)speak();else if(scene.narration.trim())message("Prévia visual sem voz: vincule a narração ou escolha uma voz disponível.");
+      startStudioMedia(mediaResource.current).catch(cause=>{failure(cause);stopPlayback();});
       const start=performance.now(), duration=sceneSeconds(scene);const r=runtime.current;
       const frame=now=>{
         const elapsed=(now-start)/1000;
-        if(canvas.current)drawStudioFrame(canvas.current,project,scene,elapsed,!!(r.utterance||r.audio&&!r.audio.ended),elapsed/duration);
+        if(canvas.current)drawStudioFrame(canvas.current,project,scene,elapsed,!!(r.utterance||r.audio&&!r.audio.ended),elapsed/duration,mediaResource.current);
         if(elapsed<duration || r.utterance)r.animation=requestAnimationFrame(frame);else stopPlayback();
       }; r.animation=requestAnimationFrame(frame);
     } catch(cause){failure(cause);stopPlayback();}
@@ -157,19 +218,22 @@ function StudioEditor({ uid }) {
       <div><h2 className="flex items-center gap-2 text-2xl font-bold"><Clapperboard className="text-brand"/> Estúdio do Órbit</h2><p className="text-sm text-slate-500">Dirija, narre e produza vídeos animados do Órbita.</p></div>
       <Button disabled={!!busy} onClick={save}><Save size={17} className="mr-1 inline"/> Salvar no dispositivo</Button>
     </div>
-    <p className={info}>{dirty?"Alterações não salvas — salve antes de sair.":"Projeto local por conta de administrador. Nenhum áudio é enviado ao Firebase."}</p>
+    <p className={info}>{dirty?"Alterações não salvas — salve antes de sair.":"Projeto local por conta de administrador. Nenhum áudio ou captura é enviado ao Firebase."}</p>
     {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{error}</p>}
     {status&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{status}</p>}
     <Card title="Projeto">
       <fieldset disabled={!!busy} className="grid gap-3 sm:grid-cols-2">
         <Field label="Título do vídeo"><input className={control} value={project.name} maxLength={100} onChange={event=>update({name:event.target.value})}/></Field>
         <Field label="Empresa / cenário"><input className={control} value={project.company} maxLength={80} onChange={event=>update({company:event.target.value})}/></Field>
+        <Field label="Nome do proprietário / avatar"><input className={control} value={project.ownerName} maxLength={60} onChange={event=>update({ownerName:event.target.value})}/></Field>
+        <Field label="Tom de pele do avatar"><select className={control} value={project.ownerSkin} onChange={event=>update({ownerSkin:event.target.value})}>{Object.keys(AVATAR_SKINS).map((key,i)=><option key={key} value={key}>{["Claro","Médio","Escuro"][i]}</option>)}</select></Field>
+        <Field label="Cor da roupa do proprietário"><input type="color" value={project.ownerShirt} className="h-10 w-full rounded" onChange={event=>update({ownerShirt:event.target.value})}/></Field>
         <Field label="Cor do Órbit"><input type="color" value={project.accent} className="h-10 w-full rounded" onChange={event=>update({accent:event.target.value})}/></Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={project.captions} onChange={event=>update({captions:event.target.checked})}/> Legendas no vídeo</label>
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <Button secondary onClick={exportScript}><Download size={16} className="inline"/> Exportar roteiro JSON</Button>
           <label className="cursor-pointer rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600"><Upload size={16} className="inline"/> Importar roteiro<input type="file" accept=".json,application/json" className="sr-only" onChange={event=>{const file=event.target.files[0];event.target.value="";void importScript(file);}}/></label>
-          <Button secondary onClick={()=>{if(globalThis.confirm("Carregar o exemplo Play Bebidas? Isso substitui o roteiro atual.")){const next=createStudioProject();update(next);setSelected(next.scenes[0].id);}}}>Carregar exemplo Play Bebidas</Button>
+          <Button secondary onClick={()=>{if(globalThis.confirm("Carregar o exemplo com dois personagens da Play Bebidas? Isso substitui o roteiro atual, áudios e capturas.")){const next=createStudioProject();update(next);setSelected(next.scenes[0].id);}}}>Carregar exemplo em dupla · Play Bebidas</Button>
         </div>
       </fieldset>
     </Card>
@@ -179,15 +243,15 @@ function StudioEditor({ uid }) {
         <ol className="space-y-2">
           {project.scenes.map((item,i)=><li key={item.id}><button type="button" disabled={!!busy} onClick={()=>setSelected(item.id)} aria-current={item.id===scene.id?"step":undefined} className={"w-full rounded-xl border p-3 text-left "+(item.id===scene.id?"border-cyan-500 bg-cyan-50 dark:bg-cyan-950":"border-slate-200 dark:border-slate-700")}>
             <span className="block truncate text-sm font-semibold">{i+1}. {item.title||"Sem título"}</span>
-            <span className="mt-1 block text-xs text-slate-500">{formatStudioTime(sceneSeconds(item))} · {item.audio?"Áudio vinculado":item.narration?"Sem áudio exportável":"Sem narração"}</span>
+            <span className="mt-1 block text-xs text-slate-500">{STUDIO_LAYOUTS[item.layout]?.label} · {item.speaker==="owner"?project.ownerName:"Órbit"}<br/>{formatStudioTime(sceneSeconds(item))} · {sceneNeedsMedia(item)?"Falta captura · ":""}{item.audio?"Áudio vinculado":item.narration?"Sem áudio exportável":"Sem narração"}</span>
           </button></li>)}
         </ol>
       </Card>
       <div className="min-w-0 space-y-4">
         <Card title={"Cena "+(index+1)+" · direção"}>
-          <canvas ref={canvas} width={1280} height={720} aria-label="Prévia animada da cena, com robô Órbit e conteúdo ilustrativo" className="aspect-video w-full rounded-xl bg-slate-950"/>
+          <canvas ref={canvas} width={1280} height={720} aria-label="Prévia da composição da cena e da captura vinculada" className="aspect-video w-full rounded-xl bg-slate-950"/>
           <div className="mt-3 flex flex-wrap gap-2">
-            {busy==="preview"||busy==="voice"||busy==="listen"?<Button onClick={stopPlayback}><Square size={16} className="inline"/> Parar</Button>:<Button disabled={!!busy} onClick={preview}><Play size={16} className="inline"/> Prévia animada</Button>}
+            {busy==="preview"||busy==="voice"||busy==="listen"?<Button onClick={stopPlayback}><Square size={16} className="inline"/> Parar</Button>:<Button disabled={!!busy||!!scene.media&&STUDIO_LAYOUTS[scene.layout]?.requiresMedia&&!mediaReady} onClick={preview}><Play size={16} className="inline"/> Prévia animada</Button>}
             <Button secondary disabled={!!busy||index===0} onClick={()=>update({scenes:moveStudioScene(project.scenes,scene.id,-1)})}><ChevronUp size={16} className="inline"/> Subir</Button>
             <Button secondary disabled={!!busy||index===project.scenes.length-1} onClick={()=>update({scenes:moveStudioScene(project.scenes,scene.id,1)})}><ChevronDown size={16} className="inline"/> Descer</Button>
             <Button secondary className="text-red-600" disabled={!!busy||project.scenes.length===1} onClick={removeScene}><Trash2 size={16} className="inline"/> Excluir</Button>
@@ -195,21 +259,49 @@ function StudioEditor({ uid }) {
           <fieldset disabled={!!busy} className="mt-4 grid gap-3 sm:grid-cols-2">
             <Field label="Título da cena"><input className={control} maxLength={100} value={scene.title} onChange={event=>patchScene(scene.id,{title:event.target.value})}/></Field>
             <Field label="Modelo de cena"><select className={control} value={scene.kind} onChange={event=>{const kind=event.target.value;patchScene(scene.id,{kind,visual:STUDIO_SCENES[kind].items.join("\n")});}}>{Object.entries(STUDIO_SCENES).map(([id,model])=><option key={id} value={id}>{model.label}</option>)}</select></Field>
-            <div className="sm:col-span-2"><Field label="Fala do Órbit"><textarea rows={4} maxLength={1500} value={scene.narration} className={control} onChange={event=>patchScene(scene.id,{narration:event.target.value})}/></Field></div>
-            <div className="sm:col-span-2"><Field label="Conteúdo visual (até 4 linhas)"><textarea rows={4} maxLength={500} value={scene.visual} className={control} onChange={event=>patchScene(scene.id,{visual:event.target.value})}/></Field></div>
+            <div className="sm:col-span-2">
+              <p className="mb-2 text-sm font-semibold">Layout da apresentação</p>
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                {Object.entries(STUDIO_LAYOUTS).map(([id,layout])=><button type="button" key={id} aria-pressed={scene.layout===id} onClick={()=>patchScene(scene.id,{layout:id})} className={"rounded-xl border p-2 text-left "+(scene.layout===id?"border-cyan-500 bg-cyan-50 dark:bg-cyan-950":"border-slate-200 dark:border-slate-700")}>
+                  <div className="mb-2 flex aspect-video items-center justify-center gap-1 rounded-md bg-slate-900 p-1.5" aria-hidden="true">
+                    {id!=="screen"&&<span className="h-4 w-4 shrink-0 rounded bg-cyan-400"/>}
+                    {id==="dialogue"&&<span className="mx-1 h-3 w-5 rounded bg-slate-500"/>}
+                    {id!=="dialogue"&&<span className="h-4/5 flex-1 rounded-sm bg-slate-300"/>}
+                    {["dialogue","coaching"].includes(id)&&<span className="h-4 w-4 shrink-0 rounded-full bg-amber-400"/>}
+                  </div>
+                  <span className="block text-xs font-semibold">{layout.label}</span>
+                </button>)}
+              </div>
+              <p className={"mt-2 "+info}>{STUDIO_LAYOUTS[scene.layout]?.description}</p>
+            </div>
+            <Field label="Personagem que fala nesta cena"><select className={control} value={scene.speaker} onChange={event=>patchScene(scene.id,{speaker:event.target.value})}><option value="orbit">Órbit</option><option value="owner">{project.ownerName}</option></select></Field>
+            <div className="sm:col-span-2"><Field label={"Fala de "+speakerName}><textarea rows={4} maxLength={1500} value={scene.narration} className={control} onChange={event=>patchScene(scene.id,{narration:event.target.value})}/></Field></div>
+            {!STUDIO_LAYOUTS[scene.layout]?.requiresMedia&&<div className="sm:col-span-2"><Field label="Conteúdo visual (até 4 linhas)"><textarea rows={4} maxLength={500} value={scene.visual} className={control} onChange={event=>patchScene(scene.id,{visual:event.target.value})}/></Field></div>}
             <Field label={"Duração mínima: "+scene.duration+" segundos"}><input type="range" min="2" max="180" step="1" value={scene.duration} onChange={event=>patchScene(scene.id,{duration:Number(event.target.value)})}/></Field>
-            <p className={info}>Duração efetiva: {formatStudioTime(sceneSeconds(scene))}. Se o áudio for maior, a cena acompanha a duração do áudio.</p>
+            <p className={info}>Duração efetiva: {formatStudioTime(sceneSeconds(scene))}. A cena acompanha a maior duração entre o áudio, vídeo vinculado e tempo mínimo.</p>
           </fieldset>
         </Card>
-        <Card title="Direção de voz">
+        {STUDIO_LAYOUTS[scene.layout]?.requiresMedia&&<Card title="Tela real do Órbita">
+          <p className={info}>Abra o sistema em outra aba, entre com o perfil adequado e use dados de teste. Grave apenas a aba desejada. O vídeo da captura fica mudo; a voz do personagem é vinculada à parte. Evite mostrar dados pessoais, credenciais ou informações reais de clientes.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {busy==="screenRecord"?<Button onClick={()=>runtime.current.recorder?.stop()}><Square size={16} className="inline"/> Finalizar captura</Button>:<Button disabled={!!busy} onClick={recordScreen}><Monitor size={16} className="inline"/> Gravar tela / aba</Button>}
+            <label className={"rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600 "+(busy?"opacity-50":"cursor-pointer")}><Upload size={16} className="inline"/> Importar captura<input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,.mov" aria-label="Importar imagem ou vídeo da tela" disabled={!!busy} className="sr-only" onChange={event=>{const file=event.target.files[0];event.target.value="";void attachMedia(file);}}/></label>
+            {scene.media&&<Button secondary disabled={!!busy} onClick={()=>patchScene(scene.id,{media:null,mediaName:"",mediaType:"",mediaSeconds:0})}>Remover captura</Button>}
+          </div>
+          {busy==="screenRecord"&&<p role="status" className="mt-2 text-sm text-red-600">● Gravando tela (máximo 175 segundos). Use o botão de parar do navegador ou volte aqui.</p>}
+          {scene.media&&<p className="mt-2 text-sm font-semibold">{scene.mediaName} · {scene.mediaType==="image"?"Imagem":formatStudioTime(scene.mediaSeconds)} {mediaReady?"· Pronta para prévia":""}</p>}
+          {mediaError&&<p role="alert" className="mt-2 text-sm text-red-600">{mediaError}</p>}
+          {!scene.media&&<p className="mt-2 text-sm text-amber-700 dark:text-amber-300">Vincule uma captura para exportar esta cena de tela real.</p>}
+        </Card>}
+        <Card title={"Direção de voz · "+speakerName}>
           <p className={info}>Ouça as vozes em português do navegador antes de escolher. Vozes online dependem do fornecedor; a prévia de voz não é capturável pelo exportador.</p>
           <fieldset disabled={!!busy} className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2"><Field label="Voz do Órbit"><select className={control} value={chosen?.voiceURI||""} onChange={event=>patchVoice({uri:event.target.value})}>
+            <div className="sm:col-span-2"><Field label={"Voz de "+speakerName}><select className={control} value={chosen?.voiceURI||""} onChange={event=>patchVoice({uri:event.target.value})}>
               {!chosen&&<option value="">Nenhuma voz pt-BR instalada</option>}
               {ptVoices.map(voice=><option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang} {voice.localService?"(local)":"(online)"}</option>)}
               {otherPt.map(voice=><option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang} (alternativa)</option>)}
             </select></Field></div>
-            {[["rate","Velocidade",.65,1.4],["pitch","Tom (grave/agudo)",.5,1.6],["volume","Volume",0,1]].map(([key,label,min,max])=><Field key={key} label={label+": "+project.voice[key].toFixed(2)}><input type="range" min={min} max={max} step=".05" value={project.voice[key]} onChange={event=>patchVoice({[key]:Number(event.target.value)})}/></Field>)}
+            {[["rate","Velocidade",.65,1.4],["pitch","Tom (grave/agudo)",.5,1.6],["volume","Volume",0,1]].map(([key,label,min,max])=><Field key={key} label={label+": "+voiceSettings[key].toFixed(2)}><input type="range" min={min} max={max} step=".05" value={voiceSettings[key]} onChange={event=>patchVoice({[key]:Number(event.target.value)})}/></Field>)}
             <Button secondary onClick={()=>patchVoice({rate:1,pitch:1,volume:1})}>Restaurar ajustes</Button>
           </fieldset>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -227,17 +319,17 @@ function StudioEditor({ uid }) {
           </div>
           {scene.audio&&<p className="mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">{scene.audioName} · {formatStudioTime(scene.audioSeconds)}</p>}
           {busy==="record"&&<p role="status" className="mt-2 text-sm text-red-600">● Gravando microfone… máximo de 175 segundos.</p>}
-          <p className={"mt-3 "+info}>Para gerar várias falas offline no Windows: exporte o roteiro JSON, use o script <code>scripts/studio-voice.ps1</code> e importe os WAVs gerados pelo ID da cena. O tom é exclusivo da prévia; o script utiliza voz e velocidade disponíveis no Windows. O volume é aplicado pelo estúdio.</p>
+          <p className={"mt-3 "+info}>Para gerar várias falas offline no Windows: exporte o roteiro JSON, use o script <code>scripts/studio-voice.ps1</code> e importe os WAVs gerados pelo ID da cena. O tom é exclusivo da prévia; o script utiliza voz e velocidade disponíveis no Windows; use -VozProprietario para escolher uma segunda voz. O volume é aplicado pelo estúdio.</p>
         </Card>
       </div>
     </div>
     <Card title="Exportação do filme">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><p className="text-sm font-semibold">1280 × 720 · 24 fps · {formatStudioTime(total)} · {format?.extension.toUpperCase()||"Indisponível"}</p><p className={info}>{missing?missing+" cena(s) com fala ainda precisam de áudio vinculado.": "Todas as cenas narradas possuem áudio."} Exportação em tempo real; mantenha esta página aberta e visível.</p></div>
-        {busy==="export"?<Button secondary onClick={()=>runtime.current.controller?.abort()}>Cancelar exportação</Button>:<Button disabled={!!busy||!format||missing>0} onClick={exportVideo}><Film size={17} className="inline"/> Exportar vídeo</Button>}
+        <div><p className="text-sm font-semibold">1280 × 720 · 24 fps · {formatStudioTime(total)} · {format?.extension.toUpperCase()||"Indisponível"}</p><p className={info}>{missing?missing+" cena(s) com fala ainda precisam de áudio vinculado.": "Todas as cenas narradas possuem áudio."} {missingMedia?missingMedia+" cena(s) de tela real precisam de captura.":"Capturas obrigatórias vinculadas."} Exportação em tempo real; mantenha esta página aberta e visível.</p></div>
+        {busy==="export"?<Button secondary onClick={()=>runtime.current.controller?.abort()}>Cancelar exportação</Button>:<Button disabled={!!busy||!format||missing>0||missingMedia>0} onClick={exportVideo}><Film size={17} className="inline"/> Exportar vídeo</Button>}
       </div>
       {busy==="export"&&<div className="mt-3"><progress max={1} value={progress} className="w-full"/><p role="status" className={info}>{Math.round(progress*100)}% renderizado</p></div>}
-      <p className={"mt-3 "+info}>A disponibilidade de MP4 depende do navegador; se sair em WebM, converta para MP4 com FFmpeg. O desenho 2D e as telas são ilustrativos, sem acesso aos dados comerciais reais.</p>
+      <p className={"mt-3 "+info}>A disponibilidade de MP4 depende do navegador; se sair em WebM, converta para MP4 com FFmpeg. Os personagens são ilustrativos. As cenas de demonstração exibem apenas as capturas vinculadas por você; o estúdio não executa operações ou consulta dados comerciais automaticamente.</p>
     </Card>
   </div>;
 }

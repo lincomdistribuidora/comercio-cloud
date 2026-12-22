@@ -29,3 +29,16 @@ Com FFmpeg instalado localmente:
     ffmpeg -i orbita-video.webm -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart orbita-video.mp4
 
 Não há renderização 3D, Remotion/Blender ou Piper embarcado nesta primeira versão. A geração usa Canvas e MediaRecorder; a prévia e a exportação têm a mesma composição gráfica 2D, com telas sempre identificadas como ilustrativas.
+
+## Layouts, personagens e operação real (0.70.0)
+
+Carregue o exemplo em dupla da Play Bebidas (substitui o roteiro atual, mediante confirmação). O projeto existente continua disponível e os roteiros antigos usam o quadro ilustrativo por padrão.
+
+- **Apresentação em dupla:** personagem Órbit e avatar do proprietário; escolha quem fala em cada cena. Para um diálogo, crie cenas alternadas com o mesmo layout.
+- **Aula com tela real:** personagens ao lado de uma captura real.
+- **Demonstração em tela cheia:** prioriza a captura do sistema, com legenda opcional.
+- **Quadro ilustrativo:** mantém o modelo anterior.
+
+No projeto, ajuste o nome, tom de pele e roupa do proprietário. Cada personagem tem sua própria configuração de voz (teste do navegador, não incorporado na exportação). Para o script Windows, `-Voz` seleciona a voz do Órbit e `-VozProprietario` seleciona a do proprietário; os nomes precisam estar disponíveis em `-ListarVozes`. A gravação e importação de áudio definitivo continuam por cena.
+
+Para demonstração real, abra uma segunda aba do ambiente local de teste, em uma conta/perfil adequado. Escolha um layout de tela real e use **Gravar tela / aba**. Autorize apenas a aba do sistema desejada, opere manualmente o cadastro, PDV, relatórios etc. Depois clique em parar compartilhamento no navegador ou em **Finalizar captura**. O vídeo capturado não inclui áudio; limite de 175 s por gravação e 100 MB por vídeo. Também é possível importar PNG/JPEG/WebP (15 MB) ou MP4/WebM (100 MB e até 180 s; conforme suporte do navegador). A duração da cena acompanha a captura, e se a narração for mais longa o último quadro permanece. As capturas ficam no IndexedDB local por administrador, mediante salvamento explícito; o JSON não contém mídias. O exportador bloqueia cenas de tela real que ainda não possuem captura e mantém as cenas ilustrativas identificadas. Não executa ações automaticamente, não acessa dados do cliente e não envia capturas ao Firebase. Revise a captura para evitar expor dados pessoais ou credenciais antes de divulgar o filme.

@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
-import { createStudioProject, normalizeStudioProject, moveStudioScene, portableStudioProject, sceneSeconds, makeScene } from "../src/domain/orbitStudio.js";
-import { supportedStudioFormat } from "../src/application/orbitStudioRender.js";
+import { createStudioProject, normalizeStudioProject, moveStudioScene, portableStudioProject, sceneSeconds, makeScene, studioVoiceFor, sceneNeedsMedia, containStudioMedia } from "../src/domain/orbitStudio.js";
+import { supportedStudioFormat, drawStudioFrame } from "../src/application/orbitStudioRender.js";
 import { readStudioProject, writeStudioProject } from "../src/application/orbitStudioStorage.js";
 import { searchWorkspacePages } from "../src/domain/workspaceUsability.js";
 test("example covers the distributor workflow and has unique scene IDs",()=>{
   const project=createStudioProject();
-  assert.deepEqual(project.scenes.map(s=>s.kind),["introduction","company","products","team","cash","sale","finance"]);
-  assert.equal(new Set(project.scenes.map(s=>s.id)).size,7);
+  assert.deepEqual(project.scenes.map(s=>s.kind),["introduction","custom","company","products","team","cash","sale","finance"]);
+  assert.equal(new Set(project.scenes.map(s=>s.id)).size,8);
 });
 test("normalize imported JSON clamps settings and rejects invalid scene lists",()=>{
   assert.throws(()=>normalizeStudioProject({scenes:[]}));
@@ -43,4 +43,42 @@ test("MP4 preferred when compatible, otherwise WebM, no invented MIME",()=>{
 test("new custom scene and navigator lookup",()=>{
   assert.equal(makeScene("unknown").kind,"custom");
   assert.deepEqual(searchWorkspacePages([{id:"platformStudio",label:"Estúdio do Órbit"}],"roteiro voz").map(x=>x.id),["platformStudio"]);
+});
+
+
+test("new project has two speakers, and existing projects migrate to classic layout",()=>{
+  const project=createStudioProject();
+  assert.equal(project.scenes[0].layout,"dialogue");
+  assert.equal(project.scenes[1].speaker,"owner");
+  assert.equal(project.scenes.find(s=>s.kind==="finance").layout,"screen");
+  assert.equal(project.scenes.filter(sceneNeedsMedia).length,6);
+  const legacy=normalizeStudioProject({voice:{rate:.9},scenes:[{id:"old",title:"Old",narration:"Original",audio:new Blob(["voice"]),audioSeconds:2}]});
+  assert.equal(legacy.scenes[0].layout,"board");
+  assert.equal(legacy.scenes[0].speaker,"orbit");
+  assert.equal(legacy.scenes[0].audio.size,5);
+  assert.equal(legacy.voice.rate,.9);assert.equal(legacy.ownerVoice.rate,1);
+});
+test("each character can have a separate voice; captures extend scene length and remain out of portable JSON",()=>{
+  const p=createStudioProject();p.ownerVoice.rate=.8;p.voice.rate=1.2;
+  const scene=p.scenes[1]; assert.equal(studioVoiceFor(p,scene).rate,.8);
+  assert.equal(studioVoiceFor(p,p.scenes[0]).rate,1.2);
+  const clip={...p.scenes[2],duration:3,media:new Blob(["video"]),mediaType:"video",mediaSeconds:15};
+  p.scenes[2]=clip;assert.equal(sceneSeconds(clip),15);assert.equal(sceneNeedsMedia(clip),false);
+  const portable=portableStudioProject(p);
+  assert.equal(portable.scenes[2].media,undefined);assert.equal(sceneNeedsMedia(normalizeStudioProject(portable).scenes[2]),true);
+});
+test("local project persistence retains linked capture",async()=>{
+  const project=createStudioProject();project.scenes[2].media=new Blob(["screen"]);project.scenes[2].mediaType="image";
+  await writeStudioProject("capture-admin",project);
+  const loaded=normalizeStudioProject(await readStudioProject("capture-admin"));assert.equal(await loaded.scenes[2].media.text(),"screen");
+});
+test("capture contains the whole image and rendering uses the attached media only for layouts requiring it",()=>{
+  assert.deepEqual(containStudioMedia(1920,1080,0,0,960,540),{x:0,y:0,width:960,height:540});
+  assert.deepEqual(containStudioMedia(100,200,0,0,200,200),{x:50,y:0,width:100,height:200});
+  let calls=0;
+  const ctx=new Proxy({measureText:value=>({width:value.length*10}),drawImage:()=>{calls++;}},{get:(obj,key)=>obj[key]??(()=>{}),set:(obj,key,val)=>{obj[key]=val;return true;}});
+  const canvas={width:1280,height:720,getContext:()=>ctx};
+  const project=createStudioProject(), media={type:"image",element:{naturalWidth:1280,naturalHeight:720}};
+  for(const layout of ["board","dialogue","coaching","screen"])drawStudioFrame(canvas,project,{...project.scenes[0],layout},2,true,.5,media);
+  assert.equal(calls,2);
 });

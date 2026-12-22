@@ -1,3 +1,9 @@
+## 0.70.0
+
+- Permite escolher o layout de cada cena do Estúdio do Órbit, com apresentação em dupla, aula com tela real, tela cheia ou quadro ilustrativo.
+- Adiciona avatar personalizável do proprietário, vozes independentes e roteiro em diálogo.
+- Permite importar imagens e vídeos ou gravar uma aba do sistema e renderizar a captura com a narração.
+
 ## 0.69.0
 
 - Adiciona o Estúdio do Órbit ao administrador da plataforma, com roteiro por cenas, prévia animada e direção de voz.
