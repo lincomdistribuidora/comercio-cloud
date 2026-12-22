@@ -1,3 +1,8 @@
+## 0.73.6
+
+- Organiza o histórico de qualidade e segurança em cards recolhíveis por ano, mês e dia, no horário de Brasília.
+- Adiciona recolhimento automático de cards irmãos na documentação DEV, com chave de preferência local e ações globais preservadas.
+
 ## 0.73.5
 
 - Corrige vulnerabilidade na dependencia postcss-selector-parser.

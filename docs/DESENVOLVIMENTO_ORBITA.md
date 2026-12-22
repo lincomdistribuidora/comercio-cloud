@@ -118,3 +118,8 @@ O capítulo 5 verifica a branch atribuída nos dois modos, mas em simulação ex
 Capítulos, subetapas numeradas, blocos de comandos e orientações opcionais/FAQ podem ser recolhidos individualmente. Expandir/recolher todos também controla os níveis internos; o botão Copiar do bloco de comandos continua disponível quando o código está recolhido.
 
 Os comandos de revisão, comparação e envio verificam primeiro se a branch individual atribuída está ativa; se não estiver, interrompem sem trocar ou descartar alterações. Use a atualização da branch pessoal no capítulo 3 quando necessário. A comparação usa explicitamente origin/dev...refs/heads/<branch-atribuída> em contribuição real e refs/heads/dev...refs/heads/<branch-atribuída> em simulação para commits e lista mudanças locais de backend separadamente. Integrar dev é uma operação distinta, que exige árvore limpa e confirma a branch de destino antes do merge; o modo simulado não busca referências remotas. Nenhum desses comandos publica em main ou faz deploy.
+
+
+### Navegação e histórico de qualidade
+
+O histórico de qualidade pode ser recolhido completamente e é organizado por ano, mês e dia no horário de Brasília, com execuções recentes primeiro. No manual, Recolher automaticamente vem ligado: abrir um card recolhe seus irmãos do mesmo nível, sem apagar a seleção dos filhos. Desligue a chave para manter vários cards abertos; a preferência fica salva no navegador por conta DEV. Expandir todos e Recolher todos continuam disponíveis independentemente da chave.

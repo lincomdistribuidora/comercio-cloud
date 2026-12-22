@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
-import { Activity, AlertTriangle, CheckCircle2, Clock3, ExternalLink, RefreshCw, ShieldCheck } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, CalendarDays, ChevronRight, Clock3, ExternalLink, RefreshCw, ShieldCheck } from "lucide-react";
 import { formatDeveloperDate as formatDate } from "../domain/developerGuide";
+import { groupQualityReports } from "../domain/qualityTimeline";
 import { firebase } from "../infrastructure/firebase";
 
 const statusLabel = status => ({
@@ -32,6 +33,17 @@ const formatBytes = value => {
   }
   return size.toFixed(1) + " " + unit;
 };
+
+function TimelineGroup({ label, count, children }) {
+  const [open,setOpen]=useState(false);
+  return <details onToggle={event=>setOpen(event.currentTarget.open)} className="rounded-xl border border-slate-200 dark:border-slate-700">
+    <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl bg-slate-50 px-3 py-3 text-sm font-semibold dark:bg-slate-800/70">
+      <ChevronRight size={17} className={"shrink-0 transition-transform "+(open?"rotate-90":"")}/><CalendarDays size={17} className="shrink-0 text-cyan-600 dark:text-cyan-300"/>
+      <span className="flex-1 capitalize">{label}</span><span className="text-xs font-normal text-slate-500 dark:text-slate-400">{count} {count===1?"execução":"execuções"}</span>
+    </summary>
+    <div className="space-y-3 p-2 sm:p-3">{children}</div>
+  </details>;
+}
 
 export function DeveloperQualityTimeline() {
   const [reports, setReports] = useState([]);
@@ -71,15 +83,16 @@ export function DeveloperQualityTimeline() {
     return () => { active = false; };
   }, []);
 
-  return <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 sm:p-5">
+  const {sorted,years} = groupQualityReports(reports);
+  return <details className="group/quality mt-5 rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+    <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-4 sm:px-5">
+      <Activity className="shrink-0 text-cyan-600" size={20}/>
+      <span className="min-w-0 flex-1"><span className="block text-lg font-semibold">Qualidade e segurança do Órbita</span><span className="block text-xs text-slate-500 dark:text-slate-400">{loading?"Carregando histórico…":error?"Erro ao carregar histórico":reports.length+" "+(reports.length===1?"execução":"execuções")+" · histórico por data"}</span></span>
+      <ChevronRight size={20} className="shrink-0 transition-transform group-open/quality:rotate-90"/>
+    </summary>
+    <div className="space-y-3 border-t border-slate-200 p-4 dark:border-slate-700 sm:p-5">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="flex items-start gap-3">
-        <Activity className="mt-1 text-cyan-600" size={20}/>
-        <div>
-          <h3 className="text-lg font-semibold">Qualidade e segurança do Órbita</h3>
-          <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">Histórico por atualização integrada na branch dev. A execução automática acompanha ESLint, testes, build e vulnerabilidades; cada registro mantém o link do workflow no GitHub.</p>
-        </div>
-      </div>
+      <p className="max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">Histórico por atualização integrada na branch dev, organizado por ano, mês e dia (horário de Brasília). Cada execução mantém seu link do workflow no GitHub.</p>
       <button type="button" onClick={() => { setLoading(true); setError(""); void refresh(); }} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50 dark:border-slate-600">
         <RefreshCw size={15} className={loading ? "animate-spin" : ""}/>{loading ? "Atualizando…" : "Atualizar histórico"}
       </button>
@@ -89,7 +102,7 @@ export function DeveloperQualityTimeline() {
       <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><p className="text-xs font-semibold text-slate-500">ESLint</p><p className="mt-1 text-sm">Erros e avisos registrados em cada execução.</p></div>
       <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><p className="text-xs font-semibold text-slate-500">Sonar</p><p className="mt-1 text-sm">Cobertura e Quality Gate aparecerão quando o Sonar for configurado.</p></div>
       <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><p className="text-xs font-semibold text-slate-500">Vulnerabilidades</p><p className="mt-1 text-sm">Contagem por severidade do npm audit, frontend e Functions.</p></div>
-      <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-3 dark:border-cyan-900 dark:bg-cyan-950/30"><p className="text-xs font-semibold text-cyan-800 dark:text-cyan-200">Último build · v{reports[0]?.version || "—"}</p><p className="mt-1 text-lg font-bold">{formatBytes(reports[0]?.buildMetrics?.totalBytes)}</p><p className="text-xs text-slate-600 dark:text-slate-300">gzip {formatBytes(reports[0]?.buildMetrics?.totalGzipBytes)} · {numberOrDash(reports[0]?.buildMetrics?.assetCount)} arquivos</p>{reports[1]?.buildMetrics?.totalBytes && reports[0]?.buildMetrics?.totalBytes ? <p className="mt-1 text-xs">Variação: {reports[0].buildMetrics.totalBytes >= reports[1].buildMetrics.totalBytes ? "+" : "−"}{formatBytes(Math.abs(reports[0].buildMetrics.totalBytes - reports[1].buildMetrics.totalBytes))} em relação à versão anterior</p> : <p className="mt-1 text-xs text-slate-500">A comparação aparece após a próxima execução.</p>}</div>
+      <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-3 dark:border-cyan-900 dark:bg-cyan-950/30"><p className="text-xs font-semibold text-cyan-800 dark:text-cyan-200">Último build · v{sorted[0]?.version || "—"}</p><p className="mt-1 text-lg font-bold">{formatBytes(sorted[0]?.buildMetrics?.totalBytes)}</p><p className="text-xs text-slate-600 dark:text-slate-300">gzip {formatBytes(sorted[0]?.buildMetrics?.totalGzipBytes)} · {numberOrDash(sorted[0]?.buildMetrics?.assetCount)} arquivos</p>{sorted[1]?.buildMetrics?.totalBytes && sorted[0]?.buildMetrics?.totalBytes ? <p className="mt-1 text-xs">Variação: {sorted[0].buildMetrics.totalBytes >= sorted[1].buildMetrics.totalBytes ? "+" : "−"}{formatBytes(Math.abs(sorted[0].buildMetrics.totalBytes - sorted[1].buildMetrics.totalBytes))} em relação à versão anterior</p> : <p className="mt-1 text-xs text-slate-500">A comparação aparece após a próxima execução.</p>}</div>
     </div>
 
     {warning && <p role="status" className="mt-4 text-sm text-amber-700 dark:text-amber-300">{warning}</p>}
@@ -101,8 +114,11 @@ export function DeveloperQualityTimeline() {
       <a className="mt-2 inline-flex items-center gap-1 font-semibold text-cyan-700 underline dark:text-cyan-300" href="https://github.com/lincomdistribuidora/comercio-cloud/actions" target="_blank" rel="noreferrer">Ver Actions no GitHub <ExternalLink size={13}/></a>
     </div>}
 
-    {!loading && reports.length > 0 && <ol className="mt-5 space-y-4">
-      {reports.map(report => <li key={report.id} className="relative rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+    {!loading && years.length > 0 && <div className="mt-5 space-y-3">
+      {years.map(year=><TimelineGroup key={year.key} label={year.label} count={year.count}>
+        {year.months.map(month=><TimelineGroup key={month.key} label={month.label} count={month.count}>
+          {month.days.map(day=><TimelineGroup key={day.key} label={day.label} count={day.reports.length}>
+            <ol className="space-y-3">{day.reports.map(report => <li key={report.id} className="relative rounded-xl border border-slate-200 p-4 dark:border-slate-700">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><p className="flex items-center gap-2 font-semibold"><Clock3 size={15}/>{formatDate(report.createdAt)}</p><p className="mt-1 text-xs text-slate-500">v{report.version || "—"} · branch <code>{report.branch || "dev"}</code> · commit <code>{String(report.commit || "").slice(0, 8) || "—"}</code></p></div>
           {report.runUrl && <a className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-700 underline dark:text-cyan-300" href={report.runUrl} target="_blank" rel="noreferrer">Abrir logs da execução <ExternalLink size={13}/></a>}
@@ -114,8 +130,12 @@ export function DeveloperQualityTimeline() {
           <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800"><p className="text-xs font-semibold"><ShieldCheck className="mr-1 inline" size={14}/>Sonar</p><p className="mt-1 text-sm">{Number.isFinite(report.sonar?.coverage) ? report.sonar.coverage.toFixed(1) + "% de cobertura" : "Cobertura —"}</p><p className={"mt-1 text-xs " + statusTone(report.sonar?.status)}>{statusLabel(report.sonar?.status)}</p></div>
         </div>
         {report.lint?.findings?.length > 0 && <details className="mt-3 rounded-lg border border-amber-200 p-3 dark:border-amber-900"><summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><AlertTriangle size={15}/>Ver apontamentos ESLint ({report.lint.findings.length} exibidos)</summary><ul className="mt-3 space-y-2">{report.lint.findings.map((finding,index)=><li key={report.id + "-" + index} className="border-t border-slate-200 pt-2 text-xs dark:border-slate-700"><p className="font-semibold">{finding.severity === 2 ? "Erro" : "Aviso"} · {finding.rule} · {finding.file}{finding.line ? ":" + finding.line : ""}</p><p className="mt-1 text-slate-600 dark:text-slate-300">{finding.message}</p></li>)}</ul></details>}
-      </li>)}
-    </ol>}
-  </section>;
+      </li>)}</ol>
+          </TimelineGroup>)}
+        </TimelineGroup>)}
+      </TimelineGroup>)}
+    </div>}
+    </div>
+  </details>;
 }
 
