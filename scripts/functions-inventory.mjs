@@ -70,7 +70,13 @@ async function main() {
   if(args[0]==="--deploy") {
     const name=args[1];
     if(args.length!==2||!Object.hasOwn(main.functions,name))throw new Error("Informe uma Function exportada em origin/main.");
-    if(git("branch","--show-current")!=="main"||git("rev-parse","HEAD")!==main.commit||git("status","--porcelain"))throw new Error("Deploy exige main local limpa e igual à origin/main.");
+    const branch=git("branch","--show-current"), head=git("rev-parse","HEAD"), dirty=git("status","--porcelain");
+    if(branch!=="main"||head!==main.commit||dirty)throw new Error(
+      "Deploy exige main local limpa e igual à origin/main.\n"+
+      "Branch: "+(branch||"(HEAD destacado)")+" · HEAD: "+head+" · origin/main: "+main.commit+
+      (dirty?"\nArquivos pendentes:\n"+dirty:"")+
+      "\nRevise git diff e git status. Preserve alterações legítimas em commit na branch DEV ou stash seletivo; não use reset/clean para contornar a proteção."
+    );
     const before=liveFunctions()[name];
     const result=spawnSync(process.execPath,["scripts/deploy-functions-sequential.mjs","--name",name,"--project",project],{cwd:root,stdio:"inherit"});
     if(result.status!==0)throw new Error("Deploy falhou: nenhum recibo registrado.");

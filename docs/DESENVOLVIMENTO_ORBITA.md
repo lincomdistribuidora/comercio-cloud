@@ -37,3 +37,39 @@ O comando chama o deploy sequencial existente para um endpoint, verifica revisã
 - Portas: identificar processo antes de encerrar; nunca finalizar processos não reconhecidos.
 - Credenciais: rotacionar/revogar na origem, notificar administração, nunca colar valores em IA. Para chave de criptografia, planejar migração. Secrets de produção gerenciados apenas pela administração.
 - Se a regra de aprovação do último push bloquear: revisão independente, não remover proteção por conta própria.
+
+## Roteiro prático: implementar, validar e compartilhar com IA
+
+1. Na página Sócio → Desenvolver com Órbita, configure o caminho absoluto e o terminal. Use os botões de copiar para clonar/atualizar a branch pessoal. Confirme `git status --short --branch` antes de editar. Não use a main para desenvolvimento.
+2. Defina a tarefa, perfil, critérios de aceite e teste com dados fictícios. Utilize o prompt de desenvolvimento para ChatGPT ou trabalhe localmente. Após a IA publicar na branch pessoal, atualize-a pelo capítulo Ambiente local.
+3. Revise `git diff`, `git diff --cached` e os arquivos alterados. Adicione somente os arquivos pretendidos e crie um commit. Se a branch precisa de mudanças de dev, integre-as na sua branch limpa e resolva os conflitos antes dos testes; não use force push.
+4. Execute `npm run quality:share` na raiz (todos os terminais). O comando executa a qualidade e cria **um ZIP novo em temp/quality-reports/** mesmo se houver etapas falhas. A saída indica o nome exato; não compacte toda a pasta temp. O ZIP lista somente saídas da execução atual, não inclui .env, dados de emulação, recibos ou logs antigos. Logs de testes podem conter informações sensíveis: revise antes de compartilhar. Não edite o código durante a execução.
+5. Na aba Qualidade, importe **temp/quality-reports/summary.json**. Deve ser da branch atribuída, com commit e data identificados. Uma árvore alterada ou relatório antigo não comprova o commit. Sonar sem token é não executado; testes ignorados e quality gate exigem verificação própria.
+6. Use o botão para copiar o prompt de análise, abra ChatGPT e anexe manualmente o ZIP mais recente. Peça correção das falhas sem reduzir segurança. Use o FAQ pesquisável para encontrar prompts e comandos por erro. Gere relatório novamente após a correção e novo commit.
+7. Revise a PR: objetivo, versão, commit, requisitos, evidências de teste (inclusive ignorados), mudanças de backend, riscos e validação manual. Envie a branch pessoal e abra PR para dev. Acompanhe Actions no commit atual; corrija falhas na mesma branch. A administração revisa e integra, testa dev, abre PR dev → main, aguarda checks e revisores e somente então autoriza merge e publicação.
+8. No Render, confira a versão e o deploy do commit da main. O frontend e as Functions podem ter versões diferentes. O administrador consulta o inventário e publica só endpoints comprovadamente necessários. Importe **temp/functions-inventory/report.json** em Administração → Desenvolvedores → Functions · GitHub e Firebase produção. Não confunda com o summary.json da qualidade.
+
+### Diagnóstico de bloqueio de deploy
+
+Na máquina administrativa, antes de qualquer deploy:
+
+```
+git fetch origin
+git branch --show-current
+git status --short --branch
+git rev-parse HEAD
+git rev-parse origin/main
+git diff -- functions/package.json functions/package-lock.json
+```
+
+A branch tem que ser main, os hashes devem coincidir e o status não pode listar arquivos. Revise mudanças legítimas e preserve-as em uma branch de desenvolvimento ou stash seletivo, nunca descarte tudo com reset/clean. `temp/` e `.emulator-data/` são ignorados no Git (preserve os recibos e os dados locais). Execute `npm ci --prefix functions`, confira novamente o status e, somente com autorização, use o comando de deploy granular acima. O script não permite contornar a proteção e agora informa os arquivos pendentes.
+
+### Outros erros recorrentes
+- **npm ci / ERESOLVE:** confira Node 22 e divergência de manifest/lockfile nas duas pastas; corrija na branch pessoal, sem force ou legacy-peer-deps.
+- **Relatório de branch incorreta:** faça pull da branch atribuída e gere nova execução; não edite o JSON para passar na validação.
+- **Build top-level await, MIME text/jsx ou tela branca:** investigue logs do build e console/rede; preserve o target e confirme o artefato no ambiente correto.
+- **i18n:** chave objeto em vez de string ou tradução ausente; revise PT/EN/JA e teste no navegador.
+- **Testes ignorados:** informe requisitos de emulador/FFmpeg; não confunda skipped com sucesso.
+- **Sonar:** consultar quality gate real e cobertura; se não executou, declare a limitação e não compartilhe tokens.
+- **PR bloqueada:** conferir Actions, checks obrigatórios e revisão independente. Nunca desativar proteções para publicar.
+- **Firebase permission-denied/internal:** reproduzir no emulador com perfil fictício e revisar regras, autorização e isolamento entre tenants; nunca desabilitar regras.

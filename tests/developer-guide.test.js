@@ -12,3 +12,19 @@ test("commands safely interpolate branch and directory for PowerShell, Git Bash,
   assert.match(developerPrompt(branch,"Corrija checkout"),/dev-orbita-yuri/);
   assert.equal(formatDeveloperDate("2026-12-22T15:27:00Z"),"22/12/2026 12:27:00");
 });
+
+test("quality import distinguishes wrong branch, dirty tree, missing steps and optional Sonar", async()=>{
+  const {parseDeveloperQuality, QUALITY_STAGES, qualityPrompt}=await import("../src/domain/developerGuide.js");
+  const branch="dev-orbita-yuri";
+  const report={branch,commit:"a".repeat(40),version:"0.73.0",createdAt:"2026-12-22T15:00:00Z",dirty:false,changedDuringRun:false,lint:{errors:0,warnings:0},results:QUALITY_STAGES.map(name=>({name,exitCode:name==="sonar"?null:0,skipped:name==="sonar"}))};
+  assert.equal(parseDeveloperQuality(report,branch).passed,true);
+  assert.equal(parseDeveloperQuality({...report,dirty:true},branch).passed,false);
+  assert.equal(parseDeveloperQuality({...report,dirty:undefined},branch).confirmed,false);
+  assert.equal(parseDeveloperQuality({...report,results:report.results.slice(1)},branch).passed,false);
+  assert.equal(parseDeveloperQuality({...report,lint:{errors:0,warnings:1}},branch).passed,false);
+  assert.throws(()=>parseDeveloperQuality({...report,branch:"main"},branch),/Branch do relatório: main/);
+  assert.throws(()=>parseDeveloperQuality({...report,commit:""},branch),/Commit/);
+  assert.throws(()=>parseDeveloperQuality({rows:[]},branch),/summary.json/);
+  assert.match(qualityPrompt(branch),/PR para dev, não main/);
+  for(const terminal of ["powershell","gitbash","cmd","linux","mac"]) assert.match(developerCommands(terminal,"/tmp/orbita",branch).quality,/npm run quality:share/);
+});

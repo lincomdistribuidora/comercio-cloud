@@ -45,14 +45,36 @@ export function developerCommands(terminal, directory, branch) {
     emulator: block("firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage"),
     app: block("npm run dev -- --mode emulator"),
     versions: block("git branch --show-current", "git log -1 --format=%h-%cI", "node --version", "npm --version", "java -version", "git --version", "gh --version", "firebase --version", "node -p \"require('./package.json').version\"", "npm ls eslint vite react", "npm --prefix functions ls firebase-functions firebase-admin"),
-    quality: block("npm run i18n:check", "npm run quality:report"),
+    quality: block("git status --short --branch", "npm run quality:share"),
+    diagnosis: block("git status --short --branch", "git diff --stat", "git diff -- functions/package.json functions/package-lock.json"),
+    review: block("git status --short --branch", "git diff", "git diff --cached", "git log -5 --oneline"),
+    syncDev: block("git fetch origin dev", "git switch " + validBranch, "git merge --no-edit origin/dev"),
     changes: block("git fetch origin dev", "git diff --stat origin/dev...HEAD", "git diff --name-only origin/dev...HEAD -- functions firebase.json firestore.rules firestore.indexes.json storage.rules"),
-    push: block("git branch --show-current", "git status --short", "git push origin " + validBranch + ":refs/heads/" + validBranch),
+    push: block("git switch " + validBranch, "git branch --show-current", "git status --short", "git push origin " + validBranch + ":refs/heads/" + validBranch),
     timeout: block(terminal === "powershell" ? '$env:FUNCTIONS_DISCOVERY_TIMEOUT="60"' : terminal === "cmd" ? "set FUNCTIONS_DISCOVERY_TIMEOUT=60" : "export FUNCTIONS_DISCOVERY_TIMEOUT=60", "firebase emulators:start --project demo-orbita-local --only auth,firestore,functions,storage"),
   };
 }
 export function developerPrompt(branch, request) {
   return "Repositório lincomdistribuidora/comercio-cloud. Trabalhe exclusivamente na minha branch " + (developerBranch(branch) || "[branch atribuída]") + ". Não altere dev/main, regras de proteção, secrets ou produção. " + request + " Preserve outros módulos, revise o diff, use Node 22 e execute npm run i18n:check e npm run quality:report. Corrija erros, avisos e vulnerabilidades sem suprimir regras ou usar npm audit fix --force. Informe arquivos, testes realmente executados, limitações, Functions afetadas e comandos para testar localmente. Não faça merge ou deploy.";
+}
+export const QUALITY_STAGES = ["eslint","i18n","audit-root","audit-functions","tests-root","functions-check","tests-functions","build-emulator","build-metrics","sonar"];
+export function parseDeveloperQuality(data, branch) {
+  if (!branch || !data || !Array.isArray(data.results)) throw new Error("Selecione temp/quality-reports/summary.json (não o report.json do Firebase ou o ZIP).");
+  if (data.branch !== branch) throw new Error("Branch do relatório: " + String(data.branch || "não identificada").slice(0,100) + ". Branch atribuída: " + branch + ". Atualize a branch correta e gere um novo relatório.");
+  if (!/^[a-f0-9]{40}$/.test(data.commit || "")) throw new Error("Commit ausente ou inválido. Gere novamente o relatório na pasta Git do projeto.");
+  if (typeof data.createdAt !== "string" || !Number.isFinite(new Date(data.createdAt).getTime())) throw new Error("Data do relatório inválida. Gere um novo relatório.");
+  const results = QUALITY_STAGES.map(name => {
+    const entries = data.results.filter(result => result?.name === name);
+    const result = entries.length === 1 ? entries[0] : null;
+    return {name, exitCode:Number.isInteger(result?.exitCode)?result.exitCode:null, skipped:result?.skipped===true};
+  });
+  const lint = {errors:Number.isInteger(data.lint?.errors)?data.lint.errors:null,warnings:Number.isInteger(data.lint?.warnings)?data.lint.warnings:null};
+  const confirmed = data.dirty === false && data.changedDuringRun === false;
+  const passed = confirmed && lint.errors===0 && lint.warnings===0 && results.every(result=>result.exitCode===0&&!result.skipped || result.name==="sonar"&&result.skipped);
+  return {version:String(data.version||"").slice(0,40),branch,commit:data.commit,createdAt:data.createdAt,results,lint,confirmed,passed,dirty:data.dirty===true||data.changedDuringRun===true};
+}
+export function qualityPrompt(branch) {
+  return developerPrompt(branch,"Analise o ZIP da execução atual de qualidade que vou anexar. Identifique versão, branch, commit, data, mudanças locais, ESLint, vulnerabilidades, testes (inclusive ignorados), build e Sonar. Diferencie sucesso, falha e ausência de evidência. Se houver falhas, proponha correções e comandos de reteste. Informe se posso abrir PR para dev, não main; se houver Functions alteradas, informe as candidatas ao administrador, sem publicar. Não presuma versões em produção.");
 }
 export const formatDeveloperDate = value => {
   if (!value || !Number.isFinite(new Date(value).getTime())) return "—";

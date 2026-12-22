@@ -1,3 +1,10 @@
+## 0.73.0
+
+- Amplia o guia DEV com fluxo de contribuição, revisão, publicação administrativa, FAQ pesquisável e prompts por problema.
+- Gera pacote ZIP da execução atual de qualidade, inclusive em caso de falhas; identifica branch, commit e alterações locais.
+- Melhora o diagnóstico de importação de relatórios e do bloqueio de deploy com árvore local suja, sem relaxar proteções.
+- Ignora arquivos temporários e dados dos emuladores no Git.
+
 ## 0.72.0
 
 - Organiza documentação DEV por capítulos, com comandos personalizados por branch, diretório e terminal, integração ChatGPT, checklist e FAQ.
