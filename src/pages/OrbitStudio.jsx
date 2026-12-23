@@ -26,6 +26,7 @@ function StudioEditor({ uid }) {
   const [voiceRefresh,setVoiceRefresh]=useState(0);
   const [renderPhase,setRenderPhase]=useState("");
   const [mp4Ready,setMp4Ready]=useState(false);
+  const [mp4Refresh,setMp4Refresh]=useState(0);
   const [mp4Checking,setMp4Checking]=useState(import.meta.env.DEV);
   const [outputFormat,setOutputFormat]=useState("webm");
   const [status, setStatus] = useState("");
@@ -69,9 +70,9 @@ function StudioEditor({ uid }) {
   useEffect(()=>{
     const controller=new AbortController();
     if(!import.meta.env.DEV)return ()=>controller.abort();
-    studioMp4Available(controller.signal).then(value=>{if(!controller.signal.aborted){setMp4Ready(value);if(value)setOutputFormat("mp4");}}).catch(()=>{}).finally(()=>{if(!controller.signal.aborted)setMp4Checking(false);});
+    studioMp4Available(controller.signal).then(value=>{if(!controller.signal.aborted){setMp4Ready(value);setOutputFormat(value?"mp4":"webm");}}).catch(()=>{if(!controller.signal.aborted){setMp4Ready(false);setOutputFormat("webm");}}).finally(()=>{if(!controller.signal.aborted)setMp4Checking(false);});
     return ()=>controller.abort();
-  },[]);
+  },[mp4Refresh]);
   useEffect(()=>{
     const controller=new AbortController();
     if(!import.meta.env.DEV)return ()=>controller.abort();
@@ -459,9 +460,9 @@ function StudioEditor({ uid }) {
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <Field label="Formato de saída"><select className={control} value={outputFormat} onChange={event=>setOutputFormat(event.target.value)} disabled={!!busy||mp4Checking}>
           <option value="webm">WebM (reprodução no navegador)</option>
-          <option value="mp4" disabled={!mp4Ready}>MP4 · H.264/AAC (FFmpeg local)</option>
+          <option value="mp4" disabled={!mp4Ready}>MP4 · H.264/AAC (WhatsApp / FFmpeg local)</option>
         </select></Field>
-        <p className={info}>{mp4Checking?"Verificando FFmpeg…":mp4Ready?"FFmpeg encontrado. O MP4 passa por conversão e validação antes do download.":"Para MP4 compatível com o Windows, instale FFmpeg e reinicie o Vite. Enquanto isso, exporte WebM e abra no Chrome ou Edge."}</p>
+        <div><p className={info}>{mp4Checking?"Verificando FFmpeg…":mp4Ready?"FFmpeg e FFprobe encontrados. MP4 H.264/AAC é indicado para compartilhamento, inclusive no WhatsApp; tamanho e duração ainda podem limitar o envio.":"Para MP4, instale FFmpeg e FFprobe, reabra o terminal e reinicie o Vite. WebM continua disponível para reprodução no navegador."}</p>{import.meta.env.DEV&&<div className="mt-2 flex flex-wrap items-center gap-2"><Button secondary disabled={!!busy||mp4Checking} onClick={()=>{setMp4Checking(true);setMp4Refresh(value=>value+1);}}>Verificar FFmpeg</Button><a className="text-xs underline" href="https://github.com/lincomdistribuidora/comercio-cloud/blob/dev/docs/estudio-orbit.md" target="_blank" rel="noreferrer">Como instalar</a></div>}</div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button disabled={exportDisabled||!exportSelection.length} onClick={()=>void exportVideo("selection")}>Exportar seleção ({exportSelection.length})</Button>
@@ -469,7 +470,7 @@ function StudioEditor({ uid }) {
         <Button secondary disabled={!!busy||!format||voiceLoading||mp4Checking} onClick={()=>void exportVideo("all",true)}>Exportar rascunho</Button>
       </div>
       {substituteVoices.length>0&&<p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Voz salva indisponível; prévia e vídeo usam a alternativa local: {substituteVoices.join("; ")}.</p>}
-      <p className={"mt-3 "+info}>A narração automática usa o Windows local, sem pedir captura de tela. Se nenhuma voz direta estiver disponível, atualize as vozes em Direção de voz.</p>
+      <p className={"mt-3 "+info}>A narração automática usa Windows ou Kokoro local, sem pedir captura de tela. Se nenhuma voz direta estiver disponível, atualize as vozes em Direção de voz.</p>
       <div className="mt-3">{exportFeedbackPanel()}</div>
       <p className={"mt-3 "+info}>Rascunho, cena e vídeo final incluem a narração da prévia. Todos os modos permitem capturas de tela pendentes, mantendo a composição da prévia. A gravação usa WebM e verifica a duração; com FFmpeg local, o MP4 é finalizado em H.264/AAC. Não é baixado um arquivo que falhar na validação. Os personagens são ilustrativos. As cenas de demonstração exibem apenas as capturas vinculadas por você; o estúdio não executa operações ou consulta dados comerciais automaticamente.</p>
     </Card>

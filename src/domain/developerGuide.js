@@ -49,6 +49,16 @@ export function developerKokoroCommands(terminal, directory) {
     test: block("node --test tests/orbit-studio-kokoro.test.js"),
   };
 }
+// Optional multimedia tools are installed explicitly, never by npm ci.
+export function developerFfmpegCommands(terminal, directory) {
+  const {block} = commandContext(terminal,directory);
+  const windows = ["powershell","cmd","gitbash"].includes(terminal);
+  return {
+    install: windows ? "winget install --id Gyan.FFmpeg --exact" : terminal === "mac" ? "brew install ffmpeg" : "sudo apt update && sudo apt install ffmpeg",
+    verify: block("ffmpeg -version", "ffprobe -version", "node --input-type=module -e \"import {studioFfmpegAvailable} from './server/studioVideoExport.js'; if(await studioFfmpegAvailable()){console.log('FFmpeg pronto: libx264, AAC e FFprobe')}else{console.error('FFmpeg indisponivel ou sem codificadores');process.exit(1)}\""),
+    test: block("node --test tests/orbit-studio-video-export.test.js"),
+  };
+}
 export function developerLocalCommands(terminal, directory) {
   const {block,setEnv} = commandContext(terminal,directory);
   const env = terminal === "powershell" ? [

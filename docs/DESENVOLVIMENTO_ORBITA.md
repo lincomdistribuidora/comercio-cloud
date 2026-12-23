@@ -130,3 +130,8 @@ O histórico de qualidade pode ser recolhido completamente e é organizado por a
 O Python 3.12 e o pip **não são dependências obrigatórias** do desenvolvimento do Órbita. Os comandos comuns de npm, Firebase Emulator e Vite e o workflow de qualidade permanecem independentes. As vozes Windows existentes continuam funcionando sem Kokoro.
 
 Somente desenvolvedores que testarem a síntese Kokoro devem preparar o ambiente, uma vez em cada clone/máquina, seguindo a [documentação técnica](ESTUDIO_KOKORO.md). Na documentação do portal de sócios, capítulo **3 → 3.7**, selecione seu terminal e diretório para copiar os comandos de preparo e teste. O FAQ inclui diagnóstico de Python, pip, eSpeak NG e vozes indisponíveis. A instalação fica em ambiente virtual local e ignorado pelo Git, sem dependências no Firebase/Render. O pip normalmente vem com Python/venv. Há uma opção JavaScript (kokoro-js), mas a compatibilidade em português brasileiro e com as exportações do Órbita ainda precisa ser validada antes de substituir a integração Python. O teste de WAV real exige modelo preparado; um teste ignorado não comprova áudio.
+
+
+## Estúdio do Órbit — FFmpeg e MP4 (opcional)
+
+No portal de sócios, acesse capítulo **3 → 3.8**. Instale FFmpeg e FFprobe somente se precisar gerar/testar MP4 no ambiente local. Os comandos de instalação, verificação e teste são adaptados ao terminal. Não é requisito para npm ci, demais módulos, Kokoro, Firebase ou Render. O formato MP4 com H.264/yuv420p e AAC (se houver áudio) é indicado para compartilhamento, inclusive WhatsApp; tamanho e duração ainda podem limitar o envio. Veja [manual de exportação](estudio-orbit.md).

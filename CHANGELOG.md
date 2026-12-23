@@ -1,3 +1,7 @@
+## 0.73.9
+
+- Documenta instalação opcional do FFmpeg e FFprobe por terminal, validação MP4 e FAQ; adiciona verificação de disponibilidade no Estúdio e orientações de compartilhamento.
+
 ## 0.73.8
 
 - Documenta no portal de sócios a instalação opcional do Kokoro por máquina/clone, com comandos personalizados em cinco terminais, FAQ e teste WAV; Python/pip não são requisitos gerais do Órbita.
