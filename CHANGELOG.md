@@ -1,3 +1,7 @@
+## 0.73.7
+
+- Adiciona o Kokoro-82M opcional ao Estúdio do Órbit, com três vozes pt-BR, preparo local e síntese offline compartilhada entre prévia e exportação. Mantém as vozes Windows e os áudios personalizados.
+
 ## 0.73.6
 
 - Organiza o histórico de qualidade e segurança em cards recolhíveis por ano, mês e dia, no horário de Brasília.

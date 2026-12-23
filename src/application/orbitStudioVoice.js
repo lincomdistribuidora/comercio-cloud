@@ -9,17 +9,25 @@ export function matchNativeVoice(browserVoice, nativeVoices) {
   return nativeVoices.find(v=>v.lang.toLowerCase().replace("_","-")===lang && nameKey(v.name)===name)||null;
 }
 export function studioVoiceChoices(browserVoices,nativeVoices){
+  const windows=nativeVoices.filter(voice=>voice.engine!=="kokoro");
   const choices=browserVoices.filter(v=>/^pt/i.test(v.lang));
-  for(const voice of nativeVoices){
+  for(const voice of windows){
     if(!choices.some(v=>matchNativeVoice(v,[voice]))) choices.push({voiceURI:"native:"+voice.id,name:voice.name,lang:voice.lang,localService:true,nativeOnly:true});
   }
   // Expose directly synthesizable voices whenever installed. Browser-only
   // choices remain available for a visual/audible preview if none are found.
-  const direct=choices.filter(voice=>matchNativeVoice(voice,nativeVoices));
-  return direct.length?direct:choices;
+  const direct=choices.filter(voice=>matchNativeVoice(voice,windows));
+  const kokoro=nativeVoices.filter(voice=>voice.engine==="kokoro").map(voice=>({voiceURI:"native:"+voice.id,name:voice.name,lang:voice.lang,localService:true,nativeOnly:true,engine:"kokoro"}));
+  return [...(direct.length?direct:choices),...kokoro];
 }
 export function chooseStudioVoice(settings,choices){
-  return choices.find(v=>v.voiceURI===settings?.uri)||choices.find(v=>/^pt[-_]BR$/i.test(v.lang)&&v.localService)||choices.find(v=>/^pt[-_]BR$/i.test(v.lang))||null;
+  const saved=choices.find(v=>v.voiceURI===settings?.uri);
+  if(saved)return saved;
+  // An explicitly selected neural voice must never silently become a Windows voice.
+  if(settings?.uri?.startsWith("native:kokoro:"))return null;
+  const windows=choices.filter(v=>v.engine!=="kokoro");
+  const fallback=windows.length?windows:settings?.uri?[]:choices;
+  return fallback.find(v=>/^pt[-_]BR$/i.test(v.lang)&&v.localService)||fallback.find(v=>/^pt[-_]BR$/i.test(v.lang))||null;
 }
 async function requestVoice(input, signal){
   const result=await fetch("/__orbita-studio-voice",{method:"POST",headers:{"Content-Type":"application/json","X-Orbita-Studio":"1"},body:JSON.stringify(input),signal,cache:"no-store"});
@@ -35,12 +43,12 @@ export async function listNativeStudioVoices(signal){
 }
 export async function generateNativeStudioVoice(project,scene,choice,nativeVoices,signal) {
   const match=matchNativeVoice(choice,nativeVoices);
-  if(!match)throw new Error("A voz '"+(choice?.name||"não selecionada")+"' não está disponível para gerar WAV no Windows. Selecione uma voz com indicação de exportação ou vincule um áudio próprio.");
+  if(!match)throw new Error("A voz '"+(choice?.name||"não selecionada")+"' não está disponível para gerar WAV local. Selecione uma voz com indicação de geração direta ou vincule um áudio próprio.");
   const settings=studioVoiceFor(project,scene);
   const response=await requestVoice({action:"synthesize",voiceId:match.id,text:scene.narration,rate:settings.rate,pitch:settings.pitch},signal);
   if(!response.headers.get("content-type")?.startsWith("audio/wav"))throw new Error("O serviço local não retornou áudio WAV.");
   const blob=await response.blob();
-  if(blob.size<44)throw new Error("O Windows retornou um áudio vazio.");
+  if(blob.size<44)throw new Error("O motor local retornou um áudio vazio.");
   return blob;
 }
 
