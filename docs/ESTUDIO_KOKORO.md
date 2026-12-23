@@ -4,6 +4,8 @@ O Estúdio mantém as vozes Windows SAPI/WinRT e as opções do navegador. Kokor
 
 Kokoro suporta velocidade; volume é aplicado pelo Estúdio. O tom ajustável (pitch) não está disponível nesse motor. A qualidade das pronúncias deve ser avaliada ouvindo as falas. O primeiro preparo baixa pesos públicos do modelo e vozes; requer internet, espaço em disco (Python, PyTorch e os pesos), e pode demorar. Depois, a síntese usa CPU e cache offline. Nenhum roteiro é enviado ao modelo hospedado, ao Firebase ou a um serviço de IA pago. O recurso é exclusivo do Vite local nos modos emulator/local.
 
+**Não é requisito geral do projeto:** Python, pip e pesos são necessários apenas para quem efetivamente testa Kokoro, não para as vozes Windows, os emuladores, os demais módulos ou os checks comuns. O manual interativo no portal de sócios (capítulo 3.7) gera comandos para PowerShell, CMD, Git Bash, Linux e macOS. O pip normalmente é fornecido pelo Python/venv, sem instalação global adicional.
+
 ## Preparar no Windows (PowerShell)
 
 Instale Python 3.12 x64 (https://www.python.org/downloads/) caso necessário. Se o eSpeak NG não estiver disponível, instale a versão Windows x64 do projeto oficial (https://github.com/espeak-ng/espeak-ng/releases). O pacote misaki também pode fornecer o carregador eSpeak; se a preparação falhar, revise essa instalação.

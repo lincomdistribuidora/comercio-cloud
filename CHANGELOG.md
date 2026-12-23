@@ -1,3 +1,7 @@
+## 0.73.8
+
+- Documenta no portal de sócios a instalação opcional do Kokoro por máquina/clone, com comandos personalizados em cinco terminais, FAQ e teste WAV; Python/pip não são requisitos gerais do Órbita.
+
 ## 0.73.7
 
 - Adiciona o Kokoro-82M opcional ao Estúdio do Órbit, com três vozes pt-BR, preparo local e síntese offline compartilhada entre prévia e exportação. Mantém as vozes Windows e os áudios personalizados.

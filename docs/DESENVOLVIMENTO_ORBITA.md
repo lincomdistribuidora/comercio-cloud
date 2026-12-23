@@ -123,3 +123,10 @@ Os comandos de revisão, comparação e envio verificam primeiro se a branch ind
 ### Navegação e histórico de qualidade
 
 O histórico de qualidade pode ser recolhido completamente e é organizado por ano, mês e dia no horário de Brasília, com execuções recentes primeiro. No manual, Recolher automaticamente vem ligado: abrir um card recolhe seus irmãos do mesmo nível, sem apagar a seleção dos filhos. Desligue a chave para manter vários cards abertos; a preferência fica salva no navegador por conta DEV. Expandir todos e Recolher todos continuam disponíveis independentemente da chave.
+
+
+## Estúdio do Órbit — Kokoro-82M (opcional)
+
+O Python 3.12 e o pip **não são dependências obrigatórias** do desenvolvimento do Órbita. Os comandos comuns de npm, Firebase Emulator e Vite e o workflow de qualidade permanecem independentes. As vozes Windows existentes continuam funcionando sem Kokoro.
+
+Somente desenvolvedores que testarem a síntese Kokoro devem preparar o ambiente, uma vez em cada clone/máquina, seguindo a [documentação técnica](ESTUDIO_KOKORO.md). Na documentação do portal de sócios, capítulo **3 → 3.7**, selecione seu terminal e diretório para copiar os comandos de preparo e teste. O FAQ inclui diagnóstico de Python, pip, eSpeak NG e vozes indisponíveis. A instalação fica em ambiente virtual local e ignorado pelo Git, sem dependências no Firebase/Render. O pip normalmente vem com Python/venv. Há uma opção JavaScript (kokoro-js), mas a compatibilidade em português brasileiro e com as exportações do Órbita ainda precisa ser validada antes de substituir a integração Python. O teste de WAV real exige modelo preparado; um teste ignorado não comprova áudio.
