@@ -243,8 +243,10 @@ function StudioEditor({ uid }) {
         }else speak();
       }else if(scene.narration.trim())message("Prévia visual sem voz: escolha uma voz disponível.");
       startStudioMedia(mediaResource.current).catch(cause=>{failure(cause);stopPlayback();});
-      const start=performance.now(), duration=sceneSeconds(scene);const r=runtime.current;
+      const duration=sceneSeconds(scene);const r=runtime.current;
+      let start;
       const frame=now=>{
+        start??=now;
         const elapsed=(now-start)/1000;
         if(canvas.current)drawStudioFrame(canvas.current,project,scene,elapsed,!!(r.utterance||r.audio&&!r.audio.ended),elapsed/duration,mediaResource.current);
         if(elapsed<duration || r.utterance || (r.audio&&!r.audio.ended))r.animation=requestAnimationFrame(frame);else stopPlayback();
