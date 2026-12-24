@@ -15,7 +15,7 @@ export function sellerCollectionAllowed(member, name) {
 export function sellerRecord(member, collection, data, id) {
   if (member?.role !== "seller" || collection !== "products") return { ...data, id };
   const fields = ["name","sku","category","invoiceName","namingMode","barcode","variant","productFamily",
-    "productIcon","productColor","unit","packName","packSize","price","stock","imageId","imageSource",
+    "productIcon","productColor","unit","packName","packSize","price","stock","minStock","imageId","imageSource",
     "paymentPrices","discountEnabled","archived"];
   return { ...Object.fromEntries(fields.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]])), id };
 }

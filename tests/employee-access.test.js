@@ -35,9 +35,10 @@ test("comunicação disponível ao vendedor sem liberar cadastros", () => {
 });
 
 test("catálogo do vendedor omite custo e fornecedores", () => {
-  const row = sellerRecord({role:"seller"}, "products", {name:"Coca",price:600,stock:12,cost:300,supplierOffers:["private"]}, "p");
-  assert.deepEqual(row, {name:"Coca",price:600,stock:12,id:"p"});
+  const row = sellerRecord({role:"seller"}, "products", {name:"Coca",price:600,stock:12,minStock:3,cost:300,supplierOffers:["private"]}, "p");
+  assert.deepEqual(row, {name:"Coca",price:600,stock:12,minStock:3,id:"p"});
 });
+
 
 test("vendedor recebe a referência da logo sem dados administrativos", () => {
   const settings = {name:"Playbebidas",logoId:"logo-id",billing:{secret:true},publicSite:{enabled:false}};

@@ -1,8 +1,9 @@
+import { saleStockTone } from "../domain/saleCatalogDisplay.js";
 import { posCardColumns } from "../domain/posCardColumns.js";
 import { catalogFocus } from "../domain/saleWorkspace.js";
 import { DEFAULT_PRODUCT_CATEGORIES } from "../domain/productCategories";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Minus, Plus, LayoutGrid, List, ChevronDown, Search, X, Boxes } from "lucide-react";
+import { Minus, Plus, LayoutGrid, List, ChevronDown, Search, X, Boxes, Trash2 } from "lucide-react";
 import { ProductIcon } from "./ProductPicker";
 import { ProductImage } from "./ProductImage";
 import { Button } from "./ui";
@@ -22,7 +23,23 @@ function More({ onMore, hasMore, root }) {
   return hasMore ? <div ref={ref} className="shrink-0"><button type="button" className="text-xs underline" onClick={onMore}>Carregar mais</button></div> : null;
 }
 
-function CompactProductRow({ product, tenantId, settings, selected, count, price, onSelect, onAdjust }) {
+const stockColors = {
+  good:"text-emerald-700 dark:text-emerald-400",
+  low:"text-amber-700 dark:text-amber-300",
+  empty:"text-red-700 dark:text-red-400",
+  unknown:"text-slate-500 dark:text-slate-300",
+};
+function StockNumber({ product }) {
+  return <strong className={stockColors[saleStockTone(product)]} title={"Estoque mínimo: " + (product.minStock ?? 0)}>{product.stock}</strong>;
+}
+function CountBadge({ count }) {
+  return <b className={"min-w-6 rounded-md px-1.5 py-1 text-center text-sm tabular-nums " + (count > 0 ? "bg-cyan-700 text-white dark:bg-cyan-300 dark:text-slate-950" : "")}>{count}</b>;
+}
+function ClearProduct({ product, count, onClear }) {
+  return count > 0 && <button type="button" title={"Remover todo " + product.name + " do carrinho"} aria-label={"Remover todo " + product.name + " do carrinho"}
+    onClick={() => onClear(product.id)} className="grid size-8 shrink-0 place-items-center rounded-lg border border-red-500/40 bg-red-500/10 text-red-700 hover:bg-red-500/20 dark:text-red-300"><Trash2 size={16}/></button>;
+}
+function CompactProductRow({ product, tenantId, settings, selected, count, price, onSelect, onAdjust, onClear }) {
   return <tr id={"pos-product-" + product.id} className={"border-b border-slate-400/20 " + (selected ? "bg-cyan-500/10" : "")}>
     <td className="py-1 pr-2">
       <button type="button" aria-pressed={selected} onClick={() => onSelect(product.id)} className="flex w-full min-w-0 items-center gap-2 text-left text-sm font-semibold">
@@ -31,7 +48,7 @@ function CompactProductRow({ product, tenantId, settings, selected, count, price
         <span className="min-w-0 truncate" title={product.name}>{product.namingMode === "invoice" && product.invoiceName ? product.invoiceName : product.name}</span>
       </button>
     </td>
-    <td className="whitespace-nowrap pr-2 text-xs tabular-nums">{product.stock} {product.unit}</td>
+    <td className="whitespace-nowrap pr-2 text-xs tabular-nums"><StockNumber product={product}/> {product.unit}</td>
     <td className="whitespace-nowrap pr-2 text-right text-sm font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
       {price.discounted && <span className="mr-1 text-xs text-slate-500 line-through">{money(price.original, settings.currency)}</span>}
       {money(price.applied, settings.currency)}
@@ -39,15 +56,16 @@ function CompactProductRow({ product, tenantId, settings, selected, count, price
     <td className="whitespace-nowrap py-1">
       <div className="flex items-center justify-end gap-1">
         <button type="button" disabled={!count} aria-label={"Subtrair " + product.name} onClick={() => onAdjust(product.id,-1)} className="grid size-8 place-items-center rounded-lg border border-slate-400/30 disabled:opacity-40"><Minus size={15}/></button>
-        <b className="min-w-6 text-center text-sm tabular-nums">{count}</b>
+        <CountBadge count={count}/>
         <button type="button" aria-label={"Adicionar " + product.name} onClick={() => onAdjust(product.id,1)} className="grid size-8 place-items-center rounded-lg bg-emerald-700 text-white"><Plus size={15}/></button>
+        <ClearProduct product={product} count={count} onClear={onClear}/>
         {product.packSize > 1 && <button type="button" onClick={() => onAdjust(product.id,product.packSize)} title={"Adicionar embalagem (" + product.packSize + ")"} aria-label={"Adicionar embalagem de " + product.name} className="rounded-lg border border-slate-400/30 px-2 py-1.5 text-xs">+ Emb.</button>}
       </div>
     </td>
   </tr>;
 }
 
-export function SaleProductCatalog({ products, sales = [], settings, tenantId, viewerId, configurable = false, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust }) {
+export function SaleProductCatalog({ products, sales = [], settings, tenantId, viewerId, configurable = false, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust, onClear }) {
   const [query, setQuery] = useState(""), [filter, setFilter] = useState("");
   const [filterType, setFilterType] = useState("category"), [searchOpen, setSearchOpen] = useState(false);
   const size = filterType === "recent" ? 20 : salePageSize(settings.salePageSize), groupSize = salePageSize(settings.saleGroupPageSize);
@@ -154,6 +172,8 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
   }
   useEffect(() => { if (searchOpen) searchRef.current?.focus(); }, [searchOpen]);
   const visibleLimit = view === "list" ? Math.max(limit, Math.ceil(listHeight / 36) + 8) : limit;
+  const visibleCount = Math.min(visibleLimit, filtered.length);
+  const loadMore = () => setLimit(Math.min(visibleLimit + size,filtered.length));
   return <section className="min-w-0 space-y-3">
     <div className="flex items-center gap-2">
       <label className="relative shrink-0">
@@ -199,6 +219,13 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
       </button>)}
       <More root={groupRef} hasMore={groupLimit < groupEntries.length} onMore={() => setGroupLimit(n => Math.min(n + groupSize,groupEntries.length))}/>
     </div>}
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs" aria-live="polite">
+      <span><strong>{visibleCount} de {filtered.length} produtos</strong>{filtered.length !== products.length && ` · ${products.length} no catálogo`}</span>
+      <div className="flex flex-wrap items-center gap-2">
+        {(filter || query || activeType === "recent") && <button type="button" className="rounded-lg border border-slate-400/30 px-2 py-1.5" onClick={() => { changeFilterType("category"); setQuery(""); }}>Limpar filtros</button>}
+        {visibleCount < filtered.length && <button type="button" className="rounded-lg border border-cyan-500 px-2 py-1.5 font-semibold text-cyan-700 dark:text-cyan-300" onClick={loadMore}>Carregar mais</button>}
+      </div>
+    </div>
     <div ref={listRef} className={view === "list" ? "pos-catalog-results overflow-auto pr-1" : "pos-catalog-results max-h-[65vh] space-y-2 overflow-y-auto pr-1"}
       style={view === "list" ? { maxHeight:listHeight } : undefined}>
     {view === "list" ? <table className="w-full border-collapse text-left">
@@ -207,7 +234,7 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
       </thead>
       <tbody>{filtered.slice(0,visibleLimit).map(product => <CompactProductRow key={product.id} product={product} tenantId={tenantId} settings={settings}
         selected={selectedId === product.id} count={items.filter(i => i.productId === product.id).reduce((n,i) => n + i.units,0)}
-        price={salePriceSummary(product, priceMethod)} onSelect={onSelect} onAdjust={onAdjust}/>)}</tbody>
+        price={salePriceSummary(product, priceMethod)} onSelect={onSelect} onAdjust={onAdjust} onClear={onClear}/>)}</tbody>
     </table> : <>
       <div className="pos-product-card-grid" style={{ "--pos-columns":columns }}>
       {filtered.slice(0,limit).map(product => {
@@ -221,13 +248,13 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
             <span className="flex min-w-0 items-start gap-2">
               {product.imageId && <ProductImage tenantId={tenantId} product={product} fallback={<span className="h-16 w-16 shrink-0 rounded-lg bg-slate-200 dark:bg-slate-700" aria-hidden="true"/>}/>}
               <span className="min-w-0"><b className="block break-words">{product.namingMode === "invoice" && product.invoiceName ? product.invoiceName : product.name}</b>
-                <span className="text-xs">Estoque {product.stock} {product.unit}</span></span>
+                <span className="text-xs">Estoque <StockNumber product={product}/> {product.unit}</span></span>
             </span>
             <ProductIcon product={product} settings={settings}/>
           </button>
           <div className="text-sm">{price.discounted && <span className="mr-2 text-slate-500 line-through">{money(price.original, settings.currency)}</span>}<strong className="text-emerald-600 dark:text-emerald-400">{money(price.applied, settings.currency)}</strong></div>
-          <div className="flex items-center justify-between gap-2"><span className="text-sm">Qtd. <b>{count}</b></span>
-            <div className="flex gap-1"><Button type="button" secondary disabled={!count} aria-label={"Subtrair " + product.name} onClick={() => onAdjust(product.id,-1)}><Minus size={16}/></Button>
+          <div className="flex items-center justify-between gap-2"><span className="whitespace-nowrap text-sm">Qtd. <CountBadge count={count}/></span>
+            <div className="flex flex-wrap items-center justify-end gap-1"><ClearProduct product={product} count={count} onClear={onClear}/><Button type="button" secondary disabled={!count} aria-label={"Subtrair " + product.name} onClick={() => onAdjust(product.id,-1)}><Minus size={16}/></Button>
             <Button type="button" aria-label={"Adicionar " + product.name} onClick={() => onAdjust(product.id,1)}><Plus size={16}/></Button></div></div>
           {product.packSize > 1 && <Button type="button" secondary onClick={() => onAdjust(product.id,product.packSize)}>+ Embalagem ({product.packSize})</Button>}
         </article>;
@@ -235,7 +262,7 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
       </div>
     </>}
       {!filtered.length && <p className="p-3 text-sm">Nenhum produto encontrado.</p>}
-      <More root={listRef} hasMore={visibleLimit < filtered.length} onMore={() => setLimit(Math.min(visibleLimit + size,filtered.length))}/>
+      <More root={listRef} hasMore={visibleLimit < filtered.length} onMore={loadMore}/>
     </div>
   </section>;
 }

@@ -86,6 +86,9 @@ export async function workspaceSnapshot(db, req, meter) {
           ...(supplierId ? { supplierId, supplierName:supplierName || "" } : {}) })) };
   }
   const revision = Number(settings.workspaceRevision) || 0;
+  const page = typeof req.data?.page === "string" ? req.data.page : "overview";
+  if (page !== "offline" && !sellerPageAllowed(member, page))
+    throw new HttpsError("permission-denied", "Página indisponível para este perfil.");
   if (req.data?.checkOnly === true) return { revision };
   const industryModules = {
     distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
@@ -145,15 +148,12 @@ export async function workspaceSnapshot(db, req, meter) {
   const canAdjustStock = member.role === "owner" || member.permissions?.includes("stock.adjust");
   if (enabled.has("stock") && canAdjustStock) names.push("receipts");
   if (enabled.has("menus") && (member.role === "owner" || member.permissions?.includes("website.manage"))) names.push("menus");
-  const page = typeof req.data?.page === "string" ? req.data.page : "overview";
   if (page === "sales") {
     const current = await tenant.collection("cashRegister").doc("current").get();
     meter.firestoreReads++;
     effectiveSettings.cashRegisterRequired = cashRequired(settings);
     effectiveSettings.cashRegisterStatus = { ...cashAvailability(current.data(), new Date()), policyVersion:settings.cashPolicyVersion || 0 };
   }
-  if (page !== "offline" && !sellerPageAllowed(member, page))
-    throw new HttpsError("permission-denied", "Página indisponível para este perfil.");
   if (member.role === "seller") {
     for (let i = names.length - 1; i >= 0; i--)
       if (!sellerCollectionAllowed(member, names[i])) names.splice(i, 1);

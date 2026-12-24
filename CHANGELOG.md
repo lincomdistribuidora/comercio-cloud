@@ -1,3 +1,9 @@
+## 0.73.10
+
+- Atualiza o PDV online com o catálogo e a política de caixa do servidor, sem substituição pela cópia offline; revalida a revisão a cada 30 segundos e ao voltar à tela.
+- Preserva a validação de caixa e o rascunho ao atualizar após conflito de venda; inclui estoque mínimo na projeção autorizada do vendedor.
+- Exibe contagem do catálogo, paginação explícita, remoção de produto do carrinho e destaque de quantidade/estoque em cards e lista.
+
 ## 0.73.9
 
 - Documenta instalação opcional do FFmpeg e FFprobe por terminal, validação MP4 e FAQ; adiciona verificação de disponibilidade no Estúdio e orientações de compartilhamento.

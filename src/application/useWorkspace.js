@@ -161,7 +161,7 @@ export function useWorkspace(activePage = "overview") {
     if (!isFirebase || !userUid || !tenantId || connection !== "online") return undefined;
     let active = true;
     const prepare = () => { void repository.prepareOffline(tenantId).then(async ready => {
-      if (!ready || !active) return;
+      if (!ready || !active || pageKey === "sales") return;
       const prepared = await readOfflinePage(userUid,tenantId,pageKey);
       if (active && prepared) setPageDataByKey(current => ({ ...current, [currentPageKey]:prepared }));
     }).catch(error => { if (isNetworkFailure(error)) markUnavailable(); }); };
@@ -264,17 +264,23 @@ export function useWorkspace(activePage = "overview") {
     window.addEventListener("orbita:access-denied", onAccessDenied);
     const onOfflineSynced = (event) => {
       if (!active || event.detail?.uid !== userUid || event.detail?.tenantId !== tenantId) return;
+      if (pageKey === "sales" && connectionState() === "online") {
+        void repository.validateWorkspace(tenantId, tenant.member, pageKey, true).catch(() => {});
+        return;
+      }
       repository.read(tenantId, tenant.member, pageKey).then((partial) => {
         if (active && activeUserUid.current === userUid) mergePageData(currentPageKey, partial || {});
       }).catch(() => {});
     };
     window.addEventListener("orbita:offline-synced", onOfflineSynced);
-    const validate = () => {
+    const validate = (force = false) => {
       if (active && userUid && activeUserUid.current === userUid && isFirebase && connectionState() === "online" && document.visibilityState === "visible")
-        void repository.validateWorkspace(tenantId, tenant.member, pageKey).catch(() => {});
+        void repository.validateWorkspace(tenantId, tenant.member, pageKey, force === true || pageKey === "sales").catch(() => {});
     };
     const validationTimer = isFirebase ? window.setInterval(validate, 30_000) : null;
-    window.addEventListener("focus", validate);
+    const onFocus = () => validate(pageKey === "sales");
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
     repository.read(tenantId, tenant.member, pageKey)
       .then((partial) => {
         if (!active || activeUserUid.current !== userUid) return;
@@ -293,7 +299,8 @@ export function useWorkspace(activePage = "overview") {
       window.removeEventListener("orbita:workspace-sync", onWorkspaceSync);
       window.removeEventListener("orbita:access-denied", onAccessDenied);
       window.removeEventListener("orbita:offline-synced", onOfflineSynced);
-      window.removeEventListener("focus", validate);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
       if (validationTimer) window.clearInterval(validationTimer);
     };
   }, [tenantId, tenants, userUid, pageKey, tenant, currentPageKey, setError, connection]);
@@ -336,6 +343,15 @@ export function useWorkspace(activePage = "overview") {
       }
       return result;
     } catch (e) {
+      if (!completed && action === "sale" && isFirebase && targetTenantId === tenantId &&
+          e?.code === "functions/failed-precondition" && activeUserUid.current === userUid &&
+          connectionState() === "online") {
+        // Nunca repetir a venda automaticamente: atualizar o caixa e manter o rascunho.
+        try {
+          const fresh = await repository.fetchWorkspace(tenantId, pageKey, currentPageKey);
+          if (fresh && activeUserUid.current === userUid) mergePageData(currentPageKey, fresh);
+        } catch { /* Preserva o erro original e a venda não confirmada. */ }
+      }
       setError(completed ? `Operação salva. Não foi possível atualizar a tela: ${e.message}` : e.message);
       return completed ? result : false;
     } finally {
