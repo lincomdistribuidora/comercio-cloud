@@ -1,3 +1,7 @@
+## 0.73.15
+
+- Distingue falhas do Firebase, sessão, permissão e modo offline na configuração do caixa; mantém a opção vinculada aos dados confirmados e registra o contexto técnico sem repetir a alteração automaticamente.
+
 ## 0.73.14
 
 - Torna os nomes dos campos obrigatórios pendentes clicáveis no cadastro e edição de produtos; expande os cards necessários e direciona o foco ao campo, preservando os valores e as demais seções.
