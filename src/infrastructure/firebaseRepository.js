@@ -25,10 +25,10 @@ import { readOfflinePage } from "../application/offlineWorkspace.js";
 import { prepareOfflineWorkspace } from "../application/prepareOffline.js";
 import { warmWorkspaceMedia } from "../application/warmWorkspaceMedia.js";
 
+import { mergePreparedWorkspace, workspaceNeedsRefresh, workspaceRevalidationMs } from "../domain/salesWorkspaceFreshness.js";
+
 const MEMBERSHIPS_CACHE_TTL_MS = 15_000;
 const INSTAGRAM_STATUS_CACHE_TTL_MS = 5 * 60_000;
-const WORKSPACE_REVALIDATE_MS = 5 * 60_000;
-const WORKSPACE_RETRY_MS = 30_000;
 const OWNED_REVALIDATE_MS = 5 * 60_000;
 const CACHE_DB_NAME = "orbita-local-data-v1", CACHE_STORE = "records";
 const workspaceCache = new Map(), workspaceInflight = new Map(), validationInflight = new Map();
@@ -169,6 +169,9 @@ export const firebaseRepository = {
     if (!data.token) return this.login(email, password, false);
     return (await signInWithCustomToken(firebase.auth, data.token)).user;
   },
+  async employeeLoginBranding(path) {
+    return (await httpsCallable(firebase.functions, "employeeLoginBranding")({ path })).data;
+  },
   async employeePassword(tenantId, employeeUid, enabled, password) {
     return (await httpsCallable(firebase.functions, "employeePasswordAdministration")({
       tenantId, employeeUid, enabled, ...(enabled ? { password } : {}),
@@ -301,14 +304,14 @@ export const firebaseRepository = {
     const local = preferences.cache ? await readOfflinePage(uid,tenantId,page) : null;
     if (firebase.auth.currentUser?.uid !== uid) return null;
     if (connectionState() !== "online") {
-      if (local || cached) return local || cached.value;
+      if (local || cached) return local && (!cached || local.revision > cached.revision) ? local : cached.value;
       if (member?.role === "owner") {
         const backup = await readDeviceBackup(uid,tenantId);
         if (backup) return { ...backup.data, revision:backup.source.revision };
       }
       throw Error("Esta tela ainda não foi preparada neste dispositivo. Conecte-se e prepare os dados offline.");
     }
-    if (cached || local) {
+    if (page !== "sales" && (cached || local)) {
       const value = local && (!cached || local.revision >= cached.revision) ? local : cached.value;
       // A tela abre imediatamente. A verificação remota ocorre em segundo plano.
       void this.validateWorkspace(tenantId,member,page,true).catch(() => {});
@@ -316,8 +319,15 @@ export const firebaseRepository = {
     }
     try { return await this.fetchWorkspace(tenantId,page,key); }
     catch (error) {
+      if (page === "sales" && ["functions/permission-denied", "functions/unauthenticated"].includes(error?.code)) {
+        invalidateWorkspace(tenantId);
+        await persistentDelete(key => key.startsWith(`workspace:${uid}:${tenantId}:`));
+        await syncStore.delete(`offline-workspace:${uid}:${tenantId}`);
+        emit("orbita:access-denied", { uid, tenantId, message:error.message });
+      }
       if (!isNetworkFailure(error)) throw error;
       markUnavailable();
+      if (local || cached) return local && (!cached || local.revision > cached.revision) ? local : cached.value;
       const backup = member?.role === "owner" ? await readDeviceBackup(uid,tenantId) : null;
       if (backup) return { ...backup.data, revision:backup.source.revision };
       throw Error("Servidor indisponível e esta tela ainda não está salva neste dispositivo.", { cause:error });
@@ -346,8 +356,8 @@ export const firebaseRepository = {
     if (workspaceInflight.has(requestKey)) return workspaceInflight.get(requestKey);
     const epoch = workspaceEpoch.get(tenantId) || 0;
     const request = withDeadline(httpsCallable(firebase.functions, "workspace", { timeout:12000 })({ tenantId, page })).then(async ({ data }) => {
-      const prepared = await readOfflinePage(uid,tenantId,page);
-      if (prepared?.revision === data.revision) data = { ...data, ...prepared, ...(page === "sales" ? { settings:data.settings } : {}) };
+      const prepared = page === "sales" ? null : await readOfflinePage(uid,tenantId,page);
+      data = mergePreparedWorkspace(page, data, prepared);
       if (firebase.auth.currentUser?.uid === uid && (workspaceEpoch.get(tenantId) || 0) === epoch) {
         const fetchedAt = Date.now();
         const entry = { value: data, revision: Number(data.revision) || 0, validatedAt: fetchedAt, updatedAt: fetchedAt, lastValidationFailed: false, failedSince: 0 };
@@ -370,24 +380,26 @@ export const firebaseRepository = {
       if (!cached && (await syncPreferences(uid, tenantId)).cache) {
         const saved = await persistentGet("workspace:" + key);
         if (firebase.auth.currentUser?.uid !== uid) return null;
-        if (!saved) return this.fetchWorkspace(tenantId, page, key);
-        cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0, updatedAt: saved.updatedAt || saved.validatedAt || 0 };
+        if (saved) {
+          cached = { value: saved.data, revision: saved.revision || 0, validatedAt: saved.validatedAt || 0, updatedAt: saved.updatedAt || saved.validatedAt || 0 };
+          workspaceCache.set(key, cached);
+        }
+      }
+      if (firebase.auth.currentUser?.uid !== uid) return cached?.value;
+      const retryInterval = workspaceRevalidationMs(page, cached?.lastValidationFailed);
+      if (cached && !force && Date.now() - (cached.attemptedAt || cached.validatedAt) < retryInterval) return cached.value;
+      if (cached) {
+        cached.attemptedAt = Date.now();
         workspaceCache.set(key, cached);
       }
-      if (!cached) return this.fetchWorkspace(tenantId,page,key);
-      if (firebase.auth.currentUser?.uid !== uid) return cached.value;
-      const retryInterval = cached.lastValidationFailed ? WORKSPACE_RETRY_MS : WORKSPACE_REVALIDATE_MS;
-      if (!force && Date.now() - (cached.attemptedAt || cached.validatedAt) < retryInterval) return cached.value;
-      cached.attemptedAt = Date.now();
-      workspaceCache.set(key, cached);
       try {
-        if (firebase.auth.currentUser?.uid !== uid) return cached.value;
+        if (firebase.auth.currentUser?.uid !== uid) return cached?.value;
         const result = await withDeadline(httpsCallable(firebase.functions, "workspace")({ tenantId, page, checkOnly:true }));
-        if (firebase.auth.currentUser?.uid !== uid) return cached.value;
+        if (firebase.auth.currentUser?.uid !== uid) return cached?.value;
         const revision = Number(result.data.revision) || 0;
-        if (revision !== cached.revision) {
+        if (workspaceNeedsRefresh(page, cached, revision)) {
           const data = await this.fetchWorkspace(tenantId, page, key);
-          if (firebase.auth.currentUser?.uid !== uid) return cached.value;
+          if (firebase.auth.currentUser?.uid !== uid) return cached?.value;
           emit("orbita:workspace-updated", { key, data });
           return data;
         }
@@ -399,7 +411,7 @@ export const firebaseRepository = {
         emit("orbita:workspace-sync", { key, status: "ok", checkedAt: cached.validatedAt, lastUpdatedAt: cached.updatedAt || cached.validatedAt, failedSince: 0 });
         return cached.value;
       } catch (error) {
-        if (firebase.auth.currentUser?.uid !== uid) return cached.value;
+        if (firebase.auth.currentUser?.uid !== uid) return cached?.value;
         if (["functions/permission-denied", "functions/unauthenticated"].includes(error?.code)) {
           invalidateWorkspace(tenantId);
           await persistentDelete(key => key.startsWith(`workspace:${uid}:${tenantId}:`));
@@ -408,6 +420,7 @@ export const firebaseRepository = {
           throw error;
         }
         if (isNetworkFailure(error)) markUnavailable();
+        if (!cached) throw error;
         cached.lastValidationFailed = true;
         cached.failedSince = cached.failedSince || Date.now();
         workspaceCache.set(key, cached);

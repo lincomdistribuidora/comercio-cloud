@@ -143,3 +143,40 @@ test("generated Bash simulation creates a local branch without remote and preser
     assert.match(git("status","--short"),/pending.txt/);
   } finally {rmSync(directory,{recursive:true,force:true});}
 });
+
+test("Kokoro setup is explicit, isolated and tailored to each supported shell", async()=>{
+  const {developerKokoroCommands,developerLocalCommands}=await import("../src/domain/developerGuide.js");
+  for(const terminal of ["powershell","cmd","gitbash","linux","mac"]){
+    const windows=["powershell","cmd","gitbash"].includes(terminal);
+    const directory=windows?"D:/Area de trabalho/Órbita":"/home/user/Área de trabalho";
+    const commands=developerKokoroCommands(terminal,directory);
+    assert.match(commands.setup,windows?/py -3\.12 -m venv/:/python3\.12 -m venv/);
+    assert.match(commands.setup,/\.orbita-local\/kokoro-venv/);
+    assert.match(commands.setup,/-m pip install "kokoro==0\.9\.4"/);
+    assert.match(commands.setup,/studio-kokoro-voice\.py --prepare/);
+    assert.match(commands.setup,terminal==="powershell"?/if \(-not \$\?\) \{ throw/:/&&/);
+    assert.match(commands.setup,windows?/Scripts[\\/]python\.exe/:/bin\/python/);
+    assert.match(commands.prepare,/studio-kokoro-voice\.py --prepare/);
+    assert.doesNotMatch(commands.prepare,/pip install/);
+    assert.match(commands.test,/node --test tests\/orbit-studio-kokoro\.test\.js/);
+    for(const command of Object.values(commands)) assert.doesNotMatch(command,/git (switch|fetch|push|pull)|firebase deploy|--force/);
+    for(const command of Object.values(developerLocalCommands(terminal,directory))) assert.doesNotMatch(command,/kokoro|pip install|python3?\.12/);
+  }
+});
+
+test("FFmpeg instructions remain opt-in and adapt to the five supported terminals",async()=>{
+  const {developerFfmpegCommands,developerLocalCommands}=await import("../src/domain/developerGuide.js");
+  for(const terminal of ["powershell","cmd","gitbash","linux","mac"]){
+    const windows=["powershell","cmd","gitbash"].includes(terminal);
+    const directory=windows?"D:/Area de trabalho/Órbita":"/home/user/Área de trabalho";
+    const cmds=developerFfmpegCommands(terminal,directory);
+    assert.match(cmds.install,windows?/winget install --id Gyan.FFmpeg --exact/:terminal==="mac"?/brew install ffmpeg/:/apt install ffmpeg/);
+    assert.match(cmds.verify,/ffmpeg -version/);
+    assert.match(cmds.verify,/ffprobe -version/);
+    assert.match(cmds.verify,/studioFfmpegAvailable/);
+    assert.match(cmds.verify,terminal==="powershell"?/if \(-not \$\?\) \{ throw/:/&&/);
+    assert.match(cmds.test,/node --test tests\/orbit-studio-video-export\.test\.js/);
+    for(const cmd of Object.values(cmds)) assert.doesNotMatch(cmd,/git (switch|fetch|pull|push)|firebase deploy/);
+    for(const cmd of Object.values(developerLocalCommands(terminal,directory))) assert.doesNotMatch(cmd,/ffmpeg|ffprobe/);
+  }
+});

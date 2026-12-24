@@ -26,6 +26,7 @@ function StudioEditor({ uid }) {
   const [voiceRefresh,setVoiceRefresh]=useState(0);
   const [renderPhase,setRenderPhase]=useState("");
   const [mp4Ready,setMp4Ready]=useState(false);
+  const [mp4Refresh,setMp4Refresh]=useState(0);
   const [mp4Checking,setMp4Checking]=useState(import.meta.env.DEV);
   const [outputFormat,setOutputFormat]=useState("webm");
   const [status, setStatus] = useState("");
@@ -54,6 +55,10 @@ function StudioEditor({ uid }) {
   const chosen=chooseStudioVoice(voiceSettings,choices);
   const nativeChoice=matchNativeVoice(chosen,nativeVoices);
   const source=studioVoiceSource(chosen,nativeVoices);
+  const kokoroReady=nativeVoices.some(voice=>voice.engine==="kokoro");
+  const kokoroSelected=nativeChoice?.engine==="kokoro";
+  const windowsChoices=choices.filter(voice=>voice.engine!=="kokoro");
+  const kokoroChoices=choices.filter(voice=>voice.engine==="kokoro");
   const sources=project.scenes.map(item=>studioNarrationSource(project,item,choices,nativeVoices));
   const nativeCount=sources.filter(value=>value==="native").length;
   const customCount=sources.filter(value=>value==="custom").length;
@@ -65,13 +70,13 @@ function StudioEditor({ uid }) {
   useEffect(()=>{
     const controller=new AbortController();
     if(!import.meta.env.DEV)return ()=>controller.abort();
-    studioMp4Available(controller.signal).then(value=>{if(!controller.signal.aborted){setMp4Ready(value);if(value)setOutputFormat("mp4");}}).catch(()=>{}).finally(()=>{if(!controller.signal.aborted)setMp4Checking(false);});
+    studioMp4Available(controller.signal).then(value=>{if(!controller.signal.aborted){setMp4Ready(value);setOutputFormat(value?"mp4":"webm");}}).catch(()=>{if(!controller.signal.aborted){setMp4Ready(false);setOutputFormat("webm");}}).finally(()=>{if(!controller.signal.aborted)setMp4Checking(false);});
     return ()=>controller.abort();
-  },[]);
+  },[mp4Refresh]);
   useEffect(()=>{
     const controller=new AbortController();
     if(!import.meta.env.DEV)return ()=>controller.abort();
-    listNativeStudioVoices(controller.signal).then(result=>{if(!controller.signal.aborted){setNativeVoices(result);setVoiceError(result.length?"":"Nenhuma voz portuguesa foi encontrada pelo sintetizador do Windows.");}}).catch(cause=>{if(!controller.signal.aborted){setNativeVoices([]);setVoiceError(cause.message);}}).finally(()=>{if(!controller.signal.aborted)setVoiceLoading(false);});
+    listNativeStudioVoices(controller.signal).then(result=>{if(!controller.signal.aborted){setNativeVoices(result);setVoiceError(result.length?"":"Nenhuma voz local portuguesa foi encontrada. Confira a instalação do Windows ou Kokoro.");}}).catch(cause=>{if(!controller.signal.aborted){setNativeVoices([]);setVoiceError(cause.message);}}).finally(()=>{if(!controller.signal.aborted)setVoiceLoading(false);});
     return ()=>controller.abort();
   },[voiceRefresh]);
   useEffect(() => {
@@ -198,7 +203,7 @@ function StudioEditor({ uid }) {
   }
   function speak(onEnd=()=>{}) {
     if(!scene.narration.trim())throw new Error("Escreva a fala do personagem.");
-    if(!chosen)throw new Error("Nenhuma voz pt-BR disponível. Instale uma voz em português no Windows ou escolha uma voz em português disponível.");
+    if(!chosen)throw new Error("Nenhuma voz pt-BR disponível. Instale ou escolha uma voz em português (Windows ou Kokoro).");
     if(!globalThis.speechSynthesis || !globalThis.SpeechSynthesisUtterance)throw new Error("Síntese de fala indisponível neste navegador.");
     const utterance=createStudioUtterance(scene.narration,chosen,voiceSettings);
     runtime.current.utterance=utterance;
@@ -239,8 +244,10 @@ function StudioEditor({ uid }) {
         }else speak();
       }else if(scene.narration.trim())message("Prévia visual sem voz: escolha uma voz disponível.");
       startStudioMedia(mediaResource.current).catch(cause=>{failure(cause);stopPlayback();});
-      const start=performance.now(), duration=sceneSeconds(scene);const r=runtime.current;
+      const duration=sceneSeconds(scene);const r=runtime.current;
+      let start;
       const frame=now=>{
+        start??=now;
         const elapsed=(now-start)/1000;
         if(canvas.current)drawStudioFrame(canvas.current,project,scene,elapsed,!!(r.utterance||r.audio&&!r.audio.ended),elapsed/duration,mediaResource.current);
         if(elapsed<duration || r.utterance || (r.audio&&!r.audio.ended))r.animation=requestAnimationFrame(frame);else stopPlayback();
@@ -275,7 +282,7 @@ function StudioEditor({ uid }) {
     const plan=target.scenes.map(item=>({item,source:studioNarrationSource(project,item,choices,nativeVoices)}));
     const unavailable=plan.filter(entry=>entry.source==="unavailable");
     if(!target.scenes.length){setExportFeedback({error:true,text:"Selecione pelo menos uma cena para exportar."});return;}
-    if(unavailable.length){setExportFeedback({error:true,text:"Não foi possível preparar a voz em: "+unavailable.map(entry=>entry.item.title).join(", ")+". Atualize as vozes locais do Windows na seção Direção de voz. Não haverá solicitação de compartilhamento de tela."});return;}
+    if(unavailable.length){setExportFeedback({error:true,text:"Não foi possível preparar a voz em: "+unavailable.map(entry=>entry.item.title).join(", ")+". Atualize ou selecione as vozes locais (Windows ou Kokoro) na seção Direção de voz. Não haverá solicitação de compartilhamento de tela."});return;}
     const warnings=[];
     if(pending.length)warnings.push("O vídeo incluirá as cenas sem captura, exatamente com o quadro reservado da prévia: "+pending.map(item=>item.title).join(", ")+".");
     if(substituteVoices.length)warnings.push("Voz salva indisponível; a prévia e o filme usarão a alternativa local exibida: "+substituteVoices.join("; ")+".");
@@ -411,20 +418,23 @@ function StudioEditor({ uid }) {
           {!scene.media&&<p className="mt-2 text-sm text-amber-700 dark:text-amber-300">Sem captura vinculada: a cena será exportada com o espaço reservado da prévia.</p>}
         </Card>}
         <Card title={"Direção de voz · "+speakerName}>
-          <p className={info}>Escolha uma voz local do Windows. O estúdio gera a narração diretamente e nivela o volume automático na prévia e na exportação, sem compartilhar tela.</p>
+          <p className={info}>Escolha uma voz do Windows ou Kokoro-82M para cada personagem. A voz local é gerada e nivelada da mesma forma na prévia e nos vídeos, sem compartilhar tela.</p>
           <fieldset disabled={!!busy} className="mt-3 grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2"><Field label={"Voz de "+speakerName}><select className={control} value={chosen?.voiceURI||""} onChange={event=>patchVoice({uri:event.target.value})}>
-              {!chosen&&<option value="">Nenhuma voz pt-BR instalada</option>}
-              {choices.map(voice=><option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang} {studioVoiceSource(voice,nativeVoices)==="native"?"(geração direta)": "(somente prévia)"}</option>)}
+              {!chosen&&<option value="">{voiceSettings.uri?"Voz salva indisponível — selecione uma voz":"Nenhuma voz pt-BR disponível"}</option>}
+              {windowsChoices.length>0&&<optgroup label="Windows / navegador">{windowsChoices.map(voice=><option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang} {studioVoiceSource(voice,nativeVoices)==="native"?"(geração direta)": "(somente prévia)"}</option>)}</optgroup>}
+              {kokoroChoices.length>0&&<optgroup label="Kokoro-82M · Português (Brasil)">{kokoroChoices.map(voice=><option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · pt-BR (geração direta)</option>)}</optgroup>}
             </select></Field></div>
-            {[["rate","Velocidade",.65,1.4],["pitch","Tom (grave/agudo)",.5,1.6],["volume","Volume",0,1]].map(([key,label,min,max])=><Field key={key} label={label+": "+voiceSettings[key].toFixed(2)}><input type="range" min={min} max={max} step=".05" value={voiceSettings[key]} onChange={event=>patchVoice({[key]:Number(event.target.value)})}/></Field>)}
+            {[["rate","Velocidade",.65,1.4],["pitch","Tom (grave/agudo)",.5,1.6],["volume","Volume",0,1]].map(([key,label,min,max])=><Field key={key} label={label+": "+voiceSettings[key].toFixed(2)}><input type="range" min={min} max={max} step=".05" disabled={key==="pitch"&&kokoroSelected} value={voiceSettings[key]} onChange={event=>patchVoice({[key]:Number(event.target.value)})}/></Field>)}
             <Button secondary onClick={()=>patchVoice({rate:1,pitch:1,volume:1})}>Restaurar ajustes</Button>
           </fieldset>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button disabled={!!busy||voiceLoading||!chosen||!scene.narration.trim()} onClick={testVoice}><AudioLines size={16} className="inline"/> Ouvir voz de teste</Button>
             {busy==="voice"&&<Button secondary onClick={stopPlayback}>Parar voz</Button>}
           </div>
-          <p className={"mt-2 "+info}>{voiceLoading?"Verificando as vozes instaladas no Windows…":source==="native"?(nativeChoice?.engine==="winrt"?"Voz local pronta, com velocidade e tom.":"Voz SAPI pronta; ajuste de tom depende do motor de voz."):"Voz do navegador disponível apenas para prévia. Para exportar sem compartilhamento, instale/atualize as vozes locais do Windows."}{voiceError&&<span className="block">Diagnóstico: {voiceError}</span>}</p>
+          <p className={"mt-2 "+info}>{voiceLoading?"Verificando as vozes locais…":source==="native"?(kokoroSelected?"Kokoro-82M pronto. Velocidade e volume disponíveis; tom não é ajustável neste motor.":nativeChoice?.engine==="winrt"?"Voz local pronta, com velocidade e tom.":"Voz SAPI pronta; ajuste de tom depende do motor de voz."):"Voz do navegador disponível apenas para prévia. Para exportar sem compartilhamento, configure Windows ou Kokoro no ambiente local."}{voiceError&&<span className="block">Diagnóstico: {voiceError}</span>}</p>
+          {import.meta.env.DEV&&<div className="mt-3 rounded-xl border border-slate-300 p-3 dark:border-slate-600"><p className="text-sm font-semibold">Kokoro-82M · Motor neural local</p><p className={info}>{kokoroReady?"Alex, Santa e Dora disponíveis para prévia e exportação offline.":"Opcional: instale Python 3.12, prepare o modelo conforme docs/ESTUDIO_KOKORO.md e clique em Atualizar vozes locais. As vozes Windows continuam disponíveis."} A preparação faz download do modelo; a narração ocorre no computador, sem enviar o roteiro.</p></div>}
+          {!voiceLoading&&voiceSettings.uri&&!chosen&&<p role="alert" className="mt-2 text-xs text-amber-700 dark:text-amber-300">A voz salva não está disponível. Prepare o motor correspondente ou selecione outra voz manualmente.</p>}
           {!voiceLoading&&voiceSettings.uri&&chosen&&voiceSettings.uri!==chosen.voiceURI&&<p role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-300">A voz salva não está disponível para geração direta. A prévia e o filme usam {chosen.name}, exibida acima. Selecione outra voz local se desejar.</p>}
           {import.meta.env.DEV&&<Button secondary disabled={!!busy||voiceLoading} onClick={()=>{setVoiceLoading(true);setVoiceError("");setVoiceRefresh(value=>value+1);}}>Atualizar vozes locais</Button>}
           <hr className="my-4 border-slate-200 dark:border-slate-700"/>
@@ -450,9 +460,9 @@ function StudioEditor({ uid }) {
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <Field label="Formato de saída"><select className={control} value={outputFormat} onChange={event=>setOutputFormat(event.target.value)} disabled={!!busy||mp4Checking}>
           <option value="webm">WebM (reprodução no navegador)</option>
-          <option value="mp4" disabled={!mp4Ready}>MP4 · H.264/AAC (FFmpeg local)</option>
+          <option value="mp4" disabled={!mp4Ready}>MP4 · H.264/AAC (WhatsApp / FFmpeg local)</option>
         </select></Field>
-        <p className={info}>{mp4Checking?"Verificando FFmpeg…":mp4Ready?"FFmpeg encontrado. O MP4 passa por conversão e validação antes do download.":"Para MP4 compatível com o Windows, instale FFmpeg e reinicie o Vite. Enquanto isso, exporte WebM e abra no Chrome ou Edge."}</p>
+        <div><p className={info}>{mp4Checking?"Verificando FFmpeg…":mp4Ready?"FFmpeg e FFprobe encontrados. MP4 H.264/AAC é indicado para compartilhamento, inclusive no WhatsApp; tamanho e duração ainda podem limitar o envio.":"Para MP4, instale FFmpeg e FFprobe, reabra o terminal e reinicie o Vite. WebM continua disponível para reprodução no navegador."}</p>{import.meta.env.DEV&&<div className="mt-2 flex flex-wrap items-center gap-2"><Button secondary disabled={!!busy||mp4Checking} onClick={()=>{setMp4Checking(true);setMp4Refresh(value=>value+1);}}>Verificar FFmpeg</Button><a className="text-xs underline" href="https://github.com/lincomdistribuidora/comercio-cloud/blob/dev/docs/estudio-orbit.md" target="_blank" rel="noreferrer">Como instalar</a></div>}</div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button disabled={exportDisabled||!exportSelection.length} onClick={()=>void exportVideo("selection")}>Exportar seleção ({exportSelection.length})</Button>
@@ -460,7 +470,7 @@ function StudioEditor({ uid }) {
         <Button secondary disabled={!!busy||!format||voiceLoading||mp4Checking} onClick={()=>void exportVideo("all",true)}>Exportar rascunho</Button>
       </div>
       {substituteVoices.length>0&&<p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Voz salva indisponível; prévia e vídeo usam a alternativa local: {substituteVoices.join("; ")}.</p>}
-      <p className={"mt-3 "+info}>A narração automática usa o Windows local, sem pedir captura de tela. Se nenhuma voz direta estiver disponível, atualize as vozes em Direção de voz.</p>
+      <p className={"mt-3 "+info}>A narração automática usa Windows ou Kokoro local, sem pedir captura de tela. Se nenhuma voz direta estiver disponível, atualize as vozes em Direção de voz.</p>
       <div className="mt-3">{exportFeedbackPanel()}</div>
       <p className={"mt-3 "+info}>Rascunho, cena e vídeo final incluem a narração da prévia. Todos os modos permitem capturas de tela pendentes, mantendo a composição da prévia. A gravação usa WebM e verifica a duração; com FFmpeg local, o MP4 é finalizado em H.264/AAC. Não é baixado um arquivo que falhar na validação. Os personagens são ilustrativos. As cenas de demonstração exibem apenas as capturas vinculadas por você; o estúdio não executa operações ou consulta dados comerciais automaticamente.</p>
     </Card>

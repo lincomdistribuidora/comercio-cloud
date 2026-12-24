@@ -70,7 +70,7 @@ export function ProductPaymentPrices({ initial = [], product, canManage, setting
             }}>
               <option value="amount">Desconto em R$</option><option value="percent">Desconto em %</option><option value="price">Preço final em R$</option>
             </select></Field>
-            <Field icon={productFieldSymbols.Percent} label={row.mode === "price" ? "Preço final" : row.mode === "percent" ? "Desconto (%)" : "Desconto (R$)"}>
+            <Field completion={enabled && !row.value.trim() ? "optional" : ""} icon={productFieldSymbols.Percent} label={row.mode === "price" ? "Preço final" : row.mode === "percent" ? "Desconto (%)" : "Desconto (R$)"}>
               <input type="text" inputMode="decimal" value={row.value} placeholder="Sem ajuste"
                 onChange={e => update(method.id, { value:e.target.value })} />
             </Field>

@@ -1,7 +1,8 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { routeKey, storeAccess } from "./workspace.js";
 
@@ -70,6 +71,7 @@ export const employeePasswordAdministration = onCall({ region: "southamerica-eas
     if (routeDoc.exists && routeDoc.data().tenantId !== tenantId)
       throw new HttpsError("already-exists", "Endereço da loja indisponível.");
     tx.set(route, { tenantId });
+    tx.update(tenant, { workspaceRevision:FieldValue.increment(1) });
     if (credential) tx.set(credentialRef, { ...credential, employeeUid, scopedUid });
     else tx.delete(credentialRef);
     tx.set(tenant.collection("employees").doc(employeeUid), { storePasswordEnabled: enabled, storeAccessUid: scopedUid }, { merge: true });
@@ -119,3 +121,34 @@ export const employeePasswordLogin = onCall({ region: "southamerica-east1" }, as
   const token = await getAuth().createCustomToken(data.scopedUid, { orbitaEmployee: true });
   return { configured: true, token };
 });
+
+
+
+// A rota pública só divulga nome e logo já destinados à identificação da loja.
+export async function readEmployeeLoginBranding(db, path, readLogo) {
+  if (typeof path !== "string" || !/^\/[a-z0-9-]{1,60}\/[a-z0-9-]{1,60}\/login$/.test(path)) return null;
+  const route = await db.doc("publicStoreRoutes/" + routeKey(path.replace(/login$/, "home"))).get();
+  const tenantId = route.data()?.tenantId;
+  if (!validId(tenantId)) return null;
+  const snapshot = await db.doc("tenants/" + tenantId).get();
+  const settings = snapshot.data();
+  if (!settings || settings.archived || storeAccess(tenantId, settings).path !== path) return null;
+  let logo = "";
+  if (/^[a-f0-9-]{36}$/i.test(settings.logoId || "")) {
+    try { logo = await readLogo(tenantId, settings.logoId); } catch { /* Nome da loja continua disponível. */ }
+  }
+  return { name: String(settings.name || "").slice(0, 120), logo };
+}
+
+export const employeeLoginBranding = onCall({ region:"southamerica-east1" }, async req =>
+  readEmployeeLoginBranding(getFirestore(), req.data?.path, async (tenantId, logoId) => {
+    const file = getStorage().bucket().file(`tenants/${tenantId}/public/logo/${logoId}`);
+    const [metadata] = await file.getMetadata();
+    const mime = metadata.contentType;
+    const size = Number(metadata.size);
+    if (!["image/png", "image/jpeg", "image/webp"].includes(mime) || !Number.isFinite(size) || size <= 0 || size > 5 * 1024 * 1024) return "";
+    const [bytes] = await file.download();
+    if (bytes.length > 5 * 1024 * 1024) return "";
+    return `data:${mime};base64,${bytes.toString("base64")}`;
+  })
+);

@@ -1,10 +1,11 @@
-import { employeeLoginUrl } from "../domain/employeeAccess.js";
+import { employeeLoginUrl, employeeWhatsAppInvitation } from "../domain/employeeAccess.js";
 import { repository } from "../application/repository";
 import { usePanelBack } from "../application/usePanelBack";
 import { filterPermissionsForModules } from "../domain/industryCatalog";
 
 import { isFirebase } from "../infrastructure/firebase";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { X, MessageCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card, Table, Cell } from "../components/ui";
 import {
@@ -14,6 +15,31 @@ import {
   cents,
 } from "../domain/policy";
 import { money, form } from "./shared";
+function StorePasswordDialog({ employee, enabled, setEnabled, busy, onSave, onClose, error, t }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => { if (dialog?.open) dialog.close(); };
+  }, []);
+  return <dialog ref={ref} aria-labelledby="store-password-title" onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}
+    className="m-auto w-[min(92vw,32rem)] max-h-[85vh] overflow-y-auto rounded-2xl border border-slate-400/40 bg-surface p-5 text-ink shadow-xl backdrop:bg-black/60">
+    <div className="mb-4 flex items-center justify-between gap-3">
+      <h2 id="store-password-title" className="text-lg font-semibold">{t("storePassword.title")}</h2>
+      <button type="button" disabled={busy} aria-label={t("cancel")} onClick={onClose} className="rounded-lg border border-slate-400/30 p-2 text-red-600 dark:text-red-300"><X size={20}/></button>
+    </div>
+    <p className="mb-3 break-words text-sm">{employee.name} · {employee.email}</p>
+    <form className="space-y-4" onSubmit={onSave}>
+      <label className="flex items-center gap-2"><input className="w-auto" type="checkbox" checked={enabled} disabled={busy} onChange={event => setEnabled(event.target.checked)} />{t("storePassword.enable")}</label>
+      {enabled && <Field label={t("storePassword.new")} name="storePassword" type="password" autoComplete="new-password" minLength={8} maxLength={128} required disabled={busy}/>}
+      <p className="text-sm">{t("storePassword.hint")}</p>
+      <p className="text-xs text-amber-700 dark:text-amber-300">A senha não será incluída no link ou na mensagem de WhatsApp. Oriente o funcionário a usar a senha combinada por um canal seguro.</p>
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-300">{error}</p>}
+      <div className="flex flex-wrap gap-2"><Button disabled={busy}>{busy ? t("loading") : t("save")}</Button><Button secondary type="button" disabled={busy} onClick={onClose}>{t("cancel")}</Button></div>
+    </form>
+  </dialog>;
+}
+
 /** Funcionário com salário administrativo e capacidades independentes do perfil inicial. */
 export function Team({ data: d, member, run, busy, tenantId, onRestored }) {
   const { t } = useTranslation();
@@ -33,6 +59,7 @@ export function Team({ data: d, member, run, busy, tenantId, onRestored }) {
   const [passwordTarget, setPasswordTarget] = useState(null);
   const [passwordEnabled, setPasswordEnabled] = useState(false);
   const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
   const loginUrl = employeeLoginUrl(d.subscription?.storeAccess?.path);
   const [edit, setEdit] = useState(null),
     [role, setRole] = useState("seller"),
@@ -82,31 +109,22 @@ export function Team({ data: d, member, run, busy, tenantId, onRestored }) {
           }}>{t("employeeAccess.copy")}</Button>
         </div>
       </Card>}
-      {isFirebase && member?.role === "owner" && passwordTarget && <Card title={t("storePassword.title")}>
-        <p className="mb-3 text-sm">{passwordTarget.name} · {passwordTarget.email}</p>
-        <form className="space-y-4" onSubmit={async event => {
+      {isFirebase && member?.role === "owner" && passwordTarget && <StorePasswordDialog
+        employee={passwordTarget} enabled={passwordEnabled} setEnabled={setPasswordEnabled} busy={passwordBusy} error={passwordError} t={t}
+        onClose={() => setPasswordTarget(null)} onSave={async event => {
           event.preventDefault();
           const formData = new FormData(event.currentTarget);
           setPasswordBusy(true);
+          setPasswordError("");
           setAccessMessage("");
           try {
             await repository.employeePassword(tenantId, passwordTarget.uid || passwordTarget.id, passwordEnabled, formData.get("storePassword"));
             setAccessMessage(t("storePassword.saved"));
             setPasswordTarget(null);
             await onRestored?.();
-          } catch { setAccessMessage(t("storePassword.failed")); }
+          } catch { setPasswordError(t("storePassword.failed")); }
           finally { setPasswordBusy(false); }
-        }}>
-          <label className="flex items-center gap-2">
-            <input className="w-auto" type="checkbox" checked={passwordEnabled} onChange={event => setPasswordEnabled(event.target.checked)} />
-            {t("storePassword.enable")}
-          </label>
-          {passwordEnabled && <Field label={t("storePassword.new")} name="storePassword" type="password" autoComplete="new-password" minLength={8} maxLength={128} required />}
-          <p className="text-sm">{t("storePassword.hint")}</p>
-          <Button disabled={passwordBusy}>{t("save")}</Button>
-          <Button secondary type="button" onClick={() => setPasswordTarget(null)}>{t("cancel")}</Button>
-        </form>
-      </Card>}
+        }}/>}
       {accessMessage && <p role="status" className="rounded-xl border border-brand p-3 text-sm">{accessMessage}</p>}
       <Card title={t(edit ? "team.edit" : "team.new")} collapsible defaultOpen={!!edit} description="Abra para cadastrar ou editar um integrante da equipe.">
         <form key={edit?.id || "new"} onSubmit={submit} className="space-y-5">
@@ -127,6 +145,7 @@ export function Team({ data: d, member, run, busy, tenantId, onRestored }) {
               required={isFirebase}
               readOnly={isFirebase && !!edit}
             />
+            {isFirebase && <Field label="WhatsApp do funcionário (opcional)" name="phone" type="tel" autoComplete="tel" defaultValue={edit?.phone || ""} maxLength={50} placeholder="+55 27 99999-9999" />}
             {!isFirebase && (
               <>
                 <Field
@@ -283,7 +302,9 @@ export function Team({ data: d, member, run, busy, tenantId, onRestored }) {
           ]}
           empty={!employees.length}
         >
-          {employees.map((e) => (
+          {employees.map((e) => {
+            const invitation = employeeWhatsAppInvitation(e, d.subscription?.storeAccess?.path, window.location.origin, d.settings?.name);
+            return (
             <tr key={e.id}>
               <Cell>
                 {e.name}
@@ -317,7 +338,9 @@ export function Team({ data: d, member, run, busy, tenantId, onRestored }) {
                   setPasswordTarget(e);
                   setPasswordEnabled(e.storePasswordEnabled === true);
                   setAccessMessage("");
+                  setPasswordError("");
                 }}>{t("storePassword.title")}</Button>}
+                {isFirebase && member?.role === "owner" && invitation && <a href={invitation} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-emerald-500/50 px-3 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300"><MessageCircle size={17}/> Enviar acesso pelo WhatsApp</a>}
                 {isFirebase && e.email && <Button secondary type="button" onClick={async () => {
                   try {
                     await repository.resetPassword(e.email);
@@ -336,9 +359,10 @@ export function Team({ data: d, member, run, busy, tenantId, onRestored }) {
                 </Button>
               </Cell>
             </tr>
-          ))}
+          ); })}
         </Table>
       </Card>
     </div>
   );
 }
+

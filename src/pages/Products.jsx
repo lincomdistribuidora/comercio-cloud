@@ -1,9 +1,10 @@
 import { DEFAULT_PRODUCT_CATEGORIES } from "../domain/productCategories";
 import { ProductPaymentPrices } from "../components/ProductPaymentPrices";
 import { InventoryCountFields } from "../components/InventoryCountFields";
-import { Autocomplete } from "../components/Autocomplete";
-import { sortTableRows } from "../domain/tableTools";
+import { catalogCategoryKey, catalogCategoryGroups, sortCatalogProducts } from "../domain/productCatalog";
+import { CatalogSearch, CatalogSort, CatalogFilterChip } from "../components/ProductCatalogControls";
 import { productImages } from "../application/productImages";
+import { revealProductField } from "../application/productFieldNavigation.js";
 import { ProductImage } from "../components/ProductImage";
 import { BarcodeCamera } from "../components/BarcodeCamera";
 import { searchProducts } from "../domain/productDiscovery";
@@ -19,7 +20,8 @@ import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { useTranslation } from "react-i18next";
 import { Button, Table, Cell } from "../components/ui";
-import { ProductField as Field, ProductFieldLabel, productFieldSymbols } from "../components/ProductField";
+import { REQUIRED_PRODUCT_FIELDS, OPTIONAL_PRODUCT_FIELDS, inventoryStockTone } from "../domain/productCompletion.js";
+import { ProductField as Field, ProductFieldLabel, productFieldSymbols, ProductCompletionContext } from "../components/ProductField";
 import {
   can,
   cents,
@@ -139,6 +141,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   const [listCardOpen, setListCardOpen] = useState(false);
   const [newCardOpen, setNewCardOpen] = useState(() => !d.products?.length);
   const [variantFilter, setVariantFilter] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [viewMode, setViewMode] = useState("cards");
   const formRef = useRef(null);
   const voiceFocusedFieldRef = useRef(null);
@@ -357,24 +360,17 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     categoryMap.set(key, { ...(categoryMap.get(key) || {}), ...item, isDefault: categoryMap.get(key)?.isDefault === true });
   }
   const productCategoryRecords = [...categoryMap.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-  const categories = [...new Set([
-    ...productCategoryRecords.map((item) => item.name),
-    ...d.products.map((product) => String(product.category || "").trim()).filter(Boolean),
-  ])].sort((a, b) => a.localeCompare(b, "pt-BR"));
-  const filtered = searchProducts(
-    d.products.map((p) => (showArchived ? { ...p, archived: false } : p)),
-    search,
-    category,
-  ).filter((p) => (!variantFilter || p.variant === variantFilter) && (!lowOnly || stockStatus(p) !== "normal"));
-  const variants = [...new Set(d.products.map((p) => p.variant).filter(Boolean))].sort();
+  const catalogProducts = d.products.filter(p => showArchived || !p.archived);
+  const matching = searchProducts(catalogProducts.map(p => showArchived ? { ...p, archived: false } : p), search)
+    .filter(p => (!variantFilter || p.variant === variantFilter) && (!lowOnly || stockStatus(p) !== "normal"));
+  const categoryGroups = catalogCategoryGroups(catalogProducts, matching,
+    new Map(productCategoryRecords.map(record => [catalogCategoryKey(record.name), record])), d.settings.locale);
+  const filtered = matching.filter(p => !category || catalogCategoryKey(p.category) === category);
+  const variants = [...new Set(catalogProducts.map(p => p.variant).filter(Boolean))].sort();
   const pages = Math.max(1, Math.ceil(filtered.length / 20)),
     currentPage = Math.min(page, pages),
-    rows = sortTableRows(
-      filtered,
-      sort.key,
-      sort.direction,
-      d.settings.locale,
-    ).slice((currentPage - 1) * 20, currentPage * 20);
+    rows = sortCatalogProducts(filtered, sort.key + ":" + sort.direction, d.settings.locale)
+      .slice((currentPage - 1) * 20, currentPage * 20);
   const customProductIcons = Array.isArray(d.settings.productIcons) ? d.settings.productIcons : [];
   const defaultProductIconIds = new Set(DEFAULT_PRODUCT_ICONS.map((item) => item.id));
   const productIconOptions = [
@@ -752,7 +748,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     ["minStock", "Estoque mínimo"],
   ];
   const trackedVoiceFieldNames = new Set([...trackedVoiceFields.map(([name]) => name), "productIcon", "productColor"]);
-  const requiredVoiceFieldNames = new Set(["name", "unit", "packName", "packSize", "price", "cost", "minStock"]);
+  const requiredVoiceFieldNames = new Set(REQUIRED_PRODUCT_FIELDS);
   function activeVoiceTargetNames() {
     const fromRef = Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [];
     const fromState = Array.isArray(selectedPendingField) ? selectedPendingField : [];
@@ -1107,6 +1103,16 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
       field.scrollIntoView({ behavior: "smooth", block: "center" });
       field.focus({ preventScroll: true });
     }, 0);
+  }
+  function focusRequiredProductField(name) {
+    const currentForm = formRef.current;
+    setManualFieldsExpanded(true);
+    if (name === "name") setManualProductInfoExpanded(true);
+    else setManualPricingExpanded(true);
+    // Aguarda a exibição dos campos que estavam ocultos pelo modo de voz.
+    requestAnimationFrame(() => {
+      if (formRef.current === currentForm) revealProductField(currentForm, name);
+    });
   }
   function voiceFieldVisible(name) {
     return Boolean(manualFieldsExpanded || productFieldValue(name).trim() || selectedPendingField.includes(name));
@@ -1734,7 +1740,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
         missing: missingVoiceFields(),
         message: "O cadastro só pode ser salvo depois que todos os campos obrigatórios estiverem preenchidos.",
       }));
-      focusVoiceField(missingRequired[0]);
+      focusRequiredProductField(missingRequired[0]);
       return;
     }
     const numericChecks = [
@@ -1747,7 +1753,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     if (invalidNumeric) {
       const name = invalidNumeric[0];
       setSubmitError(`Confira o campo ${voiceFieldLabels[name] || name}. Informe somente um número válido.`);
-      formRef.current?.elements.namedItem(name)?.focus();
+      focusRequiredProductField(name);
       return;
     }
     setSubmitError("");
@@ -1841,6 +1847,9 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     return () => cancelAnimationFrame(frame);
   });
   const missingRequiredProductFields = missingRequiredVoiceFieldNames(productFormValues);
+  const completionValues = Object.fromEntries([...REQUIRED_PRODUCT_FIELDS, ...OPTIONAL_PRODUCT_FIELDS].map(name => [name, productFieldValue(name)]));
+  const stockCount = openInventory ? (productFormValues.inventoryCount ?? Math.max(0, edit?.stock ?? 0)) : (edit?.stock ?? 0);
+  const minStockTone = inventoryStockTone(stockCount, completionValues.minStock);
   const selectedExample = selectedVoiceExample();
   return (
     <div className="space-y-6">
@@ -1863,7 +1872,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             <p>Busca sugerida: <b>{voiceSearchProposal}</b></p>
             <div className="flex flex-wrap gap-2">
               <Button type="button" disabled={searchVoiceListening} onClick={() => {
-                setSearch(voiceSearchProposal); setVoiceSearchProposal(""); setPage(1); setListCardOpen(true); setVoicePanelOpen?.(false);
+                setSearch(voiceSearchProposal); setSearchOpen(true); setVoiceSearchProposal(""); setPage(1); setListCardOpen(true); setVoicePanelOpen?.(false);
                 requestAnimationFrame(() => document.getElementById("product-list-card")?.scrollIntoView({block:"start"}));
               }}>Pesquisar</Button>
               <Button type="button" secondary onClick={() => setVoiceSearchProposal("")}>Descartar</Button>
@@ -1888,7 +1897,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             name="showArchived"
             type="checkbox"
             checked={showArchived}
-            onChange={(e) => setShowArchived(e.target.checked)}
+            onChange={(e) => { setShowArchived(e.target.checked); setCategory(""); setPage(1); }}
           />
           <Archive size={16} aria-hidden="true" /> {t("management.showArchived")}
         </label>
@@ -1902,23 +1911,20 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
           <>
         <section className="space-y-3 rounded-xl border border-slate-400/30 p-3" aria-label="Busca e filtros">
           <div className="flex items-center gap-2 font-semibold"><SlidersHorizontal size={18} className="text-cyan-700 dark:text-cyan-300" /> Busca e filtros</div>
-        <div>
-          <Field label="Buscar em todos os dados do produto" type="search" name="productSearch" autoComplete="off"
-            value={search} onChange={event => { setSearch(event.target.value); setPage(1); }}
-            placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras" />
-        </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1"><CatalogSearch open={searchOpen} value={search}
+              onToggle={() => { setSearchOpen(!searchOpen); if (searchOpen) { setSearch(""); setPage(1); } }}
+              onChange={value => { setSearch(value); setPage(1); }}/></div>
+            <CatalogSort value={sort.key + ":" + sort.direction} onChange={value => {
+              const [key, direction] = value.split(":"); setSort({ key, direction }); setPage(1);
+            }}/>
+          </div>
+          <div className="flex flex-wrap items-center gap-2" aria-label="Filtrar por categoria">
+            <CatalogFilterChip active={!category} label="Todos" count={matching.length} onClick={() => { setCategory(""); setPage(1); }}/>
+            {categoryGroups.map(([key, group]) => <CatalogFilterChip key={key} active={category === key}
+              {...group} settings={d.settings} onClick={() => { setCategory(category === key ? "" : key); setPage(1); }}/>)}
+          </div>
         <div className="mb-4 grid gap-4 sm:grid-cols-3">
-          <Field label={u("category")} icon={productFieldSymbols.Tag}>
-            <Autocomplete
-              value={category}
-              onChange={(id) => {
-                setCategory(id);
-                setPage(1);
-              }}
-              placeholder={u("allCategories")}
-              options={categories.map((c) => ({ value: c, label: c }))}
-            />
-          </Field>
           <Field label={u("allSizes")} icon={productFieldSymbols.Layers3}>
             <select name="variantFilter" value={variantFilter} onChange={(e) => { setVariantFilter(e.target.value); setPage(1); }}>
               <option value="">{u("allSizes")}</option>
@@ -1938,10 +1944,15 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             />
             {u("onlyRestock")}
           </label>
+          {(category || search || variantFilter || lowOnly) && <button type="button"
+            className="flex items-center gap-2 self-center rounded-lg border border-slate-400/30 px-3 py-2 text-sm"
+            onClick={() => { setCategory(""); setSearch(""); setVariantFilter(""); setLowOnly(false); setPage(1); }}>
+            <XIcon size={16}/> Limpar filtros
+          </button>}
         </div>
         </section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm">{filtered.length} {u("productsFound")}</p>
+          <p className="text-sm" aria-live="polite">{filtered.length} {u("productsFound")} · {catalogProducts.length} no catálogo</p>
           <div className="flex gap-2">
             <Button type="button" secondary={viewMode !== "cards"} onClick={() => setViewMode("cards")} aria-pressed={viewMode === "cards"}><LayoutGrid size={16} className="mr-2 inline" />{u("viewCards")}</Button>
             <Button type="button" secondary={viewMode !== "table"} onClick={() => setViewMode("table")} aria-pressed={viewMode === "table"}><Table2 size={16} className="mr-2 inline" />{u("viewTable")}</Button>
@@ -1949,6 +1960,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
         </div>
         {viewMode === "cards" ? (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {!rows.length && <p className="p-3 text-sm">Nenhum produto encontrado.</p>}
             {rows.map((display) => {
               const p = d.products.find((item) => item.id === display.id);
               const cardIcon = productIconOptions.find((item) => item.id === p.productIcon) || productIconOptions.find((item) => item.id === "cart");
@@ -2086,6 +2098,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
           <ProductDisclosureIcon open={newCardOpen} />
         </summary>
         {(edit || creating) && <div className="border-t border-slate-200 p-5 dark:border-slate-700">
+          <ProductCompletionContext.Provider value={completionValues}>
           <form
             ref={formRef}
             key={edit?.id || "new"}
@@ -2098,8 +2111,9 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                }
              }}
              onChange={handleProductFormChange}
-             className="grid gap-4 sm:grid-cols-3"
+             className="product-completion-form grid gap-4 sm:grid-cols-3"
           >
+            <p className="sm:col-span-3 flex flex-wrap gap-x-4 gap-y-1 text-xs"><span className="text-red-700 dark:text-red-300">● Obrigatório pendente</span><span className="text-amber-700 dark:text-amber-300">● Opcional não informado</span></p>
             {edit && <div className="sm:col-span-3 flex items-start gap-3 rounded-xl border border-cyan-500/50 bg-cyan-50 p-4 text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100">
               <ProductSectionIcon icon={PencilLine}/>
               <div className="min-w-0">
@@ -2911,13 +2925,14 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             
                 </details>
                 <details
+                  data-product-completion={!stagedImageId && !edit?.imageId ? "optional" : undefined}
                   open={productImageExpanded}
                   onToggle={(event) => setProductImageExpanded(event.currentTarget.open)}
                   className="min-w-0 space-y-3 rounded-lg border p-3"
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
                   <ProductSectionIcon icon={ImageIcon} />
-                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Imagem do produto</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Pesquise uma imagem ou envie uma foto.</span></span>
+                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Imagem do produto{!stagedImageId && !edit?.imageId && <span className="ml-2 text-xs font-normal text-amber-700 dark:text-amber-300">Opcional · não informada</span>}</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Pesquise uma imagem ou envie uma foto.</span></span>
                     <ProductDisclosureIcon open={productImageExpanded} />
                   </summary>
               <p className="mt-1 text-xs text-slate-500">Pesquise uma imagem online ou anexe JPG, PNG ou WebP. Em celulares, use a câmera traseira no seletor de imagem. A foto será associada ao produto ao salvar.</p>
@@ -3165,7 +3180,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             </div>
             <div hidden={!voiceFieldVisible("minStock")}>
               <Field
-              name="minStock" action={voiceFieldAction("minStock")}
+              name="minStock" stockTone={completionValues.minStock === "" ? "" : minStockTone} action={voiceFieldAction("minStock")}
               label={t("reports.minStock")}
               type="number"
               min="0"
@@ -3187,20 +3202,30 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                   type="number" min="0" step="0.01" defaultValue={edit ? edit.price / 100 : ""} />
               </div>
             </ProductPaymentPrices>
+            {can(member, "stock.adjust") && d.settings?.enabledModules?.includes("stock") && <section data-stock-tone={openInventory ? minStockTone || undefined : undefined} className="product-inventory-card space-y-3 rounded-xl border border-slate-300 p-4 sm:col-span-2 lg:col-span-3 dark:border-slate-700">
+              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="w-auto" checked={openInventory} onChange={e => {
+                setOpenInventory(e.target.checked);
+                setProductFormValues(current => ({ ...current, inventoryCount: String(Math.max(0, edit?.stock ?? 0)) }));
+              }} /> {edit ? "Ajustar estoque do produto" : "Registrar estoque inicial"}</label>
+              {openInventory && <InventoryCountFields productIcons key={edit?.id || "new"} initialStock={edit?.stock ?? 0} opening={!edit} minStock={completionValues.minStock} />}
+            </section>}
               </div>
             </details>
               </div>
             </details>
 
 
-            {can(member, "stock.adjust") && d.settings?.enabledModules?.includes("stock") && <div className="space-y-3 rounded-xl border border-slate-300 p-4 sm:col-span-3 dark:border-slate-700">
-              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="w-auto" checked={openInventory} onChange={e => setOpenInventory(e.target.checked)} /> {edit ? "Ajustar estoque do produto" : "Registrar estoque inicial"}</label>
-              {openInventory && <InventoryCountFields productIcons key={edit?.id || "new"} initialStock={edit?.stock ?? 0} opening={!edit} />}
-            </div>}
+
             <div className="sm:col-span-3 space-y-2">
               {missingRequiredProductFields.length > 0 && (
                 <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
-                  Preencha os campos obrigatórios para habilitar o salvamento: {missingRequiredProductFields.map((name) => voiceFieldLabels[name] || name).join(", ")}.
+                  Preencha os campos obrigatórios para habilitar o salvamento: {missingRequiredProductFields.map((name, index) => (
+                    <span key={name}>{index > 0 && ", "}
+                      <button type="button" className="rounded-sm font-semibold underline decoration-2 underline-offset-2 hover:text-amber-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 dark:hover:text-amber-100"
+                        title={"Ir para " + (voiceFieldLabels[name] || name)}
+                        onClick={() => focusRequiredProductField(name)}>{voiceFieldLabels[name] || name}</button>
+                    </span>
+                  ))}.
                 </p>
               )}
               <div className="flex items-end gap-3">
@@ -3228,6 +3253,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               </div>
             </div>
           </form>
+          </ProductCompletionContext.Provider>
 
         </div>}
       </details>}

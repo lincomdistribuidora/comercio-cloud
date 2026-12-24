@@ -3,6 +3,7 @@ import { allocateTender } from "../../functions/src/domain/cashRegister.js";
 import { anonymousCardAllowed, paymentChoices, productUnitPrice } from "../../functions/src/domain/paymentPrices.js";
 import { formatDateTime } from "../domain/dateTime";
 import { readSaleDraft } from "../domain/saleDraft";
+import { activeSaleItemType } from "../domain/saleCatalogDisplay.js";
 import { updateCartProduct } from "../domain/saleCart";
 import { Autocomplete } from "../components/Autocomplete";
 import { ProductIcon } from "../components/ProductPicker";
@@ -140,7 +141,7 @@ export function NewSale({
   const
     [productId, setProduct] = useState(""),
     [serviceId, setService] = useState(""),
-    [itemType, setItemType] = useState(() => availableProducts.length ? "product" : "service"),
+    [preferredItemType, setItemType] = useState(() => availableProducts.length ? "product" : "service"),
     [quantity, setQuantity] = useState(1),
     [focusRequest, setFocusRequest] = useState(null),
     [method, setMethod] = useState(draft.selectedMethod || draft.priceMethod || defaultMethod),
@@ -151,6 +152,7 @@ export function NewSale({
     [changeDelivered, setChangeDelivered] = useState(false),
     [discard, setDiscard] = useState(false),
     [voiceText, setVoiceText] = useState("");
+  const itemType = activeSaleItemType(preferredItemType, availableProducts.length, pricedServices.length);
   const amount = draft.pendingAmount || "";
   function setAmount(value) { setDraft(current => ({ ...current, pendingAmount:value })); }
   useEffect(() => {
@@ -231,6 +233,10 @@ export function NewSale({
     }
     const editedAt = timestamp();
     setDraft(current => ({ ...current, items: updateCartProduct(current.items, id, count, editedAt, () => crypto.randomUUID()) })); setProduct(id); setError("");
+  }
+  function clearProduct(id) {
+    setDraft(current => ({ ...current, items: updateCartProduct(current.items, id, 0, timestamp(), () => crypto.randomUUID()) }));
+    setError("");
   }
   function adjustLine(key, delta) {
     const line = draft.items.find(i => i.key === key);
@@ -452,7 +458,7 @@ export function NewSale({
                       <div className="seller-pos-catalog-content">
                         {itemType === "product" && <SaleProductCatalog products={availableProducts} sales={Array.isArray(d?.sales) ? d.sales : []} settings={settings} tenantId={tenantId} viewerId={member?.uid} configurable={sellerMode}
                       selectedId={productId} focusRequest={focusRequest} items={items} priceMethod={draft.priceMethod}
-                      onSelect={setProduct} onAdjust={adjustProduct} />}
+                      onSelect={setProduct} onAdjust={adjustProduct} onClear={clearProduct} />}
                     {itemType === "service" && pricedServices.length > 0 && <form onSubmit={addService} className="space-y-3">
                       <Field label="Serviço"><select required value={serviceId} onChange={e => setService(e.target.value)}>
                         <option value="">Selecione um serviço</option>{pricedServices.map(item => <option key={item.id} value={item.id}>{item.name} · {m(item.priceCents)}</option>)}

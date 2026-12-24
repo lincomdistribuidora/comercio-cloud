@@ -30,6 +30,35 @@ function commandContext(terminal, directory) {
   const setEnv = (name,value) => terminal === "powershell" ? '$env:'+name+'="'+value+'"' : terminal === "cmd" ? 'set "'+name+'='+value+'"' : 'export '+name+'="'+value+'"';
   return {quoted, cd, block, setEnv};
 }
+// Kokoro is opt-in: ordinary npm installs, emulators and quality commands never invoke Python.
+export function developerKokoroCommands(terminal, directory) {
+  const {block} = commandContext(terminal,directory);
+  const windows = ["powershell","cmd","gitbash"].includes(terminal);
+  const python = windows ? "py -3.12" : "python3.12";
+  const venvPython = terminal === "powershell" ? '& ".\\.orbita-local\\kokoro-venv\\Scripts\\python.exe"'
+    : terminal === "cmd" ? '".\\.orbita-local\\kokoro-venv\\Scripts\\python.exe"'
+      : windows ? "./.orbita-local/kokoro-venv/Scripts/python.exe" : "./.orbita-local/kokoro-venv/bin/python";
+  return {
+    pythonCheck: block(python+" --version"),
+    setup: block(python+" --version", python+" -m venv .orbita-local/kokoro-venv",
+      venvPython+" -m pip install --upgrade pip",
+      ...(windows ? [venvPython+" -m pip install torch --index-url https://download.pytorch.org/whl/cpu"] : []),
+      venvPython+' -m pip install "kokoro==0.9.4"',
+      venvPython+" scripts/studio-kokoro-voice.py --prepare"),
+    prepare: block(venvPython+" scripts/studio-kokoro-voice.py --prepare"),
+    test: block("node --test tests/orbit-studio-kokoro.test.js"),
+  };
+}
+// Optional multimedia tools are installed explicitly, never by npm ci.
+export function developerFfmpegCommands(terminal, directory) {
+  const {block} = commandContext(terminal,directory);
+  const windows = ["powershell","cmd","gitbash"].includes(terminal);
+  return {
+    install: windows ? "winget install --id Gyan.FFmpeg --exact" : terminal === "mac" ? "brew install ffmpeg" : "sudo apt update && sudo apt install ffmpeg",
+    verify: block("ffmpeg -version", "ffprobe -version", "node --input-type=module -e \"import {studioFfmpegAvailable} from './server/studioVideoExport.js'; if(await studioFfmpegAvailable()){console.log('FFmpeg pronto: libx264, AAC e FFprobe')}else{console.error('FFmpeg indisponivel ou sem codificadores');process.exit(1)}\""),
+    test: block("node --test tests/orbit-studio-video-export.test.js"),
+  };
+}
 export function developerLocalCommands(terminal, directory) {
   const {block,setEnv} = commandContext(terminal,directory);
   const env = terminal === "powershell" ? [

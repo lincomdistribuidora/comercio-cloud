@@ -1,9 +1,13 @@
+import { saleStockTone } from "../domain/saleCatalogDisplay.js";
 import { posCardColumns } from "../domain/posCardColumns.js";
 import { catalogFocus } from "../domain/saleWorkspace.js";
 import { DEFAULT_PRODUCT_CATEGORIES } from "../domain/productCategories";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Minus, Plus, LayoutGrid, List, ChevronDown, Search, X, Boxes } from "lucide-react";
+import { Minus, Plus, LayoutGrid, List, ChevronDown, X, Trash2 } from "lucide-react";
 import { ProductIcon } from "./ProductPicker";
+import { CatalogSearch, CatalogSort, CatalogFilterChip } from "./ProductCatalogControls";
+import { catalogCategoryKey, catalogCategoryGroups, sortCatalogProducts } from "../domain/productCatalog";
+import { searchProducts } from "../domain/productDiscovery";
 import { ProductImage } from "./ProductImage";
 import { Button } from "./ui";
 import { money } from "../pages/shared";
@@ -22,7 +26,23 @@ function More({ onMore, hasMore, root }) {
   return hasMore ? <div ref={ref} className="shrink-0"><button type="button" className="text-xs underline" onClick={onMore}>Carregar mais</button></div> : null;
 }
 
-function CompactProductRow({ product, tenantId, settings, selected, count, price, onSelect, onAdjust }) {
+const stockColors = {
+  good:"text-emerald-700 dark:text-emerald-400",
+  low:"text-amber-700 dark:text-amber-300",
+  empty:"text-red-700 dark:text-red-400",
+  unknown:"text-slate-500 dark:text-slate-300",
+};
+function StockNumber({ product }) {
+  return <strong className={stockColors[saleStockTone(product)]} title={"Estoque mínimo: " + (product.minStock ?? 0)}>{product.stock}</strong>;
+}
+function CountBadge({ count }) {
+  return <b className={"min-w-6 rounded-md px-1.5 py-1 text-center text-sm tabular-nums " + (count > 0 ? "bg-cyan-700 text-white dark:bg-cyan-300 dark:text-slate-950" : "")}>{count}</b>;
+}
+function ClearProduct({ product, count, onClear }) {
+  return count > 0 && <button type="button" title={"Remover todo " + product.name + " do carrinho"} aria-label={"Remover todo " + product.name + " do carrinho"}
+    onClick={() => onClear(product.id)} className="grid size-8 shrink-0 place-items-center rounded-lg border border-red-500/40 bg-red-500/10 text-red-700 hover:bg-red-500/20 dark:text-red-300"><Trash2 size={16}/></button>;
+}
+function CompactProductRow({ product, tenantId, settings, selected, count, price, onSelect, onAdjust, onClear }) {
   return <tr id={"pos-product-" + product.id} className={"border-b border-slate-400/20 " + (selected ? "bg-cyan-500/10" : "")}>
     <td className="py-1 pr-2">
       <button type="button" aria-pressed={selected} onClick={() => onSelect(product.id)} className="flex w-full min-w-0 items-center gap-2 text-left text-sm font-semibold">
@@ -31,7 +51,7 @@ function CompactProductRow({ product, tenantId, settings, selected, count, price
         <span className="min-w-0 truncate" title={product.name}>{product.namingMode === "invoice" && product.invoiceName ? product.invoiceName : product.name}</span>
       </button>
     </td>
-    <td className="whitespace-nowrap pr-2 text-xs tabular-nums">{product.stock} {product.unit}</td>
+    <td className="whitespace-nowrap pr-2 text-xs tabular-nums"><StockNumber product={product}/> {product.unit}</td>
     <td className="whitespace-nowrap pr-2 text-right text-sm font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
       {price.discounted && <span className="mr-1 text-xs text-slate-500 line-through">{money(price.original, settings.currency)}</span>}
       {money(price.applied, settings.currency)}
@@ -39,18 +59,20 @@ function CompactProductRow({ product, tenantId, settings, selected, count, price
     <td className="whitespace-nowrap py-1">
       <div className="flex items-center justify-end gap-1">
         <button type="button" disabled={!count} aria-label={"Subtrair " + product.name} onClick={() => onAdjust(product.id,-1)} className="grid size-8 place-items-center rounded-lg border border-slate-400/30 disabled:opacity-40"><Minus size={15}/></button>
-        <b className="min-w-6 text-center text-sm tabular-nums">{count}</b>
+        <CountBadge count={count}/>
         <button type="button" aria-label={"Adicionar " + product.name} onClick={() => onAdjust(product.id,1)} className="grid size-8 place-items-center rounded-lg bg-emerald-700 text-white"><Plus size={15}/></button>
+        <ClearProduct product={product} count={count} onClear={onClear}/>
         {product.packSize > 1 && <button type="button" onClick={() => onAdjust(product.id,product.packSize)} title={"Adicionar embalagem (" + product.packSize + ")"} aria-label={"Adicionar embalagem de " + product.name} className="rounded-lg border border-slate-400/30 px-2 py-1.5 text-xs">+ Emb.</button>}
       </div>
     </td>
   </tr>;
 }
 
-export function SaleProductCatalog({ products, sales = [], settings, tenantId, viewerId, configurable = false, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust }) {
+export function SaleProductCatalog({ products, sales = [], settings, tenantId, viewerId, configurable = false, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust, onClear }) {
   const [query, setQuery] = useState(""), [filter, setFilter] = useState("");
   const [filterType, setFilterType] = useState("category"), [searchOpen, setSearchOpen] = useState(false);
   const size = filterType === "recent" ? 20 : salePageSize(settings.salePageSize), groupSize = salePageSize(settings.saleGroupPageSize);
+  const [sort, setSort] = useState("");
   const [limit, setLimit] = useState(size), [groupLimit, setGroupLimit] = useState(groupSize);
   const columnsKey = "orbita:pos-card-columns:" + tenantId + ":" + (viewerId || "local");
   const [columns, setColumns] = useState(() => {
@@ -67,7 +89,7 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
     try { localStorage.setItem(viewKey, view); } catch { /* Preferência opcional. */ }
   }, [viewKey, view]);
   const handledFocus = useRef(null);
-  const listRef = useRef(null), groupRef = useRef(null), searchRef = useRef(null);
+  const listRef = useRef(null), groupRef = useRef(null);
   const [listHeight, setListHeight] = useState(480);
   useLayoutEffect(() => {
     if (view !== "list" || !listRef.current) return undefined;
@@ -82,8 +104,7 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
     return () => { window.removeEventListener("resize", measure); observer?.disconnect(); };
   }, [view, searchOpen]);
 
-  const sorted = useMemo(() => [...products].sort((a,b) => a.name.localeCompare(b.name, settings.locale || "pt-BR")), [products, settings.locale]);
-  const normalize = useCallback(value => String(value || "").trim().toLocaleLowerCase(settings.locale || "pt-BR"), [settings.locale]);
+  const normalize = catalogCategoryKey;
   const categoryRecords = new Map(DEFAULT_PRODUCT_CATEGORIES.map(c => [normalize(c.name), c]));
   for (const c of settings.productCategories || []) if (c?.name) categoryRecords.set(normalize(c.name), c);
   const iconKey = useCallback(product => JSON.stringify([product.productIcon || "cart",
@@ -102,31 +123,33 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
     return [...seen].filter(id => products.some(product => product.id === id));
   }, [sales, products]);
   const activeType = filterType === "recent" && !recentIds.length ? "category" : filterType;
-  const groups = new Map();
-  if (activeType === "category") {
-    for (const p of sorted) {
-      const key = normalize(p.category);
-      if (!key) continue;
-      const category = categoryRecords.get(key);
-      if (!groups.has(key)) groups.set(key, {label:category?.name || p.category,
-        product:{productIcon:category?.iconId || "cart"}, count:0});
-      groups.get(key).count++;
+  const effectiveSort = sort === "recent" && activeType !== "recent" ? "name:asc" : sort || (activeType === "recent" ? "recent" : "name:asc");
+  const sorted = useMemo(() => {
+    if (effectiveSort === "recent") {
+      const byId = new Map(products.map(p => [p.id, p]));
+      return [...recentIds.map(id => byId.get(id)).filter(Boolean), ...products.filter(p => !recentIds.includes(p.id))];
     }
+    return sortCatalogProducts(products, effectiveSort, settings.locale, p => salePriceSummary(p, priceMethod).applied);
+  }, [products, effectiveSort, recentIds, settings.locale, priceMethod]);
+  const matching = searchProducts(sorted, query);
+  const matchingIds = new Set(matching.map(p => p.id));
+  let groupEntries = [];
+  if (activeType === "category") {
+    groupEntries = catalogCategoryGroups(products, matching, categoryRecords, settings.locale);
   } else if (activeType === "icon") {
+    const groups = new Map();
     const labels = {cart:"Carrinho", drink:"Bebidas", candy:"Balas", cigarette:"Cigarros",
       package:"Embalagem", wine:"Vinho", coffee:"Café", milk:"Leite", tag:"Etiqueta", box:"Caixa"};
-    for (const p of sorted) {
+    for (const p of products) {
       const key = iconKey(p), id = p.productIcon || "cart";
       const custom = (settings.productIcons || []).find(icon => icon.id === id);
       if (!groups.has(key)) groups.set(key, {label:custom?.label || labels[id] || id, product:p, count:0});
-      groups.get(key).count++;
+      if (matchingIds.has(p.id)) groups.get(key).count++;
     }
+    groupEntries = [...groups.entries()].sort((a,b) => a[1].label.localeCompare(b[1].label, settings.locale || "pt-BR"));
   }
-  const groupEntries = [...groups.entries()].sort((a,b) => a[1].label.localeCompare(b[1].label, settings.locale || "pt-BR"));
-  const filtered = sorted.filter(p => (activeType === "recent" ? recentIds.includes(p.id) :
-    !filter || (activeType === "category" ? normalize(p.category) : iconKey(p)) === filter) &&
-    [p.name,p.variant,p.sku,p.barcode,p.category,p.productFamily,p.invoiceName].join(" ").toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-  if (activeType === "recent") filtered.sort((a,b) => recentIds.indexOf(a.id) - recentIds.indexOf(b.id));
+  const filtered = matching.filter(p => (activeType === "recent" ? recentIds.includes(p.id) :
+    !filter || (activeType === "category" ? normalize(p.category) : iconKey(p)) === filter));
   useEffect(() => {
     if (!focusRequest?.id || handledFocus.current === focusRequest.token) return;
     const product = sorted.find(p => p.id === focusRequest.id);
@@ -135,27 +158,32 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
       handledFocus.current = focusRequest.token;
       const next = catalogFocus({ type:activeType, filter, product, recentIds, iconKey, normalize });
       setFilterType(next.type); setFilter(next.filter); setQuery("");
-      const rows = next.type === "recent" ? recentIds : sorted.map(p => p.id);
+      const focusSort = next.type !== "recent" && effectiveSort === "recent"
+        ? sortCatalogProducts(products, "name:asc", settings.locale)
+        : sorted;
+      const rows = focusSort.filter(p => next.type === "recent" ? recentIds.includes(p.id)
+        : !next.filter || (next.type === "icon" ? iconKey(p) : normalize(p.category)) === next.filter).map(p => p.id);
       const index = rows.indexOf(product.id);
       const pageSize = next.type === "recent" ? 20 : size;
       setLimit(Math.max(pageSize, Math.ceil((index + 1) / pageSize) * pageSize));
     });
     return () => cancelAnimationFrame(frame);
-  }, [focusRequest, sorted, activeType, filter, recentIds, size, normalize, iconKey]);
+  }, [focusRequest, sorted, activeType, filter, recentIds, size, normalize, iconKey, products, effectiveSort, settings.locale]);
   useEffect(() => {
     if (!focusRequest?.id) return;
     const frame = requestAnimationFrame(() => document.getElementById("pos-product-" + focusRequest.id)?.scrollIntoView({block:"nearest"}));
     return () => cancelAnimationFrame(frame);
   }, [focusRequest, limit, filterType, filter]);
-  function selectFilter(value) { setFilter(value); setLimit(size); if (listRef.current) listRef.current.scrollTop = 0; }
+  function selectFilter(value) { setFilter(filter === value ? "" : value); setLimit(size); if (listRef.current) listRef.current.scrollTop = 0; }
   function changeFilterType(value) {
-    setFilterType(value); setFilter(""); setLimit(value === "recent" ? 20 : salePageSize(settings.salePageSize)); setGroupLimit(groupSize);
+    setFilterType(value); if (value !== "recent" && sort === "recent") setSort(""); setFilter(""); setLimit(value === "recent" ? 20 : salePageSize(settings.salePageSize)); setGroupLimit(groupSize);
     if (groupRef.current) groupRef.current.scrollLeft = 0;
   }
-  useEffect(() => { if (searchOpen) searchRef.current?.focus(); }, [searchOpen]);
   const visibleLimit = view === "list" ? Math.max(limit, Math.ceil(listHeight / 36) + 8) : limit;
+  const visibleCount = Math.min(visibleLimit, filtered.length);
+  const loadMore = () => setLimit(Math.min(visibleLimit + size,filtered.length));
   return <section className="min-w-0 space-y-3">
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <label className="relative shrink-0">
         <span className="sr-only">Tipo de filtro</span>
         <select value={activeType} onChange={e => changeFilterType(e.target.value)}
@@ -166,10 +194,9 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
         </select>
         <ChevronDown size={14} className="pointer-events-none absolute right-2 top-2.5" />
       </label>
-      <button type="button" aria-label={searchOpen ? "Fechar pesquisa" : "Pesquisar produtos"} title="Pesquisar produto ou código de barras"
-        className="rounded-lg border border-slate-400/30 p-2" onClick={() => { setSearchOpen(!searchOpen); if (searchOpen) { setQuery(""); setLimit(size); } }}>
-        {searchOpen ? <X size={16}/> : <Search size={16}/>}
-      </button>
+      <CatalogSort value={effectiveSort} recent={activeType === "recent"} onChange={value => {
+        setSort(value); setLimit(size); if (listRef.current) listRef.current.scrollTop = 0;
+      }}/>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2" aria-label="Visualização dos produtos">
         {configurable && view === "cards" && <label className="flex items-center gap-1 text-xs">
           Colunas
@@ -183,22 +210,24 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
             className={"rounded-lg border p-2 " + (view === value ? "border-cyan-500 bg-cyan-500/15" : "border-slate-400/30")}
             onClick={() => setView(value)}><Icon size={16}/></button>)}
       </div>
-      {searchOpen && <input ref={searchRef} type="search" aria-label="Pesquisar produto ou código de barras"
-        className="min-w-0 flex-1" placeholder="Produto ou código de barras" value={query}
-        onChange={e => { setQuery(e.target.value); setLimit(size); }}/>}
+      <div className={searchOpen ? "w-full" : ""}><CatalogSearch open={searchOpen} value={query}
+        onToggle={() => { setSearchOpen(!searchOpen); if (searchOpen) { setQuery(""); setLimit(size); } }}
+        onChange={value => { setQuery(value); setLimit(size); if (listRef.current) listRef.current.scrollTop = 0; }}/></div>
     </div>
-    {activeType === "recent" && <p className="text-xs text-slate-500">Produtos das vendas concluídas, da mais recente para a mais antiga.</p>}
+    {activeType === "recent" && <p className="text-xs text-slate-500">Produtos das vendas concluídas, na ordem selecionada.</p>}
     {activeType !== "recent" && <div ref={groupRef} className="flex items-center gap-2 overflow-x-auto pb-2" aria-label="Filtros de produtos">
-      <button type="button" aria-pressed={!filter} onClick={() => selectFilter("")} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm ${!filter ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}><LayoutGrid size={18}/> Todos</button>
-      {groupEntries.slice(0,groupLimit).map(([key, group]) => <button key={key} type="button" aria-pressed={filter === key}
-        className={`relative flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold ${filter === key ? "border-cyan-500 bg-cyan-500/10" : "border-slate-400/30"}`}
-        onClick={() => selectFilter(key)}>
-        <ProductIcon product={group.product} settings={settings}/>{group.label}
-        {group.count > 0 && <span className="absolute -right-1 -top-1 flex items-center gap-0.5 rounded-full border border-slate-400/30 bg-surface px-1 text-[10px] leading-4 text-slate-500 dark:text-slate-300"
-          aria-label={group.count + " produtos"}><Boxes size={10} aria-hidden="true"/>{group.count}</span>}
-      </button>)}
+      <CatalogFilterChip active={!filter} label="Todos" count={matching.length} onClick={() => selectFilter("")}/>
+      {groupEntries.slice(0,groupLimit).map(([key, group]) => <CatalogFilterChip key={key} active={filter === key}
+        {...group} settings={settings} onClick={() => selectFilter(key)}/>)}
       <More root={groupRef} hasMore={groupLimit < groupEntries.length} onMore={() => setGroupLimit(n => Math.min(n + groupSize,groupEntries.length))}/>
     </div>}
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs" aria-live="polite">
+      <span><strong>{visibleCount} de {filtered.length} produtos</strong>{filtered.length !== products.length && ` · ${products.length} no catálogo`}</span>
+      <div className="flex flex-wrap items-center gap-2">
+        {(filter || query || activeType === "recent") && <button type="button" className="rounded-lg border border-slate-400/30 px-2 py-1.5" onClick={() => { changeFilterType("category"); setQuery(""); }}><X size={14} className="mr-1 inline"/>Limpar filtros</button>}
+        {visibleCount < filtered.length && <button type="button" className="rounded-lg border border-cyan-500 px-2 py-1.5 font-semibold text-cyan-700 dark:text-cyan-300" onClick={loadMore}>Carregar mais</button>}
+      </div>
+    </div>
     <div ref={listRef} className={view === "list" ? "pos-catalog-results overflow-auto pr-1" : "pos-catalog-results max-h-[65vh] space-y-2 overflow-y-auto pr-1"}
       style={view === "list" ? { maxHeight:listHeight } : undefined}>
     {view === "list" ? <table className="w-full border-collapse text-left">
@@ -207,7 +236,7 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
       </thead>
       <tbody>{filtered.slice(0,visibleLimit).map(product => <CompactProductRow key={product.id} product={product} tenantId={tenantId} settings={settings}
         selected={selectedId === product.id} count={items.filter(i => i.productId === product.id).reduce((n,i) => n + i.units,0)}
-        price={salePriceSummary(product, priceMethod)} onSelect={onSelect} onAdjust={onAdjust}/>)}</tbody>
+        price={salePriceSummary(product, priceMethod)} onSelect={onSelect} onAdjust={onAdjust} onClear={onClear}/>)}</tbody>
     </table> : <>
       <div className="pos-product-card-grid" style={{ "--pos-columns":columns }}>
       {filtered.slice(0,limit).map(product => {
@@ -221,13 +250,13 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
             <span className="flex min-w-0 items-start gap-2">
               {product.imageId && <ProductImage tenantId={tenantId} product={product} fallback={<span className="h-16 w-16 shrink-0 rounded-lg bg-slate-200 dark:bg-slate-700" aria-hidden="true"/>}/>}
               <span className="min-w-0"><b className="block break-words">{product.namingMode === "invoice" && product.invoiceName ? product.invoiceName : product.name}</b>
-                <span className="text-xs">Estoque {product.stock} {product.unit}</span></span>
+                <span className="text-xs">Estoque <StockNumber product={product}/> {product.unit}</span></span>
             </span>
             <ProductIcon product={product} settings={settings}/>
           </button>
           <div className="text-sm">{price.discounted && <span className="mr-2 text-slate-500 line-through">{money(price.original, settings.currency)}</span>}<strong className="text-emerald-600 dark:text-emerald-400">{money(price.applied, settings.currency)}</strong></div>
-          <div className="flex items-center justify-between gap-2"><span className="text-sm">Qtd. <b>{count}</b></span>
-            <div className="flex gap-1"><Button type="button" secondary disabled={!count} aria-label={"Subtrair " + product.name} onClick={() => onAdjust(product.id,-1)}><Minus size={16}/></Button>
+          <div className="flex items-center justify-between gap-2"><span className="whitespace-nowrap text-sm">Qtd. <CountBadge count={count}/></span>
+            <div className="flex flex-wrap items-center justify-end gap-1"><ClearProduct product={product} count={count} onClear={onClear}/><Button type="button" secondary disabled={!count} aria-label={"Subtrair " + product.name} onClick={() => onAdjust(product.id,-1)}><Minus size={16}/></Button>
             <Button type="button" aria-label={"Adicionar " + product.name} onClick={() => onAdjust(product.id,1)}><Plus size={16}/></Button></div></div>
           {product.packSize > 1 && <Button type="button" secondary onClick={() => onAdjust(product.id,product.packSize)}>+ Embalagem ({product.packSize})</Button>}
         </article>;
@@ -235,7 +264,7 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
       </div>
     </>}
       {!filtered.length && <p className="p-3 text-sm">Nenhum produto encontrado.</p>}
-      <More root={listRef} hasMore={visibleLimit < filtered.length} onMore={() => setLimit(Math.min(visibleLimit + size,filtered.length))}/>
+      <More root={listRef} hasMore={visibleLimit < filtered.length} onMore={loadMore}/>
     </div>
   </section>;
 }

@@ -1,6 +1,6 @@
 {
   "name": "comercio-cloud",
-  "version": "0.73.6",
+  "version": "0.73.14",
   "private": true,
   "type": "module",
   "engines": {
@@ -55,6 +55,9 @@
     "@grpc/grpc-js": "1.14.7",
     "websocket-driver": "0.8.3",
     "minimatch": "11.0.10",
-    "node-forge": "1.4.4"
+    "node-forge": "1.4.4",
+    "@sonar/scan": {
+      "axios": "1.22.0"
+    }
   }
 }

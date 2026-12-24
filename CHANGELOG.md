@@ -1,3 +1,40 @@
+## 0.73.14
+
+- Torna os nomes dos campos obrigatórios pendentes clicáveis no cadastro e edição de produtos; expande os cards necessários e direciona o foco ao campo, preservando os valores e as demais seções.
+
+## 0.73.13
+
+- Corrige GHSA-26pv-57r2-4g6r (Axios) na dependência de desenvolvimento do SonarScanner com override restrito a @sonar/scan e lockfile regenerado pelo npm. Mantém a análise Sonar e as auditorias completas.
+
+## 0.73.12
+
+- Padroniza busca expansível, filtros por categoria com contagem dinâmica e ordenação de produtos por nome, categoria, código, tamanho, preço e estoque nos cartões, tabela do proprietário e PDV.
+- Carrega o catálogo completo na página Produtos, mantendo as permissões e os filtros existentes.
+
+## 0.73.11
+
+- Destaca campos obrigatórios e opcionais pendentes e seus cards no editor de produtos; integra a contagem de estoque às informações do produto e colore o saldo em relação ao mínimo.
+- Abre configuração de senha da loja em modal acessível, salva telefone opcional do funcionário e prepara convite de WhatsApp sem senha em texto aberto, com e-mail sugerido no login.
+- Apresenta nome e logo pública da loja na tela de acesso do funcionário, sem depender da vitrine ativa.
+
+## 0.73.10
+
+- Atualiza o PDV online com o catálogo e a política de caixa do servidor, sem substituição pela cópia offline; revalida a revisão a cada 30 segundos e ao voltar à tela.
+- Preserva a validação de caixa e o rascunho ao atualizar após conflito de venda; inclui estoque mínimo na projeção autorizada do vendedor.
+- Exibe contagem do catálogo, paginação explícita, remoção de produto do carrinho e destaque de quantidade/estoque em cards e lista.
+
+## 0.73.9
+
+- Documenta instalação opcional do FFmpeg e FFprobe por terminal, validação MP4 e FAQ; adiciona verificação de disponibilidade no Estúdio e orientações de compartilhamento.
+
+## 0.73.8
+
+- Documenta no portal de sócios a instalação opcional do Kokoro por máquina/clone, com comandos personalizados em cinco terminais, FAQ e teste WAV; Python/pip não são requisitos gerais do Órbita.
+
+## 0.73.7
+
+- Adiciona o Kokoro-82M opcional ao Estúdio do Órbit, com três vozes pt-BR, preparo local e síntese offline compartilhada entre prévia e exportação. Mantém as vozes Windows e os áudios personalizados.
+
 ## 0.73.6
 
 - Organiza o histórico de qualidade e segurança em cards recolhíveis por ano, mês e dia, no horário de Brasília.
