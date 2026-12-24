@@ -102,20 +102,27 @@ export function developerCommands(terminal, directory, branch, mode = "assigned"
   const selectLocal = "node -e \"const g=require('node:child_process');const result=g.spawnSync('git',['show-ref','--verify','--quiet','refs/heads/" + validBranch + "']);if(result.status===0){g.execFileSync('git',['switch','--no-guess','" + validBranch + "'],{stdio:'inherit'})}else if(result.status===1){g.execFileSync('git',['switch','--no-track','-c','" + validBranch + "','refs/heads/dev'],{stdio:'inherit'})}else{console.error('Falha ao verificar branch local');process.exit(1)}\"";
   const select = simulation ? [selectLocal] : ["git fetch origin " + validBranch, "git switch " + validBranch, "git pull --ff-only origin " + validBranch];
   const base = simulation ? "refs/heads/dev" : "origin/dev";
+  const qualityRun = "npm run quality:share -- " + (simulation ? "--simulation " : "") + "--skip-sonar";
+  const verifyQuality = "npm run quality:verify" + (simulation ? " -- --simulation" : "");
   return {
     clone: simulation ? null : ["gh auth login", "gh auth setup-git", "git clone --branch " + validBranch + " " + DEVELOPER_REPO + " " + quoted, cd].join("\n"),
     ...developerLocalCommands(terminal,directory),
     update: block("git status --short --branch", clean, ...select, confirmBranch, "npm ci", "npm ci --prefix functions"),
-    quality: block("git status --short --branch", clean, ...select, confirmBranch, "git status --short --branch", "git rev-parse HEAD", "npm ci", "npm ci --prefix functions", clean, simulation ? "npm run quality:share -- --simulation" : "npm run quality:share"),
+    quality: block("git status --short --branch", clean, ...select, confirmBranch, "git status --short --branch", "git rev-parse HEAD", "npm ci", "npm ci --prefix functions", clean, qualityRun, verifyQuality),
+    qualityCurrent: block(confirmBranch, clean, qualityRun, verifyQuality),
+    qualityWithSonar: block(confirmBranch, clean, simulation ? "npm run quality:share -- --simulation" : "npm run quality:share", verifyQuality),
+    verifyQuality: block(confirmBranch, clean, verifyQuality),
+    inventory: simulation ? null : block(confirmBranch, "gcloud --version", "git fetch origin --prune", "npm run functions:inventory"),
+    functionLogs: simulation ? null : block(confirmBranch, 'gcloud logging read "resource.type=cloud_run_revision AND resource.labels.service_name=command AND severity>=ERROR" --project=comercio-cloud --freshness=2h --limit=30 --format="table(timestamp,httpRequest.requestMethod,httpRequest.status,textPayload)"'),
     diagnosis: block("git status --short --branch", "git diff --stat", "git diff -- functions/package.json functions/package-lock.json"),
     review: block(confirmBranch, "git status --short --branch", "git --no-pager diff", "git --no-pager diff --cached", "git --no-pager log -5 --oneline refs/heads/" + validBranch),
     syncDev: simulation ? block("git status --short --branch", clean, selectLocal, confirmBranch, "git merge --ff-only refs/heads/dev") : block("git status --short --branch", clean, "git fetch origin " + validBranch, "git fetch origin dev", "git switch " + validBranch, confirmBranch, "git merge --no-edit origin/dev"),
     changes: block(confirmBranch, "git status --short --branch", ...(simulation ? [] : ["git fetch origin dev"]), "git --no-pager diff --stat " + base + "...refs/heads/" + validBranch, "git --no-pager diff --name-only " + base + "...refs/heads/" + validBranch + " -- functions firebase.json firestore.rules firestore.indexes.json storage.rules", "git status --short -- functions firebase.json firestore.rules firestore.indexes.json storage.rules"),
-    push: simulation ? null : block(confirmBranch, clean, "git status --short --branch", "git push origin refs/heads/" + validBranch + ":refs/heads/" + validBranch),
+    push: simulation ? null : block(confirmBranch, clean, verifyQuality, "git status --short --branch", "git push origin refs/heads/" + validBranch + ":refs/heads/" + validBranch),
   };
 }
 export function developerPrompt(branch, request, mode = "assigned") {
-  return "Repositório lincomdistribuidora/comercio-cloud. Trabalhe exclusivamente na minha branch " + (developerBranch(branch) || "[branch atribuída]") + (mode === "simulation" ? ". Simulação exclusivamente local, sem branch remota: não busque, envie ou publique referências, não abra PR. " : ". ") + "Não altere dev/main, regras de proteção, secrets ou produção. " + request + " Preserve outros módulos, revise o diff, use Node 22 e execute npm run i18n:check e npm run quality:report. Corrija erros, avisos e vulnerabilidades sem suprimir regras ou usar npm audit fix --force. Informe arquivos, testes realmente executados, limitações, Functions afetadas e comandos para testar localmente. Não faça merge ou deploy.";
+  return "Repositório lincomdistribuidora/comercio-cloud. Trabalhe exclusivamente na minha branch " + (developerBranch(branch) || "[branch atribuída]") + (mode === "simulation" ? ". Simulação exclusivamente local, sem branch remota: não busque, envie ou publique referências, não abra PR. " : ". ") + "Não altere dev/main, regras de proteção, secrets ou produção. " + request + " Preserve outros módulos, revise o diff, use Node 22 e execute npm run i18n:check e npm run quality:report -- --skip-sonar (ou sem essa opção se Sonar estiver configurado). Corrija erros, avisos e vulnerabilidades sem suprimir regras ou usar npm audit fix --force. Informe arquivos, testes realmente executados, limitações, Functions afetadas e comandos para testar localmente. Não faça merge ou deploy.";
 }
 export const QUALITY_STAGES = ["eslint","i18n","audit-root","audit-functions","tests-root","functions-check","tests-functions","build-emulator","build-metrics","sonar"];
 export function parseDeveloperQuality(data, branch, mode = "assigned") {
@@ -134,6 +141,14 @@ export function parseDeveloperQuality(data, branch, mode = "assigned") {
   const confirmed = data.dirty === false && data.changedDuringRun === false;
   const passed = confirmed && lint.errors===0 && lint.warnings===0 && results.every(result=>result.exitCode===0&&!result.skipped || result.name==="sonar"&&result.skipped);
   return {simulation:data.simulation===true,version:String(data.version||"").slice(0,40),branch,commit:data.commit,createdAt:data.createdAt,results,lint,confirmed,passed,dirty:data.dirty===true||data.changedDuringRun===true};
+}
+/** A evidência importada não substitui o CI; a verificação local vincula o relatório ao checkout atual. */
+export function verifyDeveloperQuality(data, identity, mode = "assigned") {
+  if (!identity.branch || identity.dirty) throw new Error("A branch atual deve estar identificada e sem alterações locais.");
+  const report = parseDeveloperQuality(data, identity.branch, mode);
+  if (report.commit !== identity.commit || report.version !== identity.version) throw new Error("Relatório de outro commit ou versão. Gere um novo quality:share.");
+  if (!report.passed) throw new Error("Relatório sem aprovação de todas as etapas obrigatórias. Corrija falhas e gere novamente.");
+  return report;
 }
 export function qualityPrompt(branch, mode = "assigned") {
   return developerPrompt(branch,"Analise o ZIP da execução atual de qualidade que vou anexar. Identifique versão, branch, commit, data, mudanças locais, ESLint, vulnerabilidades, testes (inclusive ignorados), build e Sonar. Diferencie sucesso, falha e ausência de evidência. Se houver falhas, proponha correções e comandos de reteste. " + (mode === "simulation" ? "Informe apenas se os testes locais foram satisfatórios; não autorize PR ou publicação." : "Informe se posso abrir PR para dev, não main; se houver Functions alteradas, informe as candidatas ao administrador, sem publicar.") + " Não presuma versões em produção.", mode);

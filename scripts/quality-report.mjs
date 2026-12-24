@@ -86,13 +86,14 @@ if (build.exitCode === 0) {
   await writeFile(path.join(reportDir, "build-metrics.txt"), "Ignorado: o build não foi concluído.\n", "utf8");
 }
 
-if (process.env.SONAR_TOKEN) {
+const skipSonar = process.argv.includes("--skip-sonar");
+if (process.env.SONAR_TOKEN && !skipSonar) {
   await execute("sonar", npmCommand, ["run", "sonar"], "sonar.txt");
 } else {
   const reportName = "sonar.txt";
   await writeFile(
     path.join(reportDir, reportName),
-    "Ignorado: SONAR_TOKEN não está definido. Configure o token apenas na sessão local e rode npm run quality:report novamente.\n",
+    skipSonar ? "Não executado: opção --skip-sonar selecionada. Não representa aprovação do Sonar.\n" : "Não executado: SONAR_TOKEN não está definido. Configure o token apenas na sessão local e rode npm run quality:report novamente.\n",
     "utf8",
   );
   results.push({ name: "sonar", exitCode: null, skipped: true, report: reportName });
@@ -128,5 +129,5 @@ if (share) {
   console.log("Revise o conteúdo antes de compartilhar: logs podem conter caminhos ou dados sensíveis.");
 }
 if (summary.dirty || summary.changedDuringRun) console.warn("Relatório de árvore local alterada ou modificada durante a execução; não certifica o commit. Refaça após commit, sem editar durante os testes.");
-if (results.some((item) => item.exitCode !== null && item.exitCode !== 0)) process.exitCode = 1;
+if (summary.dirty || summary.changedDuringRun || results.some((item) => item.exitCode !== null && item.exitCode !== 0)) process.exitCode = 1;
 

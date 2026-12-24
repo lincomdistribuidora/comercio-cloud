@@ -135,3 +135,35 @@ Somente desenvolvedores que testarem a síntese Kokoro devem preparar o ambiente
 ## Estúdio do Órbit — FFmpeg e MP4 (opcional)
 
 No portal de sócios, acesse capítulo **3 → 3.8**. Instale FFmpeg e FFprobe somente se precisar gerar/testar MP4 no ambiente local. Os comandos de instalação, verificação e teste são adaptados ao terminal. Não é requisito para npm ci, demais módulos, Kokoro, Firebase ou Render. O formato MP4 com H.264/yuv420p e AAC (se houver áudio) é indicado para compartilhamento, inclusive WhatsApp; tamanho e duração ainda podem limitar o envio. Veja [manual de exportação](estudio-orbit.md).
+
+## Integração de PR e evidência do commit (0.73.16)
+
+Capítulos 5 e 6: encerre os servidores antes de reinstalar dependências; execute o bloco da branch atribuída no terminal selecionado. Para retestar um commit já instalado, use o bloco de reteste sem troca de branch. Na dev integrada, o administrador pode usar:
+
+```
+npm run quality:share -- --skip-sonar
+npm run quality:verify
+```
+
+A primeira etapa executa i18n, ESLint com zero avisos, auditorias npm completas dos dois pacotes, testes frontend/Functions, verificação Functions, build e métricas, e gera summary.json + ZIP. Sonar fica explicitamente não executado (não aprovado); para executar quando configurado, omita --skip-sonar. A simulação usa também --simulation nos dois comandos. A segunda etapa verifica árvore limpa, branch, commit, versão e resultados obrigatórios do summary.json; o bloco de push da branch pessoal exige essa evidência. A validação local não substitui CI/revisão, nem comprova testes ignorados; registre testes manuais e limitações. Corrija falhas na mesma branch, crie commit e gere novo ZIP. Não edite relatórios para passar. Acompanhe o commit integrado em dev no GitHub Actions; a administração valida dev e abre PR para main. Sonar permanece exigido no CI somente se configurado.
+
+## Conferência do backend antes e depois da PR
+
+No capítulo 7, compare os arquivos da branch pessoal com dev e consulte o inventário publicado (timestamp e commits dev/main). Se tiver autorização expressa para leitura de produção, instale o Google Cloud CLI, autentique sua própria conta e execute, na raiz:
+
+```
+git fetch origin --prune
+npm run functions:inventory
+```
+
+Sem permissão, peça um snapshot ao administrador. Não execute em simulação; não é necessário conceder acesso Google Cloud a todos os desenvolvedores. current = recibo compatível com a revisão e assinatura; pending = recibo confirmado com assinatura diferente da main; missing = endpoint exportado pela main não localizado; unknown = sem comprovação, não obriga deploy; devChanged = diferença dev/main, não evidência de publicação. O administrador reconsulta após merge e publica report.json no painel, preservando receipts.json. Nenhum deploy deve ser executado pelo colaborador.
+
+### FAQ: CORS/internal/503 e cota de CPU do Cloud Run
+
+Se o preflight OPTIONS falhar, anote versão, data/hora e status HTTP. Uma resposta 503 pode não conter os cabeçalhos CORS esperados. Recarregue com Ctrl+F5, confira o estado antes de repetir escritas e, com autorização de leitura, consulte o log (últimas duas horas):
+
+```
+gcloud logging read "resource.type=cloud_run_revision AND resource.labels.service_name=command AND severity>=ERROR" --project=comercio-cloud --freshness=2h --limit=30 --format="table(timestamp,httpRequest.requestMethod,httpRequest.status,textPayload)"
+```
+
+Se o log indicar run.googleapis.com/cpu_allocation, a administração deve conferir a quota regional e uso de CPU no Google Cloud Console. É diferente de erro de permissão ou configuração CORS. Avalie uso e custos antes de solicitar mudança de quota; não use no-cors, não altere IAM ou regras e não faça deploy geral. A consulta não altera produção. Revise e sanitize logs antes de compartilhar. Referência: https://docs.cloud.google.com/run/quotas.

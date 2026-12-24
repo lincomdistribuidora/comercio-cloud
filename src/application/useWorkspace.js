@@ -1,3 +1,4 @@
+import { cashPolicyErrorMessage } from "../domain/cashPolicyFeedback.js";
 import { salesSubscriptionAllowed } from "../domain/salesAccess.js";
 import { sellerPageAllowed } from "../../functions/src/domain/sellerWorkspaceAccess.js";
 import { employeePathFromLocation, requestedMembership } from "../domain/employeeAccess.js";
@@ -313,7 +314,7 @@ export function useWorkspace(activePage = "overview") {
     try {
       result = await repository.command(targetTenantId, action, payload,
         isFirebase ? { baseRevision:targetTenantId === tenantId ? data?.revision : undefined,
-          onlineOnly:action === "sale" || (targetTenantId === tenantId && tenant?.member?.role !== "owner" &&
+          onlineOnly:action === "cashPolicy" || action === "sale" || (targetTenantId === tenantId && tenant?.member?.role !== "owner" &&
             data?.settings?.cashRegisterRequired !== false && action === "saleCancel") } : undefined);
       completed = result !== false;
       if (result?.queued) {
@@ -351,6 +352,11 @@ export function useWorkspace(activePage = "overview") {
           const fresh = await repository.fetchWorkspace(tenantId, pageKey, currentPageKey);
           if (fresh && activeUserUid.current === userUid) mergePageData(currentPageKey, fresh);
         } catch { /* Preserva o erro original e a venda não confirmada. */ }
+      }
+      if (!completed && action === "cashPolicy") {
+        const message = cashPolicyErrorMessage(e, connectionState());
+        setError(`${message}${e?.code ? ` [${e.code}]` : ""}`, "command.cashPolicy");
+        throw e;
       }
       setError(completed ? `Operação salva. Não foi possível atualizar a tela: ${e.message}` : e.message);
       return completed ? result : false;

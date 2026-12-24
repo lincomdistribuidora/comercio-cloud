@@ -1,3 +1,22 @@
+## 0.73.18
+
+- Sincroniza caixa alta e filtro de sugestões de campos vazios ou de todos os campos nos painéis de voz completo e compacto; guarda as preferências locais por operador e estabelecimento.
+- Permite revisar valores já preenchidos ou aceitos por voz, com confirmação explícita antes de aplicar e comparação de valores no painel compacto.
+
+## 0.73.17
+
+- Corrige caixa alta das sugestões de cadastro por voz durante a escuta e preserva identificadores técnicos; mantém a preferência local do operador.
+- Adiciona modo compacto flutuante ao Órbit de produtos, com controle de microfone, revisão de sugestões, restauração e confirmação ao fechar com escuta ativa.
+
+## 0.73.16
+
+- Organiza o roteiro de integração de PR, validação local vinculada ao commit, Sonar opcional explícito, inventário de Functions em modo leitura e diagnóstico de CORS/503 por cota de CPU do Cloud Run.
+- Reforça o CI para testar o commit exato e exigir internacionalização e sucesso das auditorias.
+
+## 0.73.15
+
+- Distingue falhas do Firebase, sessão, permissão e modo offline na configuração do caixa; mantém a opção vinculada aos dados confirmados e registra o contexto técnico sem repetir a alteração automaticamente.
+
 ## 0.73.14
 
 - Torna os nomes dos campos obrigatórios pendentes clicáveis no cadastro e edição de produtos; expande os cards necessários e direciona o foco ao campo, preservando os valores e as demais seções.

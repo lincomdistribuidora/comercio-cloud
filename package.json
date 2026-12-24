@@ -1,6 +1,6 @@
 {
   "name": "comercio-cloud",
-  "version": "0.73.14",
+  "version": "0.73.18",
   "private": true,
   "type": "module",
   "engines": {
@@ -19,6 +19,7 @@
     "functions:inventory": "node scripts/functions-inventory.mjs",
     "quality:report": "node scripts/quality-report.mjs",
     "quality:share": "node scripts/quality-report.mjs --share",
+    "quality:verify": "node scripts/verify-quality.mjs",
     "quality:build-metrics": "node scripts/measure-build.mjs",
     "deploy:function": "node scripts/deploy-functions-sequential.mjs",
     "deploy:functions": "node scripts/deploy-functions-sequential.mjs --all",

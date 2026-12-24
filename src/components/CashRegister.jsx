@@ -1,3 +1,5 @@
+import { cashPolicyErrorMessage } from "../domain/cashPolicyFeedback.js";
+import { connectionState } from "../application/connectionMode.js";
 import { cashBusinessDate } from "../../functions/src/domain/cashPolicy.js";
 import { useCallback, useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
@@ -17,7 +19,7 @@ function parseAmount(value) {
 /** A conferência usa saldos do servidor e exige conexão para evitar caixas concorrentes. */
 export function CashRegister({ tenantId, currency = "BRL", settings, member, run, busy:workspaceBusy, onOpenStock }) {
   const [tab, setTab] = useState("overview");
-  const [required, setRequired] = useState(settings?.cashRegisterRequired !== false);
+  const required = settings?.cashRegisterRequired !== false;
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -95,12 +97,13 @@ export function CashRegister({ tenantId, currency = "BRL", settings, member, run
     } catch (err) { setError(err.message); }
   }
   async function savePolicy(value) {
-    const previous = required;
-    setRequired(value); setError("");
+    if (busy || workspaceBusy) return;
+    setBusy(true); setError(""); setMessage("");
     try {
       const result = await run("cashPolicy", { cashRegisterRequired:value });
-      if (!result || result.queued) { setRequired(previous); setError("Conecte-se para salvar a configuração do caixa."); }
-    } catch (err) { setRequired(previous); setError(err.message); }
+      if (!result?.ok || result.queued) setError(cashPolicyErrorMessage(null, connectionState()));
+    } catch (err) { setError(cashPolicyErrorMessage(err, connectionState())); }
+    finally { setBusy(false); }
   }
   const isOpen = session?.status === "open";
   const oldDay = isOpen && (session.businessDate || cashBusinessDate(session.openedAt)) !== cashBusinessDate();
@@ -228,9 +231,10 @@ export function CashRegister({ tenantId, currency = "BRL", settings, member, run
     {tab === "settings" && <section className="space-y-3 rounded-2xl border border-current/15 bg-surface p-4 sm:p-6">
       <h3 className="flex items-center gap-2 text-lg font-semibold"><LockKeyhole size={20}/> Regras do caixa</h3>
       <label className="flex items-start gap-3 rounded-xl border border-current/20 p-3 text-sm">
-        <input type="checkbox" className="mt-1 w-auto" checked={required} disabled={workspaceBusy} onChange={e => savePolicy(e.target.checked)}/>
+        <input type="checkbox" className="mt-1 w-auto" checked={required} disabled={busy || workspaceBusy} onChange={e => savePolicy(e.target.checked)}/>
         <span><b>Exigir caixa aberto para funcionários</b><span className="block opacity-75">Ativado por padrão. O funcionário precisa de um caixa aberto hoje para vender e editar vendas do dia.</span></span>
       </label>
+      {busy && <p role="status" className="text-sm opacity-75">Aguardando confirmação do Firebase…</p>}
     </section>}
   </div>;
 }

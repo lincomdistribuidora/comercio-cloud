@@ -302,6 +302,7 @@ export default function App() {
   const [saleTrail, setSaleTrail] = useState([]);
   const [sellerVoiceOpen, setSellerVoiceOpen] = useState(false);
   const [productVoiceOpen, setProductVoiceOpen] = useState(false);
+  const [productVoiceMinimized, setProductVoiceMinimized] = useState(false);
   useEffect(() => {
     const onHeaderInteraction = (event) => {
       const target = event.target;
@@ -311,18 +312,17 @@ export default function App() {
       document.querySelectorAll("[data-help-header] details[open]").forEach((details) => {
         if (!details.contains(target)) details.open = false;
       });
-      if (header && !target.closest("[data-voice-trigger]") && (sellerVoiceOpen || productVoiceOpen)) {
+      if (header && !target.closest("[data-voice-trigger]") && sellerVoiceOpen) {
         globalThis.dispatchEvent?.(new CustomEvent("orbita:stop-voice"));
         setSellerVoiceOpen(false);
-        setProductVoiceOpen(false);
       }
-      if (header && target.closest("[data-voice-trigger]") && (sellerVoiceOpen || productVoiceOpen)) {
+      if (header && target.closest("[data-voice-trigger]") && sellerVoiceOpen) {
         globalThis.dispatchEvent?.(new CustomEvent("orbita:stop-voice"));
       }
     };
     document.addEventListener("click", onHeaderInteraction, true);
     return () => document.removeEventListener("click", onHeaderInteraction, true);
-  }, [sellerVoiceOpen, productVoiceOpen]);
+  }, [sellerVoiceOpen]);
   useEffect(() => {
     if (!sellerMenuOpen) return undefined;
     const close = event => { if (event.key === "Escape") setSellerMenuOpen(false); };
@@ -638,7 +638,7 @@ export default function App() {
   ];
   const props = {
     sellerMode, sellerSection, onSaleTrailChange: setSaleTrail, onActiveSaleNameChange: setEditingSaleName, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
-    productVoiceOpen, setProductVoiceOpen,
+    productVoiceOpen, setProductVoiceOpen, productVoiceMinimized, setProductVoiceMinimized,
     data: w.data,
     member,
     run: w.run,
@@ -979,8 +979,8 @@ export default function App() {
             {!sellerMode && <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-1 sm:justify-end xl:flex-none">
                 {effectivePage === "products" && <button type="button" data-voice-trigger
-                  aria-expanded={productVoiceOpen} disabled={productVoiceOpen && activeVoiceListening}
-                  onClick={() => setProductVoiceOpen(open => !open)}
+                  aria-expanded={productVoiceOpen && !productVoiceMinimized}
+                  onClick={() => { setProductVoiceMinimized(false); setProductVoiceOpen(true); }}
                   className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold disabled:opacity-60">
                   <Bot size={19}/> <span>Órbit por voz</span>
                 </button>}
