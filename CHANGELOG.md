@@ -1,3 +1,8 @@
+## 0.73.16
+
+- Organiza o roteiro de integração de PR, validação local vinculada ao commit, Sonar opcional explícito, inventário de Functions em modo leitura e diagnóstico de CORS/503 por cota de CPU do Cloud Run.
+- Reforça o CI para testar o commit exato e exigir internacionalização e sucesso das auditorias.
+
 ## 0.73.15
 
 - Distingue falhas do Firebase, sessão, permissão e modo offline na configuração do caixa; mantém a opção vinculada aos dados confirmados e registra o contexto técnico sem repetir a alteração automaticamente.

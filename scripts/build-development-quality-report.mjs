@@ -36,6 +36,7 @@ const countAudit = level => {
 };
 const outcome = name => String(process.env[name] || "unknown").toLowerCase();
 const sonarOutcome = process.env.SONAR_CONFIGURED === "true" ? outcome("SONAR_OUTCOME") : "not_configured";
+const auditSucceeded = outcome("AUDIT_ROOT_OUTCOME") === "success" && outcome("AUDIT_FUNCTIONS_OUTCOME") === "success";
 const runId = String(process.env.GITHUB_RUN_ID || "");
 const runUrl = `https://github.com/lincomdistribuidora/comercio-cloud/actions/runs/${runId}`;
 const packageJson = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
@@ -68,10 +69,11 @@ const report = {
     functionsTests: outcome("FUNCTIONS_TESTS_OUTCOME"),
     functionsCheck: outcome("FUNCTIONS_CHECK_OUTCOME"),
     build: outcome("BUILD_OUTCOME"),
-    securityAudit: auditsAvailable ? (countAudit("critical") + countAudit("high") + countAudit("moderate") + countAudit("low") === 0 ? "passed" : "findings") : "unknown",
+    securityAudit: auditsAvailable ? (countAudit("critical") + countAudit("high") + countAudit("moderate") + countAudit("low") === 0 ? (auditSucceeded ? "passed" : "unknown") : "findings") : "unknown",
   },
   vulnerabilities: Object.fromEntries(["critical", "high", "moderate", "low"].map(level => [level, countAudit(level)])),
   sonar: { status: sonarOutcome, coverage: Number.isFinite(sonarMetrics?.coverage) && sonarMetrics.coverage >= 0 && sonarMetrics.coverage <= 100 ? sonarMetrics.coverage : null, qualityGate: String(sonarMetrics?.qualityGate || (sonarOutcome === "not_configured" ? "not_configured" : (sonarOutcome === "success" ? "coverage_not_returned" : sonarOutcome))) },
 };
 await writeFile(path.join(outDir, "development-quality-report.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
 console.log(`Relatório agregado criado: ${outDir}/development-quality-report.json`);
+

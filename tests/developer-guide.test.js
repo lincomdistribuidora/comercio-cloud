@@ -180,3 +180,31 @@ test("FFmpeg instructions remain opt-in and adapt to the five supported terminal
     for(const cmd of Object.values(developerLocalCommands(terminal,directory))) assert.doesNotMatch(cmd,/ffmpeg|ffprobe/);
   }
 });
+
+test("pre-PR commands verify same-commit quality and permit read-only inventory only in real mode", async()=>{
+  const { verifyDeveloperQuality, QUALITY_STAGES } = await import("../src/domain/developerGuide.js");
+  const branch = "dev-orbita-yuri";
+  const identity = { branch, version:"0.73.16", commit:"a".repeat(40), dirty:false };
+  const report = { ...identity, createdAt:"2026-12-24T17:00:00Z", changedDuringRun:false, lint:{errors:0,warnings:0}, results:QUALITY_STAGES.map(name=>({name,exitCode:name==="sonar"?null:0,skipped:name==="sonar"})) };
+  assert.equal(verifyDeveloperQuality(report,identity).passed,true);
+  assert.throws(()=>verifyDeveloperQuality(report,{...identity,commit:"b".repeat(40)}),/outro commit/);
+  assert.throws(()=>verifyDeveloperQuality(report,{...identity,dirty:true}),/sem alterações/);
+  assert.throws(()=>verifyDeveloperQuality({...report,results:report.results.map(row=>row.name==="audit-root"?{...row,exitCode:1}:row)},identity),/sem aprovação/);
+  assert.throws(()=>verifyDeveloperQuality({...report,simulation:true},identity),/simulação não qualifica/);
+  for (const terminal of ["powershell","cmd","gitbash","linux","mac"]) {
+    const real = developerCommands(terminal,"D:/Area de trabalho/Órbita",branch);
+    assert.match(real.quality,/--skip-sonar/);
+    assert.match(real.qualityCurrent,/quality:verify/);
+    assert.doesNotMatch(real.qualityCurrent,/git (switch|pull|fetch)/);
+    assert.ok(real.push.indexOf("quality:verify")<real.push.indexOf("git push"));
+    assert.match(real.inventory,/git fetch origin --prune/);
+    assert.match(real.inventory,/npm run functions:inventory/);
+    assert.match(real.functionLogs,/gcloud logging read/);
+    assert.doesNotMatch(real.inventory+" "+real.functionLogs,/--deploy|firebase deploy|gcloud .*(delete|update|set-iam-policy)/);
+    const simulated=developerCommands(terminal,"D:/Area de trabalho/Órbita",branch,"simulation");
+    assert.equal(simulated.inventory,null);
+    assert.equal(simulated.functionLogs,null);
+    assert.match(simulated.quality,/--simulation --skip-sonar/);
+    assert.match(simulated.verifyQuality,/quality:verify -- --simulation/);
+  }
+});
