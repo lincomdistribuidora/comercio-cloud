@@ -1,3 +1,7 @@
+## 0.73.13
+
+- Corrige GHSA-26pv-57r2-4g6r (Axios) na dependência de desenvolvimento do SonarScanner com override restrito a @sonar/scan e lockfile regenerado pelo npm. Mantém a análise Sonar e as auditorias completas.
+
 ## 0.73.12
 
 - Padroniza busca expansível, filtros por categoria com contagem dinâmica e ordenação de produtos por nome, categoria, código, tamanho, preço e estoque nos cartões, tabela do proprietário e PDV.
