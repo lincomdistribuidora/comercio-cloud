@@ -1,3 +1,8 @@
+## 0.73.12
+
+- Padroniza busca expansível, filtros por categoria com contagem dinâmica e ordenação de produtos por nome, categoria, código, tamanho, preço e estoque nos cartões, tabela do proprietário e PDV.
+- Carrega o catálogo completo na página Produtos, mantendo as permissões e os filtros existentes.
+
 ## 0.73.11
 
 - Destaca campos obrigatórios e opcionais pendentes e seus cards no editor de produtos; integra a contagem de estoque às informações do produto e colore o saldo em relação ao mínimo.

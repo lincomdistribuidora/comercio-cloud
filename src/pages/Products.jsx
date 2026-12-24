@@ -1,8 +1,8 @@
 import { DEFAULT_PRODUCT_CATEGORIES } from "../domain/productCategories";
 import { ProductPaymentPrices } from "../components/ProductPaymentPrices";
 import { InventoryCountFields } from "../components/InventoryCountFields";
-import { Autocomplete } from "../components/Autocomplete";
-import { sortTableRows } from "../domain/tableTools";
+import { catalogCategoryKey, catalogCategoryGroups, sortCatalogProducts } from "../domain/productCatalog";
+import { CatalogSearch, CatalogSort, CatalogFilterChip } from "../components/ProductCatalogControls";
 import { productImages } from "../application/productImages";
 import { ProductImage } from "../components/ProductImage";
 import { BarcodeCamera } from "../components/BarcodeCamera";
@@ -140,6 +140,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   const [listCardOpen, setListCardOpen] = useState(false);
   const [newCardOpen, setNewCardOpen] = useState(() => !d.products?.length);
   const [variantFilter, setVariantFilter] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [viewMode, setViewMode] = useState("cards");
   const formRef = useRef(null);
   const voiceFocusedFieldRef = useRef(null);
@@ -358,24 +359,17 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     categoryMap.set(key, { ...(categoryMap.get(key) || {}), ...item, isDefault: categoryMap.get(key)?.isDefault === true });
   }
   const productCategoryRecords = [...categoryMap.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-  const categories = [...new Set([
-    ...productCategoryRecords.map((item) => item.name),
-    ...d.products.map((product) => String(product.category || "").trim()).filter(Boolean),
-  ])].sort((a, b) => a.localeCompare(b, "pt-BR"));
-  const filtered = searchProducts(
-    d.products.map((p) => (showArchived ? { ...p, archived: false } : p)),
-    search,
-    category,
-  ).filter((p) => (!variantFilter || p.variant === variantFilter) && (!lowOnly || stockStatus(p) !== "normal"));
-  const variants = [...new Set(d.products.map((p) => p.variant).filter(Boolean))].sort();
+  const catalogProducts = d.products.filter(p => showArchived || !p.archived);
+  const matching = searchProducts(catalogProducts.map(p => showArchived ? { ...p, archived: false } : p), search)
+    .filter(p => (!variantFilter || p.variant === variantFilter) && (!lowOnly || stockStatus(p) !== "normal"));
+  const categoryGroups = catalogCategoryGroups(catalogProducts, matching,
+    new Map(productCategoryRecords.map(record => [catalogCategoryKey(record.name), record])), d.settings.locale);
+  const filtered = matching.filter(p => !category || catalogCategoryKey(p.category) === category);
+  const variants = [...new Set(catalogProducts.map(p => p.variant).filter(Boolean))].sort();
   const pages = Math.max(1, Math.ceil(filtered.length / 20)),
     currentPage = Math.min(page, pages),
-    rows = sortTableRows(
-      filtered,
-      sort.key,
-      sort.direction,
-      d.settings.locale,
-    ).slice((currentPage - 1) * 20, currentPage * 20);
+    rows = sortCatalogProducts(filtered, sort.key + ":" + sort.direction, d.settings.locale)
+      .slice((currentPage - 1) * 20, currentPage * 20);
   const customProductIcons = Array.isArray(d.settings.productIcons) ? d.settings.productIcons : [];
   const defaultProductIconIds = new Set(DEFAULT_PRODUCT_ICONS.map((item) => item.id));
   const productIconOptions = [
@@ -1867,7 +1861,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             <p>Busca sugerida: <b>{voiceSearchProposal}</b></p>
             <div className="flex flex-wrap gap-2">
               <Button type="button" disabled={searchVoiceListening} onClick={() => {
-                setSearch(voiceSearchProposal); setVoiceSearchProposal(""); setPage(1); setListCardOpen(true); setVoicePanelOpen?.(false);
+                setSearch(voiceSearchProposal); setSearchOpen(true); setVoiceSearchProposal(""); setPage(1); setListCardOpen(true); setVoicePanelOpen?.(false);
                 requestAnimationFrame(() => document.getElementById("product-list-card")?.scrollIntoView({block:"start"}));
               }}>Pesquisar</Button>
               <Button type="button" secondary onClick={() => setVoiceSearchProposal("")}>Descartar</Button>
@@ -1892,7 +1886,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             name="showArchived"
             type="checkbox"
             checked={showArchived}
-            onChange={(e) => setShowArchived(e.target.checked)}
+            onChange={(e) => { setShowArchived(e.target.checked); setCategory(""); setPage(1); }}
           />
           <Archive size={16} aria-hidden="true" /> {t("management.showArchived")}
         </label>
@@ -1906,23 +1900,20 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
           <>
         <section className="space-y-3 rounded-xl border border-slate-400/30 p-3" aria-label="Busca e filtros">
           <div className="flex items-center gap-2 font-semibold"><SlidersHorizontal size={18} className="text-cyan-700 dark:text-cyan-300" /> Busca e filtros</div>
-        <div>
-          <Field label="Buscar em todos os dados do produto" type="search" name="productSearch" autoComplete="off"
-            value={search} onChange={event => { setSearch(event.target.value); setPage(1); }}
-            placeholder="Nome, descrição, marca, categoria, tamanho, embalagem, SKU ou código de barras" />
-        </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1"><CatalogSearch open={searchOpen} value={search}
+              onToggle={() => { setSearchOpen(!searchOpen); if (searchOpen) { setSearch(""); setPage(1); } }}
+              onChange={value => { setSearch(value); setPage(1); }}/></div>
+            <CatalogSort value={sort.key + ":" + sort.direction} onChange={value => {
+              const [key, direction] = value.split(":"); setSort({ key, direction }); setPage(1);
+            }}/>
+          </div>
+          <div className="flex flex-wrap items-center gap-2" aria-label="Filtrar por categoria">
+            <CatalogFilterChip active={!category} label="Todos" count={matching.length} onClick={() => { setCategory(""); setPage(1); }}/>
+            {categoryGroups.map(([key, group]) => <CatalogFilterChip key={key} active={category === key}
+              {...group} settings={d.settings} onClick={() => { setCategory(category === key ? "" : key); setPage(1); }}/>)}
+          </div>
         <div className="mb-4 grid gap-4 sm:grid-cols-3">
-          <Field label={u("category")} icon={productFieldSymbols.Tag}>
-            <Autocomplete
-              value={category}
-              onChange={(id) => {
-                setCategory(id);
-                setPage(1);
-              }}
-              placeholder={u("allCategories")}
-              options={categories.map((c) => ({ value: c, label: c }))}
-            />
-          </Field>
           <Field label={u("allSizes")} icon={productFieldSymbols.Layers3}>
             <select name="variantFilter" value={variantFilter} onChange={(e) => { setVariantFilter(e.target.value); setPage(1); }}>
               <option value="">{u("allSizes")}</option>
@@ -1942,10 +1933,15 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             />
             {u("onlyRestock")}
           </label>
+          {(category || search || variantFilter || lowOnly) && <button type="button"
+            className="flex items-center gap-2 self-center rounded-lg border border-slate-400/30 px-3 py-2 text-sm"
+            onClick={() => { setCategory(""); setSearch(""); setVariantFilter(""); setLowOnly(false); setPage(1); }}>
+            <XIcon size={16}/> Limpar filtros
+          </button>}
         </div>
         </section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm">{filtered.length} {u("productsFound")}</p>
+          <p className="text-sm" aria-live="polite">{filtered.length} {u("productsFound")} · {catalogProducts.length} no catálogo</p>
           <div className="flex gap-2">
             <Button type="button" secondary={viewMode !== "cards"} onClick={() => setViewMode("cards")} aria-pressed={viewMode === "cards"}><LayoutGrid size={16} className="mr-2 inline" />{u("viewCards")}</Button>
             <Button type="button" secondary={viewMode !== "table"} onClick={() => setViewMode("table")} aria-pressed={viewMode === "table"}><Table2 size={16} className="mr-2 inline" />{u("viewTable")}</Button>
@@ -1953,6 +1949,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
         </div>
         {viewMode === "cards" ? (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {!rows.length && <p className="p-3 text-sm">Nenhum produto encontrado.</p>}
             {rows.map((display) => {
               const p = d.products.find((item) => item.id === display.id);
               const cardIcon = productIconOptions.find((item) => item.id === p.productIcon) || productIconOptions.find((item) => item.id === "cart");
