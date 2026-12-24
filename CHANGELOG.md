@@ -1,3 +1,8 @@
+## 0.73.18
+
+- Sincroniza caixa alta e filtro de sugestões de campos vazios ou de todos os campos nos painéis de voz completo e compacto; guarda as preferências locais por operador e estabelecimento.
+- Permite revisar valores já preenchidos ou aceitos por voz, com confirmação explícita antes de aplicar e comparação de valores no painel compacto.
+
 ## 0.73.17
 
 - Corrige caixa alta das sugestões de cadastro por voz durante a escuta e preserva identificadores técnicos; mantém a preferência local do operador.

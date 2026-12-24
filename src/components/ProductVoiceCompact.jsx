@@ -1,8 +1,9 @@
 import { Bot, Check, Maximize2, Mic, Square, X } from "lucide-react";
+import { ProductVoicePreferences } from "./ProductVoicePreferences";
 import { VoicePanelClose } from "./VoicePanel";
 
-export function ProductVoiceCompact({ listening, status, onToggle, onExpand, onClose, suggestions = [], onAccept, onReject, acceptDisabled = false }) {
-  return <div className="space-y-2 text-sm">
+export function ProductVoiceCompact({ listening, status, onToggle, onExpand, onClose, suggestions = [], onAccept, onReject, acceptDisabled = false, preferences }) {
+  return <div className="max-h-[calc(100dvh-7rem)] space-y-2 overflow-y-auto text-sm">
     <div className="flex items-center gap-2">
       <button type="button" onClick={onExpand} title="Maximizar Órbit" aria-label="Maximizar Órbit" className="grid size-10 shrink-0 place-items-center rounded-xl bg-cyan-700 text-white"><Bot size={24}/></button>
       <div className="min-w-0 flex-1"><b>Órbit</b><p role="status" className={listening ? "text-emerald-600 dark:text-emerald-300 text-xs" : "text-xs"}>{listening ? "Microfone ativo" : "Microfone parado"}</p></div>
@@ -10,12 +11,13 @@ export function ProductVoiceCompact({ listening, status, onToggle, onExpand, onC
       <button type="button" onClick={onExpand} title="Maximizar" aria-label="Restaurar painel completo" className="grid size-9 place-items-center rounded-lg border border-slate-400"><Maximize2 size={17}/></button>
       <VoicePanelClose confirmListening={listening} onClose={onClose}/>
     </div>
+    {preferences && <ProductVoicePreferences {...preferences} compact/>}
     {!listening && status && <p role="status" className="max-w-xs break-words text-xs">{status}</p>}
     {suggestions.length > 0 && <div className="border-t border-slate-400 pt-2">
       <p className="font-semibold" aria-live="polite">Sugestões pendentes ({suggestions.length})</p>
       <ul className="mt-2 max-h-[min(36vh,16rem)] space-y-2 overflow-y-auto">
-        {suggestions.map(({name,label,value}) => <li key={name} className="flex items-center gap-2 rounded-lg border border-cyan-500/40 p-2">
-          <div className="min-w-0 flex-1"><span className="block text-xs">{label}</span><b className="block break-words">{value}</b></div>
+        {suggestions.map(({name,label,value,currentValue}) => <li key={name} className="flex items-center gap-2 rounded-lg border border-cyan-500/40 p-2">
+          <div className="min-w-0 flex-1"><span className="block text-xs">{label}</span><b className="block break-words">{value}</b>{currentValue !== undefined && <span className="block break-words text-xs text-amber-700 dark:text-amber-300">Atual: {currentValue}</span>}</div>
           <button type="button" disabled={acceptDisabled} onClick={() => onAccept(name)} title="Aceitar" aria-label={"Aceitar " + label} className="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-700 text-white disabled:opacity-50"><Check size={17}/></button>
           <button type="button" onClick={() => onReject(name)} title="Descartar" aria-label={"Descartar " + label} className="grid size-8 shrink-0 place-items-center rounded-lg border border-red-500 text-red-600 dark:text-red-300"><X size={17}/></button>
         </li>)}

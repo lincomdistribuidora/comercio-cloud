@@ -12,8 +12,9 @@ import { ManageItem } from "../components/ManageItem";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef, useEffect } from "react";
+import { ProductVoicePreferences } from "../components/ProductVoicePreferences";
 import { ProductVoiceCompact } from "../components/ProductVoiceCompact";
-import { productSuggestionCase, productSuggestionWithCase, recaseProductSuggestions, pendingProductVoiceSuggestions } from "../domain/productVoiceSuggestions";
+import { productSuggestionCase, productSuggestionWithCase, recaseProductSuggestions, pendingProductVoiceSuggestions, scopeProductVoiceProposals, restrictProductVoiceToMissing, productVoiceAcceptedAction, explicitProductVoiceEdit } from "../domain/productVoiceSuggestions";
 import { VoicePanel, VoicePanelClose } from "../components/VoicePanel";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { announceOrbitFeedback } from "../application/orbitFeedback";
@@ -152,6 +153,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   const searchVoiceControlRef = useRef(null);
   const suggestionVoiceControlRef = useRef(null);
   const uppercasePreferenceKey = `orbita:product-voice-uppercase:${tenantId}:${member?.uid || ""}`;
+  const voiceScopePreferenceKey = `orbita:product-voice-only-missing:${tenantId}:${member?.uid || ""}`;
   const [productVoiceStatus, setProductVoiceStatus] = useState("");
   const [searchVoiceStatus, setSearchVoiceStatus] = useState("");
   const [suggestionVoiceStatus, setSuggestionVoiceStatus] = useState("");
@@ -195,6 +197,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     suggestionMicReplaceRef = useRef(""),
     [selectedPendingField, setSelectedPendingField] = useState([]),
     [uppercaseSuggestions, setUppercaseSuggestions] = useState(() => { try { return localStorage.getItem(uppercasePreferenceKey) === "true"; } catch { return false; } }),
+    [onlyMissingSuggestions, setOnlyMissingSuggestions] = useState(() => { try { return localStorage.getItem(voiceScopePreferenceKey) === "true"; } catch { return false; } }),
     [submitError, setSubmitError] = useState(""),
     [voiceSessionKey, setVoiceSessionKey] = useState(0),
     [voiceTranscriptResetSignal, setVoiceTranscriptResetSignal] = useState(0),
@@ -848,7 +851,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     if (voiceFocusedFieldRef.current?.name === name && !next.includes(name)) voiceFocusedFieldRef.current = null;
     resetVoiceCaptureForSelection(next.length
       ? `A fala anterior foi limpa. Agora o Orbit vai sugerir somente: ${next.map((fieldName) => voiceFieldLabels[fieldName] || fieldName).join(", ")}.`
-      : "A fala anterior foi limpa. Modo geral ativo: o Orbit pode identificar qualquer campo.");
+      : (onlyMissingSuggestions ? "A fala anterior foi limpa. Modo geral: apenas campos vazios." : "A fala anterior foi limpa. Modo geral: todos os campos."));
   }
   function selectOnlyVoiceField(name) {
     if (!trackedVoiceFieldNames.has(name)) return;
@@ -861,7 +864,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     voiceTargetFieldRef.current = [];
     setSelectedPendingField([]);
     voiceFocusedFieldRef.current = null;
-    resetVoiceCaptureForSelection("Filtros removidos. Modo geral ativo: fale normalmente e o Orbit vai identificar todos os campos que conseguir.");
+    resetVoiceCaptureForSelection((onlyMissingSuggestions ? "Seleção individual removida. Modo geral: apenas campos vazios." : "Seleção individual removida. Modo geral: todos os campos, inclusive os preenchidos."));
   }
   const currentVoiceMissing = missingVoiceFields(edit, productFormValues);
   const completeVoiceProposalNames = [...new Set((voiceResult?.proposals || [])
@@ -894,7 +897,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     if (voiceFocusedFieldRef.current && !next.includes(voiceFocusedFieldRef.current.name)) voiceFocusedFieldRef.current = null;
     resetVoiceCaptureForSelection(next.length
       ? `A fala anterior foi limpa. ${group.length} campos do grupo foram ${removeGroup ? "desmarcados" : "selecionados"} para áudio.`
-      : "Filtros removidos. Modo geral ativo: fale normalmente e o Orbit vai identificar todos os campos que conseguir.");
+      : (onlyMissingSuggestions ? "Seleção individual removida. Modo geral: apenas campos vazios." : "Seleção individual removida. Modo geral: todos os campos, inclusive os preenchidos."));
   }
   const voiceFieldPhrases = {
     name: "nome do produto", sku: "código do produto", category: "categoria",
@@ -1229,6 +1232,29 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     try { localStorage.setItem(uppercasePreferenceKey, String(next)); } catch { /* mantenha nesta sessão */ }
     setVoiceResult(current => current ? { ...current, proposals: recaseProductSuggestions(current.proposals, current.accepted, next) } : current);
   }
+  function setOnlyMissingSuggestionMode(enabled) {
+    const next = Boolean(enabled);
+    setOnlyMissingSuggestions(next);
+    try { localStorage.setItem(voiceScopePreferenceKey, String(next)); } catch { /* mantenha nesta sessão */ }
+    // Retomar o modo geral, sem misturar o filtro novo com uma fala anterior.
+    voiceTargetFieldRef.current = [];
+    voiceFocusedFieldRef.current = null;
+    setSelectedPendingField([]);
+    setSelectedVoiceProposals([]);
+    setVoiceTranscriptResetSignal(signal => signal + 1);
+    const values = readProductFormValues();
+    setVoiceResult(current => {
+      if (!current) return current;
+      const result = next ? restrictProductVoiceToMissing(current, values, voiceEditingField) : current;
+      return { ...result, transcript: "", heard: "", focusedName: "", message: next
+        ? "Modo geral: somente campos vazios. Sugestões gerais para campos preenchidos foram removidas; valores aceitos e a edição individual foram mantidos."
+        : "Modo geral: todos os campos, inclusive os preenchidos. Confira e aceite cada alteração." };
+    });
+  }
+  const productVoicePreferences = {
+    uppercase: uppercaseSuggestions, onUppercaseChange: setUppercaseSuggestionMode,
+    onlyMissing: onlyMissingSuggestions, onOnlyMissingChange: setOnlyMissingSuggestionMode,
+  };
   function updateVoiceProposal(name, value, { spoken = false } = {}) {
     const config = numericProductFieldConfig[name];
     const normalized = config
@@ -1366,12 +1392,14 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   function mergeVoiceSuggestions(newProposals, details = {}) {
     const selectedNames = activeVoiceTargetNames();
     const selectedSet = new Set(selectedNames);
-    const scopedProposals = selectedNames.length
-      ? newProposals.filter((proposal) => selectedSet.has(proposal.name))
-      : newProposals;
+    const values = readProductFormValues();
+    const scopedProposals = scopeProductVoiceProposals(newProposals, {
+      selectedNames, onlyMissing: details.fromVoice === true && onlyMissingSuggestions, values,
+    });
+    const filteredAll = details.fromVoice === true && onlyMissingSuggestions && !selectedNames.length && newProposals.length > 0 && !scopedProposals.length;
     const existingProposals = new Map((voiceResult?.proposals || []).map((proposal) => [proposal.name, proposal]));
     const foundNewValue = scopedProposals.some((proposal) => {
-      const nextValue = String(proposal.value ?? "").trim();
+      const nextValue = suggestionValue(proposal.name, normalizeVoiceProposalValue(proposal.name, proposal.value)).trim();
       const previousValue = String(existingProposals.get(proposal.name)?.value ?? "").trim();
       return nextValue && nextValue !== previousValue;
     });
@@ -1387,21 +1415,24 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
       const proposalMap = new Map((current?.proposals || []).map((proposal) => [proposal.name, proposal]));
       if (selectedNames.length) {
         for (const name of proposalMap.keys()) {
-          if (!selectedSet.has(name)) proposalMap.delete(name);
+          if (!selectedSet.has(name) && !accepted.includes(name)) proposalMap.delete(name);
         }
         // Accepted fields stay protected even when the user narrows the active voice filter.
         dismissed = dismissed.filter((name) => selectedSet.has(name));
       }
       for (const proposal of scopedProposals) {
         const explicitlyTargeted = selectedSet.has(proposal.name);
-        if (accepted.includes(proposal.name) && !explicitlyTargeted) continue;
+        const normalized = normalizeVoiceProposalValue(proposal.name, proposal.value);
+        const action = productVoiceAcceptedAction({
+          accepted: accepted.includes(proposal.name),
+          allowRevision: explicitlyTargeted || (details.fromVoice === true && !onlyMissingSuggestions),
+          currentValue: values[proposal.name], nextValue: normalized,
+          normalize: value => normalizedFieldValue(proposal.name, value),
+        });
+        if (action === "keep") continue;
         dismissed = dismissed.filter((name) => name !== proposal.name);
-        const field = formRef.current?.elements.namedItem(proposal.name);
-        if (accepted.includes(proposal.name)
-          && normalizedFieldValue(proposal.name, field?.value) !== normalizedFieldValue(proposal.name, proposal.value)) {
-          accepted = accepted.filter((name) => name !== proposal.name);
-        }
-        proposalMap.set(proposal.name, productSuggestionWithCase(proposal, normalizeVoiceProposalValue(proposal.name, proposal.value), uppercaseSuggestions));
+        if (action === "revise") accepted = accepted.filter((name) => name !== proposal.name);
+        proposalMap.set(proposal.name, productSuggestionWithCase(proposal, normalized, uppercaseSuggestions));
       }
       const proposals = [...proposalMap.values()].sort(
         (left, right) => voiceFieldOrder.indexOf(left.name) - voiceFieldOrder.indexOf(right.name),
@@ -1412,7 +1443,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
         heard: details.heard ?? details.transcript ?? current?.heard ?? "",
         transcript: details.transcript ?? current?.transcript ?? "",
         focusedName: details.focusedName ?? current?.focusedName ?? "",
-        message: details.message ?? current?.message ?? "",
+        message: filteredAll ? "Os campos identificados já estão preenchidos. Desmarque “Somente campos não preenchidos” para sugerir alterações." : details.message ?? current?.message ?? "",
         notes: details.notes ?? current?.notes ?? [],
         proposals,
         accepted,
@@ -1732,6 +1763,18 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
       applySpokenTextToFocusedField(transcript);
       return;
     }
+    const explicitEdit = explicitProductVoiceEdit(transcript, voiceFieldCommandPatterns);
+    if (explicitEdit) {
+      const value = normalizeProductFieldCommandValue(explicitEdit.name, explicitEdit.value);
+      const normalized = normalizeVoiceProposalValue(explicitEdit.name, value);
+      mergeVoiceSuggestions(normalized.trim() ? [{ name: explicitEdit.name, value: normalized }] : [], {
+        transcript, heard: transcript, fromVoice: true,
+        message: normalized.trim()
+          ? "Alteração identificada. Confira o valor sugerido e aceite para aplicá-lo."
+          : "Não reconheci um valor válido para este campo. Tente novamente.",
+      });
+      return;
+    }
     const result = parseProductVoiceForForm(transcript);
     const proposals = Object.entries(result.fields)
       .filter(([, value]) => value !== undefined)
@@ -1742,7 +1785,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
           : String(value),
       }));
     const message = proposals.length
-      ? "Modo geral: revise as sugestões de todos os campos identificados e aceite somente o que deseja aplicar."
+      ? (onlyMissingSuggestions ? "Modo geral: revise as sugestões para campos vazios e aceite o que deseja aplicar." : "Modo geral: revise as sugestões de todos os campos identificados e aceite somente o que deseja aplicar.")
       : "Ainda não identifiquei campos nesta fala. Suas sugestões anteriores foram mantidas; diga os dados em frases curtas ou selecione um campo específico.";
     mergeVoiceSuggestions(proposals, {
       transcript,
@@ -2154,7 +2197,12 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               compactContent={<ProductVoiceCompact listening={voiceListening}
                 status={voiceEditingField ? suggestionVoiceStatus : productVoiceStatus}
                 onToggle={toggleProductVoice} onExpand={() => setVoiceMinimized?.(false)} onClose={closeProductVoicePanel}
-                suggestions={pendingProductVoiceSuggestions(voiceResult).map(proposal => ({ ...proposal, label: voiceFieldLabels[proposal.name] || proposal.name }))}
+                preferences={productVoicePreferences}
+                suggestions={pendingProductVoiceSuggestions(voiceResult).map(proposal => {
+                  const current = productFieldValue(proposal.name).trim();
+                  return { ...proposal, label: voiceFieldLabels[proposal.name] || proposal.name,
+                    currentValue: current && normalizedFieldValue(proposal.name, current) !== normalizedFieldValue(proposal.name, proposal.value) ? current : undefined };
+                })}
                 onAccept={acceptVoiceProposal} onReject={rejectVoiceProposal} acceptDisabled={busy}/>}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
@@ -2219,20 +2267,26 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                   <ProductDisclosureIcon open={voiceConfigurationExpanded} />
                 </summary>
                 <div className="space-y-3 border-t border-cyan-200 p-3 dark:border-cyan-900">
-                  <label className="flex cursor-pointer items-start gap-2 rounded-md border border-cyan-300 bg-cyan-50 p-3 text-sm font-medium dark:border-cyan-800 dark:bg-cyan-950/30">
-                    <input type="checkbox" checked={uppercaseSuggestions} onChange={(event) => setUppercaseSuggestionMode(event.target.checked)} />
-                    <span>Sugestão somente em letras maiúsculas</span>
-                  </label>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">Marque os campos que deseja preencher por voz. Com campos selecionados, o Órbit sugere valores somente para eles; sem seleção, identifica todos os campos que conseguir.</p>
+                  <ProductVoicePreferences {...productVoicePreferences}/>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">Marque os campos que deseja preencher ou editar por voz. Uma seleção individual tem prioridade sobre o filtro geral.</p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" secondary onClick={selectAllVoiceFields}>{selectedPendingField.length ? "Limpar filtros e campos selecionados" : "Falar com todos os campos"}</Button>
+                    <Button type="button" secondary onClick={selectAllVoiceFields}>{selectedPendingField.length ? "Limpar filtros e campos selecionados" : "Usar modo geral"}</Button>
                     <span className="text-sm text-slate-600 dark:text-slate-300">
                       {selectedPendingField.length
                         ? `Modo individual: ${selectedPendingField.map((name) => voiceFieldLabels[name] || name).join(", ")}.`
-                        : "Modo geral ativo."}
+                        : onlyMissingSuggestions ? "Modo geral: somente campos vazios." : "Modo geral: todos os campos."}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita uma sugestão. Mudar o modo limpa a fala atual e mantém as sugestões já criadas.</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">O formulário só muda depois que você aceita uma sugestão. Ao mudar o filtro, a fala atual é limpa; no modo de campos vazios, sugestões pendentes para campos preenchidos são retiradas.</p>
+                  {!onlyMissingSuggestions && <details className="rounded-md border border-cyan-500/40 p-2">
+                    <summary className="cursor-pointer font-semibold text-sm">Selecionar campos já preenchidos para editar</summary>
+                    <div className="mt-2 space-y-2">
+                      {[...trackedVoiceFieldNames].filter(name => productFieldValue(name).trim()).map(name => <label key={name} className="flex items-start gap-2 text-sm">
+                        <input type="checkbox" checked={selectedPendingField.includes(name)} onChange={() => toggleVoiceTarget(name)}/>
+                        <span className="min-w-0 break-words"><b>{voiceFieldLabels[name] || name}</b> · {productFieldValue(name)}</span>
+                      </label>)}
+                    </div>
+                  </details>}
                   <div id="product-voice-settings" ref={setProductVoiceSettingsTarget} className="space-y-3" />
                 </div>
               </details>
