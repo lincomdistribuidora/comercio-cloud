@@ -4,6 +4,7 @@ import { InventoryCountFields } from "../components/InventoryCountFields";
 import { catalogCategoryKey, catalogCategoryGroups, sortCatalogProducts } from "../domain/productCatalog";
 import { CatalogSearch, CatalogSort, CatalogFilterChip } from "../components/ProductCatalogControls";
 import { productImages } from "../application/productImages";
+import { revealProductField } from "../application/productFieldNavigation.js";
 import { ProductImage } from "../components/ProductImage";
 import { BarcodeCamera } from "../components/BarcodeCamera";
 import { searchProducts } from "../domain/productDiscovery";
@@ -1103,6 +1104,16 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
       field.focus({ preventScroll: true });
     }, 0);
   }
+  function focusRequiredProductField(name) {
+    const currentForm = formRef.current;
+    setManualFieldsExpanded(true);
+    if (name === "name") setManualProductInfoExpanded(true);
+    else setManualPricingExpanded(true);
+    // Aguarda a exibição dos campos que estavam ocultos pelo modo de voz.
+    requestAnimationFrame(() => {
+      if (formRef.current === currentForm) revealProductField(currentForm, name);
+    });
+  }
   function voiceFieldVisible(name) {
     return Boolean(manualFieldsExpanded || productFieldValue(name).trim() || selectedPendingField.includes(name));
   }
@@ -1729,7 +1740,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
         missing: missingVoiceFields(),
         message: "O cadastro só pode ser salvo depois que todos os campos obrigatórios estiverem preenchidos.",
       }));
-      focusVoiceField(missingRequired[0]);
+      focusRequiredProductField(missingRequired[0]);
       return;
     }
     const numericChecks = [
@@ -1742,7 +1753,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     if (invalidNumeric) {
       const name = invalidNumeric[0];
       setSubmitError(`Confira o campo ${voiceFieldLabels[name] || name}. Informe somente um número válido.`);
-      formRef.current?.elements.namedItem(name)?.focus();
+      focusRequiredProductField(name);
       return;
     }
     setSubmitError("");
@@ -3208,7 +3219,13 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             <div className="sm:col-span-3 space-y-2">
               {missingRequiredProductFields.length > 0 && (
                 <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
-                  Preencha os campos obrigatórios para habilitar o salvamento: {missingRequiredProductFields.map((name) => voiceFieldLabels[name] || name).join(", ")}.
+                  Preencha os campos obrigatórios para habilitar o salvamento: {missingRequiredProductFields.map((name, index) => (
+                    <span key={name}>{index > 0 && ", "}
+                      <button type="button" className="rounded-sm font-semibold underline decoration-2 underline-offset-2 hover:text-amber-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 dark:hover:text-amber-100"
+                        title={"Ir para " + (voiceFieldLabels[name] || name)}
+                        onClick={() => focusRequiredProductField(name)}>{voiceFieldLabels[name] || name}</button>
+                    </span>
+                  ))}.
                 </p>
               )}
               <div className="flex items-end gap-3">

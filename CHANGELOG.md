@@ -1,3 +1,7 @@
+## 0.73.14
+
+- Torna os nomes dos campos obrigatórios pendentes clicáveis no cadastro e edição de produtos; expande os cards necessários e direciona o foco ao campo, preservando os valores e as demais seções.
+
 ## 0.73.13
 
 - Corrige GHSA-26pv-57r2-4g6r (Axios) na dependência de desenvolvimento do SonarScanner com override restrito a @sonar/scan e lockfile regenerado pelo npm. Mantém a análise Sonar e as auditorias completas.
