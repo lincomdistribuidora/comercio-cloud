@@ -1,14 +1,24 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
-import { employeePathFromLocation } from "../domain/employeeAccess.js";
+import { employeePathFromLocation, employeeLoginEmail } from "../domain/employeeAccess.js";
 import { Field } from "../components/ui";
 import { LanguageSelector } from "../components/LanguageSelector";
 
 /** Funcionários entram com a conta já vinculada pelo administrador. */
 export default function EmployeeLogin() {
   const { t } = useTranslation();
-  const [email, setEmail] = useState("");
+  const path = employeePathFromLocation(window.location);
+  const [email, setEmail] = useState(() => employeeLoginEmail(window.location));
+  const [branding, setBranding] = useState(null);
+  useEffect(() => {
+    let active = true;
+    repository.employeeLoginBranding(path).then(value => {
+      if (active) setBranding({ ...value, path });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [path]);
+  const store = branding?.path === path ? branding : null;
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -19,7 +29,7 @@ export default function EmployeeLogin() {
     setError("");
     setMessage("");
     try {
-      await repository.loginWithStorePassword(employeePathFromLocation(window.location), email.trim(), password);
+      await repository.loginWithStorePassword(path, email.trim(), password);
     } catch (cause) {
       setError(["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found"].includes(cause.code)
         ? t("authPage.invalidCredentials") : cause.message);
@@ -51,6 +61,10 @@ export default function EmployeeLogin() {
           <a href="/#/home" className="font-bold text-cyan-300">◉ Órbita</a>
           <LanguageSelector compact />
         </div>
+        {store?.name && <div className="space-y-2 text-center">
+          {store.logo && <img src={store.logo} alt={store.name} className="mx-auto h-24 max-w-full rounded-xl bg-white p-2 object-contain"/>}
+          <p className="text-lg font-semibold">{store.name}</p>
+        </div>}
         <h1 className="text-2xl font-bold">{t("employeeAccess.title")}</h1>
         <p className="text-sm text-slate-300">{t("employeeAccess.description")}</p>
         <form onSubmit={signIn} className="space-y-4">
@@ -65,3 +79,4 @@ export default function EmployeeLogin() {
     </main>
   );
 }
+

@@ -194,3 +194,34 @@
   --surface: var(--card-surface); --ink: var(--card-ink); --brand: var(--card-brand);
   background-color: rgb(var(--card-bg)); color: rgb(var(--card-ink));
 }
+
+
+/* Pendências do editor de produto, incluindo os grupos recolhidos. */
+#product-editor-card:has([data-product-completion="optional"]),
+.product-completion-form :is(details,.company-card,.product-inventory-card):has([data-product-completion="optional"]),
+.product-completion-form details[data-product-completion="optional"] {
+  border-color: #d97706 !important;
+}
+#product-editor-card:has([data-product-completion="required"]),
+.product-completion-form :is(details,.company-card,.product-inventory-card):has([data-product-completion="required"]) {
+  border-color: #dc2626 !important;
+}
+.product-completion-form div[data-product-completion="optional"] :is(input:not([type="checkbox"]):not([type="hidden"]),select,textarea) {
+  border-color: #d97706 !important;
+}
+.product-completion-form div[data-product-completion="required"] :is(input:not([type="checkbox"]):not([type="hidden"]),select,textarea) {
+  border-color: #dc2626 !important;
+}
+.product-completion-form [data-product-completion="required"] .product-completion-hint { color:#b91c1c; }
+.product-completion-form [data-product-completion="optional"] .product-completion-hint { color:#a16207; }
+.dark .product-completion-form [data-product-completion="required"] .product-completion-hint { color:#fca5a5; }
+.dark .product-completion-form [data-product-completion="optional"] .product-completion-hint { color:#fde68a; }
+.product-completion-form [data-stock-tone="good"] { --stock-color:#15803d; color:var(--stock-color); }
+.product-completion-form [data-stock-tone="low"] { --stock-color:#a16207; color:var(--stock-color); }
+.product-completion-form [data-stock-tone="empty"] { --stock-color:#b91c1c; color:var(--stock-color); }
+.dark .product-completion-form [data-stock-tone="good"] { --stock-color:#4ade80; }
+.dark .product-completion-form [data-stock-tone="low"] { --stock-color:#fde047; }
+.dark .product-completion-form [data-stock-tone="empty"] { --stock-color:#f87171; }
+.product-completion-form div[data-stock-tone]:not([data-product-completion]) input { border-color:var(--stock-color) !important; color:var(--stock-color); font-weight:600; }
+
+.product-completion-form .product-inventory-card[data-stock-tone]:not(:has([data-product-completion="required"])) { border-color:var(--stock-color) !important; }

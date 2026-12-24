@@ -169,6 +169,9 @@ export const firebaseRepository = {
     if (!data.token) return this.login(email, password, false);
     return (await signInWithCustomToken(firebase.auth, data.token)).user;
   },
+  async employeeLoginBranding(path) {
+    return (await httpsCallable(firebase.functions, "employeeLoginBranding")({ path })).data;
+  },
   async employeePassword(tenantId, employeeUid, enabled, password) {
     return (await httpsCallable(firebase.functions, "employeePasswordAdministration")({
       tenantId, employeeUid, enabled, ...(enabled ? { password } : {}),

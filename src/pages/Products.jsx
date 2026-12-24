@@ -19,7 +19,8 @@ import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { useTranslation } from "react-i18next";
 import { Button, Table, Cell } from "../components/ui";
-import { ProductField as Field, ProductFieldLabel, productFieldSymbols } from "../components/ProductField";
+import { REQUIRED_PRODUCT_FIELDS, OPTIONAL_PRODUCT_FIELDS, inventoryStockTone } from "../domain/productCompletion.js";
+import { ProductField as Field, ProductFieldLabel, productFieldSymbols, ProductCompletionContext } from "../components/ProductField";
 import {
   can,
   cents,
@@ -752,7 +753,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     ["minStock", "Estoque mínimo"],
   ];
   const trackedVoiceFieldNames = new Set([...trackedVoiceFields.map(([name]) => name), "productIcon", "productColor"]);
-  const requiredVoiceFieldNames = new Set(["name", "unit", "packName", "packSize", "price", "cost", "minStock"]);
+  const requiredVoiceFieldNames = new Set(REQUIRED_PRODUCT_FIELDS);
   function activeVoiceTargetNames() {
     const fromRef = Array.isArray(voiceTargetFieldRef.current) ? voiceTargetFieldRef.current : [];
     const fromState = Array.isArray(selectedPendingField) ? selectedPendingField : [];
@@ -1841,6 +1842,9 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     return () => cancelAnimationFrame(frame);
   });
   const missingRequiredProductFields = missingRequiredVoiceFieldNames(productFormValues);
+  const completionValues = Object.fromEntries([...REQUIRED_PRODUCT_FIELDS, ...OPTIONAL_PRODUCT_FIELDS].map(name => [name, productFieldValue(name)]));
+  const stockCount = openInventory ? (productFormValues.inventoryCount ?? Math.max(0, edit?.stock ?? 0)) : (edit?.stock ?? 0);
+  const minStockTone = inventoryStockTone(stockCount, completionValues.minStock);
   const selectedExample = selectedVoiceExample();
   return (
     <div className="space-y-6">
@@ -2086,6 +2090,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
           <ProductDisclosureIcon open={newCardOpen} />
         </summary>
         {(edit || creating) && <div className="border-t border-slate-200 p-5 dark:border-slate-700">
+          <ProductCompletionContext.Provider value={completionValues}>
           <form
             ref={formRef}
             key={edit?.id || "new"}
@@ -2098,8 +2103,9 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                }
              }}
              onChange={handleProductFormChange}
-             className="grid gap-4 sm:grid-cols-3"
+             className="product-completion-form grid gap-4 sm:grid-cols-3"
           >
+            <p className="sm:col-span-3 flex flex-wrap gap-x-4 gap-y-1 text-xs"><span className="text-red-700 dark:text-red-300">● Obrigatório pendente</span><span className="text-amber-700 dark:text-amber-300">● Opcional não informado</span></p>
             {edit && <div className="sm:col-span-3 flex items-start gap-3 rounded-xl border border-cyan-500/50 bg-cyan-50 p-4 text-cyan-950 dark:bg-cyan-950/40 dark:text-cyan-100">
               <ProductSectionIcon icon={PencilLine}/>
               <div className="min-w-0">
@@ -2911,13 +2917,14 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             
                 </details>
                 <details
+                  data-product-completion={!stagedImageId && !edit?.imageId ? "optional" : undefined}
                   open={productImageExpanded}
                   onToggle={(event) => setProductImageExpanded(event.currentTarget.open)}
                   className="min-w-0 space-y-3 rounded-lg border p-3"
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600">
                   <ProductSectionIcon icon={ImageIcon} />
-                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Imagem do produto</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Pesquise uma imagem ou envie uma foto.</span></span>
+                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Imagem do produto{!stagedImageId && !edit?.imageId && <span className="ml-2 text-xs font-normal text-amber-700 dark:text-amber-300">Opcional · não informada</span>}</span><span className="mt-1 block text-xs font-normal text-slate-600 dark:text-slate-300">Pesquise uma imagem ou envie uma foto.</span></span>
                     <ProductDisclosureIcon open={productImageExpanded} />
                   </summary>
               <p className="mt-1 text-xs text-slate-500">Pesquise uma imagem online ou anexe JPG, PNG ou WebP. Em celulares, use a câmera traseira no seletor de imagem. A foto será associada ao produto ao salvar.</p>
@@ -3165,7 +3172,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             </div>
             <div hidden={!voiceFieldVisible("minStock")}>
               <Field
-              name="minStock" action={voiceFieldAction("minStock")}
+              name="minStock" stockTone={completionValues.minStock === "" ? "" : minStockTone} action={voiceFieldAction("minStock")}
               label={t("reports.minStock")}
               type="number"
               min="0"
@@ -3187,16 +3194,20 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                   type="number" min="0" step="0.01" defaultValue={edit ? edit.price / 100 : ""} />
               </div>
             </ProductPaymentPrices>
+            {can(member, "stock.adjust") && d.settings?.enabledModules?.includes("stock") && <section data-stock-tone={openInventory ? minStockTone || undefined : undefined} className="product-inventory-card space-y-3 rounded-xl border border-slate-300 p-4 sm:col-span-2 lg:col-span-3 dark:border-slate-700">
+              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="w-auto" checked={openInventory} onChange={e => {
+                setOpenInventory(e.target.checked);
+                setProductFormValues(current => ({ ...current, inventoryCount: String(Math.max(0, edit?.stock ?? 0)) }));
+              }} /> {edit ? "Ajustar estoque do produto" : "Registrar estoque inicial"}</label>
+              {openInventory && <InventoryCountFields productIcons key={edit?.id || "new"} initialStock={edit?.stock ?? 0} opening={!edit} minStock={completionValues.minStock} />}
+            </section>}
               </div>
             </details>
               </div>
             </details>
 
 
-            {can(member, "stock.adjust") && d.settings?.enabledModules?.includes("stock") && <div className="space-y-3 rounded-xl border border-slate-300 p-4 sm:col-span-3 dark:border-slate-700">
-              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="w-auto" checked={openInventory} onChange={e => setOpenInventory(e.target.checked)} /> {edit ? "Ajustar estoque do produto" : "Registrar estoque inicial"}</label>
-              {openInventory && <InventoryCountFields productIcons key={edit?.id || "new"} initialStock={edit?.stock ?? 0} opening={!edit} />}
-            </div>}
+
             <div className="sm:col-span-3 space-y-2">
               {missingRequiredProductFields.length > 0 && (
                 <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
@@ -3228,6 +3239,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               </div>
             </div>
           </form>
+          </ProductCompletionContext.Provider>
 
         </div>}
       </details>}

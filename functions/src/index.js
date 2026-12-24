@@ -7,7 +7,7 @@ import { existingSalePayments, prepareSalePaymentEdit } from "./domain/salePayme
 import { anonymousCardAllowed } from "./domain/paymentPrices.js";
 import { canEditSale, draftTime } from "./domain/saleAccess.js";
 export { storeCommunication } from "./storeCommunication.js";
-export { employeePasswordAdministration, employeePasswordLogin } from "./employeePasswords.js";
+export { employeePasswordAdministration, employeePasswordLogin, employeeLoginBranding } from "./employeePasswords.js";
 import { tenantSectors, teamModuleEnabled } from "./domain/tenantSectors.js";
 import { validateStockEntryReasons } from "./domain/stockReasons.js";
 import { validatePaymentPrices, productUnitPrice, paymentChoices, customPaymentId, validatePaymentMethods, productDiscountEnabled } from "./domain/paymentPrices.js";
@@ -1802,6 +1802,7 @@ async function handleCommand(req, meter) {
       const employee = {
         uid: employeeUid,
         email: text(p.email, 254),
+        phone: text(p.phone ?? previousEmployee.data()?.phone ?? "", 50, false),
         name: text(p.name),
         role: one(p.role, sectors.includes("public_transport") ? ["manager", "seller", "broker", "planner", "dispatcher", "inspector", "maintenance", "driver", "collector"] : sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) && enabledModules.has("property_management") ? ["manager", "seller", "broker"] : ["manager", "seller"]),
         permissions: [...new Set(permissions)],

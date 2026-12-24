@@ -1,3 +1,5 @@
+import { createContext, useContext } from "react";
+import { productFieldCompletion } from "../domain/productCompletion.js";
 import { Barcode, Box, Boxes, FileText, Image, Layers3, ListFilter, Package, Palette, Percent, ReceiptText, Ruler, Search, Tag, Type, Wallet, ClipboardList, Hash, DollarSign, Shapes } from "lucide-react";
 import { Field } from "./ui";
 
@@ -20,10 +22,18 @@ export function ProductFieldLabel({ icon: Icon, children }) {
   ) : children;
 }
 
-export function ProductField({ label, name, icon, ...props }) {
+export const ProductCompletionContext = createContext(null);
+export function ProductField({ label, name, icon, completion, stockTone, ...props }) {
+  const context = useContext(ProductCompletionContext);
+  const status = completion ?? (context ? productFieldCompletion(name, context[name]) : "");
+
   const Icon = icon || productFieldIcons[name] || (name?.startsWith("iconLabel-") ? Type : null);
   const decoratedLabel = <ProductFieldLabel icon={Icon}>{label}</ProductFieldLabel>;
-  return <Field {...props} name={name} label={decoratedLabel} />;
+  if (!status && stockTone === undefined && completion === undefined && !(context && Object.hasOwn(context, name))) return <Field {...props} name={name} label={decoratedLabel}/>;
+  return <div data-product-completion={status || undefined} data-stock-tone={stockTone || undefined}>
+    <Field {...props} name={name} label={decoratedLabel} />
+    {status && <span className="product-completion-hint text-xs font-medium">{status === "required" ? "Obrigatório · pendente" : "Opcional · não informado"}</span>}
+  </div>;
 }
 
 export const productFieldSymbols = { Box, Image, Layers3, Percent, Tag, Type, FileText, Palette };

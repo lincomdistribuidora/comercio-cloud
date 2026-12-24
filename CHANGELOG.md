@@ -1,3 +1,9 @@
+## 0.73.11
+
+- Destaca campos obrigatórios e opcionais pendentes e seus cards no editor de produtos; integra a contagem de estoque às informações do produto e colore o saldo em relação ao mínimo.
+- Abre configuração de senha da loja em modal acessível, salva telefone opcional do funcionário e prepara convite de WhatsApp sem senha em texto aberto, com e-mail sugerido no login.
+- Apresenta nome e logo pública da loja na tela de acesso do funcionário, sem depender da vitrine ativa.
+
 ## 0.73.10
 
 - Atualiza o PDV online com o catálogo e a política de caixa do servidor, sem substituição pela cópia offline; revalida a revisão a cada 30 segundos e ao voltar à tela.
