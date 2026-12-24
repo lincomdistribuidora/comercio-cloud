@@ -12,6 +12,8 @@ import { ManageItem } from "../components/ManageItem";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef, useEffect } from "react";
+import { ProductVoiceCompact } from "../components/ProductVoiceCompact";
+import { productSuggestionCase, productSuggestionWithCase, recaseProductSuggestions, pendingProductVoiceSuggestions } from "../domain/productVoiceSuggestions";
 import { VoicePanel, VoicePanelClose } from "../components/VoicePanel";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { announceOrbitFeedback } from "../application/orbitFeedback";
@@ -135,7 +137,7 @@ function ProductDisclosureIcon({ open }) {
   );
 }
 
-export function Products({ data: d, member, run, busy, tenantId, productVoiceOpen: voicePanelOpen = false, setProductVoiceOpen: setVoicePanelOpen }) {
+export function Products({ data: d, member, run, busy, tenantId, productVoiceOpen: voicePanelOpen = false, setProductVoiceOpen: setVoicePanelOpen, productVoiceMinimized: voiceMinimized = false, setProductVoiceMinimized: setVoiceMinimized }) {
   const { t } = useTranslation();
   const [showArchived, setShowArchived] = useState(false);
   const [listCardOpen, setListCardOpen] = useState(false);
@@ -146,6 +148,13 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   const formRef = useRef(null);
   const voiceFocusedFieldRef = useRef(null);
   const voiceTargetFieldRef = useRef([]);
+  const productVoiceControlRef = useRef(null);
+  const searchVoiceControlRef = useRef(null);
+  const suggestionVoiceControlRef = useRef(null);
+  const uppercasePreferenceKey = `orbita:product-voice-uppercase:${tenantId}:${member?.uid || ""}`;
+  const [productVoiceStatus, setProductVoiceStatus] = useState("");
+  const [searchVoiceStatus, setSearchVoiceStatus] = useState("");
+  const [suggestionVoiceStatus, setSuggestionVoiceStatus] = useState("");
   const [edit, setEdit] = useState(null),
     [creating, setCreating] = useState(false),
     [search, setSearch] = useState(""),
@@ -157,7 +166,8 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     [imageError, setImageError] = useState(""),
     [uploading, setUploading] = useState(false),
     [voiceResult, setVoiceResult] = useState(null),
-    [voiceListening, setVoiceListening] = useState(false),
+    [generalVoiceListening, setVoiceListening] = useState(false),
+    [suggestionVoiceListening, setSuggestionVoiceListening] = useState(false),
     [searchVoiceListening, setSearchVoiceListening] = useState(false),
     [voicePurpose, setVoicePurpose] = useState(() => can(member, "products.write") && !d.products?.length ? "product" : "search"),
     [voiceEditingField, setVoiceEditingField] = useState(""),
@@ -184,7 +194,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     [selectedVoiceProposals, setSelectedVoiceProposals] = useState([]),
     suggestionMicReplaceRef = useRef(""),
     [selectedPendingField, setSelectedPendingField] = useState([]),
-    [uppercaseSuggestions, setUppercaseSuggestions] = useState(false),
+    [uppercaseSuggestions, setUppercaseSuggestions] = useState(() => { try { return localStorage.getItem(uppercasePreferenceKey) === "true"; } catch { return false; } }),
     [submitError, setSubmitError] = useState(""),
     [voiceSessionKey, setVoiceSessionKey] = useState(0),
     [voiceTranscriptResetSignal, setVoiceTranscriptResetSignal] = useState(0),
@@ -213,6 +223,20 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     [categoryManagerError, setCategoryManagerError] = useState(""),
     [categoryManagerMessage, setCategoryManagerMessage] = useState(""),
     [categoryManagerReturnToProposal, setCategoryManagerReturnToProposal] = useState(false);
+  const voiceListening = generalVoiceListening || suggestionVoiceListening;
+  function closeProductVoicePanel() {
+    setVoiceMinimized?.(false);
+    setVoicePanelOpen?.(false);
+  }
+  function toggleProductVoice() {
+    if (suggestionVoiceListening || (!generalVoiceListening && voiceEditingField && suggestionVoiceControlRef.current)) suggestionVoiceControlRef.current?.toggle();
+    else productVoiceControlRef.current?.toggle();
+  }
+  function applyVoiceSearch() {
+    if (searchVoiceListening || !voiceSearchProposal) return;
+    setSearch(voiceSearchProposal); setSearchOpen(true); setVoiceSearchProposal(""); setPage(1); setListCardOpen(true); closeProductVoicePanel();
+    requestAnimationFrame(() => document.getElementById("product-list-card")?.scrollIntoView({block:"start"}));
+  }
   const [productFormValues, setProductFormValues] = useState({});
   const [openInventory, setOpenInventory] = useState(false);
   const [productVoiceSettingsTarget, setProductVoiceSettingsTarget] = useState(null);
@@ -315,10 +339,10 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     const values = voiceValuesFromProduct(product);
     setProductFormValues(values);
     setSelectedPendingField([]);
-    setUppercaseSuggestions(false);
     setSubmitError("");
     setVoiceListening(false);
     setVoicePanelOpen?.(openVoice);
+    if (!openVoice) setVoiceMinimized?.(false);
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
     setSelectedVoiceProposals([]);
@@ -986,6 +1010,10 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     };
   }
   function editProductFieldWithVoice(name) {
+    if (searchVoiceListening) globalThis.dispatchEvent(new CustomEvent("orbita:stop-voice"));
+    setVoicePurpose("product");
+    setVoiceMinimized?.(false);
+    setVoicePanelOpen?.(true);
     const currentValue = productFieldValue(name).trim();
     const phrase = voiceFieldPhrases[name] || voiceFieldLabels[name] || name;
     const exampleValue = voiceFieldExamples[name] || "o valor desejado";
@@ -1192,27 +1220,21 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     if (hasCurrent) return { label: "Campo já preenchido; compare antes de aceitar", className: "border-amber-500 bg-amber-50 dark:bg-amber-950/30", recordLabel, formLabel };
     return { label: "Nova sugestão; aguarda sua confirmação", className: "border-cyan-400 bg-white/80 dark:bg-slate-900/70", recordLabel, formLabel };
   }
-  function suggestionValue(value) {
-    const text = String(value ?? "");
-    return uppercaseSuggestions ? text.toLocaleUpperCase("pt-BR") : text;
+  function suggestionValue(name, value) {
+    return productSuggestionCase(name, value, uppercaseSuggestions);
   }
   function setUppercaseSuggestionMode(enabled) {
     const next = Boolean(enabled);
     setUppercaseSuggestions(next);
-    setVoiceResult((current) => current ? {
-      ...current,
-      proposals: current.proposals.map((proposal) => ({
-        ...proposal,
-        value: next ? String(proposal.value ?? "").toLocaleUpperCase("pt-BR") : String(proposal.value ?? ""),
-      })),
-    } : current);
+    try { localStorage.setItem(uppercasePreferenceKey, String(next)); } catch { /* mantenha nesta sessão */ }
+    setVoiceResult(current => current ? { ...current, proposals: recaseProductSuggestions(current.proposals, current.accepted, next) } : current);
   }
   function updateVoiceProposal(name, value, { spoken = false } = {}) {
     const config = numericProductFieldConfig[name];
     const normalized = config
       ? (spoken ? parseNumericVoiceValue(name, value) : sanitizeNumericEditorValue(name, value))
       : value;
-    const nextValue = suggestionValue(normalized);
+    const nextValue = suggestionValue(name, normalized);
     if (spoken && config && !String(nextValue).trim()) {
       const message = name === "minStock" && /\b(caixas?|fardos?|pacotes?)\b/i.test(String(value))
         ? "Para converter caixas, fardos ou pacotes em unidades, informe primeiro quantas unidades há em cada embalagem."
@@ -1228,7 +1250,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
       return {
         ...current,
         accepted: nextAccepted,
-        proposals: current.proposals.map((proposal) => proposal.name === name ? { ...proposal, value: nextValue } : proposal),
+        proposals: current.proposals.map((proposal) => proposal.name === name ? productSuggestionWithCase(proposal, normalized, uppercaseSuggestions) : proposal),
       };
     });
   }
@@ -1271,16 +1293,16 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
       } : current);
       return;
     }
-    const nextPart = suggestionValue(value);
+    const nextPart = String(value ?? "");
     const replace = suggestionMicReplaceRef.current === name;
     if (replace) suggestionMicReplaceRef.current = "";
     setVoiceResult((current) => {
       if (!current) return current;
-      const existing = current.proposals.find((proposal) => proposal.name === name)?.value || "";
-      const proposalValue = replace || !String(existing).trim()
-        ? nextPart
-        : String(existing).trim() + " " + nextPart;
-      if (proposalValue.trim() !== String(existing).trim()) {
+      const existingProposal = current.proposals.find((proposal) => proposal.name === name);
+      const existing = existingProposal?.rawValue ?? existingProposal?.value ?? "";
+      const rawValue = replace || !String(existing).trim() ? nextPart : String(existing).trim() + " " + nextPart;
+      const proposalValue = suggestionValue(name, rawValue);
+      if (proposalValue.trim() !== String(existingProposal?.value ?? "").trim()) {
         announceOrbitFeedback("suggestion", "O Órbit identificou uma nova sugestão para revisar.", {
           userId: member?.uid,
           title: "Nova sugestão do Órbit",
@@ -1293,7 +1315,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
         ...current,
         accepted,
         heard: text,
-        proposals: current.proposals.map((proposal) => proposal.name === name ? { ...proposal, value: proposalValue } : proposal),
+        proposals: current.proposals.map((proposal) => proposal.name === name ? productSuggestionWithCase(proposal, rawValue, uppercaseSuggestions) : proposal),
       };
     });
   }
@@ -1379,10 +1401,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
           && normalizedFieldValue(proposal.name, field?.value) !== normalizedFieldValue(proposal.name, proposal.value)) {
           accepted = accepted.filter((name) => name !== proposal.name);
         }
-        proposalMap.set(proposal.name, {
-          ...proposal,
-          value: suggestionValue(normalizeVoiceProposalValue(proposal.name, proposal.value)),
-        });
+        proposalMap.set(proposal.name, productSuggestionWithCase(proposal, normalizeVoiceProposalValue(proposal.name, proposal.value), uppercaseSuggestions));
       }
       const proposals = [...proposalMap.values()].sort(
         (left, right) => voiceFieldOrder.indexOf(left.name) - voiceFieldOrder.indexOf(right.name),
@@ -1478,7 +1497,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   }
   function acceptVoiceProposal(name) {
     const proposal = voiceResult?.proposals?.find((item) => item.name === name);
-    if (!proposal) return;
+    if (!proposal || !String(proposal.value ?? "").trim()) return;
     const field = formRef.current?.elements.namedItem(name);
     if (!field) return;
     const previousValue = String(field.value ?? "");
@@ -1488,6 +1507,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
         ? (categoryRecord(proposal.value)?.name || proposal.value)
         : normalizeVoiceProposalValue(name, proposal.value);
     if (name === "category" && !categoryRecord(nextValue)) {
+      setVoiceMinimized?.(false);
       openCategoryManager({ name: String(nextValue || "").trim(), forProposal: true });
       setVoiceResult((current) => current ? {
         ...current,
@@ -1495,6 +1515,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
       } : current);
       return;
     }
+    if (numericProductFieldConfig[name] && !String(nextValue).trim()) return;
     setVoiceAcceptedPreviousValues((current) => ({ ...current, [name]: previousValue }));
     setVoiceFieldValue(field, nextValue);
     if (name === "barcode") field.value = String(nextValue);
@@ -1563,14 +1584,18 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
       if (!proposal || !field || !String(proposal.value ?? "").trim()) continue;
       const value = name === "productColor"
         ? (normalizeProductFieldCommandValue(name, proposal.value) || proposal.value)
-        : normalizeVoiceProposalValue(name, proposal.value);
+        : name === "category" ? categoryRecord(proposal.value)?.name : normalizeVoiceProposalValue(name, proposal.value);
+      if (name === "category" && !value) continue;
       if (numericProductFieldConfig[name] && !String(value).trim()) continue;
       previousValues[name] = String(field.value ?? "");
       setVoiceFieldValue(field, value);
       if (name === "barcode") field.value = String(value);
       acceptedNames.push(name);
     }
-    if (!acceptedNames.length) return;
+    if (!acceptedNames.length) {
+      setVoiceResult(current => current ? { ...current, message: "Revise as sugestões selecionadas. Uma categoria nova deve ser cadastrada antes de aceitar." } : current);
+      return;
+    }
     setVoiceAcceptedPreviousValues((current) => ({ ...current, ...previousValues }));
     const acceptedValues = readProductFormValues();
     setProductFormValues(acceptedValues);
@@ -1853,10 +1878,15 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   const selectedExample = selectedVoiceExample();
   return (
     <div className="space-y-6">
-      <VoicePanel open={voicePanelOpen && voicePurpose === "search"} label="Órbit por voz para produtos">
+      <VoicePanel open={voicePanelOpen && voicePurpose === "search"} label="Órbit por voz para produtos"
+        minimized={voiceMinimized} onMinimize={() => setVoiceMinimized?.(true)}
+        compactContent={<ProductVoiceCompact listening={searchVoiceListening} status={searchVoiceStatus}
+          onToggle={() => searchVoiceControlRef.current?.toggle()} onExpand={() => setVoiceMinimized?.(false)} onClose={closeProductVoicePanel}
+          suggestions={voiceSearchProposal ? [{ name: "search", label: "Busca sugerida", value: voiceSearchProposal }] : []}
+          onAccept={applyVoiceSearch} onReject={() => setVoiceSearchProposal("")} acceptDisabled={searchVoiceListening}/>}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
-          <VoicePanelClose onClose={() => setVoicePanelOpen?.(false)} />
+          <VoicePanelClose onClose={closeProductVoicePanel} confirmListening={searchVoiceListening} />
         </div>
         <ProductVoiceModes mode={voicePurpose} onChange={setVoicePurpose} canEdit={allowed} disabled={searchVoiceListening || voiceListening} />
         <div className="space-y-3 rounded-xl border border-cyan-300/40 p-3">
@@ -1864,17 +1894,14 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             <h3 className="font-semibold">Buscar produtos</h3>
             <p className="text-xs text-slate-600 dark:text-slate-300">Fale nome, marca, categoria, tamanho ou código. Confirme a busca para ver os resultados.</p>
           </div></div>
-          <VoiceDictation showVoicePreference={false} hideVoiceSettings member={member} tenantId={tenantId} run={run}
+          <VoiceDictation controlRef={searchVoiceControlRef} onStatusChange={setSearchVoiceStatus} showVoicePreference={false} hideVoiceSettings member={member} tenantId={tenantId} run={run}
             requireProfile={d.settings?.requireVoiceProfile === true} contextLabel="busca de produtos"
             onListeningChange={setSearchVoiceListening} onUtterance={text => setVoiceSearchProposal(text.trim())}
             label="Falar busca" activeLabel="Parar busca" onNewSession={() => setVoiceSearchProposal("")} />
           {voiceSearchProposal && <div className="space-y-2 rounded-lg border border-cyan-300/40 p-3 text-sm">
             <p>Busca sugerida: <b>{voiceSearchProposal}</b></p>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" disabled={searchVoiceListening} onClick={() => {
-                setSearch(voiceSearchProposal); setSearchOpen(true); setVoiceSearchProposal(""); setPage(1); setListCardOpen(true); setVoicePanelOpen?.(false);
-                requestAnimationFrame(() => document.getElementById("product-list-card")?.scrollIntoView({block:"start"}));
-              }}>Pesquisar</Button>
+              <Button type="button" disabled={searchVoiceListening} onClick={applyVoiceSearch}>Pesquisar</Button>
               <Button type="button" secondary onClick={() => setVoiceSearchProposal("")}>Descartar</Button>
             </div>
           </div>}
@@ -2091,7 +2118,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
           if (!event.currentTarget.open && voicePurpose === "product") setVoicePanelOpen?.(false);
         }}
         className={`rounded-2xl border bg-surface shadow-sm ${edit ? "border-cyan-500 dark:border-cyan-700" : "border-slate-200 dark:border-slate-700"}`}>
-        <summary onClick={event => { if (voiceListening) event.preventDefault(); }} className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+        <summary onClick={event => { if (voiceListening || (voicePanelOpen && voicePurpose === "product")) event.preventDefault(); }} className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
           <ProductSectionIcon icon={PencilLine} />
           <span className="min-w-0 flex-1"><span className="block font-semibold">{t(edit ? "products.edit" : "products.new")}</span>
             <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">{t(edit ? "productEditorUX.editSummary" : "productEditorUX.newSummary")}</span></span>
@@ -2122,15 +2149,21 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                 <p className="mt-1 text-sm">{t("productEditorUX.editHint")}</p>
               </div>
             </div>}
-            <VoicePanel open={voicePanelOpen && voicePurpose === "product"}>
+            <VoicePanel open={voicePanelOpen && voicePurpose === "product"}
+              minimized={voiceMinimized} onMinimize={() => setVoiceMinimized?.(true)}
+              compactContent={<ProductVoiceCompact listening={voiceListening}
+                status={voiceEditingField ? suggestionVoiceStatus : productVoiceStatus}
+                onToggle={toggleProductVoice} onExpand={() => setVoiceMinimized?.(false)} onClose={closeProductVoicePanel}
+                suggestions={pendingProductVoiceSuggestions(voiceResult).map(proposal => ({ ...proposal, label: voiceFieldLabels[proposal.name] || proposal.name }))}
+                onAccept={acceptVoiceProposal} onReject={rejectVoiceProposal} acceptDisabled={busy}/>}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
-                <VoicePanelClose onClose={() => setVoicePanelOpen(false)} />
+                <VoicePanelClose onClose={closeProductVoicePanel} confirmListening={voiceListening} />
               </div>
               <ProductVoiceModes mode={voicePurpose} onChange={setVoicePurpose} canEdit={allowed} disabled={voiceListening || searchVoiceListening} />
               <OrbitAIStatus />
               <p className="text-sm text-slate-600 dark:text-slate-300">Fale sobre o produto. As sugestões ficam disponíveis para revisão no cadastro.</p>
-              <VoiceDictation contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} settingsPortalId="product-voice-settings" settingsPortalTarget={productVoiceSettingsTarget} onRequestVoiceSettings={() => {
+              <VoiceDictation controlRef={productVoiceControlRef} onStatusChange={setProductVoiceStatus} contextLabel="cadastro de produtos" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} settingsPortalId="product-voice-settings" settingsPortalTarget={productVoiceSettingsTarget} onRequestVoiceSettings={() => {
                 setOrbitAssistantExpanded(true); setVoiceConfigurationExpanded(true);
                 requestAnimationFrame(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({block:"start"}));
               }} key={voiceSessionKey} clearTranscriptSignal={voiceTranscriptResetSignal} onTranscript={applyVoiceProduct} onUtterance={applyVoiceProduct} onListeningChange={setVoiceListening} onNewSession={() => setVoiceResult((current) => ({
@@ -2561,14 +2594,14 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                              {editingSuggestion && (
                                <div className="mt-3 rounded-md border border-cyan-300 p-2 dark:border-cyan-800">
                                  <div className="flex flex-wrap items-center gap-2">
-                                   <VoiceDictation member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true}
+                                   <VoiceDictation controlRef={suggestionVoiceControlRef} onStatusChange={setSuggestionVoiceStatus} onListeningChange={setSuggestionVoiceListening} member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true}
                                      showVoicePreference={false}
                                      hideVoiceSettings
                                      onRequestVoiceSettings={() => setVoiceConfigurationExpanded(true)}
                                      key={`suggestion-mic-${proposal.name}`}
                                      clearTranscriptSignal={suggestionVoiceTranscriptResetSignal}
                                      onUtterance={(text) => applySuggestionVoice(proposal.name, text)}
-                                     formatTranscript={suggestionValue}
+                                     formatTranscript={text => suggestionValue(proposal.name, text)}
                                      acceptRecognitionIconOnly
                                      onAcceptRecognition={(recognizedText) => {
                                        updateVoiceProposal(proposal.name, recognizedText, { spoken: true });

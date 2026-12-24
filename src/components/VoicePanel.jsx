@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, useEffect } from "react";
-import { Maximize2, RotateCcw, X } from "lucide-react";
+import { Maximize2, Minimize2, RotateCcw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import "./VoicePanel.css";
 
@@ -13,7 +13,7 @@ function readSize() {
 }
 
 /** Janela ajustável compartilhada pelo Órbit de produtos e vendas. */
-export function VoicePanel({ open = true, label = "Órbit por voz", children }) {
+export function VoicePanel({ open = true, label = "Órbit por voz", children, minimized = false, onMinimize, compactContent }) {
   const { t } = useTranslation();
   const panel = useRef(null);
   const drag = useRef(null);
@@ -55,6 +55,16 @@ export function VoicePanel({ open = true, label = "Órbit por voz", children }) 
     setSize(next);
     window.dispatchEvent(new CustomEvent("orbita:voice-panel-size", { detail: next }));
   }
+  useEffect(() => {
+    if (!open || minimized || !onMinimize) return undefined;
+    const outside = event => {
+      const target = event.target;
+      if (!(target instanceof Element) || panel.current?.contains(target) || target.closest("[data-voice-trigger]")) return;
+      onMinimize();
+    };
+    document.addEventListener("click", outside, true);
+    return () => document.removeEventListener("click", outside, true);
+  }, [open, minimized, onMinimize]);
   const minWidth = Math.min(280, bounds.width);
   const minHeight = Math.min(180, bounds.height);
   const width = clamp(size?.width ?? 512, minWidth, bounds.width);
@@ -82,8 +92,8 @@ export function VoicePanel({ open = true, label = "Órbit por voz", children }) 
     const rect = panel.current?.getBoundingClientRect();
     if (rect) resize(rect.width + delta[0], rect.height + delta[1]);
   }
-  return <section ref={panel} hidden={!open} role="dialog" aria-label={label} data-voice-panel
-    className={"orbit-voice-panel fixed right-3 z-[60] overflow-hidden rounded-2xl border border-cyan-500/40 bg-surface shadow-xl " + (open ? "flex flex-col" : "hidden")}
+  return <><section ref={panel} hidden={!open || minimized} role="dialog" aria-label={label} data-voice-panel
+    className={"orbit-voice-panel fixed right-3 z-[60] overflow-hidden rounded-2xl border border-cyan-500/40 bg-surface shadow-xl " + (open && !minimized ? "flex flex-col" : "hidden")}
     style={{ top: bounds.top, width, height, maxHeight: bounds.height }}>
     <div className="orbit-voice-scroll min-h-0 flex-1 overflow-y-auto p-4">
       <div className="orbit-voice-content space-y-3">{children}</div>
@@ -106,16 +116,22 @@ export function VoicePanel({ open = true, label = "Órbit por voz", children }) 
           </label>
         </div>
       </details>
+      {onMinimize && <button type="button" className="rounded p-1 text-xs" onClick={onMinimize} title="Minimizar Órbit" aria-label="Minimizar Órbit"><Minimize2 size={17}/></button>}
       <button type="button" className="rounded p-1 text-xs" onClick={() => changeSize(null)} title={t("voiceWindowUX.reset")} aria-label={t("voiceWindowUX.reset")}><RotateCcw size={16} /></button>
     </div>
-  </section>;
+  </section>
+  {open && minimized && <section data-voice-panel role="region" aria-label="Órbit por voz minimizado"
+    className="fixed bottom-24 right-3 z-[60] w-max max-w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl border border-cyan-500/50 bg-surface p-2 shadow-xl">
+    {compactContent}
+  </section>}</>;
 }
 
-export function VoicePanelClose({ onClose }) {
+export function VoicePanelClose({ onClose, confirmListening = false }) {
   const { t } = useTranslation();
   return <button type="button" aria-label={t("close")} title={t("close")}
     className="grid size-10 shrink-0 place-items-center rounded-lg border border-red-300 bg-red-50 text-red-700 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
     onClick={() => {
+      if (confirmListening && !globalThis.confirm("O Órbit está usando o microfone. Fechar o painel também encerrará a escuta. Deseja fechar?")) return;
       globalThis.dispatchEvent?.(new CustomEvent("orbita:stop-voice"));
       onClose();
     }}><X size={19} aria-hidden="true" /></button>;

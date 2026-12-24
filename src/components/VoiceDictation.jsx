@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useLayoutEffect, useImperativeHandle } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, LoaderCircle, Mic, MicOff, MessageCircle, ShieldCheck, Trash2, UserRoundPlus, X } from "lucide-react";
 import { Button } from "./ui";
@@ -54,10 +54,18 @@ export function VoiceDictation({
   onAcceptRecognition,
   acceptRecognitionIconOnly = false,
   onClearRecognition,
+  controlRef,
+  onStatusChange,
 }) {
   const voiceInstanceId = useId();
+  // SpeechRecognition handlers outlive a render. Always deliver to the latest committed callbacks.
+  const callbacksRef = useRef({ onTranscript, onUtterance, formatTranscript, onListeningChange, onNewSession });
+  useLayoutEffect(() => {
+    callbacksRef.current = { onTranscript, onUtterance, formatTranscript, onListeningChange, onNewSession };
+  }, [onTranscript, onUtterance, formatTranscript, onListeningChange, onNewSession]);
   const [listening, setListening] = useState(false);
   const [message, setMessage] = useState("");
+  useEffect(() => { onStatusChange?.(message); }, [message, onStatusChange]);
   const [localProfileState, setLocalProfileState] = useState({ key: "", profile: null, ready: false });
   const [profileOverride, setProfileOverride] = useState(null);
   const [showProfile, setShowProfile] = useState(false);
@@ -200,7 +208,7 @@ export function VoiceDictation({
   }
 
   function publishListeningChange(isListening) {
-    onListeningChange?.(isListening);
+    callbacksRef.current.onListeningChange?.(isListening);
     dispatchVoiceListeningChange(voiceInstanceId, isListening);
   }
 
@@ -237,6 +245,7 @@ export function VoiceDictation({
       verifyStreamRef.current = null;
       setListening(false);
       setMessage("Órbit parou de escutar. O microfone foi liberado.");
+      callbacksRef.current.onListeningChange?.(false);
       dispatchVoiceListeningChange(voiceInstanceId, false);
     };
     const stopForOtherInstance = (event) => {
@@ -258,6 +267,7 @@ export function VoiceDictation({
       verifyStreamRef.current = null;
       setListening(false);
       setMessage("O microfone foi transferido para outra operação.");
+      callbacksRef.current.onListeningChange?.(false);
       dispatchVoiceListeningChange(voiceInstanceId, false);
     };
     globalThis.addEventListener?.("orbita:exclusive-voice", stopForOtherInstance);
@@ -274,7 +284,7 @@ export function VoiceDictation({
       verifyStreamRef.current?.getTracks().forEach((track) => track.stop());
       verifyStreamRef.current = null;
       mediaRecorderRef.current = null;
-      if (wasListening) dispatchVoiceListeningChange(voiceInstanceId, false);
+      if (wasListening) { callbacksRef.current.onListeningChange?.(false); dispatchVoiceListeningChange(voiceInstanceId, false); }
     };
   }, [voiceInstanceId]);
 
@@ -455,12 +465,14 @@ export function VoiceDictation({
             setConversation((items) => [...items, { role: "orbit", text: "Não consegui confirmar a voz. A fala não foi enviada ao formulário." }].slice(-8));
           }
         }
+        if (!activeRef.current) { resolve(false); return; }
         if (accepted && sessionFinal) {
           transcriptRef.current = [transcriptRef.current, sessionFinal].filter(Boolean).join(" ").trim();
-          for (const part of reportedParts) onUtterance?.(part);
+          for (const part of reportedParts) callbacksRef.current.onUtterance?.(part);
+          const formatted = callbacksRef.current.formatTranscript(sessionFinal);
           setConversation((items) => [
             ...items,
-            { role: "user", text: formatTranscript(sessionFinal) },
+            { role: "user", text: formatted },
             {
               role: "orbit",
               text: voiceState.enabled && enrolled?.embeddings?.length
@@ -469,7 +481,7 @@ export function VoiceDictation({
             },
           ].slice(-8));
           const heard = [transcriptRef.current].filter(Boolean).join(" ").trim();
-          onTranscript?.(heard);
+          callbacksRef.current.onTranscript?.(heard);
           setMessage(voiceState.enabled && enrolled?.embeddings?.length ? "Voz reconhecida neste aparelho; confira a sugestão antes de salvar." : `Órbit preparou sugestões: “${heard}”`);
           delivered = true;
         }
@@ -529,7 +541,7 @@ export function VoiceDictation({
     stopRequestedRef.current = false;
     transcriptRef.current = "";
     clearSessionRequestedRef.current = false;
-    onNewSession?.();
+    callbacksRef.current.onNewSession?.();
     setListening(true);
     publishListeningChange(true);
     setMessage(voiceFilterForOperation ? "Órbit está escutando e validará sua voz neste aparelho…" : "Órbit está escutando sem filtro de voz; suas sugestões aparecem no formulário.");
@@ -575,6 +587,7 @@ export function VoiceDictation({
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
     recognition.onresult = (event) => {
+      if (!activeRef.current || recognitionRef.current !== recognition) return;
       if (clearSessionRequestedRef.current || clearTranscriptSignalRef.current !== recognitionClearSignal) return;
       const finalParts = [];
       const newFinalParts = [];
@@ -599,16 +612,18 @@ export function VoiceDictation({
         return;
       }
       if (newFinalParts.length) {
-        setConversation((items) => [...items, { role: "user", text: formatTranscript(newFinalParts.join(" ")) }].slice(-8));
+        const formatted = callbacksRef.current.formatTranscript(newFinalParts.join(" "));
+        setConversation((items) => [...items, { role: "user", text: formatted }].slice(-8));
       }
       const heard = [transcriptRef.current, sessionFinal, interimParts.join(" ")]
         .filter(Boolean).join(" ").trim();
       if (heard) {
-        onTranscript?.(heard);
+        callbacksRef.current.onTranscript?.(heard);
         setMessage(`Orbit está interpretando a fala e preparando sugestões: “${heard}”`);
       }
     };
     recognition.onerror = (event) => {
+      if (recognitionRef.current !== recognition) return;
       if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
         activeRef.current = false;
         try { recognition.stop(); } catch { /* evento pode já ter parado */ }
@@ -619,6 +634,7 @@ export function VoiceDictation({
       }
     };
     recognition.onend = async () => {
+      if (recognitionRef.current !== recognition) return;
       const transcriptWasCleared = clearSessionRequestedRef.current ||
         clearTranscriptSignalRef.current !== recognitionClearSignal;
       if (transcriptWasCleared) {
@@ -667,6 +683,13 @@ export function VoiceDictation({
     }
   }
 
+  useImperativeHandle(controlRef, () => ({
+    toggle() {
+      if (activeRef.current) stop();
+      else if (profileBusy) setMessage("Aguarde a conclusão da configuração de voz.");
+      else void start();
+    },
+  }));
   const capturePercent = captureProgress.sample
     ? Math.round(((captureProgress.sample - 1 + captureProgress.seconds / ENROLLMENT_SECONDS) / 3) * 100)
     : 0;
@@ -932,3 +955,4 @@ export function VoiceDictation({
     </div>
   );
 }
+

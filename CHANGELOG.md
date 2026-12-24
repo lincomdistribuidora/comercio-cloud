@@ -1,3 +1,8 @@
+## 0.73.17
+
+- Corrige caixa alta das sugestões de cadastro por voz durante a escuta e preserva identificadores técnicos; mantém a preferência local do operador.
+- Adiciona modo compacto flutuante ao Órbit de produtos, com controle de microfone, revisão de sugestões, restauração e confirmação ao fechar com escuta ativa.
+
 ## 0.73.16
 
 - Organiza o roteiro de integração de PR, validação local vinculada ao commit, Sonar opcional explícito, inventário de Functions em modo leitura e diagnóstico de CORS/503 por cota de CPU do Cloud Run.
