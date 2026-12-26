@@ -10,6 +10,7 @@ import { ProductIcon } from "../components/ProductPicker";
 import { SellerPosPanel } from "../components/SellerPosPanel";
 import "../components/SellerPosLayout.css";
 import { SaleProductCatalog } from "../components/SaleProductCatalog";
+import { CatalogSyncStatus } from "../components/CatalogSyncStatus";
 import { salePriceSummary } from "../../functions/src/domain/paymentPrices.js";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { ProductImage } from "../components/ProductImage";
@@ -64,6 +65,7 @@ export function NewSale({
   busy,
   saleContext,
   sellerMode = false,
+  catalogSync, catalogConnection, onRefreshCatalog,
   sellerToolbar,
   onSaleStepChange,
   onDraftActivity,
@@ -434,6 +436,9 @@ export function NewSale({
         </div>
       </div>}
       <SaleContainer title={u("products")}>
+        {sellerMode && catalogSync && modules.has("products") && <CatalogSyncStatus
+          key={tenantId + ":" + member?.uid} sync={catalogSync} connection={catalogConnection}
+          onRefresh={onRefreshCatalog} />}
         {(
           <>
             {availableProducts.length > 0 && pricedServices.length > 0 && (

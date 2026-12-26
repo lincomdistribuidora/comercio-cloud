@@ -12,6 +12,7 @@ import { ManageItem } from "../components/ManageItem";
 import { stockStatus } from "../domain/inventoryReports";
 import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef, useEffect } from "react";
+import { CatalogSyncStatus } from "../components/CatalogSyncStatus";
 import { ProductVoicePreferences } from "../components/ProductVoicePreferences";
 import { ProductVoiceCompact } from "../components/ProductVoiceCompact";
 import { productSuggestionCase, productSuggestionWithCase, recaseProductSuggestions, pendingProductVoiceSuggestions, scopeProductVoiceProposals, restrictProductVoiceToMissing, productVoiceAcceptedAction, explicitProductVoiceEdit } from "../domain/productVoiceSuggestions";
@@ -138,7 +139,7 @@ function ProductDisclosureIcon({ open }) {
   );
 }
 
-export function Products({ data: d, member, run, busy, tenantId, productVoiceOpen: voicePanelOpen = false, setProductVoiceOpen: setVoicePanelOpen, productVoiceMinimized: voiceMinimized = false, setProductVoiceMinimized: setVoiceMinimized }) {
+export function Products({ data: d, member, run, busy, tenantId, catalogSync, catalogConnection, onRefreshCatalog, pendingCatalog, onSendCatalogPending, onOpenSyncQueue, productVoiceOpen: voicePanelOpen = false, setProductVoiceOpen: setVoicePanelOpen, productVoiceMinimized: voiceMinimized = false, setProductVoiceMinimized: setVoiceMinimized }) {
   const { t } = useTranslation();
   const [showArchived, setShowArchived] = useState(false);
   const [listCardOpen, setListCardOpen] = useState(false);
@@ -1921,6 +1922,9 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   const selectedExample = selectedVoiceExample();
   return (
     <div className="space-y-6">
+      {member.role === "owner" && catalogSync && <CatalogSyncStatus key={tenantId + ":" + member.uid}
+        sync={catalogSync} connection={catalogConnection} onRefresh={onRefreshCatalog}
+        pending={pendingCatalog} onSend={onSendCatalogPending} onOpenQueue={onOpenSyncQueue} />}
       <VoicePanel open={voicePanelOpen && voicePurpose === "search"} label="Órbit por voz para produtos"
         minimized={voiceMinimized} onMinimize={() => setVoiceMinimized?.(true)}
         compactContent={<ProductVoiceCompact listening={searchVoiceListening} status={searchVoiceStatus}

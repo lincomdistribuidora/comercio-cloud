@@ -13,6 +13,7 @@ import { projectPendingArchives } from "../domain/offlineProjection.js";
 import { connectionState, subscribeConnection, markUnavailable } from "./connectionMode.js";
 import { isNetworkFailure } from "./offlineSync.js";
 import { readOfflinePage } from "./offlineWorkspace.js";
+import { catalogQueueStatus, isCatalogWorkspace } from "../domain/salesWorkspaceFreshness.js";
 /** Orquestra sessão, seleção de estabelecimento e mutações com erro visível. */
 export function useWorkspace(activePage = "overview") {
   const [user, setUser] = useState(undefined),
@@ -51,6 +52,7 @@ export function useWorkspace(activePage = "overview") {
   const data = projectPendingArchives(pageDataByKey[currentPageKey] || null,
     queuedChanges.filter((item) => item.uid === userUid && item.tenantId === tenantId));
   const syncStatus = syncByKey[currentPageKey] || null;
+  const pendingCatalog = catalogQueueStatus(queuedChanges.filter(item => item.uid === userUid && item.tenantId === tenantId));
   function mergePageData(key, patch) {
     setPageDataByKey((current) => ({
       ...current,
@@ -162,7 +164,7 @@ export function useWorkspace(activePage = "overview") {
     if (!isFirebase || !userUid || !tenantId || connection !== "online") return undefined;
     let active = true;
     const prepare = () => { void repository.prepareOffline(tenantId).then(async ready => {
-      if (!ready || !active || pageKey === "sales") return;
+      if (!ready || !active || isCatalogWorkspace(pageKey)) return;
       const prepared = await readOfflinePage(userUid,tenantId,pageKey);
       if (active && prepared) setPageDataByKey(current => ({ ...current, [currentPageKey]:prepared }));
     }).catch(error => { if (isNetworkFailure(error)) markUnavailable(); }); };
@@ -225,6 +227,7 @@ export function useWorkspace(activePage = "overview") {
         if (!active || activeUserUid.current !== userUid) return current;
         const next = { ...current };
         for (const key of Object.values(pageKeys)) {
+          if (key === pageKeys.sales) continue; // Somente uma leitura do catálogo confirma sua atualização.
           const previous = current[key] || {};
           next[key] = {
             ...previous,
@@ -276,10 +279,10 @@ export function useWorkspace(activePage = "overview") {
     window.addEventListener("orbita:offline-synced", onOfflineSynced);
     const validate = (force = false) => {
       if (active && userUid && activeUserUid.current === userUid && isFirebase && connectionState() === "online" && document.visibilityState === "visible")
-        void repository.validateWorkspace(tenantId, tenant.member, pageKey, force === true || pageKey === "sales").catch(() => {});
+        void repository.validateWorkspace(tenantId, tenant.member, pageKey, force === true).catch(() => {});
     };
     const validationTimer = isFirebase ? window.setInterval(validate, 30_000) : null;
-    const onFocus = () => validate(pageKey === "sales");
+    const onFocus = () => validate();
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onFocus);
     repository.read(tenantId, tenant.member, pageKey)
@@ -364,6 +367,27 @@ export function useWorkspace(activePage = "overview") {
       setBusy(false);
     }
   }
+  async function refreshCatalog() {
+    if (!isFirebase || !isCatalogWorkspace(pageKey) || !tenant || !userUid || activeUserUid.current !== userUid)
+      throw Error("Catálogo indisponível nesta sessão.");
+    const fresh = await repository.refreshCatalog(tenantId, pageKey);
+    if (activeUserUid.current !== userUid) throw Error("A sessão mudou. Tente novamente.");
+    // A resposta autorizada atualiza apenas a página/empresa consultada.
+    mergePageData(currentPageKey, fresh);
+    setReadyPageKey(currentPageKey);
+    return fresh.products.filter(product => !product.archived).length;
+  }
+  async function sendCatalogPending() {
+    if (!isFirebase || pageKey !== "products" || tenant?.member?.role !== "owner" ||
+        activeUserUid.current !== userUid || connectionState() !== "online")
+      throw Error("O envio exige conexão e acesso do proprietário.");
+    await repository.flushOffline(tenantId);
+    if (activeUserUid.current !== userUid) throw Error("A sessão mudou. Tente novamente.");
+    const items = await queueItems(userUid, tenantId);
+    setQueuedChanges(current => [...current.filter(item => item.uid !== userUid || item.tenantId !== tenantId), ...items]);
+    if (connectionState() === "online") await refreshCatalog();
+    return catalogQueueStatus(items);
+  }
   /** Atualiza sessão de trabalho sem alterar artificialmente o estabelecimento selecionado. */
   async function reload() {
     setBusy(true);
@@ -396,6 +420,9 @@ export function useWorkspace(activePage = "overview") {
     tenant,
     data,
     syncStatus,
+    refreshCatalog,
+    pendingCatalog,
+    sendCatalogPending,
     pageLoading: Boolean(tenant && !data?.settings && readyPageKey !== currentPageKey),
     error,
     setError,

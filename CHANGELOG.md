@@ -1,3 +1,11 @@
+## 0.74.0
+
+- PDV da distribuidora: consulta completa dos produtos sob demanda, horários separados de verificação no servidor e de recebimento do catálogo, revalidação leve e atualização periódica da lista sem limpar rascunhos.
+- A página Produtos do proprietário distingue o catálogo confirmado e os cadastros pendentes no dispositivo, com envio explícito e acesso à fila em caso de falha.
+- O catálogo online do proprietário e vendedor não depende do IndexedDB para consultar o servidor nem é substituído por uma projeção offline; cópias locais permanecem disponíveis como fallback.
+- Permite dispensar a solicitação de proteção do cache sem excluir dados e indica quando a persistência continua concedida pelo navegador.
+- Calculadora de simulação de venda com teclado touch, busca opcional no catálogo, itens avulsos, comanda e total em centavos; alternância com a calculadora comum, sem registrar operações comerciais.
+
 ## 0.73.18
 
 - Sincroniza caixa alta e filtro de sugestões de campos vazios ou de todos os campos nos painéis de voz completo e compacto; guarda as preferências locais por operador e estabelecimento.

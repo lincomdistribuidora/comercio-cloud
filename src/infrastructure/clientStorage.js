@@ -1,5 +1,24 @@
 const MIN_FREE_BYTES = 50 * 1024 * 1024;
 const SAFETY_RESERVE_BYTES = 12 * 1024 * 1024;
+const PROTECTION_KEY = "orbita:cache-protection-opt-out:v1";
+let protectionOptOut = false;
+try { protectionOptOut = globalThis.localStorage?.getItem(PROTECTION_KEY) === "true"; } catch { /* Sessão sem armazenamento. */ }
+
+// O StorageManager não dispõe de um método para revogar persist(). A preferência
+// é do dispositivo/origem, assim como a permissão real, e não apaga nenhum dado.
+export function cacheProtectionOptedOut() {
+  try {
+    const saved = globalThis.localStorage?.getItem(PROTECTION_KEY);
+    if (saved !== null && saved !== undefined) protectionOptOut = saved === "true";
+  } catch { /* Mantém a preferência da sessão. */ }
+  return protectionOptOut;
+}
+
+export function setCacheProtectionOptOut(value) {
+  protectionOptOut = Boolean(value);
+  try { globalThis.localStorage?.setItem(PROTECTION_KEY, String(protectionOptOut)); } catch { /* Sessão apenas. */ }
+  emitStorageEvent("orbita:storage-refresh");
+}
 
 function emitStorageEvent(name, detail = {}) {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(name, { detail }));
@@ -7,7 +26,7 @@ function emitStorageEvent(name, detail = {}) {
 
 export async function inspectClientStorage() {
   const storage = globalThis.navigator?.storage;
-  if (!storage) return { supported: false, persistentSupported: false, persisted: false, low: false };
+  if (!storage) return { supported: false, persistentSupported: false, persisted: false, low: false, protectionOptedOut: cacheProtectionOptedOut() };
   let estimate = {};
   try { estimate = await storage.estimate?.() || {}; } catch { /* Best-effort local operation; continue with the safe fallback. */ }
   let persisted = false;
@@ -20,6 +39,7 @@ export async function inspectClientStorage() {
     supported: typeof storage.estimate === "function",
     persistentSupported: typeof storage.persist === "function",
     persisted,
+    protectionOptedOut: cacheProtectionOptedOut(),
     usage,
     quota,
     available,
@@ -42,7 +62,9 @@ export async function canStoreLocally(bytes = 0) {
   return true;
 }
 
-export async function requestPersistentStorage() {
+export async function requestPersistentStorage({ userInitiated = false } = {}) {
+  if (cacheProtectionOptedOut() && !userInitiated) return false;
+  if (userInitiated) setCacheProtectionOptOut(false);
   const storage = globalThis.navigator?.storage;
   if (!storage || typeof storage.persist !== "function") {
     emitStorageEvent("orbita:storage-refresh");

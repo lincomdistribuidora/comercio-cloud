@@ -2,7 +2,7 @@ import { CashPage } from "./pages/CashPage";
 import { Expenses } from "./pages/Expenses";
 import { ReceiptText, Clapperboard } from "lucide-react";
 import { companyThemes } from "../functions/src/domain/companyThemes.js";
-import { SellerCalculator } from "./components/SellerCalculator";
+import { SellerCalculatorTools } from "./components/SellerCalculatorTools";
 import { SellerInstallButton } from "./components/SellerInstallButton";
 import { isSellerAppPath } from "./domain/sellerApp.js";
 import { StoreCommunication } from "./pages/StoreCommunication";
@@ -85,7 +85,6 @@ import {
   Scissors,
   Award,
   CalendarDays,
-  Calculator,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
@@ -294,7 +293,6 @@ export default function App() {
     [showBusinesses, setShowBusinesses] = useState(false),
     [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("orbita:sidebar-collapsed") === "true");
   const [sellerMenuOpen, setSellerMenuOpen] = useState(false);
-  const [sellerCalculatorOpen, setSellerCalculatorOpen] = useState(false);
   const [sellerSection, setSellerSection] = useState("sale");
   const [sellerVisit, setSellerVisit] = useState(0);
   const [sellerSaleStep, setSellerSaleStep] = useState(0);
@@ -640,6 +638,12 @@ export default function App() {
     sellerMode, sellerSection, onSaleTrailChange: setSaleTrail, onActiveSaleNameChange: setEditingSaleName, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
     productVoiceOpen, setProductVoiceOpen, productVoiceMinimized, setProductVoiceMinimized,
     data: w.data,
+    catalogSync: isFirebase ? w.syncStatus || {} : null,
+    catalogConnection: w.connection,
+    onRefreshCatalog: isFirebase ? w.refreshCatalog : undefined,
+    pendingCatalog: isFirebase ? w.pendingCatalog : undefined,
+    onSendCatalogPending: isFirebase ? w.sendCatalogPending : undefined,
+    onOpenSyncQueue: () => navigateFromCurrentPage("backup"),
     member,
     run: w.run,
     busy: w.busy,
@@ -929,10 +933,8 @@ export default function App() {
                 onClick={() => setSellerVoiceOpen(open => !open)} className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold">
                 <Bot size={19}/> <span>Órbit por voz</span>
               </button>}
-              <button type="button" aria-label="Abrir calculadora" title="Calculadora"
-                onClick={() => { setSellerVoiceOpen(false); setSellerCalculatorOpen(true); }}
-                className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-400/40 hover:bg-slate-500/10"><Calculator size={19}/></button>
-              {sellerCalculatorOpen && <SellerCalculator onClose={() => setSellerCalculatorOpen(false)} />}
+              <SellerCalculatorTools key={w.user?.uid + ":" + w.tenantId} products={appData?.products}
+                settings={appData?.settings} onOpen={() => setSellerVoiceOpen(false)} />
               <SellerInstallButton loginPath={w.tenant?.loginPath} />
               <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
               <StorageStatus userId={w.user?.uid} />
