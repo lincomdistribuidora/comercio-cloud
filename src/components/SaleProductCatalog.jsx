@@ -1,4 +1,4 @@
-import { saleStockTone } from "../domain/saleCatalogDisplay.js";
+import { filterSaleCatalogByStock, saleStockTone } from "../domain/saleCatalogDisplay.js";
 import { posCardColumns } from "../domain/posCardColumns.js";
 import { catalogFocus } from "../domain/saleWorkspace.js";
 import { DEFAULT_PRODUCT_CATEGORIES } from "../domain/productCategories";
@@ -69,6 +69,9 @@ function CompactProductRow({ product, tenantId, settings, selected, count, price
 }
 
 export function SaleProductCatalog({ products, sales = [], settings, tenantId, viewerId, configurable = false, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust, onClear }) {
+  const [onlyInStock, setOnlyInStock] = useState(false);
+  const stockFilterActive = configurable && onlyInStock;
+  const catalogProducts = useMemo(() => filterSaleCatalogByStock(products, stockFilterActive), [products, stockFilterActive]);
   const [query, setQuery] = useState(""), [filter, setFilter] = useState("");
   const [filterType, setFilterType] = useState("category"), [searchOpen, setSearchOpen] = useState(false);
   const size = filterType === "recent" ? 20 : salePageSize(settings.salePageSize), groupSize = salePageSize(settings.saleGroupPageSize);
@@ -126,21 +129,21 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
   const effectiveSort = sort === "recent" && activeType !== "recent" ? "name:asc" : sort || (activeType === "recent" ? "recent" : "name:asc");
   const sorted = useMemo(() => {
     if (effectiveSort === "recent") {
-      const byId = new Map(products.map(p => [p.id, p]));
-      return [...recentIds.map(id => byId.get(id)).filter(Boolean), ...products.filter(p => !recentIds.includes(p.id))];
+      const byId = new Map(catalogProducts.map(p => [p.id, p]));
+      return [...recentIds.map(id => byId.get(id)).filter(Boolean), ...catalogProducts.filter(p => !recentIds.includes(p.id))];
     }
-    return sortCatalogProducts(products, effectiveSort, settings.locale, p => salePriceSummary(p, priceMethod).applied);
-  }, [products, effectiveSort, recentIds, settings.locale, priceMethod]);
+    return sortCatalogProducts(catalogProducts, effectiveSort, settings.locale, p => salePriceSummary(p, priceMethod).applied);
+  }, [catalogProducts, effectiveSort, recentIds, settings.locale, priceMethod]);
   const matching = searchProducts(sorted, query);
   const matchingIds = new Set(matching.map(p => p.id));
   let groupEntries = [];
   if (activeType === "category") {
-    groupEntries = catalogCategoryGroups(products, matching, categoryRecords, settings.locale);
+    groupEntries = catalogCategoryGroups(catalogProducts, matching, categoryRecords, settings.locale);
   } else if (activeType === "icon") {
     const groups = new Map();
     const labels = {cart:"Carrinho", drink:"Bebidas", candy:"Balas", cigarette:"Cigarros",
       package:"Embalagem", wine:"Vinho", coffee:"Café", milk:"Leite", tag:"Etiqueta", box:"Caixa"};
-    for (const p of products) {
+    for (const p of catalogProducts) {
       const key = iconKey(p), id = p.productIcon || "cart";
       const custom = (settings.productIcons || []).find(icon => icon.id === id);
       if (!groups.has(key)) groups.set(key, {label:custom?.label || labels[id] || id, product:p, count:0});
@@ -153,13 +156,17 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
   useEffect(() => {
     if (!focusRequest?.id || handledFocus.current === focusRequest.token) return;
     const product = sorted.find(p => p.id === focusRequest.id);
-    if (!product) return;
+    if (!product) {
+      // O filtro de estoque não é desativado ao clicar num item do carrinho.
+      if (products.some(p => p.id === focusRequest.id)) handledFocus.current = focusRequest.token;
+      return;
+    }
     const frame = requestAnimationFrame(() => {
       handledFocus.current = focusRequest.token;
       const next = catalogFocus({ type:activeType, filter, product, recentIds, iconKey, normalize });
       setFilterType(next.type); setFilter(next.filter); setQuery("");
       const focusSort = next.type !== "recent" && effectiveSort === "recent"
-        ? sortCatalogProducts(products, "name:asc", settings.locale)
+        ? sortCatalogProducts(catalogProducts, "name:asc", settings.locale)
         : sorted;
       const rows = focusSort.filter(p => next.type === "recent" ? recentIds.includes(p.id)
         : !next.filter || (next.type === "icon" ? iconKey(p) : normalize(p.category)) === next.filter).map(p => p.id);
@@ -168,7 +175,7 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
       setLimit(Math.max(pageSize, Math.ceil((index + 1) / pageSize) * pageSize));
     });
     return () => cancelAnimationFrame(frame);
-  }, [focusRequest, sorted, activeType, filter, recentIds, size, normalize, iconKey, products, effectiveSort, settings.locale]);
+  }, [focusRequest, sorted, activeType, filter, recentIds, size, normalize, iconKey, products, catalogProducts, effectiveSort, settings.locale]);
   useEffect(() => {
     if (!focusRequest?.id) return;
     const frame = requestAnimationFrame(() => document.getElementById("pos-product-" + focusRequest.id)?.scrollIntoView({block:"nearest"}));
@@ -177,6 +184,13 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
   function selectFilter(value) { setFilter(filter === value ? "" : value); setLimit(size); if (listRef.current) listRef.current.scrollTop = 0; }
   function changeFilterType(value) {
     setFilterType(value); if (value !== "recent" && sort === "recent") setSort(""); setFilter(""); setLimit(value === "recent" ? 20 : salePageSize(settings.salePageSize)); setGroupLimit(groupSize);
+    if (groupRef.current) groupRef.current.scrollLeft = 0;
+  }
+  function changeStockFilter(checked) {
+    setOnlyInStock(checked);
+    setLimit(size);
+    setGroupLimit(groupSize);
+    if (listRef.current) listRef.current.scrollTop = 0;
     if (groupRef.current) groupRef.current.scrollLeft = 0;
   }
   const visibleLimit = view === "list" ? Math.max(limit, Math.ceil(listHeight / 36) + 8) : limit;
@@ -197,6 +211,12 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
       <CatalogSort value={effectiveSort} recent={activeType === "recent"} onChange={value => {
         setSort(value); setLimit(size); if (listRef.current) listRef.current.scrollTop = 0;
       }}/>
+      {configurable && <label className={"flex min-h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-semibold " +
+        (stockFilterActive ? "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "border-slate-400/30")}>
+        <input type="checkbox" checked={stockFilterActive} onChange={event => changeStockFilter(event.target.checked)}
+          className="size-4 shrink-0 accent-emerald-600" />
+        Somente em estoque
+      </label>}
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2" aria-label="Visualização dos produtos">
         {configurable && view === "cards" && <label className="flex items-center gap-1 text-xs">
           Colunas
@@ -224,7 +244,7 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs" aria-live="polite">
       <span><strong>{visibleCount} de {filtered.length} produtos</strong>{filtered.length !== products.length && ` · ${products.length} no catálogo`}</span>
       <div className="flex flex-wrap items-center gap-2">
-        {(filter || query || activeType === "recent") && <button type="button" className="rounded-lg border border-slate-400/30 px-2 py-1.5" onClick={() => { changeFilterType("category"); setQuery(""); }}><X size={14} className="mr-1 inline"/>Limpar filtros</button>}
+        {(filter || query || stockFilterActive || activeType === "recent") && <button type="button" className="rounded-lg border border-slate-400/30 px-2 py-1.5" onClick={() => { changeFilterType("category"); setQuery(""); setOnlyInStock(false); if (listRef.current) listRef.current.scrollTop = 0; }}><X size={14} className="mr-1 inline"/>Limpar filtros</button>}
         {visibleCount < filtered.length && <button type="button" className="rounded-lg border border-cyan-500 px-2 py-1.5 font-semibold text-cyan-700 dark:text-cyan-300" onClick={loadMore}>Carregar mais</button>}
       </div>
     </div>
@@ -263,7 +283,7 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
       })}
       </div>
     </>}
-      {!filtered.length && <p className="p-3 text-sm">Nenhum produto encontrado.</p>}
+      {!filtered.length && <p className="p-3 text-sm">{stockFilterActive ? "Nenhum produto em estoque corresponde aos filtros." : "Nenhum produto encontrado."}</p>}
       <More root={listRef} hasMore={visibleLimit < filtered.length} onMore={loadMore}/>
     </div>
   </section>;

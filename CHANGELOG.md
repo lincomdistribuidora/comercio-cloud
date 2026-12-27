@@ -1,3 +1,8 @@
+## 0.74.3
+
+- Adiciona o filtro opcional Somente em estoque no catálogo do vendedor, ocultando produtos com saldo não informado, zero ou negativo em cartões, lista, pesquisas, categorias, ícones e últimas vendas.
+- Atualiza contagens e paginação usando apenas o estoque disponível, sem novas consultas ao servidor, sem excluir itens do carrinho nem alterar as regras de venda com estoque insuficiente.
+
 ## 0.74.2
 
 - Permite fechar a calculadora comum ou a simulação de venda mantendo os valores, operações em andamento, produtos e itens da comanda; reabre a última calculadora utilizada.
