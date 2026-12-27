@@ -105,6 +105,7 @@
     "resetSent": "リクエストを送信しました。メールをご確認ください。"
   },
   "nav": {
+    "recruitment": "採用",
     "platformStudio": "オービットスタジオ",
     "expenses": "経費",
     "cash": "レジ",
@@ -145,6 +146,7 @@
     "vouchers": "立替"
   },
   "subtitle": {
+    "recruitment": "求人を掲載し、応募を管理します。",
     "expenses": "会社の経費を登録し確認します。",
     "cash": "毎日のレジを開始、確認、締め処理します。",
     "overview": "業務の状況をひと目で確認できます。",
@@ -481,6 +483,7 @@
     "phone": "電話番号"
   },
   "permissions": {
+    "recruitment.manage": "求人・採用・履歴書を管理",
     "products.write": "商品を登録し価格を変更",
     "sales.create": "売上と顧客対応を記録",
     "sales.approve": "売上と在庫引当を承認",
@@ -844,6 +847,7 @@
       "thanks": "提案を受け取りました。Orbitaづくりへのご協力ありがとうございます。",
       "sendError": "現在送信できません。後でもう一度お試しください。",
       "segments": {
+        "human_resources": "人事・採用",
         "distributor": "卸売業",
         "restaurant": "レストラン",
         "snackBar": "軽食店",
@@ -3196,6 +3200,59 @@
     "unreachable": "Firebase に接続できません。オフラインで作業を続けられます。",
     "partial": "一部準備完了",
     "mediaFailures": "未取得のメディア"
+  },
+  "recruitment": {
+    "featured": "注目の求人",
+    "previous": "前の求人",
+    "next": "次の求人",
+    "viewJob": "求人を見る",
+    "notice": "募集中の求人",
+    "opening": "募集中",
+    "careers": "採用情報",
+    "title": "求人一覧",
+    "search": "求人を検索",
+    "searchHint": "職種・キーワード...",
+    "location": "勤務地",
+    "employment": "雇用形態",
+    "modality": "勤務形態",
+    "all": "すべて",
+    "count_one": "{{count}} 件の求人",
+    "count_other": "{{count}} 件の求人",
+    "empty": "条件に一致する求人がありません。",
+    "details": "求人詳細・応募要件",
+    "salary": "給与",
+    "benefits": "福利厚生",
+    "careerPlan": "キャリアプラン",
+    "schedule": "勤務時間",
+    "duties": "業務内容",
+    "experience": "経験",
+    "education": "学歴・スキル",
+    "description": "仕事内容",
+    "requirements": "必須の職務要件",
+    "deadline": "応募締切 {{date}}",
+    "apply": "応募する",
+    "applyEmail": "メールで応募",
+    "emailHint": "上記の案内に沿って履歴書を送付してください。",
+    "spontaneous": "自由応募",
+    "applyTitle": "応募：{{title}}",
+    "oneApplication": "求人ごとにメールアドレス1件につき1回応募できます。",
+    "name": "氏名",
+    "email": "メールアドレス",
+    "phone": "電話番号",
+    "resumeRequired": "履歴書をPDFまたはテキストで提出（必須）。",
+    "resumeOptional": "履歴書のPDFまたはテキスト提出は任意です。",
+    "pdf": "PDF履歴書（最大2 MB）",
+    "resumeText": "履歴書テキスト",
+    "confirmRequirements": "すべての職務要件を満たすことを確認してください。",
+    "privacy": "個人情報の利用",
+    "defaultPrivacy": "応募情報と履歴書は選考のために{{company}}に提供されます。削除をご希望の場合は企業にお問い合わせください。",
+    "consent": "この応募の選考のため、私の情報を{{company}}に提供することに同意します。",
+    "sending": "送信中...",
+    "submit": "応募を送信",
+    "cancel": "キャンセル",
+    "close": "閉じる",
+    "received": "応募を受け付けました。",
+    "receivedHint": "企業が内容を確認し、ご連絡する場合があります。",
+    "error": "応募を送信できませんでした。"
   }
 }
-

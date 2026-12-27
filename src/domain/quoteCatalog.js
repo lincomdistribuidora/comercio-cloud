@@ -14,6 +14,18 @@ const choice = (id, label, required = false, selected = true) => [
 const page = (id, name, items) => ({ id, name, items });
 
 const MODULE_PAGES = {
+  recruitment: [
+    page("recruitment-jobs", "Vagas e divulgação", [
+      item("jobs-list", "Lista de vagas", "list", true),
+      ...field("title", "Título da vaga"), ...choice("status", "Situação"),
+      ...field("details", "Descrição e requisitos"), item("publish", "Publicar vaga", "button", true),
+    ]),
+    page("recruitment-applications", "Candidaturas e currículos", [
+      item("applications-list", "Lista de candidaturas", "list", true),
+      ...choice("job", "Vaga"), ...choice("status", "Etapa da seleção"),
+      ...field("search", "Busca de candidatos"), item("download", "Baixar currículo", "button", true),
+    ]),
+  ],
   products: [
     page("catalog", "Catálogo de produtos", [
       item("title", "Título da página", "label", true),
@@ -315,6 +327,7 @@ export const QUOTE_DEPARTMENTS = Object.freeze([
   { id: "sales-relations", name: "Vendas, clientes e equipe", modules: ["sales", "customers", "services", "appointments", "loyalty", "team", "employee_vouchers"] },
   { id: "finance-management", name: "Financeiro e gestão", modules: ["finance", "reports"] },
   { id: "digital", name: "Presença digital", modules: ["website"] },
+  { id: "recruitment", name: "RH e recrutamento", modules: ["recruitment"] },
   { id: "properties", name: "Gestão imobiliária", modules: ["property_management"] },
   { id: "quality", name: "Qualidade e processos", modules: ["quality"] },
 ].map((department) => ({

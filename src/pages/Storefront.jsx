@@ -1,3 +1,4 @@
+import { PublicRecruitment, RecruitmentHighlights, RecruitmentNews, RecruitmentNotices } from "../components/PublicRecruitment";
 import { employeeLoginUrl } from "../domain/employeeAccess.js";
 import { PublicInstagram } from "../components/PublicInstagram";
 import { useTranslation } from "react-i18next";
@@ -468,7 +469,8 @@ export function Storefront({ path }) {
             {menus.length > 0 && (
               <a href={storefrontSectionUrl(store.paths.home, "cardapios")}>{t("storefront.menus")}</a>
             )}
-            {site.news?.length > 0 && <a href={storefrontSectionUrl(store.paths.home, "noticias")}>{t("storefront.news")}</a>}
+            {store.recruitment && <a href={storefrontSectionUrl(store.paths.home, "vagas")}>{t("recruitment.title")}</a>}
+            {(site.news?.length > 0 || store.recruitment?.jobs?.some(job=>job.news)) && <a href={storefrontSectionUrl(store.paths.home, "noticias")}>{t("storefront.news")}</a>}
             {site.posts.length > 0 && (
               <a href={storefrontSectionUrl(store.paths.home, "novidades")}>{t("storefront.updates")}</a>
             )}
@@ -480,6 +482,7 @@ export function Storefront({ path }) {
           </nav>
         </div>
       </header>
+      <RecruitmentNotices recruitment={store.recruitment} path={store.paths.home}/>
       <main className="mx-auto w-full max-w-[1440px] space-y-16 px-5 py-10 sm:space-y-20 sm:py-14 lg:px-10">
         <section className="grid items-center gap-10 py-3 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
           <div className="max-w-3xl">
@@ -568,11 +571,13 @@ export function Storefront({ path }) {
             </div>
           )}
         </section>
+        <RecruitmentHighlights recruitment={store.recruitment} path={store.paths.home}/>
+        <PublicRecruitment key={store.tenantId} recruitment={store.recruitment} path={store.paths.home} company={store.name} section={new URLSearchParams(locationHash.split("?")[1] || "").get("section")}/>
         {store.industry === "real_estate" && <PropertyCatalog properties={store.properties || []} currency={store.currency} whatsapp={site.whatsapp} tenantId={store.tenantId} />}
         {store.industry === "barbershop" && <BarberServiceCatalog services={store.services || []} phone={site.whatsapp} storeName={store.name} />}
         <PublicMenus store={store} />
         <PublicInstagram content={store.instagram} />
-        {site.news?.length > 0 && <section id="noticias" className="scroll-mt-8 space-y-5"><div><p className="text-xs font-semibold uppercase tracking-widest text-brand">{t("storefront.teamInfo")}</p><h2 className="mt-2 text-3xl font-semibold">{t("storefront.newsAndUpdates")}</h2></div><div className="grid gap-5 md:grid-cols-2">{site.news.map((item, index) => <article key={index} className="rounded-2xl border border-current/15 bg-surface p-5">{item.image && <img src={item.image} alt="" loading="lazy" className="mb-4 max-h-64 w-full rounded-xl object-cover" />}<time className="text-xs opacity-70">{item.date.split("-").reverse().join("/")}</time><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-3 whitespace-pre-line leading-relaxed">{item.body}</p></article>)}</div></section>}
+        {(site.news?.length > 0 || store.recruitment?.jobs?.some(job=>job.news)) && <section id="noticias" className="scroll-mt-8 space-y-5"><div><p className="text-xs font-semibold uppercase tracking-widest text-brand">{t("storefront.teamInfo")}</p><h2 className="mt-2 text-3xl font-semibold">{t("storefront.newsAndUpdates")}</h2></div><div className="grid gap-5 md:grid-cols-2">{(site.news || []).map((item, index) => <article key={index} className="rounded-2xl border border-current/15 bg-surface p-5">{item.image && <img src={item.image} alt="" loading="lazy" className="mb-4 max-h-64 w-full rounded-xl object-cover" />}<time className="text-xs opacity-70">{item.date.split("-").reverse().join("/")}</time><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-3 whitespace-pre-line leading-relaxed">{item.body}</p></article>)}</div><RecruitmentNews recruitment={store.recruitment} path={store.paths.home}/></section>}
         {site.posts.length > 0 && (
           <section id="novidades" className="scroll-mt-8 space-y-5">
             <div>

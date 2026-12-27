@@ -14,6 +14,7 @@ const DEFAULT_FEATURES = {
   operator: [...FEATURE_MODULES],
 };
 const MODULE_PERMISSIONS = {
+  recruitment: ["recruitment.manage"],
   transport: [],
   transport_planning: ["transport.plan"],
   transport_scheduling: ["transport.shifts"],
@@ -31,7 +32,7 @@ const MODULE_PERMISSIONS = {
 };
 function selectedModules(value, customerType, allowLegacyFallback = false) {
   const type = TYPES.has(customerType) ? customerType : "operator";
-  const allowed = new Set([...BASE_MODULES, ...FEATURE_MODULES, "transport"]);
+  const allowed = new Set([...BASE_MODULES, ...FEATURE_MODULES, "transport", "recruitment"]);
   const requested = Array.isArray(value) ? value.filter((module) => typeof module === "string" && allowed.has(module)) : [];
   const selected = new Set(requested);
   const hasFeature = FEATURE_MODULES.some((module) => selected.has(module));

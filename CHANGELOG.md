@@ -1,3 +1,10 @@
+## 0.75.0
+
+- Novo segmento RH e recrutamento e módulo opcional de Recrutamento e seleção para outros segmentos.
+- Cadastro e publicação de vagas, requisitos profissionais, formas de candidatura, divulgação por e-mail ou formulário público, pesquisa e filtros.
+- Captação privada de currículos em texto/PDF, gestão de candidaturas por vaga e etapas de seleção, remoção de dados e controle de acesso por estabelecimento.
+- Destaques opcionais de vagas no carrossel, em notícias e em avisos do site; vagas encerradas ou expiradas deixam de ser divulgadas.
+
 ## 0.74.4
 
 - Corrige chaves React duplicadas entre as calculadoras e o indicador de conexão no cabeçalho do vendedor, preservando a identidade de cada componente por usuário e estabelecimento.

@@ -143,6 +143,7 @@ const aliases = {
   properties: "imóvel imóvel corretor imobiliária property 不動産",
   transport: "transporte frota ônibus escala operação transport 公共交通",
   menus: "cardápio menu restaurante メニュー",
+  recruitment: "rh recrutamento seleção vaga vagas emprego currículo candidatura recruitment jobs hiring 採用",
   website: "site loja publicar website storefront 店舗",
   backup: "backup restaurar exportar cópia restore バックアップ",
   communication: "mensagem canal chat comunicação messages チャット",

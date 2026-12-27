@@ -14,7 +14,7 @@ function previewLink(value) {
     return "";
   }
 }
-export function WebsiteSettings({ data, member, tenantId, run, busy }) {
+export function WebsiteSettings({ data, member, tenantId, run, busy, onOpenRecruitment }) {
   const { t } = useTranslation();
   const [site, setSite] = useState(() =>
     validateStorefront(data.settings.publicSite || {}),
@@ -63,6 +63,10 @@ export function WebsiteSettings({ data, member, tenantId, run, busy }) {
   }
   return (
     <form onSubmit={save} className="space-y-6">
+      {isFirebase && data.settings.enabledModules?.includes("recruitment") && can(member, "recruitment.manage") && <Card title={t("nav.recruitment")}>
+        <p className="text-sm">Gerencie vagas, candidaturas e destaques do site pelo módulo de recrutamento.</p>
+        <Button type="button" secondary onClick={onOpenRecruitment}>Configurar vagas e recrutamento</Button>
+      </Card>}
       <Card title={t("websiteSettings.publicAddress")}>
         {storefrontHref && (
           <a

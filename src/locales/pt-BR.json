@@ -109,6 +109,7 @@
     "resetSent": "Solicitação enviada. Verifique seu e-mail."
   },
   "nav": {
+    "recruitment": "Recrutamento",
     "platformStudio": "Estúdio do Órbit",
     "expenses": "Despesas",
     "cash": "Caixa",
@@ -148,6 +149,7 @@
     "transport": "Transporte coletivo"
   },
   "subtitle": {
+    "recruitment": "Cadastre vagas, divulgue oportunidades e acompanhe candidaturas.",
     "expenses": "Registre e acompanhe os gastos da empresa.",
     "cash": "Abra, acompanhe e confira o caixa de cada dia.",
     "overview": "Um olhar sobre a sua operação.",
@@ -257,6 +259,7 @@
     "broker": "Corretor"
   },
   "permissions": {
+    "recruitment.manage": "Gerenciar vagas, recrutamento e currículos",
     "products.write": "Cadastrar e alterar preços",
     "sales.create": "Lançar vendas e contatos",
     "sales.approve": "Autorizar vendas e baixa",
@@ -2074,6 +2077,7 @@
       "thanks": "Sugestão recebida! Obrigado por ajudar a construir a Órbita.",
       "sendError": "Não foi possível enviar agora. Tente novamente mais tarde.",
       "segments": {
+        "human_resources": "RH e recrutamento",
         "distributor": "Distribuidora",
         "restaurant": "Restaurante",
         "snackBar": "Lanchonete",
@@ -2893,6 +2897,59 @@
     "unreachable": "Não foi possível conectar ao Firebase. Você pode continuar offline.",
     "partial": "Parcialmente pronto",
     "mediaFailures": "mídias pendentes"
+  },
+  "recruitment": {
+    "featured": "Vagas em destaque",
+    "previous": "Vaga anterior",
+    "next": "Próxima vaga",
+    "viewJob": "Ver vaga",
+    "notice": "Oportunidades disponíveis",
+    "opening": "Vaga aberta",
+    "careers": "Trabalhe conosco",
+    "title": "Vagas de emprego",
+    "search": "Pesquisar vagas",
+    "searchHint": "Cargo, palavra-chave...",
+    "location": "Local de trabalho",
+    "employment": "Contratação",
+    "modality": "Modalidade",
+    "all": "Todas as opções",
+    "count_one": "{{count}} vaga encontrada",
+    "count_other": "{{count}} vagas encontradas",
+    "empty": "Nenhuma vaga disponível para os filtros selecionados.",
+    "details": "Detalhes e requisitos da vaga",
+    "salary": "Remuneração",
+    "benefits": "Benefícios",
+    "careerPlan": "Plano de carreira",
+    "schedule": "Carga horária e jornada",
+    "duties": "Atividades e rotina",
+    "experience": "Experiência",
+    "education": "Formação e conhecimentos",
+    "description": "Descrição",
+    "requirements": "Requisitos profissionais obrigatórios",
+    "deadline": "Inscrições até {{date}}",
+    "apply": "Candidatar-me",
+    "applyEmail": "Candidatar por e-mail",
+    "emailHint": "Envie seu currículo conforme as orientações acima.",
+    "spontaneous": "Candidatura espontânea",
+    "applyTitle": "Candidatura: {{title}}",
+    "oneApplication": "Uma candidatura por e-mail em cada vaga.",
+    "name": "Nome completo",
+    "email": "E-mail",
+    "phone": "Telefone",
+    "resumeRequired": "Envie seu currículo em PDF ou em texto (obrigatório).",
+    "resumeOptional": "Currículo opcional em PDF ou em texto.",
+    "pdf": "Currículo PDF (até 2 MB)",
+    "resumeText": "Currículo em texto",
+    "confirmRequirements": "Confirme que atende a todos os requisitos profissionais indicados.",
+    "privacy": "Uso dos seus dados",
+    "defaultPrivacy": "Os dados e o currículo enviados serão disponibilizados à {{company}} para avaliação desta candidatura. Entre em contato com a empresa para solicitar a exclusão.",
+    "consent": "Autorizo o encaminhamento dos meus dados à {{company}} para avaliação desta candidatura.",
+    "sending": "Enviando...",
+    "submit": "Enviar candidatura",
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "received": "Candidatura recebida.",
+    "receivedHint": "A empresa poderá avaliar seus dados e entrar em contato.",
+    "error": "Não foi possível enviar a candidatura."
   }
 }
-
