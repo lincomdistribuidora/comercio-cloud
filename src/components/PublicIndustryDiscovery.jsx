@@ -6,6 +6,7 @@ import { INDUSTRIES } from "../domain/industryCatalog";
 import { firebase, isFirebase } from "../infrastructure/firebase";
 
 const segments = [
+  ["human_resources","RH e recrutamento"],
   ["distributor","Distribuidora"],["restaurant","Restaurante"],["snackBar","Lanchonete"],["market","Mercado"],["bakery","Padaria"],["butcher","Açougue"],["clothing","Loja de roupas"],["barbershop","Barbearia"],["beautySalon","Salão de beleza"],["clinic","Clínica"],["realEstate","Imobiliária"],["agent","Corretor(a)"],["construction","Construção civil"],["transit","Transporte coletivo público"],["sanitation","Saneamento básico"],["maintenance","Manutenção e assistência técnica"],
 ];
 

@@ -1,4 +1,5 @@
 export const INDUSTRIES = Object.freeze([
+  { id: "human_resources", label: "RH e recrutamento", active: true },
   { id: "distributor", label: "Distribuidora", active: true },
   { id: "restaurant", label: "Restaurante", active: true },
   { id: "snack_bar", label: "Lanchonete", active: true },
@@ -22,6 +23,7 @@ export const INDUSTRIES = Object.freeze([
 ]);
 
 export const MODULES = Object.freeze([
+  { id: "recruitment", label: "Recrutamento e seleção", active: true },
   { id: "products", label: "Produtos e catálogo", active: true },
   { id: "sales", label: "Vendas", active: true },
   { id: "stock", label: "Estoque e compras", active: true },
@@ -61,6 +63,7 @@ export const MODULES = Object.freeze([
 
 const COMMERCE = ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website"];
 const PRESETS = Object.freeze({
+  human_resources: ["recruitment", "website", "team"],
   distributor: [...COMMERCE, "menus", "employee_vouchers"],
   restaurant: [...COMMERCE, "menus", "employee_vouchers"],
   snack_bar: [...COMMERCE, "menus", "employee_vouchers"],
@@ -82,6 +85,7 @@ const OPTIONAL_MODULES_BY_INDUSTRY = Object.freeze({
 });
 
 const INDUSTRY_PERMISSIONS = Object.freeze({
+  recruitment: ["recruitment.manage", "people_development.manage"],
   products: ["products.write"],
   sales: ["sales.create", "sales.approve"],
   stock: ["stock.adjust"],
@@ -134,7 +138,7 @@ export function modulesAvailableForIndustries(industries) {
   const allowed = new Set([
     ...modulesForIndustries(selectedIndustries),
     ...selectedIndustries.flatMap((id) => OPTIONAL_MODULES_BY_INDUSTRY[id] || []),
-    "quality",
+    "quality", "recruitment",
   ]);
   return MODULES.filter((item) => item.active && allowed.has(item.id));
 }
@@ -149,7 +153,7 @@ export function normalizeModulesForIndustries(values, industries) {
   const compatible = new Set([
     ...modulesForIndustries(selectedIndustries),
     ...selectedIndustries.flatMap((id) => OPTIONAL_MODULES_BY_INDUSTRY[id] || []),
-    "quality",
+    "quality", "recruitment",
   ]);
   const selected = Array.isArray(values) ? [...values] : modulesForIndustries(selectedIndustries);
   // Compatibilidade: empresas comerciais antigas já usavam vales sem módulo explícito.
@@ -183,6 +187,11 @@ export function industryLabels(values) {
 export function websiteSuggestions(name, industries) {
   const business = (name || "seu negócio").trim() || "seu negócio";
   const selectedIndustries = Array.isArray(industries) ? industries : [];
+  if (selectedIndustries.includes("human_resources")) return {
+    headline: `Conecte sua carreira às oportunidades da ${business}.`,
+    description: `Conheça nossas oportunidades de trabalho e as orientações para candidaturas da ${business}.`,
+    message: `Olá! Gostaria de informações sobre as oportunidades de trabalho da ${business}.`,
+  };
   if (selectedIndustries.includes("barbershop")) return {
     headline: `${business}: seu estilo bem cuidado, do seu jeito.`,
     description: `Conheça os serviços da ${business}, confira os cuidados disponíveis e fale com o barbeiro para combinar seu atendimento.`,

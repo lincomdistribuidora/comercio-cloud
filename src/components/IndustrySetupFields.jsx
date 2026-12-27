@@ -15,7 +15,7 @@ export function IndustrySetupFields({ industries, onIndustriesChange, modules, o
     onModulesChange(checked ? [...modules, id] : modules.filter((item) => item !== id));
   }
   const suggestions = websiteSuggestions(businessName, industries);
-  const transportModuleIds = new Set(["quality", "suppliers", "finance", "website", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"]);
+  const transportModuleIds = new Set(["recruitment", "quality", "suppliers", "finance", "website", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"]);
   const availableModules = modulesAvailableForIndustries(industries).filter((item) =>
     !industries.includes("public_transport") || transportModuleIds.has(item.id)
   );

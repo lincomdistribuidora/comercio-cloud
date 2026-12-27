@@ -93,3 +93,14 @@ test("módulo base de transporte coletivo acompanha cada perfil de cliente", () 
   assert.ok(modulesForIndustries(["public_transport"]).includes("transport"));
   assert.ok(modulesAvailableForIndustries(["public_transport"]).some((item) => item.id === "transport"));
 });
+
+test("RH e recrutamento possui segmento próprio e módulo opcional em qualquer segmento", () => {
+  assert.ok(normalizeIndustries(["human_resources"]).includes("human_resources"));
+  assert.deepEqual(modulesForIndustries(["human_resources"]),["recruitment","website","team"]);
+  for (const industry of INDUSTRIES.filter(item=>item.active)) {
+    assert.ok(modulesAvailableForIndustries([industry.id]).some(module=>module.id==="recruitment"));
+    assert.deepEqual(normalizeModulesForIndustries(["recruitment"],[industry.id]),["recruitment"]);
+  }
+  assert.equal(modulesForIndustries(["distributor"]).includes("recruitment"),false);
+  assert.deepEqual(filterPermissionsForModules(["recruitment.manage","sales.create"],["recruitment"]),["recruitment.manage"]);
+});

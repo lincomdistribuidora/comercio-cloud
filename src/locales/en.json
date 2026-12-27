@@ -105,6 +105,7 @@
     "resetSent": "Request sent. Check your email."
   },
   "nav": {
+    "recruitment": "Recruitment",
     "platformStudio": "Orbit studio",
     "expenses": "Expenses",
     "cash": "Cash register",
@@ -145,6 +146,7 @@
     "vouchers": "Vouchers"
   },
   "subtitle": {
+    "recruitment": "Publish job openings and manage applications.",
     "expenses": "Record and track company expenses.",
     "cash": "Open, monitor and reconcile daily cash registers.",
     "overview": "A clear view of your operation.",
@@ -481,6 +483,8 @@
     "phone": "Phone"
   },
   "permissions": {
+    "recruitment.manage": "Manage job openings, recruitment and resumes",
+    "people_development.manage": "Manage employee records and people development",
     "products.write": "Add products and change prices",
     "sales.create": "Record sales and customer contacts",
     "sales.approve": "Approve sales and inventory deductions",
@@ -844,6 +848,7 @@
       "thanks": "Suggestion received! Thank you for helping build Orbita.",
       "sendError": "Could not send now. Please try again later.",
       "segments": {
+        "human_resources": "HR and recruitment",
         "distributor": "Distributor",
         "restaurant": "Restaurant",
         "snackBar": "Snack bar",
@@ -3196,6 +3201,59 @@
     "unreachable": "Could not connect to Firebase. You can continue offline.",
     "partial": "Partially ready",
     "mediaFailures": "media pending"
+  },
+  "recruitment": {
+    "featured": "Featured openings",
+    "previous": "Previous opening",
+    "next": "Next opening",
+    "viewJob": "View job",
+    "notice": "Open opportunities",
+    "opening": "Open position",
+    "careers": "Work with us",
+    "title": "Job openings",
+    "search": "Search jobs",
+    "searchHint": "Role, keyword...",
+    "location": "Location",
+    "employment": "Employment type",
+    "modality": "Work arrangement",
+    "all": "All options",
+    "count_one": "{{count}} opening found",
+    "count_other": "{{count}} openings found",
+    "empty": "No openings match the selected filters.",
+    "details": "Job details and requirements",
+    "salary": "Compensation",
+    "benefits": "Benefits",
+    "careerPlan": "Career development",
+    "schedule": "Working hours",
+    "duties": "Responsibilities",
+    "experience": "Experience",
+    "education": "Education and skills",
+    "description": "Description",
+    "requirements": "Mandatory professional requirements",
+    "deadline": "Apply by {{date}}",
+    "apply": "Apply",
+    "applyEmail": "Apply by email",
+    "emailHint": "Send your resume following the instructions above.",
+    "spontaneous": "Open application",
+    "applyTitle": "Apply: {{title}}",
+    "oneApplication": "One application per email per opening.",
+    "name": "Full name",
+    "email": "Email",
+    "phone": "Phone",
+    "resumeRequired": "Provide a PDF or text resume (required).",
+    "resumeOptional": "Optional PDF or text resume.",
+    "pdf": "PDF resume (up to 2 MB)",
+    "resumeText": "Resume text",
+    "confirmRequirements": "Confirm that you meet all listed professional requirements.",
+    "privacy": "Use of your data",
+    "defaultPrivacy": "Your information and resume will be shared with {{company}} to assess this application. Contact the company to request deletion.",
+    "consent": "I authorize sharing my information with {{company}} to assess this application.",
+    "sending": "Submitting...",
+    "submit": "Submit application",
+    "cancel": "Cancel",
+    "close": "Close",
+    "received": "Application received.",
+    "receivedHint": "The company may review your details and contact you.",
+    "error": "Could not submit the application."
   }
 }
-

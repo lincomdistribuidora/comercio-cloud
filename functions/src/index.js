@@ -1,3 +1,4 @@
+import { handleRecruitment } from "./recruitment.js";
 import { cashAvailability, cashSaleError, cashRequired, cashCheckoutError } from "./domain/cashPolicy.js";
 import { validateCompanyThemes } from "./domain/companyThemes.js";
 export { cashRegister } from "./cashRegister.js";
@@ -153,9 +154,10 @@ async function sponsorPromotionForUid(uid, verifiedEmail = "", now = Date.now())
   return findActiveSponsorPromotion(db, uid, now, email);
 }
 const partnerDataEncryptionKey = defineSecret("PARTNER_DATA_ENCRYPTION_KEY");
-const ACTIVE_INDUSTRIES = new Set(["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company", "barbershop", "public_transport"]);
-const ACTIVE_MODULES = new Set(["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management", "quality", "appointments", "services", "loyalty", "transport", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "maintenance"]);
+const ACTIVE_INDUSTRIES = new Set(["human_resources", "distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company", "barbershop", "public_transport"]);
+const ACTIVE_MODULES = new Set(["recruitment", "products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management", "quality", "appointments", "services", "loyalty", "transport", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "maintenance"]);
 const INDUSTRY_MODULES = {
+  human_resources: ["recruitment", "website", "team"],
   distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
   restaurant: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
   snack_bar: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
@@ -179,7 +181,7 @@ function compatibleModulesForSectors(sectors) {
   return [...new Set([
     ...modulesForSectors(sectors),
     ...sectors.flatMap((sector) => OPTIONAL_INDUSTRY_MODULES[sector] || []),
-    "quality",
+    "quality", "recruitment",
   ])];
 }
 function compatibleModules(value, sectors, fallback) {
@@ -196,11 +198,14 @@ function selectedCatalogValues(value, allowed, fallback = []) {
   return values;
 }
 const PERMISSIONS = [
+  "recruitment.manage",
+  "people_development.manage",
   "products.write", "sales.create", "sales.approve", "stock.adjust",
   "employees.manage", "finance.manage", "data.import", "reports.view",
   "website.manage", "properties.manage", "customers.manage", "tables.configure", "transport.manage", "transport.admin", "transport.staff", "transport.maintenance", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate",
 ];
 const MODULE_PERMISSIONS = {
+  recruitment: ["recruitment.manage", "people_development.manage"],
   menus: ["tables.configure"], products: ["products.write"], sales: ["sales.create", "sales.approve"],
   stock: ["stock.adjust"], team: ["employees.manage"], finance: ["finance.manage"],
   reports: ["reports.view"], website: ["website.manage"],
@@ -2705,6 +2710,7 @@ export const importProductImage = onCall({ timeoutSeconds: 20, memory: "256MiB" 
   });
   return { id, type, size: bytes.length };
 });
+export const recruitment = onCall({ timeoutSeconds: 120 }, (req) => observed(db, (request, meter) => handleRecruitment(db, request, meter), req));
 export const command = onCall((req) => observed(db, handleCommand, req));
 export const workspace = onCall((req) =>
   observed(db, (req, meter) => workspaceSnapshot(db, req, meter), req),

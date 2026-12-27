@@ -17,6 +17,7 @@ const PublicAgenda = lazy(() => import("./pages/PlatformAgenda.jsx").then(m => (
 const Menus = lazy(() => import("./pages/Menus.jsx").then((m) => ({ default: m.Menus })));
 const TransportWorkspace = lazy(() => import("./pages/TransportWorkspace.jsx").then((m) => ({ default: m.TransportWorkspace })));
 const Storefront = lazy(() => import("./pages/Storefront.jsx").then((m) => ({ default: m.Storefront })));
+const Recruitment = lazy(() => import("./pages/Recruitment.jsx").then((m) => ({ default: m.Recruitment })));
 const WebsiteSettings = lazy(() => import("./pages/WebsiteSettings.jsx").then((m) => ({ default: m.WebsiteSettings })));
 import { storefrontRoute } from "./domain/storefront.js";
 import { CompanyLogo } from "./components/CompanyLogo";
@@ -61,6 +62,7 @@ import {
   BookOpen,
   ShoppingBag,
   Users,
+  BriefcaseBusiness,
   Warehouse,
   Wallet,
   Banknote,
@@ -620,6 +622,7 @@ export default function App() {
     ...(hasModule("suppliers") ? [["suppliers", Truck]] : []),
     ...((hasModule("team") || hasModule("transport_staff")) && can(member, "employees.manage") ? [["team", Users]] : []),
     ...(hasModule("finance") && can(member, "finance.manage") ? [["cash", Banknote], ["expenses", ReceiptText], ["finance", Wallet]] : []),
+    ...(isFirebase && hasModule("recruitment") && member.role !== "seller" && can(member, "recruitment.manage") ? [["recruitment", BriefcaseBusiness]] : []),
     ...(hasModule("website") && can(member, "website.manage") ? [["website", Building2]] : []),
     ...(hasModule("menus") && can(member, "website.manage") ? [["menus", BookOpen]] : []),
     ...(hasModule("employee_vouchers") && (member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (appData?.employeeLedger?.length || 0) > 0) ? [["vouchers", Wallet]] : []),
@@ -661,6 +664,8 @@ export default function App() {
     onOpenServices: () => { navigateFromCurrentPage("services"); setMobile(false); window.scrollTo({ top: 0 }); },
     onOpenProducts: () => { navigateFromCurrentPage("products"); setMobile(false); window.scrollTo({ top: 0 }); },
     onOpenSuppliers: () => { navigateFromCurrentPage("suppliers"); setMobile(false); window.scrollTo({ top: 0 }); },
+    onOpenRecruitment: () => navigateFromCurrentPage("recruitment"),
+    onOpenWebsite: () => navigateFromCurrentPage("website"),
     onOpenSettings: () => { navigateFromCurrentPage("settings"); setMobile(false); window.scrollTo({ top: 0 }); },
     user: w.user,
     saleContext,
@@ -701,6 +706,7 @@ export default function App() {
     settings: Settings,
     appearance: AppearanceAccessibility,
     website: WebsiteSettings,
+    recruitment: Recruitment,
     menus: Menus,
     files: Files,
     businesses: Businesses,
@@ -1123,6 +1129,7 @@ export default function App() {
                 .map((pageKey) => {
                   const isActive = pageKey === effectivePage;
                   // The local director studio needs no tenant data and must release media on navigation.
+                  if (pageKey === "recruitment" && !isActive) return null;
                   if (pageKey === "platformStudio") return isActive && w.user.platformAdmin ? (
                     <section key={pageKey} data-page-view={pageKey}>
                       <PageLoadBoundary pageName={pageKey} onReturn={() => navigate("platform")}>
@@ -1161,6 +1168,7 @@ export default function App() {
                               <Page
                                 section={pageKey === "platform" ? "overview" : pageKey.replace("platform", "").toLowerCase()}
                                 key={
+                                  pageKey === "recruitment" ? "recruitment:" + workspaceContextKey :
                                   w.tenantId +
                                   ":" +
                                   (pageKey === "sales"

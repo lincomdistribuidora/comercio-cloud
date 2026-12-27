@@ -1,3 +1,4 @@
+import { publicRecruitmentEnabled, publicRecruitmentProjection } from "./domain/recruitment.js";
 import { financialMonth, financialBreakdown } from "./domain/financialBreakdown.js";
 import { cashAvailability, cashRequired } from "./domain/cashPolicy.js";
 import { canViewSale } from "./domain/saleAccess.js";
@@ -91,6 +92,7 @@ export async function workspaceSnapshot(db, req, meter) {
     throw new HttpsError("permission-denied", "Página indisponível para este perfil.");
   if (req.data?.checkOnly === true) return { revision };
   const industryModules = {
+    human_resources: ["recruitment", "website", "team"],
     distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
     restaurant: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
     snack_bar: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
@@ -105,7 +107,7 @@ export async function workspaceSnapshot(db, req, meter) {
   const optionalIndustryModules = { real_estate_agent: ["stock"], barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"] };
   const sectors = tenantSectors(settings);
   const defaults = [...new Set(sectors.flatMap((sector) => industryModules[sector] || []))];
-  const compatible = new Set([...defaults, ...sectors.flatMap((sector) => optionalIndustryModules[sector] || []), "quality"]);
+  const compatible = new Set([...defaults, ...sectors.flatMap((sector) => optionalIndustryModules[sector] || []), "quality", "recruitment"]);
   const modules = [...new Set(Array.isArray(settings.enabledModules) ? settings.enabledModules : defaults)]
     .filter((module) => compatible.has(module));
   const transportFeatureModules = ["transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"];
@@ -192,6 +194,7 @@ export async function workspaceSnapshot(db, req, meter) {
     overview: ["products", "properties", "sales"],
     communication: [],
     website: [],
+    recruitment: [],
     menus: ["menus","products"],
     products: ["products"],
     properties: ["properties", "employees"],
@@ -377,6 +380,14 @@ export async function readPublicStore(db, path, instagram, meter) {
     properties,
     services: barbershop ? settings.barbershop?.services || [] : [],
   });
-  if (result) result.instagram = await instagram.public(tid, meter);
+  if (result) {
+    result.instagram = await instagram.public(tid, meter);
+    if (publicRecruitmentEnabled(settings)) {
+      const recruitment = await db.doc(`tenants/${tid}/private/recruitment`).get();
+      meter.firestoreReads++;
+      try { result.recruitment = publicRecruitmentProjection(recruitment.data()); }
+      catch { result.recruitment = null; }
+    }
+  }
   return result;
 }

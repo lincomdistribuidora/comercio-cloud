@@ -1,7 +1,7 @@
 import { syncStore } from "../infrastructure/syncStore.js";
 
 export const OFFLINE_PAGES = {
-  overview:["products","properties","sales"], website:[], products:["products"],
+  overview:["products","properties","sales"], website:[], recruitment:[], products:["products"],
   properties:["properties","employees"], stock:["products","movements"],
   purchases:["products","suppliers","movements","receipts"],
   reports:["properties","employees","products","sales","entries","movements","serviceVisits","appointments","receipts","customerLedger","employeeLedger"],
