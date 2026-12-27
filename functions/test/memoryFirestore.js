@@ -17,30 +17,42 @@ export class MemoryFirestore {
   }
   collection(path) {
     const db = this;
-    const q = {
-      doc(id) {
-        return db.doc(path + "/" + id);
+    const makeQuery = (options = {}) => ({
+      doc(id) { return db.doc(path + "/" + id); },
+      where(field, operator, value) {
+        return makeQuery({...options,filters:[...(options.filters||[]),{field,operator,value}]});
       },
-      orderBy() {
-        return q;
+      orderBy(field, direction = "asc") {
+        return makeQuery({...options,field,direction});
       },
-      limit(n) {
-        q.max = n;
-        return q;
-      },
+      startAfter(cursor) { return makeQuery({...options,cursor}); },
+      limit(max) { return makeQuery({...options,max}); },
       async get() {
-        const docs = [...db.docs.keys()]
-          .filter(
-            (p) =>
-              p.startsWith(path + "/") &&
-              p.slice(path.length + 1).indexOf("/") < 0,
-          )
-          .slice(0, q.max || 100)
-          .map((p) => db.snapshot(p));
-        return { docs, size: docs.length, empty: !docs.length };
+        let docs=[...db.docs.keys()].filter(p=>p.startsWith(path+"/")&&p.slice(path.length+1).indexOf("/")<0).map(p=>db.snapshot(p));
+        for(const filter of options.filters||[]){
+          docs=docs.filter(doc=>{
+            const value=doc.data()[filter.field];
+            if(filter.operator==="==")return value===filter.value;
+            if(filter.operator===">=")return value>=filter.value;
+            if(filter.operator==="<=")return value<=filter.value;
+            if(filter.operator===">")return value>filter.value;
+            if(filter.operator==="<")return value<filter.value;
+            throw Error("Operador de consulta não suportado: "+filter.operator);
+          });
+        }
+        if(options.field){
+          const direction=options.direction==="desc"?-1:1;
+          docs=docs.filter(doc=>doc.data()[options.field]!==undefined).sort((a,b)=>{
+            const av=a.data()[options.field],bv=b.data()[options.field];
+            return (av===bv?a.id.localeCompare(b.id):av<bv?-1:1)*direction;
+          });
+        }else docs.sort((a,b)=>a.id.localeCompare(b.id));
+        if(options.cursor){const index=docs.findIndex(doc=>doc.id===options.cursor.id);if(index>=0)docs=docs.slice(index+1);}
+        if(options.max!==undefined)docs=docs.slice(0,options.max);
+        return {docs,size:docs.length,empty:!docs.length};
       },
-    };
-    return q;
+    });
+    return makeQuery();
   }
   snapshot(path) {
     const value = this.docs.get(path);
@@ -123,3 +135,4 @@ export class MemoryFirestore {
     }
   }
 }
+

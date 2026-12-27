@@ -5,7 +5,8 @@ import { MAX_RESUME_BYTES } from "../domain/recruitment.js";
 // Informações pessoais de candidatos nunca passam pelo cache geral do workspace.
 export async function recruitmentCall(action, params) {
   if (!isFirebase || !firebase?.functions) throw Error("O recrutamento requer conexão com o servidor.");
-  const { data } = await httpsCallable(firebase.functions, "recruitment", { timeout:30000 })({ ...params, action });
+  const timeout = ["hrReport","hrAgenda","hrOrganizationSave","hrAgendaReindex"].includes(action) ? 125000 : 30000;
+  const { data } = await httpsCallable(firebase.functions, "recruitment", { timeout })({ ...params, action });
   return data;
 }
 export function encodeResume(file) {

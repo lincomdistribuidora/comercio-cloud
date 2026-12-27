@@ -2710,7 +2710,7 @@ export const importProductImage = onCall({ timeoutSeconds: 20, memory: "256MiB" 
   });
   return { id, type, size: bytes.length };
 });
-export const recruitment = onCall((req) => observed(db, (request, meter) => handleRecruitment(db, request, meter), req));
+export const recruitment = onCall({ timeoutSeconds: 120 }, (req) => observed(db, (request, meter) => handleRecruitment(db, request, meter), req));
 export const command = onCall((req) => observed(db, handleCommand, req));
 export const workspace = onCall((req) =>
   observed(db, (req, meter) => workspaceSnapshot(db, req, meter), req),

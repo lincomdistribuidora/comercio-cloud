@@ -2,7 +2,7 @@ import { canManageRecruitment, recruitmentDate } from "./recruitment.js";
 
 export const PEOPLE_DEVELOPMENT_PERMISSION = "people_development.manage";
 export const PEOPLE_STATUSES = Object.freeze(["active", "inactive", "departed"]);
-export const DEVELOPMENT_TYPES = Object.freeze(["evaluation", "feedback", "pdi", "training", "onboarding", "meeting"]);
+export const DEVELOPMENT_TYPES = Object.freeze(["evaluation", "feedback", "pdi", "training", "onboarding", "meeting", "trail", "goal"]);
 export const DEVELOPMENT_STATUSES = Object.freeze(["planned", "in_progress", "completed", "canceled"]);
 
 const check = (ok, message) => { if (!ok) throw Error(message); };
@@ -45,7 +45,7 @@ export function canManagePeopleDevelopment(tenant, member) {
     (member.role === "owner" || member.permissions?.includes(PEOPLE_DEVELOPMENT_PERMISSION) === true);
 }
 export const defaultPerson = () => ({
-  cpf:"", name:"", email:"", phone:"", employeeCode:"", role:"", department:"",
+  cpf:"", name:"", email:"", phone:"", employeeCode:"", role:"", department:"", branch:"", sector:"", area:"",
   manager:"", admissionDate:"", status:"active", departureDate:"",
 });
 export function validatePerson(value) {
@@ -60,13 +60,13 @@ export function validatePerson(value) {
   return {
     cpf, name:field(value.name,120,"o nome",true), email, phone:field(value.phone,40,"o telefone"),
     employeeCode:field(value.employeeCode,60,"a matrícula"), role:field(value.role,120,"o cargo",true),
-    department:field(value.department,120,"o departamento"), manager:field(value.manager,120,"o gestor"),
+    department:field(value.department,120,"o departamento"), branch:field(value.branch,120,"a filial"), sector:field(value.sector,120,"o setor"), area:field(value.area,120,"a área"), manager:field(value.manager,120,"o gestor"),
     admissionDate, status, departureDate,
   };
 }
 export const defaultDevelopmentEvent = () => ({
   type:"evaluation", title:"", date:recruitmentDate(), status:"planned", completedOn:"",
-  responsible:"", tool:"", objective:"", result:"", nextSteps:"", followUpDate:"",
+  responsible:"", tool:"", objective:"", result:"", nextSteps:"", followUpDate:"", target:"", progress:0, steps:[],
 });
 export function validateDevelopmentEvent(value) {
   check(object(value), "Registro de desenvolvimento inválido.");
@@ -77,8 +77,22 @@ export function validateDevelopmentEvent(value) {
   const followUpDate = date(value.followUpDate,"a próxima avaliação ou revisão");
   // A execução pode ocorrer antes do previsto, mas a revisão não deve preceder a execução.
   check(!followUpDate || followUpDate >= (completedOn || scheduledDate), "A revisão não pode anteceder o registro.");
+  const isGoal = type === "goal" || type === "pdi";
+  const isTrail = type === "trail";
+  const progress = isGoal ? (value.progress ?? 0) : 0;
+  check(Number.isInteger(progress) && progress >= 0 && progress <= 100, "Informe um progresso inteiro de 0 a 100%.");
+  const rawSteps = isTrail ? (value.steps ?? []) : [];
+  check(Array.isArray(rawSteps) && rawSteps.length <= 40, "Cadastre até 40 etapas por trilha.");
+  const steps = rawSteps.map(step => {
+    check(object(step), "Etapa inválida.");
+    return {title:field(step.title,160,"o nome da etapa",true),done:step.done === true};
+  });
+  check(!isTrail || steps.length > 0, "Cadastre pelo menos uma etapa da trilha.");
+  check(status !== "completed" || (!isTrail || steps.every(step=>step.done)) && (!isGoal || progress === 100), "Conclua as etapas ou informe 100% de progresso antes de concluir.");
   return {
     type, status, date:scheduledDate, completedOn, followUpDate,
+    target:isGoal ? field(value.target,500,"a meta mensurável",type === "goal") : "",
+    progress, steps,
     title:field(value.title,160,"o título",true),
     responsible:field(value.responsible,120,"o responsável",true),
     tool:field(value.tool,200,"a ferramenta ou metodologia",type === "evaluation"),

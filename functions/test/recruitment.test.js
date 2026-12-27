@@ -90,6 +90,10 @@ test("desenvolvimento integrado exige permissão adicional e preserva os dados p
   assert.doesNotMatch(JSON.stringify(await readPublicStore(db,path,{public:async()=>null},newMeter())),/52998224725|Candidata de teste|test@example/);
   db.seed("tenants/"+tid+"/members/recruiter",{active:true,role:"staff",permissions:["recruitment.manage","people_development.manage"]});
   assert.equal((await call("personFind",{cpf:"529.982.247-25"},recruiter)).person.id,person.id);
+  assert.ok((await call("hrOrganizationGet",{},recruiter)).organization.levels.includes("branch"));
+  const report=await call("hrReport",{start:"2026-12",end:"2026-12"},recruiter);
+  assert.equal(report.totals.closing,1);
   db.seed("tenants/"+tid+"/members/recruiter",{active:true,role:"staff",permissions:["recruitment.manage"]});
   await assert.rejects(call("developmentList",{personId:person.id},recruiter),/Sem permissão/);
+  await assert.rejects(call("hrReport",{start:"2026-12",end:"2026-12"},recruiter),/Sem permissão/);
 });

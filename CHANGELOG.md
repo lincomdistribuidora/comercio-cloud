@@ -1,3 +1,11 @@
+## 0.77.0
+
+- RH: estrutura organizacional por empresa, filial, departamento, setor e área, com níveis configuráveis, lotações cadastradas e seleção na ficha.
+- Importação de cadastros exportados pela folha/DP e jornadas mensais por CSV, com modelos, pré-validação, lotes de 40, duplicidade por CPF/competência, opção de ignorar/atualizar e preservação do histórico.
+- Registros de desenvolvimento incluem metas mensuráveis com progresso, trilhas com etapas e agenda consolidada por empresa e lotação; sincronização dos registros anteriores pela ficha.
+- Indicadores sob demanda por competência: quadro de pessoal, admissões, desligamentos, turnover, taxas de entrada/saída, absenteísmo com cobertura de jornada e acompanhamento de avaliações, feedbacks, PDI, treinamentos, metas e trilhas; resumo, evolução mensal, agrupamentos e exportação CSV.
+- Consultas privadas por estabelecimento e permissão de desenvolvimento de pessoas; ausência de jornada não é equivalente a zero faltas. Relatórios utilizam a lotação atual e um vínculo de admissão/desligamento por ficha. Importação por arquivo, sem API de fornecedor de folha nesta versão.
+
 ## 0.76.0
 
 - Amplia o módulo de RH com desenvolvimento de pessoas: ficha profissional identificada por CPF validado por estabelecimento, admissão, cargo, gestor, matrícula e situação do vínculo.
