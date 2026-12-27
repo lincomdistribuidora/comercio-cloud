@@ -25,7 +25,7 @@ import { readOfflinePage } from "../application/offlineWorkspace.js";
 import { prepareOfflineWorkspace } from "../application/prepareOffline.js";
 import { warmWorkspaceMedia } from "../application/warmWorkspaceMedia.js";
 
-import { mergePreparedWorkspace, workspaceNeedsRefresh, workspaceRevalidationMs } from "../domain/salesWorkspaceFreshness.js";
+import { isCatalogWorkspace, mergePreparedWorkspace, workspaceNeedsRefresh, workspaceRevalidationMs, workspaceSyncDetail } from "../domain/salesWorkspaceFreshness.js";
 
 const MEMBERSHIPS_CACHE_TTL_MS = 15_000;
 const INSTAGRAM_STATUS_CACHE_TTL_MS = 5 * 60_000;
@@ -61,13 +61,14 @@ async function persistentGet(key) {
     });
   } catch { reportStorageProblem("unavailable"); return null; }
 }
-async function persistentPut(entry) {
+async function persistentPut(entry, stillCurrent = () => true) {
   let bytes;
   try { bytes = new TextEncoder().encode(JSON.stringify(entry.data ?? null)).byteLength; } catch { bytes = 0; }
   if (!(await canStoreLocally(bytes))) return false;
   try {
     const db = await openCacheDb();
     if (!db) { reportStorageProblem("unavailable"); return false; }
+    if (!stillCurrent()) return false;
     await new Promise((resolve, reject) => {
       const transaction = db.transaction(CACHE_STORE, "readwrite");
       transaction.objectStore(CACHE_STORE).put(entry);
@@ -106,6 +107,26 @@ function invalidateWorkspace(tenantId = "") {
 }
 function invalidateMemberships() { membershipsCache.clear(); membershipsInflight.clear(); }
 function invalidateAfterWrite(tenantId) { invalidateWorkspace(tenantId); invalidateMemberships(); }
+// A persistência é uma otimização; jamais bloqueia a entrega do catálogo online.
+function persistWorkspaceEntry(uid, tenantId, key, entry) {
+  void (async () => {
+    const stillCurrent = () => firebase.auth.currentUser?.uid === uid && workspaceCache.get(key) === entry;
+    if (!(await syncPreferences(uid, tenantId)).cache || !stillCurrent()) return;
+    await persistentPut({ key: "workspace:" + key, data: entry.value, revision: entry.revision,
+      validatedAt: entry.validatedAt, updatedAt: entry.updatedAt }, stillCurrent);
+  })().catch(() => {});
+}
+async function rejectWorkspaceAccess(uid, tenantId, error) {
+  if (firebase.auth.currentUser?.uid !== uid) return;
+  invalidateWorkspace(tenantId);
+  emit("orbita:access-denied", { uid, tenantId, message: error.message });
+  await Promise.allSettled([
+    persistentDelete(key => key.startsWith(`workspace:${uid}:${tenantId}:`)),
+    syncStore.delete(`offline-workspace:${uid}:${tenantId}`),
+  ]);
+}
+const deniedWorkspace = error => ["functions/permission-denied", "functions/unauthenticated"].includes(error?.code);
+
 export const firebaseRepository = {
   currentUid() { return firebase.auth.currentUser?.uid || ""; },
   async assertOwner(tenantId) {
@@ -294,6 +315,16 @@ export const firebaseRepository = {
     const uid = firebase.auth.currentUser?.uid;
     if (!uid) return null;
     const key = `${uid}:${tenantId}:${page}`;
+    // Nas páginas de catálogo online, nem a leitura de IndexedDB precede a consulta remota.
+    let remoteFailure;
+    if (isCatalogWorkspace(page) && connectionState() === "online") {
+      try { return await this.fetchWorkspace(tenantId, page, key); }
+      catch (error) {
+        if (!isNetworkFailure(error)) throw error;
+        remoteFailure = error;
+        markUnavailable();
+      }
+    }
     const preferences = await syncPreferences(uid,tenantId);
     let cached = workspaceCache.get(key);
     if (!cached && preferences.cache) {
@@ -303,34 +334,42 @@ export const firebaseRepository = {
     }
     const local = preferences.cache ? await readOfflinePage(uid,tenantId,page) : null;
     if (firebase.auth.currentUser?.uid !== uid) return null;
-    if (connectionState() !== "online") {
-      if (local || cached) return local && (!cached || local.revision > cached.revision) ? local : cached.value;
+    const fallback = async () => {
+      if (cached || local) {
+        if (isCatalogWorkspace(page)) emit("orbita:workspace-sync", workspaceSyncDetail(key, page, cached, remoteFailure ? "failed" : "cached"));
+        return local && (!cached || local.revision > cached.revision) ? local : cached.value;
+      }
       if (member?.role === "owner") {
         const backup = await readDeviceBackup(uid,tenantId);
         if (backup) return { ...backup.data, revision:backup.source.revision };
       }
-      throw Error("Esta tela ainda não foi preparada neste dispositivo. Conecte-se e prepare os dados offline.");
-    }
-    if (page !== "sales" && (cached || local)) {
+      throw Error("Servidor indisponível e esta tela ainda não está salva neste dispositivo.", { cause:remoteFailure });
+    };
+    if (connectionState() !== "online" || remoteFailure) return fallback();
+    if (cached || local) {
       const value = local && (!cached || local.revision >= cached.revision) ? local : cached.value;
-      // A tela abre imediatamente. A verificação remota ocorre em segundo plano.
       void this.validateWorkspace(tenantId,member,page,true).catch(() => {});
       return value;
     }
     try { return await this.fetchWorkspace(tenantId,page,key); }
     catch (error) {
-      if (page === "sales" && ["functions/permission-denied", "functions/unauthenticated"].includes(error?.code)) {
-        invalidateWorkspace(tenantId);
-        await persistentDelete(key => key.startsWith(`workspace:${uid}:${tenantId}:`));
-        await syncStore.delete(`offline-workspace:${uid}:${tenantId}`);
-        emit("orbita:access-denied", { uid, tenantId, message:error.message });
-      }
       if (!isNetworkFailure(error)) throw error;
+      remoteFailure = error;
       markUnavailable();
-      if (local || cached) return local && (!cached || local.revision > cached.revision) ? local : cached.value;
-      const backup = member?.role === "owner" ? await readDeviceBackup(uid,tenantId) : null;
-      if (backup) return { ...backup.data, revision:backup.source.revision };
-      throw Error("Servidor indisponível e esta tela ainda não está salva neste dispositivo.", { cause:error });
+      return fallback();
+    }
+  },
+  // Consulta completa, sem comparar revisão e sem retornar fallback de cache.
+  async refreshCatalog(tenantId, page = "sales") {
+    if (!isCatalogWorkspace(page)) throw Error("Página de catálogo inválida.");
+    if (connectionState() !== "online") throw Error("Conecte-se ao Firebase para consultar o catálogo.");
+    try {
+      const data = await this.fetchWorkspace(tenantId, page);
+      if (!data) throw Error("A sessão ou a atualização mudou. Tente novamente.");
+      return data;
+    } catch (error) {
+      if (isNetworkFailure(error)) markUnavailable();
+      throw error;
     }
   },
   async prepareOffline(tenantId, force = false) {
@@ -352,21 +391,35 @@ export const firebaseRepository = {
     const uid = firebase.auth.currentUser?.uid;
     if (!uid) return null;
     const requestKey = key || `${uid}:${tenantId}:${page}`;
-    if (!requestKey.startsWith(`${uid}:`)) return null;
+    if (requestKey !== `${uid}:${tenantId}:${page}`) return null;
     if (workspaceInflight.has(requestKey)) return workspaceInflight.get(requestKey);
     const epoch = workspaceEpoch.get(tenantId) || 0;
     const request = withDeadline(httpsCallable(firebase.functions, "workspace", { timeout:12000 })({ tenantId, page })).then(async ({ data }) => {
-      const prepared = page === "sales" ? null : await readOfflinePage(uid,tenantId,page);
+      const catalog = isCatalogWorkspace(page);
+      const prepared = catalog ? null : await readOfflinePage(uid,tenantId,page).catch(() => null);
       data = mergePreparedWorkspace(page, data, prepared);
-      if (firebase.auth.currentUser?.uid === uid && (workspaceEpoch.get(tenantId) || 0) === epoch) {
-        const fetchedAt = Date.now();
-        const entry = { value: data, revision: Number(data.revision) || 0, validatedAt: fetchedAt, updatedAt: fetchedAt, lastValidationFailed: false, failedSince: 0 };
-        workspaceCache.set(requestKey, entry); trimMap(workspaceCache);
-        if ((await syncPreferences(uid, tenantId)).cache)
-          await persistentPut({ key: `workspace:${requestKey}`, data, revision: entry.revision, validatedAt: entry.validatedAt, updatedAt: entry.updatedAt });
-        emit("orbita:workspace-sync", { key: requestKey, status: "ok", checkedAt: fetchedAt, lastUpdatedAt: fetchedAt, failedSince: 0 });
+      if (catalog && !Array.isArray(data.products)) {
+        if (data.settings?.enabledModules?.includes("products")) throw Error("O servidor não retornou o catálogo de produtos.");
+        data = { ...data, products: [] };
       }
+      if (firebase.auth.currentUser?.uid !== uid || (workspaceEpoch.get(tenantId) || 0) !== epoch) return null;
+      const fetchedAt = Date.now();
+      const entry = { value: data, revision: Number(data.revision) || 0, validatedAt: fetchedAt, updatedAt: fetchedAt, lastValidationFailed: false, failedSince: 0 };
+      workspaceCache.set(requestKey, entry); trimMap(workspaceCache);
+      persistWorkspaceEntry(uid, tenantId, requestKey, entry);
+      emit("orbita:workspace-sync", workspaceSyncDetail(requestKey, page, entry));
+      if (catalog) emit("orbita:workspace-updated", { key: requestKey, data });
       return data;
+    }).catch(async error => {
+      if (firebase.auth.currentUser?.uid === uid && (workspaceEpoch.get(tenantId) || 0) === epoch) {
+        if (isCatalogWorkspace(page) && deniedWorkspace(error)) await rejectWorkspaceAccess(uid, tenantId, error);
+        else if (isCatalogWorkspace(page)) {
+          const cached = workspaceCache.get(requestKey);
+          if (cached) { cached.lastValidationFailed = true; cached.failedSince ||= Date.now(); }
+          emit("orbita:workspace-sync", workspaceSyncDetail(requestKey, page, cached, "failed"));
+        }
+      }
+      throw error;
     }).finally(() => { if (workspaceInflight.get(requestKey) === request) workspaceInflight.delete(requestKey); });
     workspaceInflight.set(requestKey, request); return request;
   },
@@ -377,7 +430,7 @@ export const firebaseRepository = {
     if (validationInflight.has(key)) return validationInflight.get(key);
     const request = (async () => {
       let cached = workspaceCache.get(key);
-      if (!cached && (await syncPreferences(uid, tenantId)).cache) {
+      if (!cached && !isCatalogWorkspace(page) && (await syncPreferences(uid, tenantId)).cache) {
         const saved = await persistentGet("workspace:" + key);
         if (firebase.auth.currentUser?.uid !== uid) return null;
         if (saved) {
@@ -392,39 +445,38 @@ export const firebaseRepository = {
         cached.attemptedAt = Date.now();
         workspaceCache.set(key, cached);
       }
+      const epoch = workspaceEpoch.get(tenantId) || 0;
       try {
         if (firebase.auth.currentUser?.uid !== uid) return cached?.value;
         const result = await withDeadline(httpsCallable(firebase.functions, "workspace")({ tenantId, page, checkOnly:true }));
-        if (firebase.auth.currentUser?.uid !== uid) return cached?.value;
+        if (firebase.auth.currentUser?.uid !== uid || (workspaceEpoch.get(tenantId) || 0) !== epoch) return null;
+        cached = workspaceCache.get(key) || cached;
         const revision = Number(result.data.revision) || 0;
         if (workspaceNeedsRefresh(page, cached, revision)) {
           const data = await this.fetchWorkspace(tenantId, page, key);
-          if (firebase.auth.currentUser?.uid !== uid) return cached?.value;
-          emit("orbita:workspace-updated", { key, data });
+          if (!data || firebase.auth.currentUser?.uid !== uid || (workspaceEpoch.get(tenantId) || 0) !== epoch) return null;
+          if (!isCatalogWorkspace(page)) emit("orbita:workspace-updated", { key, data });
           return data;
         }
         cached.validatedAt = Date.now();
         cached.lastValidationFailed = false;
         cached.failedSince = 0;
-        if ((await syncPreferences(uid, tenantId)).cache)
-          await persistentPut({ key: "workspace:" + key, data: cached.value, revision, validatedAt: cached.validatedAt, updatedAt: cached.updatedAt || cached.validatedAt });
-        emit("orbita:workspace-sync", { key, status: "ok", checkedAt: cached.validatedAt, lastUpdatedAt: cached.updatedAt || cached.validatedAt, failedSince: 0 });
+        persistWorkspaceEntry(uid, tenantId, key, cached);
+        emit("orbita:workspace-sync", workspaceSyncDetail(key, page, cached));
         return cached.value;
       } catch (error) {
-        if (firebase.auth.currentUser?.uid !== uid) return cached?.value;
-        if (["functions/permission-denied", "functions/unauthenticated"].includes(error?.code)) {
-          invalidateWorkspace(tenantId);
-          await persistentDelete(key => key.startsWith(`workspace:${uid}:${tenantId}:`));
-          await syncStore.delete(`offline-workspace:${uid}:${tenantId}`);
-          emit("orbita:access-denied", { uid, tenantId, message: error.message });
+        if (firebase.auth.currentUser?.uid !== uid || (workspaceEpoch.get(tenantId) || 0) !== epoch) throw error;
+        if (deniedWorkspace(error)) {
+          await rejectWorkspaceAccess(uid, tenantId, error);
           throw error;
         }
         if (isNetworkFailure(error)) markUnavailable();
-        if (!cached) throw error;
+        cached = workspaceCache.get(key) || cached;
+        if (!cached) { emit("orbita:workspace-sync", workspaceSyncDetail(key, page, null, "failed")); throw error; }
         cached.lastValidationFailed = true;
         cached.failedSince = cached.failedSince || Date.now();
         workspaceCache.set(key, cached);
-        emit("orbita:workspace-sync", { key, status: "failed", checkedAt: cached.validatedAt || 0, lastUpdatedAt: cached.updatedAt || cached.validatedAt || 0, failedSince: cached.failedSince });
+        emit("orbita:workspace-sync", workspaceSyncDetail(key, page, cached, "failed"));
         throw error;
       }
     })().finally(() => validationInflight.delete(key));
@@ -439,8 +491,8 @@ export const firebaseRepository = {
       if (!active || running || connectionState() !== "online" || document.visibilityState !== "visible") return;
       running = true;
       try {
-        const { data } = await httpsCallable(firebase.functions, "workspace")({ tenantId, page: "sales" });
-        if (active && uid === firebase.auth.currentUser?.uid) onData(data.sales || [], { fromCache: false });
+        const data = await this.fetchWorkspace(tenantId, "sales");
+        if (data && active && uid === firebase.auth.currentUser?.uid) onData(data.sales || [], { fromCache: false });
       } catch (error) {
         if (active && !isNetworkFailure(error)) onError(error);
       } finally { running = false; }

@@ -1,5 +1,6 @@
+import { CalculatorCloseConfirmation } from "./CalculatorCloseConfirmation";
 import { useEffect, useRef, useState } from "react";
-import { Delete, X } from "lucide-react";
+import { Delete, ReceiptText, X } from "lucide-react";
 import { calculatorInput, initialCalculator } from "../domain/calculator.js";
 
 const keys = [
@@ -11,16 +12,17 @@ const keys = [
 ];
 const labels = { clear: "Limpar", sign: "Trocar sinal", backspace: "Apagar último dígito", "/": "Dividir", "*": "Multiplicar", "-": "Subtrair", "+": "Somar", ".": "Decimal", "=": "Igual" };
 
-export function SellerCalculator({ onClose }) {
+export function SellerCalculator({ active = true, onClose, onKeep, onSwitch }) {
   const dialog = useRef(null);
   const [state, setState] = useState(initialCalculator);
   const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
+    if (!active) return undefined;
     const element = dialog.current;
     element.showModal();
     return () => { if (element.open) element.close(); };
-  }, []);
+  }, [active]);
 
   function requestClose() {
     if (confirming) setConfirming(false);
@@ -30,6 +32,7 @@ export function SellerCalculator({ onClose }) {
   function press(key) { setState(previous => calculatorInput(previous, key)); }
   function handleKey(event) {
     if (event.key === "Escape") { event.preventDefault(); requestClose(); return; }
+    if (event.target?.tagName === "BUTTON" && (event.key === "Enter" || event.key === " ")) return;
     if (confirming || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = ({ Enter: "=", Backspace: "backspace", Delete: "clear", ",": ".", x: "*", X: "*" })[event.key] || event.key;
     if (/^[0-9.+*/=-]$/.test(key) || ["backspace", "clear"].includes(key)) {
@@ -49,13 +52,9 @@ export function SellerCalculator({ onClose }) {
         <button type="button" onClick={requestClose} aria-label="Fechar calculadora"
           className="grid size-9 place-items-center rounded-lg border border-red-500/40 bg-red-500/10 text-red-600 hover:bg-red-500/20 dark:text-red-300"><X size={19}/></button>
       </div>
-      {confirming ? <div role="alert" className="space-y-4">
-        <p>Deseja fechar a calculadora e descartar os valores digitados?</p>
-        <div className="flex justify-end gap-2">
-          <button autoFocus type="button" onClick={() => setConfirming(false)} className="rounded-lg border border-slate-400/40 px-3 py-2">Continuar</button>
-          <button type="button" onClick={onClose} className="rounded-lg bg-red-600 px-3 py-2 text-white">Descartar e fechar</button>
-        </div>
-      </div> : <>
+      {onSwitch && !confirming && <button type="button" onClick={onSwitch} className="mb-3 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-400/40 text-sm font-semibold"><ReceiptText size={17}/> Simular venda</button>}
+      {confirming ? <CalculatorCloseConfirmation onContinue={() => setConfirming(false)}
+        onKeep={() => { setConfirming(false); onKeep(); }} onDiscard={onClose} /> : <>
         <output aria-live="polite" className="mb-3 block overflow-x-auto rounded-xl border border-slate-400/30 bg-slate-500/10 p-3 text-right text-2xl font-semibold tabular-nums">
           {state.display.replace(".", ",")}
         </output>

@@ -1,3 +1,31 @@
+## 0.74.4
+
+- Corrige chaves React duplicadas entre as calculadoras e o indicador de conexão no cabeçalho do vendedor, preservando a identidade de cada componente por usuário e estabelecimento.
+
+## 0.74.3
+
+- Adiciona o filtro opcional Somente em estoque no catálogo do vendedor, ocultando produtos com saldo não informado, zero ou negativo em cartões, lista, pesquisas, categorias, ícones e últimas vendas.
+- Atualiza contagens e paginação usando apenas o estoque disponível, sem novas consultas ao servidor, sem excluir itens do carrinho nem alterar as regras de venda com estoque insuficiente.
+
+## 0.74.2
+
+- Permite fechar a calculadora comum ou a simulação de venda mantendo os valores, operações em andamento, produtos e itens da comanda; reabre a última calculadora utilizada.
+- Mantém as opções de continuar calculando ou descartar somente os valores da calculadora atual, sem afetar a outra. Os dados ficam na sessão local do vendedor, sem gravação no Firebase.
+
+## 0.74.1
+
+- Centraliza a consulta, atualização manual e pendências do catálogo no menu Online/Offline dos cabeçalhos do proprietário e do vendedor, sem ocupar espaço nas páginas Produtos ou PDV.
+- Mantém as consultas por perfil e estabelecimento, sem novas leituras ao abrir o menu, e preserva a preparação offline e a proteção do cache.
+- Exibe um único ícone de calculadora no PDV; a alternância entre calculadora comum e simulação de venda permanece dentro da janela.
+
+## 0.74.0
+
+- PDV da distribuidora: consulta completa dos produtos sob demanda, horários separados de verificação no servidor e de recebimento do catálogo, revalidação leve e atualização periódica da lista sem limpar rascunhos.
+- A página Produtos do proprietário distingue o catálogo confirmado e os cadastros pendentes no dispositivo, com envio explícito e acesso à fila em caso de falha.
+- O catálogo online do proprietário e vendedor não depende do IndexedDB para consultar o servidor nem é substituído por uma projeção offline; cópias locais permanecem disponíveis como fallback.
+- Permite dispensar a solicitação de proteção do cache sem excluir dados e indica quando a persistência continua concedida pelo navegador.
+- Calculadora de simulação de venda com teclado touch, busca opcional no catálogo, itens avulsos, comanda e total em centavos; alternância com a calculadora comum, sem registrar operações comerciais.
+
 ## 0.73.18
 
 - Sincroniza caixa alta e filtro de sugestões de campos vazios ou de todos os campos nos painéis de voz completo e compacto; guarda as preferências locais por operador e estabelecimento.
