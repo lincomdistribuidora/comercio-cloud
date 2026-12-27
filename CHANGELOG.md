@@ -1,3 +1,7 @@
+## 0.77.1
+
+- Corrige o simulador de Firestore utilizado pelos testes para reconhecer FieldPath.documentId(), ordenar pelo ID real e aceitar cursores por ID ou snapshot. Preserva a paginação de catálogos e do histórico de RH, sem alterar o PDV em produção.
+
 ## 0.77.0
 
 - RH: estrutura organizacional por empresa, filial, departamento, setor e área, com níveis configuráveis, lotações cadastradas e seleção na ficha.

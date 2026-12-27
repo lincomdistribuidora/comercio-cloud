@@ -1,3 +1,15 @@
+// FieldPath.documentId() é um objeto do SDK, não um campo de data().
+const DOCUMENT_ID = "__name__";
+function queryField(field) {
+  if (typeof field === "string") return field;
+  if (typeof field?.isEqual === "function" &&
+      typeof field.constructor?.documentId === "function" &&
+      field.isEqual(field.constructor.documentId())) return DOCUMENT_ID;
+  throw Error("FieldPath não suportado pelo simulador.");
+}
+const queryValue = (doc, field) => field === DOCUMENT_ID ? doc.id : doc.data()[field];
+const compare = (a,b) => a < b ? -1 : a > b ? 1 : 0;
+
 /** Dublê transacional: aborta escritas em falhas e serializa concorrência. */
 export class MemoryFirestore {
   constructor() {
@@ -20,10 +32,10 @@ export class MemoryFirestore {
     const makeQuery = (options = {}) => ({
       doc(id) { return db.doc(path + "/" + id); },
       where(field, operator, value) {
-        return makeQuery({...options,filters:[...(options.filters||[]),{field,operator,value}]});
+        return makeQuery({...options,filters:[...(options.filters||[]),{field:queryField(field),operator,value}]});
       },
       orderBy(field, direction = "asc") {
-        return makeQuery({...options,field,direction});
+        return makeQuery({...options,field:queryField(field),direction});
       },
       startAfter(cursor) { return makeQuery({...options,cursor}); },
       limit(max) { return makeQuery({...options,max}); },
@@ -31,7 +43,7 @@ export class MemoryFirestore {
         let docs=[...db.docs.keys()].filter(p=>p.startsWith(path+"/")&&p.slice(path.length+1).indexOf("/")<0).map(p=>db.snapshot(p));
         for(const filter of options.filters||[]){
           docs=docs.filter(doc=>{
-            const value=doc.data()[filter.field];
+            const value=queryValue(doc,filter.field);
             if(filter.operator==="==")return value===filter.value;
             if(filter.operator===">=")return value>=filter.value;
             if(filter.operator==="<=")return value<=filter.value;
@@ -40,14 +52,19 @@ export class MemoryFirestore {
             throw Error("Operador de consulta não suportado: "+filter.operator);
           });
         }
-        if(options.field){
-          const direction=options.direction==="desc"?-1:1;
-          docs=docs.filter(doc=>doc.data()[options.field]!==undefined).sort((a,b)=>{
-            const av=a.data()[options.field],bv=b.data()[options.field];
-            return (av===bv?a.id.localeCompare(b.id):av<bv?-1:1)*direction;
-          });
-        }else docs.sort((a,b)=>a.id.localeCompare(b.id));
-        if(options.cursor){const index=docs.findIndex(doc=>doc.id===options.cursor.id);if(index>=0)docs=docs.slice(index+1);}
+        const field=options.field||DOCUMENT_ID;
+        const direction=options.direction==="desc"?-1:1;
+        const order=(a,b)=>(compare(queryValue(a,field),queryValue(b,field))||compare(a.id,b.id))*direction;
+        docs=docs.filter(doc=>queryValue(doc,field)!==undefined).sort(order);
+        if(options.cursor!==undefined){
+          const cursor=options.cursor;
+          // O PDV e o backup usam o ID como string; o RH usa DocumentSnapshot.
+          if(typeof cursor==="string" || typeof cursor==="number"){
+            docs=docs.filter(doc=>compare(queryValue(doc,field),cursor)*direction>0);
+          }else if(typeof cursor?.id==="string" && typeof cursor?.data==="function"){
+            docs=docs.filter(doc=>order(doc,cursor)>0);
+          }else throw Error("Cursor não suportado pelo simulador.");
+        }
         if(options.max!==undefined)docs=docs.slice(0,options.max);
         return {docs,size:docs.length,empty:!docs.length};
       },
