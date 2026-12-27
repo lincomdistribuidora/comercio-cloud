@@ -1,3 +1,8 @@
+## 0.74.2
+
+- Permite fechar a calculadora comum ou a simulação de venda mantendo os valores, operações em andamento, produtos e itens da comanda; reabre a última calculadora utilizada.
+- Mantém as opções de continuar calculando ou descartar somente os valores da calculadora atual, sem afetar a outra. Os dados ficam na sessão local do vendedor, sem gravação no Firebase.
+
 ## 0.74.1
 
 - Centraliza a consulta, atualização manual e pendências do catálogo no menu Online/Offline dos cabeçalhos do proprietário e do vendedor, sem ocupar espaço nas páginas Produtos ou PDV.

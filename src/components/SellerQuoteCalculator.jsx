@@ -1,3 +1,4 @@
+import { CalculatorCloseConfirmation } from "./CalculatorCloseConfirmation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Calculator, Delete, Plus, Search, Trash2, X } from "lucide-react";
 import { quoteInput, quoteKeypadInput, quoteLine, quotePriceText, quoteTotal } from "../domain/saleQuote.js";
@@ -6,7 +7,7 @@ import { money } from "../pages/shared";
 
 const keys = ["7", "8", "9", "4", "5", "6", "1", "2", "3", ",", "0", "backspace"];
 
-export function SellerQuoteCalculator({ active = true, onClose, onSwitch, products, settings }) {
+export function SellerQuoteCalculator({ active = true, onClose, onKeep, onSwitch, products, settings }) {
   const dialog = useRef(null), nextId = useRef(0);
   const [lines, setLines] = useState([]);
   const [quantity, setQuantity] = useState("1"), [price, setPrice] = useState("");
@@ -97,17 +98,12 @@ export function SellerQuoteCalculator({ active = true, onClose, onSwitch, produc
           <p className="text-xs text-slate-500 dark:text-slate-400">Somente cálculo · não registra venda, estoque ou caixa.</p>
         </div>
         <div className="flex items-center gap-2">
-          {onSwitch && <button type="button" onClick={onSwitch} className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-400/40 px-3 text-sm font-semibold"><Calculator size={17}/> Calculadora comum</button>}
+          {onSwitch && !confirming && <button type="button" onClick={onSwitch} className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-400/40 px-3 text-sm font-semibold"><Calculator size={17}/> Calculadora comum</button>}
           <button type="button" onClick={requestClose} aria-label="Fechar simulação" className="grid size-10 place-items-center rounded-lg border border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-300"><X size={19}/></button>
         </div>
       </div>
-      {confirming ? <div role="alert" className="space-y-4">
-        <p>Deseja fechar e descartar os valores desta simulação?</p>
-        <div className="flex flex-wrap justify-end gap-2">
-          <button autoFocus type="button" onClick={() => setConfirming(false)} className="min-h-11 rounded-lg border border-slate-400/40 px-4">Continuar</button>
-          <button type="button" onClick={onClose} className="min-h-11 rounded-lg bg-red-600 px-4 text-white">Descartar e fechar</button>
-        </div>
-      </div> : <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      {confirming ? <CalculatorCloseConfirmation simulation onContinue={() => setConfirming(false)}
+        onKeep={() => { setConfirming(false); onKeep(); }} onDiscard={onClose} /> : <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-3">
           <div className="space-y-2">
             <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-slate-400/40 px-3 text-left font-semibold"

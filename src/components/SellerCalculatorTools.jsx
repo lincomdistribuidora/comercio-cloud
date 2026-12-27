@@ -1,25 +1,23 @@
-import { useState } from "react";
+import { useReducer } from "react";
 import { Calculator } from "lucide-react";
 import { SellerCalculator } from "./SellerCalculator";
 import { SellerQuoteCalculator } from "./SellerQuoteCalculator";
+import { calculatorSession, initialCalculatorSession } from "../domain/calculatorSession.js";
 
 export function SellerCalculatorTools({ products, settings, onOpen }) {
-  const [mode, setMode] = useState(null);
-  const [opened, setOpened] = useState({ basic: false, quote: false });
-  function show(next) {
+  const [session, dispatch] = useReducer(calculatorSession, undefined, initialCalculatorSession);
+  function show(mode) {
     onOpen?.();
-    setOpened(previous => ({ ...previous, [next]: true }));
-    setMode(next);
+    dispatch({ type: "open", mode });
   }
-  function close(current) {
-    setMode(null);
-    setOpened(previous => ({ ...previous, [current]: false }));
-  }
+  const discard = () => dispatch({ type: "close", keep: false });
+  const keep = () => dispatch({ type: "close", keep: true });
   const trigger = "grid size-10 shrink-0 place-items-center rounded-xl border border-slate-400/40 hover:bg-slate-500/10";
   return <>
-    <button type="button" aria-label="Abrir calculadora" title="Calculadora" className={trigger} onClick={() => show("basic")}><Calculator size={19}/></button>
-    {opened.basic && <SellerCalculator active={mode === "basic"} onClose={() => close("basic")} onSwitch={() => show("quote")}/>}
-    {opened.quote && <SellerQuoteCalculator active={mode === "quote"} products={products} settings={settings}
-      onClose={() => close("quote")} onSwitch={() => show("basic")}/>}
+    <button type="button" aria-label="Abrir calculadora" title="Calculadora" className={trigger} onClick={() => show()}><Calculator size={19}/></button>
+    {session.mounted.basic && <SellerCalculator active={session.active === "basic"} onClose={discard}
+      onKeep={keep} onSwitch={() => show("quote")}/>}
+    {session.mounted.quote && <SellerQuoteCalculator active={session.active === "quote"} products={products} settings={settings}
+      onClose={discard} onKeep={keep} onSwitch={() => show("basic")}/>}
   </>;
 }
