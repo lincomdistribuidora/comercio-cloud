@@ -939,10 +939,10 @@ export default function App() {
                 onClick={() => setSellerVoiceOpen(open => !open)} className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold">
                 <Bot size={19}/> <span>Órbit por voz</span>
               </button>}
-              <SellerCalculatorTools key={w.user?.uid + ":" + w.tenantId} products={appData?.products}
+              <SellerCalculatorTools key={"seller-calculator:" + workspaceContextKey} products={appData?.products}
                 settings={appData?.settings} onOpen={() => setSellerVoiceOpen(false)} />
               <SellerInstallButton loginPath={w.tenant?.loginPath} />
-              <ConnectionStatus key={workspaceContextKey} sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} catalog={catalogConnectionControls} />
+              <ConnectionStatus key={"connection-status:" + workspaceContextKey} sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} catalog={catalogConnectionControls} />
               <StorageStatus userId={w.user?.uid} />
               <div className="hidden min-w-0 sm:block"><SessionGreeting user={w.user} member={member} showPhoto={false} /></div>
               <PosInfo page={navigationCurrent} saleStep={effectivePage === "sales" ? sellerSaleStep : 0} />
@@ -992,7 +992,7 @@ export default function App() {
                   className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold disabled:opacity-60">
                   <Bot size={19}/> <span>Órbit por voz</span>
                 </button>}
-                <ConnectionStatus key={workspaceContextKey} sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} catalog={catalogConnectionControls} />
+                <ConnectionStatus key={"connection-status:" + workspaceContextKey} sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} catalog={catalogConnectionControls} />
                 <StorageStatus userId={w.user?.uid} />
                 <PosInfo page={navigationCurrent} />
               </div>

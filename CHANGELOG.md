@@ -1,3 +1,7 @@
+## 0.74.4
+
+- Corrige chaves React duplicadas entre as calculadoras e o indicador de conexão no cabeçalho do vendedor, preservando a identidade de cada componente por usuário e estabelecimento.
+
 ## 0.74.3
 
 - Adiciona o filtro opcional Somente em estoque no catálogo do vendedor, ocultando produtos com saldo não informado, zero ou negativo em cartões, lista, pesquisas, categorias, ícones e últimas vendas.
