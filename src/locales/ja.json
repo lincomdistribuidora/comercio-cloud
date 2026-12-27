@@ -484,6 +484,7 @@
   },
   "permissions": {
     "recruitment.manage": "求人・採用・履歴書を管理",
+    "people_development.manage": "従業員記録と人材育成を管理",
     "products.write": "商品を登録し価格を変更",
     "sales.create": "売上と顧客対応を記録",
     "sales.approve": "売上と在庫引当を承認",

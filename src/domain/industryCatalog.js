@@ -85,7 +85,7 @@ const OPTIONAL_MODULES_BY_INDUSTRY = Object.freeze({
 });
 
 const INDUSTRY_PERMISSIONS = Object.freeze({
-  recruitment: ["recruitment.manage"],
+  recruitment: ["recruitment.manage", "people_development.manage"],
   products: ["products.write"],
   sales: ["sales.create", "sales.approve"],
   stock: ["stock.adjust"],

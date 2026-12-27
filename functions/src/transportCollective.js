@@ -14,7 +14,7 @@ const DEFAULT_FEATURES = {
   operator: [...FEATURE_MODULES],
 };
 const MODULE_PERMISSIONS = {
-  recruitment: ["recruitment.manage"],
+  recruitment: ["recruitment.manage", "people_development.manage"],
   transport: [],
   transport_planning: ["transport.plan"],
   transport_scheduling: ["transport.shifts"],

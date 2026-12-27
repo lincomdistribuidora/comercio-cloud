@@ -199,12 +199,13 @@ function selectedCatalogValues(value, allowed, fallback = []) {
 }
 const PERMISSIONS = [
   "recruitment.manage",
+  "people_development.manage",
   "products.write", "sales.create", "sales.approve", "stock.adjust",
   "employees.manage", "finance.manage", "data.import", "reports.view",
   "website.manage", "properties.manage", "customers.manage", "tables.configure", "transport.manage", "transport.admin", "transport.staff", "transport.maintenance", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate",
 ];
 const MODULE_PERMISSIONS = {
-  recruitment: ["recruitment.manage"],
+  recruitment: ["recruitment.manage", "people_development.manage"],
   menus: ["tables.configure"], products: ["products.write"], sales: ["sales.create", "sales.approve"],
   stock: ["stock.adjust"], team: ["employees.manage"], finance: ["finance.manage"],
   reports: ["reports.view"], website: ["website.manage"],

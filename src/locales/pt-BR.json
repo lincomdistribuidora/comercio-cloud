@@ -260,6 +260,7 @@
   },
   "permissions": {
     "recruitment.manage": "Gerenciar vagas, recrutamento e currículos",
+    "people_development.manage": "Gerenciar fichas e desenvolvimento de pessoas",
     "products.write": "Cadastrar e alterar preços",
     "sales.create": "Lançar vendas e contatos",
     "sales.approve": "Autorizar vendas e baixa",

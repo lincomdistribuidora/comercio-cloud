@@ -1,3 +1,10 @@
+## 0.76.0
+
+- Amplia o módulo de RH com desenvolvimento de pessoas: ficha profissional identificada por CPF validado por estabelecimento, admissão, cargo, gestor, matrícula e situação do vínculo.
+- Permite transformar uma candidatura selecionada em ficha de colaborador, com vínculo de origem e proteção contra duplicidade, ou cadastrar diretamente colaboradores existentes.
+- Adiciona linha do tempo com avaliações, ferramentas/metodologias, feedbacks, PDI, treinamentos, integração, reuniões, resultados, responsáveis, datas e acompanhamento das próximas ações.
+- Mantém registros privados e online, sem armazenamento no cache geral nem divulgação pública, com permissão adicional para desenvolvimento de pessoas e controles de edição e exclusão.
+
 ## 0.75.0
 
 - Novo segmento RH e recrutamento e módulo opcional de Recrutamento e seleção para outros segmentos.

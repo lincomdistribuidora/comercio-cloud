@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { BriefcaseBusiness, Users, Settings2, Plus, Download, RefreshCw, ExternalLink, Trash2 } from "lucide-react";
+import { BriefcaseBusiness, Users, Settings2, Plus, Download, RefreshCw, ExternalLink, Trash2, GraduationCap } from "lucide-react";
 import { Button, Card, Field } from "../components/ui";
 import { recruitmentCall, downloadResume } from "../application/recruitmentApi.js";
 import { connectionState, subscribeConnection } from "../application/connectionMode.js";
@@ -7,6 +7,8 @@ import { APPLICATION_STATUSES, JOB_FIELDS, JOB_STATUSES, MAX_RECRUITMENT_JOBS, d
   defaultRecruitmentSettings, filterPublicJobs, jobIsOpen, validateRecruitmentJob, validateRecruitmentSettings } from "../domain/recruitment.js";
 import { storefrontSectionUrl } from "../domain/storefront.js";
 import { can } from "../domain/policy.js";
+import { PEOPLE_DEVELOPMENT_PERMISSION } from "../domain/peopleDevelopment.js";
+import { PeopleDevelopment } from "./PeopleDevelopment.jsx";
 
 const statusLabels = {draft:"Rascunho",open:"Aberta",closed:"Encerrada",new:"Recebida",review:"Em análise",interview:"Entrevista",accepted:"Selecionada",declined:"Não selecionada"};
 const jobFields = [
@@ -37,8 +39,10 @@ export function Recruitment({ data, member, tenantId, onOpenWebsite }) {
   const [candidateQuery,setCandidateQuery] = useState(""), [candidateStatus,setCandidateStatus] = useState("");
   const [busy,setBusy] = useState(false), [error,setError] = useState(""), [message,setMessage] = useState("");
   const [reload,setReload] = useState(0);
+  const [peopleSelection,setPeopleSelection] = useState(null);
   const online = mode === "online";
   const allowed = member?.role !== "seller" && can(member,"recruitment.manage");
+  const peopleAllowed = allowed && can(member,PEOPLE_DEVELOPMENT_PERMISSION);
   useEffect(() => {
     if (!allowed || !online) return undefined;
     let active = true;
@@ -109,8 +113,8 @@ export function Recruitment({ data, member, tenantId, onOpenWebsite }) {
   const disabled = busy || !online || !config;
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center gap-2">
-      {[["jobs","Vagas",BriefcaseBusiness],["applications","Candidaturas",Users],["settings","Divulgação e configuração",Settings2]].map(([id,label,Icon])=>
-        <button type="button" key={id} onClick={()=>setTab(id)} aria-pressed={tab===id}
+      {[["jobs","Vagas",BriefcaseBusiness],["applications","Candidaturas",Users],...(peopleAllowed?[["people","Desenvolvimento de pessoas",GraduationCap]]:[]),["settings","Divulgação e configuração",Settings2]].map(([id,label,Icon])=>
+        <button type="button" key={id} onClick={()=>{setPeopleSelection(null);setTab(id);}} aria-pressed={tab===id}
           className={"flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold "+(tab===id?"border-cyan-500 bg-cyan-500/15":"border-slate-400/30")}><Icon size={17}/>{label}</button>)}
       <button type="button" title="Atualizar vagas e configuração" aria-label="Atualizar vagas e configuração" disabled={!online||busy} onClick={refreshJobList} className="ml-auto grid size-11 place-items-center rounded-xl border border-slate-400/30 disabled:opacity-40"><RefreshCw size={18}/></button>
     </div>
@@ -118,6 +122,9 @@ export function Recruitment({ data, member, tenantId, onOpenWebsite }) {
     {error && <p role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm">{error}</p>}
     {message && <p role="status" className="rounded-xl border border-emerald-500/40 p-3 text-sm">{message}</p>}
     {!config && <Card collapsible={false}><p>{online ? "Carregando configurações de recrutamento..." : "Requer conexão online."}</p></Card>}
+    {config && tab==="people" && peopleAllowed && online && <PeopleDevelopment tenantId={tenantId} selection={peopleSelection} onSelectionConsumed={()=>setPeopleSelection(null)}
+      onCandidateLinked={(linkedJobId,id,personId)=>{setPeopleSelection(null);setApplications(previous=>previous.jobId!==linkedJobId?previous:{...previous,rows:previous.rows.map(row=>row.id===id?{...row,personId,hasPerson:Boolean(personId)}:row)});}}/>}
+    {tab==="people"&&!online&&<Card collapsible={false}>As fichas e históricos não ficam armazenados offline. Reconecte para consultar.</Card>}
     {config && tab==="settings" && <Card title="Divulgação de oportunidades" collapsible={false} icon={Settings2}>
       <form className="space-y-4" onSubmit={saveSettings}>
         <Check checked={settings.enabled} onChange={v=>editSetting("enabled",v)}>Disponibilizar recrutamento no site público</Check>
@@ -200,13 +207,14 @@ export function Recruitment({ data, member, tenantId, onOpenWebsite }) {
       {busy&&!applications.loaded&&<p role="status">Consultando candidaturas...</p>}
       {selectedJob&&applications.loaded&&!candidates.length&&<p className="py-5 text-sm">Nenhuma candidatura corresponde aos filtros.</p>}
       <div className="space-y-3">{candidates.map(candidate=><article key={candidate.id} className="space-y-3 rounded-xl border border-slate-400/30 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{candidate.name}</h3><p className="break-all text-sm">{candidate.email}{candidate.phone?" · "+candidate.phone:""}</p><p className="text-xs text-slate-500">{new Date(candidate.createdAt).toLocaleString("pt-BR")}</p></div><Field label="Etapa"><select disabled={disabled} value={candidate.status} onChange={e=>void updateStatus(candidate.id,e.target.value)}>{APPLICATION_STATUSES.map(s=><option key={s} value={s}>{statusLabels[s]}</option>)}</select></Field></div>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{candidate.name}</h3><p className="break-all text-sm">{candidate.email}{candidate.phone?" · "+candidate.phone:""}</p><p className="text-xs text-slate-500">{new Date(candidate.createdAt).toLocaleString("pt-BR")}</p></div><Field label="Etapa"><select disabled={disabled||Boolean(candidate.personId||candidate.hasPerson)} value={candidate.status} onChange={e=>void updateStatus(candidate.id,e.target.value)}>{APPLICATION_STATUSES.map(s=><option key={s} value={s}>{statusLabels[s]}</option>)}</select></Field></div>
         {candidate.experience&&<details><summary className="cursor-pointer font-medium">Experiência</summary><p className="mt-2 whitespace-pre-wrap break-words text-sm">{candidate.experience}</p></details>}
         {candidate.confirmedRequirements?.length>0&&<details><summary className="cursor-pointer font-medium">Requisitos autodeclarados</summary><ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{candidate.confirmedRequirements.map((requirement,i)=><li key={i}>{requirement}</li>)}</ul></details>}
         {candidate.resumeText&&<details><summary className="cursor-pointer font-medium">Currículo em texto</summary><p className="mt-2 whitespace-pre-wrap break-words text-sm">{candidate.resumeText}</p></details>}
         <div className="flex flex-wrap gap-2">
           {candidate.resumeChunks>0&&<Button type="button" secondary disabled={disabled} onClick={()=>void execute(async()=>downloadResume((await recruitmentCall("download",{tenantId,jobId,applicationId:candidate.id})).pdf))} className="flex items-center gap-2"><Download size={16}/> Baixar currículo PDF</Button>}
           <a className="inline-flex min-h-10 items-center rounded-xl border border-slate-400/30 px-3 text-sm font-semibold" href={"mailto:"+candidate.email}>Contatar por e-mail</a>
+          {peopleAllowed&&candidate.status==="accepted"&&<Button type="button" disabled={disabled} onClick={()=>{setPeopleSelection(candidate);setTab("people");}}>{candidate.personId?"Abrir ficha do colaborador":"Criar ficha do colaborador"}</Button>}
           <Button type="button" secondary disabled={disabled} onClick={()=>void removeCandidate(candidate)} className="text-red-600">Excluir dados</Button>
         </div>
       </article>)}</div>

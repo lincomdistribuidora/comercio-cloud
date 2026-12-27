@@ -484,6 +484,7 @@
   },
   "permissions": {
     "recruitment.manage": "Manage job openings, recruitment and resumes",
+    "people_development.manage": "Manage employee records and people development",
     "products.write": "Add products and change prices",
     "sales.create": "Record sales and customer contacts",
     "sales.approve": "Approve sales and inventory deductions",

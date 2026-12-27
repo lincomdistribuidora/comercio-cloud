@@ -1,6 +1,7 @@
 /** Catálogo único de capacidades; rótulos são resolvidos na tradução. */
 export const PERMISSIONS = [
   "recruitment.manage",
+  "people_development.manage",
   "products.write",
   "sales.create",
   "sales.approve",

@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
+import { handlePeopleDevelopment, PEOPLE_ACTIONS } from "./peopleDevelopment.js";
+import { canManagePeopleDevelopment } from "./domain/peopleDevelopment.js";
 import { HttpsError } from "firebase-functions/v2/https";
 import { billingLifecycleStatus } from "./domain/billingLifecycle.js";
 import { publicPath, routeKey } from "./workspace.js";
@@ -45,7 +47,7 @@ async function readOwner(db, req, meter) {
   meter.firestoreReads += 2;
   if (!accessAllowed(ts.data()) || !canManageRecruitment(ts.data(), ms.data())) fail("Sem acesso ao recrutamento desta empresa.", "permission-denied");
   meter.authorized = true; meter.tenantId = tid; meter.uid = uid;
-  return { tid, tenant, member, ref: configRef(db, tid) };
+  return { tid, tenant, member, ref: configRef(db, tid), peopleAccess: canManagePeopleDevelopment(ts.data(), ms.data()) };
 }
 async function publicApply(db, req, meter) {
   const p = req.data || {}, path = p.path;
@@ -91,7 +93,18 @@ async function publicApply(db, req, meter) {
 export async function handleRecruitment(db, req, meter) {
   const p = req.data || {}, action = p.action;
   if (action === "apply") return publicApply(db, req, meter);
-  const { tenant, member, ref } = await readOwner(db, req, meter);
+  const { tenant, member, ref, tid, peopleAccess } = await readOwner(db, req, meter);
+  if (PEOPLE_ACTIONS.includes(action)) {
+    return handlePeopleDevelopment(db, p, {
+      tenantId:tid, uid:req.auth.uid, ref, meter, fail,
+      authorize:async tx => {
+        const [ts, ms] = await Promise.all([tx.get(tenant), tx.get(member)]);
+        meter.firestoreReads += 2;
+        if (!accessAllowed(ts.data()) || !canManagePeopleDevelopment(ts.data(), ms.data()))
+          fail("Sem permissão para desenvolvimento de pessoas.", "permission-denied");
+      },
+    });
+  }
   if (action === "read") {
     const snap = await ref.get(); meter.firestoreReads++;
     return fromConfig(snap);
@@ -140,7 +153,10 @@ export async function handleRecruitment(db, req, meter) {
       query = query.startAfter(cursor);
     }
     const snap = await query.get(); meter.firestoreReads += Math.max(1,snap.size);
-    return { applications:snap.docs.slice(0,50).map(doc => ({ id:doc.id, ...doc.data() })), nextCursor:snap.size > 50 ? snap.docs[49].id : null };
+    return { applications:snap.docs.slice(0,50).map(doc => {
+      const { personId, ...data } = doc.data();
+      return { id:doc.id, ...data, hasPerson:Boolean(personId), ...(peopleAccess && personId ? {personId} : {}) };
+    }), nextCursor:snap.size > 50 ? snap.docs[49].id : null };
   }
   const app = apps.doc(documentId(p.applicationId));
   if (action === "download") {
@@ -159,6 +175,7 @@ export async function handleRecruitment(db, req, meter) {
     if (!snap.exists) fail("Candidatura não encontrada.", "not-found");
     if (action === "status") {
       if (!APPLICATION_STATUSES.includes(p.status)) fail("Situação inválida.");
+      if (snap.data().personId && p.status !== "accepted") fail("A candidatura já originou uma ficha de colaborador.", "failed-precondition");
       tx.update(app, { status:p.status, updatedAt:new Date().toISOString() });
       meter.firestoreWrites++;
     } else {
