@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CATALOG_MAX_AGE_MS, catalogQueueStatus, mergePreparedWorkspace, workspaceNeedsRefresh, workspaceRevalidationMs, workspaceSyncDetail } from "../src/domain/salesWorkspaceFreshness.js";
+import { CATALOG_MAX_AGE_MS, catalogQueueStatus, catalogWorkspaceForMember, mergePreparedWorkspace, workspaceNeedsRefresh, workspaceRevalidationMs, workspaceSyncDetail } from "../src/domain/salesWorkspaceFreshness.js";
 import { saleStockTone, activeSaleItemType } from "../src/domain/saleCatalogDisplay.js";
 import { updateCartProduct } from "../src/domain/saleCart.js";
 
@@ -63,4 +63,19 @@ test("cadastros locais pendentes e bloqueio da fila são identificados sem confu
     {action:"deleteItem",status:"pending",payload:{collection:"suppliers"}},
     {action:"productImage",status:"failed"}
   ]),{pending:2,failed:1,blocked:true});
+});
+
+
+test("menu de conexão usa catálogo autorizado independentemente da página atual", () => {
+  const owner = { role:"owner" };
+  const seller = { role:"seller", permissions:["sales.create"] };
+  for (const page of ["products","stock","overview","backup"]) {
+    assert.equal(catalogWorkspaceForMember(owner,page),"products");
+    assert.equal(catalogWorkspaceForMember(seller,page),"sales");
+  }
+  assert.equal(catalogWorkspaceForMember(owner,"sales"),"sales");
+  assert.equal(catalogWorkspaceForMember(seller,"sales"),"sales");
+  assert.equal(catalogWorkspaceForMember({role:"seller",permissions:[]},"sales"),"");
+  assert.equal(catalogWorkspaceForMember({role:"manager"},"products"),"");
+  assert.equal(catalogWorkspaceForMember(null,"products"),"");
 });

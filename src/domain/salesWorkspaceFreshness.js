@@ -1,9 +1,18 @@
 import { cashBusinessDate } from "../../functions/src/domain/cashPolicy.js";
+import { sellerPageAllowed } from "../../functions/src/domain/sellerWorkspaceAccess.js";
 
 // O PDV e o cadastro consultam o catálogo completo no servidor. A cópia offline
 // só é usada como fallback, nunca sobre uma resposta autorizada dessas páginas.
 export const isCatalogWorkspace = page => page === "sales" || page === "products";
 export const CATALOG_MAX_AGE_MS = 5 * 60_000;
+
+// O menu de conexão não precisa estar na página Produtos para consultar o catálogo.
+// O vendedor usa exclusivamente a projeção autorizada de vendas, sem custos.
+export function catalogWorkspaceForMember(member, currentPage) {
+  if (member?.role === "owner") return currentPage === "sales" ? "sales" : "products";
+  if (member?.role === "seller" && sellerPageAllowed(member, "sales")) return "sales";
+  return "";
+}
 
 export function mergePreparedWorkspace(page, remote, prepared) {
   return !isCatalogWorkspace(page) && prepared?.revision === remote.revision

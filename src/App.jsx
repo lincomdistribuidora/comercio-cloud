@@ -634,16 +634,22 @@ export default function App() {
       ["appearance", Palette],
     ] : []),
   ];
+  const catalogConnectionControls = isFirebase && !w.user.platformAdmin && hasModule("products") && w.catalogPage
+    ? {
+        page: w.catalogPage,
+        sync: w.catalogSyncStatus,
+        onRefresh: w.refreshCatalog,
+        ...(member.role === "owner" ? {
+          pending: w.pendingCatalog,
+          onSend: w.sendCatalogPending,
+          onOpenQueue: () => navigateFromCurrentPage("backup"),
+        } : {}),
+      }
+    : null;
   const props = {
     sellerMode, sellerSection, onSaleTrailChange: setSaleTrail, onActiveSaleNameChange: setEditingSaleName, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
     productVoiceOpen, setProductVoiceOpen, productVoiceMinimized, setProductVoiceMinimized,
     data: w.data,
-    catalogSync: isFirebase ? w.syncStatus || {} : null,
-    catalogConnection: w.connection,
-    onRefreshCatalog: isFirebase ? w.refreshCatalog : undefined,
-    pendingCatalog: isFirebase ? w.pendingCatalog : undefined,
-    onSendCatalogPending: isFirebase ? w.sendCatalogPending : undefined,
-    onOpenSyncQueue: () => navigateFromCurrentPage("backup"),
     member,
     run: w.run,
     busy: w.busy,
@@ -936,7 +942,7 @@ export default function App() {
               <SellerCalculatorTools key={w.user?.uid + ":" + w.tenantId} products={appData?.products}
                 settings={appData?.settings} onOpen={() => setSellerVoiceOpen(false)} />
               <SellerInstallButton loginPath={w.tenant?.loginPath} />
-              <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
+              <ConnectionStatus key={workspaceContextKey} sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} catalog={catalogConnectionControls} />
               <StorageStatus userId={w.user?.uid} />
               <div className="hidden min-w-0 sm:block"><SessionGreeting user={w.user} member={member} showPhoto={false} /></div>
               <PosInfo page={navigationCurrent} saleStep={effectivePage === "sales" ? sellerSaleStep : 0} />
@@ -986,7 +992,7 @@ export default function App() {
                   className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold disabled:opacity-60">
                   <Bot size={19}/> <span>Órbit por voz</span>
                 </button>}
-                <ConnectionStatus sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} contextLabel={t("nav." + effectivePage)} />
+                <ConnectionStatus key={workspaceContextKey} sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} catalog={catalogConnectionControls} />
                 <StorageStatus userId={w.user?.uid} />
                 <PosInfo page={navigationCurrent} />
               </div>

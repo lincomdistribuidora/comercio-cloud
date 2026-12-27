@@ -1,3 +1,9 @@
+## 0.74.1
+
+- Centraliza a consulta, atualização manual e pendências do catálogo no menu Online/Offline dos cabeçalhos do proprietário e do vendedor, sem ocupar espaço nas páginas Produtos ou PDV.
+- Mantém as consultas por perfil e estabelecimento, sem novas leituras ao abrir o menu, e preserva a preparação offline e a proteção do cache.
+- Exibe um único ícone de calculadora no PDV; a alternância entre calculadora comum e simulação de venda permanece dentro da janela.
+
 ## 0.74.0
 
 - PDV da distribuidora: consulta completa dos produtos sob demanda, horários separados de verificação no servidor e de recebimento do catálogo, revalidação leve e atualização periódica da lista sem limpar rascunhos.
