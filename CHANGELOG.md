@@ -1,3 +1,10 @@
+## 0.83.0
+
+- Navegação lateral agrupada por contexto nos perfis de empresa, plataforma e sócio; controles comuns de expansão, recolhimento e menu móvel.
+- Idioma e versão acessíveis inclusive na barra recolhida e na gaveta do vendedor; tema fixo verde da administração preservado.
+- Textos dos grupos, simulação de proprietário, visão geral e lista de estabelecimentos da administração localizados em português, inglês e japonês.
+- Testes de agrupamento, preservação de páginas autorizadas e paridade dos textos em três idiomas.
+
 ## 0.82.0
 
 - Configuração explícita dos módulos Caixa, Despesas, Compras e Comunicação, com compatibilidade para empresas antigas, validação Firebase e páginas de orçamento independentes.

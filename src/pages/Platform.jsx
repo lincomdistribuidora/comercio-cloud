@@ -13,14 +13,6 @@ import { PlatformBillingAdministration } from "../components/PlatformBillingAdmi
 import { UsageAssessmentAdministration } from "../components/UsageAssessmentAdministration";
 import { NotificationAdministration } from "../components/NotificationAdministration";
 
-const statusLabels = {
-  active: "Ativo · mensalidade em dia",
-  pending: "Inadimplente · em período de regularização",
-  canceled: "Desativado · falta de pagamento",
-  canceled_by_customer: "Cancelado pelo cliente",
-  free: "Plano gratuito",
-  unconfigured: "Cobrança não configurada",
-};
 const statusStyles = {
   active: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
   pending: "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
@@ -32,7 +24,8 @@ const statusStyles = {
 
 /** Painel global do operador: visão administrativa não confunde propriedade da loja com administração da plataforma. */
 export function Platform({ user, section = "overview", onMembershipChanged, onNavigate }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const a = key=>t("sidebar.adminOverview."+key);
   const [agendaOpen, setAgendaOpen] = useState(false);
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
@@ -219,21 +212,21 @@ export function Platform({ user, section = "overview", onMembershipChanged, onNa
 {section === "agenda" && <AgendaAdministration />}
 {section === "overview" && <>
       <details className="rounded-2xl border border-slate-500/30 p-4" onToggle={e => setAgendaOpen(e.currentTarget.open)}>
-        <summary className="cursor-pointer font-semibold">Agenda da plataforma</summary>
+        <summary className="cursor-pointer font-semibold">{a("agenda")}</summary>
         {agendaOpen && <div className="mt-4"><AgendaAdministration /></div>}
       </details>
-      <Card title="Administração da plataforma">
+      <Card title={t("sidebar.groups.platformManagement")}>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div><p className="text-sm text-slate-500 dark:text-slate-300">Acompanhe os estabelecimentos cadastrados, os responsáveis e a situação de cobrança. A consulta administrativa atual lista até 500 estabelecimentos.</p><p className="mt-2 text-sm"><b>{t("email")}:</b> {user.email}</p></div>
-          <Button secondary disabled={loading} onClick={reload}>{loading ? "Atualizando…" : t("refresh")}</Button>
+          <div><p className="text-sm text-slate-500 dark:text-slate-300">{a("description")}</p><p className="mt-2 text-sm"><b>{t("email")}:</b> {user.email}</p></div>
+          <Button secondary disabled={loading} onClick={reload}>{loading ? a("refreshing") : t("refresh")}</Button>
         </div>
         {error && <p role="alert" className="mt-4 text-red-600">{error}</p>}
       </Card>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
-        {[["Estabelecimentos", counts.total, "all"],["Ativos", counts.active, "active"],["Pendentes", counts.pending, "pending"],["Cancelados", counts.canceled + counts.canceled_by_customer, "canceled"],["Gratuitos", counts.free, "free"],["Sem cobrança", counts.unconfigured, "unconfigured"]].map(([label,value,key]) => (
+        {[[counts.total, "all"],[counts.active, "active"],[counts.pending, "pending"],[counts.canceled + counts.canceled_by_customer, "canceled"],[counts.free, "free"],[counts.unconfigured, "unconfigured"]].map(([value,key]) => (
           <button key={key} type="button" onClick={() => {setFilter(key); onNavigate?.("platformEstablishments");}} className={`rounded-2xl border p-4 text-left transition ${filter === key ? "border-brand bg-mist" : "border-slate-200 dark:border-slate-700 bg-surface hover:border-slate-400"}`}>
-            <p className="text-xs text-slate-500 dark:text-slate-300">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-300">{a("counts."+key)}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
           </button>
         ))}
       </div>
@@ -241,29 +234,29 @@ export function Platform({ user, section = "overview", onMembershipChanged, onNa
 
 </>}
 {section === "establishments" && <>
-      <Card title="Estabelecimentos cadastrados">
+      <Card title={a("establishments")}>
         <div className="mb-5 flex flex-wrap gap-3">
-          <input aria-label="Buscar estabelecimento ou responsável" className="min-w-[220px] flex-1 rounded-xl border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700" placeholder="Buscar por empresa, e-mail ou ID…" value={query} onChange={e => setQuery(e.target.value)} />
-          <select aria-label="Filtrar situação" className="rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm dark:border-slate-700" value={filter} onChange={e => setFilter(e.target.value)}>
-            <option value="all">Todas as situações</option><option value="active">Ativos</option><option value="pending">Pendentes</option><option value="canceled">Desativados por inadimplência</option><option value="canceled_by_customer">Cancelados pelo cliente</option><option value="free">Gratuitos</option><option value="unconfigured">Sem cobrança configurada</option>
+          <input aria-label={a("search")} className="min-w-[220px] flex-1 rounded-xl border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700" placeholder={a("searchPlaceholder")} value={query} onChange={e => setQuery(e.target.value)} />
+          <select aria-label={a("filter")} className="rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm dark:border-slate-700" value={filter} onChange={e => setFilter(e.target.value)}>
+            <option value="all">{a("allStatuses")}</option>{Object.keys(statusStyles).map(status=><option key={status} value={status}>{a("status."+status)}</option>)}
           </select>
         </div>
-        {loading && <p role="status" className="mb-3 text-sm text-slate-500">Carregando estabelecimentos…</p>}
-        {!loading && rows.length === 0 && !error && <p className="mb-4 rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-500 dark:border-slate-700">A consulta administrativa não encontrou documentos na coleção de estabelecimentos. Cadastre uma empresa com uma conta de cliente e atualize esta lista. Se você já possui empresas cadastradas, vamos verificar a consulta e as permissões da função no servidor.</p>}
-        <Table headers={["Estabelecimento","Responsável","Plano","Situação","Dias em atraso","Cadastro"]} empty={!filtered.length}>
+        {loading && <p role="status" className="mb-3 text-sm text-slate-500">{a("loading")}</p>}
+        {!loading && rows.length === 0 && !error && <p className="mb-4 rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-500 dark:border-slate-700">{a("empty")}</p>}
+        <Table headers={t("sidebar.adminOverview.columns",{returnObjects:true})} empty={!filtered.length}>
           {filtered.map(row => {
             const status = row.billingStatus || (row.plan === "free" ? "free" : "unconfigured");
             return <tr key={row.id}>
-              <Cell><div className="font-semibold">{row.name || "Sem nome"}</div><div className="mt-1 text-xs text-slate-400">{row.id}</div></Cell>
-              <Cell><div>{row.ownerEmail || "E-mail indisponível"}</div><div className="mt-1 text-xs text-slate-400">{row.ownerUid || ""}</div></Cell>
+              <Cell><div className="font-semibold">{row.name || a("unnamed")}</div><div className="mt-1 text-xs text-slate-400">{row.id}</div></Cell>
+              <Cell><div>{row.ownerEmail || a("noEmail")}</div><div className="mt-1 text-xs text-slate-400">{row.ownerUid || ""}</div></Cell>
               <Cell>{t("plans." + row.plan) || row.plan || "—"}</Cell>
-              <Cell><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[status] || statusStyles.unconfigured}`}>{statusLabels[status] || statusLabels.unconfigured}</span></Cell>
+              <Cell><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[status] || statusStyles.unconfigured}`}>{a("status."+(statusStyles[status] ? status : "unconfigured"))}</span></Cell>
               <Cell>{Number.isFinite(row.daysOverdue) ? row.daysOverdue : "—"}</Cell>
-              <Cell>{row.createdAt ? new Date(row.createdAt).toLocaleDateString("pt-BR") : "—"}</Cell>
+              <Cell>{row.createdAt ? new Date(row.createdAt).toLocaleDateString(i18n.resolvedLanguage || i18n.language || "pt-BR") : "—"}</Cell>
             </tr>;
           })}
         </Table>
-        <p className="mt-4 text-xs leading-relaxed text-slate-500">Regra de referência: até 30 dias de atraso = ativo; de 31 a 60 = pendente; acima de 60 = cancelado. A situação só pode ser calculada quando houver uma data de vencimento registrada. A baixa automática e a confirmação de pagamentos dependem da integração com o meio de cobrança.</p>
+        <p className="mt-4 text-xs leading-relaxed text-slate-500">{a("billingRule")}</p>
       </Card>
 
 

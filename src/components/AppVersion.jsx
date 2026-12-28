@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import packageInfo from "../../package.json";
 import { httpsCallable } from "firebase/functions";
@@ -32,7 +33,8 @@ async function loadLatestMergedAt() {
 }
 
 /** Versão atual e horário da PR mais recente integrada à main. */
-export function AppVersion() {
+export function AppVersion({ compact = false, short = false }) {
+  const {t,i18n} = useTranslation();
   const [mergedAt, setMergedAt] = useState(latestMergedAt);
 
   useEffect(() => {
@@ -44,7 +46,7 @@ export function AppVersion() {
   }, []);
 
   const updatedAt = mergedAt
-    ? new Intl.DateTimeFormat("pt-BR", {
+    ? new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language || "pt-BR", {
         timeZone: "America/Sao_Paulo",
         day: "2-digit",
         month: "2-digit",
@@ -54,7 +56,8 @@ export function AppVersion() {
         hourCycle: "h23",
       }).format(new Date(mergedAt))
     : "";
-  const label = packageInfo.version + " (latest)" + (updatedAt ? " - Atualizado em " + updatedAt : "");
+  const detail = updatedAt ? t("sidebar.merged", {date:updatedAt}) : t("sidebar.updates");
+  const label = compact ? packageInfo.version : t("sidebar.version") + " " + packageInfo.version + (!short && updatedAt ? " · " + detail : "");
 
-  return <a href="/#/atualizacoes" className="underline decoration-slate-500/50 underline-offset-2 transition hover:text-cyan-600 dark:hover:text-cyan-300" title={updatedAt ? "Última PR integrada à main em " + updatedAt + ", horário de Brasília. Abrir histórico de atualizações." : "Abrir atualizações da Órbita"}>{label}</a>;
+  return <a href="/#/atualizacoes" className="underline decoration-slate-500/50 underline-offset-2 transition hover:text-cyan-600 dark:hover:text-cyan-300" title={detail} aria-label={t("sidebar.version") + " " + packageInfo.version + " · " + detail}>{label}</a>;
 }

@@ -3,6 +3,7 @@ import { initReactI18next } from "react-i18next";
 import pt from "./locales/pt-BR.json";
 import en from "./locales/en.json";
 import ja from "./locales/ja.json";
+import { sidebarTranslations } from "./domain/sidebarNavigation.js";
 import employeeVouchers from "./locales/employee-vouchers.pt-BR.json";
 
 const supported = ["pt-BR", "en", "ja"];
@@ -23,9 +24,9 @@ function detectLanguage() {
 
 i18n.use(initReactI18next).init({
   resources: {
-    "pt-BR": { translation: { ...pt, ...employeeVouchers, nav: { ...pt.nav, ...employeeVouchers.nav }, subtitle: { ...pt.subtitle, ...employeeVouchers.subtitle } } },
-    en: { translation: en },
-    ja: { translation: ja },
+    "pt-BR": { translation: { ...pt, ...employeeVouchers, sidebar:sidebarTranslations["pt-BR"], nav: { ...pt.nav, ...employeeVouchers.nav }, subtitle: { ...pt.subtitle, ...employeeVouchers.subtitle } } },
+    en: { translation: { ...en, sidebar:sidebarTranslations.en } },
+    ja: { translation: { ...ja, sidebar:sidebarTranslations.ja } },
   },
   lng: detectLanguage(),
   fallbackLng: ["pt-BR", "en"],

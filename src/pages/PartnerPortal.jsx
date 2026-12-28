@@ -19,6 +19,9 @@ import { DeveloperQualityTimeline } from "../components/DeveloperQualityTimeline
 import { DeveloperPortfolioEditor } from "../components/DeveloperPortfolioEditor";
 import { LoadingSplash } from "../components/LoadingSplash";
 import { AppVersion } from "../components/AppVersion";
+import { SidebarSection, SidebarToggle, SidebarMeta, SidebarBackdrop, sidebarPanelClass } from "../components/SidebarNavigation";
+import { groupSidebarPages } from "../domain/sidebarNavigation.js";
+import { normalizeNavigationSearch } from "../domain/workspaceUsability.js";
 import { LanguageSelector } from "../components/LanguageSelector";
 import { QUOTE_DEPARTMENTS, createQuoteSelection } from "../domain/quoteCatalog";
 import { QuoteSimulator } from "../components/QuoteSimulator";
@@ -27,7 +30,7 @@ import { Button } from "../components/ui";
 import {
   LayoutDashboard, Users, Wallet, Link2, Palette, Package, Building2,
   Moon, Sun, Copy, ExternalLink, Sparkles, Globe, ShoppingBag,
-  Warehouse, Home, LifeBuoy, CheckCircle2, Bell, Scissors, CalendarDays, Award, Code2, Menu, ChevronLeft, ChevronRight, Search, Contact,
+  Warehouse, Home, LifeBuoy, CheckCircle2, Bell, Scissors, CalendarDays, Award, Code2, Menu, Search, Contact, LogOut,
 } from "lucide-react";
 
 const ICON_BY_MODULE = { products: Package, sales: ShoppingBag, stock: Warehouse, customers: Users, suppliers: Building2, team: Users, finance: Wallet, reports: LayoutDashboard, website: Globe, menus: Globe, employee_vouchers: Wallet, property_management: Home, quality: CheckCircle2, services: Scissors, appointments: CalendarDays, loyalty: Award };
@@ -97,8 +100,11 @@ export function PartnerPortal() {
   useEffect(() => {
     if (!mobileMenu) return;
     const close = event => { if (event.key === "Escape") setMobileMenu(false); };
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const closeOnDesktop = event => { if (event.matches) setMobileMenu(false); };
     window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => { window.removeEventListener("keydown", close); desktop.removeEventListener("change", closeOnDesktop); };
   }, [mobileMenu]);
   useEffect(() => repository.observe((nextUser) => {
     setUser(nextUser);
@@ -374,13 +380,17 @@ export function PartnerPortal() {
     ["contact","partner.nav.contact",Link2],
     ["payout","partner.nav.payout",Wallet],
     ["appearance","partner.nav.appearance",Palette],
-    ["personal","Meu perfil",Contact],
+    ["personal","sidebar.myProfile",Contact],
     ["developer","partner.nav.developer",Code2],
     ["collaboration","partner.nav.collaboration",Users],
     ["sales","partner.nav.sales",ShoppingBag],
   ];
-  const nav = (compact=false) => <nav aria-label={t("partnerPortal.partnerNavLabel")} className="grid gap-1">
-    {pages.filter(([,label])=>!navSearch || (label === "Meu perfil" ? label : t(label)).toLocaleLowerCase("pt-BR").includes(navSearch.toLocaleLowerCase("pt-BR"))).map(([id,label,Icon]) => <button key={id} type="button" aria-current={page===id ? "page" : undefined} title={t(label)} aria-label={t(label)} onClick={() => {setPage(id);setNotice("");setError("");setMobileMenu(false);setNavSearch("");window.scrollTo({top:0});}} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${page===id ? "bg-brand/15 font-bold text-brand shadow-sm" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"} ${!compact && sidebarCollapsed ? "justify-center px-1" : ""}`}><Icon size={18} className="shrink-0"/><span className={!compact && sidebarCollapsed ? "sr-only" : ""}>{t(label)}</span></button>)}
+  const partnerCompact = sidebarCollapsed && !mobileMenu;
+  const filteredPages = pages.filter(([,label])=>!navSearch || normalizeNavigationSearch(t(label)).includes(normalizeNavigationSearch(navSearch)));
+  const nav = <nav aria-label={t("partnerPortal.partnerNavLabel")}>
+    {groupSidebarPages(filteredPages,"partner").map((group,i)=><SidebarSection key={group.id} title={t("sidebar.groups."+group.id)} compact={partnerCompact} first={i===0}>
+      {group.pages.map(([id,label,Icon]) => <button key={id} type="button" aria-current={page===id ? "page" : undefined} title={t(label)} aria-label={t(label)} onClick={()=>{setPage(id);setNotice("");setError("");setMobileMenu(false);setNavSearch("");window.scrollTo({top:0});}} className={`flex w-full items-center rounded-xl py-2.5 text-left text-sm transition ${partnerCompact ? "justify-center px-1" : "gap-3 px-3"} ${page===id ? "bg-brand/10 font-semibold text-brand" : "hover:bg-mist"}`}><Icon size={18} className="shrink-0"/><span className={partnerCompact ? "sr-only" : "min-w-0"}>{t(label)}</span></button>)}
+    </SidebarSection>)}
   </nav>;
   const title = code ? t(pages.find(([id]) => id===page)?.[1] || "partner.overviewTitle") : t("partner.completeRegistration");
   const selectedAppearance = companyThemes(appearance, PARTNER_THEME_OPTIONS);
@@ -393,19 +403,25 @@ export function PartnerPortal() {
   const panel = `rounded-2xl border p-5 shadow-sm sm:p-6 ${theme === "dark" ? "border-slate-800 bg-slate-900 text-slate-100" : "border-slate-200 bg-white text-slate-900"}`;
 
   return <div className="min-h-screen lg:flex" data-company-theme="true" data-card-colors={cardAppearance.ids} style={shellStyle}>
-    {code && mobileMenu && <button className="fixed inset-0 z-40 bg-black/50 lg:hidden" type="button" aria-label="Fechar menu" onClick={()=>setMobileMenu(false)}/>}
-      {code && <aside className={`${mobileMenu ? "flex" : "hidden"} fixed inset-y-0 left-0 z-50 w-[min(18rem,calc(100vw-2rem))] flex-col overflow-y-auto border-r p-3 lg:sticky lg:top-0 lg:h-screen lg:flex lg:shrink-0 ${sidebarCollapsed ? "lg:w-20" : "lg:w-72"} ${theme === "dark" ? "border-slate-800 bg-slate-900 text-slate-100" : "border-slate-200 bg-white text-slate-900"}`}>
-        <div className="mb-3 flex items-center justify-between gap-2"><span className="font-bold text-brand">◉ <span className={sidebarCollapsed ? "lg:sr-only" : ""}>Órbita</span></span><button type="button" className="rounded-lg border p-2 lg:hidden" aria-label="Fechar menu" onClick={()=>setMobileMenu(false)}><ChevronLeft size={18}/></button><button type="button" className="hidden lg:block self-end rounded-lg border p-2" title={sidebarCollapsed ? "Expandir menu" : "Recolher menu"} onClick={()=>{setSidebarCollapsed(!sidebarCollapsed);localStorage.setItem("orbita-partner-sidebar",String(!sidebarCollapsed));setNavSearch("");}}>{sidebarCollapsed ? <ChevronRight size={18}/> : <ChevronLeft size={18}/>}</button></div>
-        {(!sidebarCollapsed || mobileMenu) && <div className="mb-5 rounded-2xl border border-slate-300 p-4 dark:border-slate-700"><p className="text-xs font-semibold uppercase tracking-wider">{t("partner.program")}</p><p className="mt-2 text-lg font-semibold">{t("partner.center")}</p><p className="mt-1 text-xs leading-5">{t("partner.subtitle")}</p></div>}
-        {(!sidebarCollapsed || mobileMenu) && <label className="mb-3 flex items-center gap-2"><Search size={16}/><input aria-label="Buscar no menu" placeholder="Buscar no menu" value={navSearch} onChange={e=>setNavSearch(e.target.value)}/></label>}
-        {code && <div className="min-h-0 flex-1 overflow-y-auto">{nav(mobileMenu)}</div>}
-        <div className={sidebarCollapsed && !mobileMenu ? "hidden" : "mt-auto border-t border-slate-200 pt-4 dark:border-slate-700"}><p className="truncate px-2 text-xs text-slate-500 dark:text-slate-400">{user.email}</p><button type="button" onClick={() => repository.logout()} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950">{t("partner.signOut")}</button><p className="mt-3 px-2 text-xs text-slate-500 dark:text-slate-400"><AppVersion /></p></div>
-      </aside>}
+    {code && <SidebarBackdrop open={mobileMenu} onClose={()=>setMobileMenu(false)}/>}
+    {code && <aside aria-label={t("partnerPortal.partnerNavLabel")} className={sidebarPanelClass(mobileMenu, sidebarCollapsed)}>
+      <div className={`mb-3 flex items-center gap-2 ${partnerCompact ? "flex-col justify-center" : "justify-between"}`}><span className="text-xl font-bold text-brand" title={t("brand")}>◉ <span className={partnerCompact ? "sr-only" : ""}>{t("brand")}</span></span><SidebarToggle collapsed={sidebarCollapsed} onToggle={()=>{setSidebarCollapsed(v=>!v);localStorage.setItem("orbita-partner-sidebar",String(!sidebarCollapsed));setNavSearch("");}} onClose={()=>setMobileMenu(false)}/></div>
+      {!partnerCompact && <div className="mb-3 rounded-xl border border-current/15 p-3"><p className="text-sm font-semibold">{t("partner.center")}</p><p className="mt-1 truncate text-xs opacity-75" title={user.email}>{contact.name || user.email}</p></div>}
+      {!partnerCompact && <label className="mb-3 flex items-center gap-2"><Search size={16} className="shrink-0"/><input aria-label={t("sidebar.searchMenu")} placeholder={t("sidebar.searchMenu")} value={navSearch} onChange={e=>setNavSearch(e.target.value)}/></label>}
+      {nav}
+      <div className="mt-auto pt-3">
+        <SidebarSection title={t("sidebar.groups.preferences")} compact={partnerCompact}>
+          <button type="button" onClick={toggleTheme} className={`flex w-full items-center rounded-xl py-2.5 text-sm hover:bg-mist ${partnerCompact ? "justify-center px-1" : "gap-3 px-3"}`} title={t(theme==="dark" ? "appearance.light" : "appearance.dark")} aria-label={t(theme==="dark" ? "appearance.light" : "appearance.dark")}>{theme==="dark" ? <Sun size={17}/> : <Moon size={17}/>}<span className={partnerCompact ? "sr-only" : ""}>{t(theme==="dark" ? "appearance.light" : "appearance.dark")}</span></button>
+          <SidebarMeta compact={partnerCompact}/>
+        </SidebarSection>
+        <button type="button" onClick={()=>repository.logout()} title={t("partner.signOut")} aria-label={t("partner.signOut")} className={`mt-3 flex w-full items-center rounded-xl border border-red-500/30 py-2.5 text-sm font-semibold text-rose-700 dark:text-rose-300 ${partnerCompact ? "justify-center px-1" : "gap-3 px-3"}`}><LogOut size={18}/><span className={partnerCompact ? "sr-only" : ""}>{t("partner.signOut")}</span></button>
+      </div>
+    </aside>}
     <div className="min-w-0 flex-1">
     <header className={`sticky top-0 z-30 border-b backdrop-blur ${theme === "dark" ? "border-slate-800 bg-slate-950/95 text-slate-100" : "border-slate-200 bg-white/95 text-slate-900"}`}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        {code && <button type="button" className="rounded-xl border p-2 lg:hidden" aria-label="Abrir menu do sócio" aria-expanded={mobileMenu} onClick={()=>setMobileMenu(v=>!v)}><Menu size={20}/></button>}<a href="/#/parceiros/portal" className={"flex min-w-0 items-center gap-3 " + (code ? "lg:hidden" : "")}><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/80 text-xl font-bold text-white">◉</span><span className="min-w-0"><b className="block text-lg leading-tight tracking-tight">Órbita</b><span className="block text-xs text-slate-500 dark:text-slate-400">{t("partner.center")}</span></span></a>
-        <div className="flex flex-wrap items-center justify-end gap-2"><a href="/#/app" className="rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-900 hover:bg-cyan-100 dark:border-cyan-900 dark:bg-cyan-950 dark:text-cyan-100 dark:hover:bg-cyan-900">{clientProfileStatus === "loading" ? t("partnerPortal.verifyingClient") : clientProfileStatus === "unavailable" ? t("partnerPortal.openClientArea") : hasClientWorkspace ? t("partner.goClient") : t("partner.startClient")}</a><span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200"><Building2 size={14}/> {t("partner.profile")}</span><LanguageSelector compact /><button type="button" onClick={toggleTheme} aria-label={theme==="dark" ? t("partnerPortal.lightTheme") : t("partnerPortal.darkTheme")} className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">{theme==="dark" ? <Sun size={18}/> : <Moon size={18}/>}</button><button type="button" onClick={() => repository.logout()} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">{t("partner.signOut")}</button></div>
+        {code && <button type="button" className="rounded-xl border p-2 lg:hidden" aria-label={t("menu")} aria-expanded={mobileMenu} onClick={()=>setMobileMenu(v=>!v)}><Menu size={20}/></button>}<a href="/#/parceiros/portal" className={"flex min-w-0 items-center gap-3 " + (code ? "lg:hidden" : "")}><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/80 text-xl font-bold text-white">◉</span><span className="min-w-0"><b className="block text-lg leading-tight tracking-tight">Órbita</b><span className="block text-xs text-slate-500 dark:text-slate-400">{t("partner.center")}</span></span></a>
+        <div className="flex flex-wrap items-center justify-end gap-2"><a href="/#/app" className="rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-900 hover:bg-cyan-100 dark:border-cyan-900 dark:bg-cyan-950 dark:text-cyan-100 dark:hover:bg-cyan-900">{clientProfileStatus === "loading" ? t("partnerPortal.verifyingClient") : clientProfileStatus === "unavailable" ? t("partnerPortal.openClientArea") : hasClientWorkspace ? t("partner.goClient") : t("partner.startClient")}</a><span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200"><Building2 size={14}/> {t("partner.profile")}</span>{!code && <><LanguageSelector compact/><AppVersion compact/></>}<button type="button" onClick={toggleTheme} aria-label={theme==="dark" ? t("partnerPortal.lightTheme") : t("partnerPortal.darkTheme")} className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">{theme==="dark" ? <Sun size={18}/> : <Moon size={18}/>}</button>{!code && <button type="button" onClick={()=>repository.logout()} className="rounded-xl border border-current/15 px-3 py-2 text-sm font-semibold">{t("partner.signOut")}</button>}</div>
       </div>
     </header>
 

@@ -42,19 +42,19 @@ export function workspacePageLabel(id, t, language) {
 }
 
 /** Busca apenas as telas autorizadas que o menu recebeu. */
-export function WorkspaceNavigator({ pages, current, onNavigate, headerOnly = false }) {
+export function WorkspaceNavigator({ pages, current, onNavigate, headerOnly = false, labelForPage }) {
   const { t, i18n } = useTranslation();
   const language = usabilityLanguage(i18n.resolvedLanguage || i18n.language);
   const c = copy[language];
   const entries = useMemo(() => pages.map(([id, Icon]) => ({
-    id, Icon, label: workspacePageLabel(id, t, language),
-  })), [pages, t, language]);
+    id, Icon, label: labelForPage ? labelForPage(id) : workspacePageLabel(id, t, language),
+  })), [pages, t, language, labelForPage]);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const popover = useRef(null), input = useRef(null), trigger = useRef(null), results = useRef(null);
   const [position, setPosition] = useState(null);
   const found = useMemo(() => searchWorkspacePages(entries, query), [entries, query]);
-  const currentLabel = workspacePageLabel(current, t, language);
+  const currentLabel = labelForPage ? labelForPage(current) : workspacePageLabel(current, t, language);
   const home = entries.find(entry => ["overview", "platform", "sellerSale"].includes(entry.id));
   function close(restoreFocus = true) {
     setOpen(false); setQuery(""); setPosition(null);
