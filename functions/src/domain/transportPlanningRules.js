@@ -68,7 +68,7 @@ export function equivalentTrips(circular, directional, rule) {
   if (!Number.isSafeInteger(circular) || !Number.isSafeInteger(directional) || circular < 0 || directional < 0) throw new Error("Quantidade de viagens inválida.");
   return circular * rule.circularTripWeight + directional * rule.directionTripWeight;
 }
-export const TRANSPORT_EMPLOYEE_ROLES = new Set(["driver", "collector", "inspector", "dispatcher", "maintenance", "planner", "manager", "seller"]);
+export const TRANSPORT_EMPLOYEE_ROLES = new Set(["driver", "collector", "inspector", "dispatcher", "maintenance", "planner", "scheduler", "monitor", "legal", "manager", "seller"]);
 export function prepareImportedEmployee(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Colaborador inválido.");
   const employeeCode = text(raw.employeeCode, 80, "matrícula");

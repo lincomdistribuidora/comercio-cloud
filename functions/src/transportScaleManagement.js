@@ -1,3 +1,4 @@
+import {scaleIssues,requireIssues} from "./domain/transportValidation.js";
 import { randomUUID } from "node:crypto";
 import { HttpsError } from "firebase-functions/v2/https";
 import { FieldPath, FieldValue, getFirestore } from "firebase-admin/firestore";
@@ -31,6 +32,7 @@ export async function handleTransportScale({action,data,tenantRef,uid,member,ena
  if(action==="scaleListModels")return page(models,data.cursor,50);
  if(action==="scaleGetConfig"){const snap=await configRef.get();return {record:snap.exists?snap.data():DEFAULT_SCALE_CONFIG};}
  if(action==="scaleSaveConfig"){
+   if(!hasPermission("transport.admin"))fail("Somente a administração pode alterar as regras de escala.","permission-denied");
    const record=validated(prepareScaleConfig,data.record);
    await Promise.all(record.ranges.map(r=>dayType(tenantRef,r.dayTypeId)));
    return db.runTransaction(async tx=>{
@@ -126,6 +128,13 @@ export async function handleTransportScale({action,data,tenantRef,uid,member,ena
      kind==="tables"&&record.active===false?tx.get(modelRef.collection("duties").where("tableIds","array-contains",recordId)):Promise.resolve({docs:[]}),
    ]);
    if(!current.exists||current.data()?.active===false)fail("Modelo indisponível.");
+   const currentConfig=await tx.get(configRef),cfg=currentConfig.exists?currentConfig.data():DEFAULT_SCALE_CONFIG;
+   let normal=null;
+   if(kind==="duties"&&current.data()?.validFrom){
+     const wr=await tx.get(root(tenantRef,"workRules").where(FieldPath.documentId(),"<=",current.data().validFrom).orderBy(FieldPath.documentId(),"desc").limit(1));
+     normal=wr.docs[0]?.data()?.normalMinutes??null;
+   }
+   const issues=validated(requireIssues,scaleIssues(kind,record,cfg,current.data(),normal));
    if(linkedTables.some(s=>!s.exists||s.data()?.active===false))fail("A jornada contém tabela inexistente ou arquivada.");
    if(linkedDuties.docs.some(d=>d.data()?.active!==false))fail("A tabela ainda está vinculada a uma jornada ativa; revise a jornada antes de arquivar.");
    const old=previous.exists?previous.data():null;
@@ -134,6 +143,6 @@ export async function handleTransportScale({action,data,tenantRef,uid,member,ena
    if(employeeDuties.docs.some(d=>d.id!==recordId&&d.data().active!==false&&intervalsOverlap(d.data().segments||[],record.segments)))fail("O colaborador já possui outra jornada com horário sobreposto neste modelo.");
    if(old)tx.set(ref.collection("history").doc(String(old.version||1)),{...old,replacedAt:FieldValue.serverTimestamp(),replacedBy:uid});
    tx.set(ref,{...record,...metadata(uid,old)},{merge:true});
-   return {ok:true,id:recordId};
+   return {ok:true,id:recordId,issues};
  });
 }

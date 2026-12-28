@@ -1,11 +1,12 @@
+import {levels,SCALE_CHECKS} from "./transportValidation.js";
 // Regras compartilhadas entre a tela de planejamento e a callable. Sem dependência de Firebase.
 export const MOVEMENT_TYPES=[["service","Viagem programada"],["direct_return","Volta direto"],["garage_return","Recolhe à garagem"],["garage_departure","Saída da garagem"],["reposition","Deslocamento / reposicionamento"],["other","Outro"]];
 export const ACCOUNTING_TYPES=[["unclassified","A classificar"],["commercial","Operacional/comercial"],["idle","KM ocioso"],["pleno_voo","Pleno voo"]];
 export const TRIP_TYPES=[["unknown","A classificar"],["circular","Circular"],["directional","Trecho ida ou volta"]];
 export const WORKER_TYPES=[["regular","Efetivo"],["relief","Folguista"],["vacation_relief","Ferista"],["reserve","Reserva"]];
 export const AVAILABILITY_TYPES=[["available","Disponível"],["day_off","Folga"],["vacation","Férias"],["reserve","Reserva"],["leave","Afastamento"]];
-export const DEFAULT_SCALE_CONFIG={groups:[],offTypes:[],ranges:[],extra:{firstSuffix:"A",secondSuffix:"B",targetMinutes:null,minGapMinutes:null,maxGapMinutes:null}};
-const ROLE_SET=new Set(["driver","collector","inspector","dispatcher","maintenance","planner","manager","seller"]);
+export const DEFAULT_SCALE_CONFIG={groups:[],offTypes:[],ranges:[],validation:levels(null,SCALE_CHECKS),extra:{firstSuffix:"A",secondSuffix:"B",targetMinutes:null,minGapMinutes:null,maxGapMinutes:null}};
+const ROLE_SET=new Set(["driver","collector","inspector","dispatcher","maintenance","planner","scheduler","monitor","legal","manager","seller"]);
 const memberOf=(list,v)=>list.some(([k])=>k===v);
 const object=(v,label)=>{if(!v||typeof v!=="object"||Array.isArray(v))throw new Error(label+" inválido.");return v;};
 const txt=(value,max,label,required=false)=>{
@@ -45,13 +46,13 @@ export function prepareScaleConfig(raw){
  const ranges=raw.ranges.map(r=>{
   const from=number(r.from,0,999999,"Número inicial",false,true),to=number(r.to,from,999999,"Número final",false,true);
   const morningParity=["none","odd","even"].includes(r.morningParity)?r.morningParity:"none";
-  return {dayTypeId:id(r.dayTypeId,"tipo de dia",true),from,to,morningParity};
+  return {dayTypeId:id(r.dayTypeId,"tipo de dia",true),from,to,morningParity,turnBoundary:number(r.turnBoundary??720,0,1439,"Início da tarde",false,true)};
  });
  if(new Set(ranges.map(r=>r.dayTypeId)).size!==ranges.length)throw new Error("Configure apenas uma faixa por tipo de dia.");
  const e=object(raw.extra,"Regra de carro extra");
  const extra={firstSuffix:txt(e.firstSuffix,10,"sufixo da 1ª pegada",true),secondSuffix:txt(e.secondSuffix,10,"sufixo da 2ª pegada",true),targetMinutes:number(e.targetMinutes,1,1440,"Jornada de carro extra",true,true),minGapMinutes:number(e.minGapMinutes,0,1440,"Intervalo mínimo",true,true),maxGapMinutes:number(e.maxGapMinutes,0,1440,"Intervalo máximo",true,true)};
  if(extra.firstSuffix===extra.secondSuffix||extra.minGapMinutes!==null&&extra.maxGapMinutes!==null&&extra.maxGapMinutes<extra.minGapMinutes)throw new Error("Sufixos e intervalo de carro extra inválidos.");
- return {groups,offTypes,ranges,extra};
+ return {groups,offTypes,ranges,extra,validation:levels(raw.validation,SCALE_CHECKS)};
 }
 export function prepareScaleModel(raw){
  object(raw,"Modelo");

@@ -155,7 +155,7 @@ async function sponsorPromotionForUid(uid, verifiedEmail = "", now = Date.now())
 }
 const partnerDataEncryptionKey = defineSecret("PARTNER_DATA_ENCRYPTION_KEY");
 const ACTIVE_INDUSTRIES = new Set(["human_resources", "distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company", "barbershop", "public_transport"]);
-const ACTIVE_MODULES = new Set(["recruitment", "products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management", "quality", "appointments", "services", "loyalty", "transport", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "maintenance"]);
+const ACTIVE_MODULES = new Set(["recruitment", "products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management", "quality", "appointments", "services", "loyalty", "transport", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "transport_video", "transport_legal", "maintenance"]);
 const INDUSTRY_MODULES = {
   human_resources: ["recruitment", "website", "team"],
   distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
@@ -167,7 +167,7 @@ const INDUSTRY_MODULES = {
   real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
   construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
   barbershop: ["customers", "sales", "finance", "reports", "website"],
-  public_transport: ["transport", "quality", "suppliers", "finance", "website", "team", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"],
+  public_transport: ["transport", "quality", "suppliers", "finance", "website", "team", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "transport_video", "transport_legal"],
 };
 const OPTIONAL_INDUSTRY_MODULES = {
   real_estate_agent: ["stock"],
@@ -202,7 +202,7 @@ const PERMISSIONS = [
   "people_development.manage",
   "products.write", "sales.create", "sales.approve", "stock.adjust",
   "employees.manage", "finance.manage", "data.import", "reports.view",
-  "website.manage", "properties.manage", "customers.manage", "tables.configure", "transport.manage", "transport.admin", "transport.staff", "transport.maintenance", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate",
+  "website.manage", "properties.manage", "customers.manage", "tables.configure", "transport.manage", "transport.admin", "transport.staff", "transport.maintenance", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate", "transport.video", "transport.video.request", "transport.legal",
 ];
 const MODULE_PERMISSIONS = {
   recruitment: ["recruitment.manage", "people_development.manage"],
@@ -212,6 +212,7 @@ const MODULE_PERMISSIONS = {
   property_management: ["properties.manage"],
   customers: ["customers.manage"],
   transport: [],
+  transport_video: ["transport.video", "transport.video.request"], transport_legal: ["transport.legal"],
   transport_planning: ["transport.plan"], transport_scheduling: ["transport.shifts"],
   transport_workpoints: ["transport.attendance"], transport_traffic_ops: ["transport.operations"],
   transport_traffic_admin: ["transport.admin"], transport_staff: ["transport.staff", "employees.manage"],
@@ -1809,7 +1810,7 @@ async function handleCommand(req, meter) {
         email: text(p.email, 254),
         phone: text(p.phone ?? previousEmployee.data()?.phone ?? "", 50, false),
         name: text(p.name),
-        role: one(p.role, sectors.includes("public_transport") ? ["manager", "seller", "broker", "planner", "dispatcher", "inspector", "maintenance", "driver", "collector"] : sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) && enabledModules.has("property_management") ? ["manager", "seller", "broker"] : ["manager", "seller"]),
+        role: one(p.role, sectors.includes("public_transport") ? ["manager", "seller", "broker", "planner", "scheduler", "monitor", "legal", "dispatcher", "inspector", "maintenance", "driver", "collector"] : sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector)) && enabledModules.has("property_management") ? ["manager", "seller", "broker"] : ["manager", "seller"]),
         permissions: [...new Set(permissions)],
         active: p.active === true,
         salary: integer(p.salary, 0, 1e11),

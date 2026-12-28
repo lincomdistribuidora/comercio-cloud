@@ -1,3 +1,11 @@
+## 0.80.0
+
+- Transcol: referências configuráveis de numeração por tipo de dia e paridade manhã/tarde, severidades desativada/alerta/obrigatória e validação compartilhada de tabelas, movimentos, jornadas e carro extra.
+- Perfil Escalante, Assistente de Tráfego, Fiscal, Videomonitoramento e Jurídico, com capacidades e módulos próprios, isolamento por estabelecimento e validação no servidor.
+- Administração das empresas/consórcios e prefixos, reconhecimento do formato de frota, procedimentos de vistoria e catraca independentes para soltura/recolhimento.
+- Painel de eventos diários, conferência da arrecadação, resumo por prefixo, filtros, histórico e CSV. Solicitações internas de imagens por veículo/período/motivo e atendimento; acompanhamento jurídico inicial com prazos informados e categorias.
+- Documentação de homologação e limites: sem publicação automática da escala, apuração do realizado, integrações externas, armazenamento de vídeo ou automação processual.
+
 ## 0.79.0
 
 - Transcol: planejamento de modelos de escala por tipo de dia e vigência, cadastro manual de tabelas por OSO e movimentos de viagem, volta direto, garagem e reposicionamento, classificação de KM e conferência de intervalos.

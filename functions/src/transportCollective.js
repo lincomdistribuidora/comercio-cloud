@@ -1,3 +1,5 @@
+import {isTransportOperationalAction,handleTransportOperational} from "./transportOperationalManagement.js";
+import {DEFAULT_OPER_CONFIG,classifyPrefix} from "./domain/transportOperationalRules.js";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue, FieldPath } from "firebase-admin/firestore";
 import { digest } from "./domain/transportPlanningRules.js";
@@ -9,7 +11,7 @@ const BASE_MODULES = ["quality", "suppliers", "finance", "website"];
 const FEATURE_MODULES = [
   "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops",
   "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications",
-  "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal",
+  "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "transport_video", "transport_legal",
 ];
 const DEFAULT_FEATURES = {
   authority: ["transport_planning", "transport_scheduling", "transport_traffic_admin", "transport_staff", "transport_fleet", "transport_communications"],
@@ -20,6 +22,7 @@ const MODULE_PERMISSIONS = {
   recruitment: ["recruitment.manage", "people_development.manage"],
   transport: [],
   transport_planning: ["transport.plan"],
+  transport_video: ["transport.video", "transport.video.request"], transport_legal: ["transport.legal"],
   transport_scheduling: ["transport.shifts"],
   transport_workpoints: ["transport.attendance"],
   transport_traffic_ops: ["transport.operations"],
@@ -241,6 +244,7 @@ export const transportManagement = onCall({ region: "southamerica-east1" }, asyn
     if (config.exists && config.get("driverPortalEnabled") === false) fail("O portal de motorista e cobrador está desabilitado pela empresa.", "permission-denied");
   }
   if (member.role === "inspector" && !legacyTransport && !enabledModules.has("transport_inspector_portal")) fail("O portal de fiscal não foi habilitado pela organização.", "permission-denied");
+  if (isTransportOperationalAction(action)) return handleTransportOperational({action,data:req.data,tenantRef,uid,member,enabledModules,hasPermission});
   if (isTransportScaleAction(action)) return handleTransportScale({ action, data: req.data, tenantRef, uid, member, enabledModules, hasPermission });
   if (isTransportPlanningDataAction(action)) return handleTransportPlanningData({ action, data: req.data, tenantRef, uid, member, enabledModules, hasPermission });
   if (action === "list") {
@@ -310,6 +314,7 @@ export const transportManagement = onCall({ region: "southamerica-east1" }, asyn
   if (!requiredModules.some((module) => enabledModules.has(module))) fail("Este módulo do transporte não está habilitado para a organização.", "permission-denied");
   if (!hasPermission(permissionForKind(kind)) && !(kind === "vehicles" && hasPermission("transport.maintenance")) && !(kind === "employees" && hasPermission("employees.manage"))) fail("Seu perfil não tem permissão para este módulo.", "permission-denied");
   const records = tenantRef.collection("transportData").doc(kind).collection("records");
+  if (kind==="operations" && member.role==="inspector") fail("Fiscal registra vistorias no painel de operação diária.","permission-denied");
   if (action === "delete") {
     if (kind === "vehicles" && !enabledModules.has("transport_fleet")) fail("O perfil de manutenção não pode excluir veículos.", "permission-denied");
     const id = safeText(req.data?.id, 128);
@@ -337,9 +342,16 @@ export const transportManagement = onCall({ region: "southamerica-east1" }, asyn
     fail("Informe código, nome e tipo da linha.");
   if (kind === "lines" && record.circularMode && !["round_trip", "continuous"].includes(record.circularMode)) fail("Modo de operação circular inválido.");
   if (kind === "lines" && record.startDate && record.endDate && record.endDate < record.startDate) fail("O fim da vigência não pode ser anterior ao início.");
+  const warnings=[];
+  if(fleetEdit){
+    if(!record.prefix)fail("Informe o prefixo do veículo.");
+    const config=await tenantRef.collection("transportData").doc("operationalConfiguration").collection("records").doc("config").get();
+    const cfg=config.exists?config.data():DEFAULT_OPER_CONFIG,level=cfg.validation?.prefix||"warn";
+    if(level!=="off"&&!classifyPrefix(record.prefix,cfg).valid){const msg="Prefixo não corresponde ao padrão de frota configurado.";if(level==="required")fail(msg);warnings.push(msg);}
+  }
   if (kind === "vehicleTypes" && (!record.name || !record.category)) fail("Informe nome e categoria do veículo.");
   if (kind === "dayTypes" && (!record.code || !record.name || !/^[A-Z0-9_-]{2,8}$/.test(record.code))) fail("Informe uma sigla de 2 a 8 caracteres e o nome do tipo de dia.");
-  if (kind === "employees" && (!record.name || !record.employeeCode || !["driver", "collector", "inspector", "dispatcher", "maintenance", "planner", "manager", "seller"].includes(record.role))) fail("Informe matrícula, nome e função válida do funcionário.");
+  if (kind === "employees" && (!record.name || !record.employeeCode || !["driver", "collector", "inspector", "dispatcher", "maintenance", "planner", "scheduler", "monitor", "legal", "manager", "seller"].includes(record.role))) fail("Informe matrícula, nome e função válida do funcionário.");
   if (kind === "shifts" && (!record.serviceDate || !record.dayTypeId || !record.lineId)) fail("Informe a data, tipo de dia e linha da escala.");
   if (kind === "shifts" && record.departureTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(record.departureTime)) fail("Informe um horário de saída válido.");
   if (kind === "operations" && (!record.serviceDate || !["delay", "employee_swap", "vehicle_swap", "maintenance", "inspection", "absence", "other"].includes(record.eventType) || !record.location)) fail("Informe a data, ocorrência válida e local.");
@@ -402,5 +414,5 @@ export const transportManagement = onCall({ region: "southamerica-east1" }, asyn
     }, { merge: true });
     else await publicRef.delete();
   }
-  return { id: ref.id, ok: true };
+  return { id: ref.id, ok: true, warnings };
 });

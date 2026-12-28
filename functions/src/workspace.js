@@ -102,7 +102,7 @@ export async function workspaceSnapshot(db, req, meter) {
     real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
     construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
     barbershop: ["customers", "sales", "finance", "reports", "website"],
-    public_transport: ["transport", "quality", "suppliers", "finance", "website", "team", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"],
+    public_transport: ["transport", "quality", "suppliers", "finance", "website", "team", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "transport_video", "transport_legal"],
   };
   const optionalIndustryModules = { real_estate_agent: ["stock"], barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"] };
   const sectors = tenantSectors(settings);
@@ -110,7 +110,7 @@ export async function workspaceSnapshot(db, req, meter) {
   const compatible = new Set([...defaults, ...sectors.flatMap((sector) => optionalIndustryModules[sector] || []), "quality", "recruitment"]);
   const modules = [...new Set(Array.isArray(settings.enabledModules) ? settings.enabledModules : defaults)]
     .filter((module) => compatible.has(module));
-  const transportFeatureModules = ["transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"];
+  const transportFeatureModules = ["transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "transport_video", "transport_legal"];
   const hasGranularTransportModules = transportFeatureModules.some((module) => modules.includes(module));
   if (sectors.includes("public_transport") && modules.includes("transport") && !hasGranularTransportModules) {
     const legacyDefaults = {

@@ -594,7 +594,7 @@ export default function App() {
   // Compatibilidade defensiva: módulos antigos/incompatíveis não aparecem nem em contas já criadas.
   const enabledModules = new Set(normalizeModulesForIndustries(appData?.settings?.enabledModules, sectors));
   const hasModule = (id) => enabledModules.has(id);
-  const canUseTransport = member.role === "owner" || hasModule("transport_communications") || ["transport.manage", "transport.admin", "transport.staff", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.maintenance", "transport.communicate"].some((permission) => can(member, permission));
+  const canUseTransport = member.role === "owner" || hasModule("transport_communications") || ["transport.manage", "transport.admin", "transport.staff", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.maintenance", "transport.communicate", "transport.video", "transport.video.request", "transport.legal"].some((permission) => can(member, permission));
   const isRealEstate = sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector));
   const pages = w.user.platformAdmin ? [
     ["businesses", Building2], ["platform", ShieldCheck],

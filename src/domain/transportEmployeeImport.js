@@ -1,7 +1,7 @@
 // CSV genérico com mapeamento de colunas. Não depende de API ou layout proprietário do Globus.
 const normalize = (v) => String(v || "").normalize("NFD").replace(/\p{M}/gu,"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"");
 const ALIASES = { employeeCode:["matricula","codigo","codfuncionario","codcolaborador","registro","employeecode"], name:["nome","nomecompleto","funcionario","colaborador","name"], role:["funcao","cargo","role"], phone:["telefone","celular","whatsapp","phone"], email:["email","correioeletronico"], active:["ativo","situacao","status","active"] };
-const ROLES = { motorista:"driver", driver:"driver", cobrador:"collector", collector:"collector", fiscal:"inspector", fiscaldeterminal:"inspector", inspector:"inspector", soltador:"dispatcher", soltadordeveiculos:"dispatcher", dispatcher:"dispatcher", manutencao:"maintenance", maintenance:"maintenance", planejamento:"planner", planner:"planner", administrador:"manager", gestor:"manager", manager:"manager", colaborador:"seller", seller:"seller" };
+const ROLES = { motorista:"driver", driver:"driver", cobrador:"collector", collector:"collector", fiscal:"inspector", fiscaldeterminal:"inspector", inspector:"inspector", assistentedetrafego:"dispatcher",escalante:"scheduler",scheduler:"scheduler",videomonitoramento:"monitor",monitor:"monitor",juridico:"legal",legal:"legal",soltador:"dispatcher", soltadordeveiculos:"dispatcher", dispatcher:"dispatcher", manutencao:"maintenance", maintenance:"maintenance", planejamento:"planner", planner:"planner", administrador:"manager", gestor:"manager", manager:"manager", colaborador:"seller", seller:"seller" };
 function parseDelimited(text, delimiter) {
   const rows=[];let row=[],value="",quoted=false,atStart=true;
   const field=()=>{row.push(value.trim());value="";atStart=true;};
@@ -49,4 +49,4 @@ export function previewEmployeeImport({headers,records},mapping,roleMap={}) {
   }
   return {rows:rows.filter(r=>!invalidCodes.has(r.employeeCode)),errors};
 }
-export const employeeRoleChoices=Object.entries({driver:"Motorista",collector:"Cobrador",inspector:"Fiscal",dispatcher:"Soltador",maintenance:"Manutenção",planner:"Planejamento",manager:"Administrador",seller:"Colaborador"});
+export const employeeRoleChoices=Object.entries({driver:"Motorista",collector:"Cobrador",inspector:"Fiscal",dispatcher:"Assistente de Tráfego",scheduler:"Escalante",monitor:"Videomonitoramento",legal:"Jurídico",maintenance:"Manutenção",planner:"Planejamento",manager:"Administrador",seller:"Colaborador"});

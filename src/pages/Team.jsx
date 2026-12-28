@@ -220,7 +220,7 @@ export function Team({ data: d, member, run, busy, tenantId, onRestored }) {
               >
                 <option value="seller">{t("roles.seller")}</option>
                 <option value="manager">{t("roles.manager")}</option>
-                {realEstateEnabled && <option value="broker">{t("roles.broker")}</option>}{transportEnabled && <><option value="planner">Planejamento · GEPLA</option><option value="dispatcher">Operação · soltura</option><option value="inspector">Fiscal de terminal</option><option value="maintenance">Manutenção</option><option value="driver">Motorista</option><option value="collector">Cobrador</option></>}
+                {realEstateEnabled && <option value="broker">{t("roles.broker")}</option>}{transportEnabled && <><option value="planner">Planejamento · GEPLA</option><option value="scheduler">Escalante</option><option value="dispatcher">Assistente de Tráfego</option><option value="monitor">Videomonitoramento</option><option value="legal">Jurídico</option><option value="inspector">Fiscal</option><option value="maintenance">Manutenção</option><option value="driver">Motorista</option><option value="collector">Cobrador</option></>}
               </select>
             </Field>
             <Field
@@ -258,7 +258,7 @@ export function Team({ data: d, member, run, busy, tenantId, onRestored }) {
                     )
                   }
                 />
-                {({ "transport.admin": "Administrar o tráfego e as diretorias", "transport.staff": "Gerenciar equipe e perfis operacionais", "transport.maintenance": "Manutenção da frota", "transport.plan": "Programar linhas e tipos de dia", "transport.fleet": "Gerenciar frota e tipos de veículo", "transport.shifts": "Gerenciar escalas", "transport.operations": "Operar o tráfego e ocorrências", "transport.attendance": "Gerenciar ponto de trabalho", "transport.communicate": "Publicar comunicados de transporte" })[p] || t("permissions." + p)}
+                {({ "transport.admin": "Administrar o tráfego e as diretorias", "transport.staff": "Gerenciar equipe e perfis operacionais", "transport.maintenance": "Manutenção da frota", "transport.plan": "Programar linhas e tipos de dia", "transport.fleet": "Gerenciar frota e tipos de veículo", "transport.shifts": "Gerenciar escalas", "transport.operations": "Operar o tráfego e ocorrências", "transport.attendance": "Gerenciar ponto de trabalho", "transport.communicate": "Publicar comunicados de transporte", "transport.video": "Gerenciar solicitações de imagens", "transport.video.request": "Solicitar imagens (somente próprias)", "transport.legal": "Gerenciar casos jurídicos" })[p] || t("permissions." + p)}
               </label>
             ))}
           </div>
@@ -312,7 +312,7 @@ export function Team({ data: d, member, run, busy, tenantId, onRestored }) {
                   {[e.email, e.username, e.phone].filter(Boolean).join(" · ")}
                 </p>
               </Cell>
-              <Cell>{t("roles." + e.role)}</Cell>
+              <Cell>{({scheduler:"Escalante",dispatcher:"Assistente de Tráfego",monitor:"Videomonitoramento",legal:"Jurídico",inspector:"Fiscal"})[e.role] || t("roles." + e.role)}</Cell>
               <Cell>{money(e.salary, d.settings.currency)}</Cell>
               <Cell>
                 {e.voucherEnabled

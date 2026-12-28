@@ -1,3 +1,5 @@
+import {TransportOperationalWorkspace,OperationalConfiguration} from "../components/TransportOperationalWorkspace";
+import {DEFAULT_OPER_CONFIG,classifyPrefix} from "../domain/transportOperationalRules";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
@@ -19,7 +21,7 @@ const empty = {
   attendance: { serviceDate: new Date().toISOString().slice(0, 10), time: new Date().toTimeString().slice(0, 5), employeeId: "", employeeName: "", eventType: "entry", location: "", notes: "" },
   settings: { dispatcherReminderMinutes: 15, terminalReminderMinutes: 10, attendanceEnabled: true, driverPortalEnabled: true, whatsappMessage: "Olá, {nome}. Você está escalado para a linha {linha} às {hora}, em {local}. A equipe aguarda sua apresentação." },
 };
-const employeeRoles = [["driver","Motorista"],["collector","Cobrador"],["inspector","Fiscal de terminal"],["dispatcher","Soltador de veículos"],["maintenance","Manutenção"],["planner","Planejamento"],["manager","Administrador"],["seller","Colaborador"]];
+const employeeRoles = [["driver","Motorista"],["collector","Cobrador"],["inspector","Fiscal de terminal"],["dispatcher","Assistente de Tráfego"],["scheduler","Escalante"],["monitor","Videomonitoramento"],["legal","Jurídico"],["maintenance","Manutenção"],["planner","Planejamento"],["manager","Administrador"],["seller","Colaborador"]];
 
 
 const transportManagementApi = httpsCallable(firebase.functions, "transportManagement");
@@ -65,9 +67,14 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     (kind !== "attendance" || rows.settings[0]?.attendanceEnabled !== false) &&
     (!selfServiceRole || ["shifts", "attendance"].includes(kind))
   );
-  const section = requestedSection === "communications" || visibleKinds.includes(requestedSection)
+  const explicit=p=>member?.role==="owner"||member?.permissions?.includes(p);
+  const videoManage=enabledTransportModules.has("transport_video")&&explicit("transport.video");
+  const videoAllowed=videoManage||enabledTransportModules.has("transport_video")&&explicit("transport.video.request");
+  const legalAllowed=enabledTransportModules.has("transport_legal")&&explicit("transport.legal");
+  const specialKinds=[...(videoAllowed?["video"]:[]),...(legalAllowed?["legal"]:[])];
+  const section = (requestedSection === "communications" && hasCommunicationModule) || visibleKinds.includes(requestedSection)||specialKinds.includes(requestedSection)
     ? requestedSection
-    : visibleKinds[0] || (hasCommunicationModule ? "communications" : "lines");
+    : visibleKinds[0] || specialKinds[0] || (hasCommunicationModule ? "communications" : "lines");
   function setSection(next) {
     setRequestedSection(next);
     setDraft(empty[next] || empty.lines);
@@ -93,6 +100,10 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
   const [employeeLoading, setEmployeeLoading] = useState(false);
   const [employeeSearch, setEmployeeSearch] = useState("");
   const [employeePage, setEmployeePage] = useState(0);
+  const [operConfig,setOperConfig]=useState(DEFAULT_OPER_CONFIG);
+  const canFleetConfig=enabledTransportModules.has("transport_fleet") && can("transport.fleet");
+  const refreshOperConfig=useCallback(()=>{if(canFleetConfig)void transportManagementApi({action:"operGetConfig",tenantId}).then(r=>setOperConfig(r.data.record)).catch(()=>{});},[tenantId,canFleetConfig]);
+  useEffect(()=>{refreshOperConfig();},[refreshOperConfig]);
   const lineById = useMemo(() => new Map(rows.lines.map(row => [row.id, row])), [rows.lines]);
 
   const refresh = useCallback(async () => {
@@ -151,10 +162,10 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
   }
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void refreshCommunications().catch(cause => setCommunicationError(cause.message || t("transportWorkspace.loadCommunicationsError")));
+      if(hasCommunicationModule) void refreshCommunications().catch(cause => setCommunicationError(cause.message || t("transportWorkspace.loadCommunicationsError")));
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [refreshCommunications, t]);
+  }, [refreshCommunications, t, hasCommunicationModule]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void refresh().catch(cause => setError(cause.message || t("transportWorkspace.loadDataError")));
@@ -169,8 +180,8 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     if (section === "dayTypes") value.weekdays = String(draft.weekdays || "").split(",").map(item => item.trim().toUpperCase()).filter(Boolean);
     if (section === "lines") value.dayTypeIds = String(draft.dayTypeIds || "").split(",").map(item => item.trim()).filter(Boolean);
     try {
-      await transportManagementApi({ action: "save", tenantId, kind: section, id: section === "settings" ? "config" : editingId || undefined, record: value });
-      await refresh(); setDraft(empty[section]); setEditingId(""); setMessage(t("transportWorkspace.recordSaved"));
+      const saved=await transportManagementApi({ action: "save", tenantId, kind: section, id: section === "settings" ? "config" : editingId || undefined, record: value });
+      await refresh(); setDraft(empty[section]); setEditingId(""); setMessage(t("transportWorkspace.recordSaved")+(saved.data?.warnings?.length?" · Atenção: "+saved.data.warnings.join(" "):""));
     } catch (cause) { setError(cause.message || t("transportWorkspace.saveError")); }
     finally { setBusy(false); }
   }
@@ -209,9 +220,11 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
   const mandatory = {departments:["name"],lines:["code","name","routeType"],vehicleTypes:["name","category"],vehicles:["prefix"],dayTypes:["code","name"],employees:["name","employeeCode","role"],shifts:["serviceDate","dayTypeId","lineId"],operations:["serviceDate","eventType","location"],attendance:["serviceDate","time","employeeId","eventType"]};
   const field = (key, label, type = "text", options = null) => {
     const required=(mandatory[section]||[]).includes(key);
-    const style=required?(String(draft[key]??"").trim()?"!border-emerald-500":"!border-amber-500"):"";
+    const prefixBad=section==="vehicles"&&key==="prefix"&&draft.prefix&&!classifyPrefix(draft.prefix,operConfig).valid;
+    const prefixLevel=operConfig.validation?.prefix||"warn";
+    const style=prefixBad&&prefixLevel!=="off"?(prefixLevel==="required"?"!border-red-500":"!border-amber-500"):required?(String(draft[key]??"").trim()?"!border-emerald-500":"!border-red-500"):"";
     const change=e=>setDraft(current=>({...current,[key]:type==="number"?Number(e.target.value):e.target.value,...(key==="employeeId"?{employeeName:rows.employees.find(item=>item.id===e.target.value)?.name||""}:{})}));
-    return <Field key={key} required={required} label={t(`transportWorkspace.fields.${fieldLabels[label] || "generic"}`, { defaultValue: label })}>
+    return <Field key={key} required={required} hint={prefixBad&&prefixLevel!=="off"?"Prefixo fora do padrão configurado.":undefined} label={t(`transportWorkspace.fields.${fieldLabels[label] || "generic"}`, { defaultValue: label })}>
       {options ? <select required={required} className={style} value={draft[key] ?? ""} onChange={change}>{options.map(([value,text]) => <option key={value} value={value}>{t(`transportWorkspace.values.${value}`, { defaultValue: text })}</option>)}</select>
         : type === "checkbox" ? <input type="checkbox" checked={draft[key] === true} onChange={e => setDraft(current => ({ ...current, [key]: e.target.checked }))}/>
         : <input required={required} className={style} type={type} value={draft[key] ?? ""} onChange={change}/>}
@@ -281,16 +294,18 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     </div>;
   }
 
-  if (!visibleKinds.length && !hasCommunicationModule) return <main className="rounded-xl border border-slate-200 p-5 text-sm text-slate-500 dark:border-slate-700">{t("transportWorkspace.noModules")}</main>;
+  if (!visibleKinds.length && !hasCommunicationModule && !specialKinds.length) return <main className="rounded-xl border border-slate-200 p-5 text-sm text-slate-500 dark:border-slate-700">{t("transportWorkspace.noModules")}</main>;
 
   return <main className="space-y-5">
     <header><p className="text-xs font-semibold uppercase tracking-wide text-brand">{t("transportWorkspace.title", { name: tenantName })}</p><h1 className="text-3xl font-bold">{t("transportWorkspace.subtitle")}</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-300">{t("transportWorkspace.description")}</p></header>
-    <nav className="flex flex-wrap gap-2">{visibleKinds.map(kind => <Button key={kind} secondary={section !== kind} onClick={() => setSection(kind)}>{kind === "vehicles" && enabledTransportModules.has("maintenance") && !enabledTransportModules.has("transport_fleet") ? t("transportWorkspace.sections.maintenance") : LABELS[kind]}</Button>)}{hasCommunicationModule && <Button secondary={section !== "communications"} onClick={() => setSection("communications")}>{t("transportWorkspace.sections.communications")}</Button>}</nav>
+    <nav className="flex flex-wrap gap-2">{visibleKinds.map(kind => <Button key={kind} secondary={section !== kind} onClick={() => setSection(kind)}>{kind === "vehicles" && enabledTransportModules.has("maintenance") && !enabledTransportModules.has("transport_fleet") ? t("transportWorkspace.sections.maintenance") : LABELS[kind]}</Button>)}{specialKinds.map(k=><Button key={k} secondary={section!==k} onClick={()=>setSection(k)}>{k==="video"?"Videomonitoramento":"Jurídico"}</Button>)}{hasCommunicationModule && <Button secondary={section !== "communications"} onClick={() => setSection("communications")}>{t("transportWorkspace.sections.communications")}</Button>}</nav>
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
     {message && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">{message}</p>}
-    {section === "communications" ? renderCommunications() : <>
-    {section === "shifts" && enabledTransportModules.has("transport_scheduling") && can("transport.shifts") && !selfServiceRole && !readOnlyShiftRole && <TransportScaleWorkspace key={tenantId} api={transportManagementApi} tenantId={tenantId} days={rows.dayTypes} employees={rows.employees} employeeCursor={employeeCursor} loadEmployees={()=>loadEmployees(true)} employeeLoading={employeeLoading}/>}
+    {specialKinds.includes(section)?<TransportOperationalWorkspace key={tenantId+":"+section} api={transportManagementApi} tenantId={tenantId} kind={section} member={member} manager={section!=="video"||videoManage}/>:section === "communications" ? renderCommunications() : <>
+    {section === "shifts" && enabledTransportModules.has("transport_scheduling") && can("transport.shifts") && !selfServiceRole && !readOnlyShiftRole && <TransportScaleWorkspace canConfigure={enabledTransportModules.has("transport_traffic_admin")&&can("transport.admin")} key={tenantId} api={transportManagementApi} tenantId={tenantId} days={rows.dayTypes} employees={rows.employees} employeeCursor={employeeCursor} loadEmployees={()=>loadEmployees(true)} employeeLoading={employeeLoading}/>}
     {section === "lines" && canUseKind("lines") && <TransportPontualCatalog key={tenantId} api={transportManagementApi} tenantId={tenantId}/>}
+    {section === "operations" && <TransportOperationalWorkspace key={tenantId+":traffic"} api={transportManagementApi} tenantId={tenantId} kind="traffic" member={member} vehicles={rows.vehicles} employees={rows.employees}/>}
+    {section === "settings" && canUseKind("settings") && <OperationalConfiguration api={transportManagementApi} tenantId={tenantId} onSaved={refreshOperConfig}/>}
     {section === "settings" && canUseKind("settings") && <TransportWorkRules key={tenantId} api={transportManagementApi} tenantId={tenantId}/>}
     {section === "employees" && canUseKind("employees") && <TransportEmployeeImporter key={tenantId} api={transportManagementApi} tenantId={tenantId} onImported={refresh}/>}
     {["employees","shifts","attendance"].includes(section) && !selfServiceRole && <Card title="Consultar colaboradores por nome ou matrícula" defaultOpen={section==="employees"}>
@@ -299,16 +314,16 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
       </div><p className="mt-2 text-xs text-slate-500">{rows.employees.length} colaboradores carregados · {filteredEmployees.length} encontrados{employeeCursor ? " · carregue o restante para pesquisar em toda a empresa" : ""}{section!=="employees" && filteredEmployees.length>100 ? " · filtre para localizar a matrícula desejada" : ""}</p>
     </Card>}
 
-    {!(selfServiceRole && section === "shifts") && !(readOnlyShiftRole && section === "shifts") && <Card defaultOpen={Boolean(editingId)} title={section === "shifts" ? (editingId ? "Editar escala diária individual" : "Cadastro individual da escala diária") : editingId ? "Editar " + LABELS[section].toLowerCase() : "Novo cadastro · " + LABELS[section].toLowerCase()}>
+    {!(member?.role==="inspector"&&section==="operations") && !(selfServiceRole && section === "shifts") && !(readOnlyShiftRole && section === "shifts") && <Card defaultOpen={Boolean(editingId)} title={section === "shifts" ? (editingId ? "Editar escala diária individual" : "Cadastro individual da escala diária") : editingId ? "Editar " + LABELS[section].toLowerCase() : "Novo cadastro · " + LABELS[section].toLowerCase()}>
       <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
         {renderForm()}
-        <div className="sm:col-span-2 flex gap-2"><Button disabled={busy}>{busy ? t("transportWorkspace.saving") : editingId ? t("transportWorkspace.saveChanges") : t("transportWorkspace.saveRecord")}</Button>{editingId && <Button type="button" secondary onClick={() => { setDraft(empty[section]); setEditingId(""); }}>{t("transportWorkspace.cancelEdit")}</Button>}</div>
+        <div className="sm:col-span-2 flex gap-2"><Button disabled={busy||(section==="vehicles"&&operConfig.validation?.prefix==="required"&&!classifyPrefix(draft.prefix,operConfig).valid)}>{busy ? t("transportWorkspace.saving") : editingId ? t("transportWorkspace.saveChanges") : t("transportWorkspace.saveRecord")}</Button>{editingId && <Button type="button" secondary onClick={() => { setDraft(empty[section]); setEditingId(""); }}>{t("transportWorkspace.cancelEdit")}</Button>}</div>
       </form>
     </Card>}
     {section === "shifts" && (selfServiceRole || readOnlyShiftRole) && <p className="rounded-xl border border-sky-400/40 bg-sky-50 p-4 text-sm text-sky-900 dark:bg-sky-950/30 dark:text-sky-100">{selfServiceRole ? t("transportWorkspace.driverShiftHelp") : t("transportWorkspace.readOnlyShiftHelp")}</p>}
     <Card title={LABELS[section]}>
       {selected.length === 0 && <p className="mb-3 text-sm text-slate-500">{t("transportWorkspace.empty")}</p>}
-      <Records rows={selected} emptyText={t("transportWorkspace.noRecordsFound")} onEdit={edit} onDelete={remove} onReuse={section === "lines" ? reuse : null} onWhatsApp={section === "shifts" && can("transport.operations") ? contact : null} canWhatsApp={section === "shifts" && can("transport.operations") ? reminderDue : null} canEdit={!(selfServiceRole || (readOnlyShiftRole && section === "shifts") || (selfServiceRole && section === "attendance"))} canDelete={!(selfServiceRole || (readOnlyShiftRole && section === "shifts"))}/>
+      <Records rows={selected} emptyText={t("transportWorkspace.noRecordsFound")} onEdit={edit} onDelete={remove} onReuse={section === "lines" ? reuse : null} onWhatsApp={section === "shifts" && can("transport.operations") ? contact : null} canWhatsApp={section === "shifts" && can("transport.operations") ? reminderDue : null} canEdit={!(member?.role==="inspector"&&section==="operations")&&!(selfServiceRole || (readOnlyShiftRole && section === "shifts") || (selfServiceRole && section === "attendance"))} canDelete={!(member?.role==="inspector"&&section==="operations")&&!(selfServiceRole || (readOnlyShiftRole && section === "shifts"))}/>
       {section === "employees" && filteredEmployees.length > 50 && <div className="mt-3 flex items-center justify-between gap-2"><Button secondary type="button" disabled={employeePage===0} onClick={()=>setEmployeePage(page=>page-1)}>Anterior</Button><span className="text-sm">{employeePage+1} / {Math.ceil(filteredEmployees.length/50)}</span><Button secondary type="button" disabled={(employeePage+1)*50>=filteredEmployees.length} onClick={()=>setEmployeePage(page=>page+1)}>Próxima</Button></div>}
     </Card>
     {section === "lines" && sharedLines.length > 0 && <Card title={t("transportWorkspace.publishedByAuthorities")}><p className="mb-3 text-sm text-slate-500">{t("transportWorkspace.regionalScheduleHelp")}</p><Records rows={sharedLines} emptyText="" onEdit={() => {}} onDelete={() => {}} onReuse={importShared} canEdit={false} canDelete={false} /></Card>}

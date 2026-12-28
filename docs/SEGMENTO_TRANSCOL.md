@@ -1,5 +1,5 @@
 # Órbita — transporte coletivo / Transcol
-Revisão específica: 28/12/2026 · referência v0.79.0 (branch dev). Esta página é um inventário de implementação, não uma confirmação de implantação ou homologação.
+Revisão específica: 28/12/2026 · referência v0.80.0 (branch dev). Esta página é um inventário de implementação, não uma confirmação de implantação ou homologação.
 
 ## Fluxo e responsabilidades
 
@@ -14,6 +14,7 @@ Organizações operadoras, órgão gestor e entidades regionais têm perfis e m�
 | Planejamento / Itinerários Pontual | Importação KML regional por linha → itinerário → vigência, prévia com contagens, filtro opcional por códigos de linha, lotes de 15, consulta paginada de metadados e desenho do trajeto sob demanda. |
 | Administração de tráfego | Regras de convenção/escala por data de vigência: jornada normal, limites de extras diário/mensal, adicionais, divisor mensal, salário-base motorista/cobrador, pesos de viagem e mínimo de cumprimento Pleno. Revisões auditáveis por data. |
 | Colaboradores | Importação CSV genérica com mapeamento de colunas e funções, prévia, preservação de zeros à esquerda, validação de matrícula/nome/função, lotes de 40, atualização por matrícula, detecção de duplicidade. Consulta em páginas de 250 além dos 500 iniciais; cadastro individual e seleção pesquisável nas escalas/ponto. |
+| Operação, imagens e jurídico | Eventos diários manuais, fiscalização, catraca, conferência da arrecadação, solicitações internas de imagem e acompanhamento jurídico, permissões e histórico. [Guia e limites atuais](TRANSCOL_OPERACAO.md). |
 | Usabilidade | Campos obrigatórios marcados, contagens, status de processamento, mensagens de erro e ações explícitas antes de persistir dados. |
 
 ### Itinerários: modelo e importação
@@ -70,3 +71,7 @@ npm run build -- --mode emulator
 Testes unitários e simulador de Firestore da entrega: importador KML, datas/validade, deduplicação, fechamento de vigência, conflito, isolamento por tenant, regras/revisões e permissões, mapeamento CSV, matrículas, mais de 1.000 colaboradores sintéticos, paginação. Teste manual: no emulador, habilitar módulos de planejamento, administração e funcionários no segmento de transporte; importar um subconjunto de linhas, conferir histórico, reimportar sem criar novos documentos, salvar regras com duas vigências, importar colaboradores sem dados sensíveis reais primeiro e testar a seleção na escala.
 
 A callable alterada é `transportManagement`. Não é necessário fazer deploy de Functions não alteradas. O deploy deve seguir o fluxo habitual dev → PR → main e suas validações. Não há alteração nas regras de Storage ou Firestore nesta entrega.
+
+## Complemento v0.80.0
+
+Veja [Operação, videomonitoramento e jurídico](TRANSCOL_OPERACAO.md) e o [guia da escala](TRANSCOL_ESCALA.md). Defaults de referência DU/SAB/DOM, paridade e severidades editáveis; novas áreas iniciadas para homologação. A publicação automática de escalas, apuração do realizado, R$/KM e integração com sistemas externos continuam pendentes.

@@ -48,6 +48,8 @@ export const MODULES = Object.freeze([
   { id: "pet_care", label: "Serviços e histórico pet", active: false },
   { id: "transport", label: "Transporte coletivo · acesso ao espaço", active: true },
   { id: "transport_planning", label: "Programação de linhas e itinerários", active: true },
+  { id: "transport_video", label: "Videomonitoramento", active: true },
+  { id: "transport_legal", label: "Jurídico", active: true },
   { id: "transport_scheduling", label: "Criação e gestão de escalas", active: true },
   { id: "transport_workpoints", label: "Ponto de trabalho", active: true },
   { id: "transport_traffic_ops", label: "Operacional do tráfego", active: true },
@@ -74,7 +76,7 @@ const PRESETS = Object.freeze({
   construction_company: [...COMMERCE, "property_management"],
   barbershop: ["customers", "sales", "finance", "reports", "website"],
   phone_accessories: [...COMMERCE],
-  public_transport: ["quality", "suppliers", "finance", "website", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "transport"],
+  public_transport: ["quality", "suppliers", "finance", "website", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "transport_video", "transport_legal", "transport"],
 });
 
 // Corretoras podem ativar estoque manualmente, mas ele não é habilitado por padrão.
@@ -98,6 +100,7 @@ const INDUSTRY_PERMISSIONS = Object.freeze({
   customers: ["customers.manage"],
   transport: [],
   transport_planning: ["transport.plan"],
+  transport_video: ["transport.video", "transport.video.request"], transport_legal: ["transport.legal"],
   transport_scheduling: ["transport.shifts"],
   transport_workpoints: ["transport.attendance"],
   transport_traffic_ops: ["transport.operations"],
@@ -123,7 +126,7 @@ export const TRANSPORT_BASE_MODULES = Object.freeze(["transport", "quality", "su
 const TRANSPORT_MODULE_DEFAULTS = Object.freeze({
   authority: ["transport_planning", "transport_scheduling", "transport_traffic_admin", "transport_staff", "transport_fleet", "transport_communications"],
   union: ["transport_staff", "transport_communications"],
-  operator: ["transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"],
+  operator: ["transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "transport_video", "transport_legal"],
 });
 export function transportModulesForCustomerType(customerType) {
   return [...TRANSPORT_BASE_MODULES, ...(TRANSPORT_MODULE_DEFAULTS[customerType] || [])];

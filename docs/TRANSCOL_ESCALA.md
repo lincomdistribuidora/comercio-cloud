@@ -1,5 +1,5 @@
 # Escala operacional — Transcol / Órbita
-Revisão 28/12/2026 — v0.79.0, branch dev. Guia de homologação e inventário do planejamento; não representa implantação em produção.
+Revisão 28/12/2026 — v0.80.0, branch dev. Guia de homologação e inventário do planejamento; não representa implantação em produção.
 
 ## Separação operacional
 
@@ -11,7 +11,7 @@ Revisão 28/12/2026 — v0.79.0, branch dev. Guia de homologação e inventário
 | Movimento | Partida/chegada programadas, linha/itinerário quando se tratar de viagem, locais, KM e classificação. Inclui Volta direto, saída/recolhimento à garagem e reposicionamento. |
 | Jornada / escala individual do modelo | Número/nome da escala da pessoa, função, grupo, categoria, colaborador opcional e uma ou mais pegadas, cada qual com horários e tabela de carro opcional. Carro extra possui duas pegadas A/B configuráveis e o mesmo colaborador. |
 | Quadro de equipe | Efetivos, folguistas, feristas e reservas, grupo, disponibilidade, tipo de folga, período e referência ao colaborador. |
-| Operação diária | Cadastro individual/ocorrências existente no Órbita; **não é publicado nem preenchido automaticamente a partir do modelo**. A futura planilha do assistente de tráfego orientará esta integração. |
+| Operação diária | Cadastro individual/ocorrências e [novo painel de eventos diários](TRANSCOL_OPERACAO.md); **não é publicado nem preenchido automaticamente a partir do modelo**. A futura planilha do assistente de tráfego orientará esta integração. |
 
 O modelo é um planejamento, não registro de operação efetiva, jornada efetivamente cumprida, folha, notificação ou prova de KM a remunerar. Nenhum dado real enviado para homologação foi incluído no repositório.
 
@@ -21,7 +21,7 @@ Em uma organização de transporte coletivo aprovada, habilite Planejamento, Esc
 
 1. No Planejamento → Tipos de dia, cadastrar código e descrição conforme a organização. Ex.: DU — Dia útil, SAB — Sábado, DOM — Domingo, SAB-AT — Sábado atípico. Não existe lista fechada de tipos.
 2. Configurações → Convenção, jornada e apuração (administração): cadastrar 07:20 ou 07:00 segundo as datas e parâmetros informados pela empresa. A jornada normal e pesos aplicáveis ao início da vigência do modelo são retornados à tela da escala, sem divulgar salários.
-3. Na Escala → **Configurações da escala**, criar grupos (código/nome), tipos de folga (código/nome), faixas de numeração opcionais por tipo de dia e paridade de manhã se confirmada. Exemplos fornecidos: DU 100–499, SAB 500–699, DOM 800–999. Não se impõe faixa nem paridade; números fora da faixa geram indicação. Nomes não numéricos são permitidos.
+3. Na Escala → **Configurações da escala**, criar grupos (código/nome), tipos de folga (código/nome), faixas de numeração personalizadas por tipo de dia e paridade. Padrões iniciais de referência: DU 100–499, SAB 500–699, DOM 800–999, ímpar manhã / par tarde a partir de 12h (confirmar/inverter/desativar). Tipo de dia customizado pode receber sua própria faixa. Use Carregar padrões DU/SAB/DOM para editar. Faixa de jornada e paridade são alertas por padrão; faixa de tabela é desativada por padrão, pois os números do Pontual podem diferir. Nomes não numéricos são permitidos se a validação de faixa não for obrigatória. Configure severidades: desativado, alerta amarelo, obrigatório vermelho. Regras estruturais de integridade sempre bloqueiam.
 4. Carro extra: configurar sufixos A/B (editáveis), jornada trabalhada de referência, intervalo mínimo/máximo em minutos. Deixar parâmetros não confirmados em branco. Não se presumem limites legais nem horário de quatro horas. A mudança da convenção deverá ser homologada com DP.
 
 ## 2. Criar modelo inteiramente manual
@@ -91,3 +91,7 @@ Armazenamento: `tenants/{tenantId}/transportData/scaleModels/records/{modelId}` 
 - Planilha do assistente de tráfego para **Operação diária**: instância de modelo por data, substituição de equipe/veículo, partidas, ocorrências, apuração de realizado. Importação e histórico do realizado, bilhetagem e comparação programado × realizado.
 - Critérios de jornada/intervalos reais, fiscalização e rateio CCT, relatos e notificações, cálculo de remuneração validado. A equivalência circular/trecho não define KM oficial ou remuneração.
 - Internacionalização completa, otimização de tela e homologação no Firebase Emulator/ambiente real. Não há deploy nesta entrega.
+
+## Validações v0.80.0
+
+O perfil Escalante (scheduler) recebe capacidade de escala; somente administrador autorizado altera as regras. A paridade é comparada ao início do movimento/jornada antes de 24h; jornada extra não usa essa comparação. Horários inválidos e conflito de jornada do mesmo colaborador bloqueiam independentemente da severidade. O servidor reaplica os níveis quando salva tabelas/jornadas manuais. A importação Pontual histórica preserva a programação de origem, inclusive pendências, que são mostradas na lista e corrigidas na edição; não é publicação. Não há autoalocação, aprovação conforme convenção, nem impedimento de uso operacional de um modelo ainda não publicado.

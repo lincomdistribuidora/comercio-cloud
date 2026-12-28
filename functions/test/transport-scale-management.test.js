@@ -49,3 +49,12 @@ test("bloqueia portal e outro estabelecimento; valida tempos e carro extra",asyn
  await assert.rejects(call("scaleSaveRecord",{modelId,kind:"duties",record:{...employee,code:"9",dutyType:"extra",segments:[{startMinute:1,endMinute:100,tableId:""}]}}),/duas pegadas/);
  assert.equal(clockMinute("25:30"),1530);
 });
+test("severidade de escala bloqueia no backend, alerta permite e escalante não configura",async()=>{
+ const {call}=context();const {id:modelId}=await call("scaleSaveModel",{record:modelDraft});
+ const duty={...employee,groupCode:"",code:"500",dutyType:"normal",segments:[{startMinute:800,endMinute:1100,tableId:"",label:""}],active:true};
+ await call("scaleSaveConfig",{record:{...DEFAULT_SCALE_CONFIG,validation:{dutyRange:"required"}}});
+ await assert.rejects(call("scaleSaveRecord",{modelId,kind:"duties",record:duty}),/fora da faixa/);
+ await call("scaleSaveConfig",{record:{...DEFAULT_SCALE_CONFIG,validation:{dutyRange:"warn"}}});
+ const result=await call("scaleSaveRecord",{modelId,kind:"duties",record:duty});assert.ok(result.issues.some(i=>i.key==="dutyRange"&&i.level==="warn"));
+ await assert.rejects(call("scaleSaveConfig",{record:DEFAULT_SCALE_CONFIG},{member:{role:"scheduler"},hasPermission:p=>p==="transport.shifts"}),/administração/);
+});
