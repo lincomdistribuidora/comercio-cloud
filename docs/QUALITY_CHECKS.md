@@ -1,6 +1,6 @@
 # Qualidade de código e relatórios locais
 
-**Revisado em:** 10/12/2026 · pacote `0.37.4` · branch `dev`.
+**Revisado em:** 28/12/2026 · pacote `0.83.1` · branch `dev`.
 
 O comando `npm run quality:report` reúne ESLint, testes da raiz, verificação/testes das Functions, build do modo emulator e Sonar (quando há `SONAR_TOKEN`). Os artefatos vão para `temp/quality-reports/`. Leia o resultado de cada etapa separadamente: um ESLint com saída zero não comprova que testes, build ou Sonar terminaram sem falha.
 
@@ -50,7 +50,20 @@ New-Item -ItemType Directory -Force temp/quality-reports | Out-Null
 node .\node_modules\eslint\bin\eslint.js . --format json --output-file .\temp\quality-reports\eslint.json
 ```
 
-O código de saída `0` do ESLint pode ocorrer mesmo que existam warnings. Para afirmar que não há avisos, some os campos `warningCount` e `errorCount` em todos os objetos de `eslint.json`. Em 08/12/2026, o relatório local enviado para esta revisão listou 266 arquivos com 0 erros, 0 warnings e 0 erros fatais.
+Desde a 0.83.1, tanto `npm run lint` como o relatório de qualidade usam `--max-warnings 0`: qualquer aviso do ESLint reprova o comando. A auditoria da raiz e das Functions deve informar zero vulnerabilidades no momento da execução. O resultado não garante que novas vulnerabilidades não sejam publicadas depois.
+
+## Integração real emulada antes da PR
+
+Feche os emuladores que estejam usando a porta 8080. Com Firebase CLI disponível no PATH e Java compatível com a versão instalada, execute na raiz, em uma árvore Git limpa:
+
+```powershell
+npm run quality:integration
+npm run quality:verify
+```
+
+O comando inicia somente o Firestore Emulator com o projeto fictício `demo-orbita`, executa o relatório completo com ZIP e encerra o emulador. Nunca use um ID de produção para esse teste. As verificações de criação/site/regras/isolamento, migração concorrente e idempotência offline usam o Firestore real emulado; a migração consulta as páginas de produtos, clientes e financeiro separadamente e confirma que os dados privados não são retornados na visão geral. As negativas de permissão esperadas podem gerar logs do SDK e são parte dos testes de isolamento, não avisos do ESLint.
+
+O teste de simulação Bash é destinado a Linux/macOS/WSL (é ignorado pelo Node no Windows); o teste MP4 requer FFmpeg e FFprobe no PATH; o teste local da voz Kokoro exige o modelo opcional preparado. Confira explicitamente a contagem de testes ignorados. O Sonar requer seu próprio token e nunca deve ser considerado aprovado quando não executado.
 
 ## SonarQube Cloud
 

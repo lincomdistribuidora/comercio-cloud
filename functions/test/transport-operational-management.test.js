@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {handleTransportOperational} from "../src/transportOperationalManagement.js";
+import {DEFAULT_OPER_CONFIG,classifyPrefix,prepareOperation,operationIssues,requestedMinutes} from "../src/domain/transportOperationalRules.js";
+import {scaleIssues,scaleRange,expectedTurn} from "../src/domain/transportValidation.js";
+import {rolePermissions} from "../../src/domain/policy.js";
+import {MemoryFirestore} from "./memoryFirestore.js";
+const tenant=(db,name)=>db.doc("tenants/"+name);
+function context(){
+ const db=new MemoryFirestore(),tenantRef=tenant(db,"test"),mods=new Set(["transport_traffic_admin","transport_traffic_ops","transport_inspector_portal","transport_video","transport_legal","transport_fleet"]);
+ const call=(action,data={},member={role:"owner",name:"Administrador"},uid="owner",ref=tenantRef,enabledModules=mods)=>handleTransportOperational({action,data,tenantRef:ref,member,uid,enabledModules,hasPermission:p=>member.role==="owner"||member.permissions?.includes(p),db});
+ return {call,db};
+}
+const traffic={kind:"release",serviceDate:"2026-12-28",time:"05:30",prefix:"16000",tableCode:"101",driverCode:"001",collectorCode:"002",location:"Garagem",inspection:"",counter:null,notes:""};
+const video={from:"2026-12-28T05:00",to:"2026-12-28T06:30",prefix:"16000",reason:"Ocorrência operacional",requester:"Teste",description:"Solicitação fictícia",status:"pending",image:"unknown"};
+const legal={reference:"TEST-01",title:"Caso fictício",category:"Cível",status:"open",opened:"2026-12-28",deadline:"2027-01-15",responsible:"Equipe",nextAction:"Verificar"};
+test("referências editáveis da frota e paridade padrão, inversão e desligamento",()=>{
+ assert.equal(classifyPrefix("16000").operator.name,"Santa Paula");assert.match(classifyPrefix("1600").type,/Mão na Roda/);
+ assert.equal(classifyPrefix("16000",{...DEFAULT_OPER_CONFIG,ownPrefix:"15"}).valid,false);
+ const model={dayTypeId:"du",dayTypeCode:"DU"},duty={code:"101",dutyType:"normal",segments:[{startMinute:810,endMinute:1200}],employeeCode:"001"};
+ assert.equal(expectedTurn("101",scaleRange({},model.dayTypeId,model.dayTypeCode)),"Manhã");
+ assert.ok(scaleIssues("duties",duty,{},model).some(x=>x.key==="dutyParity"));
+ const config={ranges:[{dayTypeId:"du",from:100,to:499,morningParity:"even",turnBoundary:720}]};
+ assert.equal(expectedTurn("101",scaleRange(config,"du","DU")),"Tarde");
+ assert.ok(!scaleIssues("duties",duty,config,model).some(x=>x.key==="dutyParity"));
+ assert.ok(!scaleIssues("duties",duty,{validation:{dutyParity:"off"}},model).some(x=>x.key==="dutyParity"));
+});
+test("operações por data, obrigatoriedade de vistoria/catraca separada, fiscal limitado e histórico",async()=>{
+ const {call}=context(),fiscal={role:"inspector",permissions:rolePermissions("inspector")};
+ await call("operSaveConfig",{record:{...DEFAULT_OPER_CONFIG,validation:{...DEFAULT_OPER_CONFIG.validation,releaseInspection:"required",returnCounter:"required"}}});
+ await assert.rejects(call("operSave",{kind:"traffic",record:traffic}),/vistoria/);
+ const {id}=await call("operSave",{kind:"traffic",record:{...traffic,inspection:"ok"}});
+ await assert.rejects(call("operSave",{kind:"traffic",record:traffic},fiscal,"fiscal"),/somente fiscalizações/);
+ await assert.rejects(call("operSave",{kind:"traffic",id,version:1,record:{...traffic,kind:"inspection",inspection:"ok"}},fiscal,"fiscal"),/somente fiscalizações/);
+ await call("operSave",{kind:"traffic",record:{...traffic,kind:"inspection",inspection:"issue"}},fiscal,"fiscal");
+ await assert.rejects(call("operSave",{kind:"traffic",record:{...traffic,kind:"return"} }),/catraca/);
+ await call("operSave",{kind:"traffic",record:{...traffic,kind:"return",counter:0}});
+ await call("operSave",{kind:"traffic",id,version:1,record:{...traffic,inspection:"ok",notes:"Revisado"}});
+ await assert.rejects(call("operSave",{kind:"traffic",id,version:1,record:{...traffic,inspection:"ok"} }),/outro usuário/);
+ assert.equal((await call("operHistory",{kind:"traffic",id})).rows.length,1);
+ assert.equal((await call("operList",{kind:"traffic",date:traffic.serviceDate})).rows.length,3);
+ assert.equal((await call("operList",{kind:"traffic",date:"2026-12-29"})).rows.length,0);
+ assert.equal(prepareOperation({...traffic,kind:"cash",cashCents:0}).cashCents,0);
+ assert.ok(operationIssues({...traffic,kind:"cash",cashCents:null}).some(x=>x.key==="cash"));
+});
+test("videomonitoramento: solicitante só vê próprios pedidos; não falsifica situação; jurídico isolado",async()=>{
+ const {call,db}=context(),requester={role:"scheduler",name:"Solicitante",permissions:["transport.video.request"]},monitor={role:"monitor",permissions:rolePermissions("monitor")},jur={role:"legal",permissions:rolePermissions("legal")};
+ const {id}=await call("operSave",{kind:"video",record:{...video,status:"completed",image:"yes",requester:"Outra pessoa"}},requester,"u1");
+ await call("operSave",{kind:"video",record:video},requester,"u2");
+ const own=(await call("operList",{kind:"video"},requester,"u1")).rows;assert.equal(own.length,1);assert.equal(own[0].status,"pending");assert.equal(own[0].requester,"Solicitante");assert.ok(!("evidenceRef" in own[0]));
+ await assert.rejects(call("operSave",{kind:"video",id,version:1,record:video},requester,"u1"),/não pode alterar/);
+ await assert.rejects(call("operHistory",{kind:"video",id},requester,"u1"),/restrito/);
+ await assert.rejects(call("operSave",{kind:"video",id,version:1,record:{...video,status:"completed"}},monitor,"m"),/localizadas/);
+ await call("operSave",{kind:"video",id,version:1,record:{...video,status:"completed",image:"yes",evidenceRef:"ARQ-1"}},monitor,"m");
+ assert.equal(requestedMinutes(video),90);assert.equal((await call("operList",{kind:"video"},monitor,"m")).rows.length,2);
+ await assert.rejects(call("operList",{kind:"video"},jur,"j"),/Sem permissão/);
+ await assert.rejects(call("operList",{kind:"legal"},monitor,"m"),/Sem permissão/);
+ await call("operSave",{kind:"legal",record:legal},jur,"j");
+ assert.equal((await call("operList",{kind:"legal"},jur,"j")).rows.length,1);
+ assert.equal((await call("operList",{kind:"legal"},jur,"j",tenant(db,"other"))).rows.length,0);
+ await assert.rejects(call("operList",{kind:"legal"},jur,"j",tenant(db,"test"),new Set(["transport_video"])),/Sem permissão/);
+ await assert.rejects(call("operSaveConfig",{record:DEFAULT_OPER_CONFIG},monitor,"m"),/exclusiva/);
+});

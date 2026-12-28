@@ -1,3 +1,4 @@
+import { effectiveModulesForSettings } from "./domain/industryCatalog.js";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { randomUUID } from "node:crypto";
@@ -16,6 +17,7 @@ export const storeCommunication = onCall({ region:"southamerica-east1" }, async 
   const [ts, ms] = await Promise.all([tenant.get(), tenant.collection("members").doc(uid).get()]);
   const member = ms.data();
   if (!ts.exists || ts.data().archived || member?.active !== true) fail("Acesso à empresa negado.");
+  if (!effectiveModulesForSettings(ts.data()).includes("communication")) fail("Comunicação desativada para esta empresa.", "failed-precondition");
   const owner = member.role === "owner" && ts.data().ownerUid === uid;
   let employeeUid = uid;
   if (!owner && (member.storeAccessUid === uid || uid.startsWith("orbita_emp_"))) {

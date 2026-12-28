@@ -101,7 +101,7 @@ function News({ posts }) {
         )}
       </div>
       <article
-        className="grid gap-6 sm:grid-cols-2"
+        className="orbita-adaptive-grid grid gap-6 sm:grid-cols-2"
         aria-live={playing ? "off" : "polite"}
       >
         {post.image && (
@@ -221,7 +221,7 @@ function PropertyRoomPreview({ property, tenantId }) {
     <p className="mt-1 text-sm opacity-75">{t("storefront.roomModelHelp")}</p>
     <div className="mt-3 flex max-w-full gap-2 overflow-x-auto pb-1">{rooms.map((item, index) => <button key={item.id} type="button" className={"shrink-0 rounded-full border px-3 py-2 text-sm " + (index === roomIndex ? "bg-brand text-white" : "")} onClick={() => { setRoomIndex(index); setFace("north"); }}>{item.name || t("propertyManagement.roomScan.types." + item.type)}</button>)}</div>
     <p className="mt-2 text-sm font-medium">{t("storefront.roomDimensions", { length: (room.lengthCm / 100).toFixed(2), width: (room.widthCm / 100).toFixed(2), height: (room.heightCm / 100).toFixed(2) })}</p>
-    <div className="mt-3 grid items-center gap-4 lg:grid-cols-[minmax(250px,0.8fr)_minmax(0,1.2fr)]">
+    <div className="orbita-adaptive-grid mt-3 grid items-center gap-4 lg:grid-cols-[minmax(250px,0.8fr)_minmax(0,1.2fr)]">
       <div className="flex h-72 items-center justify-center overflow-hidden rounded-xl bg-slate-900/90" style={{ perspective: "850px", touchAction: "none" }} onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
         <div className="relative" style={{ width, height, transformStyle: "preserve-3d", transform: `rotateX(${rotation.x}deg) rotateY(${rotation.y}deg)`, transition: isDragging ? "none" : "transform 120ms ease-out" }}>
           {faceNames.map(name => <div key={name} onClick={() => setFace(name)} className={"absolute left-1/2 top-1/2 flex cursor-pointer items-center justify-center overflow-hidden border border-white/50 bg-slate-700/80 text-xs text-white " + (face === name ? "ring-2 ring-cyan-300" : "")} style={{ ...faceSpecs[name], backgroundImage: urls[name] ? `url("${urls[name]}")` : undefined, backgroundSize: "cover", backgroundPosition: "center" }} title={t("propertyManagement.roomScan.faces." + name)}><span className="rounded bg-black/50 px-1">{t("propertyManagement.roomScan.faces." + name)}</span></div>)}
@@ -283,7 +283,7 @@ function PropertyTourPreview({ property, tenantId }) {
     <div ref={container} role="img" aria-label={current ? label(current) : t("storefront.tourTitle")} className="min-h-72 w-full min-w-0 bg-slate-900" style={{ height: "clamp(18rem, 62vw, 27.5rem)", touchAction: "none" }} />
     {(!source || viewerError) && <p role={viewerError ? "alert" : undefined} className="px-4 py-2 text-sm opacity-75">{viewerError ? t("storefront.tourUnavailable") : t("storefront.tourLoading")}</p>}
     <div className="space-y-3 p-3">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+      <div className="orbita-adaptive-grid grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
         <button type="button" aria-label={t("storefront.tourPrevious")} className="min-h-10 justify-self-start rounded-lg border px-3 py-2 text-sm" onClick={() => select(index - 1)}><span className="sm:hidden">‹</span><span className="hidden sm:inline">{t("storefront.tourPrevious")}</span></button>
         <span className="text-center text-sm font-medium" aria-live="polite">{label(current)}<span className="ml-2 text-xs opacity-70">{index + 1}/{spaces.length}</span></span>
         <button type="button" aria-label={t("storefront.tourNext")} className="min-h-10 justify-self-end rounded-lg border px-3 py-2 text-sm" onClick={() => select(index + 1)}><span className="sm:hidden">›</span><span className="hidden sm:inline">{t("storefront.tourNext")}</span></button>
@@ -339,13 +339,13 @@ function PropertyCatalog({ properties, currency, whatsapp, tenantId }) {
   return (
     <section id="imoveis" className="scroll-mt-8 space-y-6">
       <div><p className="text-xs font-semibold uppercase tracking-widest text-brand">{t("storefront.propertyCatalog")}</p><h2 className="mt-2 text-3xl font-semibold">{t("storefront.propertiesAvailable")}</h2><p className="mt-2 text-sm opacity-75">{t("storefront.propertyIntro")}</p></div>
-      <div className="grid gap-3 rounded-2xl border border-current/15 bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="orbita-adaptive-grid grid gap-3 rounded-2xl border border-current/15 bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm">{t("storefront.purpose")}<select className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={purpose} onChange={(e) => setPurpose(e.target.value)}><option value="all">{t("storefront.buyAndRent")}</option><option value="sale">{t("storefront.buy")}</option><option value="rent">{t("storefront.rent")}</option></select></label>
         <label className="text-sm">{t("storefront.region")}<input className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={region} onChange={(e) => setRegion(e.target.value)} placeholder={t("storefront.regionExample")} /></label>
         <label className="text-sm">{t("storefront.bedrooms")}<select className="mt-1 w-full rounded-lg border border-current/20 bg-transparent p-2" value={bedrooms} onChange={(e) => setBedrooms(e.target.value)}><option value="0">{t("storefront.anyAmount")}</option><option value="1">{t("storefront.oneOrMore")}</option><option value="2">{t("storefront.twoOrMore")}</option><option value="3">{t("storefront.threeOrMore")}</option><option value="4">{t("storefront.fourOrMore")}</option></select></label>
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input className="w-auto" type="checkbox" checked={garage} onChange={(e) => setGarage(e.target.checked)} />{t("storefront.withGarage")}</label>
       </div>
-      {!visible.length ? <p className="rounded-xl border border-current/15 p-6 text-center">{t("storefront.noProperties")}</p> : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visible.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{item.propertyType === "apartment" ? t("storefront.propertyTypes.apartment") : item.propertyType === "house" ? t("storefront.propertyTypes.house") : item.propertyType === "land" ? t("storefront.propertyTypes.land") : item.propertyType === "lot" ? t("storefront.propertyTypes.lot") : item.propertyType === "commercial" ? t("storefront.propertyTypes.commercial") : item.propertyType === "rural" ? t("storefront.propertyTypes.rural") : t("storefront.propertyTypes.property")}</p><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-1 text-sm opacity-75">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ")}</p><div className="mt-4 flex flex-wrap gap-3 text-sm">{item.area > 0 && <span>{item.area} m²</span>}{item.bedrooms > 0 && <span>{t("storefront.bedroomCount", { count: item.bedrooms })}</span>}{item.bathrooms > 0 && <span>{t("storefront.bathroomCount", { count: item.bathrooms })}</span>}{item.parkingSpaces > 0 && <span>{t("storefront.parkingCount", { count: item.parkingSpaces })}</span>}</div>{item.description && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed">{item.description}</p>}{item.scene?.id && <PropertyScenePreview property={item} tenantId={tenantId} />}{item.tour?.rooms?.length > 0 && <PropertyRoomPreview property={item} tenantId={tenantId} />}{item.tour?.spaces?.length > 0 && <PropertyTourPreview property={item} tenantId={tenantId} />}<div className="mt-4 space-y-1 font-semibold">{(item.purpose === "sale" || item.purpose === "both") && item.salePrice > 0 && <p>{money(item.salePrice)}</p>}{(item.purpose === "rent" || item.purpose === "both") && item.rentPrice > 0 && <p>{money(item.rentPrice)} <span className="text-xs font-normal">{t("storefront.perMonth")}</span></p>}</div>{whatsapp && <a className="mt-5 inline-flex rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(propertyInterestMessage(item))}`} target="_blank" rel="noopener noreferrer">{t("storefront.interest")}</a>}</article>)}</div>}
+      {!visible.length ? <p className="rounded-xl border border-current/15 p-6 text-center">{t("storefront.noProperties")}</p> : <div className="orbita-adaptive-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visible.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{item.propertyType === "apartment" ? t("storefront.propertyTypes.apartment") : item.propertyType === "house" ? t("storefront.propertyTypes.house") : item.propertyType === "land" ? t("storefront.propertyTypes.land") : item.propertyType === "lot" ? t("storefront.propertyTypes.lot") : item.propertyType === "commercial" ? t("storefront.propertyTypes.commercial") : item.propertyType === "rural" ? t("storefront.propertyTypes.rural") : t("storefront.propertyTypes.property")}</p><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-1 text-sm opacity-75">{[item.neighborhood, item.city, item.state].filter(Boolean).join(" · ")}</p><div className="mt-4 flex flex-wrap gap-3 text-sm">{item.area > 0 && <span>{item.area} m²</span>}{item.bedrooms > 0 && <span>{t("storefront.bedroomCount", { count: item.bedrooms })}</span>}{item.bathrooms > 0 && <span>{t("storefront.bathroomCount", { count: item.bathrooms })}</span>}{item.parkingSpaces > 0 && <span>{t("storefront.parkingCount", { count: item.parkingSpaces })}</span>}</div>{item.description && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed">{item.description}</p>}{item.scene?.id && <PropertyScenePreview property={item} tenantId={tenantId} />}{item.tour?.rooms?.length > 0 && <PropertyRoomPreview property={item} tenantId={tenantId} />}{item.tour?.spaces?.length > 0 && <PropertyTourPreview property={item} tenantId={tenantId} />}<div className="mt-4 space-y-1 font-semibold">{(item.purpose === "sale" || item.purpose === "both") && item.salePrice > 0 && <p>{money(item.salePrice)}</p>}{(item.purpose === "rent" || item.purpose === "both") && item.rentPrice > 0 && <p>{money(item.rentPrice)} <span className="text-xs font-normal">{t("storefront.perMonth")}</span></p>}</div>{whatsapp && <a className="mt-5 inline-flex rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(propertyInterestMessage(item))}`} target="_blank" rel="noopener noreferrer">{t("storefront.interest")}</a>}</article>)}</div>}
     </section>
   );
 }
@@ -358,7 +358,7 @@ function BarberServiceCatalog({ services, phone, storeName }) {
   return (
     <section id="servicos" className="scroll-mt-8 space-y-5">
       <div><p className="text-xs font-semibold uppercase tracking-widest text-brand">{t("storefront.barbershop")}</p><h2 className="mt-2 text-3xl font-semibold">{t("storefront.servicesAndPrices")}</h2><p className="mt-2 text-sm opacity-75">{t("storefront.serviceIntro")}</p></div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="orbita-adaptive-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {services.map((service) => <article key={service.id} className="rounded-2xl border border-current/15 bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-brand">{service.category || t("storefront.service")}</p><h3 className="mt-2 text-xl font-semibold">{service.name}</h3><p className="mt-3 text-lg font-bold">{money(service.priceCents)}</p>{whatsapp && <a className="mt-4 inline-flex min-h-11 items-center rounded-xl border px-4 py-2 text-sm font-semibold" href={whatsapp} target="_blank" rel="noopener noreferrer">{t("storefront.askOnWhatsApp")}</a>}</article>)}
       </div>
     </section>
@@ -456,7 +456,7 @@ export function Storefront({ path }) {
       style={{ ...style, minWidth: 0 }}
     >
       <header className="border-b border-current/15 bg-surface">
-        <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-6 px-5 py-5 lg:px-10">
+        <div className="mx-auto flex w-full orbita-fluid flex-wrap items-center justify-between gap-6 px-5 py-5 lg:px-10">
           <div className="flex items-center gap-4">
             <PublicLogo store={store} />
           </div>
@@ -483,8 +483,8 @@ export function Storefront({ path }) {
         </div>
       </header>
       <RecruitmentNotices recruitment={store.recruitment} path={store.paths.home}/>
-      <main className="mx-auto w-full max-w-[1440px] space-y-16 px-5 py-10 sm:space-y-20 sm:py-14 lg:px-10">
-        <section className="grid items-center gap-10 py-3 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
+      <main className="mx-auto w-full orbita-fluid space-y-16 px-5 py-10 sm:space-y-20 sm:py-14 lg:px-10">
+        <section className="orbita-adaptive-grid grid items-center gap-10 py-3 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
           <div className="max-w-3xl">
             <p className="mb-4 text-xs font-semibold uppercase tracking-[.2em] text-brand">
               {t("storefront.welcome", { name: store.name })}
@@ -577,7 +577,7 @@ export function Storefront({ path }) {
         {store.industry === "barbershop" && <BarberServiceCatalog services={store.services || []} phone={site.whatsapp} storeName={store.name} />}
         <PublicMenus store={store} />
         <PublicInstagram content={store.instagram} />
-        {(site.news?.length > 0 || store.recruitment?.jobs?.some(job=>job.news)) && <section id="noticias" className="scroll-mt-8 space-y-5"><div><p className="text-xs font-semibold uppercase tracking-widest text-brand">{t("storefront.teamInfo")}</p><h2 className="mt-2 text-3xl font-semibold">{t("storefront.newsAndUpdates")}</h2></div><div className="grid gap-5 md:grid-cols-2">{(site.news || []).map((item, index) => <article key={index} className="rounded-2xl border border-current/15 bg-surface p-5">{item.image && <img src={item.image} alt="" loading="lazy" className="mb-4 max-h-64 w-full rounded-xl object-cover" />}<time className="text-xs opacity-70">{item.date.split("-").reverse().join("/")}</time><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-3 whitespace-pre-line leading-relaxed">{item.body}</p></article>)}</div><RecruitmentNews recruitment={store.recruitment} path={store.paths.home}/></section>}
+        {(site.news?.length > 0 || store.recruitment?.jobs?.some(job=>job.news)) && <section id="noticias" className="scroll-mt-8 space-y-5"><div><p className="text-xs font-semibold uppercase tracking-widest text-brand">{t("storefront.teamInfo")}</p><h2 className="mt-2 text-3xl font-semibold">{t("storefront.newsAndUpdates")}</h2></div><div className="orbita-adaptive-grid grid gap-5 md:grid-cols-2">{(site.news || []).map((item, index) => <article key={index} className="rounded-2xl border border-current/15 bg-surface p-5">{item.image && <img src={item.image} alt="" loading="lazy" className="mb-4 max-h-64 w-full rounded-xl object-cover" />}<time className="text-xs opacity-70">{item.date.split("-").reverse().join("/")}</time><h3 className="mt-2 text-xl font-semibold">{item.title}</h3><p className="mt-3 whitespace-pre-line leading-relaxed">{item.body}</p></article>)}</div><RecruitmentNews recruitment={store.recruitment} path={store.paths.home}/></section>}
         {site.posts.length > 0 && (
           <section id="novidades" className="scroll-mt-8 space-y-5">
             <div>
@@ -595,7 +595,7 @@ export function Storefront({ path }) {
           id="contato"
           className="scroll-mt-8 border-t border-current/15 pt-10"
         >
-          <div className="grid gap-10 lg:grid-cols-2">
+          <div className="orbita-adaptive-grid grid gap-10 lg:grid-cols-2">
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-brand">
                 {t("storefront.visitOrContact")}
@@ -668,7 +668,7 @@ export function Storefront({ path }) {
         </section>
       </main>
       <footer className="mt-12 border-t border-current/15 bg-surface">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap justify-between gap-4 px-5 py-7 text-sm lg:px-10">
+        <div className="mx-auto flex orbita-fluid flex-wrap justify-between gap-4 px-5 py-7 text-sm lg:px-10">
           <p>{store.name} · {t("storefront.madeWithOrbita")}</p>
           <a href={employeeLoginUrl(store.paths.login)}>{t("storefront.teamAccess")}</a>
         </div>

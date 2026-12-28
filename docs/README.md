@@ -2,6 +2,22 @@
 
 **Revisão:** 08/12/2026 · código de referência: branch `dev`, pacote `0.26.8`. O inventário principal é [ESTADO_ATUAL_2026-12-08.md](ESTADO_ATUAL_2026-12-08.md). Ele separa recursos presentes no código, diferenças entre adaptadores e pendências de validação externa. A documentação não confirma deploy, credenciais nem configuração de serviços de terceiros.
 
+## Atualização — 28/12/2026 · 0.83.1
+
+[Qualidade de código e relatório com integração emulada](QUALITY_CHECKS.md) — zero avisos ESLint, auditorias de dependências e homologação isolada antes da PR.
+
+## Atualização — 28/12/2026 · 0.83.0
+
+[Padronização da navegação lateral](NAVEGACAO_PERFIS.md) — grupos, modos responsivos, idioma, versão e roteiro de homologação.
+
+## Atualização — 28/12/2026 · 0.82.0
+
+[Configuração de módulos e usabilidade](CONFIGURACAO_MODULOS_USABILIDADE.md) — opções por empresa, compatibilidade, cards e roteiro de validação.
+
+## Atualização — 28/12/2026 · 0.81.0
+
+[Administração, simulação e preferências](ADMINISTRACAO_SIMULACAO_PERFIL.md) — painel independente de empresa, cadastro, catálogo de orçamento, sócios, preferências e homologação.
+
 ## Comece por aqui
 
 | Documento | Quando consultar |
@@ -28,6 +44,9 @@
 | [Programa de parceiros](parceiros-entrada-relatorios.md) | Catálogo, comissões, patrocínio, pagamentos e limites. |
 | [Integração GitHub para desenvolvedores](INTEGRACAO_GITHUB_DESENVOLVEDORES.md) | Solicitações, convites, tokens e restrições de branch. |
 | [Diretrizes de módulos e offline](ROADMAP_CONFIGURACAO_OFFLINE_SEGMENTOS.md) | Propostas e limites de operação offline; não é promessa de recurso já implantado. |
+| [Transporte coletivo — Transcol](SEGMENTO_TRANSCOL.md) | Inventário específico de 28/12/2026: itinerários Pontual, regras por vigência, colaboradores, planejamento de escala e CCT. |
+| [Escala Transcol — passo a passo](TRANSCOL_ESCALA.md) | Criação manual, importação de um dia do Pontual, OSOs, tabelas, jornadas, carro extra, equipe e roteiro de testes. |
+| [Operação, imagens e jurídico Transcol](TRANSCOL_OPERACAO.md) | Configuração de empresas, prefixos, procedimentos, perfis, eventos diários, solicitações de imagens, casos e homologação. |
 | [Segmentos imobiliários](SEGMENTO_IMOBILIARIA_CORRETOR.md) | Módulos de imóveis e perfis imobiliários. |
 | [Fluxo de captação de imóveis](FLUXO_CAPTACAO_IMOVEIS.md) | Captação, avaliação, documentos e contato. |
 | [Atendimento de clientes de corretora](ATENDIMENTO_CLIENTES_CORRETORA.md) | Histórico de relacionamento e atendimento. |
@@ -41,3 +60,5 @@
 - [Inventário de 23/11/2026](ESTADO_ATUAL_E_ROTEIRO_EXECUCAO_2026-11-23.md): histórico arquivado.
 
 Guias especializados descrevem apenas seu fluxo e podem conter comandos históricos. Quando um guia divergir do inventário de 08/12 ou do código de `dev`, não use instruções de branch, projeto Firebase ou deploy sem antes confirmar o ambiente e revisar o guia.
+
+- [Acessibilidade e largura adaptativa](ACESSIBILIDADE_LAYOUT.md)

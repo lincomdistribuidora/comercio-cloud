@@ -1,3 +1,61 @@
+## 0.83.2
+
+- Guia de desenvolvimento com integração Firestore, auditorias sem avisos/vulnerabilidades, testes condicionais, evidência por commit e fluxo seguro de PR.
+- Largura fluida na administração, portal e páginas públicas; escala tipográfica compartilhada de 25% a 500% com prévia, restauração e reflow adaptativo.
+- Documenta o padrão de acessibilidade, zoom do navegador e roteiro de homologação.
+
+## 0.83.1
+
+- Corrige os seis avisos de React Hooks sem desabilitar regras: navegação administrativa em transição cancelável, área de sócio isolada por sessão e carregamentos acionados pelas respostas assíncronas.
+- Atualiza o override e o lockfile de `node-forge` para 1.5.0 (GHSA-4f24-j528-49r3), mantendo o Sonar Scanner.
+- Define zero avisos no comando `lint` e adiciona `quality:integration` para gerar o relatório completo com Firestore Emulator em projeto de demonstração.
+- Atualiza o teste de migração para consultar as páginas autorizadas e preservar os testes de saldo, histórico, concorrência e isolamento; configura segredos fictícios exclusivamente no teste de Instagram emulado.
+- Documenta pré-requisitos, avisos esperados de negativas intencionais e testes opcionais em `docs/QUALITY_CHECKS.md`.
+
+## 0.83.0
+
+- Navegação lateral agrupada por contexto nos perfis de empresa, plataforma e sócio; controles comuns de expansão, recolhimento e menu móvel.
+- Idioma e versão acessíveis inclusive na barra recolhida e na gaveta do vendedor; tema fixo verde da administração preservado.
+- Textos dos grupos, simulação de proprietário, visão geral e lista de estabelecimentos da administração localizados em português, inglês e japonês.
+- Testes de agrupamento, preservação de páginas autorizadas e paridade dos textos em três idiomas.
+
+## 0.82.0
+
+- Configuração explícita dos módulos Caixa, Despesas, Compras e Comunicação, com compatibilidade para empresas antigas, validação Firebase e páginas de orçamento independentes.
+- Sidebar de sócios responsiva e editor de aparência compartilhado, com cinco temas de parceria e variações clara/escura.
+- Cards expansíveis com estados semânticos, cadastro mais compacto e seleção de cores pessoais por amostras.
+- Roteiro de homologação em docs/CONFIGURACAO_MODULOS_USABILIDADE.md.
+
+## 0.81.0
+
+- Administração Órbita com menu integral, escopo independente de estabelecimento, tema verde e alternância explícita para simulação de empresas próprias.
+- Cadastro simplificado, nome único de organização, aprovação de transporte também em empresas adicionais/filiais, compatibilidade de módulos e escolha explícita preservada.
+- Orçamento com páginas/componentes previstos para módulos do Transcol, sem cobrar o acesso-base duas vezes; correção de totais de cancelamento.
+- Área de sócios com menu recolhível, busca e cinco paletas; preferências pessoais opcionais, consentimento, exclusão e resumo agregado para a administração.
+- Testes de domínio e roteiro de homologação em docs/ADMINISTRACAO_SIMULACAO_PERFIL.md.
+
+## 0.80.0
+
+- Transcol: referências configuráveis de numeração por tipo de dia e paridade manhã/tarde, severidades desativada/alerta/obrigatória e validação compartilhada de tabelas, movimentos, jornadas e carro extra.
+- Perfil Escalante, Assistente de Tráfego, Fiscal, Videomonitoramento e Jurídico, com capacidades e módulos próprios, isolamento por estabelecimento e validação no servidor.
+- Administração das empresas/consórcios e prefixos, reconhecimento do formato de frota, procedimentos de vistoria e catraca independentes para soltura/recolhimento.
+- Painel de eventos diários, conferência da arrecadação, resumo por prefixo, filtros, histórico e CSV. Solicitações internas de imagens por veículo/período/motivo e atendimento; acompanhamento jurídico inicial com prazos informados e categorias.
+- Documentação de homologação e limites: sem publicação automática da escala, apuração do realizado, integrações externas, armazenamento de vídeo ou automação processual.
+
+## 0.79.0
+
+- Transcol: planejamento de modelos de escala por tipo de dia e vigência, cadastro manual de tabelas por OSO e movimentos de viagem, volta direto, garagem e reposicionamento, classificação de KM e conferência de intervalos.
+- Importador incremental do CSV Pontual com/sem operação e associação; seleção de empresa/dia, reaproveitamento explícito de prefixo estável, agrupamento OSO+tabela, comparação de OSOs entre modelos e persistência idempotente sem registrar realizado.
+- Jornadas com pegadas por tabela, carro extra A/B configurável, indicadores de horas e intervalos, faixas e paridade opcionais por tipo de dia, bloqueio de horários sobrepostos para a mesma matrícula. Quadro de efetivos, folguistas, feristas, reservas e tipos de folga, com períodos e grupos configuráveis.
+- Permissões por estabelecimento, auditoria de alterações, testes de escala manual/importação e documentação de homologação. Operação diária, cálculo de folha e distribuição automática permanecem pendentes.
+
+## 0.78.0
+
+- Transcol: importa catálogo KML do Pontual por linha, itinerário e vigência com geometrias deduplicadas por organização, prévia, filtro por linha, lotes idempotentes, consulta paginada e traçado sob demanda.
+- Regras administrativas por vigência com jornada normal, parâmetros de horas extras, salários-base, pesos circular/trecho e percentual Pleno; revisões preservadas e acesso restrito.
+- Importação CSV de colaboradores com mapeamento para matrícula, nome, cargo e dados opcionais; atualiza registros por matrícula, preserva zeros iniciais, suporta diretórios grandes com paginação e pesquisa; validação destacada nos cadastros de transporte.
+- Documentação Transcol distingue entregas e pendências de programação/realizado, VBA, integração Globus e compensação tarifária. Testes de parser, regras, importação transacional e isolamento por empresa.
+
 ## 0.77.1
 
 - Corrige o simulador de Firestore utilizado pelos testes para reconhecer FieldPath.documentId(), ordenar pelo ID real e aceitar cursores por ID ou snapshot. Preserva a paginação de catálogos e do histórico de RH, sem alterar o PDV em produção.

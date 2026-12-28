@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { INDUSTRIES, MODULES, normalizeIndustries, normalizeModules, modulesForIndustries, modulesAvailableForIndustries, normalizeModulesForIndustries, filterPermissionsForIndustries, filterPermissionsForModules, transportModulesForCustomerType, websiteSuggestions } from "../src/domain/industryCatalog.js";
+import { INDUSTRIES, MODULES, normalizeIndustries, normalizeModules, modulesForIndustries, modulesAvailableForIndustries, normalizeModulesForIndustries, filterPermissionsForIndustries, filterPermissionsForModules, transportModulesForCustomerType, websiteSuggestions, effectiveModulesForSettings, cashModuleEnabled } from "../src/domain/industryCatalog.js";
 
 test("catálogo lista os segmentos acordados", () => {
   for (const id of ["distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company"])
@@ -21,8 +21,8 @@ test("módulos recomendados combinam segmentos sem duplicação", () => {
 });
 
 test("módulos especializados permanecem indisponíveis", () => {
-  assert.equal(MODULES.find((item) => item.id === "cash_sessions")?.active, false);
-  assert.deepEqual(normalizeModules(["sales", "cash_sessions"]), ["sales"]);
+  assert.equal(MODULES.find((item) => item.id === "cash_register")?.active, false);
+  assert.deepEqual(normalizeModules(["sales", "cash_sessions", "cash_register"]), ["sales", "cash_sessions"]);
 });
 
 test("textos sugeridos usam nome e segmento", () => {
@@ -34,7 +34,7 @@ test("textos sugeridos usam nome e segmento", () => {
 
 test("imobiliária e corretor recebem somente módulos da operação imobiliária", () => {
   const selected = modulesForIndustries(["real_estate", "real_estate_agent"]);
-  assert.deepEqual(selected, ["customers", "team", "finance", "reports", "website", "property_management"]);
+  assert.deepEqual(selected, ["customers", "team", "finance", "reports", "website", "property_management", "communication", "cash_sessions", "expenses"]);
   for (const commerceModule of ["products", "sales", "stock", "suppliers", "menus", "employee_vouchers"])
     assert.equal(selected.includes(commerceModule), false);
 });
@@ -96,11 +96,31 @@ test("módulo base de transporte coletivo acompanha cada perfil de cliente", () 
 
 test("RH e recrutamento possui segmento próprio e módulo opcional em qualquer segmento", () => {
   assert.ok(normalizeIndustries(["human_resources"]).includes("human_resources"));
-  assert.deepEqual(modulesForIndustries(["human_resources"]),["recruitment","website","team"]);
+  assert.deepEqual(modulesForIndustries(["human_resources"]),["recruitment","website","team","communication"]);
   for (const industry of INDUSTRIES.filter(item=>item.active)) {
     assert.ok(modulesAvailableForIndustries([industry.id]).some(module=>module.id==="recruitment"));
     assert.deepEqual(normalizeModulesForIndustries(["recruitment"],[industry.id]),["recruitment"]);
   }
   assert.equal(modulesForIndustries(["distributor"]).includes("recruitment"),false);
   assert.deepEqual(filterPermissionsForModules(["recruitment.manage","sales.create"],["recruitment"]),["recruitment.manage"]);
+});
+
+test("empresas antigas preservam módulos implícitos, versão 2 mantém escolhas explícitas", () => {
+  const legacy = {sectors:["distributor"],enabledModules:["stock","finance","team"],moduleSelectionVersion:1};
+  const previous = effectiveModulesForSettings(legacy);
+  for (const id of ["stock","finance","team","cash_sessions","expenses","purchases","communication"]) assert.ok(previous.includes(id), id);
+  const explicit = {...legacy,moduleSelectionVersion:2};
+  assert.deepEqual(effectiveModulesForSettings(explicit), ["stock","finance","team"]);
+  assert.equal(cashModuleEnabled(legacy), true);
+  assert.equal(cashModuleEnabled(explicit), false);
+});
+test("caixa e despesas independentes, compras dependem de estoque", () => {
+  for (const industry of INDUSTRIES.filter(i=>i.active)) {
+    const available = modulesAvailableForIndustries([industry.id]).map(m=>m.id);
+    for (const id of ["finance","cash_sessions","expenses","communication"]) assert.ok(available.includes(id), industry.id+":"+id);
+    const settings = {sectors:[industry.id],enabledModules:["cash_sessions"],moduleSelectionVersion:2};
+    assert.equal(cashModuleEnabled(settings),true);
+    assert.ok(!effectiveModulesForSettings(settings).includes("finance"));
+  }
+  assert.deepEqual(normalizeModulesForIndustries(["purchases"], ["distributor"], true), ["purchases","stock"]);
 });

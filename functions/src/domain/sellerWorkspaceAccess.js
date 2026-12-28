@@ -23,7 +23,7 @@ export function sellerRecord(member, collection, data, id) {
 /** Preferências operacionais necessárias à tela de vendas. */
 export function sellerSettings(member, settings) {
   if (member?.role !== "seller") return settings;
-  const fields = ["name","logoId","currency","sectors","enabledModules","tablesEnabled","salePolicy","salePageSize",
+  const fields = ["name","logoId","currency","sectors","enabledModules","moduleSelectionVersion","tablesEnabled","salePolicy","salePageSize",
     "cashRegisterRequired","allowNegativeStock","allowAnonymousCardPayments","paymentMethods","productIcons","productCategories","accessibilityProfile","barbershop",
     "saleGroupPageSize","sellerViewAllSales","sellerEditAllSales","backgroundColor","accentColor","fontFamily",
     "appearanceThemes","appearanceThemeId","appearanceDefaultMode"];

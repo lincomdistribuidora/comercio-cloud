@@ -109,7 +109,7 @@ export function PublicAgenda() {
     finally { if (version === queryVersion.current) setListBusy(false); }
   }
   return <main className="min-h-screen bg-[#081321] px-4 py-8 text-slate-100">
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto orbita-fluid space-y-6">
       <a href="/#/home" className={secondary}>← Voltar ao site</a>
       <header><p className="text-sm font-semibold text-teal-300">Órbita</p>
         <h1 className="text-3xl font-bold">Agenda da plataforma</h1>
@@ -117,7 +117,7 @@ export function PublicAgenda() {
       <form onSubmit={submit} className={panel}>
         <h2 className="flex items-center gap-2 text-xl font-bold"><CalendarDays size={22}/> Solicitar horário</h2>
         <p className="text-sm text-amber-200"><Clock size={16} className="mr-1 inline"/> Antecedência mínima de 1 hora. Para uma programação mais assertiva, recomendamos 24 horas.</p>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="orbita-adaptive-grid grid gap-4 sm:grid-cols-2">
           <label>Data<input className={field} type="date" required value={day} onChange={e => {
             setSlot(""); setSlots([]); setSlotError(""); setDay(e.target.value);
           }}/></label>

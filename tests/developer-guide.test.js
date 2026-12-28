@@ -208,3 +208,21 @@ test("pre-PR commands verify same-commit quality and permit read-only inventory 
     assert.match(simulated.verifyQuality,/quality:verify -- --simulation/);
   }
 });
+
+test("full integration is explicitly emulated, guards assigned branch and preserves the simulation flag", () => {
+  for (const terminal of ["powershell","gitbash","cmd","linux","mac"]) {
+    for (const mode of ["assigned","simulation"]) {
+      const commands = developerCommands(terminal, "/tmp/orbita", "dev-orbita-yuri", mode);
+      assert.match(commands.qualityIntegration, /firebase emulators:exec --only firestore --project demo-orbita "npm run quality:share -- (?:--simulation )?--skip-sonar"/);
+      assert.ok(commands.qualityIntegration.indexOf("'branch','--show-current'") < commands.qualityIntegration.indexOf("firebase emulators:exec"));
+      assert.ok(commands.qualityIntegration.indexOf("'status','--porcelain'") < commands.qualityIntegration.indexOf("firebase emulators:exec"));
+      assert.match(commands.qualityIntegration, /npm run quality:verify/);
+      assert.doesNotMatch(commands.qualityIntegration, /firebase deploy|git push|--force|--project comercio-cloud/);
+      assert.match(commands.qualityDiagnostics, /npm audit --prefix functions/);
+      if (mode === "simulation") {
+        assert.match(commands.qualityIntegration, /--simulation --skip-sonar/);
+        assert.match(commands.qualityIntegrationWithSonar, /--simulation/);
+      }
+    }
+  }
+});

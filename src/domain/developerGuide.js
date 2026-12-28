@@ -104,7 +104,11 @@ export function developerCommands(terminal, directory, branch, mode = "assigned"
   const base = simulation ? "refs/heads/dev" : "origin/dev";
   const qualityRun = "npm run quality:share -- " + (simulation ? "--simulation " : "") + "--skip-sonar";
   const verifyQuality = "npm run quality:verify" + (simulation ? " -- --simulation" : "");
+  const integrationRun = 'firebase emulators:exec --only firestore --project demo-orbita "' + qualityRun + '"';
   return {
+    qualityIntegration: block(confirmBranch, clean, integrationRun, verifyQuality),
+    qualityIntegrationWithSonar: block(confirmBranch, clean, simulation ? 'firebase emulators:exec --only firestore --project demo-orbita "npm run quality:share -- --simulation"' : "npm run quality:integration", verifyQuality),
+    qualityDiagnostics: block(confirmBranch, "npm run lint", "npm audit", "npm audit --prefix functions"),
     clone: simulation ? null : ["gh auth login", "gh auth setup-git", "git clone --branch " + validBranch + " " + DEVELOPER_REPO + " " + quoted, cd].join("\n"),
     ...developerLocalCommands(terminal,directory),
     update: block("git status --short --branch", clean, ...select, confirmBranch, "npm ci", "npm ci --prefix functions"),
@@ -122,7 +126,7 @@ export function developerCommands(terminal, directory, branch, mode = "assigned"
   };
 }
 export function developerPrompt(branch, request, mode = "assigned") {
-  return "Repositório lincomdistribuidora/comercio-cloud. Trabalhe exclusivamente na minha branch " + (developerBranch(branch) || "[branch atribuída]") + (mode === "simulation" ? ". Simulação exclusivamente local, sem branch remota: não busque, envie ou publique referências, não abra PR. " : ". ") + "Não altere dev/main, regras de proteção, secrets ou produção. " + request + " Preserve outros módulos, revise o diff, use Node 22 e execute npm run i18n:check e npm run quality:report -- --skip-sonar (ou sem essa opção se Sonar estiver configurado). Corrija erros, avisos e vulnerabilidades sem suprimir regras ou usar npm audit fix --force. Informe arquivos, testes realmente executados, limitações, Functions afetadas e comandos para testar localmente. Não faça merge ou deploy.";
+  return "Repositório lincomdistribuidora/comercio-cloud. Trabalhe exclusivamente na minha branch " + (developerBranch(branch) || "[branch atribuída]") + (mode === "simulation" ? ". Simulação exclusivamente local, sem branch remota: não busque, envie ou publique referências, não abra PR. " : ". ") + "Não altere dev/main, regras de proteção, secrets ou produção. " + request + " Preserve outros módulos, revise o diff, use Node 22 e execute npm run i18n:check e npm run quality:report -- --skip-sonar (ou sem essa opção se Sonar estiver configurado). Antes de concluir, execute o relatório completo com Firestore Emulator (npm run quality:integration; em simulação, firebase emulators:exec --only firestore --project demo-orbita \"npm run quality:share -- --simulation --skip-sonar\"). Confirme zero erros, zero avisos e zero vulnerabilidades nas duas auditorias. Corrija causas sem suprimir regras ou usar npm audit fix --force; documente testes ignorados e condições de execução. Informe arquivos, testes realmente executados, limitações, Functions afetadas e comandos para testar localmente. Não faça merge ou deploy.";
 }
 export const QUALITY_STAGES = ["eslint","i18n","audit-root","audit-functions","tests-root","functions-check","tests-functions","build-emulator","build-metrics","sonar"];
 export function parseDeveloperQuality(data, branch, mode = "assigned") {

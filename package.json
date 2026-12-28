@@ -1,6 +1,6 @@
 {
   "name": "comercio-cloud",
-  "version": "0.77.1",
+  "version": "0.83.2",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
     "deploy:broker-crm": "npm run deploy:function -- --name command --project comercio-cloud && npm run deploy:function -- --name workspace --project comercio-cloud && firebase deploy --only storage --project comercio-cloud",
-    "lint": "npm run i18n:check && eslint .",
+    "lint": "npm run i18n:check && eslint . --max-warnings 0",
     "lint:json": "eslint . --format json",
     "sonar": "sonar-scanner-npm",
     "functions:inventory": "node scripts/functions-inventory.mjs",
@@ -25,9 +25,12 @@
     "deploy:functions": "node scripts/deploy-functions-sequential.mjs --all",
     "i18n:check": "node scripts/check-i18n.mjs",
     "predev": "node scripts/prepare-speaker-model.mjs",
-    "prebuild": "node scripts/prepare-speaker-model.mjs"
+    "prebuild": "node scripts/prepare-speaker-model.mjs",
+    "quality:integration": "firebase emulators:exec --only firestore --project demo-orbita \"npm run quality:share\""
   },
   "dependencies": {
+    "@sherpaw/preloader": "0.3.0",
+    "@sherpaw/speaker-identification": "0.3.0",
     "fast-xml-parser": "^5.12.1",
     "fflate": "^0.8.2",
     "firebase": "^11.0.0",
@@ -35,28 +38,26 @@
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-i18next": "^15.0.0",
-    "@sherpaw/preloader": "0.3.0",
-    "@sherpaw/speaker-identification": "0.3.0"
+    "react-i18next": "^15.0.0"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.0",
-    "autoprefixer": "^10.4.20",
-    "fake-indexeddb": "^6.2.7",
-    "postcss": "^8.4.49",
-    "tailwindcss": "^3.4.17",
-    "vite": "^6.4.6",
     "@eslint/js": "^10.0.1",
     "@sonar/scan": "^5.1.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "autoprefixer": "^10.4.20",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.15.0"
+    "fake-indexeddb": "^6.2.7",
+    "globals": "^17.15.0",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "vite": "^6.4.6"
   },
   "overrides": {
     "@grpc/grpc-js": "1.14.7",
     "websocket-driver": "0.8.3",
     "minimatch": "11.0.10",
-    "node-forge": "1.4.4",
+    "node-forge": "1.5.0",
     "@sonar/scan": {
       "axios": "1.22.0"
     }

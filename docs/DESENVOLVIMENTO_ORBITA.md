@@ -167,3 +167,20 @@ gcloud logging read "resource.type=cloud_run_revision AND resource.labels.servic
 ```
 
 Se o log indicar run.googleapis.com/cpu_allocation, a administração deve conferir a quota regional e uso de CPU no Google Cloud Console. É diferente de erro de permissão ou configuração CORS. Avalie uso e custos antes de solicitar mudança de quota; não use no-cors, não altere IAM ou regras e não faça deploy geral. A consulta não altera produção. Revise e sanitize logs antes de compartilhar. Referência: https://docs.cloud.google.com/run/quotas.
+
+## Qualidade completa por contribuição (0.83.2)
+
+Na área **Desenvolver com Órbita → Qualidade**, use o card **Integração completa · Firestore Emulator** após instalar as dependências e registrar o commit na branch atribuída. Encerre Vite e emuladores antes do teste. Em contribuição real, o comando equivalente é:
+
+```powershell
+npm run quality:integration
+npm run quality:verify
+```
+
+Na simulação local:
+```powershell
+firebase emulators:exec --only firestore --project demo-orbita "npm run quality:share -- --simulation --skip-sonar"
+npm run quality:verify -- --simulation
+```
+
+Confira zero erros/avisos ESLint e zero vulnerabilidades em **ambos** os pacotes. Revise testes ignorados (integração Firestore, Bash, FFmpeg, Kokoro), não apenas o código de saída. Gere novo ZIP depois de corrigir e fazer commit; importe summary.json e compartilhe somente relatórios sanitizados. PR de contribuição real destina-se a dev; main, deploy e homologação são responsabilidade da administração. Consulte [QUALITY_CHECKS.md](QUALITY_CHECKS.md) e [ACESSIBILIDADE_LAYOUT.md](ACESSIBILIDADE_LAYOUT.md) para o padrão de qualidade e responsividade.

@@ -1,3 +1,4 @@
+import { effectiveModulesForSettings } from "./domain/industryCatalog.js";
 import { publicRecruitmentEnabled, publicRecruitmentProjection } from "./domain/recruitment.js";
 import { financialMonth, financialBreakdown } from "./domain/financialBreakdown.js";
 import { cashAvailability, cashRequired } from "./domain/cashPolicy.js";
@@ -58,7 +59,7 @@ export async function workspaceSnapshot(db, req, meter) {
   meter.uid = uid;
   if (req.data?.financialPeriod !== undefined) {
     if (member.role === "seller" || !(member.role === "owner" || member.permissions?.includes("finance.manage")) ||
-        (Array.isArray(settings.enabledModules) && !settings.enabledModules.includes("finance")))
+        !effectiveModulesForSettings(settings).includes(req.data.expensesOnly === true ? "expenses" : "finance"))
       throw new HttpsError("permission-denied", "Sem acesso ao relatório financeiro.");
     let range;
     try { range = financialMonth(req.data.financialPeriod); }
@@ -91,45 +92,12 @@ export async function workspaceSnapshot(db, req, meter) {
   if (page !== "offline" && !sellerPageAllowed(member, page))
     throw new HttpsError("permission-denied", "Página indisponível para este perfil.");
   if (req.data?.checkOnly === true) return { revision };
-  const industryModules = {
-    human_resources: ["recruitment", "website", "team"],
-    distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
-    restaurant: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
-    snack_bar: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
-    tobacco_shop: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "employee_vouchers"],
-    independent_seller: ["products", "sales", "customers", "finance", "website"],
-    real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
-    real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
-    construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
-    barbershop: ["customers", "sales", "finance", "reports", "website"],
-    public_transport: ["transport", "quality", "suppliers", "finance", "website", "team", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"],
-  };
-  const optionalIndustryModules = { real_estate_agent: ["stock"], barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"] };
   const sectors = tenantSectors(settings);
-  const defaults = [...new Set(sectors.flatMap((sector) => industryModules[sector] || []))];
-  const compatible = new Set([...defaults, ...sectors.flatMap((sector) => optionalIndustryModules[sector] || []), "quality", "recruitment"]);
-  const modules = [...new Set(Array.isArray(settings.enabledModules) ? settings.enabledModules : defaults)]
-    .filter((module) => compatible.has(module));
-  const transportFeatureModules = ["transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"];
-  const hasGranularTransportModules = transportFeatureModules.some((module) => modules.includes(module));
-  if (sectors.includes("public_transport") && modules.includes("transport") && !hasGranularTransportModules) {
-    const legacyDefaults = {
-      authority: ["transport_planning", "transport_scheduling", "transport_traffic_admin", "transport_staff", "transport_fleet", "transport_communications"],
-      union: ["transport_staff", "transport_communications"],
-      operator: transportFeatureModules,
-    };
-    for (const module of legacyDefaults[settings.transportProfile?.customerType] || legacyDefaults.operator)
-      if (compatible.has(module) && !modules.includes(module)) modules.push(module);
-    for (const module of ["quality", "suppliers", "finance", "website"])
-      if (compatible.has(module) && !modules.includes(module)) modules.push(module);
-  }
-  // Empresas comerciais antigas já possuíam vales vinculados à equipe.
-  if (compatible.has("employee_vouchers") && modules.includes("team") && !modules.includes("employee_vouchers"))
-    modules.push("employee_vouchers");
-  const effectiveSettings = sellerSettings(member, { ...settings, sectors, enabledModules: modules });
+  const modules = effectiveModulesForSettings(settings);
+  const effectiveSettings = sellerSettings(member, { ...settings, sectors, enabledModules: modules, moduleSelectionVersion: 2, cashRegisterRequired: cashRequired(settings) });
   const enabled = new Set(modules);
   const names = [];
-  if (enabled.has("products")) names.push("products");
+  if (enabled.has("products") || enabled.has("stock") || enabled.has("sales")) names.push("products");
   if (enabled.has("sales")) names.push("sales");
   if (settings.tablesEnabled === true && enabled.has("sales")) names.push("tables");
   if (enabled.has("stock")) names.push("movements");
@@ -140,7 +108,7 @@ export async function workspaceSnapshot(db, req, meter) {
   if ((enabled.has("team") || (sectors.includes("public_transport") && enabled.has("transport_staff"))) && canManageEmployees) names.push("employees");
   if (enabled.has("property_management") && (member.role === "owner" || member.permissions?.includes("properties.manage"))) names.push("properties");
   if (enabled.has("employee_vouchers") && (member.role === "owner" || member.voucherEnabled === true || member.voucherHistoryEnabled === true)) names.push("employeeLedger");
-  if (enabled.has("finance") && (member.role === "owner" || member.permissions?.includes("finance.manage"))) {
+  if ((enabled.has("finance") || enabled.has("expenses")) && (member.role === "owner" || member.permissions?.includes("finance.manage"))) {
     names.push("entries", "customerLedger");
     if (!names.includes("suppliers")) names.push("suppliers");
   }
@@ -148,7 +116,7 @@ export async function workspaceSnapshot(db, req, meter) {
   if (enabled.has("loyalty")) names.push("loyaltyVisits");
   if (enabled.has("appointments")) names.push("appointments");
   const canAdjustStock = member.role === "owner" || member.permissions?.includes("stock.adjust");
-  if (enabled.has("stock") && canAdjustStock) names.push("receipts");
+  if (enabled.has("purchases") && canAdjustStock) names.push("receipts");
   if (enabled.has("menus") && (member.role === "owner" || member.permissions?.includes("website.manage"))) names.push("menus");
   if (page === "sales") {
     const current = await tenant.collection("cashRegister").doc("current").get();

@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const requireFunctions=createRequire(new URL('../functions/package.json',import.meta.url));
-test('migração em Firestore real emulado: concorrência, trava, retomada e isolamento', {skip:!process.env.FIRESTORE_EMULATOR_HOST}, async()=>{
+test('migração em Firestore real emulado: concorrência, trava, retomada e isolamento', {skip:!process.env.FIRESTORE_EMULATOR_HOST}, async t=>{
   process.env.GCLOUD_PROJECT='demo-orbita';
   const backend=await import('../functions/src/index.js');
   const db=requireFunctions('firebase-admin/firestore').getFirestore();
+  t.after(()=>db.terminate());
   const auth={uid:'migration-owner',token:{name:'Dono'}};
   const run=(action,payload,tenantId,who=auth)=>backend.command.run({auth:who,data:{action,payload,tenantId}});
   const tid=await run('onboard',{name:'Migração teste'});
@@ -19,16 +20,24 @@ test('migração em Firestore real emulado: concorrência, trava, retomada e iso
   await assert.rejects(run('importCompany',{input:{...input,exportedAt:'different'}},tid),{code:'failed-precondition'});
   const results=await Promise.all([run('importCompany',{input},tid),run('importCompany',{input},tid)]);
   assert(results.every(r=>r.completed));
-  const read=await backend.workspace.run({auth,data:{tenantId:tid}});
-  assert.equal(read.products.length,60);
-  assert(read.products.every(p=>p.stock===4));
-  assert.equal(read.customerLedger[0].amount,-5000);
-  assert.equal(read.sales[0].historical,true);
-  assert.equal(read.entries.length,0);
-  assert.equal(read.settings.legacyMigration.status,'completed');
+  // A workspace é carregada por página: valide os dados no contexto autorizado,
+  // sem reintroduzir o carregamento financeiro na visão geral.
+  const readPage=page=>backend.workspace.run({auth,data:{tenantId:tid,page}});
+  const [overview,productsPage,customersPage,financePage]=await Promise.all(
+    ['overview','products','customers','finance'].map(readPage));
+  assert.equal(overview.customerLedger,undefined);
+  assert.equal(overview.entries,undefined);
+  assert.equal(productsPage.products.length,60);
+  assert(productsPage.products.every(p=>p.stock===4));
+  assert.equal(customersPage.customerLedger.length,1);
+  assert.equal(customersPage.customerLedger[0].amount,-5000);
+  assert.equal(customersPage.sales.length,1);
+  assert.equal(customersPage.sales[0].historical,true);
+  assert.equal(financePage.entries.length,0);
+  assert.equal(overview.settings.legacyMigration.status,'completed');
   const products=await db.collection(`tenants/${tid}/products`).get();
   assert.equal(products.size,60);
   assert.equal((await run('importCompany',{input},tid)).alreadyImported,true);
   await run('customer',{name:'Após migração'},tid);
-  await db.terminate();
 });
+

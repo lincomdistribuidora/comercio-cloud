@@ -18,8 +18,10 @@
   }
   body {
     @apply bg-mist text-ink antialiased;
+    font-size: calc(1rem * var(--orbita-text-scale, 1));
+    line-height: 1.5;
   }
-  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
   select,
   textarea {
     @apply w-full rounded-xl border border-slate-200 bg-surface px-3 py-2.5 text-sm text-ink outline-none focus:ring-2 focus:ring-emerald-400 dark:border-slate-700;
@@ -225,3 +227,68 @@
 .product-completion-form div[data-stock-tone]:not([data-product-completion]) input { border-color:var(--stock-color) !important; color:var(--stock-color); font-weight:600; }
 
 .product-completion-form .product-inventory-card[data-stock-tone]:not(:has([data-product-completion="required"])) { border-color:var(--stock-color) !important; }
+
+
+/* Device typography: preserve rem-based spacing and browser zoom; keep recovery controls stable. */
+.orbita-fluid {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline: auto;
+}
+.orbita-font-control, .orbita-font-quick {
+  --orbita-text-scale: 1;
+  font: 500 14px/1.35 system-ui, sans-serif;
+  color: rgb(var(--ink));
+}
+.orbita-font-control {
+  padding: 9px;
+  border: 1px solid rgb(var(--ink) / .16);
+  border-radius: 12px;
+  background: rgb(var(--surface));
+  min-width: 0;
+}
+.orbita-public-brand-icon { font-size: 1.25rem; line-height: 1; }
+.orbita-font-control-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; }
+.orbita-font-value { font-weight: 700; font-variant-numeric: tabular-nums; }
+.orbita-font-control input[type="range"] {
+  width: 100%; min-width: 0; min-height: 32px; margin: 2px 0;
+  accent-color: rgb(var(--brand)); cursor: pointer; touch-action: pan-y;
+}
+.orbita-font-reset {
+  display: inline-flex; gap: 3px; align-items: center; padding: 5px;
+  border: 1px solid rgb(var(--ink) / .20); border-radius: 6px;
+  white-space: nowrap; font-size: 12px;
+}
+.orbita-font-quick {
+  position: fixed; z-index: 80; right: max(12px, env(safe-area-inset-right));
+  /* Above the support shortcut, clear of sidebar logout and language controls. */
+  bottom: max(74px, calc(env(safe-area-inset-bottom) + 64px));
+  max-width: calc(100vw - 24px);
+  background: rgb(var(--surface)); border: 1px solid rgb(var(--ink) / .24);
+  border-radius: 12px; box-shadow: 0 6px 18px rgb(0 0 0 / .18);
+}
+.orbita-font-quick summary {
+  display: flex; cursor: pointer; list-style: none; align-items: center;
+  gap: 5px; padding: 9px 10px; min-height: 40px; font-variant-numeric: tabular-nums;
+}
+.orbita-font-quick summary::-webkit-details-marker { display: none; }
+.orbita-font-popup { padding: 0 6px 6px; width: min(285px, calc(100vw - 24px)); max-height: max(55px, calc(100dvh - 130px)); overflow: auto; }
+html[data-orbita-text-reflow] #root { overflow-wrap: anywhere; }
+html[data-orbita-text-reflow] .orbita-adaptive-grid { grid-template-columns: minmax(0, 1fr) !important; }
+html[data-orbita-text-reflow] .orbita-adaptive-grid > [class*="col-span-"] { grid-column: 1 / -1 !important; }
+html[data-orbita-text-reflow] .orbita-adaptive-grid > * { min-width: 0; }
+html[data-orbita-text-reflow] .orbita-public-header { position: relative; }
+html[data-orbita-text-reflow] .orbita-public-nav-links > a:not(.orbita-primary-login) { display: none; }
+html[data-orbita-text-reflow] .orbita-public-menu { display: block; }
+html[data-orbita-text-reflow] .orbita-workspace-header { position: relative; }
+@media (max-width: 480px) {
+  .orbita-public-header { position: relative; }
+}
+.orbita-platform-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+html[data-orbita-text-reflow] .orbita-platform-metrics { grid-template-columns: minmax(0, 1fr); }
+.text-\[10px\] { font-size: calc(10px * var(--orbita-text-scale, 1)); }
+.text-\[11px\] { font-size: calc(11px * var(--orbita-text-scale, 1)); }
+.text-\[12px\] { font-size: calc(12px * var(--orbita-text-scale, 1)); }
+html[data-orbita-text-reflow] .orbita-public-menu > div { position: static; max-width: 100%; }
+html[data-orbita-text-reflow] .orbita-public-header nav > div { width: 100%; justify-content: flex-start; }

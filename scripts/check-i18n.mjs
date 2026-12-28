@@ -1,7 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
+import { sidebarTranslations } from "../src/domain/sidebarNavigation.js";
 
 const files = [
+  "src/App.jsx",
+  "src/pages/Platform.jsx",
+  "src/components/SidebarNavigation.jsx",
+  "src/components/AppVersion.jsx",
   "src/pages/PartnerLanding.jsx",
   "src/pages/Auth.jsx",
   "src/components/ReferralNotice.jsx",
@@ -16,7 +21,7 @@ const locales = ["pt-BR", "en", "ja"];
 const dictionaries = Object.fromEntries(
   locales.map((locale) => [
     locale,
-    JSON.parse(fs.readFileSync(path.join("src/locales", `${locale}.json`), "utf8")),
+    { ...JSON.parse(fs.readFileSync(path.join("src/locales", `${locale}.json`), "utf8")), sidebar:sidebarTranslations[locale] },
   ]),
 );
 const keyPattern = /(?:\bt|i18n\.t)\(\s*["'`]([^"'`$]+)["'`]/g;
@@ -30,7 +35,7 @@ for (const file of files) {
   const source = fs.readFileSync(file, "utf8");
   for (const match of source.matchAll(keyPattern)) {
     const key = match[1];
-    if (key.endsWith(".") || !/^(partner|partnerLanding|partnerPortal|publicSite|commercialPlans|publicCatalog|authPage|referral|support|quote)\./.test(key)) continue;
+    if (key.endsWith(".") || !/^(partner|partnerLanding|partnerPortal|publicSite|commercialPlans|publicCatalog|authPage|referral|support|quote|sidebar)\./.test(key)) continue;
     for (const locale of locales) {
       const value = lookup(dictionaries[locale], key);
       if (value === undefined || value === null || value === "") {
@@ -86,5 +91,5 @@ if (errors.length) {
   for (const error of [...new Set(errors)]) console.error(`- ${error}`);
   process.exitCode = 1;
 } else {
-  console.log("Localization check passed for public pages, partner workspace, support, and quote simulator (pt-BR, en, ja).");
+  console.log("Localization check passed for public pages, partner workspace, support, quote simulator and sidebar navigation (pt-BR, en, ja).");
 }

@@ -1,3 +1,4 @@
+import { effectiveTenantForMode } from "../domain/workspaceMode.js";
 import { cashPolicyErrorMessage } from "../domain/cashPolicyFeedback.js";
 import { salesSubscriptionAllowed } from "../domain/salesAccess.js";
 import { sellerPageAllowed } from "../../functions/src/domain/sellerWorkspaceAccess.js";
@@ -15,11 +16,11 @@ import { isNetworkFailure } from "./offlineSync.js";
 import { readOfflinePage } from "./offlineWorkspace.js";
 import { catalogQueueStatus, catalogWorkspaceForMember, isCatalogWorkspace } from "../domain/salesWorkspaceFreshness.js";
 /** Orquestra sessão, seleção de estabelecimento e mutações com erro visível. */
-export function useWorkspace(activePage = "overview") {
+export function useWorkspace(activePage = "overview", simulationUid = "") {
   const [user, setUser] = useState(undefined),
     [tenants, setTenants] = useState([]),
     [membershipsLoading, setMembershipsLoading] = useState(false),
-    [tenantId, setTenantId] = useState(""),
+    [selectedTenantId, setTenantId] = useState(""),
     [pageDataByKey, setPageDataByKey] = useState({}),
     [syncByKey, setSyncByKey] = useState({}),
     [error, setErrorState] = useState(""),
@@ -40,6 +41,7 @@ export function useWorkspace(activePage = "overview") {
     }
     setErrorState(errorMessage);
   }, [pageKey]);
+  const tenantId = effectiveTenantForMode(user, tenants, selectedTenantId, simulationUid);
   const tenant = tenants.find((x) => x.id === tenantId);
   const currentPageKey = `${user?.uid || ""}:${tenantId}:${pageKey}`;
   const salesScopeKey = `${user?.uid || ""}:${tenantId}`;
@@ -422,6 +424,7 @@ export function useWorkspace(activePage = "overview") {
     membershipsLoading,
     employeeAccessDenied,
     tenantId,
+    selectedTenantId,
     setTenantId,
     tenant,
     data,

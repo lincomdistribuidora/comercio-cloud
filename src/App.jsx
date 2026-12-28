@@ -8,7 +8,7 @@ import { isSellerAppPath } from "./domain/sellerApp.js";
 import { StoreCommunication } from "./pages/StoreCommunication";
 import { sellerPageAllowed } from "../functions/src/domain/sellerWorkspaceAccess.js";
 import { employeeLoginUrl, employeePathFromLocation } from "./domain/employeeAccess.js";
-import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
 import { WorkspaceNavigator, workspacePageLabel } from "./components/WorkspaceNavigator";
 import { SkipToContent } from "./components/SkipToContent";
@@ -27,9 +27,10 @@ import { PosInfo } from "./components/PosInfo";
 import { ConnectionStatus } from "./components/ConnectionStatus";
 import { StorageStatus } from "./components/StorageStatus";
 import { HelpTour } from "./components/HelpTour";
+import { PersonalPreferences, PersonalPreferencesSummary } from "./components/PersonalPreferences";
 import { IndustrySetupFields } from "./components/IndustrySetupFields";
 import { OrbitWelcome } from "./components/OrbitWelcome";
-import { websiteSuggestions, normalizeModulesForIndustries, industryLabels } from "./domain/industryCatalog";
+import { websiteSuggestions, effectiveModulesForSettings, industryLabels } from "./domain/industryCatalog";
 import { companyAppearance } from "./domain/companyAppearance";
 import { companyCardAppearance } from "./domain/companyCardAppearance.js";
 const Procurement = lazy(() => import("./components/Procurement.jsx").then((m) => ({ default: m.Procurement })));
@@ -40,6 +41,8 @@ const Reports = lazy(() => import("./pages/Reports.jsx").then((m) => ({ default:
 import { PanelBackContext, useBackRegistry } from "./application/usePanelBack";
 import { SessionGreeting } from "./components/SessionGreeting";
 import { AppVersion } from "./components/AppVersion";
+import { SidebarSection, SidebarToggle, SidebarMeta, SidebarBackdrop, sidebarPanelClass } from "./components/SidebarNavigation";
+import { groupSidebarPages } from "./domain/sidebarNavigation.js";
 const PublicSite = lazy(() => import("./pages/PublicSite.jsx").then((m) => ({ default: m.PublicSite })));
 const Businesses = lazy(() => import("./pages/Businesses.jsx").then((m) => ({ default: m.Businesses })));
 const AppearanceAccessibility = lazy(() => import("./pages/AppearanceAccessibility.jsx").then((m) => ({ default: m.AppearanceAccessibility })));
@@ -75,7 +78,6 @@ import {
   Menu,
   Bot,
   ChevronLeft,
-  ChevronRight,
   ShieldCheck,
   FolderOpen,
   Building2,
@@ -132,7 +134,9 @@ export default function App() {
   const [pageSnapshots, setPageSnapshots] = useState({});
   const pageScrollPositions = useRef({});
   const workspaceScope = useRef("");
-  const w = useWorkspace(page);
+  const [simulationUid, setSimulationUid] = useState("");
+  const w = useWorkspace(page, simulationUid);
+  const platformMode = w.user?.platformAdmin === true && (!w.tenant || simulationUid !== w.user.uid);
   const workspaceContextKey = `${w.user?.uid || ""}:${w.tenantId || ""}`;
   const retainedWorkspaceData = useMemo(() => {
     const prefix = `${workspaceContextKey}:`;
@@ -151,7 +155,7 @@ export default function App() {
     if (workspaceScope.current !== nextScope) {
       workspaceScope.current = nextScope;
       setPageSnapshots({});
-      setVisitedPages([w.user?.platformAdmin ? "platform" : "overview"]);
+      setVisitedPages(["overview"]);
       pageScrollPositions.current = {};
     }
   }, [w.user?.uid, w.user?.platformAdmin, w.tenantId]);
@@ -179,7 +183,7 @@ export default function App() {
     return () => window.cancelAnimationFrame(frame);
   }, [w.tenant?.member, page]);
   const companyAppearanceSettings = companyThemes(appData?.settings);
-  const { theme, toggleTheme } = useTheme(w.user?.uid && w.tenantId ? {
+  const { theme, toggleTheme } = useTheme(platformMode ? { preferenceKey: "orbita-platform-theme", defaultMode: "dark" } : w.user?.uid && w.tenantId ? {
     preferenceKey:`orbita-theme:${w.user.uid}:${w.tenantId}`,
     defaultMode:companyAppearanceSettings.mode
   } : undefined);
@@ -197,11 +201,11 @@ export default function App() {
   const lastPageUserUid = useRef("");
   // Contexto em cache mantém o shell e o menu visíveis enquanto as associações são atualizadas.
   const workspaceLoading = w.user === undefined ||
-    (w.membershipsLoading && !w.tenant) ||
+    (w.membershipsLoading && !w.tenant && !platformMode) ||
     Boolean(w.user && w.tenant && !appData && w.pageLoading);
   useEffect(() => {
     let active = true;
-    if (!w.user?.uid || !isFirebase || w.tenant) return () => { active = false; };
+    if (!w.user?.uid || !isFirebase || w.tenant || w.user.platformAdmin) return () => { active = false; };
     httpsCallable(firebase.functions, "transportEnrollment")({ action: "status" })
       .then(({ data }) => {
         if (active) setTransportApplicationState({
@@ -265,13 +269,11 @@ export default function App() {
   const backRegistry = useBackRegistry();
   const [onboardIndustries, setOnboardIndustries] = useState([]);
   const [onboardModules, setOnboardModules] = useState([]);
-  const [onboardStep, setOnboardStep] = useState(0);
-  const [showAdminCompanySetup, setShowAdminCompanySetup] = useState(false);
   const [businessName, setBusinessName] = useState("");
   const [transportProfile, setTransportProfile] = useState({ customerType: "", country: "Brasil", state: "Espírito Santo", city: "", organizationName: "" });
   const [transportApplicationBusy, setTransportApplicationBusy] = useState(false);
   const transportProfileValid = ["authority", "union", "operator"].includes(transportProfile.customerType)
-    && (transportProfile.customerType === "operator" || String(transportProfile.organizationName || "").trim().length >= 2);
+    && businessName.trim().length >= 2;
   const [dismissedOrbitWelcomeKeys, setDismissedOrbitWelcomeKeys] = useState({});
   const orbitWelcomeKey = w.user?.uid && w.tenantId
     ? `orbita:orbit-welcome:${w.user.uid}:${w.tenantId}`
@@ -294,6 +296,7 @@ export default function App() {
     [platformState, setPlatformState] = useState(null),
     [showBusinesses, setShowBusinesses] = useState(false),
     [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("orbita:sidebar-collapsed") === "true");
+  const [platformSidebarCollapsed, setPlatformSidebarCollapsed] = useState(() => localStorage.getItem("orbita:platform-sidebar-collapsed") === "true");
   const [sellerMenuOpen, setSellerMenuOpen] = useState(false);
   const [sellerSection, setSellerSection] = useState("sale");
   const [sellerVisit, setSellerVisit] = useState(0);
@@ -329,6 +332,18 @@ export default function App() {
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, [sellerMenuOpen]);
+  useEffect(() => {
+    if (!mobile) return;
+    const close = event => { if (event.key === "Escape") setMobile(false); };
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const closeOnDesktop = event => { if (event.matches) setMobile(false); };
+    window.addEventListener("keydown", close);
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => { window.removeEventListener("keydown", close); desktop.removeEventListener("change", closeOnDesktop); };
+  }, [mobile]);
+  useEffect(() => {
+    localStorage.setItem("orbita:platform-sidebar-collapsed", String(platformSidebarCollapsed));
+  }, [platformSidebarCollapsed]);
   const compactSidebar = sidebarCollapsed && !mobile;
   useEffect(() => {
     localStorage.setItem("orbita:sidebar-collapsed", String(sidebarCollapsed));
@@ -350,15 +365,23 @@ export default function App() {
     const sameSessionUser = lastPageUserUid.current === currentUserUid;
     lastPageUserUid.current = currentUserUid;
     let frame = 0;
-    const schedulePage = (next) => {
-      frame = window.requestAnimationFrame(() => setPage(next));
+    const schedulePage = (next, adminPage) => {
+      // Keep the route and the platform/simulation state in the same
+      // cancellable navigation transition.
+      frame = window.requestAnimationFrame(() => {
+        if (adminPage) {
+          setSimulationUid("");
+          setStandalonePlatformPage(adminPage);
+        }
+        setPage(next);
+      });
     };
-    if (openBusinesses) {
+    if (openBusinesses && !isPlatformAdmin) {
       schedulePage("businesses");
       return () => window.cancelAnimationFrame(frame);
     }
     if (isPlatformAdmin) {
-      schedulePage("platform");
+      schedulePage("overview", openBusinesses ? "businesses" : "platform");
       return () => window.cancelAnimationFrame(frame);
     }
     if (!sameSessionUser) {
@@ -465,26 +488,26 @@ export default function App() {
   const supportReporter = <ClientErrorReporter tenantId={w.tenantId || ""} menuOpen={mobile} />;
   async function onboard(e) {
     e.preventDefault();
+    if (businessName.trim().length < 2 || !onboardModules.some(id=>id!=="transport")) { w.setError("Informe o nome e selecione pelo menos um módulo."); return; }
     if (!onboardIndustries.length) { w.setError("Selecione pelo menos um segmento disponível."); return; }
     if (onboardIndustries.includes("public_transport")) {
       if (!transportProfileValid) {
-        w.setError("Selecione o tipo de cliente e informe o nome do órgão ou sindicato antes de continuar.");
-        setOnboardStep(1);
+        w.setError("Selecione o tipo de cliente e informe o nome da organização antes de continuar.");
         return;
       }
       setTransportApplicationBusy(true);
       try {
-        const { data } = await httpsCallable(firebase.functions, "transportEnrollment")({ action: "submit", name: businessName, profile: transportProfile, modules: onboardModules });
+        const { data } = await httpsCallable(firebase.functions, "transportEnrollment")({ action: "submit", name: businessName, profile: { ...transportProfile, organizationName: businessName.trim() }, moduleSelectionVersion: 2, modules: onboardModules });
         setTransportApplicationState({ uid: w.user.uid, value: data || { status: "pending" } });
       } catch (cause) { w.setError(cause.message || "Não foi possível enviar a solicitação."); }
       finally { setTransportApplicationBusy(false); }
       return;
     }
-    await w.run("onboard", { name: businessName, sectors: onboardIndustries, modules: onboardModules, siteSuggestions: websiteSuggestions(businessName, onboardIndustries), referral: new URLSearchParams(window.location.search).get("indicacao") });
+    await w.run("onboard", { name: businessName, sectors: onboardIndustries, moduleSelectionVersion: 2, modules: onboardModules, siteSuggestions: websiteSuggestions(businessName, onboardIndustries), referral: new URLSearchParams(window.location.search).get("indicacao") });
   }
-  if (!w.tenant && transportApplication?.status === "pending")
+  if (!w.user.platformAdmin && !w.tenant && transportApplication?.status === "pending")
     return <main className="mx-auto max-w-2xl space-y-5 p-8">
-      <h1 className="text-3xl font-bold">Solicitação em análise</h1>
+      <h1 className="text-3xl font-bold">Solicitação em análise</h1><SidebarMeta/>
       <Card title="Acesso ao Transporte coletivo">
         <p>Sua solicitação para <strong>{transportApplication.organizationName || businessName}</strong> foi enviada à administração da Órbita. O acesso aos módulos será liberado depois da aprovação.</p>
         <p className="mt-2 text-sm text-slate-500">Após a aprovação, entre novamente ou atualize esta página para abrir o portal.</p>
@@ -492,67 +515,71 @@ export default function App() {
       </Card>
       {supportReporter}
     </main>;
-  if (!w.tenant && transportApplication?.status === "approved")
-    return <main className="mx-auto max-w-2xl space-y-5 p-8"><Card title="Acesso aprovado"><p>Seu acesso foi aprovado. Atualize a sessão para carregar o estabelecimento e os módulos.</p><Button className="mt-4" onClick={() => window.location.reload()}>Abrir portal</Button></Card>{supportReporter}</main>;
-  if (!w.tenant && w.user.platformAdmin && !showAdminCompanySetup)
+  if (!w.user.platformAdmin && !w.tenant && transportApplication?.status === "approved")
+    return <main className="mx-auto max-w-2xl space-y-5 p-8"><SidebarMeta/><Card title="Acesso aprovado"><p>Seu acesso foi aprovado. Atualize a sessão para carregar o estabelecimento e os módulos.</p><Button className="mt-4" onClick={() => window.location.reload()}>Abrir portal</Button></Card>{supportReporter}</main>;
+  if (platformMode) {
+    const adminPages = [
+      ["platform", ShieldCheck], ["platformEstablishments", Building2], ["platformSuggestions", Activity],
+      ["platformDevelopers", Users], ["platformTransport", Truck], ["platformPlans", BookOpen],
+      ["platformBilling", Wallet], ["platformUsage", Activity], ["platformPayments", Banknote],
+      ["platformNotifications", ShieldCheck], ["platformAgenda", CalendarDays], ["platformStudio", Clapperboard],
+      ["businesses", Building2], ["myProfile", Contact], ["platformProfiles", Users],
+    ];
+    const owned = w.tenants.filter(x => x.member.role === "owner");
+    const selected = owned.find(x => x.id === w.selectedTenantId) || owned[0];
+    const label = key => key === "platform" ? t("sidebar.platformPanel") : key === "businesses" ? t("sidebar.testCompanies") : key === "myProfile" ? t("sidebar.myProfile") : key === "platformProfiles" ? t("sidebar.customerPreferences") : workspacePageLabel(key, t, navigationLanguage);
+    const adminCompact = platformSidebarCollapsed && !mobile;
+    const navigateAdmin = key => { setStandalonePlatformPage(key); setMobile(false); window.scrollTo({top:0}); };
     return (
-      <div className="min-h-screen bg-mist text-ink lg:flex">
+      <div className="min-h-screen bg-mist text-ink lg:flex" data-company-theme style={{"--brand": theme === "dark" ? "52 211 153" : "20 125 100"}}>
         <SkipToContent target="platform-content" />
-        <aside className="flex w-full shrink-0 flex-col gap-5 border-b border-slate-200 bg-surface p-4 dark:border-slate-700 lg:min-h-screen lg:w-72 lg:border-b-0 lg:border-r">
-          <h1 className="text-2xl font-bold text-brand">◉ {t("brand")}</h1>
-          <div className="rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
-            <p className="text-xs font-semibold text-slate-500">Empresa selecionada</p>
-            <p className="mt-2 rounded-xl bg-mist px-3 py-2 text-sm">Nenhuma empresa cadastrada</p>
-            <Button className="mt-3 w-full" onClick={() => setShowAdminCompanySetup(true)}>Cadastrar empresa</Button>
+        <SidebarBackdrop open={mobile} onClose={()=>setMobile(false)}/>
+        <aside aria-label={t("sidebar.groups.platformManagement")} className={sidebarPanelClass(mobile, platformSidebarCollapsed)}>
+          <div className={`mb-3 flex items-center gap-2 ${adminCompact ? "flex-col justify-center" : "justify-between"}`}>
+            <h1 className="text-xl font-bold text-brand" title={t("brand")}>◉ <span className={adminCompact ? "sr-only" : ""}>{t("brand")}</span></h1>
+            <SidebarToggle collapsed={platformSidebarCollapsed} onToggle={()=>setPlatformSidebarCollapsed(v=>!v)} onClose={()=>setMobile(false)}/>
           </div>
-          <nav aria-label="Navegação da plataforma" className="space-y-2">
-            <p className="px-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Administração</p>
-            <button type="button" onClick={() => setStandalonePlatformPage("platform")} aria-current={standalonePlatformPage === "platform" ? "page" : undefined}
-              className="flex w-full items-center gap-3 rounded-xl bg-brand/10 px-3 py-3 text-left font-semibold text-brand">
-              <ShieldCheck size={18} /> Painel da plataforma
-            </button>
-            <button type="button" onClick={() => setStandalonePlatformPage("platformAgenda")} aria-current={standalonePlatformPage === "platformAgenda" ? "page" : undefined}
-              className="flex w-full items-center gap-3 rounded-xl border border-slate-300/60 px-3 py-3 text-left dark:border-slate-700">
-              <CalendarDays size={18}/> {workspacePageLabel("platformAgenda", t, navigationLanguage)}
-            </button>
-            <button type="button" onClick={() => setStandalonePlatformPage("platformStudio")} aria-current={standalonePlatformPage === "platformStudio" ? "page" : undefined}
-              className="flex w-full items-center gap-3 rounded-xl border border-slate-300/60 px-3 py-3 text-left dark:border-slate-700">
-              <Clapperboard size={18}/> {workspacePageLabel("platformStudio", t, navigationLanguage)}
-            </button>
+          {!adminCompact && <div className="mb-3 rounded-2xl border border-current/15 p-3">
+            <p className="text-xs font-semibold opacity-75">{t("sidebar.simulate")}</p>
+            {selected ? <><select aria-label={t("sidebar.selectCompany")} className="mt-2 w-full" value={selected.id} onChange={e => w.setTenantId(e.target.value)}>{owned.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+              <Button className="mt-3 w-full" disabled={w.busy} onClick={() => { w.setTenantId(selected.id); setPage("overview"); setSimulationUid(w.user.uid); setMobile(false); }}>{t("sidebar.simulateCompany")}</Button></> : <p className="mt-2 text-sm text-slate-500">{t("sidebar.noCompany")}</p>}
+          </div>}
+          {adminCompact && selected && <button type="button" className="mb-3 grid w-full place-items-center rounded-xl border border-brand/30 p-2 text-brand" title={t("sidebar.simulateCompany")+": "+selected.name} aria-label={t("sidebar.simulateCompany")+": "+selected.name} disabled={w.busy} onClick={()=>{w.setTenantId(selected.id);setPage("overview");setSimulationUid(w.user.uid);setMobile(false);}}><Building2 size={18}/></button>}
+          <nav aria-label={t("sidebar.groups.platformManagement")}>
+            {groupSidebarPages(adminPages, "platform").map((group,i)=><SidebarSection key={group.id} title={t("sidebar.groups."+group.id)} compact={adminCompact} first={i===0}>
+              {group.pages.map(([key, Icon]) => <button key={key} type="button" onClick={() => navigateAdmin(key)} title={label(key)} aria-label={label(key)} aria-current={standalonePlatformPage === key ? "page" : undefined} className={`flex w-full items-center rounded-xl py-2.5 text-left text-sm ${adminCompact ? "justify-center px-1" : "gap-3 px-3"} ${standalonePlatformPage === key ? "bg-brand/10 font-semibold text-brand" : "hover:bg-mist"}`}><Icon size={18} className="shrink-0"/><span className={adminCompact ? "sr-only" : "min-w-0"}>{label(key)}</span></button>)}
+            </SidebarSection>)}
           </nav>
-          <button type="button" onClick={() => repository.logout()} className="mt-auto rounded-xl border border-red-200 px-3 py-2 text-left text-sm font-semibold text-red-700 dark:border-red-900 dark:text-red-300">{t("logout")}</button>
+          <div className="mt-auto pt-3">
+            <SidebarSection title={t("sidebar.groups.preferences")} compact={adminCompact}>
+              <Preferences theme={theme} toggleTheme={toggleTheme} compact={adminCompact}/>
+              <SidebarMeta compact={adminCompact}/>
+            </SidebarSection>
+            <button type="button" onClick={()=>repository.logout()} title={t("logout")} aria-label={t("logout")} className={`mt-3 flex w-full items-center rounded-xl border border-red-500/30 py-2.5 text-sm font-semibold text-red-700 dark:text-red-300 ${adminCompact ? "justify-center px-1" : "gap-3 px-3"}`}><LogOut size={18} className="shrink-0"/><span className={adminCompact ? "sr-only" : ""}>{t("logout")}</span></button>
+          </div>
         </aside>
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-surface/95 px-4 backdrop-blur dark:border-slate-700 sm:px-6">
-            <div><p className="text-xs text-slate-500">Administração da plataforma</p><h2 className="font-semibold">Painel</h2></div>
-            <div className="flex items-center gap-2">
-              <PosInfo page={standalonePlatformPage} />
-              <NotificationControls user={w.user} tenantId="" />
-              <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} title={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700">{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button>
-            </div>
+          <header className="orbita-workspace-header sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-surface/95 px-4 py-2 backdrop-blur dark:border-slate-700 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2"><button type="button" className="grid size-10 shrink-0 place-items-center rounded-xl border border-current/15 lg:hidden" onClick={()=>setMobile(true)} aria-expanded={mobile} aria-label={t("menu")}><Menu size={20}/></button><div className="min-w-0"><p className="text-xs text-slate-500">{t("sidebar.groups.platformManagement")}</p><h2 className="font-semibold">{label(standalonePlatformPage)}</h2></div></div>
+            <div className="flex items-center gap-2"><PosInfo page={standalonePlatformPage}/><NotificationControls user={w.user} tenantId=""/><button type="button" onClick={toggleTheme} aria-label={t(theme === "dark" ? "appearance.light" : "appearance.dark")} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700">{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</button></div>
           </header>
-          <main id="platform-content" tabIndex={-1} className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
-            <WorkspaceNavigator pages={[["platform", ShieldCheck], ["platformAgenda", CalendarDays], ["platformStudio", Clapperboard]]}
-              current={standalonePlatformPage} onNavigate={setStandalonePlatformPage} />
-            <WorkspaceCardLayout>
-            {standalonePlatformPage === "platform" && <Card title="Cadastro de empresas opcional">
-              <p className="text-sm text-slate-600 dark:text-slate-300">Você entrou direto no painel da Órbita. Nenhuma empresa precisa ser criada agora; quando quiser, use o atalho no seletor ao lado.</p>
-              <Button className="mt-4" onClick={() => setShowAdminCompanySetup(true)}>Cadastrar nova empresa para a Órbita</Button>
-            </Card>}
-            <Suspense fallback={<p role="status" className="p-4 text-sm text-slate-500">Carregando painel…</p>}>
-              {standalonePlatformPage === "platformStudio" ? <OrbitStudio user={w.user} /> : <Platform user={w.user} run={w.run} busy={w.busy} section={standalonePlatformPage === "platformAgenda" ? "agenda" : "overview"} />}
-            </Suspense>
-            </WorkspaceCardLayout>
+          <main id="platform-content" tabIndex={-1} className="orbita-fluid space-y-6 p-4 sm:p-6">
+            <WorkspaceNavigator pages={adminPages} current={standalonePlatformPage} onNavigate={navigateAdmin} labelForPage={label}/>
+            {w.notice && <p role="status" className="rounded-xl border border-emerald-500/50 p-3">{t(w.notice.key,w.notice.values)} <button className="underline" onClick={()=>w.setNotice(null)}>{t("sidebar.dismiss")}</button></p>}
+            {w.error && <p role="alert" className="rounded-xl border border-red-400 p-3 text-red-600">{w.error} <button className="underline" onClick={() => w.setError("")}>{t("sidebar.dismiss")}</button></p>}
+            <WorkspaceCardLayout><PageLoadBoundary pageName={standalonePlatformPage} onReturn={() => navigateAdmin("platform")}><Suspense fallback={<p role="status">{t("sidebar.loading")}</p>}>
+              {standalonePlatformPage === "platformStudio" ? <OrbitStudio user={w.user}/> : standalonePlatformPage === "businesses" ? <Businesses run={w.run} busy={w.busy} tenantId="" onMembershipChanged={w.reload}/> : standalonePlatformPage === "myProfile" ? <PersonalPreferences user={w.user}/> : standalonePlatformPage === "platformProfiles" ? <PersonalPreferencesSummary/> : <Platform user={w.user} onMembershipChanged={w.reload} onNavigate={navigateAdmin} section={standalonePlatformPage === "platform" ? "overview" : standalonePlatformPage.replace("platform", "").toLowerCase()}/>}
+            </Suspense></PageLoadBoundary></WorkspaceCardLayout>
           </main>
         </div>
         {supportReporter}
       </div>
     );
+  }
   if (!w.tenant)
     return (
-      <main className="mx-auto max-w-xl p-10">
-        <h1 className="mb-8 text-3xl font-bold">◉ {t("brand")}</h1>
-        {w.user.platformAdmin && <Button secondary className="mb-5" onClick={() => setShowAdminCompanySetup(false)}>Voltar ao painel da plataforma</Button>}
+      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-bold">◉ {t("brand")}</h1><SidebarMeta/></div>
         {w.error && (
           <p role="alert" className="mb-4 text-red-600 dark:text-red-400">
             {w.error}
@@ -561,12 +588,14 @@ export default function App() {
         <ReferralNotice uid={w.user.uid}/>
           <Card title={t("onboard.title")}>
           <form onSubmit={onboard} className="space-y-5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">{["Sua empresa", "Segmentos e módulos", "Site e conexão"].map((label, index) => <div key={label} className={`flex-1 rounded-full px-2 py-2 text-center ${onboardStep === index ? "bg-cyan-700 text-white" : onboardStep > index ? "bg-cyan-100 text-cyan-900 dark:bg-cyan-900 dark:text-cyan-100" : "bg-slate-100 dark:bg-slate-800"}`}>{index + 1}. {label}</div>)}</div>
-            {onboardStep === 0 && <><div className="rounded-2xl border border-cyan-800/30 bg-cyan-50 p-4 dark:bg-cyan-950/30"><p className="font-semibold text-cyan-950 dark:text-cyan-100">Olá! Eu sou o Orbit, seu guia na Órbita.</p><p className="mt-1 text-sm text-cyan-900/80 dark:text-cyan-100/80">Vamos configurar sua empresa juntos. Primeiro, confirme o nome do negócio.</p></div><p className="text-sm text-slate-500 dark:text-slate-300">{t("onboard.description")}</p><Field label={t("settings.name")} name="name" value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Digite o nome da sua Empresa" required minLength={2} maxLength={120}/><Button type="button" disabled={businessName.trim().length < 2} onClick={() => setOnboardStep(1)}>Continuar</Button></>}
-            {onboardStep === 1 && <><p className="text-sm text-slate-500 dark:text-slate-300">Selecione os segmentos da operação. O Orbit sugere módulos disponíveis; os recursos em desenvolvimento ficam bloqueados.</p><IndustrySetupFields industries={onboardIndustries} onIndustriesChange={setOnboardIndustries} modules={onboardModules} onModulesChange={setOnboardModules} businessName={businessName} showSitePreview={false} showInstagramGuidance={false} transportProfile={transportProfile} onTransportProfileChange={setTransportProfile}/><div className="flex gap-3"><Button type="button" secondary onClick={() => setOnboardStep(0)}>Voltar</Button><Button type="button" disabled={!onboardIndustries.length || (onboardIndustries.includes("public_transport") && !transportProfileValid)} onClick={() => setOnboardStep(2)}>Continuar</Button></div></>}
-            {onboardStep === 2 && <>{onboardIndustries.includes("public_transport") && !transportProfileValid && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">Volte à etapa anterior e selecione o tipo de cliente. Órgão gestor e sindicato também precisam do nome da organização.</p>}<div className="rounded-2xl border border-cyan-900/20 bg-cyan-50 p-4 dark:bg-cyan-950/30"><h3 className="font-semibold">Sugestões iniciais para o site</h3><p className="mt-1 text-sm">Os textos serão salvos como rascunho; você poderá editar antes de publicar.</p><div className="mt-3 space-y-3 text-sm"><div><b>Chamada principal</b><p>{websiteSuggestions(businessName, onboardIndustries).headline}</p></div><div><b>Sobre a loja</b><p>{websiteSuggestions(businessName, onboardIndustries).description}</p></div><div><b>Mensagem inicial do WhatsApp</b><p>{websiteSuggestions(businessName, onboardIndustries).message}</p></div></div></div><div className="rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700"><b>Instagram empresarial</b><p className="mt-1 text-slate-500 dark:text-slate-300">A conexão exige uma conta profissional Business ou Creator vinculada a uma Página do Facebook. Contas pessoais não são compatíveis. Você poderá conectar depois nas configurações do site.</p></div><div className="flex flex-wrap gap-3"><Button type="button" secondary onClick={() => setOnboardStep(1)}>Voltar</Button><Button disabled={w.busy || transportApplicationBusy || !onboardIndustries.length || (onboardIndustries.includes("public_transport") && !transportProfileValid)}>{transportApplicationBusy || w.busy ? "Enviando solicitação..." : onboardIndustries.includes("public_transport") ? "Solicitar acesso" : "Criar empresa"}</Button></div></>}
+            <p className="text-sm text-slate-500">Informe o nome e os segmentos da organização. Você poderá ajustar os módulos e o site depois.</p>
+            <Field label="Nome da organização" name="name" value={businessName} onChange={e=>setBusinessName(e.target.value)} placeholder="Digite o nome da sua empresa" required minLength={2} maxLength={120}/>
+            <IndustrySetupFields industries={onboardIndustries} onIndustriesChange={setOnboardIndustries} modules={onboardModules} onModulesChange={setOnboardModules} businessName={businessName} showSitePreview={false} showInstagramGuidance={false} transportProfile={transportProfile} onTransportProfileChange={setTransportProfile}/>
+            {onboardModules.includes("website") && !onboardIndustries.includes("public_transport") && <details className="rounded-xl border border-slate-400/40 p-4"><summary className="cursor-pointer font-semibold">Sugestões para site e Instagram (opcional)</summary><div className="mt-3 space-y-2 text-sm"><p>O site começa como rascunho, sem publicação automática.</p><p><b>Chamada:</b> {websiteSuggestions(businessName,onboardIndustries).headline}</p><p><b>Sobre:</b> {websiteSuggestions(businessName,onboardIndustries).description}</p><p>Conecte uma conta profissional do Instagram depois, se desejar.</p></div></details>}
+            <Button disabled={w.busy || transportApplicationBusy || businessName.trim().length < 2 || !onboardIndustries.length || !onboardModules.some(id=>id!=="transport") || (onboardIndustries.includes("public_transport") && !transportProfileValid)}>{transportApplicationBusy || w.busy ? "Enviando…" : onboardIndustries.includes("public_transport") ? "Solicitar acesso" : "Criar empresa"}</Button>
           </form>
         </Card>
+        <div className="mt-4"><PersonalPreferences user={w.user} key={w.user.uid}/></div>
         <button
           type="button"
           className="mt-5 text-sm font-medium text-brand underline"
@@ -592,44 +621,38 @@ export default function App() {
     : appData?.settings?.sector ? [appData.settings.sector === "snack" ? "snack_bar" : appData.settings.sector] : [];
   const segmentNames = industryLabels(sectors);
   // Compatibilidade defensiva: módulos antigos/incompatíveis não aparecem nem em contas já criadas.
-  const enabledModules = new Set(normalizeModulesForIndustries(appData?.settings?.enabledModules, sectors));
+  const enabledModules = new Set(effectiveModulesForSettings(appData?.settings));
   const hasModule = (id) => enabledModules.has(id);
-  const canUseTransport = member.role === "owner" || hasModule("transport_communications") || ["transport.manage", "transport.admin", "transport.staff", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.maintenance", "transport.communicate"].some((permission) => can(member, permission));
+  const canUseTransport = member.role === "owner" || hasModule("transport_communications") || ["transport.manage", "transport.admin", "transport.staff", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.maintenance", "transport.communicate", "transport.video", "transport.video.request", "transport.legal"].some((permission) => can(member, permission));
   const isRealEstate = sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector));
-  const pages = w.user.platformAdmin ? [
-    ["businesses", Building2], ["platform", ShieldCheck],
-    ["platformEstablishments", Building2], ["platformSuggestions", Activity],
-    ["platformDevelopers", Users],
-    ["platformTransport", Truck],
-    ["platformPlans", BookOpen], ["platformBilling", Wallet],
-    ["platformUsage", Activity], ["platformPayments", Wallet],
-    ["platformNotifications", ShieldCheck], ["platformAgenda", CalendarDays], ["platformStudio", Clapperboard],
-  ] : [
-    ...(member.role === "owner" || w.user.platformAdmin ? [["businesses", Building2]] : []),
+  const pages = [
+    ...(member.role === "owner" ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
-    ["communication", Contact],
+    ...(isFirebase && !w.user.orbitaEmployee ? [["myProfile", Contact]] : []),
+    ...(hasModule("communication") ? [["communication", Contact]] : []),
     ...(hasModule("transport") && canUseTransport ? [["transport", Truck]] : []),
     ...(hasModule("quality") && member.role === "owner" ? [["quality", ShieldCheck]] : []),
     ...(hasModule("property_management") && isRealEstate && (member.role === "owner" || can(member, "properties.manage")) ? [["properties", Home]] : []),
     ...(hasModule("products") ? [["products", Package]] : []),
     ...(hasModule("sales") ? [["sales", ShoppingBag]] : []),
     ...(hasModule("stock") ? [["stock", Warehouse]] : []),
-    ...(hasModule("stock") && can(member, "stock.adjust") ? [["purchases", Truck]] : []),
+    ...(hasModule("purchases") && can(member, "stock.adjust") ? [["purchases", Truck]] : []),
     ...(hasModule("reports") && can(member, "reports.view") ? [["reports", Activity]] : []),
     ...(hasModule("customers") ? [["customers", Contact]] : []),
-    ...(hasModule("services") ? [["services", Scissors]] : []),
+    ...(hasModule("services") || hasModule("appointments") ? [["services", Scissors]] : []),
     ...(hasModule("loyalty") ? [["loyalty", Award]] : []),
     ...(hasModule("suppliers") ? [["suppliers", Truck]] : []),
     ...((hasModule("team") || hasModule("transport_staff")) && can(member, "employees.manage") ? [["team", Users]] : []),
-    ...(hasModule("finance") && can(member, "finance.manage") ? [["cash", Banknote], ["expenses", ReceiptText], ["finance", Wallet]] : []),
+    ...(hasModule("cash_sessions") && can(member, "finance.manage") ? [["cash", Banknote]] : []),
+    ...(hasModule("expenses") && can(member, "finance.manage") ? [["expenses", ReceiptText]] : []),
+    ...(hasModule("finance") && can(member, "finance.manage") ? [["finance", Wallet]] : []),
     ...(isFirebase && hasModule("recruitment") && member.role !== "seller" && can(member, "recruitment.manage") ? [["recruitment", BriefcaseBusiness]] : []),
     ...(hasModule("website") && can(member, "website.manage") ? [["website", Building2]] : []),
     ...(hasModule("menus") && can(member, "website.manage") ? [["menus", BookOpen]] : []),
     ...(hasModule("employee_vouchers") && (member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (appData?.employeeLedger?.length || 0) > 0) ? [["vouchers", Wallet]] : []),
     ...(can(member, "files.manage") && !isFirebase ? [["files", FolderOpen]] : []),
-    ...(w.user.platformAdmin ? [["platform", ShieldCheck]] : []),
-    ...(member.role !== "owner" && !w.user.platformAdmin ? [["backup", FolderOpen]] : []),
-    ...(member.role === "owner" || w.user.platformAdmin ? [
+    ...(member.role !== "owner" ? [["backup", FolderOpen]] : []),
+    ...(member.role === "owner" ? [
       ...(w.user.platformAdmin && legacyExportMenuVisible(import.meta.env, window.location.hostname) ? [["legacyExport", FolderOpen]] : []),
       ["backup", FolderOpen],
       ["usage", Activity],
@@ -637,7 +660,7 @@ export default function App() {
       ["appearance", Palette],
     ] : []),
   ];
-  const catalogConnectionControls = isFirebase && !w.user.platformAdmin && hasModule("products") && w.catalogPage
+  const catalogConnectionControls = isFirebase && hasModule("products") && w.catalogPage
     ? {
         page: w.catalogPage,
         sync: w.catalogSyncStatus,
@@ -668,6 +691,7 @@ export default function App() {
     onOpenWebsite: () => navigateFromCurrentPage("website"),
     onOpenSettings: () => { navigateFromCurrentPage("settings"); setMobile(false); window.scrollTo({ top: 0 }); },
     user: w.user,
+    onMembershipChanged: w.reload,
     saleContext,
     onNewSale: (customerId) => {
       setSaleContext({ customerId, token: crypto.randomUUID() });
@@ -689,6 +713,7 @@ export default function App() {
   }
   const components = {
     overview: Overview,
+    myProfile: PersonalPreferences,
     products: Products,
     properties: PropertyManagement,
     stock: Stock,
@@ -727,7 +752,7 @@ export default function App() {
     loyalty: BarbershopLoyalty,
   };
   const visiblePages = pages.filter(([id]) => member.role !== "seller" || (id !== "overview" && sellerPageAllowed(member, id)));
-  const effectivePage = visiblePages.some(([key]) => key === page) ? page : w.user.platformAdmin ? "platform" : member.role === "seller" ? "sales" : "overview";
+  const effectivePage = visiblePages.some(([key]) => key === page) ? page : member.role === "seller" ? (visiblePages[0]?.[0] || "overview") : "overview";
   const navigationPages = sellerMode
     ? visiblePages.flatMap(([id, Icon]) => id === "sales" ? [["sellerSale", Icon], ["sellerHistory", Icon]] : [[id, Icon]])
     : visiblePages;
@@ -758,41 +783,19 @@ export default function App() {
           appData?.settings?.fontFamily), ...cardAppearance.style } : undefined}
       >
         <SkipToContent target="workspace-content" />
-        {mobile && !sellerMode && (
-          <button
-            type="button"
-            aria-label={t("closeMenu")}
-            className="fixed inset-y-0 left-[min(18rem,calc(100vw-2rem))] right-0 z-20 bg-black/40 lg:hidden"
-            onClick={() => setMobile(false)}
-          />
-        )}
-        <aside
-          className={sellerMode ? "hidden" : `${mobile ? "flex" : "hidden"} fixed inset-y-0 left-0 z-30 w-[min(18rem,calc(100vw-2rem))] overflow-y-auto flex-col border-r border-slate-200 dark:border-slate-700 bg-surface p-5 lg:sticky lg:top-0 lg:flex lg:h-screen ${sidebarCollapsed ? "lg:w-20 lg:p-3" : "lg:w-72"}`}
-        >
-          <div className={`flex items-center py-4 ${compactSidebar ? "justify-center" : "justify-between px-2"}`}>
-            {compactSidebar ? (
-              <span className="text-3xl font-bold tracking-tight text-brand" title={t("brand")} aria-label={t("brand")}>◉</span>
-            ) : (
-              <CompanyLogo
-                key={w.tenantId + ":" + (appData?.settings?.logoId || "")}
-                tenantId={w.tenantId}
-                settings={appData?.settings}
-              />
+        {!sellerMode && <SidebarBackdrop open={mobile} onClose={()=>setMobile(false)}/>}
+        <aside className={sellerMode ? "hidden" : sidebarPanelClass(mobile, sidebarCollapsed)} aria-label={t("sidebar.groups.workspace")}>
+          <div className={`mb-3 flex items-center gap-2 py-2 ${compactSidebar ? "flex-col justify-center" : "justify-between px-2"}`}>
+            {compactSidebar ? <span className="text-2xl font-bold tracking-tight text-brand" title={t("brand")} aria-label={t("brand")}>◉</span> : (
+              <CompanyLogo key={w.tenantId + ":" + (appData?.settings?.logoId || "")} tenantId={w.tenantId} settings={appData?.settings}/>
             )}
-            <button
-              type="button"
-              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700 dark:text-slate-300 lg:flex"
-              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
-              aria-label={t(sidebarCollapsed ? "sidebarExpand" : "sidebarCollapse")}
-              title={t(sidebarCollapsed ? "sidebarExpand" : "sidebarCollapse")}
-            >
-              {sidebarCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
-            </button>
+            <SidebarToggle collapsed={sidebarCollapsed} onToggle={()=>setSidebarCollapsed(v=>!v)} onClose={()=>setMobile(false)}/>
           </div>
+          {w.user.platformAdmin && <button type="button" title={t("sidebar.backToPlatform")} aria-label={t("sidebar.backToPlatform")} className="mb-3 flex items-center gap-2 rounded-xl bg-emerald-800 px-3 py-2 text-sm text-white" onClick={() => { globalThis.dispatchEvent?.(new CustomEvent("orbita:stop-voice")); setSimulationUid(""); setStandalonePlatformPage("platform"); setMobile(false); }}><ArrowLeft size={18}/><span className={compactSidebar ? "sr-only" : ""}>{t("sidebar.backToPlatform")}</span></button>}
           {!compactSidebar && <UserProfilePhoto user={w.user} />}
           {!compactSidebar && <div className="my-5 rounded-xl bg-mist p-3" data-help-workspace>
             <p className="mb-2 text-xs text-slate-400 dark:text-slate-400">
-              {w.user.platformAdmin ? "Administrador da plataforma" : t("workspace")}
+              {w.user.platformAdmin ? t("sidebar.simulationOwner") : t("workspace")}
             </p>
             <select
               id="workspace-selector"
@@ -802,10 +805,10 @@ export default function App() {
               value={w.tenantId}
               onChange={(e) => {
                 w.setTenantId(e.target.value);
-                setPage(w.user.platformAdmin ? "platform" : "overview");
+                setPage("overview");
               }}
             >
-              {w.tenants.map((x) => (
+              {w.tenants.filter(x => !w.user.platformAdmin || x.member.role === "owner").map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.name}
                 </option>
@@ -816,14 +819,13 @@ export default function App() {
             </p>
           </div>}
           {!compactSidebar && <div className="mb-3 rounded-xl border border-slate-200 bg-mist px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-300">
-            <span className="font-semibold">Menus dos segmentos:</span>{" "}
-            {segmentNames.length ? segmentNames.join(", ") : "Geral"}
+            <span className="font-semibold">{t("sidebar.segments")}:</span>{" "}
+            {segmentNames.length ? segmentNames.join(", ") : t("sidebar.general")}
           </div>}
-          <nav className="space-y-1">
-            {visiblePages.map(([key, Icon]) => (
-              <Fragment key={key}>
-              {w.user.platformAdmin && key === "platform" && !compactSidebar && <p className="px-3 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-slate-400">Administração da Órbita</p>}
-              <button
+          <nav aria-label={t("sidebar.groups.workspace")}>
+            {groupSidebarPages(visiblePages, "workspace").map((group,i)=><SidebarSection key={group.id} title={t("sidebar.groups."+group.id)} compact={compactSidebar} first={i===0}>
+              {group.pages.map(([key, Icon]) => (
+              <button key={key}
                 onClick={() => {
                   setSaleContext(null);
                   navigate(key);
@@ -831,19 +833,20 @@ export default function App() {
                 }}
                 title={workspacePageLabel(key, t, navigationLanguage)}
                 aria-label={workspacePageLabel(key, t, navigationLanguage)}
-                aria-current={page === key ? "page" : undefined}
-                className={`flex w-full items-center rounded-xl py-3 text-sm ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"} ${page === key ? "bg-brand text-mist font-semibold" : "text-slate-500 hover:bg-black/5 dark:hover:bg-white/5"}` }
+                aria-current={effectivePage === key ? "page" : undefined}
+                className={`flex w-full items-center rounded-xl py-2 text-sm ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"} ${effectivePage === key ? "bg-brand text-mist font-semibold" : "text-slate-500 hover:bg-black/5 dark:hover:bg-white/5"}` }
               >
                 <Icon size={18} className="shrink-0" />
                 <span className={compactSidebar ? "sr-only" : ""}>{workspacePageLabel(key, t, navigationLanguage)}</span>
               </button>
-              </Fragment>
-            ))}
-            {isFirebase && member.role !== "seller" && <a title="Área de sócios" aria-label="Área de sócios" href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className={`flex w-full items-center rounded-xl py-3 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Award size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{partnerAccess.status === "loading" ? "Verificando perfil de sócio…" : partnerAccess.enrolled ? "Acessar área de sócio" : "Conhecer programa de sócios"}</span></a>}
-            {member.role !== "seller" && <a title="Quero patrocinar a Órbita" aria-label="Quero patrocinar a Órbita" href="/#/patrocinador" className={`flex w-full items-center rounded-xl py-3 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><ShieldCheck size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>Quero patrocinar a Órbita</span></a>}
-            {member.role !== "seller" && <a title="Central de suporte" aria-label="Central de suporte" href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className={`flex w-full items-center rounded-xl py-3 text-sm text-slate-500 hover:bg-mist dark:text-slate-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Contact size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>Central de suporte</span></a>}
+            ))}</SidebarSection>)}
+            {member.role !== "seller" && <SidebarSection title={t("sidebar.groups.ecosystem")} compact={compactSidebar}>
+            {isFirebase && member.role !== "seller" && <a title={t("sidebar.partnerArea")} aria-label={t("sidebar.partnerArea")} href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className={`flex w-full items-center rounded-xl py-2 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Award size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{partnerAccess.status === "loading" ? t("sidebar.checkingPartner") : partnerAccess.enrolled ? t("sidebar.accessPartner") : t("sidebar.knowPartner")}</span></a>}
+            {member.role !== "seller" && <a title={t("sidebar.sponsor")} aria-label={t("sidebar.sponsor")} href="/#/patrocinador" className={`flex w-full items-center rounded-xl py-2 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><ShieldCheck size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{t("sidebar.sponsor")}</span></a>}
+            {member.role !== "seller" && <a title={t("sidebar.support")} aria-label={t("sidebar.support")} href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className={`flex w-full items-center rounded-xl py-2 text-sm text-slate-500 hover:bg-mist dark:text-slate-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Contact size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{t("sidebar.support")}</span></a>}
+            </SidebarSection>}
           </nav>
-          <div className="mt-auto pt-5">
+          <div className="mt-auto pt-3">
             {!compactSidebar && !isFirebase &&
               !sharedLocal &&
               import.meta.env.VITE_ENABLE_DEMO_SWITCHER === "true" && (
@@ -858,25 +861,14 @@ export default function App() {
                   busy={w.busy}
                 />
               )}
-            {!compactSidebar && (
-              <div>
-            <HelpTour
-              key={effectivePage + ":" + w.tenantId}
-              page={effectivePage}
-              tenantId={w.tenantId}
-              disabled={!appData || w.busy}
-              onStart={() => setMobile(false)}
-            />
-            <Preferences theme={theme} toggleTheme={toggleTheme} />
-
-            <p className="mt-3 truncate px-3 text-xs text-slate-400 dark:text-slate-400">
-              {w.user.email || w.user.username || w.user.phone}
-            </p>
-            <p className="mt-1 px-3 text-xs text-slate-500 dark:text-slate-400">
-              <AppVersion />
-            </p>
-              </div>
-            )}
+            {!compactSidebar && <SidebarSection title={t("sidebar.groups.help")}>
+              <HelpTour key={effectivePage + ":" + w.tenantId} page={effectivePage} tenantId={w.tenantId} disabled={!appData || w.busy} onStart={()=>setMobile(false)}/>
+            </SidebarSection>}
+            <SidebarSection title={t("sidebar.groups.preferences")} compact={compactSidebar}>
+              <Preferences theme={theme} toggleTheme={toggleTheme} compact={compactSidebar}/>
+              <SidebarMeta compact={compactSidebar}/>
+              {!compactSidebar && <p className="truncate px-2 text-xs text-slate-500 dark:text-slate-400">{w.user.email || w.user.username || w.user.phone}</p>}
+            </SidebarSection>
             <button
               type="button"
               onClick={() => repository.logout()}
@@ -887,37 +879,39 @@ export default function App() {
             </button>
           </div>
         </aside>
-        {sellerMode && sellerMenuOpen && <div className="fixed inset-0 z-50 flex items-start justify-end bg-black/50 p-4 pt-16" onClick={() => setSellerMenuOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Menu do vendedor" className="w-full max-w-xs space-y-2 rounded-2xl bg-surface p-4 shadow-xl" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between"><b>Menu do vendedor</b><button type="button" onClick={() => setSellerMenuOpen(false)} aria-label="Fechar menu">✕</button></div>
-            {[["sale",t("sellerHeaderUX.sale")],["history","Consultar minhas vendas"],["communication","Central de comunicação"]].map(([key,label]) =>
-              <button key={key} type="button" className="block w-full rounded-xl border border-slate-400/30 p-3 text-left"
-                onClick={() => { setSellerVoiceOpen(false); setSellerSaleStep(0); if (key !== "communication") { setSellerSection(key); setSellerVisit(n => n + 1); } setSellerMenuOpen(false); navigate(key === "communication" ? "communication" : "sales"); }}>
-                {label}</button>)}
-            <div className="grid grid-cols-2 gap-2 border-t border-slate-300 pt-3 dark:border-slate-700">
-              {[["light", Sun, "Modo claro"], ["dark", Moon, "Modo escuro"]].map(([mode, Icon, label]) =>
-                <button key={mode} type="button" aria-pressed={theme === mode}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-400/40 p-3 text-sm aria-pressed:border-emerald-500 aria-pressed:text-emerald-700 dark:aria-pressed:text-emerald-300"
-                  onClick={() => { if (theme !== mode) toggleTheme(); }}><Icon size={17} aria-hidden="true" />{label}</button>
-              )}
+        {sellerMode && sellerMenuOpen && <div className="fixed inset-0 z-50 bg-black/50" onClick={()=>setSellerMenuOpen(false)}>
+          <aside role="dialog" aria-modal="true" aria-label={t("sidebar.sellerMenu")} className="absolute inset-y-0 left-0 flex w-[min(18rem,calc(100vw-2rem))] flex-col overflow-y-auto overscroll-contain border-r border-current/15 bg-surface p-4 shadow-xl" onClick={e=>e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between gap-2"><b className="text-brand">{t("sidebar.sellerMenu")}</b><button type="button" className="grid size-9 shrink-0 place-items-center rounded-lg border border-current/15" onClick={()=>setSellerMenuOpen(false)} aria-label={t("closeMenu")}><ChevronLeft size={18}/></button></div>
+            <SidebarSection title={t("sidebar.groups.seller")} first>
+            {[["sale",t("sellerHeaderUX.sale"),ShoppingBag],["history",t("sidebar.sellerHistory"),Activity],["communication",t("sidebar.communication"),Contact]].filter(([key]) => key === "communication" ? hasModule("communication") : hasModule("sales")).map(([key,label,Icon]) => {
+              const active = key === "communication" ? effectivePage === "communication" : effectivePage === "sales" && sellerSection === key;
+              return <button key={key} type="button" aria-current={active ? "page" : undefined} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm ${active ? "bg-brand/10 font-semibold text-brand" : "hover:bg-mist"}`}
+                onClick={() => { setSellerVoiceOpen(false); setSellerSaleStep(0); if (key !== "communication") { setSellerSection(key); setSellerVisit(n => n + 1); } setSellerMenuOpen(false); navigate(key === "communication" ? "communication" : "sales"); }}><Icon size={18} className="shrink-0"/>{label}</button>;
+            })}
+            </SidebarSection>
+            <div className="mt-auto pt-3">
+              <SidebarSection title={t("sidebar.groups.preferences")}>
+                <button type="button" onClick={toggleTheme} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm hover:bg-mist">{theme === "dark" ? <Sun size={18}/> : <Moon size={18}/>} {t(theme === "dark" ? "appearance.light" : "appearance.dark")}</button>
+                <SidebarMeta/>
+              </SidebarSection>
+              <button type="button" className="mt-3 flex w-full items-center gap-3 rounded-xl border border-red-500/30 px-3 py-2.5 text-left text-sm text-red-700 dark:text-red-300" onClick={()=>repository.logout()}><LogOut size={18}/>{t("logout")}</button>
             </div>
-            <button type="button" className="block w-full p-3 text-left text-sm" onClick={() => repository.logout()}>Sair da conta</button>
-          </div>
+          </aside>
         </div>}
         <main className={"min-w-0 flex-1" + (sellerMode && effectivePage === "sales" && sellerSection === "sale" ? " seller-pos-screen" : "")}>
           <header
             data-help-header
-            className={sellerMode ? "sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-3 py-2 dark:border-slate-700 sm:px-6" : "sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"}
+            className={sellerMode ? "orbita-workspace-header sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-3 py-2 dark:border-slate-700 sm:px-6" : "orbita-workspace-header sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"}
           >
             {sellerMode && <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
               <div className="mr-auto flex min-w-0 items-center gap-3">
                 <button type="button" aria-label="Ir para Tela de Venda" title="Tela de Venda"
-                  onClick={() => { if (effectivePage !== "sales" || sellerSection !== "sale") navigateWorkspace("sellerSale"); }}>
+                  onClick={() => { if (hasModule("sales") && (effectivePage !== "sales" || sellerSection !== "sale")) navigateWorkspace("sellerSale"); }}>
                   <CompanyLogo key={w.tenantId + ":" + (appData?.settings?.logoId || "")} tenantId={w.tenantId} settings={appData?.settings} compact />
                 </button>
                 <nav aria-label="Caminho da venda" className="flex min-w-0 flex-wrap items-center gap-x-2">
                   <h1 className="break-words text-lg font-semibold">
-                    <button type="button" onClick={() => { if (effectivePage !== "sales" || sellerSection !== "sale") navigateWorkspace("sellerSale"); }}>
+                    <button type="button" onClick={() => { if (hasModule("sales") && (effectivePage !== "sales" || sellerSection !== "sale")) navigateWorkspace("sellerSale"); }}>
                       {appData?.settings?.name || w.tenant.name || t("brand")}
                     </button>
                   </h1>
@@ -952,12 +946,12 @@ export default function App() {
               <StorageStatus userId={w.user?.uid} />
               <div className="hidden min-w-0 sm:block"><SessionGreeting user={w.user} member={member} showPhoto={false} /></div>
               <PosInfo page={navigationCurrent} saleStep={effectivePage === "sales" ? sellerSaleStep : 0} />
-              <button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
-                title={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
+              <button type="button" onClick={toggleTheme} aria-label={t(theme === "dark" ? "appearance.light" : "appearance.dark")}
+                title={t(theme === "dark" ? "appearance.light" : "appearance.dark")}
                 className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-400/40">
                 {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
               </button>
-              <button type="button" aria-label="Menu do vendedor" aria-expanded={sellerMenuOpen}
+              <button type="button" aria-label={t("sidebar.sellerMenu")} aria-expanded={sellerMenuOpen}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-400/40"
                 onClick={() => setSellerMenuOpen(true)}><Menu size={20}/></button>
               </div>
@@ -978,7 +972,7 @@ export default function App() {
               )}
               {!sellerMode && <button
                 type="button"
-                aria-label={t("menu")}
+                aria-label={t("menu")} aria-expanded={mobile}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl lg:hidden"
                 onClick={() => setMobile(!mobile)}
               >
@@ -986,7 +980,7 @@ export default function App() {
               </button>}
               {!sellerMode && <span className="min-w-0 truncate text-xs text-slate-500 dark:text-slate-300 sm:text-sm">
                 <span className="hidden sm:inline">{t("workspace")} / </span>
-                <b className="font-medium text-ink">{t("nav." + page)}</b>
+                <b className="font-medium text-ink">{workspacePageLabel(effectivePage, t, navigationLanguage)}</b>
               </span>}
             </div>}
             {!sellerMode && <WorkspaceNavigator headerOnly pages={navigationPages} current={navigationCurrent} onNavigate={navigateWorkspace} />}
@@ -1010,7 +1004,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={toggleTheme}
-                  aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
+                  aria-label={t(theme === "dark" ? "appearance.light" : "appearance.dark")}
                   title={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 sm:h-auto sm:w-auto sm:p-2"
                 >
@@ -1160,7 +1154,7 @@ export default function App() {
                         <PageLoadBoundary
                           pageName={pageKey}
                           key={w.tenantId + ":" + pageKey}
-                          onReturn={() => navigate(w.user.platformAdmin ? "platform" : "overview")}
+                          onReturn={() => navigate("overview")}
                         >
                           <WorkspaceCardLayout>
                           <Suspense fallback={<Card>{t("loading")}</Card>}>

@@ -13,6 +13,7 @@ const copy = [
     workspace: "Área de trabalho", guide: "Como usar esta tela", close: "Fechar",
     sellerSale: "Tela de Venda", sellerHistory: "Minhas vendas", communication: "Comunicação",
     platformStudio: "Estúdio do Órbit", platformAgenda: "Agenda da plataforma", platformDevelopers: "Desenvolvedores", platformTransport: "Transporte coletivo · solicitações",
+    myProfile: "Meu perfil", platformProfiles: "Preferências dos clientes",
     vouchers: "Vales", tables: "Mesas e comandas",
   },
   {
@@ -21,6 +22,7 @@ const copy = [
     workspace: "Workspace", guide: "How to use this screen", close: "Close",
     sellerSale: "Sales screen", sellerHistory: "My sales", communication: "Communication",
     platformStudio: "Orbit studio", platformAgenda: "Platform calendar", platformDevelopers: "Developers", platformTransport: "Public transportation · requests",
+    myProfile: "My profile", platformProfiles: "Customer preferences",
     vouchers: "Vouchers", tables: "Tables and tabs",
   },
   {
@@ -29,29 +31,30 @@ const copy = [
     workspace: "作業スペース", guide: "この画面の使い方", close: "閉じる",
     sellerSale: "販売画面", sellerHistory: "自分の売上", communication: "連絡",
     platformStudio: "オービットスタジオ", platformAgenda: "プラットフォームの予定", platformDevelopers: "開発者", platformTransport: "公共交通 · 申請",
+    myProfile: "マイプロフィール", platformProfiles: "顧客の好み",
     vouchers: "立替", tables: "テーブルと伝票",
   },
 ];
-const specialLabels = new Set(["sellerSale", "sellerHistory", "communication", "platformAgenda", "platformStudio", "platformDevelopers", "platformTransport", "vouchers", "tables"]);
+const specialLabels = new Set(["sellerSale", "sellerHistory", "communication", "platformAgenda", "platformStudio", "platformDevelopers", "platformTransport", "vouchers", "tables", "myProfile", "platformProfiles"]);
 
 export function workspacePageLabel(id, t, language) {
   return specialLabels.has(id) ? copy[language][id] : t("nav." + id, { defaultValue: id });
 }
 
 /** Busca apenas as telas autorizadas que o menu recebeu. */
-export function WorkspaceNavigator({ pages, current, onNavigate, headerOnly = false }) {
+export function WorkspaceNavigator({ pages, current, onNavigate, headerOnly = false, labelForPage }) {
   const { t, i18n } = useTranslation();
   const language = usabilityLanguage(i18n.resolvedLanguage || i18n.language);
   const c = copy[language];
   const entries = useMemo(() => pages.map(([id, Icon]) => ({
-    id, Icon, label: workspacePageLabel(id, t, language),
-  })), [pages, t, language]);
+    id, Icon, label: labelForPage ? labelForPage(id) : workspacePageLabel(id, t, language),
+  })), [pages, t, language, labelForPage]);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const popover = useRef(null), input = useRef(null), trigger = useRef(null), results = useRef(null);
   const [position, setPosition] = useState(null);
   const found = useMemo(() => searchWorkspacePages(entries, query), [entries, query]);
-  const currentLabel = workspacePageLabel(current, t, language);
+  const currentLabel = labelForPage ? labelForPage(current) : workspacePageLabel(current, t, language);
   const home = entries.find(entry => ["overview", "platform", "sellerSale"].includes(entry.id));
   function close(restoreFocus = true) {
     setOpen(false); setQuery(""); setPosition(null);

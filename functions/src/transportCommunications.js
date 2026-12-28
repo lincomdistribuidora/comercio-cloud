@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 
-const ROLES = new Set(["manager", "seller", "planner", "dispatcher", "inspector", "maintenance", "driver", "collector"]);
+const ROLES = new Set(["manager", "seller", "planner", "scheduler", "monitor", "legal", "dispatcher", "inspector", "maintenance", "driver", "collector"]);
 const TYPES = new Set(["authority", "union", "operator"]);
 
 
@@ -49,7 +49,7 @@ export const transportCommunications = onCall({ region: "southamerica-east1" }, 
     fail("O módulo de transporte coletivo não está ativo.", "failed-precondition");
   const member = memberSnap.data();
   const enabledModules = new Set(Array.isArray(tenant.enabledModules) ? tenant.enabledModules : []);
-  const transportFeatureModules = ["transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal"];
+  const transportFeatureModules = ["transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "transport_video", "transport_legal"];
   const legacyTransport = enabledModules.has("transport") && !transportFeatureModules.some((module) => enabledModules.has(module));
   if (!enabledModules.has("transport_communications") && !legacyTransport) fail("O portal de comunicação não está habilitado para esta organização.", "permission-denied");
   const memberWithLegacy = { ...member, legacyTransport };

@@ -20,6 +20,10 @@ test(
   { skip: !enabled },
   async () => {
     process.env.GCLOUD_PROJECT = "demo-orbita";
+    // The v2 callable is invoked directly, without Secret Manager. Supply
+    // test-only placeholders; the Meta responses below are mocked.
+    process.env.META_APP_SECRET = "emulator-test-not-a-production-secret";
+    process.env.INSTAGRAM_ENCRYPTION_KEY = Buffer.alloc(32, 9).toString("base64");
     const backend = await import("../functions/src/index.js");
     const adminDb = requireFunctions("firebase-admin/firestore").getFirestore();
     const auth = { uid: "emulator-owner", token: { name: "Dono" } };
@@ -211,3 +215,4 @@ test(
     await adminDb.terminate();
   },
 );
+

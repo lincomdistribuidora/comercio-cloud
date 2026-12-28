@@ -1,9 +1,12 @@
+import { useTranslation } from "react-i18next";
+import { FontScaleControl } from "../components/FontScale";
+import { CollapsibleSection } from "../components/CollapsibleSection";
 import { AppearanceFields } from "../components/AppearanceFields";
-import { normalizeModulesForIndustries } from "../domain/industryCatalog";
 import { Card } from "../components/ui";
 
 /** Aparência da empresa e opções de acessibilidade, separadas das configurações operacionais. */
 export function AppearanceAccessibility({ data, member, run, busy, tenantId }) {
+  const { t } = useTranslation();
   const settings = data?.settings || {};
   if (member.role !== "owner") return <Card>Apenas o proprietário pode alterar a aparência da empresa.</Card>;
 
@@ -14,19 +17,16 @@ export function AppearanceAccessibility({ data, member, run, busy, tenantId }) {
       : settings.sector === "snack"
         ? ["snack_bar"]
         : ["independent_seller"];
-  const modules = normalizeModulesForIndustries(settings.enabledModules, sectors);
   const storeAccess = data?.subscription?.storeAccess || {};
 
   async function saveAppearance(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const storePath = storeAccess.path || "";
     await run("settings", {
       name: settings.name || "Minha empresa",
       accountSlug: storeAccess.accountSlug || "",
       storeSlug: storeAccess.storeSlug || "",
       sectors,
-      modules,
       currency: settings.currency || "BRL",
       appearanceThemes:JSON.parse(form.get("appearanceThemes") || "{}"),
       appearanceThemeId:form.get("appearanceThemeId"),
@@ -37,7 +37,7 @@ export function AppearanceAccessibility({ data, member, run, busy, tenantId }) {
       accessibilityProfile: form.get("accessibilityProfile") || "standard",
       clearBackground: form.get("clearBackground") === "on",
       location: settings.location || "",
-      website: (globalThis.location?.origin || "") + storePath.replace(/login$/, "home"),
+      website: settings.website || "",
       salePolicy: settings.salePolicy || "automatic",
       allowNegativeStock: settings.allowNegativeStock === true,
     });
@@ -48,6 +48,7 @@ export function AppearanceAccessibility({ data, member, run, busy, tenantId }) {
       <form onSubmit={saveAppearance}>
         <AppearanceFields settings={settings} busy={busy} tenantId={tenantId} />
       </form>
+      <CollapsibleSection title={t("upgrade.fontSize")} status="optional"><FontScaleControl/></CollapsibleSection>
     </div>
   );
 }

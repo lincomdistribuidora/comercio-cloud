@@ -1,63 +1,25 @@
-import { useEffect, useState } from "react";
+import { FontScaleControl } from "./FontScale";
 import { useTranslation } from "react-i18next";
 import { Moon, Sun } from "lucide-react";
-import { LanguageSelector } from "./LanguageSelector";
 /** Preferências de tema, acessibilidade e idioma do usuário. */
-export function Preferences({ theme, toggleTheme }) {
+export function Preferences({ theme, toggleTheme, compact = false }) {
   const { t } = useTranslation();
-  const [scale, setScale] = useState(() =>
-    Math.max(
-      100,
-      Math.min(150, Number(localStorage.getItem("orbita-font-scale")) || 100),
-    ),
-  );
-  useEffect(() => {
-    document.documentElement.style.fontSize = (16 * scale) / 100 + "px";
-    localStorage.setItem("orbita-font-scale", String(scale));
-  }, [scale]);
   return (
-    <div className="space-y-2 border-t border-slate-200 dark:border-slate-700 pt-3">
+    <div className="space-y-2">
       <button
         type="button"
         onClick={toggleTheme}
         aria-pressed={theme === "dark"}
-        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 dark:text-slate-300 hover:bg-mist"
+        aria-label={t(theme === "dark" ? "appearance.light" : "appearance.dark")}
+        title={t(theme === "dark" ? "appearance.light" : "appearance.dark")}
+        className={`flex w-full items-center rounded-xl py-2.5 text-sm text-slate-500 dark:text-slate-300 hover:bg-mist ${compact ? "justify-center px-1" : "gap-3 px-3"}`}
       >
         {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
-        <span>
+        <span className={compact ? "sr-only" : ""}>
           {t(theme === "dark" ? "appearance.light" : "appearance.dark")}
         </span>
       </button>
-      <div
-        className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm"
-        role="group"
-        aria-label={t("upgrade.fontSize")}
-      >
-        <button
-          aria-label={t("upgrade.smaller")}
-          disabled={scale <= 100}
-          className="rounded border p-2"
-          onClick={() => setScale(Math.max(100, scale - 10))}
-        >
-          A−
-        </button>
-        <button
-          aria-label={t("upgrade.resetFont")}
-          className="rounded border p-2"
-          onClick={() => setScale(100)}
-        >
-          {scale}%
-        </button>
-        <button
-          aria-label={t("upgrade.larger")}
-          disabled={scale >= 150}
-          className="rounded border p-2"
-          onClick={() => setScale(Math.min(150, scale + 10))}
-        >
-          A+
-        </button>
-      </div>
-      <div className="px-3 py-2"><LanguageSelector /></div>
+      {!compact && <FontScaleControl/>}
     </div>
   );
 }

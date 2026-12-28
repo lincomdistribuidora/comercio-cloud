@@ -162,8 +162,8 @@ export function Updates() {
   const creditedContributors = new Set(pullRequests.map(pr => pr.contributorDisplay).filter(name => name && name !== "Contribuidor Órbita")).size;
   const allCount = pullRequests.length + commits.length;
   return <div className="min-h-screen bg-[#081321] text-slate-100">
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#081321]/95 shadow-lg shadow-black/10 backdrop-blur-xl">
-      <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+    <header className="orbita-workspace-header sticky top-0 z-30 border-b border-white/10 bg-[#081321]/95 shadow-lg shadow-black/10 backdrop-blur-xl">
+      <nav className="mx-auto flex orbita-fluid flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <a href="/#/home" className="flex items-center gap-3 text-lg font-bold"><span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-cyan-300 to-blue-600 text-slate-950">◉</span><span>Órbita <span className="text-cyan-300">Comércio Cloud</span></span></a>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <a href="/#/home" className="rounded-lg border border-white/15 px-3 py-2 hover:bg-white/5">Página inicial</a>
@@ -171,7 +171,7 @@ export function Updates() {
         </div>
       </nav>
     </header>
-    <main className="mx-auto w-full max-w-[1600px] space-y-7 px-4 py-8 sm:px-6 sm:py-12">
+    <main className="mx-auto w-full orbita-fluid space-y-7 px-4 py-8 sm:px-6 sm:py-12">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <a href="/#/home" className="inline-flex items-center gap-2 text-sm text-cyan-200 hover:text-white"><ArrowLeft size={16}/> Voltar à Órbita</a>
@@ -190,7 +190,7 @@ export function Updates() {
           </div>
           {latestRecord && <a href={latestRecord.html_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-cyan-200 hover:text-white">Abrir item mais recente <ArrowUpRight size={15}/></a>}
         </div>
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        <div className="orbita-adaptive-grid mt-5 grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-white/10 bg-black/10 p-3"><p className="text-xs text-slate-400">PRs carregadas da main</p><p className="mt-1 text-lg font-semibold">{pullRequests.length}</p></div>
           <div className="rounded-xl border border-white/10 bg-black/10 p-3"><p className="text-xs text-slate-400">Commits carregados</p><p className="mt-1 text-lg font-semibold">{commits.length}</p></div>
           <div className="rounded-xl border border-white/10 bg-black/10 p-3"><p className="flex items-center gap-1 text-xs text-slate-400"><Users size={13}/> Contribuidores creditados (carregados)</p><p className="mt-1 text-lg font-semibold">{creditedContributors}</p></div>
@@ -200,7 +200,7 @@ export function Updates() {
       <section className="rounded-2xl border border-emerald-300/20 bg-emerald-300/[.04] p-5 sm:p-6">
         {developerError && <p role="alert" className="mt-4 rounded-xl border border-red-300/20 bg-red-950/30 p-3 text-sm text-red-200">{developerError}</p>}
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-200"> {t("updates.communityEyebrow")}</p><h2 className="mt-2 text-xl font-bold">{t("updates.developersHeading")}</h2><p className="mt-1 text-sm text-slate-400">{t("updates.developersDescription")}</p></div><span className="rounded-full bg-emerald-300/10 px-3 py-1 text-xs font-semibold text-emerald-100">{t("updates.developerCount",{count:developers.length})}</span></div>
-        {developers.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{developers.map((person,index) => <article key={person.displayName+index} className="rounded-xl border border-white/10 bg-[#101e2e] p-4">{person.avatarUrl && <img src={person.avatarUrl} alt="" className="mb-3 h-16 w-16 rounded-full object-cover"/>}<p className="font-semibold">{person.displayName}</p>{person.headline && <p className="mt-1 text-sm text-cyan-100">{person.headline}</p>}{person.bio && <p className="mt-2 text-sm text-slate-300">{person.bio}</p>}{person.experience && <p className="mt-2 whitespace-pre-line text-sm text-slate-400">{person.experience}</p>}{person.skills && <p className="mt-2 text-xs text-slate-400">{person.skills}</p>}<div className="mt-3 flex flex-wrap gap-3 text-sm">{person.linkedinUrl && <a href={person.linkedinUrl} target="_blank" rel="noreferrer" className="text-cyan-200 hover:underline">{t("updates.linkedin")} <ArrowUpRight size={13}/></a>}{person.websiteUrl && <a href={person.websiteUrl} target="_blank" rel="noreferrer" className="text-cyan-200 hover:underline">{t("updates.portfolio")} <ArrowUpRight size={13}/></a>}{person.contactEmail && <a href={"mailto:"+person.contactEmail} className="text-cyan-200 hover:underline">{t("updates.email")}</a>}</div>{person.activeSince && <p className="mt-3 text-xs text-slate-500">{t("updates.activeSince",{date:dateLabel(person.activeSince,{day:"2-digit",month:"2-digit",year:"numeric"})})}</p>}</article>)}</div> : <p className="mt-4 rounded-xl border border-dashed border-white/10 p-4 text-sm text-slate-400">{t("updates.noDevelopers")}</p>}
+        {developers.length ? <div className="orbita-adaptive-grid mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{developers.map((person,index) => <article key={person.displayName+index} className="rounded-xl border border-white/10 bg-[#101e2e] p-4">{person.avatarUrl && <img src={person.avatarUrl} alt="" className="mb-3 h-16 w-16 rounded-full object-cover"/>}<p className="font-semibold">{person.displayName}</p>{person.headline && <p className="mt-1 text-sm text-cyan-100">{person.headline}</p>}{person.bio && <p className="mt-2 text-sm text-slate-300">{person.bio}</p>}{person.experience && <p className="mt-2 whitespace-pre-line text-sm text-slate-400">{person.experience}</p>}{person.skills && <p className="mt-2 text-xs text-slate-400">{person.skills}</p>}<div className="mt-3 flex flex-wrap gap-3 text-sm">{person.linkedinUrl && <a href={person.linkedinUrl} target="_blank" rel="noreferrer" className="text-cyan-200 hover:underline">{t("updates.linkedin")} <ArrowUpRight size={13}/></a>}{person.websiteUrl && <a href={person.websiteUrl} target="_blank" rel="noreferrer" className="text-cyan-200 hover:underline">{t("updates.portfolio")} <ArrowUpRight size={13}/></a>}{person.contactEmail && <a href={"mailto:"+person.contactEmail} className="text-cyan-200 hover:underline">{t("updates.email")}</a>}</div>{person.activeSince && <p className="mt-3 text-xs text-slate-500">{t("updates.activeSince",{date:dateLabel(person.activeSince,{day:"2-digit",month:"2-digit",year:"numeric"})})}</p>}</article>)}</div> : <p className="mt-4 rounded-xl border border-dashed border-white/10 p-4 text-sm text-slate-400">{t("updates.noDevelopers")}</p>}
       </section>
 
       <section>
@@ -208,7 +208,7 @@ export function Updates() {
           <div><h2 className="text-xl font-bold">Histórico do Órbita</h2><p className="mt-1 text-sm text-slate-400">As entregas para clientes e o histórico técnico ficam em visões separadas.</p></div>
           <button type="button" onClick={() => view === "all" ? (void loadPage(1, "pullRequests"), void loadPage(1, "commits")) : void loadPage(1, view)} disabled={busy} className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm hover:bg-white/5 disabled:opacity-50"><RefreshCw size={15}/> Atualizar</button>
         </div>
-        <div role="tablist" aria-label="Filtrar atualizações" className="mb-5 grid gap-3 md:grid-cols-3">
+        <div role="tablist" aria-label="Filtrar atualizações" className="orbita-adaptive-grid mb-5 grid gap-3 md:grid-cols-3">
           <button type="button" role="tab" aria-selected={view === "all"} onClick={() => setView("all")} className={view === "all" ? "rounded-2xl border border-cyan-200/60 bg-cyan-300/15 p-4 text-left ring-1 ring-cyan-300/30" : "rounded-2xl border border-white/15 bg-white/[.03] p-4 text-left hover:border-cyan-200/40 hover:bg-white/[.05]"}>
             <span className="block text-sm font-semibold">Todos</span><span className="mt-1 block text-xs text-slate-400">PRs e commits carregados</span><span className="mt-3 block text-2xl font-bold">{allCount}</span>
           </button>
