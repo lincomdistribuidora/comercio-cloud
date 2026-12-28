@@ -365,17 +365,23 @@ export default function App() {
     const sameSessionUser = lastPageUserUid.current === currentUserUid;
     lastPageUserUid.current = currentUserUid;
     let frame = 0;
-    const schedulePage = (next) => {
-      frame = window.requestAnimationFrame(() => setPage(next));
+    const schedulePage = (next, adminPage) => {
+      // Keep the route and the platform/simulation state in the same
+      // cancellable navigation transition.
+      frame = window.requestAnimationFrame(() => {
+        if (adminPage) {
+          setSimulationUid("");
+          setStandalonePlatformPage(adminPage);
+        }
+        setPage(next);
+      });
     };
     if (openBusinesses && !isPlatformAdmin) {
       schedulePage("businesses");
       return () => window.cancelAnimationFrame(frame);
     }
     if (isPlatformAdmin) {
-      setSimulationUid("");
-      setStandalonePlatformPage(openBusinesses ? "businesses" : "platform");
-      schedulePage("overview");
+      schedulePage("overview", openBusinesses ? "businesses" : "platform");
       return () => window.cancelAnimationFrame(frame);
     }
     if (!sameSessionUser) {

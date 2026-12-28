@@ -55,7 +55,7 @@ export default function Auth({ initialRegister = false, partner = false, default
             profiles: partnerProfiles,
             contribution: { wantsFinancialContribution },
           });
-          onPartnerEnrolled?.(data);
+          onPartnerEnrolled?.(data, user.uid);
         }
         if (register) {
           let preferenceFailed = false;
@@ -99,7 +99,7 @@ export default function Auth({ initialRegister = false, partner = false, default
           payload.contribution = {wantsFinancialContribution};
         }
         const {data} = await enroll(payload);
-        onPartnerEnrolled?.(data);
+        onPartnerEnrolled?.(data, user.uid);
       }
     } catch (e) {
       if (["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(e.code)) {

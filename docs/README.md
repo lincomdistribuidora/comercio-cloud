@@ -2,6 +2,10 @@
 
 **Revisão:** 08/12/2026 · código de referência: branch `dev`, pacote `0.26.8`. O inventário principal é [ESTADO_ATUAL_2026-12-08.md](ESTADO_ATUAL_2026-12-08.md). Ele separa recursos presentes no código, diferenças entre adaptadores e pendências de validação externa. A documentação não confirma deploy, credenciais nem configuração de serviços de terceiros.
 
+## Atualização — 28/12/2026 · 0.83.1
+
+[Qualidade de código e relatório com integração emulada](QUALITY_CHECKS.md) — zero avisos ESLint, auditorias de dependências e homologação isolada antes da PR.
+
 ## Atualização — 28/12/2026 · 0.83.0
 
 [Padronização da navegação lateral](NAVEGACAO_PERFIS.md) — grupos, modos responsivos, idioma, versão e roteiro de homologação.

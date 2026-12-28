@@ -1,3 +1,11 @@
+## 0.83.1
+
+- Corrige os seis avisos de React Hooks sem desabilitar regras: navegação administrativa em transição cancelável, área de sócio isolada por sessão e carregamentos acionados pelas respostas assíncronas.
+- Atualiza o override e o lockfile de `node-forge` para 1.5.0 (GHSA-4f24-j528-49r3), mantendo o Sonar Scanner.
+- Define zero avisos no comando `lint` e adiciona `quality:integration` para gerar o relatório completo com Firestore Emulator em projeto de demonstração.
+- Atualiza o teste de migração para consultar as páginas autorizadas e preservar os testes de saldo, histórico, concorrência e isolamento; configura segredos fictícios exclusivamente no teste de Instagram emulado.
+- Documenta pré-requisitos, avisos esperados de negativas intencionais e testes opcionais em `docs/QUALITY_CHECKS.md`.
+
 ## 0.83.0
 
 - Navegação lateral agrupada por contexto nos perfis de empresa, plataforma e sócio; controles comuns de expansão, recolhimento e menu móvel.

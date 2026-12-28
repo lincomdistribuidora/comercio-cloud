@@ -2,7 +2,7 @@ import { AppearanceFields } from "../components/AppearanceFields";
 import { CollapsibleSection } from "../components/CollapsibleSection";
 import { companyCardAppearance } from "../domain/companyCardAppearance";
 import { companyThemes, PARTNER_THEME_OPTIONS } from "../../functions/src/domain/companyThemes.js";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
@@ -61,12 +61,30 @@ const money = cents => (cents / 100).toLocaleString("pt-BR", { style:"currency",
 export function PartnerPortal() {
   const { t } = useTranslation();
   const requestedProfile = new URLSearchParams(window.location.hash.split("?")[1] || "").get("perfil");
+  const [user, setUser] = useState(undefined);
+  const [enrollment, setEnrollment] = useState(null);
+  useEffect(() => repository.observe(setUser), []);
+  if (user === undefined) return <LoadingSplash message={t("partnerPortal.loadingPartner")} />;
+  if (!user) return <Auth partner initialRegister defaultRole={requestedProfile === "desenvolvedor" ? "developer" : "commercial"} onPartnerEnrolled={(data, uid) => setEnrollment({ uid, code:data.code })} />;
+  // Authentication and enrollment changes get a new workspace instance.
+  // Forms, requests and private partner data must not survive a user change.
+  const enrollmentCode = enrollment?.uid === user.uid ? enrollment.code : "";
+  return <PartnerWorkspace key={user.uid + ":" + (enrollmentCode || "")} user={user} requestedProfile={requestedProfile} />;
+}
+
+function PartnerWorkspace({ user, requestedProfile }) {
+  const { t } = useTranslation();
+  const userUid = user.uid;
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [page, setPage] = useState("overview");
   const [sidebarCollapsed,setSidebarCollapsed] = useState(() => localStorage.getItem("orbita-partner-sidebar") === "true");
   const [navSearch,setNavSearch] = useState("");
   const [mobileMenu,setMobileMenu] = useState(false);
-  const [report, setReport] = useState(null);
-  const [reportError, setReportError] = useState("");
+  const [reportResult, setReportResult] = useState(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [appearance, setAppearance] = useState({backgroundColor:"#111c37",accentColor:"#60a5fa"});
@@ -74,12 +92,12 @@ export function PartnerPortal() {
   const [draftCatalog, setDraftCatalog] = useState(DEFAULT_CATALOG);
   const [selectedIndustry, setSelectedIndustry] = useState("distributor");
   const [quoteSelection, setQuoteSelection] = useState(() => createQuoteSelection("distributor"));
-  const [user, setUser] = useState(undefined);
-  const userUid = user?.uid;
   const [profileLoading, setProfileLoading] = useState(true);
   const [hasClientWorkspace, setHasClientWorkspace] = useState(false);
   const [clientProfileStatus, setClientProfileStatus] = useState("loading");
   const [code, setCode] = useState("");
+  const report = reportResult?.code === code ? reportResult.data : null;
+  const reportError = reportResult?.code === code ? reportResult.error : "";
   const [contact, setContact] = useState({name:"",phone:""});
   const [payout, setPayout] = useState({pixKeyType:"cpf",pixKey:"",pixKeyMasked:"",verificationStatus:"not-provided"});
   const [notice,setNotice] = useState("");
@@ -91,7 +109,9 @@ export function PartnerPortal() {
   const [orbitOpen,setOrbitOpen] = useState(() => localStorage.getItem("orbita-partner-orbit-dismissed") !== "true");
   const [devProfile, setDevProfile] = useState({ status: "not_requested", githubUsername: "", branchName: "" });
   const [devUsername, setDevUsername] = useState("");
-  const [devLoading, setDevLoading] = useState(false);
+  const [devSettledCode, setDevSettledCode] = useState("");
+  const [devRefreshing, setDevRefreshing] = useState(false);
+  const devLoading = Boolean(code && devSettledCode !== code) || devRefreshing;
   const [devBusy, setDevBusy] = useState(false);
   const [collaboration, setCollaboration] = useState(() => ({profiles:{commercial:requestedProfile !== "desenvolvedor",developer:requestedProfile === "desenvolvedor"},contribution:{wantsFinancialContribution:true,model:"orbita_standard",annualBonusEligible:true}}));
   const [collaborationBusy, setCollaborationBusy] = useState(false);
@@ -106,11 +126,6 @@ export function PartnerPortal() {
     desktop.addEventListener("change", closeOnDesktop);
     return () => { window.removeEventListener("keydown", close); desktop.removeEventListener("change", closeOnDesktop); };
   }, [mobileMenu]);
-  useEffect(() => repository.observe((nextUser) => {
-    setUser(nextUser);
-    setProfileLoading(Boolean(nextUser));
-    setClientProfileStatus(nextUser ? "loading" : "ready");
-  }), []);
   useEffect(() => {
     const previous = document.documentElement.style.fontSize;
     document.documentElement.style.fontSize = (16 * fontScale / 100) + "px";
@@ -124,10 +139,7 @@ export function PartnerPortal() {
     return () => { delete document.documentElement.dataset.colorVision; };
   },[contrast]);
   useEffect(() => {
-    setCode(""); setContact({name:"",phone:""}); setNotice(""); setError("");
-    if (!userUid) { setProfileLoading(false); setHasClientWorkspace(false); setClientProfileStatus("ready"); return; }
     let active = true;
-    setBusy(true); setProfileLoading(true);
     httpsCallable(firebase.functions,"partnerEnrollment")({action:"lookup"})
       .then(({data}) => {
         if (!active) return;
@@ -148,13 +160,11 @@ export function PartnerPortal() {
         setCollaboration({profiles:data.profiles || {commercial:true,developer:false},contribution:data.contribution || {wantsFinancialContribution:true,model:"orbita_standard",annualBonusEligible:true}});
       })
       .catch(e => { if(active) setError(e.message); })
-      .finally(() => { if(active) { setBusy(false); setProfileLoading(false); } });
+      .finally(() => { if(active) setProfileLoading(false); });
     return () => { active = false; };
   },[userUid]);
   useEffect(() => {
-    if (!userUid) { setHasClientWorkspace(false); setClientProfileStatus("ready"); return; }
     let active = true;
-    setClientProfileStatus("loading");
     repository.memberships()
       .then((memberships) => {
         if (active) {
@@ -166,12 +176,11 @@ export function PartnerPortal() {
     return () => { active = false; };
   }, [userUid]);
   useEffect(() => {
-    setReport(null); setReportError("");
-    if (!userUid || !code) return;
+    if (!code) return;
     let active = true;
     httpsCallable(firebase.functions,"partnerReport")({})
-      .then(({data}) => { if(active) setReport(data); })
-      .catch(e => { if(active) setReportError(e.message); });
+      .then(({data}) => { if(active) setReportResult({code, data, error:""}); })
+      .catch(e => { if(active) setReportResult({code, data:null, error:e.message}); });
     return () => { active = false; };
   },[userUid,code]);
 
@@ -228,11 +237,10 @@ export function PartnerPortal() {
     } catch(e) { setError(e.message); } finally { setBusy(false); }
   }
 
-  const refreshDeveloperProfile = useCallback(async () => {
-    if (!userUid || !code) return;
-    setDevLoading(true);
-    try {
-      const { data } = await httpsCallable(firebase.functions, "developerContributions")({ action: "status" });
+  const fetchDeveloperProfile = useCallback((isActive) => {
+    if (!code) return Promise.resolve();
+    return httpsCallable(firebase.functions, "developerContributions")({ action: "status" }).then(({ data }) => {
+      if (!isActive()) return;
       const next = data?.profile || { status: "not_requested", githubUsername: "", branchName: "" };
       setDevProfile(next);
       setDevUsername(next.githubUsername || "");
@@ -244,13 +252,22 @@ export function PartnerPortal() {
         else setError(t("partnerPortal.githubLinkFailed"));
         window.history.replaceState(null, "", window.location.pathname + window.location.search + hashParts[0]);
       }
-    } catch (cause) {
-      setError(cause.message || t("partnerPortal.devProfileFailed"));
-    } finally {
-      setDevLoading(false);
-    }
-  }, [userUid, code, t]);
-  useEffect(() => { void refreshDeveloperProfile(); }, [refreshDeveloperProfile]);
+    }).catch(cause => {
+      if (isActive()) setError(cause.message || t("partnerPortal.devProfileFailed"));
+    }).finally(() => {
+      if (isActive()) setDevSettledCode(code);
+    });
+  }, [code, t]);
+  useEffect(() => {
+    let active = true;
+    void fetchDeveloperProfile(() => active);
+    return () => { active = false; };
+  }, [fetchDeveloperProfile]);
+  async function refreshDeveloperProfile() {
+    setDevRefreshing(true);
+    try { await fetchDeveloperProfile(() => mounted.current); }
+    finally { if (mounted.current) setDevRefreshing(false); }
+  }
   async function connectDeveloperGithub() {
     setDevBusy(true); setError(""); setNotice("");
     try {
@@ -299,13 +316,15 @@ export function PartnerPortal() {
   const [salesMessages, setSalesMessages] = useState({});
   const [salesReply, setSalesReply] = useState({});
   const [salesOffer, setSalesOffer] = useState({});
-  const [salesLoading, setSalesLoading] = useState(false);
+  const [salesVisit, setSalesVisit] = useState(0);
+  const [salesSettledKey, setSalesSettledKey] = useState("");
+  const [salesRefreshing, setSalesRefreshing] = useState(false);
+  const salesKey = code + ":" + salesVisit;
+  const salesLoading = Boolean(page === "sales" && code && salesSettledKey !== salesKey) || salesRefreshing;
   const marketplace = useCallback(action => httpsCallable(firebase.functions,"partnerMarketplace")(action), []);
-  const loadSalesWorkspace = useCallback(async () => {
-    setSalesLoading(true);
-    setError("");
-    try {
-      const { data: profileData } = await marketplace({action:"profile"});
+  const fetchSalesWorkspace = useCallback((isActive) => {
+    return marketplace({action:"profile"}).then(async ({ data: profileData }) => {
+      if (!isActive()) return;
       const seller = profileData?.seller || {};
       setSellerProfile(current=>({...current,...seller}));
       setSalesTerms(current=>({...current,...profileData?.terms}));
@@ -314,10 +333,16 @@ export function PartnerPortal() {
         return;
       }
       const { data: inboxData } = await marketplace({action:"inbox"});
-      setSalesInbox(inboxData?.conversations || []);
-    } catch(e) { setError(e.message||t("partnerPortal.salesAreaFailed")); }
-    finally { setSalesLoading(false); }
-  }, [marketplace, t]);
+      if (isActive()) setSalesInbox(inboxData?.conversations || []);
+    }).catch(e => { if (isActive()) setError(e.message||t("partnerPortal.salesAreaFailed")); })
+      .finally(() => { if (isActive()) setSalesSettledKey(salesKey); });
+  }, [marketplace, t, salesKey]);
+  async function loadSalesWorkspace() {
+    setSalesRefreshing(true);
+    setError("");
+    try { await fetchSalesWorkspace(() => mounted.current); }
+    finally { if (mounted.current) setSalesRefreshing(false); }
+  }
   async function saveSellerProfile(event) {
     event.preventDefault();setBusy(true);setError("");setNotice("");
     try { const {data}=await marketplace({action:"configure-seller",seller:sellerProfile});setSellerProfile({...sellerProfile,...data.seller});setNotice(t("partnerPortal.sellerProfileSaved")); }
@@ -348,7 +373,12 @@ export function PartnerPortal() {
       setNotice(t("partnerPortal.replySaved"));
     } catch(e) { setError(e.message||t("partnerPortal.replyFailed")); }
   }
-  useEffect(()=>{if(page==="sales"&&code) loadSalesWorkspace();},[page,code,loadSalesWorkspace]);
+  useEffect(() => {
+    if (page !== "sales" || !code) return;
+    let active = true;
+    void fetchSalesWorkspace(() => active);
+    return () => { active = false; };
+  }, [page, code, fetchSalesWorkspace]);
   async function saveCollaboration(event) {
     event.preventDefault(); setCollaborationBusy(true); setError(""); setNotice("");
     try {
@@ -360,8 +390,6 @@ export function PartnerPortal() {
   }
 
 
-  if (user === undefined) return <LoadingSplash message={t("partnerPortal.loadingPartner")} />;
-  if (!user) return <Auth partner initialRegister defaultRole={requestedProfile === "desenvolvedor" ? "developer" : "commercial"} onPartnerEnrolled={({code,contact:savedContact}) => {setCode(code);setContact(savedContact || {name:"",phone:""});}} />;
   if (profileLoading) return <LoadingSplash message={t("partnerPortal.loadingPartner")} />;
   const activeStores = report?.referrals.filter(r => r.status === "active").length || 0;
   const referrals = report?.referrals.filter(r => (!from || r.createdAt?.slice(0,10) >= from) && (!to || r.createdAt?.slice(0,10) <= to)) || [];
@@ -389,7 +417,7 @@ export function PartnerPortal() {
   const filteredPages = pages.filter(([,label])=>!navSearch || normalizeNavigationSearch(t(label)).includes(normalizeNavigationSearch(navSearch)));
   const nav = <nav aria-label={t("partnerPortal.partnerNavLabel")}>
     {groupSidebarPages(filteredPages,"partner").map((group,i)=><SidebarSection key={group.id} title={t("sidebar.groups."+group.id)} compact={partnerCompact} first={i===0}>
-      {group.pages.map(([id,label,Icon]) => <button key={id} type="button" aria-current={page===id ? "page" : undefined} title={t(label)} aria-label={t(label)} onClick={()=>{setPage(id);setNotice("");setError("");setMobileMenu(false);setNavSearch("");window.scrollTo({top:0});}} className={`flex w-full items-center rounded-xl py-2.5 text-left text-sm transition ${partnerCompact ? "justify-center px-1" : "gap-3 px-3"} ${page===id ? "bg-brand/10 font-semibold text-brand" : "hover:bg-mist"}`}><Icon size={18} className="shrink-0"/><span className={partnerCompact ? "sr-only" : "min-w-0"}>{t(label)}</span></button>)}
+      {group.pages.map(([id,label,Icon]) => <button key={id} type="button" aria-current={page===id ? "page" : undefined} title={t(label)} aria-label={t(label)} onClick={()=>{if(id==="sales" && page!==id) setSalesVisit(current=>current+1);setPage(id);setNotice("");setError("");setMobileMenu(false);setNavSearch("");window.scrollTo({top:0});}} className={`flex w-full items-center rounded-xl py-2.5 text-left text-sm transition ${partnerCompact ? "justify-center px-1" : "gap-3 px-3"} ${page===id ? "bg-brand/10 font-semibold text-brand" : "hover:bg-mist"}`}><Icon size={18} className="shrink-0"/><span className={partnerCompact ? "sr-only" : "min-w-0"}>{t(label)}</span></button>)}
     </SidebarSection>)}
   </nav>;
   const title = code ? t(pages.find(([id]) => id===page)?.[1] || "partner.overviewTitle") : t("partner.completeRegistration");
