@@ -60,3 +60,5 @@
 - [Inventário de 23/11/2026](ESTADO_ATUAL_E_ROTEIRO_EXECUCAO_2026-11-23.md): histórico arquivado.
 
 Guias especializados descrevem apenas seu fluxo e podem conter comandos históricos. Quando um guia divergir do inventário de 08/12 ou do código de `dev`, não use instruções de branch, projeto Firebase ou deploy sem antes confirmar o ambiente e revisar o guia.
+
+- [Acessibilidade e largura adaptativa](ACESSIBILIDADE_LAYOUT.md)

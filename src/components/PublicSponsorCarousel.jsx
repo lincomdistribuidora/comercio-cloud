@@ -72,7 +72,7 @@ export function PublicSponsorCarousel() {
 
   return (
     <section aria-label={t("publicSite.sponsors.aria")} className="border-y border-white/10 bg-[#0b1928]">
-      <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
+      <div className="mx-auto orbita-fluid px-5 py-12 sm:px-8">
         <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">{t("publicSite.sponsors.eyebrow")}</p>

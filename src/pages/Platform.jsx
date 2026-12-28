@@ -223,7 +223,7 @@ export function Platform({ user, section = "overview", onMembershipChanged, onNa
         {error && <p role="alert" className="mt-4 text-red-600">{error}</p>}
       </Card>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+      <div className="orbita-adaptive-grid grid gap-3 orbita-platform-metrics">
         {[[counts.total, "all"],[counts.active, "active"],[counts.pending, "pending"],[counts.canceled + counts.canceled_by_customer, "canceled"],[counts.free, "free"],[counts.unconfigured, "unconfigured"]].map(([value,key]) => (
           <button key={key} type="button" onClick={() => {setFilter(key); onNavigate?.("platformEstablishments");}} className={`rounded-2xl border p-4 text-left transition ${filter === key ? "border-brand bg-mist" : "border-slate-200 dark:border-slate-700 bg-surface hover:border-slate-400"}`}>
             <p className="text-xs text-slate-500 dark:text-slate-300">{a("counts."+key)}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
@@ -333,7 +333,7 @@ export function Platform({ user, section = "overview", onMembershipChanged, onNa
       {section === "plans" && <div className="space-y-6">
         <Card title="Planos e assinaturas">
           <p className="text-sm leading-6 text-slate-500 dark:text-slate-300">Monte a mesma estimativa por segmento que os clientes veem na página pública. Os valores abaixo definem o preço mensal de cada página e de cada componente e são aplicados automaticamente ao simulador público.</p>
-          <form onSubmit={saveQuotePricing} className="mt-5 grid gap-4 rounded-2xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <form onSubmit={saveQuotePricing} className="orbita-adaptive-grid mt-5 grid gap-4 rounded-2xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <label className="block text-sm font-medium">Valor mensal por página (R$)
               <input aria-label="Valor mensal por página em reais" type="number" min="0" max="100000" step="0.01" required value={pricingDraft.page} onChange={event => setPricingDraft(current => ({ ...current, page: event.target.value }))} className="mt-1 block w-full rounded-xl border border-slate-300 bg-surface px-3 py-2 dark:border-slate-700"/>
             </label>

@@ -559,11 +559,11 @@ export default function App() {
           </div>
         </aside>
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-surface/95 px-4 py-2 backdrop-blur dark:border-slate-700 sm:px-6">
+          <header className="orbita-workspace-header sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-surface/95 px-4 py-2 backdrop-blur dark:border-slate-700 sm:px-6">
             <div className="flex min-w-0 items-center gap-2"><button type="button" className="grid size-10 shrink-0 place-items-center rounded-xl border border-current/15 lg:hidden" onClick={()=>setMobile(true)} aria-expanded={mobile} aria-label={t("menu")}><Menu size={20}/></button><div className="min-w-0"><p className="text-xs text-slate-500">{t("sidebar.groups.platformManagement")}</p><h2 className="font-semibold">{label(standalonePlatformPage)}</h2></div></div>
             <div className="flex items-center gap-2"><PosInfo page={standalonePlatformPage}/><NotificationControls user={w.user} tenantId=""/><button type="button" onClick={toggleTheme} aria-label={t(theme === "dark" ? "appearance.light" : "appearance.dark")} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700">{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</button></div>
           </header>
-          <main id="platform-content" tabIndex={-1} className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
+          <main id="platform-content" tabIndex={-1} className="orbita-fluid space-y-6 p-4 sm:p-6">
             <WorkspaceNavigator pages={adminPages} current={standalonePlatformPage} onNavigate={navigateAdmin} labelForPage={label}/>
             {w.notice && <p role="status" className="rounded-xl border border-emerald-500/50 p-3">{t(w.notice.key,w.notice.values)} <button className="underline" onClick={()=>w.setNotice(null)}>{t("sidebar.dismiss")}</button></p>}
             {w.error && <p role="alert" className="rounded-xl border border-red-400 p-3 text-red-600">{w.error} <button className="underline" onClick={() => w.setError("")}>{t("sidebar.dismiss")}</button></p>}
@@ -901,7 +901,7 @@ export default function App() {
         <main className={"min-w-0 flex-1" + (sellerMode && effectivePage === "sales" && sellerSection === "sale" ? " seller-pos-screen" : "")}>
           <header
             data-help-header
-            className={sellerMode ? "sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-3 py-2 dark:border-slate-700 sm:px-6" : "sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"}
+            className={sellerMode ? "orbita-workspace-header sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-3 py-2 dark:border-slate-700 sm:px-6" : "orbita-workspace-header sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"}
           >
             {sellerMode && <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
               <div className="mr-auto flex min-w-0 items-center gap-3">

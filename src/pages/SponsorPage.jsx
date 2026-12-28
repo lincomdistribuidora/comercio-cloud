@@ -225,7 +225,7 @@ export function SponsorPage() {
   return (
     <div className="min-h-screen bg-[#081321] text-slate-100">
       <header className="border-b border-white/10 bg-[#0b1928]">
-        <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
+        <nav className="mx-auto flex orbita-fluid flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <a href="/#/home" className="text-xl font-bold tracking-tight text-cyan-200">{t("sponsorPage.logo")}</a><LanguageSelector compact />
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <a href="/#/home" className="rounded-lg px-3 py-2 text-slate-300 hover:bg-white/5">{t("sponsorPage.know")}</a>
@@ -235,7 +235,7 @@ export function SponsorPage() {
         </nav>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-8 px-5 py-10 sm:px-8 sm:py-14">
+      <main className="mx-auto orbita-fluid space-y-8 px-5 py-10 sm:px-8 sm:py-14">
         {view === "history" ? <>
           <section className="mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-4 py-2 text-xs font-semibold uppercase tracking-[.16em] text-emerald-200">{payment?.status === "approved" ? <><BadgeCheck size={16}/> Pagamento reconhecido</> : t("sponsorPage.sponsorArea")}</span>
@@ -266,7 +266,7 @@ export function SponsorPage() {
               {latestMonthlySponsorship.status === "expired" && <p className="mt-2 text-sm text-slate-300">{t("sponsorPage.monthlyEnded")}</p>}
             </> : <p className="mt-4 text-sm text-slate-400">{t("sponsorPage.whenConfirmed")}</p>}
           </section>
-          <section aria-label={t("sponsorPage.historySummary")} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <section aria-label={t("sponsorPage.historySummary")} className="orbita-adaptive-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {historyCards.map(card => <button key={card.id} type="button" onClick={() => setHistoryFilter(card.id)} aria-pressed={historyFilter === card.id}
               className={"rounded-2xl border p-4 text-left transition " + (historyFilter === card.id ? "border-cyan-300/60 bg-cyan-300/10 ring-1 ring-cyan-300/20" : "border-white/10 bg-[#102033] hover:border-white/25")}>
               <span className="block text-sm text-slate-300">{t("sponsorPage.historyFilter." + card.id)}</span>
@@ -279,12 +279,12 @@ export function SponsorPage() {
               <div><h2 className="text-xl font-semibold">{t("sponsorPage.historyTitle")}</h2><p className="mt-1 text-sm text-slate-400">{t("sponsorPage.historyDescription")}</p></div>
               <button type="button" disabled={busy} onClick={loadHistory} className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm"><RefreshCw size={15}/> Atualizar</button>
             </div>
-            <div className="mt-5 grid gap-3 rounded-xl border border-white/10 bg-black/15 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <div className="orbita-adaptive-grid mt-5 grid gap-3 rounded-xl border border-white/10 bg-black/15 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
               <label className="text-sm font-medium text-slate-300">{t("sponsorPage.startDate")}<input type="date" value={historyStartDate} max={historyEndDate || undefined} onChange={event => setHistoryStartDate(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-[#081321] px-3 text-white"/></label>
               <label className="text-sm font-medium text-slate-300">{t("sponsorPage.endDate")}<input type="date" value={historyEndDate} min={historyStartDate || undefined} onChange={event => setHistoryEndDate(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-white/15 bg-[#081321] px-3 text-white"/></label>
               <button type="button" onClick={() => { setHistoryStartDate(defaultHistoryStart()); setHistoryEndDate(defaultHistoryEnd()); }} className="min-h-11 rounded-lg border border-white/15 px-4 text-sm font-semibold text-slate-200">{t("sponsorPage.last7")}</button>
             </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
+            <div className="orbita-adaptive-grid mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
               <div><p className="text-sm text-slate-400">{t("sponsorPage.periodTotal")}</p><p className="mt-1 text-3xl font-bold text-emerald-200">{money(periodSponsoredCents)}</p><p className="mt-1 text-xs text-slate-500">{periodPaidPayments.length} pagamento(s) confirmado(s) no período</p></div>
               <p className="text-xs text-slate-400">{t("sponsorPage.periodOnlyConfirmed")}</p>
             </div>
@@ -320,7 +320,7 @@ export function SponsorPage() {
               <h2 className="mt-2 text-2xl font-bold">{t("sponsorPage.publicityTitle")}</h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-300">{t("sponsorPage.publicityText")}</p>
             </div>
-            <ol className="mt-6 grid gap-4 sm:grid-cols-2">
+            <ol className="orbita-adaptive-grid mt-6 grid gap-4 sm:grid-cols-2">
               <li className="rounded-xl border border-white/10 bg-[#0b1928] p-4"><span className="text-xs font-bold text-cyan-300">{t("sponsorPage.step", { number: 1 })}</span><h3 className="mt-1 font-semibold">{t("sponsorPage.loginStep")}</h3><p className="mt-1 text-sm text-slate-400">{t("sponsorPage.loginStepText")}</p></li>
               <li className="rounded-xl border border-white/10 bg-[#0b1928] p-4"><span className="text-xs font-bold text-cyan-300">{t("sponsorPage.step", { number: 2 })}</span><h3 className="mt-1 font-semibold">{t("sponsorPage.contributeStep")}</h3><p className="mt-1 text-sm text-slate-400">{t("sponsorPage.contributeStepText")}</p></li>
               <li className="rounded-xl border border-white/10 bg-[#0b1928] p-4"><span className="text-xs font-bold text-cyan-300">{t("sponsorPage.step", { number: 3 })}</span><h3 className="mt-1 font-semibold">{t("sponsorPage.pixStep")}</h3><p className="mt-1 text-sm text-slate-400">{t("sponsorPage.pixStepText")}</p></li>
@@ -361,7 +361,7 @@ export function SponsorPage() {
                 </div>
                 <p className="text-xs text-slate-400">{t("sponsorPage.minMax")}</p>
               </div>
-              <fieldset><legend className="text-sm font-semibold">{t("sponsorPage.contributionMethod")}</legend><div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <fieldset><legend className="text-sm font-semibold">{t("sponsorPage.contributionMethod")}</legend><div className="orbita-adaptive-grid mt-3 grid gap-3 sm:grid-cols-2">
                 <label className={"cursor-pointer rounded-xl border p-4 " + (isMonthly ? "border-cyan-300/60 bg-cyan-300/10" : "border-white/15")}><input type="radio" name="sponsorshipType" value="monthly" checked={isMonthly} onChange={() => setSponsorshipType("monthly")} className="mr-2 accent-cyan-300"/> <b>{t("sponsorPage.monthly")}</b><p className="mt-1 pl-6 text-xs text-slate-400">{t("sponsorPage.monthlyTermDescription")}</p></label>
                 <label className={"cursor-pointer rounded-xl border p-4 " + (!isMonthly ? "border-cyan-300/60 bg-cyan-300/10" : "border-white/15")}><input type="radio" name="sponsorshipType" value="one_time" checked={!isMonthly} onChange={() => setSponsorshipType("one_time")} className="mr-2 accent-cyan-300"/> <b>{t("sponsorPage.oneTime")}</b><p className="mt-1 pl-6 text-xs text-slate-400">{t("sponsorPage.oneTimeDescription")}</p></label>
               </div></fieldset>

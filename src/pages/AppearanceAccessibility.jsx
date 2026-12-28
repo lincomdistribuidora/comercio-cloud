@@ -1,8 +1,12 @@
+import { useTranslation } from "react-i18next";
+import { FontScaleControl } from "../components/FontScale";
+import { CollapsibleSection } from "../components/CollapsibleSection";
 import { AppearanceFields } from "../components/AppearanceFields";
 import { Card } from "../components/ui";
 
 /** Aparência da empresa e opções de acessibilidade, separadas das configurações operacionais. */
 export function AppearanceAccessibility({ data, member, run, busy, tenantId }) {
+  const { t } = useTranslation();
   const settings = data?.settings || {};
   if (member.role !== "owner") return <Card>Apenas o proprietário pode alterar a aparência da empresa.</Card>;
 
@@ -44,6 +48,7 @@ export function AppearanceAccessibility({ data, member, run, busy, tenantId }) {
       <form onSubmit={saveAppearance}>
         <AppearanceFields settings={settings} busy={busy} tenantId={tenantId} />
       </form>
+      <CollapsibleSection title={t("upgrade.fontSize")} status="optional"><FontScaleControl/></CollapsibleSection>
     </div>
   );
 }

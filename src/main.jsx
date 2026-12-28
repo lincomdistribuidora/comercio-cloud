@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
+import { FontScaleProvider, FontScaleQuickAccess } from "./components/FontScale";
 import "./i18n";
 import { isFirebase } from "./infrastructure/firebase";
 import { PartnerLab } from "./pages/PartnerLab";
@@ -71,7 +72,7 @@ window.addEventListener("appinstalled", () => {
 
 function renderApplication() {
   createRoot(document.getElementById("root")).render(
-    <React.StrictMode><Root /></React.StrictMode>,
+    <React.StrictMode><FontScaleProvider><Root /><FontScaleQuickAccess /></FontScaleProvider></React.StrictMode>,
   );
 }
 renderApplication();

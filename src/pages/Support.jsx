@@ -147,12 +147,12 @@ export function Support() {
     const bv = ticketDate(b.createdAt)?.getTime() || 0;
     return filters.sort === "oldest" ? av-bv : bv-av;
   });
-  return <main className="mx-auto max-w-5xl space-y-6 p-6 lg:p-10">
+  return <main className="mx-auto orbita-fluid space-y-6 p-6 lg:p-10">
     <nav aria-label={t("support.navigation")} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><LanguageSelector compact /><a className="font-semibold text-brand" href="/#/home">{t("support.orbitaHome")}</a><div className="flex flex-wrap gap-2 text-sm"><a className="rounded-lg px-3 py-2 underline" href="/#/parceiros">{t("support.partnerBenefits")}</a>{partnerSource&&<a className="rounded-lg px-3 py-2 underline" href="/#/parceiros/portal">{t("support.backToPartner")}</a>}<a className="rounded-lg px-3 py-2 underline" href="/#/login">{t("support.enterAsCustomer")}</a></div></nav>
     <header><p className="text-sm font-semibold uppercase tracking-widest text-brand">{t("support.orbitaSupport")}</p><h1 className="mt-2 text-3xl font-semibold">{t("support.title")}</h1><p className="mt-2 text-sm text-slate-500">{isAdmin ? t("support.adminDescription") : t("support.customerDescription")}</p><p className="mt-2 text-sm">{t("support.destination")} <strong>yuri.takeo.miyazaki@gmail.com</strong></p></header>
     {!isAdmin&&<NotificationPreferences compact supportOnly />}
     {!isAdmin&&<Card title={t("support.openTicket")}>
-      <form onSubmit={create} className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={create} className="orbita-adaptive-grid grid gap-4 sm:grid-cols-2">
         <label>{t("support.requestType")}<select name="type" defaultValue={requestedType} className="block w-full rounded border p-2"><option value="existing_issue">{t("support.existingIssue")}</option><option value="new_module">{t("support.newModuleRequest")}</option></select></label>
         <Field label={t("support.category")} name="category" required placeholder={t("support.categoryPlaceholder")}/>
         <Field label={t("support.subject")} name="title" required maxLength={120}/>
@@ -165,7 +165,7 @@ export function Support() {
     {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
     <Card title={isAdmin ? t("support.adminTickets") : t("support.myTickets")}>
-      {isAdmin&&<div className="mb-4 grid gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800 sm:grid-cols-3">
+      {isAdmin&&<div className="orbita-adaptive-grid mb-4 grid gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800 sm:grid-cols-3">
         <label className="text-sm">{t("support.openedFrom")}<input type="date" value={filters.from} onChange={e=>setFilters(v=>({...v,from:e.target.value}))} className="mt-1 block w-full rounded border bg-surface p-2 text-ink dark:bg-slate-900 dark:text-slate-100"/></label>
         <label className="text-sm">{t("support.openedTo")}<input type="date" value={filters.to} onChange={e=>setFilters(v=>({...v,to:e.target.value}))} className="mt-1 block w-full rounded border bg-surface p-2 text-ink dark:bg-slate-900 dark:text-slate-100"/></label>
         <label className="text-sm">{t("support.sortByDate")}<select value={filters.sort} onChange={e=>setFilters(v=>({...v,sort:e.target.value}))} className="mt-1 block w-full rounded border bg-surface p-2 text-ink dark:bg-slate-900 dark:text-slate-100"><option value="newest">{t("support.newestFirst")}</option><option value="oldest">{t("support.oldestFirst")}</option></select></label>
@@ -189,7 +189,7 @@ export function Support() {
             {ticket.status!=="closed"&&<div className="flex flex-col gap-2 sm:flex-row"><input className="min-w-0 flex-1 rounded-xl border bg-transparent p-2" value={reply[ticket.id]||""} onChange={e=>setReply(current=>({...current,[ticket.id]:e.target.value}))} placeholder={t("support.replyPlaceholder")}/><Button disabled={busy||!String(reply[ticket.id]||"").trim()} onClick={()=>sendReply(ticket.id)}>{t("support.reply")}</Button></div>}
           </div>
           {["resolved","closed"].includes(ticket.status)&&<Button secondary disabled={busy} onClick={()=>reopenTicket(ticket.id)}>{t("support.reopenTicket")}</Button>}
-          {isAdmin&&<div className="mt-4 grid gap-2 border-t pt-3 dark:border-slate-700 sm:grid-cols-[1fr_1fr_2fr_auto]"><select className="rounded border bg-transparent p-2" value={statusDraft[ticket.id]||ticket.status} onChange={e=>setStatusDraft(current=>({...current,[ticket.id]:e.target.value}))}>{statusIds.map(value=><option key={value} value={value}>{t("support.statuses."+value)}</option>)}</select><select className="rounded border bg-transparent p-2" value={priorityDraft[ticket.id]||ticket.priority} onChange={e=>setPriorityDraft(current=>({...current,[ticket.id]:e.target.value}))}>{priorityIds.map(value=><option key={value} value={value}>{t("support.priorities."+value)}</option>)}</select><input className="rounded border bg-transparent p-2" value={adminNote[ticket.id]||""} onChange={e=>setAdminNote(current=>({...current,[ticket.id]:e.target.value}))} placeholder={ticket.errorReport?t("support.validationNote"):t("support.internalNote")}/><Button disabled={busy} onClick={()=>updateTicket(ticket)}>{t("support.updateStatus")}</Button></div>}
+          {isAdmin&&<div className="orbita-adaptive-grid mt-4 grid gap-2 border-t pt-3 dark:border-slate-700 sm:grid-cols-[1fr_1fr_2fr_auto]"><select className="rounded border bg-transparent p-2" value={statusDraft[ticket.id]||ticket.status} onChange={e=>setStatusDraft(current=>({...current,[ticket.id]:e.target.value}))}>{statusIds.map(value=><option key={value} value={value}>{t("support.statuses."+value)}</option>)}</select><select className="rounded border bg-transparent p-2" value={priorityDraft[ticket.id]||ticket.priority} onChange={e=>setPriorityDraft(current=>({...current,[ticket.id]:e.target.value}))}>{priorityIds.map(value=><option key={value} value={value}>{t("support.priorities."+value)}</option>)}</select><input className="rounded border bg-transparent p-2" value={adminNote[ticket.id]||""} onChange={e=>setAdminNote(current=>({...current,[ticket.id]:e.target.value}))} placeholder={ticket.errorReport?t("support.validationNote"):t("support.internalNote")}/><Button disabled={busy} onClick={()=>updateTicket(ticket)}>{t("support.updateStatus")}</Button></div>}
         </article>)}
       </div>
     </Card>

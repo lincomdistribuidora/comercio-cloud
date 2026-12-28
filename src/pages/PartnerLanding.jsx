@@ -45,8 +45,8 @@ export function PartnerLanding() {
 
   return (
     <div className="min-h-screen bg-[#0c171d] text-slate-100">
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#12232b]/95 shadow-lg shadow-black/10 backdrop-blur-xl">
-        <nav className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 px-6 py-5">
+      <header className="orbita-workspace-header sticky top-0 z-50 border-b border-white/10 bg-[#12232b]/95 shadow-lg shadow-black/10 backdrop-blur-xl">
+        <nav className="mx-auto flex orbita-fluid flex-wrap items-center justify-between gap-4 px-6 py-5">
           <a href="/#/home" className="text-2xl font-bold tracking-tight text-emerald-400">◉ Órbita</a>
           <div className="flex flex-wrap items-center justify-end gap-2 text-sm font-semibold">
             <LanguageSelector compact />
@@ -60,7 +60,7 @@ export function PartnerLanding() {
       <main>
         <section className="relative overflow-hidden border-b border-white/10">
           <div className="pointer-events-none absolute -right-40 -top-40 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl" />
-          <div className="mx-auto grid max-w-[1600px] items-center gap-12 px-6 py-20 lg:grid-cols-[1.05fr_.95fr] lg:py-28">
+          <div className="orbita-adaptive-grid mx-auto grid orbita-fluid items-center gap-12 px-6 py-20 lg:grid-cols-[1.05fr_.95fr] lg:py-28">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-xs font-semibold uppercase tracking-[.18em] text-emerald-300"><Handshake size={15}/> {t("partnerLanding.program")}</span>
               <h1 className="mt-7 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-6xl">{t("partnerLanding.headline")}</h1>
@@ -76,7 +76,7 @@ export function PartnerLanding() {
                 <div><p className="text-sm text-slate-400">{t("partnerLanding.participation")}</p><h2 className="mt-1 text-xl font-semibold">{t("partnerLanding.participationTitle")}</h2></div>
                 <div className="rounded-2xl bg-emerald-400/10 p-3 text-emerald-300"><TrendingUp size={27}/></div>
               </div>
-              <div className="mt-8 grid grid-cols-2 gap-3">
+              <div className="orbita-adaptive-grid mt-8 grid grid-cols-2 gap-3">
                 <div className="rounded-2xl bg-[#0d1b21] p-5"><Users className="text-emerald-400"/><p className="mt-4 text-4xl font-semibold">50%</p><p className="mt-1 text-sm text-slate-400">{t("partnerLanding.partnerShare")}</p></div>
                 <div className="rounded-2xl bg-[#0d1b21] p-5"><Gift className="text-emerald-400"/><p className="mt-4 text-4xl font-semibold">20%</p><p className="mt-1 text-sm text-slate-400">{t("partnerLanding.bonusReserve")}</p></div>
               </div>
@@ -89,13 +89,13 @@ export function PartnerLanding() {
           </div>
         </section>
 
-        <section id="como-funciona" className="mx-auto max-w-[1600px] px-6 py-20">
+        <section id="como-funciona" className="mx-auto orbita-fluid px-6 py-20">
           <div className="max-w-3xl">
             <p className="text-sm font-semibold uppercase tracking-[.18em] text-emerald-400">{t("partnerLanding.transparent")}</p>
             <h2 className="mt-3 text-3xl font-semibold sm:text-4xl">{t("partnerLanding.splitTitle")}</h2>
             <p className="mt-4 leading-relaxed text-slate-400">{t("partnerLanding.splitDescription")}</p>
           </div>
-          <div className="mt-9 grid gap-4 md:grid-cols-3">
+          <div className="orbita-adaptive-grid mt-9 grid gap-4 md:grid-cols-3">
             <article className="rounded-2xl border border-emerald-400/40 bg-emerald-400/10 p-6"><Wallet className="text-emerald-400" size={26}/><p className="mt-4 text-4xl font-semibold text-emerald-300">50%</p><h3 className="mt-2 font-semibold">{t("partnerLanding.partner")}</h3><p className="mt-2 text-sm text-slate-300">{t("partnerLanding.partnerDescription")}</p></article>
             <article className="rounded-2xl border border-white/10 bg-[#14232a] p-6"><Gift className="text-emerald-400" size={26}/><p className="mt-4 text-4xl font-semibold">20%</p><h3 className="mt-2 font-semibold">{t("partnerLanding.bonus")}</h3><p className="mt-2 text-sm text-slate-400">{t("partnerLanding.bonusDescription")}</p></article>
             <article className="rounded-2xl border border-white/10 bg-[#14232a] p-6"><ShieldCheck className="text-emerald-400" size={26}/><p className="mt-4 text-4xl font-semibold">30%</p><h3 className="mt-2 font-semibold">{t("partnerLanding.operations")}</h3><p className="mt-2 text-sm text-slate-400">{t("partnerLanding.operationsDescription")}</p></article>
@@ -106,7 +106,7 @@ export function PartnerLanding() {
               <h3 className="mt-2 text-2xl font-semibold sm:text-3xl">{t("partnerLanding.calculatorTitle")}</h3>
               <p className="mt-3 text-sm leading-relaxed text-slate-400">{t("partnerLanding.calculatorDescription")}</p>
             </div>
-            <div className="mt-7 grid gap-5 sm:grid-cols-3">
+            <div className="orbita-adaptive-grid mt-7 grid gap-5 sm:grid-cols-3">
               <label className="text-sm font-medium text-slate-200">{t("partnerLanding.averageMonthlyPrice")}
                 <div className="mt-2 flex items-center rounded-xl border border-white/15 bg-[#0d1b21] px-4 focus-within:border-emerald-400">
                   <span className="text-slate-400">R$</span>
@@ -133,7 +133,7 @@ export function PartnerLanding() {
                 </div>
                 <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-slate-400">{t("partnerLanding.partnersInRanking", { count: calculation.partners })}</span>
               </div>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <div className="orbita-adaptive-grid mt-5 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-4">
                   <p className="text-sm text-emerald-200">{t("partnerLanding.topHalf")}</p>
                   <p className="mt-2 text-2xl font-bold text-emerald-300">{money(calculation.bestRankBonus)}</p>
@@ -152,7 +152,7 @@ export function PartnerLanding() {
         </section>
 
         <section className="border-y border-white/10 bg-[#12232b]">
-          <div className="mx-auto grid max-w-[1600px] gap-12 px-6 py-20 lg:grid-cols-2">
+          <div className="orbita-adaptive-grid mx-auto grid orbita-fluid gap-12 px-6 py-20 lg:grid-cols-2">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[.18em] text-emerald-400">{t("partnerLanding.annualRecognition")}</p>
               <h2 className="mt-3 text-3xl font-semibold sm:text-4xl">{t("partnerLanding.annualTitle")}</h2>
@@ -171,9 +171,9 @@ export function PartnerLanding() {
         </section>
 
         <section className="border-y border-white/10 bg-[#101d27]">
-          <div className="mx-auto max-w-[1600px] px-6 py-20">
+          <div className="mx-auto orbita-fluid px-6 py-20">
             <div className="max-w-3xl"><p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-300">{t("partnerLanding.ecosystemTitle")}</p><h2 className="mt-3 text-3xl font-semibold sm:text-4xl">{t("partnerLanding.rolesTitle")}</h2><p className="mt-4 leading-relaxed text-slate-300">{t("partnerLanding.ecosystemIntro")}</p></div>
-            <div className="mt-8 grid gap-4 md:grid-cols-2">
+            <div className="orbita-adaptive-grid mt-8 grid gap-4 md:grid-cols-2">
               {["roles","templates","split","cost","open","career"].map(key=><article key={key} className="rounded-2xl border border-white/10 bg-white/[.035] p-6"><h3 className="text-lg font-semibold text-emerald-200">{t("partnerLanding."+(key==="split"?"splitTitle2":key+"Title"))}</h3><p className="mt-3 text-sm leading-relaxed text-slate-300">{t("partnerLanding."+((["split","cost","open","career"].includes(key))?key+"Body":key))}</p>{key==="split"&&<p className="mt-3 text-sm leading-relaxed text-slate-400">{t("partnerLanding.example")}</p>}</article>)}
             </div>
             <a href={"https://wa.me/5527988792730?text="+encodeURIComponent(t("partnerLanding.contactMessage"))} target="_blank" rel="noreferrer" className="mt-7 inline-flex items-center gap-2 rounded-xl border border-emerald-300/30 px-5 py-3 font-semibold text-emerald-100 hover:bg-emerald-300/10">{t("partnerLanding.contact")} <ArrowRight size={17}/></a>
@@ -181,7 +181,7 @@ export function PartnerLanding() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-[1600px] px-6 py-20">
+        <section className="mx-auto orbita-fluid px-6 py-20">
           <div className="rounded-3xl bg-gradient-to-r from-emerald-500 to-teal-400 p-8 text-slate-950 sm:flex sm:items-center sm:justify-between sm:p-12">
             <div><h2 className="text-3xl font-semibold">{t("partnerLanding.closingTitle")}</h2><p className="mt-2 max-w-xl text-sm text-slate-800">{t("partnerLanding.closingDescription")}</p></div>
             <a href="/#/parceiros/cadastro" className="mt-6 inline-flex items-center gap-3 rounded-xl bg-slate-950 px-6 py-4 font-semibold text-white sm:mt-0">{t("partnerLanding.join")} <ArrowRight size={18}/></a>

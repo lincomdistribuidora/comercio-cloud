@@ -142,7 +142,7 @@ export default function Auth({ initialRegister = false, partner = false, default
   return (
     <div className="min-h-screen bg-[#081321] text-slate-100">
       <header className="sticky top-0 z-50 border-b border-white/10 bg-[#081321]/95 shadow-lg shadow-black/10 backdrop-blur-xl">
-        <nav className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-10">
+        <nav className="mx-auto flex w-full orbita-fluid flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-10">
           <a href="/#/home" className="flex items-center gap-3 text-xl font-bold"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-cyan-300 to-blue-600 text-[#071321]">◉</span><span>Órbita <span className="font-medium text-cyan-300">Comércio Cloud</span></span></a>
           <div className="flex flex-wrap items-center justify-end gap-2 text-sm font-semibold">
             <LanguageSelector compact />
@@ -154,13 +154,13 @@ export default function Auth({ initialRegister = false, partner = false, default
           </div>
         </nav>
       </header>
-      <main className="grid min-h-[calc(100vh-76px)] w-full lg:grid-cols-2">
+      <main className="orbita-adaptive-grid grid min-h-[calc(100vh-76px)] w-full lg:grid-cols-2">
         <section className={`order-2 flex flex-col justify-center border-b border-white/10 p-6 sm:p-10 lg:order-1 lg:border-b-0 lg:p-14 xl:p-20 ${partner ? "bg-[#102522]" : "bg-[#0c1d33]"}`}>
           <div className="mx-auto w-full max-w-3xl">
             <span className={`text-sm font-bold uppercase tracking-[.18em] ${accentText}`}>{t(partner ? "authPage.partnerEyebrow" : "authPage.clientEyebrow")}</span>
             <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl xl:text-6xl">{t(partner ? "authPage.partnerHeadline" : "authPage.clientHeadline")}</h1>
             <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">{t(partner ? "authPage.partnerDescription" : "authPage.clientDescription")}</p>
-            <div className="mt-8 grid max-w-2xl gap-3 sm:grid-cols-2">
+            <div className="orbita-adaptive-grid mt-8 grid max-w-2xl gap-3 sm:grid-cols-2">
               {(partner ? [t("authPage.partnerFeatures.catalog"), t("authPage.partnerFeatures.proposals"), t("authPage.partnerFeatures.referrals"), t("authPage.partnerFeatures.commissions")] : [t("authPage.clientFeatures.products"), t("authPage.clientFeatures.sales"), t("authPage.clientFeatures.team"), t("authPage.clientFeatures.plans")]).map(item => <div key={item} className={`rounded-2xl border bg-slate-950/20 p-4 text-sm text-slate-200 ${partner ? "border-emerald-300/20" : "border-cyan-300/20"}`}><span className={`mr-2 font-bold ${accentText}`}>✓</span>{item}</div>)}
             </div>
             {partner && <div className="mt-6 rounded-2xl border border-emerald-300/20 bg-[#0b1e1b]/60 p-5">

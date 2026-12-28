@@ -1,3 +1,9 @@
+## 0.83.2
+
+- Guia de desenvolvimento com integração Firestore, auditorias sem avisos/vulnerabilidades, testes condicionais, evidência por commit e fluxo seguro de PR.
+- Largura fluida na administração, portal e páginas públicas; escala tipográfica compartilhada de 25% a 500% com prévia, restauração e reflow adaptativo.
+- Documenta o padrão de acessibilidade, zoom do navegador e roteiro de homologação.
+
 ## 0.83.1
 
 - Corrige os seis avisos de React Hooks sem desabilitar regras: navegação administrativa em transição cancelável, área de sócio isolada por sessão e carregamentos acionados pelas respostas assíncronas.
