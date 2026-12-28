@@ -1,3 +1,4 @@
+import { expandLegacyModules } from "./domain/industryCatalog.js";
 import {isTransportOperationalAction,handleTransportOperational} from "./transportOperationalManagement.js";
 import {DEFAULT_OPER_CONFIG,classifyPrefix} from "./domain/transportOperationalRules.js";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
@@ -7,7 +8,7 @@ import { isTransportScaleAction, handleTransportScale } from "./transportScaleMa
 import { isTransportPlanningDataAction, handleTransportPlanningData } from "./transportPlanningData.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 
-const BASE_MODULES = ["quality", "suppliers", "finance", "website"];
+const BASE_MODULES = ["quality", "suppliers", "finance", "website", "cash_sessions", "expenses", "communication"];
 const FEATURE_MODULES = [
   "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops",
   "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications",
@@ -34,7 +35,7 @@ const MODULE_PERMISSIONS = {
   transport_inspector_portal: ["transport.operations", "transport.attendance"],
   transport_driver_portal: ["transport.shifts", "transport.attendance"],
   transport_collector_portal: ["transport.shifts", "transport.attendance"],
-  quality: [], suppliers: [], finance: ["finance.manage"], website: ["website.manage"],
+  quality: [], suppliers: [], finance: ["finance.manage"], cash_sessions: ["finance.manage"], expenses: ["finance.manage"], website: ["website.manage"],
 };
 function selectedModules(value, customerType, allowLegacyFallback = false) {
   const type = TYPES.has(customerType) ? customerType : "operator";
@@ -115,7 +116,8 @@ export const transportEnrollment = onCall({ region: "southamerica-east1", cors: 
   if (action === "submit") {
     const name = safeText(req.data?.name, 120);
     const profile = normalizeProfile(req.data?.profile);
-    const modules = selectedModules(req.data?.modules, profile.customerType);
+    const requestedModules = req.data?.moduleSelectionVersion === 2 || !Array.isArray(req.data?.modules) ? req.data?.modules : expandLegacyModules(req.data.modules, ["public_transport"]);
+    const modules = selectedModules(requestedModules, profile.customerType);
     profile.organizationName = name;
     if (name.length < 2) fail("Informe o nome da organização.");
     if (!profile.customerType) fail("Selecione se você representa um Órgão Gestor, Sindicato ou Empresa.");
@@ -138,6 +140,7 @@ export const transportEnrollment = onCall({ region: "southamerica-east1", cors: 
       email: safeText(req.auth.token.email, 200),
       profile,
       modules,
+      moduleSelectionVersion:2,
       status: "pending",
       submittedAt: FieldValue.serverTimestamp(),
       reviewedAt: null,
@@ -188,7 +191,7 @@ export const transportEnrollment = onCall({ region: "southamerica-east1", cors: 
         if (parent.get("ownerUid") !== applicationUid || parent.get("archived") === true || parent.get("parentTenantId") || !parent.get("sectors")?.includes("public_transport") || parent.get("transportProfile.customerType") !== app.profile.customerType) fail("A matriz deixou de estar disponível.","permission-denied");
       }
       const sectors = ["public_transport"];
-      const enabledModules = selectedModules(app.modules, app.profile?.customerType, true);
+      const enabledModules = selectedModules(app.moduleSelectionVersion === 2 ? app.modules : expandLegacyModules(app.modules, ["public_transport"]), app.profile?.customerType, true);
       const permissions = permissionsForModules(enabledModules);
       tx.create(tenantRef, {
         name: app.name,
@@ -199,7 +202,7 @@ export const transportEnrollment = onCall({ region: "southamerica-east1", cors: 
         sector: "other",
         sectors,
         enabledModules,
-        moduleSelectionVersion: 1,
+        moduleSelectionVersion: 2,
         transportProfile: app.profile,
         transportApproval: { status: "approved", approvedAt: FieldValue.serverTimestamp(), approvedBy: req.auth.uid },
         onboardingComplete: true,

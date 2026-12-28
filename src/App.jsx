@@ -30,7 +30,7 @@ import { HelpTour } from "./components/HelpTour";
 import { PersonalPreferences, PersonalPreferencesSummary } from "./components/PersonalPreferences";
 import { IndustrySetupFields } from "./components/IndustrySetupFields";
 import { OrbitWelcome } from "./components/OrbitWelcome";
-import { websiteSuggestions, normalizeModulesForIndustries, industryLabels } from "./domain/industryCatalog";
+import { websiteSuggestions, effectiveModulesForSettings, industryLabels } from "./domain/industryCatalog";
 import { companyAppearance } from "./domain/companyAppearance";
 import { companyCardAppearance } from "./domain/companyCardAppearance.js";
 const Procurement = lazy(() => import("./components/Procurement.jsx").then((m) => ({ default: m.Procurement })));
@@ -477,13 +477,13 @@ export default function App() {
       }
       setTransportApplicationBusy(true);
       try {
-        const { data } = await httpsCallable(firebase.functions, "transportEnrollment")({ action: "submit", name: businessName, profile: { ...transportProfile, organizationName: businessName.trim() }, modules: onboardModules });
+        const { data } = await httpsCallable(firebase.functions, "transportEnrollment")({ action: "submit", name: businessName, profile: { ...transportProfile, organizationName: businessName.trim() }, moduleSelectionVersion: 2, modules: onboardModules });
         setTransportApplicationState({ uid: w.user.uid, value: data || { status: "pending" } });
       } catch (cause) { w.setError(cause.message || "Não foi possível enviar a solicitação."); }
       finally { setTransportApplicationBusy(false); }
       return;
     }
-    await w.run("onboard", { name: businessName, sectors: onboardIndustries, modules: onboardModules, siteSuggestions: websiteSuggestions(businessName, onboardIndustries), referral: new URLSearchParams(window.location.search).get("indicacao") });
+    await w.run("onboard", { name: businessName, sectors: onboardIndustries, moduleSelectionVersion: 2, modules: onboardModules, siteSuggestions: websiteSuggestions(businessName, onboardIndustries), referral: new URLSearchParams(window.location.search).get("indicacao") });
   }
   if (!w.user.platformAdmin && !w.tenant && transportApplication?.status === "pending")
     return <main className="mx-auto max-w-2xl space-y-5 p-8">
@@ -546,7 +546,7 @@ export default function App() {
   }
   if (!w.tenant)
     return (
-      <main className="mx-auto max-w-xl p-10">
+      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         <h1 className="mb-8 text-3xl font-bold">◉ {t("brand")}</h1>
         {w.error && (
           <p role="alert" className="mb-4 text-red-600 dark:text-red-400">
@@ -554,16 +554,16 @@ export default function App() {
           </p>
         )}
         <ReferralNotice uid={w.user.uid}/>
-        <PersonalPreferences user={w.user} key={w.user.uid}/>
           <Card title={t("onboard.title")}>
           <form onSubmit={onboard} className="space-y-5">
             <p className="text-sm text-slate-500">Informe o nome e os segmentos da organização. Você poderá ajustar os módulos e o site depois.</p>
             <Field label="Nome da organização" name="name" value={businessName} onChange={e=>setBusinessName(e.target.value)} placeholder="Digite o nome da sua empresa" required minLength={2} maxLength={120}/>
             <IndustrySetupFields industries={onboardIndustries} onIndustriesChange={setOnboardIndustries} modules={onboardModules} onModulesChange={setOnboardModules} businessName={businessName} showSitePreview={false} showInstagramGuidance={false} transportProfile={transportProfile} onTransportProfileChange={setTransportProfile}/>
-            {onboardIndustries.includes("website") && !onboardIndustries.includes("public_transport") && <details className="rounded-xl border border-slate-400/40 p-4"><summary className="cursor-pointer font-semibold">Sugestões para site e Instagram (opcional)</summary><div className="mt-3 space-y-2 text-sm"><p>O site começa como rascunho, sem publicação automática.</p><p><b>Chamada:</b> {websiteSuggestions(businessName,onboardIndustries).headline}</p><p><b>Sobre:</b> {websiteSuggestions(businessName,onboardIndustries).description}</p><p>Conecte uma conta profissional do Instagram depois, se desejar.</p></div></details>}
+            {onboardModules.includes("website") && !onboardIndustries.includes("public_transport") && <details className="rounded-xl border border-slate-400/40 p-4"><summary className="cursor-pointer font-semibold">Sugestões para site e Instagram (opcional)</summary><div className="mt-3 space-y-2 text-sm"><p>O site começa como rascunho, sem publicação automática.</p><p><b>Chamada:</b> {websiteSuggestions(businessName,onboardIndustries).headline}</p><p><b>Sobre:</b> {websiteSuggestions(businessName,onboardIndustries).description}</p><p>Conecte uma conta profissional do Instagram depois, se desejar.</p></div></details>}
             <Button disabled={w.busy || transportApplicationBusy || businessName.trim().length < 2 || !onboardIndustries.length || !onboardModules.some(id=>id!=="transport") || (onboardIndustries.includes("public_transport") && !transportProfileValid)}>{transportApplicationBusy || w.busy ? "Enviando…" : onboardIndustries.includes("public_transport") ? "Solicitar acesso" : "Criar empresa"}</Button>
           </form>
         </Card>
+        <div className="mt-4"><PersonalPreferences user={w.user} key={w.user.uid}/></div>
         <button
           type="button"
           className="mt-5 text-sm font-medium text-brand underline"
@@ -589,7 +589,7 @@ export default function App() {
     : appData?.settings?.sector ? [appData.settings.sector === "snack" ? "snack_bar" : appData.settings.sector] : [];
   const segmentNames = industryLabels(sectors);
   // Compatibilidade defensiva: módulos antigos/incompatíveis não aparecem nem em contas já criadas.
-  const enabledModules = new Set(normalizeModulesForIndustries(appData?.settings?.enabledModules, sectors, appData?.settings?.moduleSelectionVersion === 1));
+  const enabledModules = new Set(effectiveModulesForSettings(appData?.settings));
   const hasModule = (id) => enabledModules.has(id);
   const canUseTransport = member.role === "owner" || hasModule("transport_communications") || ["transport.manage", "transport.admin", "transport.staff", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.maintenance", "transport.communicate", "transport.video", "transport.video.request", "transport.legal"].some((permission) => can(member, permission));
   const isRealEstate = sectors.some((sector) => ["real_estate", "real_estate_agent", "construction_company"].includes(sector));
@@ -597,21 +597,23 @@ export default function App() {
     ...(member.role === "owner" ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
     ...(isFirebase && !w.user.orbitaEmployee ? [["myProfile", Contact]] : []),
-    ["communication", Contact],
+    ...(hasModule("communication") ? [["communication", Contact]] : []),
     ...(hasModule("transport") && canUseTransport ? [["transport", Truck]] : []),
     ...(hasModule("quality") && member.role === "owner" ? [["quality", ShieldCheck]] : []),
     ...(hasModule("property_management") && isRealEstate && (member.role === "owner" || can(member, "properties.manage")) ? [["properties", Home]] : []),
     ...(hasModule("products") ? [["products", Package]] : []),
     ...(hasModule("sales") ? [["sales", ShoppingBag]] : []),
     ...(hasModule("stock") ? [["stock", Warehouse]] : []),
-    ...(hasModule("stock") && can(member, "stock.adjust") ? [["purchases", Truck]] : []),
+    ...(hasModule("purchases") && can(member, "stock.adjust") ? [["purchases", Truck]] : []),
     ...(hasModule("reports") && can(member, "reports.view") ? [["reports", Activity]] : []),
     ...(hasModule("customers") ? [["customers", Contact]] : []),
     ...(hasModule("services") || hasModule("appointments") ? [["services", Scissors]] : []),
     ...(hasModule("loyalty") ? [["loyalty", Award]] : []),
     ...(hasModule("suppliers") ? [["suppliers", Truck]] : []),
     ...((hasModule("team") || hasModule("transport_staff")) && can(member, "employees.manage") ? [["team", Users]] : []),
-    ...(hasModule("finance") && can(member, "finance.manage") ? [["cash", Banknote], ["expenses", ReceiptText], ["finance", Wallet]] : []),
+    ...(hasModule("cash_sessions") && can(member, "finance.manage") ? [["cash", Banknote]] : []),
+    ...(hasModule("expenses") && can(member, "finance.manage") ? [["expenses", ReceiptText]] : []),
+    ...(hasModule("finance") && can(member, "finance.manage") ? [["finance", Wallet]] : []),
     ...(isFirebase && hasModule("recruitment") && member.role !== "seller" && can(member, "recruitment.manage") ? [["recruitment", BriefcaseBusiness]] : []),
     ...(hasModule("website") && can(member, "website.manage") ? [["website", Building2]] : []),
     ...(hasModule("menus") && can(member, "website.manage") ? [["menus", BookOpen]] : []),
@@ -718,7 +720,7 @@ export default function App() {
     loyalty: BarbershopLoyalty,
   };
   const visiblePages = pages.filter(([id]) => member.role !== "seller" || (id !== "overview" && sellerPageAllowed(member, id)));
-  const effectivePage = visiblePages.some(([key]) => key === page) ? page : member.role === "seller" ? "sales" : "overview";
+  const effectivePage = visiblePages.some(([key]) => key === page) ? page : member.role === "seller" ? (visiblePages[0]?.[0] || "overview") : "overview";
   const navigationPages = sellerMode
     ? visiblePages.flatMap(([id, Icon]) => id === "sales" ? [["sellerSale", Icon], ["sellerHistory", Icon]] : [[id, Icon]])
     : visiblePages;
@@ -881,7 +883,7 @@ export default function App() {
         {sellerMode && sellerMenuOpen && <div className="fixed inset-0 z-50 flex items-start justify-end bg-black/50 p-4 pt-16" onClick={() => setSellerMenuOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label="Menu do vendedor" className="w-full max-w-xs space-y-2 rounded-2xl bg-surface p-4 shadow-xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between"><b>Menu do vendedor</b><button type="button" onClick={() => setSellerMenuOpen(false)} aria-label="Fechar menu">✕</button></div>
-            {[["sale",t("sellerHeaderUX.sale")],["history","Consultar minhas vendas"],["communication","Central de comunicação"]].map(([key,label]) =>
+            {[["sale",t("sellerHeaderUX.sale")],["history","Consultar minhas vendas"],["communication","Central de comunicação"]].filter(([key]) => key === "communication" ? hasModule("communication") : hasModule("sales")).map(([key,label]) =>
               <button key={key} type="button" className="block w-full rounded-xl border border-slate-400/30 p-3 text-left"
                 onClick={() => { setSellerVoiceOpen(false); setSellerSaleStep(0); if (key !== "communication") { setSellerSection(key); setSellerVisit(n => n + 1); } setSellerMenuOpen(false); navigate(key === "communication" ? "communication" : "sales"); }}>
                 {label}</button>)}
@@ -903,12 +905,12 @@ export default function App() {
             {sellerMode && <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
               <div className="mr-auto flex min-w-0 items-center gap-3">
                 <button type="button" aria-label="Ir para Tela de Venda" title="Tela de Venda"
-                  onClick={() => { if (effectivePage !== "sales" || sellerSection !== "sale") navigateWorkspace("sellerSale"); }}>
+                  onClick={() => { if (hasModule("sales") && (effectivePage !== "sales" || sellerSection !== "sale")) navigateWorkspace("sellerSale"); }}>
                   <CompanyLogo key={w.tenantId + ":" + (appData?.settings?.logoId || "")} tenantId={w.tenantId} settings={appData?.settings} compact />
                 </button>
                 <nav aria-label="Caminho da venda" className="flex min-w-0 flex-wrap items-center gap-x-2">
                   <h1 className="break-words text-lg font-semibold">
-                    <button type="button" onClick={() => { if (effectivePage !== "sales" || sellerSection !== "sale") navigateWorkspace("sellerSale"); }}>
+                    <button type="button" onClick={() => { if (hasModule("sales") && (effectivePage !== "sales" || sellerSection !== "sale")) navigateWorkspace("sellerSale"); }}>
                       {appData?.settings?.name || w.tenant.name || t("brand")}
                     </button>
                   </h1>

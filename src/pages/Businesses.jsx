@@ -3,7 +3,7 @@ import { firebase, isFirebase } from "../infrastructure/firebase";
 import { employeeLoginUrl } from "../domain/employeeAccess.js";
 import { Autocomplete } from "../components/Autocomplete";
 import { IndustrySetupFields } from "../components/IndustrySetupFields";
-import { websiteSuggestions, normalizeIndustries, normalizeModulesForIndustries, transportProfileForName } from "../domain/industryCatalog";
+import { websiteSuggestions, normalizeIndustries, effectiveModulesForSettings, transportProfileForName } from "../domain/industryCatalog";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
@@ -88,7 +88,7 @@ export function Businesses({ run, busy, tenantId, onMembershipChanged }) {
       const parentTenantId = kind === "branch" ? new FormData(e.currentTarget).get("parentTenantId") : null;
       setSubmitting(true);
       try {
-        await httpsCallable(firebase.functions, "transportEnrollment")({action:"submit", name:businessName.trim(), profile:transportProfileForName(transportProfile,businessName), modules, parentTenantId});
+        await httpsCallable(firebase.functions, "transportEnrollment")({action:"submit", name:businessName.trim(), profile:transportProfileForName(transportProfile,businessName), moduleSelectionVersion:2, modules, parentTenantId});
         setApplicationNotice("Solicitação de transporte enviada. Os módulos serão liberados após aprovação da Órbita.");
         setBusinessName(""); setKind("company"); setPromoteOnOrbita(false); setIndustries([]); setModules([]); setTransportProfile({customerType:"",country:"Brasil",state:"Espírito Santo",city:"",organizationName:""}); setShowCreate(false);
       } catch (cause) { setError(cause.message); }
@@ -101,7 +101,7 @@ export function Businesses({ run, busy, tenantId, onMembershipChanged }) {
         ? new FormData(e.currentTarget).get("parentTenantId")
         : null,
       sectors: industries,
-      modules: industries.includes("public_transport") ? [...new Set(["transport", ...modules])] : modules,
+      moduleSelectionVersion:2, modules: industries.includes("public_transport") ? [...new Set(["transport", ...modules])] : modules,
       siteSuggestions: websiteSuggestions(businessName, industries),
       promoteOnOrbita,
       ...(industries.includes("public_transport") ? { transportProfile:transportProfileForName(transportProfile,businessName) } : {}),
@@ -131,7 +131,7 @@ export function Businesses({ run, busy, tenantId, onMembershipChanged }) {
     setEditName(row.name || "");
     const safeIndustries = normalizeIndustries(row.sectors?.length ? row.sectors : ["distributor"]);
     const selectedIndustries = safeIndustries.length ? safeIndustries : ["distributor"];
-    const safeModules = normalizeModulesForIndustries(row.enabledModules, selectedIndustries, row.moduleSelectionVersion === 1);
+    const safeModules = effectiveModulesForSettings({...row, sectors:selectedIndustries});
     setEditIndustries(selectedIndustries);
     setEditModules(safeModules);
     setEditTransportProfile(row.transportProfile || { customerType: "operator", country: "Brasil", state: "Espírito Santo", city: "", organizationName: "" });
@@ -158,7 +158,7 @@ export function Businesses({ run, busy, tenantId, onMembershipChanged }) {
       const result = await run("settings", {
         name: editName.trim(),
         sectors: editIndustries,
-        modules: editModules,
+        moduleSelectionVersion:2, modules: editModules,
         currency: editCurrency,
         location: editLocation,
         website: editTarget.website || "",

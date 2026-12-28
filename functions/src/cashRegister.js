@@ -1,3 +1,4 @@
+import { cashModuleEnabled } from "./domain/industryCatalog.js";
 import { cashEmployeeReport } from "./domain/cashEmployeeReport.js";
 import { cashBusinessDate, cashDateRange } from "./domain/cashPolicy.js";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
@@ -40,7 +41,7 @@ export const cashRegister = onCall({ region:"southamerica-east1" }, async req =>
     const settings = ts.data(), member = ms.data();
     if (!settings || settings.archived || !member?.active || member.role === "seller" ||
         !(member.role === "owner" || member.permissions?.includes("finance.manage")) ||
-        (Array.isArray(settings.enabledModules) && !settings.enabledModules.includes("finance")))
+        !cashModuleEnabled(settings))
       fail("Sem permissão para consultar o caixa.", "permission-denied");
     let range;
     try { range = cashDateRange(req.data.from, req.data.to); } catch (error) { fail(error.message); }
@@ -63,7 +64,7 @@ export const cashRegister = onCall({ region:"southamerica-east1" }, async req =>
     const settings = ts.data(), member = ms.data();
     if (!settings || settings.archived || !member?.active || member.role === "seller" ||
         !(member.role === "owner" || member.permissions?.includes("finance.manage")) ||
-        (Array.isArray(settings.enabledModules) && !settings.enabledModules.includes("finance")))
+        !cashModuleEnabled(settings))
       fail("Sem permissão para consultar fechamentos.", "permission-denied");
     let range;
     try { range = cashDateRange(req.data.from, req.data.to); } catch (error) { fail(error.message); }
@@ -88,7 +89,7 @@ export const cashRegister = onCall({ region:"southamerica-east1" }, async req =>
     const settings = ts.data(), member = ms.data(), session = cs.data() || null;
     if (!settings || settings.archived || !member?.active || member.role === "seller" ||
         !(member.role === "owner" || member.permissions?.includes("finance.manage")) ||
-        (Array.isArray(settings.enabledModules) && !settings.enabledModules.includes("finance")))
+        !cashModuleEnabled(settings))
       fail("Sem permissão para controlar o caixa.", "permission-denied");
     const labels = Object.fromEntries(paymentChoices([], settings).filter(row => validMethod(row.id)).map(row => [row.id, row.label]));
     const methods = Object.keys(labels);

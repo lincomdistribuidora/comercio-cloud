@@ -5,7 +5,7 @@ import { PaymentMethodsSettings, initialPaymentMethods } from "../components/Pay
 import { validatePaymentMethods } from "../../functions/src/domain/paymentPrices.js";
 import { CollapsibleSection } from "../components/CollapsibleSection";
 import { IndustrySetupFields } from "../components/IndustrySetupFields";
-import { normalizeModulesForIndustries, transportProfileForName } from "../domain/industryCatalog";
+import { effectiveModulesForSettings, transportProfileForName } from "../domain/industryCatalog";
 import { CompanyLogoSettings } from "../components/CompanyLogo";
 import { isFirebase } from "../infrastructure/firebase";
 import { LOGIN_METHODS } from "../domain/access.js";
@@ -22,7 +22,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
     d.settings.loginMethods || ["email", "phone", "username"],
   );
   const [industries, setIndustries] = useState(d.settings.sectors?.length ? d.settings.sectors : d.settings.sector === "distributor" ? ["distributor"] : d.settings.sector === "snack" ? ["snack_bar"] : ["independent_seller"]);
-  const [modules, setModules] = useState(() => normalizeModulesForIndustries(d.settings.enabledModules, industries, d.settings.moduleSelectionVersion === 1));
+  const [modules, setModules] = useState(() => effectiveModulesForSettings(d.settings));
   const [businessName,setBusinessName] = useState(d.settings.name || "");
   const [transportProfile,setTransportProfile] = useState(d.settings.transportProfile || {});
   const [paymentMethods, setPaymentMethods] = useState(() => initialPaymentMethods(d.settings));
@@ -68,7 +68,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
               sellerViewAllSales: form(e).sellerViewAllSales === "on",
               sellerEditAllSales: form(e).sellerEditAllSales === "on",
               sectors: industries,
-              modules,
+              moduleSelectionVersion:2, modules,
               ...(industries.includes("public_transport") ? { transportProfile:transportProfileForName(transportProfile,businessName) } : {}),
               ...(!isFirebase ? { loginMethods: methods } : {}),
             });

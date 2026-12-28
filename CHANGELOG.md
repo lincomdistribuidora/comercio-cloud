@@ -1,3 +1,10 @@
+## 0.82.0
+
+- Configuração explícita dos módulos Caixa, Despesas, Compras e Comunicação, com compatibilidade para empresas antigas, validação Firebase e páginas de orçamento independentes.
+- Sidebar de sócios responsiva e editor de aparência compartilhado, com cinco temas de parceria e variações clara/escura.
+- Cards expansíveis com estados semânticos, cadastro mais compacto e seleção de cores pessoais por amostras.
+- Roteiro de homologação em docs/CONFIGURACAO_MODULOS_USABILIDADE.md.
+
 ## 0.81.0
 
 - Administração Órbita com menu integral, escopo independente de estabelecimento, tema verde e alternância explícita para simulação de empresas próprias.

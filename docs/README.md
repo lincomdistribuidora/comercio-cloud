@@ -2,6 +2,10 @@
 
 **Revisão:** 08/12/2026 · código de referência: branch `dev`, pacote `0.26.8`. O inventário principal é [ESTADO_ATUAL_2026-12-08.md](ESTADO_ATUAL_2026-12-08.md). Ele separa recursos presentes no código, diferenças entre adaptadores e pendências de validação externa. A documentação não confirma deploy, credenciais nem configuração de serviços de terceiros.
 
+## Atualização — 28/12/2026 · 0.82.0
+
+[Configuração de módulos e usabilidade](CONFIGURACAO_MODULOS_USABILIDADE.md) — opções por empresa, compatibilidade, cards e roteiro de validação.
+
 ## Atualização — 28/12/2026 · 0.81.0
 
 [Administração, simulação e preferências](ADMINISTRACAO_SIMULACAO_PERFIL.md) — painel independente de empresa, cadastro, catálogo de orçamento, sócios, preferências e homologação.

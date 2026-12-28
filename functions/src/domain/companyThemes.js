@@ -10,6 +10,13 @@ export const COMPANY_THEME_OPTIONS = [
   { id:"green", name:"Verde", defaultMode:"dark", description:"Fresco e produtivo", preview:"linear-gradient(115deg,#146659,#62e0b5)", colors:pair("#e9f8f1", "#087653", "#123d39", "#10b981") },
   { id:"pink", name:"Rosé", defaultMode:"light", description:"Suave e sofisticado", preview:"linear-gradient(115deg,#ffe3d0,#f5b5d2)", colors:pair("#fff0eb", "#ec4899", "#392033", "#f49ac1") },
 ];
+export const PARTNER_THEME_OPTIONS = [
+  {id:"dark",name:"Preto",defaultMode:"dark",description:"Discreto e elegante",preview:"linear-gradient(135deg,#101114,#3f3f46)", colors:pair("#f5f5f5","#374151","#101114","#a1a1aa")},
+  {id:"light",name:"Branco",defaultMode:"light",description:"Simples e luminoso",preview:"linear-gradient(135deg,#dbe3ec,#fff)",colors:pair("#ffffff","#475569","#18212c","#cbd5e1")},
+  {id:"blue",name:"Azul confiança",defaultMode:"dark",description:"Relacionamento e confiança",preview:"linear-gradient(135deg,#111c37,#60a5fa)",colors:pair("#eff6ff","#1d4ed8","#111c37","#60a5fa")},
+  {id:"amber",name:"Âmbar parceria",defaultMode:"dark",description:"Colaboração e energia",preview:"linear-gradient(135deg,#2b2015,#fbbf24)",colors:pair("#fff7ed","#92400e","#2b2015","#fbbf24")},
+  {id:"violet",name:"Violeta inovação",defaultMode:"dark",description:"Criatividade e inovação",preview:"linear-gradient(135deg,#241837,#c4a5fa)",colors:pair("#faf5ff","#6b21a8","#241837","#c4a5fa")},
+];
 export const COMPANY_CARD_OPTIONS = [
   { id:"general", name:"Cards gerais" },
   { id:"catalog", name:"Área de produtos para venda" },
@@ -33,10 +40,10 @@ function validPair(value) {
         Object.entries(entry.cards).every(([key, color]) => COMPANY_CARD_OPTIONS.some(option => option.id === key) && hex(color))));
   });
 }
-export function validateCompanyThemes(value, selected, mode) {
-  const ids = [...COMPANY_THEME_OPTIONS.map(option => option.id), "custom"];
+export function validateCompanyThemes(value, selected, mode, options = COMPANY_THEME_OPTIONS) {
+  const ids = [...options.map(option => option.id), "custom"];
   if (!value || typeof value !== "object" || !ids.includes(selected) || !["light","dark"].includes(mode) ||
-      !COMPANY_THEME_OPTIONS.every(option => validPair(value[option.id])) ||
+      !options.every(option => validPair(value[option.id])) ||
       (value.custom && !validPair(value.custom)) || !validPair(value[selected]) ||
       Object.keys(value).some(id => !ids.includes(id))) throw Error("Temas ou cores inválidos para o modo selecionado.");
   return Object.fromEntries(Object.entries(value).map(([id, colors]) => [id, Object.fromEntries(
@@ -45,20 +52,20 @@ export function validateCompanyThemes(value, selected, mode) {
   )]));
 }
 /** Recupera cores existentes e oferece as variantes ainda não configuradas. */
-export function companyThemes(settings = {}) {
+export function companyThemes(settings = {}, options = COMPANY_THEME_OPTIONS) {
   settings ||= {};
-  const themes = Object.fromEntries(COMPANY_THEME_OPTIONS.map(option => [option.id, structuredClone(option.colors)]));
+  const themes = Object.fromEntries(options.map(option => [option.id, structuredClone(option.colors)]));
   let id = "dark", mode = "dark";
   if (settings.appearanceThemes) {
     try {
-      const saved = validateCompanyThemes(settings.appearanceThemes, settings.appearanceThemeId, settings.appearanceDefaultMode);
+      const saved = validateCompanyThemes(settings.appearanceThemes, settings.appearanceThemeId, settings.appearanceDefaultMode, options);
       return { themes:saved, id:settings.appearanceThemeId, mode:settings.appearanceDefaultMode };
     } catch { /* Recupera configurações legadas incompletas. */ }
   }
   if (hex(settings.backgroundColor)) {
     const background = settings.backgroundColor.toLowerCase();
     mode = colorMode(background);
-    id = legacyBackgrounds[background] || (background === "#f3f6f5" ? "dark" : "custom");
+    id = options === COMPANY_THEME_OPTIONS ? (legacyBackgrounds[background] || (background === "#f3f6f5" ? "dark" : "custom")) : (options.find(option=>option.colors[mode].background === background)?.id || "custom");
     if (id === "custom") themes.custom = structuredClone(themes.dark);
     themes[id][mode].background = background;
     if (hex(settings.accentColor)) themes[id][mode].accent = settings.accentColor;

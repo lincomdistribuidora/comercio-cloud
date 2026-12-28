@@ -94,6 +94,8 @@ const MODULE_PAGES = {
       ...field("minimum", "Estoque mínimo"),
       item("adjust", "Botão ajustar estoque", "button"),
     ]),
+  ],
+  purchases: [
     page("stock-purchases", "Compras e reposição", [
       item("title", "Título da página", "label", true),
       item("replenishment-list", "Lista de reposição", "list", true),
@@ -170,7 +172,7 @@ const MODULE_PAGES = {
       ...choice("status", "Situação do acesso"),
     ]),
   ],
-  finance: [
+  expenses: [
     page("finance-payables", "Contas a pagar", [
       item("title", "Título da página", "label", true),
       item("payables-list", "Lista de contas a pagar", "list", true),
@@ -180,6 +182,8 @@ const MODULE_PAGES = {
       ...choice("status", "Situação"),
       item("add", "Botão lançar conta", "button"),
     ]),
+  ],
+  finance: [
     page("finance-receivables", "Contas a receber", [
       item("title", "Título da página", "label", true),
       item("receivables-list", "Lista de contas a receber", "list", true),
@@ -188,6 +192,17 @@ const MODULE_PAGES = {
       ...field("due-date", "Vencimento"),
       ...choice("status", "Situação"),
       item("add", "Botão lançar recebimento", "button"),
+    ]),
+  ],
+  cash_sessions: [
+    page("cash-sessions", "Abertura e fechamento de caixa", [
+      item("title", "Título", "label", true), ...field("initial", "Saldo inicial"), ...choice("method", "Forma de pagamento"),
+      item("open", "Abrir caixa", "button"), item("close", "Fechar caixa", "button"), item("history", "Histórico", "list"),
+    ]),
+  ],
+  communication: [
+    page("communication", "Comunicação interna", [
+      item("title", "Título", "label", true), item("threads", "Conversas", "list", true), ...field("message", "Mensagem"), item("send", "Enviar", "button"),
     ]),
   ],
   reports: [
@@ -350,10 +365,10 @@ const MODULE_PAGES = {
 };
 
 export const QUOTE_DEPARTMENTS = Object.freeze([
-  { id: "catalog-stock", name: "Produtos, estoque e compras", modules: ["products", "stock", "suppliers", "menus"] },
+  { id: "catalog-stock", name: "Produtos, estoque e compras", modules: ["products", "stock", "purchases", "suppliers", "menus"] },
   { id: "sales-relations", name: "Vendas, clientes e equipe", modules: ["sales", "customers", "services", "appointments", "loyalty", "team", "employee_vouchers"] },
-  { id: "finance-management", name: "Financeiro e gestão", modules: ["finance", "reports"] },
-  { id: "digital", name: "Presença digital", modules: ["website"] },
+  { id: "finance-management", name: "Financeiro e gestão", modules: ["cash_sessions", "expenses", "finance", "reports"] },
+  { id: "digital", name: "Presença digital", modules: ["website", "communication"] },
   { id: "recruitment", name: "RH e recrutamento", modules: ["recruitment"] },
   { id: "properties", name: "Gestão imobiliária", modules: ["property_management"] },
   { id: "quality", name: "Qualidade e processos", modules: ["quality"] },

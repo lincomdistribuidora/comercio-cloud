@@ -1,7 +1,8 @@
+import { INDUSTRIES, MODULES, modulesForIndustries, modulesAvailableForIndustries, effectiveModulesForSettings, expandLegacyModules, permissionsForModules, cashModuleEnabled } from "./domain/industryCatalog.js";
 export { personalPreferences } from "./personalPreferences.js";
 import { handleRecruitment } from "./recruitment.js";
 import { cashAvailability, cashSaleError, cashRequired, cashCheckoutError } from "./domain/cashPolicy.js";
-import { validateCompanyThemes } from "./domain/companyThemes.js";
+import { validateCompanyThemes, PARTNER_THEME_OPTIONS } from "./domain/companyThemes.js";
 export { cashRegister } from "./cashRegister.js";
 export { platformAgenda } from "./platformAgenda.js";
 import { cancellationPayments } from "./domain/saleCancellation.js";
@@ -155,41 +156,16 @@ async function sponsorPromotionForUid(uid, verifiedEmail = "", now = Date.now())
   return findActiveSponsorPromotion(db, uid, now, email);
 }
 const partnerDataEncryptionKey = defineSecret("PARTNER_DATA_ENCRYPTION_KEY");
-const ACTIVE_INDUSTRIES = new Set(["human_resources", "distributor", "restaurant", "snack_bar", "tobacco_shop", "independent_seller", "real_estate", "real_estate_agent", "construction_company", "barbershop", "phone_accessories", "public_transport"]);
-const ACTIVE_MODULES = new Set(["recruitment", "products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers", "property_management", "quality", "appointments", "services", "loyalty", "transport", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "transport_video", "transport_legal", "maintenance"]);
-const INDUSTRY_MODULES = {
-  human_resources: ["recruitment", "website", "team"],
-  distributor: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
-  restaurant: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
-  snack_bar: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "menus", "employee_vouchers"],
-  tobacco_shop: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "employee_vouchers"],
-  independent_seller: ["products", "sales", "customers", "finance", "website"],
-  real_estate: ["customers", "team", "finance", "reports", "website", "property_management"],
-  real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
-  construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
-  barbershop: ["customers", "sales", "finance", "reports", "website"],
-  phone_accessories: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website"],
-  public_transport: ["transport", "quality", "suppliers", "finance", "website", "team", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "transport_video", "transport_legal"],
-};
-const OPTIONAL_INDUSTRY_MODULES = {
-  real_estate_agent: ["stock"],
-  barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"],
-  public_transport: [],
-};
-function modulesForSectors(sectors) {
-  return [...new Set(sectors.flatMap((sector) => INDUSTRY_MODULES[sector] || []))];
-}
-function compatibleModulesForSectors(sectors) {
-  return [...new Set([
-    ...modulesForSectors(sectors),
-    ...sectors.flatMap((sector) => OPTIONAL_INDUSTRY_MODULES[sector] || []),
-    "quality", "recruitment",
-  ])];
-}
-function compatibleModules(value, sectors, fallback) {
-  const selected = selectedCatalogValues(value, ACTIVE_MODULES, fallback);
+const ACTIVE_INDUSTRIES = new Set(INDUSTRIES.filter(item => item.active).map(item => item.id));
+const ACTIVE_MODULES = new Set(MODULES.filter(item => item.active).map(item => item.id));
+const modulesForSectors = modulesForIndustries;
+const compatibleModulesForSectors = sectors => modulesAvailableForIndustries(sectors).map(item => item.id);
+function compatibleModules(value, sectors, fallback, version) {
+  let selected = selectedCatalogValues(value, ACTIVE_MODULES, fallback);
+  if (value !== undefined && version !== 2) selected = expandLegacyModules(selected, sectors);
   const compatible = new Set(compatibleModulesForSectors(sectors));
-  if (selected.some((module) => !compatible.has(module))) fail("Um módulo selecionado não é compatível com os segmentos desta empresa.");
+  if (selected.some(module => !compatible.has(module))) fail("Um módulo selecionado não é compatível com os segmentos desta empresa.");
+  if (selected.includes("purchases") && !selected.includes("stock")) fail("Compras exige o módulo Estoque.");
   if (sectors.includes("public_transport") && !selected.includes("transport")) selected.push("transport");
   return selected;
 }
@@ -207,30 +183,10 @@ const PERMISSIONS = [
   "employees.manage", "finance.manage", "data.import", "reports.view",
   "website.manage", "properties.manage", "customers.manage", "tables.configure", "transport.manage", "transport.admin", "transport.staff", "transport.maintenance", "transport.plan", "transport.fleet", "transport.shifts", "transport.operations", "transport.attendance", "transport.communicate", "transport.video", "transport.video.request", "transport.legal",
 ];
-const MODULE_PERMISSIONS = {
-  recruitment: ["recruitment.manage", "people_development.manage"],
-  menus: ["tables.configure"], products: ["products.write"], sales: ["sales.create", "sales.approve"],
-  stock: ["stock.adjust"], team: ["employees.manage"], finance: ["finance.manage"],
-  reports: ["reports.view"], website: ["website.manage"],
-  property_management: ["properties.manage"],
-  customers: ["customers.manage"],
-  transport: [],
-  transport_video: ["transport.video", "transport.video.request"], transport_legal: ["transport.legal"],
-  transport_planning: ["transport.plan"], transport_scheduling: ["transport.shifts"],
-  transport_workpoints: ["transport.attendance"], transport_traffic_ops: ["transport.operations"],
-  transport_traffic_admin: ["transport.admin"], transport_staff: ["transport.staff", "employees.manage"],
-  transport_fleet: ["transport.fleet"], transport_communications: ["transport.communicate"],
-  transport_inspector_portal: ["transport.operations", "transport.attendance"],
-  transport_driver_portal: ["transport.shifts", "transport.attendance"],
-  transport_collector_portal: ["transport.shifts", "transport.attendance"],
-  maintenance: ["transport.maintenance"],
-  services: ["customers.manage"], appointments: ["customers.manage"], loyalty: ["customers.manage"],
-};
 function permissionsForSectors(sectors, selectedModules) {
-  const defaults = modulesForSectors(sectors);
   const compatible = compatibleModulesForSectors(sectors);
-  const enabled = new Set((Array.isArray(selectedModules) ? selectedModules : defaults).filter((module) => compatible.includes(module)));
-  return new Set(["data.import", ...[...enabled].flatMap((module) => MODULE_PERMISSIONS[module] || [])]);
+  const enabled = (Array.isArray(selectedModules) ? selectedModules : modulesForSectors(sectors)).filter(module => compatible.includes(module));
+  return new Set(["data.import", ...permissionsForModules(enabled)]);
 }
 /** Produz erros de domínio legíveis pelo SDK callable. */
 function fail(message, code = "invalid-argument") {
@@ -435,8 +391,8 @@ export const ownedEstablishments = onCall(async (req) => {
       loginPath: storeAccess(ref.id, data).path,
       ownerEmail: req.auth.token.email || "",
       sectors: Array.isArray(data.sectors) ? data.sectors : [],
-      enabledModules: Array.isArray(data.enabledModules) ? data.enabledModules : [],
-      moduleSelectionVersion: data.moduleSelectionVersion || 0,
+      enabledModules: effectiveModulesForSettings(data),
+      moduleSelectionVersion: 2,
       transportProfile: data.transportProfile || null,
       currency: data.currency || "BRL",
       location: data.location || "",
@@ -571,7 +527,17 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
     const appearance = req.data.appearance || {};
     if (![appearance.backgroundColor, appearance.accentColor].every(c => /^#[0-9a-f]{6}$/i.test(c || ""))) fail("Informe cores válidas.");
     if (!(await ref.get()).exists) fail("Cadastre-se como parceiro primeiro.", "failed-precondition");
-    await ref.update({appearance:{backgroundColor:appearance.backgroundColor, accentColor:appearance.accentColor}});
+    let saved = {backgroundColor:appearance.backgroundColor, accentColor:appearance.accentColor};
+    if (appearance.appearanceThemes !== undefined) {
+      try {
+        const themes = validateCompanyThemes(appearance.appearanceThemes, appearance.appearanceThemeId, appearance.appearanceDefaultMode, PARTNER_THEME_OPTIONS);
+        const colors = themes[appearance.appearanceThemeId][appearance.appearanceDefaultMode];
+        saved = {...saved, backgroundColor:colors.background, accentColor:colors.accent, appearanceThemes:themes, appearanceThemeId:appearance.appearanceThemeId, appearanceDefaultMode:appearance.appearanceDefaultMode,
+          fontFamily:one(appearance.fontFamily || "system", ["system","classic","friendly","clean"]),
+          accessibilityProfile:one(appearance.accessibilityProfile || "standard", ["standard","protanopia","deuteranopia","tritanopia","achromatopsia","high-contrast"])};
+      } catch(error) { fail(error.message); }
+    }
+    await ref.update({appearance:saved});
     return {saved:true};
   }
   if (req.data?.action === "catalog") {
@@ -580,7 +546,7 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
     const headline = text(submitted.headline, 100);
     const description = text(submitted.description, 1200);
     const selected = Array.isArray(submitted.items) ? submitted.items.slice(0, 20) : [];
-    const allowed = new Set(["overview", "sales", "inventory", "finance", "customers", "website", "real-estate", "support", "products", "stock", "suppliers", "team", "reports", "menus", "employee_vouchers", "property_management", "quality", "services", "appointments", "loyalty"]);
+    const allowed = new Set(["overview", "sales", "inventory", "finance", "cash_sessions", "expenses", "purchases", "communication", "customers", "website", "real-estate", "support", "products", "stock", "suppliers", "team", "reports", "menus", "employee_vouchers", "property_management", "quality", "services", "appointments", "loyalty"]);
     if (!headline || !description || selected.some(item => !allowed.has(item))) fail("Revise o título, a apresentação e os recursos do catálogo.");
     const catalog = { headline, description, items: [...new Set(selected)], published: submitted.published === true, showPhone: submitted.showPhone === true, updatedAt: FieldValue.serverTimestamp() };
     await ref.update({ catalog });
@@ -667,7 +633,7 @@ async function handleCommand(req, meter) {
     const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, ["distributor"]);
     if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
     if (sectors.includes("public_transport")) fail("Solicite acesso ao transporte coletivo para aprovação da Órbita.", "permission-denied");
-    const enabledModules = compatibleModules(p.modules, sectors, modulesForSectors(sectors));
+    const enabledModules = compatibleModules(p.modules, sectors, modulesForSectors(sectors), p.moduleSelectionVersion);
     if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
     const suggestions = p.siteSuggestions && typeof p.siteSuggestions === "object" ? p.siteSuggestions : {};
     const publicSite = validateStorefront({
@@ -707,7 +673,7 @@ async function handleCommand(req, meter) {
         sector: sectors[0] === "distributor" ? "distributor" : sectors[0] === "snack_bar" ? "snack" : "other",
         sectors,
         enabledModules,
-        moduleSelectionVersion: 1,
+        moduleSelectionVersion: 2,
         publicSite,
         onboardingComplete: true,
         currency: "BRL",
@@ -744,7 +710,7 @@ async function handleCommand(req, meter) {
     const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, ["distributor"]);
     if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
     if (sectors.includes("public_transport")) fail("Solicite acesso ao transporte coletivo para aprovação da Órbita.", "permission-denied");
-    const enabledModules = compatibleModules(p.modules, sectors, modulesForSectors(sectors));
+    const enabledModules = compatibleModules(p.modules, sectors, modulesForSectors(sectors), p.moduleSelectionVersion);
     if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
     const transportProfile = sectors.includes("public_transport") ? normalizeTransportProfile(p.transportProfile, name) : null;
     if (transportProfile && !enabledModules.includes("transport")) fail("Ative o módulo de transporte coletivo.");
@@ -796,7 +762,7 @@ async function handleCommand(req, meter) {
         sector: sectors[0] === "distributor" ? "distributor" : sectors[0] === "snack_bar" ? "snack" : "other",
         sectors,
         enabledModules,
-        moduleSelectionVersion: 1,
+        moduleSelectionVersion: 2,
         publicSite,
         onboardingComplete: true,
         currency: "BRL",
@@ -897,9 +863,7 @@ async function handleCommand(req, meter) {
     const currentSettings = tenantSettings.data();
     if (!currentSettings) fail("Empresa não encontrada.", "not-found");
     const sectors = tenantSectors(currentSettings);
-    const compatible = compatibleModulesForSectors(sectors);
-    const activeModules = (Array.isArray(currentSettings.enabledModules)
-      ? currentSettings.enabledModules : modulesForSectors(sectors)).filter(module => compatible.includes(module));
+    const activeModules = effectiveModulesForSettings(currentSettings);
     if (!teamModuleEnabled(activeModules, sectors))
       fail("O módulo de equipe não está habilitado para esta empresa.", "failed-precondition");
     const allowedPermissions = permissionsForSectors(sectors, activeModules);
@@ -982,20 +946,19 @@ async function handleCommand(req, meter) {
     const stamp = () => FieldValue.serverTimestamp();
     const now = new Date().toISOString();
     const sectors = tenantSectors(settings);
-    const compatibleModuleIds = compatibleModulesForSectors(sectors);
-    const enabledModules = new Set((Array.isArray(settings.enabledModules) ? settings.enabledModules : modulesForSectors(sectors)).filter((module) => compatibleModuleIds.includes(module)));
-    if (!settings.moduleSelectionVersion && compatibleModuleIds.includes("employee_vouchers") && enabledModules.has("team")) enabledModules.add("employee_vouchers");
+    const enabledModules = new Set(effectiveModulesForSettings(settings));
     const actionModules = {
       product: "products", productImage: "products", productIcons: "products", productCategories: "products",
       sale: "sales", saleEdit: "sales", saleCancel: "sales", approve: "sales",
-      cashPolicy: "finance", movement: "stock", inventoryCount: "stock", stockReceipt: "stock", stockPolicy: "stock",
+      cashPolicy: "cash_sessions", movement: "stock", inventoryCount: "stock", stockReceipt: "purchases", stockPolicy: "stock",
       menuSave: "menus", menuDelete: "menus",
       property: "property_management", propertyAttachment: "property_management", propertyScene: "property_management", propertyTour: "property_management", propertyRoom: "property_management",
       employee: "team",
       employeeVoucher: "employee_vouchers", employeeVoucherPayment: "employee_vouchers",
       customer: "customers", customerSaleAccess: "customers", customerInteraction: "customers", customerStage: "customers", supplier: "suppliers",
-      entry: "finance", financeSupplier: "finance", settle: "finance",
-      websiteSettings: "website", companyLogo: "website",
+      entry: p.kind === "expense" ? "expenses" : "finance",
+      financeSupplier: enabledModules.has("expenses") ? "expenses" : "finance", settle: enabledModules.has("finance") ? "finance" : "expenses",
+      websiteSettings: "website",
       barbershopSettings: "services", serviceVisit: "services",
       appointmentCreate: "appointments", appointmentCancel: "appointments", loyaltyRedeem: "loyalty",
     };
@@ -2286,6 +2249,7 @@ async function handleCommand(req, meter) {
       const er = ref("entries", identifier(p.id)),
         es = await meteredGet(tx, er);
       if (!es.exists) fail("Lançamento não encontrado.");
+      if (!enabledModules.has("finance") && es.data().kind !== "expense") fail("Financeiro desativado.", "failed-precondition");
       if (es.data().status === "paid") return { alreadyPaid: true };
       set(er, { status: "paid", paidAt: stamp(), paidBy: uid,
         ...(p.method ? { method:one(p.method, paymentChoices([], settings).map(row => row.id)) } : {}) }, true);
@@ -2340,7 +2304,12 @@ async function handleCommand(req, meter) {
       const currency = one(p.currency, ["BRL", "USD", "EUR"]);
       const sectors = selectedCatalogValues(p.sectors, ACTIVE_INDUSTRIES, settings.sectors || (settings.sector === "distributor" ? ["distributor"] : settings.sector === "snack" ? ["snack_bar"] : ["independent_seller"]));
       if (!sectors.length) fail("Selecione pelo menos um segmento disponível.");
-      const enabledModules = compatibleModules(p.modules, sectors, Array.isArray(settings.enabledModules) ? settings.enabledModules.filter(id => compatibleModulesForSectors(sectors).includes(id)) : modulesForSectors(sectors));
+      const enabledModules = compatibleModules(p.modules, sectors, effectiveModulesForSettings(settings).filter(id => compatibleModulesForSectors(sectors).includes(id)), p.moduleSelectionVersion);
+      const cashModuleChanged = cashModuleEnabled(settings) !== enabledModules.includes("cash_sessions");
+      if (cashModuleChanged && !enabledModules.includes("cash_sessions")) {
+        const currentCash = await meteredGet(tx, tenant.collection("cashRegister").doc("current"));
+        if (currentCash.data()?.status === "open") fail("Feche o caixa antes de desativar este módulo.", "failed-precondition");
+      }
       if (!enabledModules.length) fail("Mantenha pelo menos um módulo ativo.");
       const wasTransport = (settings.sectors || []).includes("public_transport");
       if (sectors.includes("public_transport") !== wasTransport) fail("O segmento de transporte exige solicitação e aprovação próprias.", "permission-denied");
@@ -2417,7 +2386,8 @@ async function handleCommand(req, meter) {
           sector: sectors[0] === "distributor" ? "distributor" : sectors[0] === "snack_bar" ? "snack" : "other",
           sectors,
           enabledModules,
-          moduleSelectionVersion: p.modules === undefined ? (settings.moduleSelectionVersion || 0) : 1,
+          moduleSelectionVersion: 2,
+          ...(cashModuleChanged ? { cashPolicyVersion: FieldValue.increment(1) } : {}),
           transportProfile: transportProfile || FieldValue.delete(),
           currency,
           backgroundColor,

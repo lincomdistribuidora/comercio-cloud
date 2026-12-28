@@ -7,6 +7,10 @@ import { Card } from "../components/ui";
 import { ArrowUpRight, LayoutDashboard, Users, Package, Wallet, Globe, Home, LifeBuoy } from "lucide-react";
 
 const catalogItems = {
+  "cash_sessions": ["Caixa", "Abertura, conferência e fechamento.", Wallet],
+  "expenses": ["Despesas", "Controle de gastos e vencimentos.", Wallet],
+  "purchases": ["Compras e reposição", "Controle de compras e entradas.", Package],
+  "communication": ["Comunicação interna", "Conversas e canais de equipe.", Users],
   "overview": ["publicCatalog.modules.overview.title", "publicCatalog.modules.overview.description", LayoutDashboard],
   "sales": ["publicCatalog.modules.sales.title", "publicCatalog.modules.sales.description", Package],
   "inventory": ["publicCatalog.modules.inventory.title", "publicCatalog.modules.inventory.description", Package],
