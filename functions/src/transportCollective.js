@@ -1,5 +1,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getFirestore, FieldValue, FieldPath } from "firebase-admin/firestore";
+import { digest } from "./domain/transportPlanningRules.js";
+import { isTransportPlanningDataAction, handleTransportPlanningData } from "./transportPlanningData.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 
 const BASE_MODULES = ["quality", "suppliers", "finance", "website"];
@@ -238,6 +240,7 @@ export const transportManagement = onCall({ region: "southamerica-east1" }, asyn
     if (config.exists && config.get("driverPortalEnabled") === false) fail("O portal de motorista e cobrador está desabilitado pela empresa.", "permission-denied");
   }
   if (member.role === "inspector" && !legacyTransport && !enabledModules.has("transport_inspector_portal")) fail("O portal de fiscal não foi habilitado pela organização.", "permission-denied");
+  if (isTransportPlanningDataAction(action)) return handleTransportPlanningData({ action, data: req.data, tenantRef, uid, member, enabledModules, hasPermission });
   if (action === "list") {
     const results = {};
     const hasAnyModule = (...ids) => ids.some((id) => enabledModules.has(id));
@@ -248,15 +251,33 @@ export const transportManagement = onCall({ region: "southamerica-east1" }, asyn
       lineVersions: enabledModules.has("transport_planning") && hasPermission("transport.plan"),
       vehicleTypes: hasAnyModule("transport_fleet", "transport_scheduling", "transport_traffic_ops") && (hasPermission("transport.fleet") || hasPermission("transport.shifts") || hasPermission("transport.operations")),
       vehicles: hasAnyModule("transport_fleet", "transport_scheduling", "transport_traffic_ops", "maintenance") && (hasPermission("transport.fleet") || hasPermission("transport.shifts") || hasPermission("transport.operations") || hasPermission("transport.maintenance")),
-      employees: hasAnyModule("transport_staff", "transport_scheduling", "transport_traffic_ops", "transport_workpoints") && (hasPermission("transport.staff") || hasPermission("employees.manage") || hasPermission("transport.shifts") || hasPermission("transport.operations") || hasPermission("transport.attendance")),
+      employees: hasAnyModule("transport_staff", "transport_scheduling", "transport_traffic_ops", "transport_workpoints", "transport_driver_portal", "transport_collector_portal") && (hasPermission("transport.staff") || hasPermission("employees.manage") || hasPermission("transport.shifts") || hasPermission("transport.operations") || hasPermission("transport.attendance")),
       shifts: hasAnyModule("transport_scheduling", "transport_traffic_ops", "transport_workpoints", "transport_driver_portal", "transport_collector_portal") && (hasPermission("transport.shifts") || hasPermission("transport.operations") || hasPermission("transport.attendance")),
       operations: hasAnyModule("transport_traffic_ops", "transport_inspector_portal") && hasPermission("transport.operations"),
       attendance: hasAnyModule("transport_workpoints", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal") && hasPermission("transport.attendance"),
       settings: hasAnyModule("transport_traffic_admin", "transport_traffic_ops") && (hasPermission("transport.admin") || hasPermission("transport.operations")),
     };
+    const selfService = ["driver","collector"].includes(member.role);
+    let ownEmployees = [];
+    if (selfService && readable.employees) {
+      const email = safeText(member.email,200);
+      const emailCandidates = [...new Set([email,email.toLowerCase()].filter(Boolean))];
+      if (emailCandidates.length) {
+        const employees = tenantRef.collection("transportData").doc("employees").collection("records");
+        const found = await Promise.all(emailCandidates.map(value=>employees.where("email","==",value).limit(20).get()));
+        ownEmployees = [...new Map(found.flatMap(snap=>snap.docs).map(doc=>[doc.id,{...doc.data(),id:doc.id}])).values()];
+      }
+    }
     await Promise.all([...COLLECTIONS].filter((kind) => readable[kind]).map(async (kind) => {
-      const snap = await tenantRef.collection("transportData").doc(kind).collection("records").limit(500).get();
-      results[kind] = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+      const records = tenantRef.collection("transportData").doc(kind).collection("records");
+      if (selfService && kind === "employees") { results.employees = ownEmployees; return; }
+      if (selfService && ["shifts","attendance"].includes(kind)) {
+        const snapshots = await Promise.all(ownEmployees.map(employee=>records.where("employeeId","==",employee.id).limit(500).get()));
+        results[kind] = snapshots.flatMap(snap=>snap.docs.map(doc=>({...doc.data(),id:doc.id})));
+        return;
+      }
+      const snap = await records.orderBy(FieldPath.documentId()).limit(500).get();
+      results[kind] = snap.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
     }));
     let sharedLines = [];
     if (((enabledModules.has("transport_planning") && hasPermission("transport.plan")) || (enabledModules.has("transport_scheduling") && hasPermission("transport.shifts"))) && (tenant.transportProfile?.country || tenant.transportProfile?.state)) {
@@ -272,7 +293,7 @@ export const transportManagement = onCall({ region: "southamerica-east1" }, asyn
       results.attendance = (results.attendance || []).filter((entry) => ownIds.has(entry.employeeId));
       results.operations = [];
     }
-    return { records: results, sharedLines };
+    return { records: results, sharedLines, employeeCursor: !["driver", "collector"].includes(member.role) && results.employees?.length === 500 ? results.employees.at(-1).id : "" };
   }
   const kind = req.data?.kind;
   if (!COLLECTIONS.has(kind)) fail("Tipo de cadastro inválido.");
@@ -285,7 +306,7 @@ export const transportManagement = onCall({ region: "southamerica-east1" }, asyn
   }
   const requiredModules = moduleForKind(kind);
   if (!requiredModules.some((module) => enabledModules.has(module))) fail("Este módulo do transporte não está habilitado para a organização.", "permission-denied");
-  if (!hasPermission(permissionForKind(kind)) && !(kind === "vehicles" && hasPermission("transport.maintenance"))) fail("Seu perfil não tem permissão para este módulo.", "permission-denied");
+  if (!hasPermission(permissionForKind(kind)) && !(kind === "vehicles" && hasPermission("transport.maintenance")) && !(kind === "employees" && hasPermission("employees.manage"))) fail("Seu perfil não tem permissão para este módulo.", "permission-denied");
   const records = tenantRef.collection("transportData").doc(kind).collection("records");
   if (action === "delete") {
     if (kind === "vehicles" && !enabledModules.has("transport_fleet")) fail("O perfil de manutenção não pode excluir veículos.", "permission-denied");
@@ -316,7 +337,7 @@ export const transportManagement = onCall({ region: "southamerica-east1" }, asyn
   if (kind === "lines" && record.startDate && record.endDate && record.endDate < record.startDate) fail("O fim da vigência não pode ser anterior ao início.");
   if (kind === "vehicleTypes" && (!record.name || !record.category)) fail("Informe nome e categoria do veículo.");
   if (kind === "dayTypes" && (!record.code || !record.name || !/^[A-Z0-9_-]{2,8}$/.test(record.code))) fail("Informe uma sigla de 2 a 8 caracteres e o nome do tipo de dia.");
-  if (kind === "employees" && (!record.name || !["driver", "collector", "inspector", "dispatcher", "maintenance", "planner", "manager"].includes(record.role))) fail("Informe nome e função válida do funcionário.");
+  if (kind === "employees" && (!record.name || !record.employeeCode || !["driver", "collector", "inspector", "dispatcher", "maintenance", "planner", "manager", "seller"].includes(record.role))) fail("Informe matrícula, nome e função válida do funcionário.");
   if (kind === "shifts" && (!record.serviceDate || !record.dayTypeId || !record.lineId)) fail("Informe a data, tipo de dia e linha da escala.");
   if (kind === "shifts" && record.departureTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(record.departureTime)) fail("Informe um horário de saída válido.");
   if (kind === "operations" && (!record.serviceDate || !["delay", "employee_swap", "vehicle_swap", "maintenance", "inspection", "absence", "other"].includes(record.eventType) || !record.location)) fail("Informe a data, ocorrência válida e local.");
@@ -341,6 +362,18 @@ export const transportManagement = onCall({ region: "southamerica-east1" }, asyn
     if (references.slice(0, 2).some((snap) => !snap?.exists) || references.slice(2).some((snap) => snap && !snap.exists)) fail("A escala referencia uma linha, tipo de dia, veículo ou funcionário inexistente neste estabelecimento.");
   }
   const id = safeText(req.data?.id, 128);
+  if (kind === "employees") {
+    if (record.email) record.email = record.email.toLowerCase();
+    if (record.employeeCode.length > 80) fail("Matrícula deve conter até 80 caracteres.");
+    const employeeRef = id && /^[A-Za-z0-9_-]{1,128}$/.test(id) ? records.doc(id) : records.doc("mat_" + digest(record.employeeCode));
+    await getFirestore().runTransaction(async tx => {
+      const [matches, previous] = await Promise.all([tx.get(records.where("employeeCode","==",record.employeeCode).limit(2)), tx.get(employeeRef)]);
+      if (matches.docs.some(doc => doc.id !== employeeRef.id)) fail("Já existe um funcionário com esta matrícula.");
+      if (!id && previous.exists) fail("Já existe um funcionário com esta matrícula.");
+      tx.set(employeeRef, { ...record, updatedAt:FieldValue.serverTimestamp(), ...(previous.exists ? {} : {version:1,createdAt:FieldValue.serverTimestamp(),createdBy:uid}) }, {merge:true});
+    });
+    return {id:employeeRef.id,ok:true};
+  }
   const ref = id && /^[A-Za-z0-9_-]{1,128}$/.test(id) ? records.doc(id) : records.doc();
   if (kind === "lines" && id) {
     const previous = await ref.get();

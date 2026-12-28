@@ -1,3 +1,10 @@
+## 0.78.0
+
+- Transcol: importa catálogo KML do Pontual por linha, itinerário e vigência com geometrias deduplicadas por organização, prévia, filtro por linha, lotes idempotentes, consulta paginada e traçado sob demanda.
+- Regras administrativas por vigência com jornada normal, parâmetros de horas extras, salários-base, pesos circular/trecho e percentual Pleno; revisões preservadas e acesso restrito.
+- Importação CSV de colaboradores com mapeamento para matrícula, nome, cargo e dados opcionais; atualiza registros por matrícula, preserva zeros iniciais, suporta diretórios grandes com paginação e pesquisa; validação destacada nos cadastros de transporte.
+- Documentação Transcol distingue entregas e pendências de programação/realizado, VBA, integração Globus e compensação tarifária. Testes de parser, regras, importação transacional e isolamento por empresa.
+
 ## 0.77.1
 
 - Corrige o simulador de Firestore utilizado pelos testes para reconhecer FieldPath.documentId(), ordenar pelo ID real e aceitar cursores por ID ou snapshot. Preserva a paginação de catálogos e do histórico de RH, sem alterar o PDV em produção.
