@@ -45,6 +45,7 @@ export class MemoryFirestore {
           docs=docs.filter(doc=>{
             const value=queryValue(doc,filter.field);
             if(filter.operator==="==")return value===filter.value;
+            if(filter.operator==="array-contains")return Array.isArray(value)&&value.includes(filter.value);
             if(filter.operator===">=")return value>=filter.value;
             if(filter.operator==="<=")return value<=filter.value;
             if(filter.operator===">")return value>filter.value;

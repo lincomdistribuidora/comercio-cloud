@@ -28,7 +28,8 @@
 | [Programa de parceiros](parceiros-entrada-relatorios.md) | Catálogo, comissões, patrocínio, pagamentos e limites. |
 | [Integração GitHub para desenvolvedores](INTEGRACAO_GITHUB_DESENVOLVEDORES.md) | Solicitações, convites, tokens e restrições de branch. |
 | [Diretrizes de módulos e offline](ROADMAP_CONFIGURACAO_OFFLINE_SEGMENTOS.md) | Propostas e limites de operação offline; não é promessa de recurso já implantado. |
-| [Transporte coletivo — Transcol](SEGMENTO_TRANSCOL.md) | Inventário específico de 28/12/2026: itinerários Pontual, regras por vigência, colaboradores e próximos passos de escala e CCT. |
+| [Transporte coletivo — Transcol](SEGMENTO_TRANSCOL.md) | Inventário específico de 28/12/2026: itinerários Pontual, regras por vigência, colaboradores, planejamento de escala e CCT. |
+| [Escala Transcol — passo a passo](TRANSCOL_ESCALA.md) | Criação manual, importação de um dia do Pontual, OSOs, tabelas, jornadas, carro extra, equipe e roteiro de testes. |
 | [Segmentos imobiliários](SEGMENTO_IMOBILIARIA_CORRETOR.md) | Módulos de imóveis e perfis imobiliários. |
 | [Fluxo de captação de imóveis](FLUXO_CAPTACAO_IMOVEIS.md) | Captação, avaliação, documentos e contato. |
 | [Atendimento de clientes de corretora](ATENDIMENTO_CLIENTES_CORRETORA.md) | Histórico de relacionamento e atendimento. |

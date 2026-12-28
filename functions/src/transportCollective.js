@@ -1,6 +1,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue, FieldPath } from "firebase-admin/firestore";
 import { digest } from "./domain/transportPlanningRules.js";
+import { isTransportScaleAction, handleTransportScale } from "./transportScaleManagement.js";
 import { isTransportPlanningDataAction, handleTransportPlanningData } from "./transportPlanningData.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 
@@ -240,6 +241,7 @@ export const transportManagement = onCall({ region: "southamerica-east1" }, asyn
     if (config.exists && config.get("driverPortalEnabled") === false) fail("O portal de motorista e cobrador está desabilitado pela empresa.", "permission-denied");
   }
   if (member.role === "inspector" && !legacyTransport && !enabledModules.has("transport_inspector_portal")) fail("O portal de fiscal não foi habilitado pela organização.", "permission-denied");
+  if (isTransportScaleAction(action)) return handleTransportScale({ action, data: req.data, tenantRef, uid, member, enabledModules, hasPermission });
   if (isTransportPlanningDataAction(action)) return handleTransportPlanningData({ action, data: req.data, tenantRef, uid, member, enabledModules, hasPermission });
   if (action === "list") {
     const results = {};

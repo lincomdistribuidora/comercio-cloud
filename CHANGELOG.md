@@ -1,3 +1,10 @@
+## 0.79.0
+
+- Transcol: planejamento de modelos de escala por tipo de dia e vigência, cadastro manual de tabelas por OSO e movimentos de viagem, volta direto, garagem e reposicionamento, classificação de KM e conferência de intervalos.
+- Importador incremental do CSV Pontual com/sem operação e associação; seleção de empresa/dia, reaproveitamento explícito de prefixo estável, agrupamento OSO+tabela, comparação de OSOs entre modelos e persistência idempotente sem registrar realizado.
+- Jornadas com pegadas por tabela, carro extra A/B configurável, indicadores de horas e intervalos, faixas e paridade opcionais por tipo de dia, bloqueio de horários sobrepostos para a mesma matrícula. Quadro de efetivos, folguistas, feristas, reservas e tipos de folga, com períodos e grupos configuráveis.
+- Permissões por estabelecimento, auditoria de alterações, testes de escala manual/importação e documentação de homologação. Operação diária, cálculo de folha e distribuição automática permanecem pendentes.
+
 ## 0.78.0
 
 - Transcol: importa catálogo KML do Pontual por linha, itinerário e vigência com geometrias deduplicadas por organização, prévia, filtro por linha, lotes idempotentes, consulta paginada e traçado sob demanda.

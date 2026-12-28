@@ -3,6 +3,7 @@ import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
 import { Card, Button, Field } from "../components/ui";
 import { TransportPontualCatalog, TransportWorkRules, TransportEmployeeImporter } from "../components/TransportPlanningTools";
+import { TransportScaleWorkspace } from "../components/TransportScaleWorkspace";
 import { useTranslation } from "react-i18next";
 
 const KINDS = ["departments", "lines", "vehicleTypes", "vehicles", "dayTypes", "employees", "shifts", "operations", "attendance", "settings"];
@@ -288,6 +289,7 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
     {message && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">{message}</p>}
     {section === "communications" ? renderCommunications() : <>
+    {section === "shifts" && enabledTransportModules.has("transport_scheduling") && can("transport.shifts") && !selfServiceRole && !readOnlyShiftRole && <TransportScaleWorkspace key={tenantId} api={transportManagementApi} tenantId={tenantId} days={rows.dayTypes} employees={rows.employees} employeeCursor={employeeCursor} loadEmployees={()=>loadEmployees(true)} employeeLoading={employeeLoading}/>}
     {section === "lines" && canUseKind("lines") && <TransportPontualCatalog key={tenantId} api={transportManagementApi} tenantId={tenantId}/>}
     {section === "settings" && canUseKind("settings") && <TransportWorkRules key={tenantId} api={transportManagementApi} tenantId={tenantId}/>}
     {section === "employees" && canUseKind("employees") && <TransportEmployeeImporter key={tenantId} api={transportManagementApi} tenantId={tenantId} onImported={refresh}/>}
@@ -297,7 +299,7 @@ export function TransportWorkspace({ tenantId, tenantName, data, member }) {
       </div><p className="mt-2 text-xs text-slate-500">{rows.employees.length} colaboradores carregados · {filteredEmployees.length} encontrados{employeeCursor ? " · carregue o restante para pesquisar em toda a empresa" : ""}{section!=="employees" && filteredEmployees.length>100 ? " · filtre para localizar a matrícula desejada" : ""}</p>
     </Card>}
 
-    {!(selfServiceRole && section === "shifts") && !(readOnlyShiftRole && section === "shifts") && <Card defaultOpen={Boolean(editingId)} title={editingId ? "Editar " + LABELS[section].toLowerCase() : "Novo cadastro · " + LABELS[section].toLowerCase()}>
+    {!(selfServiceRole && section === "shifts") && !(readOnlyShiftRole && section === "shifts") && <Card defaultOpen={Boolean(editingId)} title={section === "shifts" ? (editingId ? "Editar escala diária individual" : "Cadastro individual da escala diária") : editingId ? "Editar " + LABELS[section].toLowerCase() : "Novo cadastro · " + LABELS[section].toLowerCase()}>
       <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
         {renderForm()}
         <div className="sm:col-span-2 flex gap-2"><Button disabled={busy}>{busy ? t("transportWorkspace.saving") : editingId ? t("transportWorkspace.saveChanges") : t("transportWorkspace.saveRecord")}</Button>{editingId && <Button type="button" secondary onClick={() => { setDraft(empty[section]); setEditingId(""); }}>{t("transportWorkspace.cancelEdit")}</Button>}</div>

@@ -1,5 +1,5 @@
 # Órbita — transporte coletivo / Transcol
-Revisão específica: 28/12/2026 · referência v0.78.0 (branch dev). Esta página é um inventário de implementação, não uma confirmação de implantação ou homologação.
+Revisão específica: 28/12/2026 · referência v0.79.0 (branch dev). Esta página é um inventário de implementação, não uma confirmação de implantação ou homologação.
 
 ## Fluxo e responsabilidades
 
@@ -10,7 +10,7 @@ Organizações operadoras, órgão gestor e entidades regionais têm perfis e m�
 | Área | Estado |
 |---|---|
 | Cadastros | Departamentos, linhas, versões de linha, tipos de dia, frota, colaboradores. |
-| Escala e operação | Escala individual por data, linha, tipo de dia e funcionário; ocorrências, ponto e portais por perfil; comunicação interna/regional. |
+| Escala e operação | Modelos de escala por tipo de dia; criação manual ou importação de um dia do CSV Pontual; tabelas por OSO, movimentos, jornadas normais e carro extra, quadro de equipe e folgas. Mantém escala individual diária, ocorrências, ponto, portais e comunicação. Guia: [Escala Transcol](TRANSCOL_ESCALA.md). |
 | Planejamento / Itinerários Pontual | Importação KML regional por linha → itinerário → vigência, prévia com contagens, filtro opcional por códigos de linha, lotes de 15, consulta paginada de metadados e desenho do trajeto sob demanda. |
 | Administração de tráfego | Regras de convenção/escala por data de vigência: jornada normal, limites de extras diário/mensal, adicionais, divisor mensal, salário-base motorista/cobrador, pesos de viagem e mínimo de cumprimento Pleno. Revisões auditáveis por data. |
 | Colaboradores | Importação CSV genérica com mapeamento de colunas e funções, prévia, preservação de zeros à esquerda, validação de matrícula/nome/função, lotes de 40, atualização por matrícula, detecção de duplicidade. Consulta em páginas de 250 além dos 500 iniciais; cadastro individual e seleção pesquisável nas escalas/ponto. |
@@ -34,7 +34,7 @@ Abra Planejamento → Linhas → Itinerários Pontual (KML). Selecione a exporta
 
 Administração de tráfego → Configurações → Convenção, jornada e apuração. Campos financeiros são opcionais e vazios permanecem desconhecidos. Valores de partida de tela são editáveis: 07:00, circular 1, trecho ida/volta 0,5, mínimo Pleno 91% (observado no CSV Pontual, sujeito a confirmação). 07:20 é configurável em uma vigência anterior; **não é declarada regra legal**. Salários e percentuais devem ser informados pela empresa com documento/validade e conferidos com DP/convenção aplicável. Ajustes na mesma data geram revisão anterior preservada em `history`.
 
-A equivalência proposta: quantidade de viagens circulares × peso circular + quantidade de trechos de ida/volta × peso de trecho. Exemplo: 3 circulares e 4 trechos = 5 viagens equivalentes quando pesos 1 e 0,5. Não confundir com KM efetivo, cumprimento ou remuneração de uma viagem. A configuração e o cálculo puro estão disponíveis; a aplicação automática ao motor de escala, relatórios, folha, bilhetagem, notificações CETURB e CCT **ainda não está implementada**.
+A equivalência proposta: quantidade de viagens circulares × peso circular + quantidade de trechos de ida/volta × peso de trecho. Exemplo: 3 circulares e 4 trechos = 5 viagens equivalentes quando pesos 1 e 0,5. Não confundir com KM efetivo, cumprimento ou remuneração de uma viagem. A configuração e o cálculo puro estão disponíveis. O modelo de escala consulta a jornada normal e pesos por vigência para indicadores de planejamento; a aplicação automática a relatórios de realizado, folha, bilhetagem, notificações CETURB e CCT **ainda não está implementada**.
 
 Dados trabalhistas ficam em `transportData/workRules/records/{YYYY-MM-DD}`, somente administração com `transport.admin` e módulo Administração. Não entram na listagem geral acessada pela operação/motoristas/cobradores.
 
@@ -46,9 +46,11 @@ Esta é uma importação genérica; **ainda não recebemos a exportação do Glo
 
 ## Próximas etapas a homologar com empresas operadoras
 
-- [ ] Exportação de viagens Pontual com e sem associação/operação: importador em lotes, arquivo original auditável em armazenamento privado, registro de origem, chave natural validada, programação separada do realizado, tratamento de anotações multilinha e dados pendentes. A bancada local anterior validou o layout, mas **a importação de viagens ainda não integra o Órbita**.
+- [x] Importação de **programação** do CSV Pontual com ou sem operação: leitura incremental, seleção de empresa/dia e tipo de dia do modelo, tabelas por OSO, origem e lotes idempotentes, sem importar realizado como programação.
+- [ ] Importação do **realizado** em armazenamento privado/auditável, notificações, histórico de associações e status, reprocessamento e fechamento da operação diária; o arquivo original ainda não é armazenado pelo Órbita.
 - [ ] Relacionar itinerários do catálogo aos códigos de linha/itinerário das viagens e OSO por data; definir comportamento em vigência desconhecida, conflitos e trajetos alternativos. Classificar circular/ida e volta explicitamente.
-- [ ] Receber VBA/planilhas reais do Hernane, definir tabelas de carro, turnos, viagens, intervalos, dupla, rendições, reserva, folgas, jornadas partidas, disponibilidade, conflitos e regras de cálculo diário/mensal de horas. Regras e cálculos de folha são sujeitos à convenção aplicável.
+- [x] Modelos manuais, cadastro de grupos/tipos de folga, faixas e paridade opcionais, tabelas de carro, movimentos de retorno e garagem, jornadas normais e carro extra de duas pegadas A/B, quadro de equipe e conflitos indicativos.
+- [ ] Receber VBA/planilhas reais do Hernane, homologar rendições, dupla, escala mensal, recorrência de folgas, reserva/ferista automáticos, parametrização da convenção e cálculo completo de horas e pagamento.
 - [ ] Exportação Globus real e mapeamento de campos com matrícula/empresa, lotação, função e situação; confirmar identificadores por filial e vinculação segura com RH.
 - [ ] Relatórios programado × realizado, plena/parcial/interrompida, viagens equivalentes, KM previsto/realizado, justificativas, notificações, revisões e auditoria.
 - [ ] Tacom/GVBUS/CETURB: bilhetagem, terminais, integração autorizada, custo/KM por operador e competência, planilha de CCT, rateio, tarifas e validações financeiras.
