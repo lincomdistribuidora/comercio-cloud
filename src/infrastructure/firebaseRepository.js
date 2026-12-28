@@ -169,13 +169,12 @@ export const firebaseRepository = {
       }
       const session = { uid:user.uid, name:user.displayName || "", email:user.email,
         photoURL:user.photoURL || "", platformAdmin:false };
-      cb(session);
-      if (connectionState() !== "online") return;
+      if (connectionState() !== "online") { cb(session); return; }
       try {
         const token = await withDeadline(getIdTokenResult(user));
-        if (firebase.auth.currentUser?.uid === user.uid && isPlatformOperator(token.claims))
-          cb({ ...session, platformAdmin:true });
-      } catch { /* A sessão local continua disponível sem validar privilégios globais. */ }
+        if (firebase.auth.currentUser?.uid === user.uid)
+          cb({ ...session, platformAdmin:isPlatformOperator(token.claims), orbitaEmployee:token.claims.orbitaEmployee === true });
+      } catch { if (firebase.auth.currentUser?.uid === user.uid) cb(session); }
     });
   },
   /** Autentica ou cria uma conta real; associação de loja ocorre separadamente. */

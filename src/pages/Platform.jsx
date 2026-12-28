@@ -31,7 +31,7 @@ const statusStyles = {
 };
 
 /** Painel global do operador: visão administrativa não confunde propriedade da loja com administração da plataforma. */
-export function Platform({ user, section = "overview" }) {
+export function Platform({ user, section = "overview", onMembershipChanged, onNavigate }) {
   const { t } = useTranslation();
   const [agendaOpen, setAgendaOpen] = useState(false);
   const [rows, setRows] = useState([]);
@@ -134,6 +134,7 @@ export function Platform({ user, section = "overview" }) {
     try {
       await httpsCallable(firebase.functions, "transportEnrollment")({ action: "decide", uid, decision });
       await reloadTransportApplications();
+      await onMembershipChanged?.();
     } catch (cause) { setTransportApplicationError(cause.message || "Não foi possível atualizar a solicitação."); }
     finally { setTransportApplicationBusyUid(""); }
   }
@@ -205,7 +206,7 @@ export function Platform({ user, section = "overview" }) {
 
   const filtered = useMemo(() => rows.filter(row => {
     const status = row.billingStatus || (row.plan === "free" ? "free" : "unconfigured");
-    const matchesStatus = filter === "all" || status === filter;
+    const matchesStatus = filter === "all" || status === filter || (filter === "canceled" && status === "canceled_by_customer");
     const needle = query.trim().toLowerCase();
     const matchesQuery = !needle || [row.name, row.ownerEmail, row.ownerUid, row.id].some(value => String(value || "").toLowerCase().includes(needle));
     return matchesStatus && matchesQuery;
@@ -223,15 +224,15 @@ export function Platform({ user, section = "overview" }) {
       </details>
       <Card title="Administração da plataforma">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div><p className="text-sm text-slate-500 dark:text-slate-300">Acompanhe os estabelecimentos cadastrados, os responsáveis e a situação de cobrança.</p><p className="mt-2 text-sm"><b>{t("email")}:</b> {user.email}</p></div>
+          <div><p className="text-sm text-slate-500 dark:text-slate-300">Acompanhe os estabelecimentos cadastrados, os responsáveis e a situação de cobrança. A consulta administrativa atual lista até 500 estabelecimentos.</p><p className="mt-2 text-sm"><b>{t("email")}:</b> {user.email}</p></div>
           <Button secondary disabled={loading} onClick={reload}>{loading ? "Atualizando…" : t("refresh")}</Button>
         </div>
         {error && <p role="alert" className="mt-4 text-red-600">{error}</p>}
       </Card>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
-        {[["Estabelecimentos", counts.total, "all"],["Ativos", counts.active, "active"],["Pendentes", counts.pending, "pending"],["Cancelados", counts.canceled, "canceled"],["Gratuitos", counts.free, "free"],["Sem cobrança", counts.unconfigured, "unconfigured"]].map(([label,value,key]) => (
-          <button key={key} type="button" onClick={() => setFilter(key)} className={`rounded-2xl border p-4 text-left transition ${filter === key ? "border-brand bg-mist" : "border-slate-200 dark:border-slate-700 bg-surface hover:border-slate-400"}`}>
+        {[["Estabelecimentos", counts.total, "all"],["Ativos", counts.active, "active"],["Pendentes", counts.pending, "pending"],["Cancelados", counts.canceled + counts.canceled_by_customer, "canceled"],["Gratuitos", counts.free, "free"],["Sem cobrança", counts.unconfigured, "unconfigured"]].map(([label,value,key]) => (
+          <button key={key} type="button" onClick={() => {setFilter(key); onNavigate?.("platformEstablishments");}} className={`rounded-2xl border p-4 text-left transition ${filter === key ? "border-brand bg-mist" : "border-slate-200 dark:border-slate-700 bg-surface hover:border-slate-400"}`}>
             <p className="text-xs text-slate-500 dark:text-slate-300">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
           </button>
         ))}

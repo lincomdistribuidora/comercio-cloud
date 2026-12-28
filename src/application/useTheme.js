@@ -37,13 +37,14 @@ export function useTheme({ preferenceKey = "orbita-theme", defaultMode } = {}) {
       window.removeEventListener("storage", storage);
     };
   }, [preferenceKey]);
-  function toggleTheme() {
-    const mode = theme === "dark" ? "light" : "dark";
+  function setTheme(mode) {
+    if (!isMode(mode)) return;
     setSelection({ key:preferenceKey, mode });
     try { localStorage.setItem(preferenceKey, mode); } catch { /* A seleção permanece nesta sessão. */ }
     window.dispatchEvent(new CustomEvent("orbita-theme-change", {
       detail:preferenceKey === "orbita-theme" ? mode : { key:preferenceKey, mode }
     }));
   }
-  return { theme, toggleTheme };
+  function toggleTheme() { setTheme(theme === "dark" ? "light" : "dark"); }
+  return { theme, toggleTheme, setTheme };
 }

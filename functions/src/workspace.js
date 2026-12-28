@@ -102,6 +102,7 @@ export async function workspaceSnapshot(db, req, meter) {
     real_estate_agent: ["customers", "team", "finance", "reports", "website", "property_management"],
     construction_company: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website", "property_management"],
     barbershop: ["customers", "sales", "finance", "reports", "website"],
+    phone_accessories: ["products", "sales", "stock", "customers", "suppliers", "team", "finance", "reports", "website"],
     public_transport: ["transport", "quality", "suppliers", "finance", "website", "team", "transport_planning", "transport_scheduling", "transport_workpoints", "transport_traffic_ops", "transport_traffic_admin", "transport_staff", "transport_fleet", "maintenance", "transport_communications", "transport_inspector_portal", "transport_driver_portal", "transport_collector_portal", "transport_video", "transport_legal"],
   };
   const optionalIndustryModules = { real_estate_agent: ["stock"], barbershop: ["services", "loyalty", "appointments", "team", "products", "stock", "suppliers"] };
@@ -123,9 +124,7 @@ export async function workspaceSnapshot(db, req, meter) {
     for (const module of ["quality", "suppliers", "finance", "website"])
       if (compatible.has(module) && !modules.includes(module)) modules.push(module);
   }
-  // Empresas comerciais antigas já possuíam vales vinculados à equipe.
-  if (compatible.has("employee_vouchers") && modules.includes("team") && !modules.includes("employee_vouchers"))
-    modules.push("employee_vouchers");
+  if (!settings.moduleSelectionVersion && compatible.has("employee_vouchers") && modules.includes("team") && !modules.includes("employee_vouchers")) modules.push("employee_vouchers");
   const effectiveSettings = sellerSettings(member, { ...settings, sectors, enabledModules: modules });
   const enabled = new Set(modules);
   const names = [];

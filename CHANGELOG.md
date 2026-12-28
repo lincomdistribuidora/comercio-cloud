@@ -1,3 +1,11 @@
+## 0.81.0
+
+- Administração Órbita com menu integral, escopo independente de estabelecimento, tema verde e alternância explícita para simulação de empresas próprias.
+- Cadastro simplificado, nome único de organização, aprovação de transporte também em empresas adicionais/filiais, compatibilidade de módulos e escolha explícita preservada.
+- Orçamento com páginas/componentes previstos para módulos do Transcol, sem cobrar o acesso-base duas vezes; correção de totais de cancelamento.
+- Área de sócios com menu recolhível, busca e cinco paletas; preferências pessoais opcionais, consentimento, exclusão e resumo agregado para a administração.
+- Testes de domínio e roteiro de homologação em docs/ADMINISTRACAO_SIMULACAO_PERFIL.md.
+
 ## 0.80.0
 
 - Transcol: referências configuráveis de numeração por tipo de dia e paridade manhã/tarde, severidades desativada/alerta/obrigatória e validação compartilhada de tabelas, movimentos, jornadas e carro extra.

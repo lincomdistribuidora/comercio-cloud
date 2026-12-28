@@ -110,21 +110,30 @@ function recordsFor(tenantRef, kind, id) {
 
 export const transportEnrollment = onCall({ region: "southamerica-east1", cors: true }, async (req) => {
   const uid = authUid(req);
+  if (req.auth.token.orbitaEmployee === true) fail("Acesso restrito à conta do proprietário.", "permission-denied");
   const action = req.data?.action;
   if (action === "submit") {
     const name = safeText(req.data?.name, 120);
     const profile = normalizeProfile(req.data?.profile);
     const modules = selectedModules(req.data?.modules, profile.customerType);
-    if (profile.customerType === "operator" && !profile.organizationName) profile.organizationName = name;
+    profile.organizationName = name;
     if (name.length < 2) fail("Informe o nome da organização.");
     if (!profile.customerType) fail("Selecione se você representa um Órgão Gestor, Sindicato ou Empresa.");
     if ((profile.customerType === "authority" || profile.customerType === "union") && !profile.organizationName)
       fail("Informe o nome do órgão ou sindicato.");
+    const parentTenantId = req.data?.parentTenantId || null;
+    if (parentTenantId !== null && (typeof parentTenantId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(parentTenantId))) fail("Empresa matriz inválida.");
     const ref = getFirestore().doc(`transportApplications/${uid}`);
-    const snap = await ref.get();
-    if (snap.exists && snap.get("status") === "pending") return { status: "pending" };
-    await ref.set({
+    await getFirestore().runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (snap.exists && snap.get("status") === "pending") fail("Já existe uma solicitação pendente nesta conta. Aguarde a decisão antes de enviar outra.");
+      if (parentTenantId) {
+        const parent = await tx.get(getFirestore().doc(`tenants/${parentTenantId}`));
+        if (parent.get("ownerUid") !== uid || parent.get("archived") === true || parent.get("parentTenantId") || !parent.get("sectors")?.includes("public_transport") || parent.get("transportProfile.customerType") !== profile.customerType) fail("Selecione uma matriz própria e ativa do mesmo perfil de transporte.","permission-denied");
+      }
+      tx.set(ref,{
       uid,
+      parentTenantId,
       name,
       email: safeText(req.auth.token.email, 200),
       profile,
@@ -133,7 +142,8 @@ export const transportEnrollment = onCall({ region: "southamerica-east1", cors: 
       submittedAt: FieldValue.serverTimestamp(),
       reviewedAt: null,
       tenantId: null,
-    }, { merge: true });
+      }, { merge: true });
+    });
     return { status: "pending" };
   }
   if (action === "status") {
@@ -167,6 +177,16 @@ export const transportEnrollment = onCall({ region: "southamerica-east1", cors: 
       const profileRef = getFirestore().doc(`users/${applicationUid}`);
       const profileSnap = await tx.get(profileRef);
       const ownedCount = Number(profileSnap.get("ownedCount")) || 0;
+      const limits = await tx.get(getFirestore().doc("platformSettings/accountLimits"));
+      const max = Number.isSafeInteger(limits.get("maxEstablishments")) ? Math.min(10000,Math.max(1,limits.get("maxEstablishments"))) : 1000;
+      if (ownedCount >= max) fail("Limite de estabelecimentos atingido.","resource-exhausted");
+      const sameName = await tx.get(getFirestore().collection("tenants").where("ownerUid","==",applicationUid));
+      if (sameName.docs.some(doc => doc.get("archived") !== true && String(doc.get("name") || "").trim().toLowerCase() === app.name.toLowerCase())) fail("Já existe uma empresa ativa com esse nome.");
+      let parent = null;
+      if (app.parentTenantId) {
+        parent = await tx.get(getFirestore().doc(`tenants/${app.parentTenantId}`));
+        if (parent.get("ownerUid") !== applicationUid || parent.get("archived") === true || parent.get("parentTenantId") || !parent.get("sectors")?.includes("public_transport") || parent.get("transportProfile.customerType") !== app.profile.customerType) fail("A matriz deixou de estar disponível.","permission-denied");
+      }
       const sectors = ["public_transport"];
       const enabledModules = selectedModules(app.modules, app.profile?.customerType, true);
       const permissions = permissionsForModules(enabledModules);
@@ -174,9 +194,12 @@ export const transportEnrollment = onCall({ region: "southamerica-east1", cors: 
         name: app.name,
         plan: "free",
         ownerUid: applicationUid,
+        parentTenantId: app.parentTenantId || null,
+        companyId: parent ? (parent.get("companyId") || parent.id) : tenantRef.id,
         sector: "other",
         sectors,
         enabledModules,
+        moduleSelectionVersion: 1,
         transportProfile: app.profile,
         transportApproval: { status: "approved", approvedAt: FieldValue.serverTimestamp(), approvedBy: req.auth.uid },
         onboardingComplete: true,

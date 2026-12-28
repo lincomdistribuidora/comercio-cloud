@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
 import { isFirebase } from "../infrastructure/firebase";
+import { PreferencesFields } from "../components/PersonalPreferences";
 import { Field } from "../components/ui";
 import { Chrome } from "lucide-react";
 import { LanguageSelector } from "../components/LanguageSelector";
@@ -20,6 +21,7 @@ export default function Auth({ initialRegister = false, partner = false, default
   const [partnerProfiles, setPartnerProfiles] = useState(() => ({commercial:defaultRole !== "developer",developer:defaultRole === "developer" || defaultRole === "both"}));
   const [wantsFinancialContribution, setWantsFinancialContribution] = useState(true);
   const [notice, setNotice] = useState("");
+  const [preferences,setPreferences] = useState({birthDate:"",gender:"",colors:[],consent:false});
   const [register, setRegister] = useState(initialRegister);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,10 +58,13 @@ export default function Auth({ initialRegister = false, partner = false, default
           onPartnerEnrolled?.(data);
         }
         if (register) {
+          let preferenceFailed = false;
+          if (preferences.consent) { try { await httpsCallable(firebase.functions,"personalPreferences")({action:"save",preferences}); } catch { preferenceFailed = true; } }
           await repository.sendVerificationEmail(user);
           await repository.logout();
           setStep("email");
-          setNotice(t("authPage.accountCreated"));
+          setNotice(t("authPage.accountCreated") + (preferenceFailed ? " Você poderá salvar suas preferências opcionais após entrar." : ""));
+          setPreferences({birthDate:"",gender:"",colors:[],consent:false});
           setRegister(false);
           return;
         }
@@ -201,6 +206,7 @@ export default function Auth({ initialRegister = false, partner = false, default
             {step === "password" && <Field label={t("password")} name="password" type="password" minLength={register ? 8 : undefined} autoComplete={register ? "new-password" : "current-password"} autoFocus required/>}
             {notice && <div role="status" className="rounded-xl border border-cyan-300/20 bg-cyan-300/5 p-3 text-sm text-slate-200"><p>{notice}</p>{googleLoginCancelled && <button type="button" className="mt-2 rounded-lg border border-white/20 px-3 py-1.5 font-semibold hover:bg-white/5" onClick={() => { setNotice(""); setGoogleLoginCancelled(false); }}>{t("authPage.ok")}</button>}</div>}
             {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+            {step === "password" && register && <details className="rounded-xl border border-white/20 p-4"><summary className="cursor-pointer font-semibold">Preferências pessoais (opcional)</summary><div className="mt-3"><PreferencesFields value={preferences} onChange={setPreferences}/></div></details>}
             <button type="submit" disabled={busy || (step === "password" && partner && register && ((!partnerProfiles.commercial && !partnerProfiles.developer) || !partnerName.trim() || partnerPhone.replace(/\D/g, "").length < 10))} className={primaryAction}>{busy ? t("authPage.pleaseWait") : actionLabel}</button>
             {step === "password" && <button type="button" className={`block text-sm ${accentText}`} onClick={backToEmail}>{t("authPage.useAnotherEmail")}</button>}
             <button type="button" className="block text-sm text-slate-400 hover:text-white" onClick={async () => {

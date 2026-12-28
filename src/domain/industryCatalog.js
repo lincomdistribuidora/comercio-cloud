@@ -151,7 +151,7 @@ export function normalizeModules(values) {
   return [...new Set((Array.isArray(values) ? values : []).filter((id) => allowed.has(id)))];
 }
 
-export function normalizeModulesForIndustries(values, industries) {
+export function normalizeModulesForIndustries(values, industries, explicit = false) {
   const selectedIndustries = normalizeIndustries(industries);
   const compatible = new Set([
     ...modulesForIndustries(selectedIndustries),
@@ -159,8 +159,8 @@ export function normalizeModulesForIndustries(values, industries) {
     "quality", "recruitment",
   ]);
   const selected = Array.isArray(values) ? [...values] : modulesForIndustries(selectedIndustries);
-  // Compatibilidade: empresas comerciais antigas já usavam vales sem módulo explícito.
-  if (Array.isArray(values) && compatible.has("employee_vouchers") && values.includes("team")) selected.push("employee_vouchers");
+  if (!explicit && Array.isArray(values) && compatible.has("employee_vouchers") && values.includes("team")) selected.push("employee_vouchers");
+  if (selectedIndustries.includes("public_transport") && selected.some(id => id.startsWith("transport_") || id === "maintenance")) selected.push("transport");
   return [...new Set(selected.filter((id) => compatible.has(id)))];
 }
 
@@ -207,4 +207,17 @@ export function websiteSuggestions(name, industries) {
     description: `A ${business} atua em ${focus}. Trabalhamos para oferecer soluções e serviços com qualidade, praticidade e um atendimento próximo. Conheça nossa operação e fale com a nossa equipe.`,
     message: `Olá! Encontrei a ${business} pelo site e gostaria de saber mais sobre os serviços disponíveis.`,
   };
+}
+
+/** Mantém as escolhas existentes ao trocar segmentos; só adiciona padrões novos. */
+export function reconcileIndustryModules(previous, next, selected, customerType) {
+  if (next.includes("public_transport")) return previous.includes("public_transport")
+    ? normalizeModulesForIndustries(selected, next, true)
+    : transportModulesForCustomerType(customerType || "operator");
+  const oldAvailable = new Set(previous.length ? modulesAvailableForIndustries(previous).map(m => m.id) : []);
+  const additions = modulesForIndustries(next).filter(id => !oldAvailable.has(id));
+  return normalizeModulesForIndustries([...selected, ...additions], next, true);
+}
+export function transportProfileForName(profile, name) {
+  return { ...profile, organizationName: String(name || "").trim() };
 }

@@ -5,7 +5,7 @@ import { PaymentMethodsSettings, initialPaymentMethods } from "../components/Pay
 import { validatePaymentMethods } from "../../functions/src/domain/paymentPrices.js";
 import { CollapsibleSection } from "../components/CollapsibleSection";
 import { IndustrySetupFields } from "../components/IndustrySetupFields";
-import { normalizeModulesForIndustries } from "../domain/industryCatalog";
+import { normalizeModulesForIndustries, transportProfileForName } from "../domain/industryCatalog";
 import { CompanyLogoSettings } from "../components/CompanyLogo";
 import { isFirebase } from "../infrastructure/firebase";
 import { LOGIN_METHODS } from "../domain/access.js";
@@ -22,7 +22,9 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
     d.settings.loginMethods || ["email", "phone", "username"],
   );
   const [industries, setIndustries] = useState(d.settings.sectors?.length ? d.settings.sectors : d.settings.sector === "distributor" ? ["distributor"] : d.settings.sector === "snack" ? ["snack_bar"] : ["independent_seller"]);
-  const [modules, setModules] = useState(() => normalizeModulesForIndustries(d.settings.enabledModules, industries));
+  const [modules, setModules] = useState(() => normalizeModulesForIndustries(d.settings.enabledModules, industries, d.settings.moduleSelectionVersion === 1));
+  const [businessName,setBusinessName] = useState(d.settings.name || "");
+  const [transportProfile,setTransportProfile] = useState(d.settings.transportProfile || {});
   const [paymentMethods, setPaymentMethods] = useState(() => initialPaymentMethods(d.settings));
   const [stockReasons, setStockReasons] = useState(() => stockEntryReasons(d.settings));
   const [stockReasonsChanged, setStockReasonsChanged] = useState(false);
@@ -67,6 +69,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
               sellerEditAllSales: form(e).sellerEditAllSales === "on",
               sectors: industries,
               modules,
+              ...(industries.includes("public_transport") ? { transportProfile:transportProfileForName(transportProfile,businessName) } : {}),
               ...(!isFirebase ? { loginMethods: methods } : {}),
             });
           }}
@@ -82,7 +85,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
           <Field
             name="name"
             label={t("settings.name")}
-            defaultValue={s.name}
+            value={businessName} onChange={e => setBusinessName(e.target.value)}
             required
           />
           <Field
@@ -114,7 +117,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
             description="Escolha os segmentos atendidos e os recursos disponíveis para esta empresa."
             className="sm:col-span-2"
           >
-            <IndustrySetupFields industries={industries} onIndustriesChange={setIndustries} modules={modules} onModulesChange={setModules} businessName={s.name} />
+            <IndustrySetupFields industries={industries} onIndustriesChange={setIndustries} modules={modules} onModulesChange={setModules} businessName={businessName} transportProfile={transportProfile} onTransportProfileChange={setTransportProfile} lockTransportType lockTransportSegment />
           </CollapsibleSection>
           <CollapsibleSection
             title="Operação e regras comerciais"
