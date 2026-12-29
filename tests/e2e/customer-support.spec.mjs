@@ -375,9 +375,20 @@ test("admin: demonstração gerada usa ações locais, legendas e exportação s
     await page.evaluate(()=>{navigator.mediaDevices.getDisplayMedia=()=>{throw Error("Captura manual não permitida neste teste.");};});
     const exportCard=page.locator("details").filter({has:page.getByText("Exportação do filme",{exact:true})});
     await exportCard.locator("summary").click();
-    const downloadPromise=page.waitForEvent("download",{timeout:45000});
+    const exportError=exportCard.getByRole("alert");
+    // Fail immediately with the actual Studio diagnostic, instead of a generic
+    // download timeout if the browser rejects an incomplete recording.
+    const outcome=Promise.race([
+      page.waitForEvent("download",{timeout:45000}),
+      exportError.waitFor({state:"visible",timeout:45000}).then(async()=>{
+        throw new Error("Falha na exportação: "+await exportError.innerText());
+      }),
+    ]);
+    // Attach a rejection handler even if the click itself fails first.
+    outcome.catch(()=>{});
     await exportCard.getByRole("button",{name:"Exportar cena em edição",exact:true}).click();
-    const download=await downloadPromise;
+    const download=await outcome;
+    await expect(exportCard.getByText(/Vídeo WEBM gerado: orbita-cena\.webm/)).toBeVisible();
     expect(download.suggestedFilename()).toBe("orbita-cena.webm");
     const bytes=await readFile(await download.path());
     expect([...bytes.subarray(0,4)]).toEqual([0x1a,0x45,0xdf,0xa3]);

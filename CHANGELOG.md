@@ -1,3 +1,9 @@
+## 0.87.1
+
+- Estúdio do Órbit: aguarda dados efetivamente codificados pelo MediaRecorder antes de iniciar o relógio das cenas e a narração, preservando o início e o último quadro da gravação.
+- Reduz renderizações do editor durante a exportação e mantém a validação da duração do WebM/MP4; um vídeo incompleto continua bloqueado.
+- Testes de inicialização, cancelamento e diagnóstico de falhas de exportação no navegador, sem desativar o teste de download real.
+
 ## 0.87.0
 
 - Estúdio do Órbit: novo tipo de cena opcional com demonstrações geradas em tela cheia ou acompanhadas pelos personagens, sem gravação manual de tela.

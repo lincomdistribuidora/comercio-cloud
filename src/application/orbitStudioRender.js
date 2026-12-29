@@ -1,3 +1,4 @@
+import { startStudioRecorder, STUDIO_FRAME_RATE, STUDIO_ENCODER_TAIL_MS } from "./orbitStudioRecorder.js";
 import { drawStudioDemo } from "./studioDemoRender.js";
 import { sceneSeconds, MAX_DURATION, STUDIO_LAYOUTS, AVATAR_SKINS, containStudioMedia } from "../domain/orbitStudio.js";
 import { openStudioMedia, startStudioMedia, pauseStudioMedia } from "./orbitStudioMedia.js";
@@ -207,7 +208,14 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
     }
     const lengths=project.scenes.map((scene,i)=>trackSceneLength(scene,decoded[i],resources[i]?.seconds||0));
     const total=lengths.reduce((a,b)=>a+b,0);
-    drawStudioFrame(canvas,project,project.scenes[0],0,false,0,resources[0]);stream=canvas.captureStream(24);
+    drawStudioFrame(canvas,project,project.scenes[0],0,false,0,resources[0]);stream=canvas.captureStream(STUDIO_FRAME_RATE);
+    const videoTrack=stream.getVideoTracks()[0];
+    const captureFrame=()=>videoTrack?.requestFrame?.();
+    const paintOpeningFrame=()=>{
+      if(document.hidden)throw new Error("Mantenha o estúdio em primeiro plano durante a exportação.");
+      drawStudioFrame(canvas,project,project.scenes[0],0,false,0,resources[0]);
+      captureFrame();
+    };
     if(decoded.some(tracks=>tracks.length>0))for(const track of destination.stream.getAudioTracks())stream.addTrack(track);
     recorder=new MediaRecorder(stream,{mimeType:format.mime,videoBitsPerSecond:2500000,audioBitsPerSecond:128000});
     const chunks=[];
@@ -218,35 +226,48 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
     });
     // Attach a rejection handler immediately even if the animation is still running.
     complete.catch(()=>{});
-    // Gather the final recording in a single container rather than concatenating timeslices.
+    // Await the encoder, not only the call to recorder.start(). A cold encoder
+    // can otherwise omit the opening second of short generated clips.
+    onPhase("Inicializando o codificador de vídeo…");
+    await startStudioRecorder(recorder,paintOpeningFrame,{signal});check();
     onPhase("Renderizando vídeo…");
-    recorder.start();
-    const start=context.currentTime+.15;const wallStart=performance.now()+150;let offset=0;
+    const leadMs=150,start=context.currentTime+leadMs/1000,wallStart=performance.now()+leadMs;let offset=0;
     decoded.forEach((tracks,i)=>{sources.push(...scheduleStudioTracks(context,destination,tracks,start+offset));offset+=lengths[i];});
     await new Promise((resolve,reject)=>{
-      let ended=false, activeIndex=-1;
+      let ended=false, activeIndex=-1,nextPaint,lastProgress=-Infinity;
       const finish=(error)=>{if(ended)return;ended=true;signal?.removeEventListener("abort",abort);cancelAnimationFrame(raf);error?reject(error):resolve();};
       const abort=()=>finish(new DOMException("Exportação cancelada.","AbortError"));
       visibilityHandler=()=>{if(document.hidden)finish(new Error("Mantenha o estúdio em primeiro plano durante a exportação."));};
       document.addEventListener("visibilitychange",visibilityHandler);
       signal?.addEventListener("abort",abort,{once:true});
       const paint=()=>{
+        try{
         if(signal?.aborted){abort();return;}
         if(recorder.state==="inactive"){finish(new Error("Gravação interrompida pelo navegador."));return;}
-        if(performance.now()<wallStart){raf=requestAnimationFrame(paint);return;}
-        const time=Math.max(0,(performance.now()-wallStart)/1000);
-        if(decoded.some(tracks=>tracks.length>0)&&Math.abs(Math.max(0,context.currentTime-start)-time)>1.0){finish(new Error("A sincronização de áudio foi interrompida. Mantenha a aba ativa e tente novamente."));return;}let cursor=0,index=0;
+        if(document.hidden){finish(new Error("Mantenha o estúdio em primeiro plano durante a exportação."));return;}
+        const now=performance.now(),rawTime=(now-wallStart)/1000;
+        if(nextPaint!==undefined&&now<nextPaint-.5){raf=requestAnimationFrame(paint);return;}
+        nextPaint=Math.max(now,(nextPaint??now)+1000/STUDIO_FRAME_RATE);
+        if(rawTime<0){paintOpeningFrame();raf=requestAnimationFrame(paint);return;}
+        // Freeze the final frame briefly so the encoder can receive it before
+        // stop(), without running the narration or video clip past its end.
+        const time=Math.min(total,rawTime);
+        if(rawTime<total&&decoded.some(tracks=>tracks.length>0)&&Math.abs(Math.max(0,context.currentTime-start)-time)>1.0){finish(new Error("A sincronização de áudio foi interrompida. Mantenha a aba ativa e tente novamente."));return;}let cursor=0,index=0;
         while(index<lengths.length-1 && time>=cursor+lengths[index]){cursor+=lengths[index];index++;}
         if(activeIndex!==index){
           if(activeIndex>=0)pauseStudioMedia(resources[activeIndex]);
           activeIndex=index;
           startStudioMedia(resources[index],(project.scenes[index].timeline?.videoIn||0)+Math.max(0,time-cursor)).catch(cause=>finish(cause));
         }
-        const item=project.scenes[index], local=time-cursor;
-        if(item.timeline&&local>=sceneVideoWindow(item,resources[index]?.seconds||0).duration)pauseStudioMedia(resources[index]);
-        drawStudioFrame(canvas,project,{...item,duration:lengths[index]},local,talkingAt(decoded[index],local),time/total,resources[index]);
-        onProgress(Math.min(1,time/total));
-        if(time>=total)finish();else raf=requestAnimationFrame(paint);
+        const item=project.scenes[index], local=Math.min(lengths[index]-.001,time-cursor);
+        if(rawTime>=total||item.timeline&&local>=sceneVideoWindow(item,resources[index]?.seconds||0).duration)pauseStudioMedia(resources[index]);
+        drawStudioFrame(canvas,project,{...item,duration:lengths[index]},local,rawTime<total&&talkingAt(decoded[index],local),time/total,resources[index]);
+        captureFrame();
+        // Rendering the entire React editor for every frame is unnecessary
+        // and competes with the video encoder on shared/low-end CPUs.
+        if(now-lastProgress>=200||rawTime>=total&&lastProgress<wallStart+total*1000){onProgress(time/total);lastProgress=now;}
+        if(rawTime>=total+STUDIO_ENCODER_TAIL_MS/1000)finish();else raf=requestAnimationFrame(paint);
+        }catch(cause){finish(cause);}
       };
       paint();
     });

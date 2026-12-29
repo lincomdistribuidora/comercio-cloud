@@ -28,6 +28,10 @@ No roteiro, clique **Cena gerada** (ou no ícone de varinha quando recolhido). E
 5. Escreva o texto em Fala do personagem, ou use **Copiar textos e horários para as legendas** e selecione **Gerar voz a partir das legendas sincronizadas** na linha do tempo. Se modificar os tempos após copiar, copie novamente ou ajuste manualmente as legendas. A voz segue a configuração local Windows/Kokoro; sem voz local, ainda é possível exportar cenas sem narração ou com áudio próprio vinculado.
 6. Clique Prévia animada e Tela cheia da prévia para revisar. Salve no dispositivo e exporte a cena, a seleção ou o vídeo completo. Cenas geradas, ilustrativas anteriores e gravações reais podem coexistir no mesmo roteiro. A configuração de demonstração fica no projeto local e no roteiro JSON, sem mídia adicional, sem gravação manual nem requisição a serviços de IA.
 
+### Inicialização e validação da exportação
+
+O Estúdio aguarda a primeira produção de dados pelo codificador antes de começar os tempos das cenas e da narração. O quadro de abertura permanece visível durante a inicialização e o quadro final é mantido brevemente para finalizar a captura. Mantenha a aba em primeiro plano. A validação de duração e decodificação permanece ativa: arquivos incompletos não são disponibilizados para download.
+
 ## Whisper opcional, local e sem custo de API
 
 A transcrição usa faster-whisper com modelo small multilíngue, executado localmente em português, em CPU. O modelo precisa ser preparado uma vez (download de dependências/modelo; não transfere gravações). Se não instalar, continue usando legendas manuais ou SRT. A transcrição não reescreve automaticamente o conteúdo; para uma explicação melhor, revise o texto e a voz neural vai ler a versão revisada.
