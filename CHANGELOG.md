@@ -1,3 +1,27 @@
+## 0.89.0
+
+- Administração: modo de simulação interna por ID, sem abrir chamado ou solicitar autorização pontual; sessão de 30 minutos exclusiva de operador verificado, com auditoria segregada de consultas.
+- Mantém suporte assistido com autorização explícita para dados pessoais identificáveis e ações no ambiente do cliente. No laboratório interno, perfis e colaboradores usam identificadores fictícios e nomes de colaboradores nos turnos são ocultados.
+- Cópia em memória, módulos e permissões operacionais respeitados, encerramento e expiração. Testes de isolamento, expiração, perfis e projeções. Requer atualização da Function supportTickets.
+
+## 0.88.0
+
+- Administração: consulta de clientes pelo ID completo, em Minhas empresas de teste e Estabelecimentos cadastrados, sem dependência da lista limitada de empresas.
+- Suporte assistido: solicitação dedicada de autorização ao proprietário, inclusive sem chamado prévio, consulta direta ao chamado, escopos temporários, auditoria e revogação. Não concede acesso automático nem altera vínculos.
+- Laboratório em memória: atualizar catálogo do Firebase, simular Produtos/Estoque/PDV e cadastros selecionados do transporte coletivo; inclusão, edição, exclusão e restauração locais. Sem comandos de escrita em estabelecimentos reais. Novas telas exigem novo consentimento.
+- Testes de isolamento, permissão e cadastro local, traduções PT-BR/EN/JA e documentação de homologação. Requer deploy granular de supportTickets após integração.
+
+## 0.87.3
+
+- Transporte coletivo: importação de colaboradores reconhece CHAPA como matrícula, apresenta nome do arquivo e contagem de linhas vazias, agrupa situações distintas e sugere A como ativo, com revisão e override por código.
+- Prévia de ativos/inativos/situação preservada, bloqueio de importação para valores desconhecidos sem mapeamento, alerta sobre novos cadastros ativos e validação de teste com 334 registros sintéticos. Os campos de situação permanecem no contrato existente, sem alterar backend.
+
+## 0.87.2
+
+- Inventário de Functions: fluxo em cards expansíveis para consulta, interpretação, revisão individual de deploy e revalidação; contadores de atividade, recibos e status, busca, filtros e versão/commit/revisão comprovados.
+- Guia DEV: passos após integração da PR, prompt para análise do relatório sanitizado e orientação de comprovação gradual das versões. A CLI exibe também os totais e versões de main/dev, mantendo os recibos e fingerprints existentes.
+- Deploy granular continua restrito à administração, com confirmação individual e sem execução automática; não há mudança de backend ou regras Firebase.
+
 ## 0.87.1
 
 - Estúdio do Órbit: aguarda dados efetivamente codificados pelo MediaRecorder antes de iniciar o relógio das cenas e a narração, preservando o início e o último quadro da gravação.

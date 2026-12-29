@@ -4,8 +4,9 @@ import { tenantSectors } from "./tenantSectors.js";
 import { sellerPageAllowed, sellerCollectionAllowed, sellerRecord, sellerSettings } from "./sellerWorkspaceAccess.js";
 import { cashAvailability, cashRequired } from "./cashPolicy.js";
 import { billingLifecycleStatus } from "./billingLifecycle.js";
+import { SIMULATION_PAGES } from "./supportAssistance.js";
 
-export const SIMULATION_PAGES = ["products", "sales"];
+export { SIMULATION_PAGES };
 export const SIMULATION_PRODUCT_LIMIT = 2000;
 export const SIMULATION_PROFILE_LIMIT = 200;
 const fail = (message, code = "permission-denied") => { throw new HttpsError(code, message); };
@@ -15,7 +16,7 @@ export function simulationProfile(member, uid) {
     permissions:Array.isArray(member.permissions) ? member.permissions.filter(p => typeof p === "string") : [] };
 }
 export function assertSimulationProfile(member, page) {
-  if (!member || !SIMULATION_PAGES.includes(page) || !sellerPageAllowed(member,page) ||
+  if (!member || !SIMULATION_PAGES.includes(page) || (page!=="sales"&&member.role!=="owner") || !sellerPageAllowed(member,page) ||
       (member.role === "seller" && !sellerCollectionAllowed(member,"products")))
     fail("Perfil sem acesso à tela escolhida.");
 }

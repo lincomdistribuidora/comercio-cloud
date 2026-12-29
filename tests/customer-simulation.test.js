@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assistanceGrant } from "../functions/src/domain/supportAssistance.js";
+import { assistanceGrant, simulationAllowed } from "../functions/src/domain/supportAssistance.js";
 import { simulationCatalog, simulationSettings, simulationProfile } from "../functions/src/domain/supportSimulation.js";
-import { simulationProductUpdate, simulationProductDelete, simulationSale } from "../src/domain/customerSimulation.js";
+import { simulationProductUpdate, simulationProductDelete, simulationSale, simulationRecordUpdate } from "../src/domain/customerSimulation.js";
 import { handleSupportAssistance } from "../functions/src/supportAssistance.js";
 import { MemoryFirestore } from "../functions/test/memoryFirestore.js";
 
@@ -52,7 +52,7 @@ test("somente dono autoriza e administrador lê o perfil existente no estabeleci
   const before=structuredClone(original());
   await assert.rejects(call("operator",true,"assistSimulationProfiles",{page:"sales"}));
   await assert.rejects(call("operator",true,"assistGrant",grant));
-  assert.throws(()=>assistanceGrant({...grant,pages:["stock"]},"owner"));
+  assert.throws(()=>assistanceGrant({...grant,pages:["finance"]},"owner"));
   db.seed("tenants/a/members/owner",{role:"seller",active:true});
   await assert.rejects(call("owner",false,"assistGrant",grant));
   db.seed("tenants/a/members/owner",before.find(([path])=>path==="tenants/a/members/owner")[1]);
@@ -77,5 +77,58 @@ test("somente dono autoriza e administrador lê o perfil existente no estabeleci
   await assert.rejects(call("operator",true,"assistSimulationLoad",{page:"sales",profileUid:"seller"}));
   await call("owner",false,"assistGrant",grant);
   db.seed("tenants/a/members/owner",{role:"seller",active:true});
+  assert.equal((await call("operator",true,"assistRead")).session.status,"revoked");
+});
+
+test("novas telas requerem consentimento da versão atual e nunca ampliam um grant antigo",()=>{
+  const current=assistanceGrant({...grant,pages:["stock","transport","products"]},"owner",100);
+  assert.equal(simulationAllowed(current,"stock",101),true);
+  assert.equal(simulationAllowed(current,"transport",101),true);
+  assert.equal(simulationAllowed(current,"sales",101),false);
+  const old={...current};delete old.simulationVersion;
+  assert.equal(simulationAllowed(old,"products",101),true);
+  assert.equal(simulationAllowed(old,"stock",101),false);
+  assert.equal(simulationAllowed(old,"transport",101),false);
+  assert.equal(simulationAllowed(current,"transport",current.expiresAt),false);
+});
+
+test("Transcol: simulação estritamente local, com módulos e campos autorizados, mesmo em empresas grandes",async()=>{
+  const db=database();
+  db.seed("tenants/a",{...settings,sector:"public_transport",sectors:["public_transport"],enabledModules:["transport","transport_staff","transport_scheduling"]});
+  for(let i=0;i<250;i++)db.seed("tenants/a/members/employee"+i,{role:"driver",active:true});
+  db.seed("tenants/a/transportData/employees/records/e",{employeeCode:"0001",name:"Exemplo",role:"Motorista",active:true,email:"private@example.test",phone:"secret",salary:5000,notes:"private"});
+  db.seed("tenants/b/transportData/employees/records/e",{employeeCode:"other",name:"Outro tenant"});
+  const orig=()=>[...db.docs.entries()].filter(([path])=>path.startsWith("tenants/"));
+  const before=structuredClone(orig());
+  const call=(uid,admin,action,extra={})=>handleSupportAssistance(db,{auth:{uid},data:{action,ticketId:"t",...extra}},admin);
+  await call("owner",false,"assistGrant",{...grant,pages:["transport"]});
+  const profiles=await call("operator",true,"assistSimulationProfiles",{page:"transport"});
+  assert.deepEqual(profiles.profiles.map(x=>x.uid),["owner"]);
+  assert.ok(profiles.datasets.includes("employees"));
+  assert.ok(!profiles.datasets.includes("vehicles"));
+  await assert.rejects(call("operator",true,"assistSimulationLoad",{page:"transport",profileUid:"owner",dataset:"vehicles"}));
+  await assert.rejects(call("operator",true,"assistSimulationLoad",{page:"transport",profileUid:"owner",dataset:"settings"}));
+  await assert.rejects(call("operator",true,"assistSimulationLoad",{page:"transport",profileUid:"seller",dataset:"employees"}));
+  const snapshot=await call("operator",true,"assistSimulationLoad",{page:"transport",profileUid:"owner",dataset:"employees",tenantId:"b"});
+  assert.deepEqual(snapshot.rows,[{id:"e",employeeCode:"0001",name:"Exemplo",role:"Motorista",active:true}]);
+  assert.deepEqual(snapshot.settings,{name:"Empresa"});
+  const {TRANSPORT_SIMULATION_DATASETS}=await import("../functions/src/domain/supportSimulationTransport.js");
+  const dataset=TRANSPORT_SIMULATION_DATASETS.find(x=>x.id==="employees");
+  assert.throws(()=>simulationRecordUpdate(snapshot.rows,{id:"new",name:"Teste"},dataset));
+  const edited=simulationRecordUpdate(snapshot.rows,{...snapshot.rows[0],name:"Editado",salary:10},dataset);
+  const added=simulationRecordUpdate(edited,{id:"new",employeeCode:"002",name:"Teste"},dataset);
+  assert.equal(edited[0].name,"Editado");
+  assert.equal(edited[0].salary,undefined);
+  assert.equal(snapshot.rows[0].name,"Exemplo");
+  assert.equal(simulationProductDelete(added,"e").length,1);
+  assert.deepEqual(orig(),before);
+  db.seed("tenants/a/transportData/employees/records/e",{employeeCode:"0001",name:"Atualizado na origem",role:"Motorista",active:true});
+  const refreshed=await call("operator",true,"assistSimulationLoad",{page:"transport",profileUid:"owner",dataset:"employees"});
+  assert.equal(refreshed.rows[0].name,"Atualizado na origem");
+  assert.equal(snapshot.rows[0].name,"Exemplo");
+  await call("owner",false,"assistRevoke");
+  await assert.rejects(call("operator",true,"assistSimulationLoad",{page:"transport",profileUid:"owner",dataset:"employees"}));
+  await call("owner",false,"assistGrant",{...grant,pages:["transport"]});
+  db.seed("tenants/a",{...db.docs.get("tenants/a"),archived:true});
   assert.equal((await call("operator",true,"assistRead")).session.status,"revoked");
 });

@@ -1,4 +1,6 @@
 import { handleSupportAssistance } from "./supportAssistance.js";
+import { handleSimulationOffice } from "./supportSimulationOffice.js";
+import { DIRECT_SIMULATION_ACTIONS, handleDirectSimulation } from "./supportSimulationDirect.js";
 import { sanitizeSyncDiagnostics } from "./domain/supportDiagnostics.js";
 import { randomUUID } from "node:crypto";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -46,7 +48,7 @@ function sanitizeDiagnostics(raw) {
 }
 
 
-async function notifyTicketOwner(db, ticket, title, body) {
+async function notifyTicketOwner(db, ticket, title, body, ticketLink = "") {
   const requesterUid = ticket?.requesterUid;
   if (!requesterUid) return;
   try {
@@ -58,7 +60,7 @@ async function notifyTicketOwner(db, ticket, title, body) {
     const rows = devices.docs.map(doc => ({ ref: doc.ref, ...doc.data() }))
       .filter(row => row.enabled === true && typeof row.token === "string" && row.token.length >= 100 && row.token.length <= 4096);
     if (!rows.length) return;
-    const link = "/#/suporte";
+    const link = ticketLink || "/#/suporte";
     const response = await getMessaging().sendEachForMulticast({
       tokens: rows.map(row => row.token),
       notification: { title, body },
@@ -93,7 +95,14 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
   const admin = isPlatformOperator(req.auth.token);
   const action = req.data?.action || "list";
 
+  if (DIRECT_SIMULATION_ACTIONS.includes(action)) return handleDirectSimulation(db,req,admin);
   if (typeof action === "string" && action.startsWith("assist")) return handleSupportAssistance(db, req, admin);
+  if (["simulationLookup","simulationRequest"].includes(action)) {
+    const result = await handleSimulationOffice(db,req,admin);
+    if (action==="simulationRequest" && result.created)
+      await notifyTicketOwner(db,result.ticket,"Solicitação de autorização do Órbita","Abra o chamado para decidir se deseja autorizar uma simulação.", "/#/suporte?ticketId="+encodeURIComponent(result.ticket.id));
+    return result;
+  }
 
   if (action === "report_error") {
     const diagnostics = sanitizeDiagnostics(req.data?.diagnostics);
@@ -151,10 +160,20 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
   }
 
   if (action === "list") {
-    const snapshot = await (admin
-      ? db.collection("supportTickets").limit(300).get()
-      : db.collection("supportTickets").where("requesterUid", "==", uid).limit(100).get());
-    const rows = await Promise.all(snapshot.docs.map(async doc => {
+    const ticketId=req.data?.ticketId;
+    let docs;
+    if(ticketId!==undefined && ticketId!==""){
+      if(typeof ticketId!=="string"||!/^[A-Za-z0-9_-]{1,128}$/.test(ticketId))fail("Chamado inválido.");
+      const ticket=await db.collection("supportTickets").doc(ticketId).get();
+      if(!ticket.exists||(!admin&&ticket.data()?.requesterUid!==uid))fail("Chamado indisponível.","permission-denied");
+      docs=[ticket];
+    }else{
+      const snapshot = await (admin
+        ? db.collection("supportTickets").limit(300).get()
+        : db.collection("supportTickets").where("requesterUid", "==", uid).limit(100).get());
+      docs=snapshot.docs;
+    }
+    const rows = await Promise.all(docs.map(async doc => {
       const row = {id:doc.id, ...doc.data()};
       if (admin && Array.isArray(row.attachments)) {
         row.attachments = await Promise.all(row.attachments.map(async file => {

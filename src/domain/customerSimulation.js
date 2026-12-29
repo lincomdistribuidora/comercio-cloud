@@ -28,3 +28,28 @@ export function simulationSale(products, payload, settings) {
     return { ...product, stock };
   });
 }
+
+// Cadastro estritamente local, com esquema projetado e conhecido da simulação.
+export function simulationRecordUpdate(rows,draft,dataset) {
+  if(!draft||typeof draft.id!=="string"||!dataset?.fields)throw Error("Registro inválido.");
+  const record={id:draft.id};
+  for(const [key,type,required] of dataset.fields){
+    const value=draft[key];
+    if(value===undefined||value===""){
+      if(required)throw Error("Preencha os campos obrigatórios.");
+      if(value==="")record[key]="";
+      continue;
+    }
+    if(type==="boolean"){
+      if(typeof value!=="boolean")throw Error("Valor inválido.");
+    }else if(type==="number"){
+      if(!Number.isFinite(value)||value<0)throw Error("Número inválido.");
+    }else{
+      if(typeof value!=="string"||value.length>200||(required&&!value.trim())||
+        (type==="date"&&!/^\d{4}-\d{2}-\d{2}$/.test(value))||
+        (type==="time"&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)))throw Error("Confira os campos do registro.");
+    }
+    record[key]=value;
+  }
+  return rows.some(row=>row.id===record.id)?rows.map(row=>row.id===record.id?record:row):[...rows,record];
+}
