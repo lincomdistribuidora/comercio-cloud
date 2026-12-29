@@ -65,10 +65,25 @@ async function authorize(page) {
   await page.getByRole("button",{name:"Autorizar suporte",exact:true}).click();
   await expect(page.getByText("Autorização ativa",{exact:true})).toBeVisible();
 }
-async function loadSimulation(page,screen,profile) {
+async function confirmDiscard(page,button,accept=true) {
+  // Playwright dismisses native dialogs by default. Await precisely this
+  // confirmation and verify its text instead of bypassing the UI guard.
+  await Promise.all([
+    page.waitForEvent("dialog").then(async dialog=>{
+      const type=dialog.type(), message=dialog.message();
+      if(accept)await dialog.accept();else await dialog.dismiss();
+      expect(type).toBe("confirm");
+      expect(message).toContain("Descartar todas as alterações desta cópia?");
+    }),
+    button.click(),
+  ]);
+}
+async function loadSimulation(page,screen,profile,{discard=false}={}) {
   await ticketArticle(page).getByRole("combobox",{name:"Tela",exact:true}).selectOption(screen);
   const box=panel(page);
-  await box.getByRole("button",{name:"Consultar perfis autorizados"}).click();
+  const queryProfiles=box.getByRole("button",{name:"Consultar perfis autorizados"});
+  if(discard)await confirmDiscard(page,queryProfiles);
+  else await queryProfiles.click();
   await box.getByRole("combobox",{name:"Perfil a simular",exact:true}).selectOption(profile.uid);
   await box.getByRole("button",{name:"Carregar dados do Firebase"}).click();
   await expect(box.getByTestId("simulation-count-total")).toHaveText("24");
@@ -142,8 +157,14 @@ test("autorização real, escopo, catálogo do proprietário e PDV do vendedor s
     expect((await db.collection("tenants/"+tenant+"/sales").get()).size).toBe(0);
     // No simulated commercial data or drafts are persisted in browser storage.
     expect(await admin.page.evaluate(()=>Object.keys(sessionStorage).filter(key=>key.includes("orbita-sale-draft")))).toEqual([]);
+    // Remaining on the same page keeps the current copy. Verify that declining
+    // its discard preserves the simulation, then explicitly confirm a new copy
+    // before choosing the blocked profile.
+    await confirmDiscard(admin.page,pos.getByRole("button",{name:"Consultar perfis autorizados"}),false);
+    await expect(pos.getByTestId("customer-simulation-snapshot")).toBeVisible();
+    await expect(pos.getByRole("button",{name:"Atualizar cópia do Firebase"})).toBeVisible();
     // A profile whose real permission was removed must not render the POS.
-    await loadSimulation(admin.page,"sales",accounts.blocked);
+    await loadSimulation(admin.page,"sales",accounts.blocked,{discard:true});
     await expect(panel(admin.page).getByText(/O perfil ou módulo não permite/)).toBeVisible();
     await expect(panel(admin.page).getByRole("button",{name:"Adicionar Produto 22"})).toHaveCount(0);
     // Revocation hides data when the admin checks again.
@@ -153,6 +174,68 @@ test("autorização real, escopo, catálogo do proprietário e PDV do vendedor s
     await expect(panel(admin.page)).toHaveCount(0);
     expect((await db.doc("supportTickets/"+ticket+"/assistance/current").get()).data().status).toBe("revoked");
   } finally { await owner.context.close(); await admin.context.close(); }
+});
+
+test("admin: simulação interna por ID sem chamado, atualização da cópia e encerramento auditado",async({browser})=>{
+  const {db}=await adminServices();
+  const admin=await browserSession(browser,accounts.admin,"/#/app");
+  const {page,context}=admin;
+  const sessions=db.collection("platformSimulationSessions").where("actorUid","==",accounts.admin.uid).where("tenantId","==",tenant);
+  const known=new Set((await sessions.get()).docs.map(doc=>doc.id));
+  const ticketsBefore=(await db.collection("supportTickets").get()).docs.map(doc=>doc.id).sort();
+  const original=db.doc("tenants/"+tenant+"/products/p05");
+  const originalStock=(await original.get()).data().stock;
+  try{
+    const sidebar=page.locator("#platform-sidebar");
+    await expect(sidebar).toBeVisible({timeout:60000});
+    await sidebar.getByRole("button",{name:"Minhas empresas de teste",exact:true}).click();
+    const office=page.getByTestId("client-simulation-office");
+    await expect(office).toBeVisible();
+    await office.getByRole("textbox",{name:/ID do estabelecimento/}).fill(tenant);
+    await office.getByRole("button",{name:"Consultar empresa",exact:true}).click();
+    const lab=office.getByTestId("direct-simulation-lab");
+    await lab.getByRole("button",{name:"Iniciar simulação interna",exact:true}).click();
+    const box=lab.getByRole("region",{name:"Simular empresa do cliente"});
+    await box.getByRole("button",{name:"Consultar perfis de teste",exact:true}).click();
+    const profiles=box.getByRole("combobox",{name:"Perfil a simular",exact:true});
+    await expect(profiles.getByRole("option",{name:"Perfil 1 (Proprietário)",exact:true})).toHaveCount(1);
+    await expect(profiles).not.toContainText(accounts.owner.name);
+    await box.getByRole("button",{name:"Carregar dados do Firebase"}).click();
+    await expect(box.getByTestId("simulation-count-total")).toHaveText("24");
+    await expect(box.getByText("Produto confidencial da outra empresa",{exact:true})).toHaveCount(0);
+    await box.getByRole("button",{name:"Adicionar produto simulado"}).click();
+    await box.getByRole("textbox",{name:"Nome",exact:true}).fill("Produto interno somente local");
+    await box.getByRole("button",{name:"Salvar na cópia"}).click();
+    await expect(box.getByText("Produto interno somente local",{exact:true})).toBeVisible();
+    expect((await db.collection("tenants/"+tenant+"/products").get()).size).toBe(24);
+    // Change only the dedicated emulator fixture to prove refresh is from the
+    // source, never a reuse of the prior snapshot or an update of live records.
+    await original.update({stock:originalStock+3});
+    const refresh=box.getByRole("button",{name:"Atualizar cópia do Firebase"});
+    await confirmDiscard(page,refresh,false);
+    await expect(box.getByText("Produto interno somente local",{exact:true})).toBeVisible();
+    await confirmDiscard(page,refresh,true);
+    const row=box.locator("tr").filter({hasText:"Produto 05"});
+    await expect(row.getByRole("cell").nth(3)).toHaveText(String(originalStock+3));
+    await expect(box.getByText("Produto interno somente local",{exact:true})).toHaveCount(0);
+    const created=(await sessions.get()).docs.filter(doc=>!known.has(doc.id));
+    expect(created).toHaveLength(1);
+    const session=created[0];
+    expect(session.data().status).toBe("active");
+    const events=(await session.ref.collection("events").get()).docs.map(doc=>doc.data());
+    expect(events.filter(event=>event.action==="simulationDirectProfiles")).toHaveLength(1);
+    expect(events.filter(event=>event.action==="simulationDirectLoad")).toHaveLength(2);
+    await confirmDiscard(page,lab.getByRole("button",{name:"Encerrar sessão",exact:true}));
+    await expect(box).toHaveCount(0);
+    await expect(lab.getByRole("button",{name:"Iniciar simulação interna",exact:true})).toBeVisible();
+    await expect.poll(async()=> (await session.ref.get()).data().status).toBe("closed");
+    expect((await db.collection("supportTickets").get()).docs.map(doc=>doc.id).sort()).toEqual(ticketsBefore);
+    expect((await db.collection("tenants/"+tenant+"/products").get()).size).toBe(24);
+    expect((await original.get()).data().stock).toBe(originalStock+3);
+  }finally{
+    await context.close();
+    await original.update({stock:originalStock});
+  }
 });
 
 test("vendedor real: consulta, busca além dos quatro itens e filtro de estoque", async ({browser})=>{
