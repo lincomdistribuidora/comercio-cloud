@@ -121,7 +121,7 @@ export function SupportAssistance({ ticket, user, admin }) {
       </fieldset>}
       {active && <>
         <p>{session.scopes.map(scope => t("assist.scopes."+scope)).join(" · ")}</p>
-        <label className="block">{t("assist.pageSelect")} <select className="rounded border bg-surface p-2" value={selectedPage} onChange={e=>{setPage(e.target.value);setPreview(null);}}>{session.pages.map(value=><option key={value} value={value}>{t("assist.page."+value)}</option>)}</select></label>
+        <label className="block">{t("assist.pageSelect")} <select aria-label={t("assist.pageSelect")} className="rounded border bg-surface p-2" value={selectedPage} onChange={e=>{setPage(e.target.value);setPreview(null);}}>{session.pages.map(value=><option key={value} value={value}>{t("assist.page."+value)}</option>)}</select></label>
         {requester && session.scopes.includes("diagnostics") && <Button secondary disabled={busy} onClick={() => void perform(sendDiagnostic)}>{t("assist.sendDiagnostics")}</Button>}
         {requester && session.scopes.includes("snapshot") && <div className="space-y-2 rounded-xl border p-3">
           <p>{t("assist.captureHint")}</p>

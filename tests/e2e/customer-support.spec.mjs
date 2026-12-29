@@ -44,10 +44,10 @@ async function authorize(page) {
   await expect(page.getByText("Autorização ativa",{exact:true})).toBeVisible();
 }
 async function loadSimulation(page,screen,profile) {
-  await page.getByLabel("Tela",{exact:true}).selectOption(screen);
+  await ticketArticle(page).getByRole("combobox",{name:"Tela",exact:true}).selectOption(screen);
   const box=panel(page);
   await box.getByRole("button",{name:"Consultar perfis autorizados"}).click();
-  await box.getByLabel("Perfil a simular").selectOption(profile.uid);
+  await box.getByRole("combobox",{name:"Perfil a simular",exact:true}).selectOption(profile.uid);
   await box.getByRole("button",{name:"Carregar dados do Firebase"}).click();
   await expect(box.getByTestId("simulation-count-total")).toHaveText("24");
   return box;
@@ -72,13 +72,15 @@ test("autorização real, escopo, catálogo do proprietário e PDV do vendedor s
     await expect(products.getByTestId("simulation-count-inStock")).toHaveText("18");
     await expect(products.getByText("Produto confidencial da outra empresa",{exact:true})).toHaveCount(0);
     await products.getByRole("button",{name:"Adicionar produto simulado"}).click();
-    await products.getByLabel("Nome",{exact:true}).fill("Produto somente local");
+    await products.getByRole("textbox",{name:"Nome",exact:true}).fill("Produto somente local");
     await products.getByRole("button",{name:"Salvar na cópia"}).click();
     await expect(products.getByText("Produto somente local",{exact:true})).toBeVisible();
+    expect((await db.collection("tenants/"+tenant+"/products").get()).size).toBe(24);
     const local = products.locator("tr").filter({hasText:"Produto somente local"});
     await local.getByRole("button",{name:"Editar na cópia"}).click();
-    await products.getByLabel("Nome",{exact:true}).fill("Produto local editado");
+    await products.getByRole("textbox",{name:"Nome",exact:true}).fill("Produto local editado");
     await products.getByRole("button",{name:"Salvar na cópia"}).click();
+    expect((await db.collection("tenants/"+tenant+"/products").get()).size).toBe(24);
     const edited=products.locator("tr").filter({hasText:"Produto local editado"});
     await edited.getByRole("button",{name:"Excluir da cópia"}).click();
     await edited.getByRole("button",{name:"Confirmar exclusão local"}).click();

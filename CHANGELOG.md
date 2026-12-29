@@ -1,3 +1,7 @@
+## 0.85.2
+
+- Identifica explicitamente os seletores de tela e perfil no suporte assistido para acessibilidade e automação Playwright; reforça a verificação de isolamento durante as alterações simuladas.
+
 ## 0.85.1
 
 - Corrige a navegação e os seletores de autenticação dos testes Playwright para o fluxo real de login, sem criar usuários pelo navegador.

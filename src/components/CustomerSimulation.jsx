@@ -118,7 +118,7 @@ export function CustomerSimulation({ call, page }) {
     <p>{s("description")}</p>
     <div className="flex flex-wrap items-end gap-2">
       <Button type="button" secondary disabled={busy} onClick={loadProfiles}>{s("profiles")}</Button>
-      {profiles && <label className="flex flex-1 flex-col gap-1">{s("profile")}<select value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);setSnapshot(null);}} className="rounded-lg border border-slate-400/40 bg-surface p-2">
+      {profiles && <label className="flex flex-1 flex-col gap-1">{s("profile")}<select aria-label={s("profile")} value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);setSnapshot(null);}} className="rounded-lg border border-slate-400/40 bg-surface p-2">
         <option value="">{s("choose")}</option>{profiles.map(p=><option key={p.uid} value={p.uid}>{p.name || p.uid} ({s(p.role)})</option>)}
       </select></label>}
       {selected && <Button type="button" disabled={busy} onClick={loadSnapshot}><span className="flex items-center gap-2"><RefreshCw size={16}/>{s("load")}</span></Button>}
