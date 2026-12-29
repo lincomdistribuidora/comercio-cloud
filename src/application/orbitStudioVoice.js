@@ -57,6 +57,11 @@ export function studioVoiceSource(choice,nativeVoices){
   return matchNativeVoice(choice,nativeVoices)?"native":"unavailable";
 }
 export function studioNarrationSource(project,scene,choices,nativeVoices){
+  if(scene.timeline?.mode==="none")return "none";
+  if(scene.timeline?.mode==="cues"){
+    if(!scene.timeline.cues.some(cue=>cue.text.trim()))return "none";
+    return studioVoiceSource(chooseStudioVoice(studioVoiceFor(project,scene),choices),nativeVoices);
+  }
   if(scene.audio)return "custom";
   if(!scene.narration.trim())return "none";
   const settings=studioVoiceFor(project,scene);

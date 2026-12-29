@@ -1,3 +1,4 @@
+import { normalizeStudioTimeline, sceneVideoWindow, sceneAudioWindow } from "./studioTimeline.js";
 export const STUDIO_SCENES = {
   introduction: { label: "Apresentação", items: ["Seu assistente de gestão", "Conheça o Órbita"] },
   company: { label: "Cadastro da empresa", items: ["Estabelecimento: Play Bebidas", "Segmento: distribuidora", "Módulos de gestão selecionados"] },
@@ -58,13 +59,20 @@ export function normalizeStudioProject(project) {
     const speaker = Object.hasOwn(STUDIO_SPEAKERS, scene.speaker) ? scene.speaker : "orbit";
     const mediaType = scene.mediaType === "video" || scene.mediaType === "image" ? scene.mediaType : "";
     const media = scene.media instanceof Blob && scene.media.size > 0 && mediaType && scene.media.size <= (mediaType==="image"?MAX_IMAGE_BYTES:MAX_MEDIA_BYTES) ? scene.media : null;
-    return { id, kind, layout, speaker, media, mediaType: media ? mediaType : "", mediaName: media ? String(scene.mediaName || "Captura").slice(0,160) : "", mediaSeconds: media && mediaType==="video" ? clamp(scene.mediaSeconds,0,MAX_DURATION,0) : 0, title: String(scene.title || "").slice(0, 100), narration: String(scene.narration || "").slice(0, 1500), visual: String(scene.visual || "").slice(0, 500), duration: clamp(scene.duration, 2, MAX_DURATION, 8), audio, audioName: audio ? String(scene.audioName || "Narração") : "", audioSeconds: audio ? clamp(scene.audioSeconds, 0, MAX_DURATION, 0) : 0 };
+    return { ...(scene.timeline ? { timeline: normalizeStudioTimeline(scene.timeline) } : {}), id, kind, layout, speaker, media, mediaType: media ? mediaType : "", mediaName: media ? String(scene.mediaName || "Captura").slice(0,160) : "", mediaSeconds: media && mediaType==="video" ? clamp(scene.mediaSeconds,0,MAX_DURATION,0) : 0, title: String(scene.title || "").slice(0, 100), narration: String(scene.narration || "").slice(0, 1500), visual: String(scene.visual || "").slice(0, 500), duration: clamp(scene.duration, 2, MAX_DURATION, 8), audio, audioName: audio ? String(scene.audioName || "Narração") : "", audioSeconds: audio ? clamp(scene.audioSeconds, 0, MAX_DURATION, 0) : 0 };
   });
   const normalizeVoice = voice => ({ uri: String(voice?.uri || ""), rate: clamp(voice?.rate ?? 1, .65, 1.4, 1), pitch: clamp(voice?.pitch ?? 1, .5, 1.6, 1), volume: clamp(voice?.volume ?? 1, 0, 1, 1) });
   return { ownerName: String(project.ownerName || "Proprietário").slice(0,60), ownerSkin: Object.hasOwn(AVATAR_SKINS, project.ownerSkin) ? project.ownerSkin : "medium", ownerShirt: /^#[0-9a-f]{6}$/i.test(project.ownerShirt) ? project.ownerShirt : "#2874c7", name: String(project.name || "Novo roteiro").slice(0, 100), company: String(project.company || "Minha empresa").slice(0, 80), accent: /^#[0-9a-f]{6}$/i.test(project.accent) ? project.accent : "#45dfe9", captions: project.captions !== false,
     voice: normalizeVoice(project.voice), ownerVoice: normalizeVoice(project.ownerVoice), scenes };
 }
 export function sceneSeconds(scene) {
+  if (scene.timeline) {
+    const t = scene.timeline;
+    return Math.min(MAX_DURATION, Math.max(scene.duration,
+      scene.audio && t.mode === "scene" ? t.audioOffset + sceneAudioWindow(scene).duration : 0,
+      scene.media && scene.mediaType === "video" && STUDIO_LAYOUTS[scene.layout]?.requiresMedia ? sceneVideoWindow(scene).duration : 0,
+      ...t.cues.map(cue => cue.end)));
+  }
   return Math.max(scene.duration, scene.audio ? Math.min(MAX_DURATION, scene.audioSeconds + .4) : 0, scene.media && scene.mediaType==="video" && STUDIO_LAYOUTS[scene.layout]?.requiresMedia ? scene.mediaSeconds : 0);
 }
 export function moveStudioScene(scenes, id, offset) {

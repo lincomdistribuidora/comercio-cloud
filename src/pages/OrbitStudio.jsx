@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, ChevronDown, ChevronUp, Clapperboard, Download, Film, Monitor, Mic, Play, Plus, Save, Square, Trash2, Upload } from "lucide-react";
 import { Button, Card, Field } from "../components/ui";
+import StudioTimeline from "../components/StudioTimeline";
+import { normalizeStudioTimeline, sceneVideoWindow, sceneAudioWindow } from "../domain/studioTimeline";
+import { prepareStudioTracks, trackSceneLength, scheduleStudioTracks, talkingAt, transcribeStudioMedia } from "../application/studioTimelineAudio";
 import { createStudioProject, makeScene, normalizeStudioProject, moveStudioScene, portableStudioProject, formatStudioTime, sceneSeconds, STUDIO_SCENES, MAX_SCENES, MAX_AUDIO_BYTES, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, sceneNeedsMedia, studioExportScenes, MAX_MEDIA_BYTES } from "../domain/orbitStudio";
 import { readStudioProject, writeStudioProject } from "../application/orbitStudioStorage";
 import { decodeStudioAudio, drawStudioFrame, downloadStudioFile, exportStudioVideo, supportedStudioFormat } from "../application/orbitStudioRender";
@@ -9,7 +12,7 @@ import { studioMp4Available } from "../application/orbitStudioVideoFile";
 import { listNativeStudioVoices, studioVoiceChoices, chooseStudioVoice, matchNativeVoice, generateNativeStudioVoice, studioVoiceSource, studioNarrationSource } from "../application/orbitStudioVoice";
 import { createStudioUtterance } from "../application/orbitStudioSpeechCapture";
 import { normalizeStudioVoice } from "../application/orbitStudioLoudness";
-import { openStudioMedia, studioMediaType, startStudioMedia, pauseStudioMedia, displayRecordingFormat } from "../application/orbitStudioMedia";
+import { openStudioMedia, studioMediaType, startStudioMedia, pauseStudioMedia, displayRecordingFormat, mixStudioCapture } from "../application/orbitStudioMedia";
 
 const control = "w-full rounded-xl border border-slate-300 bg-surface px-3 py-2 text-sm dark:border-slate-600";
 const info = "text-xs leading-relaxed text-slate-600 dark:text-slate-300";
@@ -35,6 +38,8 @@ function StudioEditor({ uid }) {
   const [ready, setReady] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [captureMic,setCaptureMic]=useState(true);
+  const [captureSystem,setCaptureSystem]=useState(false);
   const [mediaLoad, setMediaLoad] = useState(null);
   const mediaResource=useRef(null);
   const canvas = useRef(null);
@@ -94,7 +99,9 @@ function StudioEditor({ uid }) {
       if(resources.url)URL.revokeObjectURL(resources.url);
       clearTimeout(resources.timer);cancelAnimationFrame(resources.animation);
       if(resources.recorder?.state==="recording"){resources.recorder.onstop=null;resources.recorder.stop();}
+      resources.captureDispose?.();
       resources.stream?.getTracks().forEach(track=>track.stop());
+      if(resources.timelineContext?.state!=="closed")void resources.timelineContext?.close().catch(()=>{});
     };
   }, [uid]);
   const sceneMedia=scene.media, sceneMediaType=scene.mediaType, sceneMediaSeconds=scene.mediaSeconds, sceneLayout=scene.layout;
@@ -123,12 +130,13 @@ function StudioEditor({ uid }) {
   function clearPlayback() {
     const r=runtime.current;r.utterance=null;globalThis.speechSynthesis?.cancel();
     r.audio?.pause();r.audio=null;if(r.url)URL.revokeObjectURL(r.url);r.url=null;
+    if(r.timelineContext?.state!=="closed")void r.timelineContext?.close().catch(()=>{});r.timelineContext=null;
     cancelAnimationFrame(r.animation);pauseStudioMedia(mediaResource.current,true);
   }
   function stopPlayback() {runtime.current.voiceController?.abort();runtime.current.voiceController=null;clearPlayback();setBusy("");}
-  function addScene() {
+  function addScene(video=false) {
     if(project.scenes.length>=MAX_SCENES)return;
-    const item=makeScene();update({scenes:[...project.scenes,item]});setSelected(item.id);
+    const item={...makeScene(),...(video===true?{layout:"screen",timeline:normalizeStudioTimeline({mode:"none"}),title:"Novo clipe"}:{})};update({scenes:[...project.scenes,item]});setSelected(item.id);
   }
   function removeScene() {
     if(project.scenes.length<=1 || !globalThis.confirm("Remover esta cena, sua narração e captura?"))return;
@@ -148,7 +156,8 @@ function StudioEditor({ uid }) {
   async function attachAudio(id,file) {
     if(!file?.size || file.size>MAX_AUDIO_BYTES)throw new Error("Escolha um áudio válido de até 25 MB.");
     const context=new AudioContext();
-    try{const buffer=await decodeStudioAudio(file,context);if(!runtime.current.mounted)return;patchScene(id,{audio:file,audioName:file.name||"Gravação do microfone",audioSeconds:buffer.duration});}
+    try{const buffer=await decodeStudioAudio(file,context);if(!runtime.current.mounted)return;const previous=project.scenes.find(item=>item.id===id);
+      patchScene(id,{audio:file,audioName:file.name||"Gravação do microfone",audioSeconds:buffer.duration,...(previous?.timeline?{timeline:normalizeStudioTimeline({...previous.timeline,mode:"scene",audioIn:0,audioOut:null})}:{})});}
     finally{await context.close();}
   }
   async function loadAudio(files, matchById = false) {
@@ -160,14 +169,16 @@ function StudioEditor({ uid }) {
     }
     if(runtime.current.mounted){setBusy("");if(failures.length)failure(new Error(count+" áudio(s) vinculado(s). "+failures.join("; ")));else message(count+" áudio(s) vinculado(s).");}
   }
-  async function attachMedia(file, id=scene.id, knownSeconds=0) {
+  async function attachMedia(file, id=scene.id, knownSeconds=0, capturedAudio=null) {
     if(!file)return;
     setBusy("media");setError("");
     try {
       const type=studioMediaType(file), resource=await openStudioMedia(file,type,knownSeconds);
       const seconds=resource.seconds;resource.dispose();
       if(runtime.current.mounted){
-        patchScene(id,{media:file,mediaType:type,mediaName:file.name||"Captura do sistema",mediaSeconds:seconds});
+        const previous=project.scenes.find(item=>item.id===id);
+        const timeline=normalizeStudioTimeline({...previous?.timeline,videoIn:0,videoOut:null,...(capturedAudio!==null?{originalAudio:capturedAudio,mode:"none",cues:[]}: {originalAudio:false})});
+        patchScene(id,{media:file,mediaType:type,mediaName:file.name||"Captura do sistema",mediaSeconds:seconds,timeline,...(capturedAudio!==null?{duration:Math.max(2,seconds)}:{})});
         message("Captura vinculada à cena. Revise se há informações sensíveis antes de publicar.");
       }
     }catch(cause){if(runtime.current.mounted)failure(cause);}
@@ -178,28 +189,63 @@ function StudioEditor({ uid }) {
     if(!navigator.mediaDevices?.getDisplayMedia||!mime){failure(new Error("Captura de tela indisponível. Use Chrome/Edge atualizado ou importe uma gravação."));return;}
     setBusy("screenPending");setError("");
     const r=runtime.current;
+    let display,mic,mixed;
     try {
-      const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:24,max:30}},audio:false});
-      if(!r.mounted){stream.getTracks().forEach(track=>track.stop());return;}
-      r.stream=stream;
-      const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000});r.recorder=recorder;
-      const chunks=[];let bytes=0, oversized=false;
+      display=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:24,max:30}},audio:captureSystem});
+      if(!r.mounted){display.getTracks().forEach(track=>track.stop());return;}
+      if(captureMic)mic=await navigator.mediaDevices.getUserMedia({audio:true});
+      if(!r.mounted||display.getVideoTracks()[0]?.readyState!=="live"){display.getTracks().forEach(track=>track.stop());mic?.getTracks().forEach(track=>track.stop());if(r.mounted)throw new Error("A janela deixou de ser compartilhada.");return;}
+      mixed=await mixStudioCapture(display,mic);const stream=mixed.stream;
+      if(!r.mounted){mixed.dispose();return;}
+      r.stream=stream;r.captureDispose=mixed.dispose;
+      const hasAudio=stream.getAudioTracks().length>0;
+      if((captureSystem||captureMic)&&!hasAudio)throw new Error("Nenhuma faixa de áudio foi autorizada. Selecione o microfone ou compartilhe uma aba com áudio.");
+      const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000,audioBitsPerSecond:128000});r.recorder=recorder;
+      const chunks=[];let bytes=0,oversized=false;
       const id=scene.id,start=performance.now();
       const stop=()=>{if(recorder.state==="recording")recorder.stop();};
       stream.getVideoTracks()[0]?.addEventListener("ended",stop,{once:true});
       recorder.ondataavailable=event=>{bytes+=event.data.size;if(bytes>MAX_MEDIA_BYTES){oversized=true;stop();return;}if(event.data.size)chunks.push(event.data);};
-      recorder.onerror=()=>{clearTimeout(r.timer);recorder.onstop=null;stream.getTracks().forEach(track=>track.stop());r.stream=null;r.recorder=null;if(r.mounted){failure(new Error("Falha na gravação da tela."));setBusy("");}};
+      const cleanup=()=>{clearTimeout(r.timer);mixed.dispose();r.captureDispose=null;r.stream=null;r.recorder=null;};
+      recorder.onerror=()=>{recorder.onstop=null;cleanup();if(r.mounted){failure(new Error("Falha na gravação da tela."));setBusy("");}};
       recorder.onstop=()=>{
-        clearTimeout(r.timer);stream.getTracks().forEach(track=>track.stop());r.stream=null;r.recorder=null;
-        if(!r.mounted)return;
+        cleanup();if(!r.mounted)return;
         if(oversized){failure(new Error("Captura excedeu 100 MB. Grave um trecho menor."));setBusy("");return;}
         const type=recorder.mimeType||mime;
-        void attachMedia(new File(chunks,"captura-orbita."+(type.includes("mp4")?"mp4":"webm"),{type}),id,(performance.now()-start)/1000);
+        void attachMedia(new File(chunks,"captura-orbita."+(type.includes("mp4")?"mp4":"webm"),{type}),id,(performance.now()-start)/1000,hasAudio);
       };
-      recorder.start(500);setBusy("screenRecord");
-      r.timer=setTimeout(stop,175000);
-      message("Gravação iniciada. Opere o Órbita na aba compartilhada e volte para finalizar.");
-    }catch(cause){r.stream?.getTracks().forEach(track=>track.stop());if(r.mounted){failure(cause);setBusy("");}}
+      recorder.start(500);setBusy("screenRecord");r.timer=setTimeout(stop,175000);
+      message("Gravação iniciada"+(hasAudio?" com áudio.":".")+(captureSystem&&!display.getAudioTracks().length?" O navegador não compartilhou áudio da janela; somente o microfone foi gravado.":" Opere a janela compartilhada e volte para finalizar."));
+    }catch(cause){mixed?.dispose();display?.getTracks().forEach(track=>track.stop());mic?.getTracks().forEach(track=>track.stop());r.captureDispose=null;r.stream=null;if(r.mounted){failure(cause);setBusy("");}}
+  }
+  function seekTimeline(seconds) {
+    const media=mediaResource.current;
+    const draw=()=>{if(canvas.current)drawStudioFrame(canvas.current,project,scene,seconds,false,seconds/sceneSeconds(scene),media);};
+    if(media?.type==="video"){
+      const window=sceneVideoWindow(scene,media.seconds);
+      const target=Math.min(Math.max(window.start,window.end-.04),window.start+seconds);
+      if(Math.abs(media.element.currentTime-target)>.02){media.element.addEventListener("seeked",draw,{once:true});media.element.currentTime=target;}else draw();
+    }else draw();
+  }
+  async function transcribe(kind) {
+    const isVideo=kind==="video";
+    const blob=isVideo?scene.media:scene.audio;
+    if(!blob)return failure(new Error("Vincule uma gravação de vídeo ou áudio."));
+    if(scene.timeline?.cues.length&&!globalThis.confirm("Substituir as legendas desta cena pela transcrição?"))return;
+    const controller=new AbortController();runtime.current.voiceController=controller;
+    setBusy("transcribe");setError("");setStatus("");
+    try{
+      const result=await transcribeStudioMedia(blob,controller.signal);
+      if(controller.signal.aborted)return;
+      const t=normalizeStudioTimeline(scene.timeline);
+      const window=isVideo?sceneVideoWindow(scene):sceneAudioWindow(scene);
+      const offset=isVideo?0:t.audioOffset;
+      const cues=result.cues.filter(cue=>cue.end>window.start&&cue.start<window.end).map(cue=>({...cue,start:Math.max(0,cue.start-window.start)+offset,end:Math.min(window.end,cue.end)-window.start+offset}));
+      if(!cues.length)throw new Error("Nenhuma fala detectada no intervalo selecionado.");
+      patchScene(scene.id,{timeline:normalizeStudioTimeline({...t,cues})});
+      message("Transcrição pronta. Revise o texto e os horários; depois selecione Substituir voz original.");
+    }catch(cause){if(!controller.signal.aborted&&runtime.current.mounted)failure(cause);}
+    finally{if(runtime.current.voiceController===controller)runtime.current.voiceController=null;if(runtime.current.mounted)setBusy("");}
   }
   function speak(onEnd=()=>{}) {
     if(!scene.narration.trim())throw new Error("Escreva a fala do personagem.");
@@ -235,6 +281,25 @@ function StudioEditor({ uid }) {
   async function preview() {
     clearPlayback();setError("");setBusy("preview");
     try {
+      if(scene.timeline){
+        const r=runtime.current,controller=new AbortController();r.voiceController=controller;
+        const context=new AudioContext();r.timelineContext=context;
+        await context.resume();
+        const tracks=await prepareStudioTracks(scene,project,context,(item,signal)=>prepareAutomaticVoice(item,chosen,signal),controller.signal);
+        if(controller.signal.aborted)return;
+        const duration=trackSceneLength(scene,tracks,mediaResource.current?.seconds||0);
+        await startStudioMedia(mediaResource.current,scene.timeline.videoIn);
+        if(controller.signal.aborted)return;
+        const start=context.currentTime;
+        scheduleStudioTracks(context,context.destination,tracks,start);
+        const frame=()=>{
+          if(controller.signal.aborted)return;
+          const elapsed=Math.max(0,context.currentTime-start);
+          if(elapsed>=sceneVideoWindow(scene,mediaResource.current?.seconds||0).duration)pauseStudioMedia(mediaResource.current);
+          if(canvas.current)drawStudioFrame(canvas.current,project,scene,elapsed,talkingAt(tracks,elapsed),elapsed/duration,mediaResource.current);
+          if(elapsed<duration)r.animation=requestAnimationFrame(frame);else stopPlayback();
+        };r.animation=requestAnimationFrame(frame);return;
+      }
       if(scene.audio)playAudio();else if(scene.narration.trim()&&chosen){
         if(source==="native"){
           const controller=new AbortController();runtime.current.voiceController=controller;
@@ -297,7 +362,7 @@ function StudioEditor({ uid }) {
       audioReady.catch(()=>{});
       const result=await exportStudioVideo(target,{signal:controller.signal,outputFormat,audioContext,audioReady,onPhase:setRenderPhase,generateAudio:async(item,signal)=>{
         const voice=chooseStudioVoice(studioVoiceFor(project,item),choices);
-        const number=target.scenes.indexOf(item)+1, prefix="Cena "+number+"/"+target.scenes.length+" · "+item.title;
+        const number=target.scenes.findIndex(entry=>entry.id===item.id)+1, prefix="Cena "+number+"/"+target.scenes.length+" · "+item.title;
         setRenderPhase(prefix+" — gerando e nivelando a voz local…");
         return prepareAutomaticVoice(item,voice,signal);
       },onProgress:setProgress});
@@ -359,7 +424,7 @@ function StudioEditor({ uid }) {
             <input type="checkbox" className="h-5 w-5 shrink-0 accent-cyan-600" aria-label={"Incluir "+(item.title||"cena "+(i+1))+" na exportação"} checked={!excludedScenes.includes(item.id)} disabled={!!busy} onChange={event=>{const checked=event.target.checked;setExcludedScenes(current=>checked?current.filter(id=>id!==item.id):[...current,item.id]);}}/>
             <button type="button" disabled={!!busy} onClick={()=>setSelected(item.id)} aria-current={item.id===scene.id?"step":undefined} className="min-w-0 flex-1 py-1 text-left">
               <span className="block truncate text-sm font-semibold">{i+1}. {item.title||"Sem título"}</span>
-              <span className="mt-1 block text-xs text-slate-500">{STUDIO_LAYOUTS[item.layout]?.label} · {item.speaker==="owner"?project.ownerName:"Órbit"}<br/>{formatStudioTime(sceneSeconds(item))} · {sceneNeedsMedia(item)?"Sem captura · ":""}{item.audio?"Áudio vinculado":item.narration?(sources[i]==="unavailable"?"Voz indisponível":"Voz automática"):"Sem narração"}</span>
+              <span className="mt-1 block text-xs text-slate-500">{STUDIO_LAYOUTS[item.layout]?.label} · {item.speaker==="owner"?project.ownerName:"Órbit"}<br/>{formatStudioTime(sceneSeconds(item))} · {sceneNeedsMedia(item)?"Sem captura · ":""}{item.timeline?.mode==="none"?"Narração desativada":item.timeline?.mode==="cues"?"Narração por legendas":item.audio?"Áudio vinculado":item.narration?(sources[i]==="unavailable"?"Voz indisponível":"Voz automática"):"Sem narração"}</span>
             </button>
           </li>)}
         </ol>
@@ -406,17 +471,22 @@ function StudioEditor({ uid }) {
           </fieldset>
         </Card>
         {STUDIO_LAYOUTS[scene.layout]?.requiresMedia&&<Card title="Tela real do Órbita">
-          <p className={info}>Abra o sistema em outra aba, entre com o perfil adequado e use dados de teste. Grave apenas a aba desejada. O vídeo da captura fica mudo; a voz do personagem é vinculada à parte. Evite mostrar dados pessoais, credenciais ou informações reais de clientes.</p>
+          <p className={info}>Abra o sistema em outra aba, entre com o perfil adequado e use dados de teste. Grave apenas a aba desejada. Escolha o microfone e/ou o áudio compartilhado pelo navegador. Você poderá silenciar a faixa original ou substituí-la na linha do tempo. Evite mostrar dados pessoais, credenciais ou informações reais de clientes.</p>
+          <fieldset disabled={!!busy} className="mt-3 flex flex-wrap gap-4 text-sm">
+            <label className="flex items-center gap-2"><input type="checkbox" checked={captureMic} onChange={event=>setCaptureMic(event.target.checked)}/> Microfone</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={captureSystem} onChange={event=>setCaptureSystem(event.target.checked)}/> Áudio da janela/aba (se autorizado pelo navegador)</label>
+          </fieldset>
           <div className="mt-3 flex flex-wrap gap-2">
             {busy==="screenRecord"?<Button onClick={()=>runtime.current.recorder?.stop()}><Square size={16} className="inline"/> Finalizar captura</Button>:<Button disabled={!!busy} onClick={recordScreen}><Monitor size={16} className="inline"/> Gravar tela / aba</Button>}
             <label className={"rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600 "+(busy?"opacity-50":"cursor-pointer")}><Upload size={16} className="inline"/> Importar captura<input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,.mov" aria-label="Importar imagem ou vídeo da tela" disabled={!!busy} className="sr-only" onChange={event=>{const file=event.target.files[0];event.target.value="";void attachMedia(file);}}/></label>
-            {scene.media&&<Button secondary disabled={!!busy} onClick={()=>patchScene(scene.id,{media:null,mediaName:"",mediaType:"",mediaSeconds:0})}>Remover captura</Button>}
+            {scene.media&&<Button secondary disabled={!!busy} onClick={()=>patchScene(scene.id,{media:null,mediaName:"",mediaType:"",mediaSeconds:0,...(scene.timeline?{timeline:normalizeStudioTimeline({...scene.timeline,originalAudio:false,videoIn:0,videoOut:null})}:{})})}>Remover captura</Button>}
           </div>
           {busy==="screenRecord"&&<p role="status" className="mt-2 text-sm text-red-600">● Gravando tela (máximo 175 segundos). Use o botão de parar do navegador ou volte aqui.</p>}
           {scene.media&&<p className="mt-2 text-sm font-semibold">{scene.mediaName} · {scene.mediaType==="image"?"Imagem":formatStudioTime(scene.mediaSeconds)} {mediaReady?"· Pronta para prévia":""}</p>}
           {mediaError&&<p role="alert" className="mt-2 text-sm text-red-600">{mediaError}</p>}
           {!scene.media&&<p className="mt-2 text-sm text-amber-700 dark:text-amber-300">Sem captura vinculada: a cena será exportada com o espaço reservado da prévia.</p>}
         </Card>}
+        <StudioTimeline key={scene.id} project={project} scene={scene} busy={busy} onSelect={setSelected} onAddVideo={()=>addScene(true)} canAddVideo={project.scenes.length<MAX_SCENES} onChange={change=>patchScene(scene.id,change)} onSeek={seekTimeline} onTranscribe={transcribe} onCancel={()=>runtime.current.voiceController?.abort()} onError={failure}/>
         <Card title={"Direção de voz · "+speakerName}>
           <p className={info}>Escolha uma voz do Windows ou Kokoro-82M para cada personagem. A voz local é gerada e nivelada da mesma forma na prévia e nos vídeos, sem compartilhar tela.</p>
           <fieldset disabled={!!busy} className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -439,7 +509,7 @@ function StudioEditor({ uid }) {
           {import.meta.env.DEV&&<Button secondary disabled={!!busy||voiceLoading} onClick={()=>{setVoiceLoading(true);setVoiceError("");setVoiceRefresh(value=>value+1);}}>Atualizar vozes locais</Button>}
           <hr className="my-4 border-slate-200 dark:border-slate-700"/>
           <h3 className="mb-2 text-sm font-bold">Áudio personalizado (opcional)</h3>
-          <p className={info}>Só vincule ou grave se desejar substituir a voz selecionada por uma narração própria. O arquivo vinculado tem prioridade; remova-o para voltar à voz automática.</p>
+          <p className={info}>Só vincule ou grave se desejar substituir a voz selecionada por uma narração própria. Na linha do tempo, escolha a fonte e o volume da narração; desative a faixa para ocultar o áudio sem excluir o arquivo.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <label className={"rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600 "+(busy?"opacity-50":"cursor-pointer")}><Upload size={16} className="inline"/> Vincular áudio<input aria-label="Vincular áudio" type="file" accept="audio/*,.wav,.mp3,.m4a,.webm" disabled={!!busy} className="sr-only" onChange={event=>{const files=Array.from(event.target.files);event.target.value="";void loadAudio(files);}}/></label>
             <label className={"rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600 "+(busy?"opacity-50":"cursor-pointer")}><Upload size={16} className="inline"/> Importar WAVs do roteiro<input aria-label="Vincular áudios em lote pelo ID" type="file" multiple accept="audio/*,.wav,.mp3,.m4a,.webm" disabled={!!busy} className="sr-only" onChange={event=>{const files=Array.from(event.target.files);event.target.value="";void loadAudio(files,true);}}/></label>

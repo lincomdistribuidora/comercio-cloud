@@ -3,6 +3,7 @@ import { resolve as resolvePath } from "node:path";
 import react from "@vitejs/plugin-react";
 import { localDevelopmentServer } from "./server/localDevelopmentServer.js";
 import { studioVideoExportPlugin } from "./server/studioVideoExport.js";
+import { studioMediaToolsPlugin } from "./server/studioMediaTools.js";
 import { studioNativeVoicePlugin } from "./server/studioNativeVoice.js";
 import { offlineBuildPlugin } from "./scripts/offline-build-plugin.js";
 export default defineConfig(({ mode }) => {
@@ -29,7 +30,7 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
-      ...(mode === "emulator" || mode === "local" ? [studioNativeVoicePlugin(),studioVideoExportPlugin()] : []),
+      ...(mode === "emulator" || mode === "local" ? [studioNativeVoicePlugin(),studioVideoExportPlugin(),studioMediaToolsPlugin()] : []),
       offlineBuildPlugin(),
       ...(mode === "e2e" ? [] : [localDevelopmentServer({
         instagramConfig: {

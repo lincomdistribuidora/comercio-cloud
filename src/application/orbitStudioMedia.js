@@ -50,9 +50,10 @@ export async function openStudioMedia(blob, type, knownSeconds = 0) {
     return {element,type,seconds:Math.min(seconds,MAX_DURATION),dispose};
   }catch(cause){dispose();throw cause;}
 }
-export function startStudioMedia(resource) {
+export function startStudioMedia(resource, offset = 0) {
   if(resource?.type!=="video")return Promise.resolve();
-  resource.element.currentTime=0;
+  const position=Math.min(Math.max(0,resource.seconds-.04),Math.max(0,offset));
+  if(Math.abs(resource.element.currentTime-position)>.02)resource.element.currentTime=position;
   return resource.element.play();
 }
 export function pauseStudioMedia(resource, reset=false) {
@@ -60,5 +61,29 @@ export function pauseStudioMedia(resource, reset=false) {
 }
 export function displayRecordingFormat(Recorder=globalThis.MediaRecorder) {
   if(!Recorder?.isTypeSupported)return "";
-  return ["video/webm;codecs=vp8","video/webm","video/mp4"].find(mime=>Recorder.isTypeSupported(mime))||"";
+  return ["video/webm;codecs=vp8,opus","video/webm","video/mp4"].find(mime=>Recorder.isTypeSupported(mime))||"";
+}
+
+// Mix microphone and shared audio into a single track for MediaRecorder.
+export async function mixStudioCapture(display, microphone) {
+  const tracks = [...display.getAudioTracks(), ...(microphone?.getAudioTracks() || [])];
+  let context;
+  try {
+    let audio = tracks;
+    if (tracks.length > 1) {
+      context = new AudioContext();
+      await context.resume();
+      const output = context.createMediaStreamDestination();
+      for (const track of tracks) context.createMediaStreamSource(new MediaStream([track])).connect(output);
+      audio = output.stream.getAudioTracks();
+    }
+    const stream = new MediaStream([...display.getVideoTracks(), ...audio]);
+    return {stream, dispose() {
+      for (const track of new Set([...display.getTracks(), ...(microphone?.getTracks() || []), ...stream.getTracks()])) track.stop();
+      if (context && context.state !== "closed") void context.close().catch(()=>{});
+    }};
+  } catch (error) {
+    if (context && context.state !== "closed") void context.close().catch(()=>{});
+    throw error;
+  }
 }

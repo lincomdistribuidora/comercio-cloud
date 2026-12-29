@@ -1,3 +1,9 @@
+## 0.86.0
+
+- Estúdio do Órbit: captura de janela/aba com microfone e áudio compartilhado opcional, mixagem local e preservação dos arquivos originais.
+- Linha do tempo por cenas com corte de vídeo e de narração, posição e volume das faixas, legenda com horários e cursor de prévia, importação/exportação SRT e voz local sincronizada por legenda.
+- Transcrição opcional de áudio/vídeo com Whisper local e FFmpeg, sem envio ao Firebase nem custos de API. Guia de instalação e uso em docs/ESTUDIO_LINHA_DO_TEMPO.md.
+
 ## 0.85.6
 
 - Ajusta o teste de backup no navegador para abrir os cards recolhíveis de exportação e restauração antes de interagir com os formulários.
