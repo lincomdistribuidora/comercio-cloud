@@ -178,7 +178,9 @@ test("autorização real, escopo, catálogo do proprietário e PDV do vendedor s
 
 test("admin: simulação interna por ID sem chamado, atualização da cópia e encerramento auditado",async({browser})=>{
   const {db}=await adminServices();
-  const admin=await browserSession(browser,accounts.admin,"/#/app");
+  // The public route /#/app does not present the login form to an anonymous
+  // visitor. Use the same authenticated entry as the other admin scenarios.
+  const admin=await browserSession(browser,accounts.admin);
   const {page,context}=admin;
   const sessions=db.collection("platformSimulationSessions").where("actorUid","==",accounts.admin.uid).where("tenantId","==",tenant);
   const known=new Set((await sessions.get()).docs.map(doc=>doc.id));
@@ -186,6 +188,7 @@ test("admin: simulação interna por ID sem chamado, atualização da cópia e e
   const original=db.doc("tenants/"+tenant+"/products/p05");
   const originalStock=(await original.get()).data().stock;
   try{
+    await page.goto("/#/app");
     const sidebar=page.locator("#platform-sidebar");
     await expect(sidebar).toBeVisible({timeout:60000});
     await sidebar.getByRole("button",{name:"Minhas empresas de teste",exact:true}).click();
