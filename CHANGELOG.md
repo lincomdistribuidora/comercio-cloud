@@ -1,3 +1,7 @@
+## 0.85.6
+
+- Ajusta o teste de backup no navegador para abrir os cards recolhíveis de exportação e restauração antes de interagir com os formulários.
+
 ## 0.85.5
 
 - Corrige a validação do backup para estoque negativo histórico, vendas canceladas, pagamentos personalizados, perfis imobiliários e de transporte e configurações de empresas antigas.

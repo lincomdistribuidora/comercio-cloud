@@ -200,7 +200,10 @@ test("backup manual do proprietário: download, módulos especializados e prévi
     await page.getByRole("button",{name:"Buscar no menu",exact:true}).click();
     await page.getByRole("dialog",{name:"Encontrar uma tela"}).getByRole("textbox").fill("Backup");
     await page.getByRole("dialog",{name:"Encontrar uma tela"}).getByRole("button",{name:"Backup e restauração",exact:true}).click();
-    await page.getByLabel("Formato do download",{exact:true}).selectOption("json");
+    const format=page.getByLabel("Formato do download",{exact:true});
+    await expect(page.locator("summary").filter({hasText:"Conteúdo do backup"})).toBeVisible();
+    if (!(await format.isVisible())) await page.locator("summary").filter({hasText:"Conteúdo do backup"}).click();
+    await format.selectOption("json");
     const pending=page.waitForEvent("download",{timeout:90000});
     await page.getByRole("button",{name:"Baixar backup",exact:true}).click();
     const download=await pending;
@@ -214,7 +217,11 @@ test("backup manual do proprietário: download, módulos especializados e prévi
     expect(raw).not.toContain("EMPRESA ALHEIA");
     expect(backup.data.settings.ownerUid).toBeUndefined();
     await page.getByRole("button",{name:"Restaurar backup",exact:true}).click();
-    await page.locator('input[type="file"]').setInputFiles({name:"orbita-backup.json",mimeType:"application/json",buffer:Buffer.from(raw)});
+    const file=page.getByLabel("Arquivo de backup (.json ou .zip)",{exact:true});
+    await expect(page.locator("summary").filter({hasText:"Conferir restauração"})).toBeVisible();
+    if (!(await file.isVisible())) await page.locator("summary").filter({hasText:"Conferir restauração"}).click();
+    await expect(file).toBeVisible();
+    await file.setInputFiles({name:"orbita-backup.json",mimeType:"application/json",buffer:Buffer.from(raw)});
     await expect(page.getByRole("cell",{name:"RH e recrutamento",exact:true})).toBeVisible({timeout:60000});
     await expect(page.getByRole("cell",{name:"Transporte",exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:"Confirmar e substituir dados",exact:true})).toBeDisabled();
