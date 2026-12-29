@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Card, Button, Field } from "./ui";
 import { PONTUAL_FILE_LIMIT, PONTUAL_BATCH_SIZE, parsePontualKml } from "../domain/transportPontual";
-import { readEmployeeCsv, previewEmployeeImport, employeeRoleChoices } from "../domain/transportEmployeeImport";
+import { readEmployeeCsv, previewEmployeeImport, employeeRoleChoices, employeeStatusChoices } from "../domain/transportEmployeeImport";
 
 const mark = (valid) => valid ? "!border-emerald-500" : "!border-amber-500";
 const count = value => new Intl.NumberFormat("pt-BR").format(value);
@@ -134,35 +134,64 @@ export function TransportWorkRules({ api, tenantId }) {
   </Card>;
 }
 const importFields=[["employeeCode","Matrícula",true],["name","Nome",true],["role","Função/cargo",true],["phone","Telefone",false],["email","E-mail",false],["active","Situação ativa",false]];
+const statusLabel={active:"Ativo",inactive:"Inativo",preserve:"Não alterar (novos: ativos)",unresolved:"Revisão obrigatória"};
 export function TransportEmployeeImporter({ api,tenantId,onImported }) {
-  const [source,setSource]=useState(null), [mapping,setMapping]=useState({}),[roleMap,setRoleMap]=useState({}), [busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
-  const preview=useMemo(()=>source?previewEmployeeImport(source,mapping,roleMap):null,[source,mapping,roleMap]);
+  const [source,setSource]=useState(null), [filename,setFilename]=useState(""), [mapping,setMapping]=useState({}),[roleMap,setRoleMap]=useState({}),[statusMap,setStatusMap]=useState({}), [busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
+  const preview=useMemo(()=>source?previewEmployeeImport(source,mapping,roleMap,statusMap):null,[source,mapping,roleMap,statusMap]);
   const roles=useMemo(()=>source&&mapping.role>=0?[...new Set(source.records.map(r=>r[mapping.role]).filter(Boolean))].sort():[],[source,mapping.role]);
+  const pendingStatuses=preview?.statusGroups.filter(group=>group.resolution==="unresolved")||[];
+  function changeColumn(key,column){
+    setMapping(current=>({...current,[key]:column}));
+    if(key==="role")setRoleMap({});
+    if(key==="active")setStatusMap({});
+  }
   async function select(file){
-    if(!file)return;setBusy(true);setError("");setMessage("");setSource(null);setRoleMap({});
+    if(!file)return;setBusy(true);setError("");setMessage("");setSource(null);setFilename("");setRoleMap({});setStatusMap({});
     try{if(file.size>10*1024*1024)throw new Error("Selecione um CSV de até 10 MB.");const buffer=await file.arrayBuffer();let text;try{text=new TextDecoder("utf-8",{fatal:true}).decode(buffer);}catch{text=new TextDecoder("windows-1252").decode(buffer);}
-      const result=readEmployeeCsv(text);setSource(result);setMapping(result.mapping);
+      const result=readEmployeeCsv(text);setSource(result);setMapping(result.mapping);setFilename(file.name);
     }catch(cause){setError(cause.message);}finally{setBusy(false);}
   }
   async function commit(){
-    if(!preview?.rows.length||preview.errors.length||!window.confirm("Importar "+count(preview.rows.length)+" colaboradores? Matrículas existentes serão atualizadas pelos campos mapeados."))return;
+    if(!preview?.rows.length||preview.errors.length||pendingStatuses.length)return;
+    const summary=preview.statusSummary;
+    if(!window.confirm("Importar "+count(preview.rows.length)+" colaboradores? Ativos: "+count(summary.active)+"; inativos: "+count(summary.inactive)+"; sem alteração de situação (novos ativos): "+count(summary.preserve)+". Matrículas existentes serão atualizadas pelos campos mapeados."))return;
     setBusy(true);setError("");let processed=0;const total={created:0,updated:0,skipped:0,conflicts:0};const conflicts=[];
     try{for(let i=0;i<preview.rows.length;i+=40){
       const result=(await api({action:"importEmployees",tenantId,rows:preview.rows.slice(i,i+40)})).data;
       for(const key of ["created","updated","skipped"])total[key]+=result[key]||0;total.conflicts+=result.conflicts?.length||0;conflicts.push(...(result.conflicts||[]));processed=Math.min(i+40,preview.rows.length);
       setMessage(count(processed)+" / "+count(preview.rows.length)+" processados · novos "+count(total.created)+" · atualizados "+count(total.updated)+" · iguais "+count(total.skipped)+" · conflitos "+count(total.conflicts));
-    }if(conflicts.length)setError("Matrículas com conflitos preservadas: "+conflicts.slice(0,30).join(", "));setSource(null);await onImported();}
+    }if(conflicts.length)setError("Matrículas com conflitos preservadas: "+conflicts.slice(0,30).join(", "));setSource(null);setFilename("");await onImported();}
     catch(cause){setError((cause.message||"Erro de importação")+". "+count(processed)+" colaboradores processados. Reimporte para retomar.");}
     finally{setBusy(false);}
   }
   return <Card title="Importar colaboradores (Globus ou outro sistema)" description="Importação CSV mapeável por matrícula, nome e função, sem recriar colaboradores já cadastrados." defaultOpen={false}>
     <div className="space-y-3"><Notice error={error} message={message}/><Field label="Exportação CSV dos colaboradores" hint="Aceita ponto e vírgula, vírgula ou tabulação, UTF-8 ou Windows-1252."><input type="file" accept=".csv,.tsv,text/csv" disabled={busy} onChange={e=>{void select(e.target.files?.[0]);e.target.value="";}}/></Field>
-      {source&&<><p className="text-sm">{count(source.records.length)} registros identificados. Confira as colunas antes de importar.</p><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">{importFields.map(([key,label,required])=><Field key={key} label={label} required={required}><select disabled={busy} value={mapping[key]??-1} className={required?mark(mapping[key]>=0):""} onChange={e=>setMapping(m=>({...m,[key]:Number(e.target.value)}))}><option value={-1}>Não importar</option>{source.headers.map((h,i)=><option key={i} value={i}>{h||"Coluna "+(i+1)}</option>)}</select></Field>)}</div>
-      {!!roles.length&&<details className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><summary className="cursor-pointer font-semibold">Mapear nomes de funções ({count(roles.length)})</summary><div className="grid gap-2 sm:grid-cols-2 mt-3">{roles.map(role=><Field key={role} label={role}><select disabled={busy} value={roleMap[role]||""} onChange={e=>setRoleMap(m=>({...m,[role]:e.target.value}))}><option value="">Reconhecer automaticamente</option>{employeeRoleChoices.map(([code,label])=><option key={code} value={code}>{label}</option>)}</select></Field>)}</div></details>}
-      <p className="text-sm text-slate-500">Válidos: {count(preview.rows.length)} · Pendências: {count(preview.errors.length)}. As matrículas são texto para preservar zeros à esquerda.</p>
-      {preview.errors.length>0&&<div role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"><strong>Revise as pendências antes de importar</strong><ul>{preview.errors.slice(0,15).map((e,i)=><li key={i}>{e}</li>)}</ul></div>}
-      <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-slate-500"><th>Matrícula</th><th>Nome</th><th>Função</th></tr></thead><tbody>{preview.rows.slice(0,10).map(r=><tr key={r.employeeCode} className="border-t border-slate-200 dark:border-slate-700"><td>{r.employeeCode}</td><td>{r.name}</td><td>{employeeRoleChoices.find(([v])=>v===r.role)?.[1]||r.role}</td></tr>)}</tbody></table></div>
-      <Button type="button" disabled={busy||!preview.rows.length||Boolean(preview.errors.length)} onClick={commit}>Importar colaboradores</Button></>}
+      {source&&<>
+        <p className="break-words text-sm"><strong>{filename}</strong> · {count(source.records.length)} registros identificados{source.emptyRows>0?" · "+count(source.emptyRows)+" linhas vazias ignoradas":""}. Confira as colunas antes de importar.</p>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">{importFields.map(([key,label,required])=><Field key={key} label={label} required={required}><select disabled={busy} value={mapping[key]??-1} className={required?mark(mapping[key]>=0):""} onChange={e=>changeColumn(key,Number(e.target.value))}><option value={-1}>Não importar</option>{source.headers.map((h,i)=><option key={i} value={i}>{h||"Coluna "+(i+1)}</option>)}</select></Field>)}</div>
+        {!!roles.length&&<details className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><summary className="cursor-pointer font-semibold">Mapear nomes de funções ({count(roles.length)})</summary><div className="grid gap-2 sm:grid-cols-2 mt-3">{roles.map(role=><Field key={role} label={role}><select disabled={busy} value={roleMap[role]||""} onChange={e=>setRoleMap(m=>({...m,[role]:e.target.value}))}><option value="">Reconhecer automaticamente</option>{employeeRoleChoices.map(([code,label])=><option key={code} value={code}>{label}</option>)}</select></Field>)}</div></details>}
+        {preview.statusGroups.length>0&&<details open className={"rounded-xl border p-3 "+(pendingStatuses.length?"border-red-400 dark:border-red-800":"border-emerald-400 dark:border-emerald-800")}>
+          <summary className="cursor-pointer font-semibold">Mapear situações do arquivo ({count(preview.statusGroups.length)}) {pendingStatuses.length>0?"· "+count(pendingStatuses.length)+" a revisar":"· conferidas"}</summary>
+          <div className="mt-3 space-y-3">
+            <p className="text-sm text-slate-500">Confira as sugestões, inclusive A = Ativo. Códigos próprios, licenças, afastamentos e setores precisam de decisão da empresa. Nenhuma situação desconhecida é convertida automaticamente. Inativo impede a seleção normal do colaborador na escala, mas não o exclui nem altera vínculos de RH.</p>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{preview.statusGroups.map(group=><Field key={group.value} label={(group.value||"(Em branco)")+" · "+count(group.count)+" registro(s)"} required={group.resolution==="unresolved"} hint={group.resolution==="unresolved"?"Defina como importar este código.":statusLabel[group.resolution]}>
+              <select disabled={busy} value={Object.hasOwn(statusMap,group.value)?statusMap[group.value]:""} className={group.resolution==="unresolved"?"!border-red-500":"!border-emerald-500"} onChange={e=>setStatusMap(m=>({...m,[group.value]:e.target.value}))}>
+                <option value="">{group.automatic==="unresolved"?"Selecione a situação…":"Automático · "+statusLabel[group.automatic]}</option>
+                {employeeStatusChoices.map(([code,label])=><option key={code} value={code}>{label}</option>)}
+              </select>
+            </Field>)}</div>
+            <p className="text-xs text-slate-500">Não alterar situação preserva o cadastro existente; colaboradores novos entram ativos. A importação mantém apenas a situação ativa/inativa operacional, não o texto de afastamento/lotação nem datas de disponibilidade.</p>
+          </div>
+        </details>}
+        {mapping.active<0&&<p className="rounded-xl border border-amber-400 p-3 text-sm text-amber-800 dark:text-amber-200">Situação não mapeada: preserva cadastros existentes e cria novos como ativos. Confira se isso é adequado antes de importar.</p>}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 text-sm">
+          {[["Válidos",preview.rows.length],["Pendências",source.records.length-preview.rows.length],["Ativos",preview.statusSummary.active],["Inativos",preview.statusSummary.inactive],["Não alterar situação",preview.statusSummary.preserve]].map(([label,value])=><div key={label} className={"rounded-xl border p-3 "+(label==="Pendências"&&value?"border-red-400":"border-slate-200 dark:border-slate-700")}><p className="text-xs text-slate-500">{label}</p><strong className="text-lg tabular-nums">{count(value)}</strong></div>)}
+        </div>
+        <p className="text-xs text-slate-500">As matrículas são texto para preservar zeros à esquerda. Somente os campos mapeados serão enviados; datas de nascimento, admissão e sexo não são importados por esta tela.</p>
+        {preview.errors.length>0&&<div role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"><strong>Revise as pendências antes de importar</strong><ul>{preview.errors.slice(0,15).map((e,i)=><li key={i}>{e}</li>)}</ul>{preview.errors.length>15&&<p>Mais {count(preview.errors.length-15)} ocorrência(s) de validação.</p>}</div>}
+        {preview.rows.length>0&&<div className="overflow-x-auto"><p className="text-xs text-slate-500">Prévia dos primeiros {count(Math.min(10,preview.rows.length))} registros válidos.</p><table className="w-full text-sm"><thead><tr className="text-left text-slate-500"><th>Matrícula</th><th>Nome</th><th>Função</th><th>Situação a importar</th></tr></thead><tbody>{preview.rows.slice(0,10).map(r=><tr key={r.employeeCode} className="border-t border-slate-200 dark:border-slate-700"><td>{r.employeeCode}</td><td>{r.name}</td><td>{employeeRoleChoices.find(([v])=>v===r.role)?.[1]||r.role}</td><td>{statusLabel[r.active===true?"active":r.active===false?"inactive":"preserve"]}</td></tr>)}</tbody></table></div>}
+        <Button type="button" disabled={busy||!preview.rows.length||Boolean(preview.errors.length)||Boolean(pendingStatuses.length)} onClick={commit}>Importar {count(preview.rows.length)} colaboradores</Button>
+      </>}
       {busy&&<p role="status" className="text-sm text-slate-500">Processando… não feche esta tela.</p>}
     </div>
   </Card>;

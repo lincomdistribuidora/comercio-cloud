@@ -48,7 +48,7 @@ Em uma organização de transporte coletivo aprovada, habilite Planejamento, Esc
 
 ## 4. Montagem das jornadas
 
-Jornadas / escalas → Nova jornada. Escolher número/nome, função, grupo, categoria (efetivo, folguista, ferista ou reserva) e colaborador cadastrado ou referência manual de nome/matrícula. A busca de colaboradores usa o diretório operacional; carregar todos permite pesquisar além dos primeiros 500.
+Jornadas / escalas → Nova jornada. Escolher número/nome, função, grupo, categoria (efetivo, folguista, ferista ou reserva) e colaborador cadastrado ou referência manual de nome/matrícula. A busca de colaboradores usa o diretório operacional; carregar todos permite pesquisar além dos primeiros 500. Na importação CSV de colaboradores, CHAPA é reconhecida como matrícula e os valores de SITUACAO são mapeados para ativo/inativo operacional (ou não alterar). Confirme os códigos com a empresa antes de importar; licença ou afastamento sem período não substitui o quadro de disponibilidade e deve ser tratado em Equipe e folgas.
 
 - Jornada normal: uma ou mais pegadas com horários e vínculo opcional a diferentes tabelas. A soma considera apenas os intervalos explicitamente informados como trabalho.
 - Carro extra: duas pegadas do mesmo colaborador; sufixos iniciais A e B configuráveis; horários podem apontar para tabelas distintas, ou ficar sem vínculo enquanto a escala é preparada. O intervalo entre pegadas não conta como trabalho. Exemplo de teste: 05:00–09:00 + 13:00–16:00 = 07:00 de trabalho, 04:00 de intervalo e 11:00 de amplitude. Não é uma regra de convenção.

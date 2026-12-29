@@ -1,3 +1,8 @@
+## 0.87.3
+
+- Transporte coletivo: importação de colaboradores reconhece CHAPA como matrícula, apresenta nome do arquivo e contagem de linhas vazias, agrupa situações distintas e sugere A como ativo, com revisão e override por código.
+- Prévia de ativos/inativos/situação preservada, bloqueio de importação para valores desconhecidos sem mapeamento, alerta sobre novos cadastros ativos e validação de teste com 334 registros sintéticos. Os campos de situação permanecem no contrato existente, sem alterar backend.
+
 ## 0.87.2
 
 - Inventário de Functions: fluxo em cards expansíveis para consulta, interpretação, revisão individual de deploy e revalidação; contadores de atividade, recibos e status, busca, filtros e versão/commit/revisão comprovados.
