@@ -1,3 +1,4 @@
+import { noteSyncEvent } from "./syncDiagnostics.js";
 import { syncStore } from "../infrastructure/syncStore.js";
 import { isNetworkFailure, offlineEnabledKey, queueItems } from "./offlineSync.js";
 import { firebaseMediaStore } from "../infrastructure/firebaseMediaStore.js";
@@ -87,17 +88,23 @@ export function syncDevice(uid, tenant, repository, force = false) {
     if (prefs.folder) {
       const handle = (await syncStore.get(key("folder", uid, tenant)))?.value;
       if (!handle || await handle.queryPermission({ mode: "readwrite" }) !== "granted")
-        throw Error("Autorize novamente o acesso à pasta para atualizar o JSON.");
+        {
+          noteSyncEvent(uid, tenant, "folder", "folder-permission");
+          throw Object.assign(Error("Autorize novamente o acesso à pasta para atualizar o JSON."), { code: "folder-permission" });
+        }
       const signature = JSON.stringify([backup.source.revision, pendingOperations,
         media.map(({ id, category, scopeId, status }) => [id, category, scopeId, status])]);
       const previous = (await syncStore.get(key("file-signature", uid, tenant)))?.value;
       if (force || previous !== signature) {
         await exportFolder(handle, backup, pendingOperations, media);
         await syncStore.put(key("file-signature", uid, tenant), signature);
+        noteSyncEvent(uid, tenant, "folder");
       }
     }
+    noteSyncEvent(uid, tenant, "backup");
     await syncStore.put(key("device-status", uid, tenant), { at: new Date().toISOString(), revision: backup.source.revision });
   })().catch(async (error) => {
+    if (error.code !== "folder-permission") noteSyncEvent(uid, tenant, "backup", error.code || "unknown");
     const statusKey = key("device-status",uid,tenant);
     const previous = (await syncStore.get(statusKey))?.value || {};
     await syncStore.put(statusKey, { ...previous, error:error.message });

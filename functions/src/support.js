@@ -1,3 +1,5 @@
+import { handleSupportAssistance } from "./supportAssistance.js";
+import { sanitizeSyncDiagnostics } from "./domain/supportDiagnostics.js";
 import { randomUUID } from "node:crypto";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
@@ -30,6 +32,7 @@ function sanitizeDiagnostics(raw) {
     appVersion: diagnosticText(raw.appVersion || "", 40),
     userAgent: diagnosticText(raw.userAgent || "", 300),
     occurredAt: diagnosticText(raw.occurredAt || "", 40),
+    ...(raw.sync ? { sync: sanitizeSyncDiagnostics(raw.sync) } : {}),
     errors: errors.map(item => ({
       kind: diagnosticText(item?.kind || "frontend", 40),
       message: diagnosticText(item?.message || "Erro sem mensagem", 1000),
@@ -89,6 +92,8 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
   const uid = req.auth.uid;
   const admin = isPlatformOperator(req.auth.token);
   const action = req.data?.action || "list";
+
+  if (typeof action === "string" && action.startsWith("assist")) return handleSupportAssistance(db, req, admin);
 
   if (action === "report_error") {
     const diagnostics = sanitizeDiagnostics(req.data?.diagnostics);
@@ -260,12 +265,18 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
     if (!snapshot.exists) fail("Chamado não encontrado.", "not-found");
     if (snapshot.get("errorReport") === true && ["resolved", "closed"].includes(status) && !note)
       fail("Registre o teste de validação antes de concluir este erro.", "failed-precondition");
-    await ref.update({
+    const batch = db.batch();
+    batch.update(ref, {
       status,
       priority:req.data?.priority && ["low","normal","high","urgent"].includes(req.data.priority) ? req.data.priority : snapshot.get("priority"),
       history:FieldValue.arrayUnion({status, note, actorUid:uid, createdAt:new Date().toISOString()}),
       updatedAt:FieldValue.serverTimestamp(),
     });
+    if (["resolved", "closed"].includes(status)) {
+      // Do not retain the image, diagnostics or request after closing a ticket.
+      batch.delete(ref.collection("assistance").doc("current"));
+    }
+    await batch.commit();
     if (snapshot.get("requesterUid") !== uid && status !== snapshot.get("status"))
       await notifyTicketOwner(db, snapshot.data(), "Atualização do suporte Órbita", "O chamado " + snapshot.get("number") + " agora está: " + status + ".");
     return {saved:true};

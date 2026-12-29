@@ -1,3 +1,5 @@
+import { noteSyncEvent } from "./syncDiagnostics.js";
+import { isProductReviewable, productEditSnapshot } from "../../functions/src/domain/productEditConflict.js";
 import { OFFLINE_COMMANDS } from "../../functions/src/domain/offlineCommands.js";
 import { syncStore, syncTransaction } from "../infrastructure/syncStore.js";
 
@@ -66,9 +68,11 @@ export async function flushQueue(uid, tenantId, send, currentUid) {
       try {
         const result = await send(item);
         await syncStore.update({ ...item, status: "synced", result, syncedAt: new Date().toISOString() });
+        noteSyncEvent(uid, tenantId, "queue");
         announce();
       } catch (error) {
         if (currentUid() !== uid) break;
+        noteSyncEvent(uid, tenantId, "queue", error.code || "unknown");
         if (isNetworkFailure(error)) break;
         await syncStore.update({ ...item, status: "failed", error: error.message || String(error), errorCode: error.code || "" });
         announce();
@@ -83,6 +87,7 @@ export async function flushQueue(uid, tenantId, send, currentUid) {
 export async function retryQueueItem(uid, tenantId, seq) {
   const item = await syncStore.item(seq);
   if (item?.scope !== scope(uid, tenantId) || item.status !== "failed") throw Error("Operação inválida.");
+  if (isProductReviewable(item)) throw Error("Revise os dados do produto antes de reenviar.");
   await syncStore.update({ ...item, status: "pending", error: "" });
   announce();
 }
@@ -91,4 +96,26 @@ export async function discardQueueItem(uid, tenantId, seq) {
   if (item?.scope !== scope(uid, tenantId) || item.status !== "failed") throw Error("Somente operações com falha podem ser descartadas.");
   await syncStore.remove(seq);
   announce();
+}
+
+
+// A revisão mantém o identificador original (a deduplicação do servidor continua
+// protegendo contra uma operação já aplicada) e não altera contagens/vendas.
+export async function resolveProductConflict(uid, tenantId, seq, commandId, reviewedProduct) {
+  const token = crypto.randomUUID(), key = scope(uid, tenantId);
+  if (!(await acquire(key, token))) throw Error("A fila está sendo sincronizada. Tente novamente.");
+  try {
+    const item = await syncStore.item(seq);
+    if (item?.scope !== key || item.commandId !== commandId || !isProductReviewable(item) ||
+        !reviewedProduct || reviewedProduct.id !== item.payload.id || reviewedProduct.archived)
+      throw Error("A operação ou o produto mudou. Revise novamente.");
+    await syncStore.update({ ...item, payload: { ...item.payload, baseProduct: productEditSnapshot(reviewedProduct) },
+      status: "pending", error: "", errorCode: "", reviewedAt: new Date().toISOString() });
+    announce();
+  } finally { await release(key, token); }
+}
+export async function exportPendingQueue(uid, tenantId) {
+  if (!uid || !tenantId) throw Error("Sessão inválida.");
+  const operations = (await queueItems(uid, tenantId)).filter(item => item.status !== "synced");
+  return { format: "orbita-pending-queue-v1", exportedAt: new Date().toISOString(), uid, tenantId, operations };
 }

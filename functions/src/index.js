@@ -15,6 +15,7 @@ import { tenantSectors, teamModuleEnabled } from "./domain/tenantSectors.js";
 import { validateStockEntryReasons } from "./domain/stockReasons.js";
 import { validatePaymentPrices, productUnitPrice, paymentChoices, customPaymentId, validatePaymentMethods, productDiscountEnabled } from "./domain/paymentPrices.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { productEditSnapshot, PRODUCT_CONFLICT_MESSAGE } from "./domain/productEditConflict.js";
 import { OFFLINE_COMMANDS, validCommandId } from "./domain/offlineCommands.js";
 import { defineSecret } from "firebase-functions/params";
 import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayout.js";
@@ -922,7 +923,7 @@ async function handleCommand(req, meter) {
           fail("Identificador de operação já utilizado.", "already-exists");
         return receipt.get("result");
       }
-      if ((["product", "property"].includes(action) && p.id || ["settings","stockPolicy","websiteSettings","barbershopSettings"].includes(action)) && Number.isSafeInteger(req.data?.baseRevision) &&
+      if (((action === "property" || (action === "product" && p.baseProduct === undefined)) && p.id || ["settings","stockPolicy","websiteSettings","barbershopSettings"].includes(action)) && Number.isSafeInteger(req.data?.baseRevision) &&
           req.data.baseRevision !== (Number(settings.workspaceRevision) || 0))
         fail("A empresa mudou desde a edição. Atualize os dados e revise o cadastro antes de reenviar.", "failed-precondition");
     }
@@ -1050,6 +1051,12 @@ async function handleCommand(req, meter) {
       const r = ref("products", p.id ? identifier(p.id) : undefined);
       const old = await meteredGet(tx, r);
       const previous = old.data() || {};
+      if (p.baseProduct !== undefined) {
+        if (typeof p.baseProduct !== "string" || p.baseProduct.length > 50000 || !p.id)
+          fail("Base da edição inválida.");
+        if (!old.exists || previous.archived || productEditSnapshot(previous) !== p.baseProduct)
+          fail(PRODUCT_CONFLICT_MESSAGE, "failed-precondition");
+      }
       const hasField = (name) => Object.prototype.hasOwnProperty.call(p, name);
       const optionalText = (name, max) => hasField(name)
         ? text(p[name] || "", max, false)
