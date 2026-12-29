@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { accounts, password, seed, adminServices, tenant, ticket } from "./fixture.mjs";
+import { readFile } from "node:fs/promises";
+import { accounts, password, seed, adminServices, tenant, otherTenant, ticket } from "./fixture.mjs";
 
 const url="/#/suporte?tenantId="+tenant;
 async function login(page,account,path=url) {
@@ -176,4 +177,55 @@ test("vendedor real: consulta, busca além dos quatro itens e filtro de estoque"
     await page.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto sincronizado E2E");
     await expect(page.getByRole("button",{name:"Adicionar Produto sincronizado E2E",exact:true})).toBeVisible();
   } finally {await db.doc("tenants/"+tenant+"/products/new_test").delete();await db.doc("tenants/"+tenant).update({workspaceRevision:12});await seller.context.close();}
+});
+
+
+test("backup manual do proprietário: download, módulos especializados e prévia sem alterar Firebase", async ({browser})=>{
+  const {db}=await adminServices();
+  const base="tenants/"+tenant+"/", paths=[
+    "private/recruitment","private/recruitment/jobs/j1/applications/a1","private/recruitment/jobs/j1/applications/a1/resume/0",
+    "private/recruitment/people/p1","private/recruitment/people/p1/development/f1",
+    "transportData/scaleModels/records/m1","transportData/scaleModels/records/m1/tables/t1","transportData/scaleModels/records/m1/tables/t1/history/1",
+    "quality/managementSystem","communicationThreads/direct_e1/messages/m1",
+  ];
+  const batch=db.batch();
+  for(const path of paths) batch.set(db.doc(base+path),{name:"Registro de backup fictício",...(path.endsWith("resume/0")?{bytes:Buffer.from("%PDF-")}:{})});
+  batch.set(db.doc(base+"private/recruitment/limits/rate"),{test:"EXCLUIR LIMITE"});
+  batch.set(db.doc("tenants/"+otherTenant+"/private/recruitment"),{test:"EMPRESA ALHEIA"});
+  await batch.commit();
+  const owner=await browserSession(browser,accounts.owner,"/#/login");
+  try {
+    const page=owner.page;
+    await expect(page).toHaveURL(/#\/app$/,{timeout:60000});
+    await page.getByRole("button",{name:"Buscar no menu",exact:true}).click();
+    await page.getByRole("dialog",{name:"Encontrar uma tela"}).getByRole("textbox").fill("Backup");
+    await page.getByRole("dialog",{name:"Encontrar uma tela"}).getByRole("button",{name:"Backup e restauração",exact:true}).click();
+    await page.getByLabel("Formato do download",{exact:true}).selectOption("json");
+    const pending=page.waitForEvent("download",{timeout:90000});
+    await page.getByRole("button",{name:"Baixar backup",exact:true}).click();
+    const download=await pending;
+    const path=await download.path();
+    const raw=await readFile(path,"utf8"), backup=JSON.parse(raw);
+    expect(backup.source.scope).toBe("firebase-manual");
+    expect(backup.data.products).toHaveLength(24);
+    expect(backup.data.specializedGroups.flatMap(g=>g.records.map(r=>r.path)).sort()).toEqual([...paths].sort());
+    expect(backup.data.specializedGroups[0].records.find(r=>r.path.endsWith("resume/0")).data.bytes.base64).toBe("JVBERi0=");
+    expect(raw).not.toContain("EXCLUIR LIMITE");
+    expect(raw).not.toContain("EMPRESA ALHEIA");
+    expect(backup.data.settings.ownerUid).toBeUndefined();
+    await page.getByRole("button",{name:"Restaurar backup",exact:true}).click();
+    await page.locator('input[type="file"]').setInputFiles({name:"orbita-backup.json",mimeType:"application/json",buffer:Buffer.from(raw)});
+    await expect(page.getByRole("cell",{name:"RH e recrutamento",exact:true})).toBeVisible({timeout:60000});
+    await expect(page.getByRole("cell",{name:"Transporte",exact:true})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Confirmar e substituir dados",exact:true})).toBeDisabled();
+    expect((await db.collection(base+"products").get()).size).toBe(24);
+    expect((await db.doc(base+"private/recruitment/people/p1").get()).exists).toBe(true);
+  } finally {
+    await owner.context.close();
+    const clean=db.batch();
+    for(const path of paths) clean.delete(db.doc(base+path));
+    clean.delete(db.doc(base+"private/recruitment/limits/rate"));
+    clean.delete(db.doc("tenants/"+otherTenant+"/private/recruitment"));
+    await clean.commit();
+  }
 });

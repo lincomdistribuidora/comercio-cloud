@@ -201,6 +201,7 @@ export function BackupRestore({
             </div>
           )}
           <p className="my-5 text-sm">{f("formatHint")}</p>
+          {isFirebase && <p className="mb-4 text-sm">{f("cloudCoverage")}</p>}
           <p className="mb-5 text-sm">{f("credentials")}</p>
           <Button
             disabled={busy || (format === "zip" && !json && !csv && !media)}
@@ -212,7 +213,7 @@ export function BackupRestore({
       ) : (
         <Card title={f("restoreTitle")}>
           <p className="mb-5 text-sm">{f("restoreHint")}</p>
-          {isFirebase && <p role="status" className="mb-4 text-sm">A restauração no Firebase ainda não está disponível. Você pode conferir um backup antes de restaurar no modo local.</p>}
+          {isFirebase && <p role="status" className="mb-4 text-sm">{f("cloudRestoreUnavailable")}</p>}
           <Field
             label={f("file")}
             type="file"
@@ -238,7 +239,7 @@ export function BackupRestore({
               </p>
               <Table headers={[f("collection"), f("count")]}>
                 {Object.entries(preview.backup.data)
-                  .filter(([, v]) => Array.isArray(v))
+                  .filter(([key, v]) => key !== "specializedGroups" && Array.isArray(v))
                   .map(([key, rows]) => (
                     <tr key={key}>
                       <Cell>
@@ -247,6 +248,7 @@ export function BackupRestore({
                       <Cell>{rows.length}</Cell>
                     </tr>
                   ))}
+                {(preview.backup.data.specializedGroups || []).map(group => <tr key={group.group}><Cell>{t("backup.specialized." + group.group)}</Cell><Cell>{group.records.length}</Cell></tr>)}
               </Table>
               <p>
                 {preview.mediaIncluded
@@ -254,13 +256,14 @@ export function BackupRestore({
                   : f("keepMedia")}
               </p>
               <p className="text-sm">{f("credentials")}</p>
+              {!isFirebase && ["firebase-manual","firebase-device"].includes(preview.backup.source?.scope) && <p role="status" className="text-sm">{f("cloudRestoreUnavailable")}</p>}
               <Field
                 label={f("confirmation") + " " + tenantName}
                 value={confirmation}
                 onChange={(e) => setConfirmation(e.target.value)}
               />
               <Button
-                disabled={busy || confirmation !== tenantName || isFirebase}
+                disabled={busy || confirmation !== tenantName || isFirebase || ["firebase-manual","firebase-device"].includes(preview.backup.source?.scope)}
                 onClick={async () => {
                   setBusy(true);
                   setError("");
@@ -285,4 +288,5 @@ export function BackupRestore({
     </div>
   );
 }
+
 

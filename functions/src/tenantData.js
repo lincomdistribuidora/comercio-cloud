@@ -1,5 +1,7 @@
 import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
+import { backupSettings } from "./domain/backupCoverage.js";
+import { exportSpecializedGroup } from "./backupSpecialized.js";
 
 export const TENANT_DATA_COLLECTIONS = [
   "products", "customers", "suppliers", "sales", "movements", "entries",
@@ -11,13 +13,6 @@ const BACKUP_COLLECTIONS = [
   "employees", "customerLedger", "employeeLedger", "imports", "receipts", "tables", "menus",
   "properties", "serviceVisits", "appointments", "loyaltyVisits",
   "cashRegister", "cashRegisterHistory",
-];
-const BACKUP_SETTINGS = [
-  "name", "sector", "sectors", "enabledModules", "currency", "locale", "salePolicy",
-  "allowNegativeStock", "allowAnonymousCardPayments", "allowUninvoicedPurchases", "loginMethods", "location", "website",
-  "tablesEnabled", "logoId", "publicSite", "productIcons", "productCategories",
-  "requireVoiceProfile", "fontFamily", "accessibilityProfile", "backgroundColor", "accentColor", "appearanceThemes", "appearanceThemeId", "appearanceDefaultMode",
-  "accountSlug", "storeSlug",
 ];
 const PAGE_SIZE = 100;
 const MAX_SELECTED_IDS = 5000;
@@ -139,12 +134,13 @@ export async function tenantData(db, req, meter) {
   if (action === "backupInfo") {
     return {
       tenantId: tid, name: settings.name, revision: Number(settings.workspaceRevision) || 0,
-      settings: Object.fromEntries(BACKUP_SETTINGS.filter((key) => settings[key] !== undefined).map((key) => [key, settings[key]])),
+      settings: backupSettings(settings),
     };
   }
+  if (action === "backupSpecialized") return exportSpecializedGroup(tenant, req.data?.group, meter);
   if (action === "backupPage") {
     const name = req.data?.collection, cursor = req.data?.cursor;
-    if (!BACKUP_COLLECTIONS.includes(name) || (cursor != null && !validTenantId(cursor)))
+    if (!BACKUP_COLLECTIONS.includes(name) || (cursor != null && (typeof cursor !== "string" || !cursor || cursor.includes("/") || [".",".."].includes(cursor) || Buffer.byteLength(cursor)>1500)))
       fail("Página de backup inválida.", "invalid-argument");
     let query = tenant.collection(name).orderBy(FieldPath.documentId()).limit(PAGE_SIZE);
     if (cursor) query = query.startAfter(cursor);
@@ -155,7 +151,7 @@ export async function tenantData(db, req, meter) {
         const record = doc.data();
         if (name !== "employees") return { ...record, id: doc.id };
         const { password: _password, credential: _credential, hasLocalPassword: _localPassword,
-          voiceProfile: _voiceProfile, voiceConsent: _voiceConsent, uid: _uid, ...safe } = record;
+          voiceProfile: _voiceProfile, voiceConsent: _voiceConsent, uid: _uid, storeAccessUid: _storeAccessUid, storePasswordEnabled: _storePasswordEnabled, ...safe } = record;
         return { ...safe, id: doc.id };
       }),
       nextCursor: page.size === PAGE_SIZE ? page.docs.at(-1).id : null,
@@ -248,4 +244,5 @@ export async function tenantData(db, req, meter) {
   }
   fail("Ação de gerenciamento de dados desconhecida.", "invalid-argument");
 }
+
 

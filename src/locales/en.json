@@ -1301,12 +1301,20 @@
     "readOnly": "Historical sale for reference only. Does not change inventory, cash, or debt. To collect a past amount, use the customer account."
   },
   "backup": {
+    "cloudCoverage": "Manual JSON or ZIP with JSON also includes private recruitment, transport, quality and internal communication data. Store the file securely. Excel/CSV are partial reports and cannot be restored.",
+    "cloudRestoreUnavailable": "Firebase restoration is not enabled; the file can be checked but does not alter the company. Specialized modules cannot be restored in local mode.",
+    "specialized": {
+      "recruitment": "HR and recruitment",
+      "transport": "Transport",
+      "quality": "Quality",
+      "communication": "Internal communication"
+    },
     "unit": "Current business/branch",
     "export": "Create backup",
     "restore": "Restore backup",
     "choose": "Backup contents",
     "format": "Download format",
-    "json": "JSON — complete data for restoration",
+    "json": "JSON — data copy for review",
     "csv": "CSV — tables for spreadsheet review",
     "media": "Media — original files packaged separately in ZIP",
     "formatHint": "Media is always kept as original files in a ZIP, without base64. CSV contains separate tables for items, payments, and contacts; text over 30,000 characters is split into long_text.csv. CSV is for review only. Include JSON to restore a ZIP.",

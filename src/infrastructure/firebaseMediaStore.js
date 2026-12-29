@@ -185,7 +185,7 @@ export const firebaseMediaStore = {
         await offlineMediaStore.remove(uid,tenantId,item.category,item.scopeId,item.id);
     }
   },
-  async snapshot(tenantId) {
+  async snapshot(tenantId, {maxFiles=Infinity,maxBytes=Infinity} = {}) {
     const categories = ["logo","products","menus","files","customer-attachments","property-attachments","property-scenes","property-tours"];
     const groups = await Promise.all(categories.map(async category => {
       const isPublic = ["logo","menus","property-scenes","property-tours"].includes(category);
@@ -194,12 +194,20 @@ export const firebaseMediaStore = {
       const entries = ["property-attachments","property-scenes","property-tours"].includes(category)
         ? [...listing.items.map(item => ({ item, scopeId: "" })), ...(await Promise.all(listing.prefixes.map(async folder => (await listAll(folder)).items.map(item => ({ item, scopeId: folder.name }))))).flat()]
         : listing.items.map(item => ({ item, scopeId: "" }));
-      return Promise.all(entries.map(async ({ item, scopeId }) => {
-        const [metadata, bytes] = await Promise.all([getMetadata(item),getBytes(item)]);
-        return {tenantId,id:item.name,name:metadata.customMetadata?.name || item.name,size:metadata.size,type:metadata.contentType,date:metadata.customMetadata?.date || metadata.timeCreated,category,public:isPublic,scopeId,blob:new Blob([bytes],{type:metadata.contentType})};
-      }));
+      return entries.map(({item,scopeId})=>({item,scopeId,category,isPublic}));
     }));
-    return groups.flat();
+    const entries=groups.flat();
+    if(entries.length>maxFiles) throw Error("Muitas mídias no ZIP (limite "+maxFiles+").");
+    const meta=await Promise.all(entries.map(async entry=>({...entry,metadata:await getMetadata(entry.item)})));
+    if(meta.reduce((sum,entry)=>sum+Number(entry.metadata.size||0),0)>maxBytes)
+      throw Error("Mídias excedem o limite do ZIP. Nenhum backup parcial foi gerado.");
+    const records=[];
+    for(const {item,scopeId,category,isPublic,metadata} of meta) {
+      const bytes=await getBytes(item,metadata.size);
+      if(bytes.byteLength!==metadata.size) throw Error("Mídia alterada durante o backup. Tente novamente.");
+      records.push({tenantId,id:item.name,name:metadata.customMetadata?.name || item.name,size:metadata.size,type:metadata.contentType,date:metadata.customMetadata?.date || metadata.timeCreated,category,public:isPublic,scopeId,blob:new Blob([bytes],{type:metadata.contentType})});
+    }
+    return records;
   },
   async replace(tenantId, records) {
     const previous = await this.snapshot(tenantId);
@@ -224,4 +232,5 @@ export const firebaseMediaStore = {
   },
 };
 export const firebaseMediaEnabled = isFirebase;
+
 

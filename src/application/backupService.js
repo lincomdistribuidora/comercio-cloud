@@ -6,8 +6,6 @@ import { createArchive, readArchive } from "../infrastructure/backupArchive";
 import { validateBackup } from "../domain/backup";
 import { createWorkbook } from "../infrastructure/backupWorkbook.js";
 import { firebaseMediaStore } from "../infrastructure/firebaseMediaStore.js";
-import { offlineMediaStore } from "../infrastructure/offlineMediaStore.js";
-import { firebase } from "../infrastructure/firebase";
 /** Coordena a exportação autorizada de dados e mídias locais. */
 async function authorize(tenantId) {
   await repository.assertOwner(tenantId);
@@ -15,23 +13,21 @@ async function authorize(tenantId) {
 export const backupService = {
   async create(tenantId, options) {
     await authorize(tenantId);
-    const backup = await repository.exportBackup(tenantId);
+    const full = options.format === "json" || (options.format === "zip" && options.json !== false);
+    const backup = await repository.exportBackup(tenantId, {includeSpecialized:full});
+    if (full) validateBackup(backup);
     if (options.format === "xlsx")
       return { blob: new Blob([createWorkbook(backup)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), name: "orbita-dados.xlsx" };
-    if (options.format === "json")
-      return {
-        blob: new Blob([JSON.stringify(backup, null, 2)], {
-          type: "application/json",
-        }),
-        name: "orbita-backup.json",
-      };
+    if (options.format === "json") {
+      const blob = new Blob([JSON.stringify(backup,null,2)], {type:"application/json"});
+      if (blob.size > 20 * 1024 * 1024) throw Error("JSON acima de 20 MB. Use ZIP ou solicite um backup assistido.");
+      return {blob,name:"orbita-backup.json"};
+    }
     if (options.format === "csv")
       options = { ...options, json: false, csv: true, includeMedia: false };
     let media = [];
     if (options.includeMedia && isFirebase) {
-      await firebaseMediaStore.cacheAll(tenantId, backup);
-      media = (await offlineMediaStore.list(firebase.auth.currentUser.uid, tenantId))
-        .filter(item => item.status === "saved" && item.blob);
+      media = await firebaseMediaStore.snapshot(tenantId, {maxFiles:100,maxBytes:70*1024*1024});
     } else if (options.includeMedia) media = await localFileStore.snapshot(tenantId);
     const bytes = await createArchive(backup, media, options);
     return {
@@ -55,7 +51,7 @@ export const backupService = {
   },
   /** Em erro de gravação dos dados, compensa mídias para o retrato anterior. */
   async restore(tenantId, prepared) {
-    if (isFirebase) throw Error("A restauração no Firebase exige um procedimento de importação validado. Nenhum dado foi alterado.");
+    if (isFirebase || ["firebase-manual","firebase-device"].includes(prepared.backup?.source?.scope)) throw Error("A restauração deste backup do Firebase exige um procedimento de importação validado. Nenhum dado foi alterado.");
     await authorize(tenantId);
     validateBackup(prepared.backup);
     const original = await repository.exportBackup(tenantId),
@@ -80,4 +76,5 @@ export const backupService = {
     return true;
   },
 };
+
 

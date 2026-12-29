@@ -1,3 +1,10 @@
+## 0.85.5
+
+- Corrige a validação do backup para estoque negativo histórico, vendas canceladas, pagamentos personalizados, perfis imobiliários e de transporte e configurações de empresas antigas.
+- Amplia o backup manual JSON/ZIP com dados próprios de recrutamento e RH (inclusive currículos), transporte e escalas, qualidade e comunicação interna, sem incluir credenciais nem outros clientes; preserva o custo da cópia automática.
+- Valida integridade e limites do ZIP na exportação/leitura; o backup de mídia manual consulta os arquivos atuais do Storage. Mantém restauração Firebase bloqueada até existir um procedimento seguro e completo, com avisos explícitos.
+- Testes de regressão para todos os segmentos ativos, multi-segmento, isolamento de dados e download/prévia no navegador emulado.
+
 ## 0.85.4
 
 - Estabiliza o carregamento inicial de testes E2E servindo o bundle previamente compilado no modo emulado, sem ler arquivos dotenv locais, em vez de transformar módulos durante a primeira visita.

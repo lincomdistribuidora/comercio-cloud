@@ -823,12 +823,20 @@
     "readOnly": "Venda histórica somente para consulta. Não reaplica estoque, caixa ou dívida. Para receber valores antigos, use a conta do cliente."
   },
   "backup": {
+    "cloudCoverage": "Em JSON ou ZIP com JSON, o backup manual inclui também os dados privados de RH, transporte, qualidade e comunicação interna. Guarde o arquivo com segurança. Excel/CSV são relatórios parciais, não restauráveis.",
+    "cloudRestoreUnavailable": "A restauração no Firebase não está habilitada; o arquivo pode ser conferido, mas não altera a empresa. Os módulos especializados não podem ser restaurados no modo local.",
+    "specialized": {
+      "recruitment": "RH e recrutamento",
+      "transport": "Transporte",
+      "quality": "Qualidade",
+      "communication": "Comunicação interna"
+    },
     "unit": "Empresa/filial atual",
     "export": "Fazer backup",
     "restore": "Restaurar backup",
     "choose": "Conteúdo do backup",
     "format": "Formato do download",
-    "json": "JSON — dados completos para restauração",
+    "json": "JSON — cópia de dados para conferência",
     "csv": "CSV — tabelas para consulta em planilhas",
     "media": "Mídias — arquivos originais separados no ZIP",
     "formatHint": "Mídias sempre ficam em ZIP como arquivos originais, sem base64. CSV tem tabelas separadas para itens, pagamentos e contatos; textos acima de 30 mil caracteres ficam divididos em textos_longos.csv. CSV serve para consulta. Para restaurar um ZIP, inclua JSON.",

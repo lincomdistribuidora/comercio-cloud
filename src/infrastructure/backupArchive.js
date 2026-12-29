@@ -88,12 +88,17 @@ export async function createArchive(
       );
     }
   }
+  if (includeMedia && media.length > 100) throw Error("Muitas mídias no ZIP (limite 100).");
+  const mediaIds = new Set();
   if (includeMedia)
     for (const record of media) {
       if (!/^[a-zA-Z0-9-]{1,128}$/.test(record.id))
         throw Error("ID de mídia inválido.");
       const path = mediaPath(record);
+      if (mediaIds.has(record.id) || Object.hasOwn(files,path)) throw Error("IDs de mídia repetidos; solicite backup assistido.");
+      mediaIds.add(record.id);
       files[path] = new Uint8Array(await record.blob.arrayBuffer());
+      if (files[path].length !== record.size) throw Error("Tamanho de mídia inconsistente.");
       const { blob: _blob, tenantId: _tenantId, ...metadata } = record;
       manifest.media.push({ ...metadata, path });
     }
@@ -143,6 +148,7 @@ export async function readArchive(bytes) {
     throw Error("Manifesto inválido.");
   if (!manifest.hashes || typeof manifest.hashes !== "object")
     throw Error("Checksums ausentes.");
+  for (const path of Object.keys(manifest.hashes)) if (!Object.hasOwn(files,path) || path === "manifest.json") throw Error("Arquivo declarado ausente: " + path);
   for (const [path, bytes] of Object.entries(files)) {
     if (path === "manifest.json") continue;
     if (manifest.hashes[path] !== (await sha(bytes)))
@@ -163,3 +169,4 @@ export async function readArchive(bytes) {
     throw Error("IDs de mídia repetidos.");
   return { backup, media, mediaIncluded: manifest.mediaIncluded === true };
 }
+

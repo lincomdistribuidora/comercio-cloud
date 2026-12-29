@@ -20,6 +20,7 @@ import { canStoreLocally, reportStorageProblem, refreshStorageStatus } from "./c
 import { syncStore } from "./syncStore.js";
 import { flushQueue, isNetworkFailure, isQueueable, queueCommand } from "../application/offlineSync.js";
 import { BACKUP_COLLECTIONS, makeBackup } from "../domain/backup.js";
+import { SPECIALIZED_BACKUP_GROUPS } from "../../functions/src/domain/backupCoverage.js";
 import { readDeviceBackup, syncPreferences } from "../application/deviceSync.js";
 import { flushMedia, isMediaNetworkFailure } from "./firebaseMediaStore.js";
 import { connectionState, markUnavailable, setManualOffline, withDeadline } from "../application/connectionMode.js";
@@ -139,11 +140,12 @@ export const firebaseRepository = {
   async backupInfo(tenantId) {
     return (await httpsCallable(firebase.functions, "tenantData")({ tenantId, action: "backupInfo" })).data;
   },
-  async exportBackup(tenantId) {
+  async exportBackup(tenantId, { includeSpecialized = false } = {}) {
     if (globalThis.navigator?.onLine === false) throw Error("Conecte-se para gerar um novo backup do Firebase.");
     const call = httpsCallable(firebase.functions, "tenantData", { timeout: 120000 });
     const info = async () => (await call({ tenantId, action: "backupInfo" })).data;
     const first = await info();
+    first.scope = "firebase-device";
     const data = { settings: first.settings };
     for (const collection of BACKUP_COLLECTIONS) {
       const rows = [];
@@ -155,6 +157,12 @@ export const firebaseRepository = {
         cursor = page.nextCursor;
       } while (cursor);
       data[collection] = rows;
+    }
+    if (includeSpecialized) {
+      data.specializedGroups = [];
+      for (const group of SPECIALIZED_BACKUP_GROUPS)
+        data.specializedGroups.push((await call({tenantId,action:"backupSpecialized",group})).data);
+      first.scope = "firebase-manual";
     }
     if ((await info()).revision !== first.revision)
       throw Error("Os dados mudaram durante o backup. Tente novamente.");
