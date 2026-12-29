@@ -58,3 +58,43 @@ test("política de estoque pendente preserva as demais configurações", () => {
   assert.equal(projected.settings.pendingSync, true);
   assert.equal(data.settings.allowNegativeStock, false);
 });
+
+test("53 operações são preservadas e a revisão só confirma o produto selecionado", async () => {
+  const { resolveProductConflict, exportPendingQueue } = await import("../src/application/offlineSync.js");
+  const { productEditSnapshot, LEGACY_CONFLICT_MESSAGE } = await import("../functions/src/domain/productEditConflict.js");
+  const uid="play-test", tenant="company-test";
+  const seq=await queueCommand(uid,tenant,"product",{id:"p1",name:"Produto novo",price:200},1);
+  await queueCommand(uid,tenant,"inventoryCount",{productId:"p1",expectedStock:2,counted:10});
+  for(let i=0;i<51;i++) await queueCommand(uid,tenant,"product",{name:"Produto "+i});
+  await flushQueue(uid,tenant,async()=>{throw Object.assign(Error(LEGACY_CONFLICT_MESSAGE),{code:"functions/failed-precondition"});},()=>uid);
+  const before=await exportPendingQueue(uid,tenant);
+  assert.equal(before.operations.length,53);
+  const first=before.operations[0];
+  assert.equal(first.status,"failed");
+  await assert.rejects(()=>retryQueueItem(uid,tenant,seq));
+  await assert.rejects(()=>resolveProductConflict("other",tenant,seq,first.commandId,{id:"p1"}));
+  await assert.rejects(()=>resolveProductConflict(uid,tenant,seq,first.commandId,{id:"other"}));
+  const reviewed={id:"p1",name:"Original",price:100,stock:3};
+  await resolveProductConflict(uid,tenant,seq,first.commandId,reviewed);
+  let sent=[];
+  await flushQueue(uid,tenant,async item=>{
+    sent.push(item.action);
+    if(item.action==="inventoryCount") throw Object.assign(Error("Saldo mudou"),{code:"functions/failed-precondition"});
+    assert.equal(item.commandId,first.commandId);
+    assert.equal(item.payload.baseProduct,productEditSnapshot(reviewed));
+    return {ok:true};
+  },()=>uid);
+  assert.deepEqual(sent,["product","inventoryCount"]);
+  const remaining=await exportPendingQueue(uid,tenant);
+  assert.equal(remaining.operations.length,52);
+  assert.equal(remaining.operations[0].status,"failed");
+  assert.equal(remaining.operations[0].payload.expectedStock,2);
+});
+
+test("base do produto não reage a venda ou contagem, mas reage a preço, custo e arquivamento", async () => {
+  const { productEditSnapshot } = await import("../functions/src/domain/productEditConflict.js");
+  const p={name:"A",price:100,cost:80,stock:10,paymentPrices:[{method:"pix",price:90}]};
+  assert.equal(productEditSnapshot(p),productEditSnapshot({...p,stock:5,updatedAt:"new",paymentPrices:[{price:90,method:"pix"}]}));
+  for(const change of [{price:200},{cost:100},{archived:true},{name:"B"},{imageId:"other"}])
+    assert.notEqual(productEditSnapshot(p),productEditSnapshot({...p,...change}));
+});

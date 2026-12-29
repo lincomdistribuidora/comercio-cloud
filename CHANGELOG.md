@@ -1,3 +1,10 @@
+## 0.84.0
+
+- Suporte assistido vinculado ao chamado, autorizado pelo solicitante por tela, escopo e prazo; revogação, diagnóstico técnico, captura individual com prévia e consulta guiada do catálogo (somente leitura).
+- Revisão explícita de conflitos de produto e proteção por campos do cadastro, sem reenvio automático de contagens, vendas ou outras operações.
+- Exportação independente das pendências, consulta direta após falha transitória, indicadores de sincronização e diagnóstico sanitizado.
+- Documentação operacional e testes de isolamento, consentimento, revogação e recuperação de 53 operações.
+
 ## 0.83.2
 
 - Guia de desenvolvimento com integração Firestore, auditorias sem avisos/vulnerabilidades, testes condicionais, evidência por commit e fluxo seguro de PR.

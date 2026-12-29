@@ -1,3 +1,5 @@
+import { isFirebase } from "../infrastructure/firebase";
+import { productEditSnapshot } from "../../functions/src/domain/productEditConflict.js";
 import { DEFAULT_PRODUCT_CATEGORIES } from "../domain/productCategories";
 import { ProductPaymentPrices } from "../components/ProductPaymentPrices";
 import { InventoryCountFields } from "../components/InventoryCountFields";
@@ -1850,6 +1852,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
       ...(openingInventory ? { openingInventory } : {}),
       barcode,
       id: edit?.id || "",
+      ...(isFirebase && edit ? { baseProduct: productEditSnapshot(edit) } : {}),
       imageId: nextImageId,
       imageSource: stagedImageId ? stagedImageSource : (edit?.imageSource || ""),
       minStock: Number(f.minStock),
@@ -1866,7 +1869,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
           return;
         }
       }
-      if (stagedImageId && previousImageId && previousImageId !== stagedImageId)
+      if (!ok?.queued && stagedImageId && previousImageId && previousImageId !== stagedImageId)
         await productImages.remove(tenantId, previousImageId).catch(() => {});
       setStagedImageId("");
       setStagedImageSource("");

@@ -10,9 +10,10 @@ export function CatalogSyncStatus({ sync = {}, connection, onRefresh, pending, o
   const [message, setMessage] = useState(null);
   const [sending, setSending] = useState(false);
   const online = connection === "online";
+  const canRefresh = connection !== "manual" && globalThis.navigator?.onLine !== false;
   const failed = sync.status === "failed";
   async function refresh() {
-    if (!online || disabled || refreshing || sending || !onRefresh) return;
+    if (!canRefresh || disabled || refreshing || sending || !onRefresh) return;
     setRefreshing(true);
     setMessage(null);
     try {
@@ -48,7 +49,7 @@ export function CatalogSyncStatus({ sync = {}, connection, onRefresh, pending, o
         {Number.isInteger(sync.catalogCount) && <> · {sync.catalogCount} ativos</>}
       </p>
     </div>
-    <button type="button" disabled={!online || disabled || refreshing || sending || !onRefresh} onClick={() => void refresh()}
+    <button type="button" disabled={!canRefresh || disabled || refreshing || sending || !onRefresh} onClick={() => void refresh()}
       aria-label="Forçar consulta dos produtos no banco de dados" aria-busy={refreshing}
       className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-cyan-600/60 px-3 py-2 font-semibold text-cyan-800 disabled:opacity-50 dark:text-cyan-200">
       <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} aria-hidden="true"/>

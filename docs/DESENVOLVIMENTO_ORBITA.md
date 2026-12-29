@@ -184,3 +184,6 @@ npm run quality:verify -- --simulation
 ```
 
 Confira zero erros/avisos ESLint e zero vulnerabilidades em **ambos** os pacotes. Revise testes ignorados (integração Firestore, Bash, FFmpeg, Kokoro), não apenas o código de saída. Gere novo ZIP depois de corrigir e fazer commit; importe summary.json e compartilhe somente relatórios sanitizados. PR de contribuição real destina-se a dev; main, deploy e homologação são responsabilidade da administração. Consulte [QUALITY_CHECKS.md](QUALITY_CHECKS.md) e [ACESSIBILIDADE_LAYOUT.md](ACESSIBILIDADE_LAYOUT.md) para o padrão de qualidade e responsividade.
+
+## Suporte assistido e sincronização
+Para investigar chamados sem operar dados reais de clientes, use exclusivamente o emulador e cenários de filas pendentes. Consulte [Suporte assistido](SUPORTE_ASSISTIDO.md): diagnóstico sanitizado, exportação de pendências, conflito por produto, permissões por chamado, revogação e roteiro de teste. Nunca solicitar credenciais, limpar os dados do navegador do cliente ou reenviar contagens sem conferir o saldo.

@@ -1,3 +1,5 @@
+import { noteSyncEvent } from "../application/syncDiagnostics.js";
+import { isProductReviewable } from "../../functions/src/domain/productEditConflict.js";
 import { signInWithCustomToken } from "firebase/auth";
 import { isPlatformOperator } from "../../functions/src/domain/platformOperator.js";
 import {
@@ -361,10 +363,11 @@ export const firebaseRepository = {
   // Consulta completa, sem comparar revisão e sem retornar fallback de cache.
   async refreshCatalog(tenantId, page = "sales") {
     if (!isCatalogWorkspace(page)) throw Error("Página de catálogo inválida.");
-    if (connectionState() !== "online") throw Error("Conecte-se ao Firebase para consultar o catálogo.");
+    if (globalThis.navigator?.onLine === false || connectionState() === "manual") throw Error("Conecte-se ao Firebase para consultar o catálogo.");
     try {
       const data = await this.fetchWorkspace(tenantId, page);
       if (!data) throw Error("A sessão ou a atualização mudou. Tente novamente.");
+      markUnavailable(false);
       return data;
     } catch (error) {
       if (isNetworkFailure(error)) markUnavailable();
@@ -407,10 +410,14 @@ export const firebaseRepository = {
       workspaceCache.set(requestKey, entry); trimMap(workspaceCache);
       persistWorkspaceEntry(uid, tenantId, requestKey, entry);
       emit("orbita:workspace-sync", workspaceSyncDetail(requestKey, page, entry));
-      if (catalog) emit("orbita:workspace-updated", { key: requestKey, data });
+      if (catalog) {
+        noteSyncEvent(uid, tenantId, "catalog", "ok", { count:data.products.filter(p => !p.archived).length, revision:entry.revision });
+        emit("orbita:workspace-updated", { key: requestKey, data });
+      }
       return data;
     }).catch(async error => {
       if (firebase.auth.currentUser?.uid === uid && (workspaceEpoch.get(tenantId) || 0) === epoch) {
+        if (isCatalogWorkspace(page)) noteSyncEvent(uid, tenantId, "catalog", error.code || "unknown");
         if (isCatalogWorkspace(page) && deniedWorkspace(error)) await rejectWorkspaceAccess(uid, tenantId, error);
         else if (isCatalogWorkspace(page)) {
           const cached = workspaceCache.get(requestKey);
@@ -516,7 +523,7 @@ export const firebaseRepository = {
     if (connectionState() !== "online") return;
     const uid = firebase.auth.currentUser?.uid;
     try { await withDeadline(flushMedia(tenantId),15000); }
-    catch (error) { if (isMediaNetworkFailure(error)) { markUnavailable(); return; } throw error; }
+    catch (error) { noteSyncEvent(uid, tenantId, "media", error.code || "unknown"); if (isMediaNetworkFailure(error)) { markUnavailable(); return; } throw error; }
     await flushQueue(uid, tenantId, async (item) => {
       let response;
       try { response = await withDeadline(httpsCallable(firebase.functions, "command", { timeout:120000 })({
@@ -608,6 +615,7 @@ export const firebaseRepository = {
       if (connectionState() === "online") await this.flushOffline(tenantId);
       const item = await syncStore.item(seq);
       if (item?.status === "failed") {
+        if (isProductReviewable(item)) return { queued: true, conflict: true };
         if (["functions/invalid-argument", "functions/failed-precondition", "functions/permission-denied", "functions/not-found", "functions/already-exists"].includes(item.errorCode)) {
           await syncStore.remove(seq);
           globalThis.dispatchEvent?.(new Event("orbita:queue-updated"));

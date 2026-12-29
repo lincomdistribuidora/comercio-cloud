@@ -1,3 +1,5 @@
+import { collectSyncDiagnostics } from "../application/syncDiagnostics.js";
+import { repository } from "../application/repository";
 import { useState, useSyncExternalStore } from "react";
 import { Wrench } from "lucide-react";
 import { httpsCallable } from "firebase/functions";
@@ -21,6 +23,9 @@ export function ClientErrorReporter({ tenantId = "", menuOpen = false }) {
     setBusy(true);
     setFeedback("");
     try {
+      const uid = repository.currentUid?.();
+      const sync = uid && tenantId ? await collectSyncDiagnostics(uid, tenantId) : null;
+      if (uid && repository.currentUid?.() !== uid) throw Error("A sessão mudou.");
       const { data } = await httpsCallable(firebase.functions, "supportTickets")({
         action: "report_error",
         tenantId,
@@ -31,6 +36,7 @@ export function ClientErrorReporter({ tenantId = "", menuOpen = false }) {
           appVersion: APP_VERSION,
           userAgent: navigator.userAgent,
           occurredAt: new Date().toISOString(),
+          ...(sync ? { sync } : {}),
           errors: errors.map(({ kind, message, stack, componentStack, source, line, column }) =>
             ({ kind, message, stack, componentStack, source, line, column })
           ),
@@ -55,7 +61,7 @@ export function ClientErrorReporter({ tenantId = "", menuOpen = false }) {
     {open ? <section className="pointer-events-auto w-full rounded-xl border border-amber-400 bg-surface p-4 text-ink shadow-2xl">
       <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold">Reportar problema</h2><p className="mt-1 text-xs text-slate-500">{errors.length ? `${errors.length} erro(s) técnico(s) serão anexados ao chamado.` : "Nenhum erro técnico foi capturado; descreva o problema para abrir o chamado."}</p></div><button type="button" aria-label="Fechar" onClick={() => setOpen(false)}>×</button></div>
       <p className="mt-3 text-xs">Destino fixo do suporte: <strong>{SUPPORT_EMAIL}</strong></p>
-      <p className="mt-2 text-xs text-slate-500">O relatório inclui mensagem, página, horário, navegador e stack técnico. Não inclui campos preenchidos, tokens ou dados de sessão.</p>
+      <p className="mt-2 text-xs text-slate-500">O relatório inclui mensagem, página, horário, navegador, stack técnico e contagens/códigos de sincronização, quando houver empresa selecionada. Não inclui campos preenchidos, tokens ou dados de sessão.</p>
       <form onSubmit={send} className="mt-3 space-y-3">
         <label className="block text-sm">O que aconteceu?{errors.length ? " (opcional)" : " (obrigatório)"}<textarea required={!errors.length} maxLength={1500} rows={3} value={description} onChange={event => setDescription(event.target.value)} className="mt-1 w-full rounded-lg border bg-transparent p-2"/></label>
         <div className="flex gap-2"><Button disabled={busy || (!errors.length && !description.trim())}>{busy ? "Enviando…" : "Enviar relatório"}</Button><Button type="button" secondary onClick={() => setOpen(false)}>Cancelar</Button></div>
