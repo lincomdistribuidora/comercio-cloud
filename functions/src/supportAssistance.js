@@ -21,7 +21,8 @@ export async function handleSupportAssistance(db, req, admin) {
     const now = Date.now(), open = ACTIVE_TICKET.includes(ticket.status);
     // Revalidar o vínculo do solicitante até para a leitura pelo suporte.
     const member = ticket.tenantId ? await tx.get(db.doc(`tenants/${ticket.tenantId}/members/${ticket.requesterUid}`)) : null;
-    const eligible = open && member?.get("active") === true;
+    const tenantForSimulation = ticket.tenantId && (session?.scopes?.includes("simulation") || (action==="assistGrant" && Array.isArray(data.scopes) && data.scopes.includes("simulation"))) ? await tx.get(db.doc("tenants/"+ticket.tenantId)) : null;
+    const eligible = open && member?.get("active") === true && (!tenantForSimulation || (tenantForSimulation.exists && !tenantForSimulation.data()?.archived));
     const validSimulationOwner = !session?.scopes?.includes("simulation") || member?.get("role") === "owner";
     const audit = (event, page = null) => [...(session?.audit || []), { event, actorUid:uid, at:now, ...(page ? { page } : {}) }].slice(-80);
     const end = status => ({ status, grantedAt:session?.grantedAt || null, expiresAt:session?.expiresAt || null, audit:audit(status) });

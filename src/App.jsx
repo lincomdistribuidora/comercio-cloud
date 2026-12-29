@@ -49,6 +49,7 @@ const AppearanceAccessibility = lazy(() => import("./pages/AppearanceAccessibili
 const PropertyManagement = lazy(() => import("./pages/PropertyManagement.jsx").then((m) => ({ default: m.PropertyManagement })));
 const OrbitStudio = lazy(() => import("./pages/OrbitStudio.jsx").then(m => ({ default: m.OrbitStudio })));
 const Platform = lazy(() => import("./pages/Platform.jsx").then((m) => ({ default: m.Platform })));
+const ClientSimulationOffice = lazy(() => import("./components/ClientSimulationOffice.jsx").then(m => ({ default: m.ClientSimulationOffice })));
 const PlatformSupport = lazy(() => import("./pages/Support.jsx").then(m => ({ default: m.Support })));
 const QualityManagement = lazy(() => import("./pages/QualityManagement.jsx").then((m) => ({ default: m.QualityManagement })));
 const Files = lazy(() => import("./pages/Files.jsx").then((m) => ({ default: m.Files })));
@@ -571,7 +572,7 @@ export default function App() {
             {w.notice && <p role="status" className="rounded-xl border border-emerald-500/50 p-3">{t(w.notice.key,w.notice.values)} <button className="underline" onClick={()=>w.setNotice(null)}>{t("sidebar.dismiss")}</button></p>}
             {w.error && <p role="alert" className="rounded-xl border border-red-400 p-3 text-red-600">{w.error} <button className="underline" onClick={() => w.setError("")}>{t("sidebar.dismiss")}</button></p>}
             <WorkspaceCardLayout><PageLoadBoundary pageName={standalonePlatformPage} onReturn={() => navigateAdmin("platform")}><Suspense fallback={<p role="status">{t("sidebar.loading")}</p>}>
-              {standalonePlatformPage === "platformStudio" ? <OrbitStudio user={w.user}/> : standalonePlatformPage === "platformSupport" && isFirebase ? <PlatformSupport key={w.user.uid} embedded/> : standalonePlatformPage === "businesses" ? <Businesses run={w.run} busy={w.busy} tenantId="" onMembershipChanged={w.reload}/> : standalonePlatformPage === "myProfile" ? <PersonalPreferences user={w.user}/> : standalonePlatformPage === "platformProfiles" ? <PersonalPreferencesSummary/> : <Platform user={w.user} onMembershipChanged={w.reload} onNavigate={navigateAdmin} section={standalonePlatformPage === "platform" ? "overview" : standalonePlatformPage.replace("platform", "").toLowerCase()}/>}
+              {standalonePlatformPage === "platformStudio" ? <OrbitStudio user={w.user}/> : standalonePlatformPage === "platformSupport" && isFirebase ? <PlatformSupport key={w.user.uid} embedded/> : standalonePlatformPage === "businesses" ? <><Businesses run={w.run} busy={w.busy} tenantId="" onMembershipChanged={w.reload}/>{isFirebase&&<ClientSimulationOffice key={w.user.uid} user={w.user}/>}</> : standalonePlatformPage === "myProfile" ? <PersonalPreferences user={w.user}/> : standalonePlatformPage === "platformProfiles" ? <PersonalPreferencesSummary/> : <Platform user={w.user} onMembershipChanged={w.reload} onNavigate={navigateAdmin} section={standalonePlatformPage === "platform" ? "overview" : standalonePlatformPage.replace("platform", "").toLowerCase()}/>}
             </Suspense></PageLoadBoundary></WorkspaceCardLayout>
           </main>
         </div>

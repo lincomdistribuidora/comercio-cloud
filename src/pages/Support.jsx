@@ -35,6 +35,7 @@ export function Support({ embedded = false }) {
   },[]);
   const supportParams = new URLSearchParams(embedded ? "" : supportHash.split("?")[1] || "");
   const tenantId = supportParams.get("tenantId") || "";
+  const ticketId = supportParams.get("ticketId") || "";
   const partnerSource = supportParams.get("source") === "socio";
   const requestedType = supportParams.get("type") === "new_module" ? "new_module" : "existing_issue";
   const [tickets,setTickets] = useState([]);
@@ -68,13 +69,13 @@ export function Support({ embedded = false }) {
     const sequence=++loadSequence.current;
     setLoading(true); setError("");
     try {
-      const {data} = await httpsCallable(firebase.functions,"supportTickets")({action:"list"});
+      const {data} = await httpsCallable(firebase.functions,"supportTickets")({action:"list",...(ticketId?{ticketId}:{})});
       if(sequence !== loadSequence.current) return;
       setIsAdmin(data?.isAdmin === true);
       setTickets(Array.isArray(data?.tickets) ? data.tickets : (Array.isArray(data) ? data : []));
     } catch { if(sequence === loadSequence.current) { setIsAdmin(null); setTickets([]); setError(t("support.loadError")); } }
     finally { if(sequence === loadSequence.current) setLoading(false); }
-  }, [user, t]);
+  }, [user, t, ticketId]);
   useEffect(() => {
     const timer = window.setTimeout(() => { void load(); }, 0);
     return () => window.clearTimeout(timer);
@@ -195,7 +196,8 @@ export function Support({ embedded = false }) {
     </Card>}
     {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
-    <Card title={isAdmin ? t("support.adminTickets") : t("support.myTickets")} defaultOpen={embedded || undefined}>
+    {ticketId&&<a className="text-sm text-brand underline" href="/#/suporte">{t("assist.office.allTickets")}</a>}
+    <Card title={isAdmin ? t("support.adminTickets") : t("support.myTickets")} defaultOpen={embedded || !!ticketId || undefined}>
       {isAdmin && tenantId && <p className="mb-3 text-sm">{t("support.establishment")}: {tenantId} · <a className="underline" href="/#/suporte">{t("support.all")}</a></p>}
       {isAdmin&&<div className="orbita-adaptive-grid mb-4 grid gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800 sm:grid-cols-3">
         <label className="text-sm">{t("support.openedFrom")}<input type="date" value={filters.from} onChange={e=>setFilters(v=>({...v,from:e.target.value}))} className="mt-1 block w-full rounded border bg-surface p-2 text-ink dark:bg-slate-900 dark:text-slate-100"/></label>
@@ -216,7 +218,7 @@ export function Support({ embedded = false }) {
           <p className="mt-4 whitespace-pre-wrap text-sm">{ticket.description}</p>
           {ticket.errorReport&&ticket.diagnostics&&<details className="mt-3 rounded-xl border border-amber-300 p-3 dark:border-amber-800"><summary className="cursor-pointer text-sm font-semibold">{t("support.diagnosticSent", { count: ticket.diagnostics.errors?.length||0 })}</summary><p className="mt-2 text-xs text-slate-500">{t("support.diagnosticDetails", { page: ticket.diagnostics.page||"—", version: ticket.diagnostics.appVersion||"—", browser: ticket.diagnostics.userAgent||"—" })}</p><pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-100 p-3 text-xs dark:bg-slate-900">{JSON.stringify(ticket.diagnostics.errors||[],null,2)}</pre></details>}{isAdmin&&ticket.errorReport&&ticket.history?.some(item=>item.note)&&<details className="mt-2 text-xs"><summary>{t("support.validationHistory")}</summary>{ticket.history.filter(item=>item.note).map((item,index)=><p key={index} className="mt-1">{item.createdAt?new Date(item.createdAt).toLocaleString(locale):""} · {item.note}</p>)}</details>}
           {ticket.errorReport && ticket.diagnostics?.sync && <details className="mt-3 rounded-xl border p-3"><summary>{t("assist.latestDiagnostic")}</summary><pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(ticket.diagnostics.sync,null,2)}</pre></details>}
-          <SupportAssistance key={user.uid + ":" + ticket.id} ticket={ticket} user={user} admin={isAdmin} />
+          <SupportAssistance key={user.uid + ":" + ticket.id} ticket={ticket} user={user} admin={isAdmin} initialOpen={!!ticketId&&ticket.id===ticketId} />
           {ticket.attachments?.length>0&&<div className="mt-3"><p className="text-xs font-semibold text-slate-500">{t("support.attachments")}</p>{ticket.attachments.map(file=><button key={file.storagePath} className="mr-3 mt-1 text-sm text-brand underline" onClick={()=>openAttachment(file)}>{file.name}</button>)}</div>}
           <div className="mt-4 space-y-3 border-t pt-3 dark:border-slate-700">
             {(ticket.messages||[]).map(message=><div key={message.id} className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800"><p className="font-semibold">{message.actorName||t("support.user")} <span className="font-normal text-slate-500">· {message.createdAt?new Date(message.createdAt).toLocaleString(locale):""}</span></p><p className="mt-1 whitespace-pre-wrap">{message.body}</p></div>)}

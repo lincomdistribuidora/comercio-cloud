@@ -1,3 +1,4 @@
+import { ClientSimulationOffice } from "../components/ClientSimulationOffice.jsx";
 import { FunctionsInventory } from "../components/FunctionsInventory";
 import { AgendaAdministration } from "./PlatformAgenda";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -31,6 +32,7 @@ export function Platform({ user, section = "overview", onMembershipChanged, onNa
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const [simulationTenantId,setSimulationTenantId]=useState("");
   const [loading, setLoading] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
@@ -234,6 +236,7 @@ export function Platform({ user, section = "overview", onMembershipChanged, onNa
 
 </>}
 {section === "establishments" && <>
+      <ClientSimulationOffice key={user.uid+":"+simulationTenantId} user={user} initialTenantId={simulationTenantId}/>
       <Card title={a("establishments")}>
         <div className="mb-5 flex flex-wrap gap-3">
           <input aria-label={a("search")} className="min-w-[220px] flex-1 rounded-xl border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-slate-700" placeholder={a("searchPlaceholder")} value={query} onChange={e => setQuery(e.target.value)} />
@@ -247,7 +250,7 @@ export function Platform({ user, section = "overview", onMembershipChanged, onNa
           {filtered.map(row => {
             const status = row.billingStatus || (row.plan === "free" ? "free" : "unconfigured");
             return <tr key={row.id}>
-              <Cell><div className="font-semibold">{row.name || a("unnamed")}</div><div className="mt-1 text-xs text-slate-400">{row.id}</div><a className="mt-2 inline-block text-sm font-semibold text-brand underline" href={`/#/suporte?tenantId=${encodeURIComponent(row.id)}`}>{t("assist.simulation.title")}</a></Cell>
+              <Cell><div className="font-semibold">{row.name || a("unnamed")}</div><div className="mt-1 text-xs text-slate-400">{row.id}</div><button type="button" className="mt-2 inline-block text-sm font-semibold text-brand underline" onClick={()=>{if(simulationTenantId!==row.id&&document.querySelector("[data-testid=customer-simulation-snapshot], [data-testid=transport-simulation-snapshot]")&&!window.confirm(t("assist.simulation.discardConfirm")))return;setSimulationTenantId(row.id);document.getElementById("client-simulation-office")?.scrollIntoView({block:"start"});}}>{t("assist.simulation.title")}</button></Cell>
               <Cell><div>{row.ownerEmail || a("noEmail")}</div><div className="mt-1 text-xs text-slate-400">{row.ownerUid || ""}</div></Cell>
               <Cell>{t("plans." + row.plan) || row.plan || "—"}</Cell>
               <Cell><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[status] || statusStyles.unconfigured}`}>{a("status."+(statusStyles[status] ? status : "unconfigured"))}</span></Cell>

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { firebase } from "../infrastructure/firebase";
 import { repository } from "../application/repository";
 import { collectSyncDiagnostics } from "../application/syncDiagnostics.js";
-import { ASSIST_PAGES, ASSIST_SCOPES } from "../../functions/src/domain/supportAssistance.js";
+import { ASSIST_PAGES, ASSIST_SCOPES, SIMULATION_PAGES, simulationAllowed } from "../../functions/src/domain/supportAssistance.js";
 import { diagnosticCode } from "../../functions/src/domain/supportDiagnostics.js";
 import { Button } from "./ui";
 import { CustomerSimulation } from "./CustomerSimulation.jsx";
@@ -33,9 +33,9 @@ async function captureScreen() {
     video.srcObject = null;
   }
 }
-export function SupportAssistance({ ticket, user, admin }) {
+export function SupportAssistance({ ticket, user, admin, initialOpen = false }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [session, setSession] = useState(null);
   const [scopes, setScopes] = useState([]);
   const [pages, setPages] = useState([]);
@@ -115,7 +115,7 @@ export function SupportAssistance({ ticket, user, admin }) {
         <div className="grid gap-1 sm:grid-cols-2">{ASSIST_PAGES.map(value => <label key={value} className="flex gap-2"><input type="checkbox" checked={pages.includes(value)} onChange={e=>toggleValue(setPages,value,e.target.checked)}/>{t("assist.page."+value)}</label>)}</div>
         <label className="flex items-center gap-2">{t("assist.duration")} <select className="rounded border bg-surface p-2" value={minutes} onChange={e=>setMinutes(Number(e.target.value))}>{[15,30,60].map(value=><option key={value} value={value}>{value} min</option>)}</select></label>
         <label className="flex gap-2"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>{t("assist.consent")}</label>
-        <Button disabled={busy || !consent || !scopes.length || !pages.length || (scopes.includes("simulation") && !pages.some(p=>["sales","products"].includes(p)))} onClick={() => void perform(async () => {
+        <Button disabled={busy || !consent || !scopes.length || !pages.length || (scopes.includes("simulation") && !pages.some(p=>SIMULATION_PAGES.includes(p)))} onClick={() => void perform(async () => {
           await call("assistGrant",{scopes,pages,minutes,consent}); setConsent(false); setPreview(null);
         })}>{t("assist.authorize")}</Button>
       </fieldset>}
@@ -136,7 +136,8 @@ export function SupportAssistance({ ticket, user, admin }) {
         {session.diagnostics && <details className="rounded-xl border p-3"><summary>{t("assist.latestDiagnostic")} · {t("assist.page."+session.diagnostics.page)}</summary><pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(session.diagnostics.content,null,2)}</pre></details>}
         {session.snapshot && <details className="rounded-xl border p-3"><summary>{t("assist.latestSnapshot")} · {t("assist.page."+session.snapshot.page)}</summary><img src={session.snapshot.content} alt={t("assist.latestSnapshot")} className="max-w-full mt-2 rounded border"/></details>}
         {admin && !requester && session.scopes.includes("guided") && ["sales","products"].includes(selectedPage) && <Button secondary disabled={busy || ["pending","accepted"].includes(session.request?.status)} onClick={()=>void perform(()=>call("assistRequest",{page:selectedPage,operation:"refreshCatalog"}))}>{t("assist.requestCatalog")}</Button>}
-        {admin && !requester && session.scopes.includes("simulation") && ["sales","products"].includes(selectedPage) && <CustomerSimulation key={ticket.id+":"+session.grantedAt+":"+selectedPage} call={call} page={selectedPage}/>}
+        {session.scopes.includes("simulation")&&SIMULATION_PAGES.includes(selectedPage)&&!simulationAllowed(session,selectedPage,clock)&&<p className="rounded-lg border border-amber-500/50 p-2">{t("assist.simulation.newConsent")}</p>}
+        {admin && !requester && simulationAllowed(session,selectedPage,clock) && <CustomerSimulation key={ticket.id+":"+session.grantedAt+":"+selectedPage} call={call} page={selectedPage}/>}
         {session.request && <div className="rounded-xl border p-3 space-y-2">
           <p>{t("assist.catalogAction")} · {t("assist.page."+session.request.page)} · {t("assist.requestStatus."+session.request.status)}</p>
           {session.request.result && <p>{t("assist.result")}: {session.request.result.code} · {session.request.result.count ?? "—"}</p>}

@@ -1,3 +1,10 @@
+## 0.88.0
+
+- Administração: consulta de clientes pelo ID completo, em Minhas empresas de teste e Estabelecimentos cadastrados, sem dependência da lista limitada de empresas.
+- Suporte assistido: solicitação dedicada de autorização ao proprietário, inclusive sem chamado prévio, consulta direta ao chamado, escopos temporários, auditoria e revogação. Não concede acesso automático nem altera vínculos.
+- Laboratório em memória: atualizar catálogo do Firebase, simular Produtos/Estoque/PDV e cadastros selecionados do transporte coletivo; inclusão, edição, exclusão e restauração locais. Sem comandos de escrita em estabelecimentos reais. Novas telas exigem novo consentimento.
+- Testes de isolamento, permissão e cadastro local, traduções PT-BR/EN/JA e documentação de homologação. Requer deploy granular de supportTickets após integração.
+
 ## 0.87.3
 
 - Transporte coletivo: importação de colaboradores reconhece CHAPA como matrícula, apresenta nome do arquivo e contagem de linhas vazias, agrupa situações distintas e sugere A como ativo, com revisão e override por código.
