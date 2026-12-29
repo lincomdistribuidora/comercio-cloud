@@ -10,6 +10,8 @@ import { simulationProductUpdate, simulationProductDelete, simulationSale, simul
 import { money } from "../pages/shared";
 import { TRANSPORT_SIMULATION_DATASETS } from "../../functions/src/domain/supportSimulationTransport.js";
 
+const labelProfile=(profile,t)=>profile.simulationIndex?t("assist.direct.profileAlias",{index:profile.simulationIndex}):(profile.name||profile.uid);
+
 function LocalProductEditor({ products, setProducts, currency }) {
   const { t } = useTranslation();
   const s = key => t("assist.simulation."+key);
@@ -75,7 +77,7 @@ function Snapshot({ snapshot }) {
     <p className="text-xs">{s("memoryOnly")} · {s("cash")}: {settings.cashRegisterRequired?(settings.cashRegisterStatus.open?s("cashOpen"):s("cashClosed")):s("cashOptional")}</p>
     {snapshot.denied ? <p role="alert" className="rounded-xl border border-amber-500 p-3">{s("denied")}</p> : <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span>{profile.name || profile.uid} · {s(profile.role)}</span>
+        <span>{labelProfile(profile,t)} · {s(profile.role)}</span>
         <Button secondary type="button" onClick={reset}>{s("reset")}</Button>
       </div>
       {["products","stock"].includes(snapshot.page) && <div className="space-y-2"><LocalProductEditor key={epoch} products={products} setProducts={setProducts} currency={settings.currency || "BRL"}/></div>}
@@ -132,7 +134,7 @@ function TransportSnapshot({ snapshot }) {
     </div>
   </div>;
 }
-export function CustomerSimulation({ call, page }) {
+export function CustomerSimulation({ call, page, direct=false }) {
   const { t } = useTranslation();
   const s = key => t("assist.simulation."+key);
   const [profiles,setProfiles] = useState(null);
@@ -145,7 +147,7 @@ export function CustomerSimulation({ call, page }) {
   async function loadProfiles() {
     if(snapshot&&!window.confirm(s("discardConfirm")))return;
     setBusy(true); setError(""); setSnapshot(null); setProfiles(null); setSelected("");setDatasets([]);setDataset("");
-    try { const data=await call("assistSimulationProfiles",{page});setProfiles(data.profiles);setDatasets(data.datasets||[]); }
+    try { const data=await call("assistSimulationProfiles",{page});setProfiles(data.profiles);setDatasets(data.datasets||[]);if(direct&&data.profiles.length===1)setSelected(data.profiles[0].uid); }
     catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
@@ -160,9 +162,9 @@ export function CustomerSimulation({ call, page }) {
     <div className="flex flex-wrap items-center gap-2"><ShieldCheck size={20}/><h3 className="font-semibold">{s("title")}</h3><span className="rounded bg-amber-500/15 px-2 py-1 text-xs font-bold">{s("badge")}</span></div>
     <p>{s("description")}</p>
     <div className="flex flex-wrap items-end gap-2">
-      <Button type="button" secondary disabled={busy} onClick={loadProfiles}>{s("profiles")}</Button>
+      <Button type="button" secondary disabled={busy} onClick={loadProfiles}>{direct?t("assist.direct.profiles"):s("profiles")}</Button>
       {profiles && <label className="flex flex-1 flex-col gap-1">{s("profile")}<select aria-label={s("profile")} value={selected} disabled={busy} onChange={e=>{if(snapshot&&!window.confirm(s("discardConfirm")))return;setSelected(e.target.value);setSnapshot(null);}} className="rounded-lg border border-slate-400/40 bg-surface p-2">
-        <option value="">{s("choose")}</option>{profiles.map(p=><option key={p.uid} value={p.uid}>{p.name || p.uid} ({s(p.role)})</option>)}
+        <option value="">{s("choose")}</option>{profiles.map(p=><option key={p.uid} value={p.uid}>{labelProfile(p,t)} ({s(p.role)})</option>)}
       </select></label>}
       {page==="transport"&&profiles&&<label className="flex flex-1 flex-col gap-1">{s("dataset")}<select className="rounded-lg border bg-surface p-2" value={dataset} disabled={busy} onChange={e=>{if(snapshot&&!window.confirm(s("discardConfirm")))return;setDataset(e.target.value);setSnapshot(null);}}><option value="">{s("choose")}</option>{datasets.map(id=><option key={id} value={id}>{s("datasets."+id)}</option>)}</select></label>}
       {selected && <Button type="button" disabled={busy||(page==="transport"&&!dataset)} onClick={loadSnapshot}><span className="flex items-center gap-2"><RefreshCw size={16}/>{s(snapshot?"refreshCopy":"load")}</span></Button>}

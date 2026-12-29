@@ -1,5 +1,6 @@
 import { handleSupportAssistance } from "./supportAssistance.js";
 import { handleSimulationOffice } from "./supportSimulationOffice.js";
+import { DIRECT_SIMULATION_ACTIONS, handleDirectSimulation } from "./supportSimulationDirect.js";
 import { sanitizeSyncDiagnostics } from "./domain/supportDiagnostics.js";
 import { randomUUID } from "node:crypto";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -94,6 +95,7 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
   const admin = isPlatformOperator(req.auth.token);
   const action = req.data?.action || "list";
 
+  if (DIRECT_SIMULATION_ACTIONS.includes(action)) return handleDirectSimulation(db,req,admin);
   if (typeof action === "string" && action.startsWith("assist")) return handleSupportAssistance(db, req, admin);
   if (["simulationLookup","simulationRequest"].includes(action)) {
     const result = await handleSimulationOffice(db,req,admin);

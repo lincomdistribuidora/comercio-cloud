@@ -186,8 +186,26 @@
       "existingRequest": "An open request already exists. No new authorization was granted.",
       "allTickets": "See all tickets",
       "title": "Simulate customer companies by ID",
-      "description": "Look up any active establishment by its full ID, even outside the displayed company list. Use owner authorization to load a temporary copy.",
-      "safety": "Test operations remain in memory only. The ticket and its history are real support records."
+      "description": "Find an active establishment by its full ID and choose internal simulation or assisted support.",
+      "safety": "Test changes remain in memory. Internal queries are audited; tickets are created only in assisted support.",
+      "assistedMode": "Assisted support · with authorization"
+    },
+    "direct": {
+      "title": "Internal simulation",
+      "description": "Start a test copy directly by ID without a ticket, notification or individual approval from the owner. The session lasts 30 minutes.",
+      "privacy": "Platform administration only, with an access history. Profiles and employees receive fictional identifiers; employee names in shifts are hidden. No access to passwords, contacts, documents or private financial data.",
+      "start": "Start internal simulation",
+      "starting": "Starting session…",
+      "page": "Page to simulate",
+      "close": "End session",
+      "expires": "Expires at",
+      "audit": "Queries recorded for audit",
+      "closed": "Session closed. The local copy was discarded.",
+      "expired": "The session expired. Start another to query again.",
+      "invalid": "Session unavailable or disconnected. The local copy was discarded.",
+      "noPages": "No pages available in the enabled modules.",
+      "profiles": "View test profiles",
+      "profileAlias": "Profile {{index}}"
     }
   },
   "sellerHeaderUX": {"editing": "Editing", "sale": "Sales screen", "history": "My sales", "communication": "Communication center", "payment": "Payment", "confirm": "Confirm sale"},

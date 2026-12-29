@@ -1,3 +1,9 @@
+## 0.89.0
+
+- Administração: modo de simulação interna por ID, sem abrir chamado ou solicitar autorização pontual; sessão de 30 minutos exclusiva de operador verificado, com auditoria segregada de consultas.
+- Mantém suporte assistido com autorização explícita para dados pessoais identificáveis e ações no ambiente do cliente. No laboratório interno, perfis e colaboradores usam identificadores fictícios e nomes de colaboradores nos turnos são ocultados.
+- Cópia em memória, módulos e permissões operacionais respeitados, encerramento e expiração. Testes de isolamento, expiração, perfis e projeções. Requer atualização da Function supportTickets.
+
 ## 0.88.0
 
 - Administração: consulta de clientes pelo ID completo, em Minhas empresas de teste e Estabelecimentos cadastrados, sem dependência da lista limitada de empresas.

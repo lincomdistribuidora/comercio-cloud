@@ -186,8 +186,26 @@
       "existingRequest": "Já existe uma solicitação aberta. Nenhuma nova autorização foi concedida.",
       "allTickets": "Ver todos os chamados",
       "title": "Simular empresas de clientes por ID",
-      "description": "Consulte qualquer estabelecimento ativo pelo ID completo, inclusive fora da lista de empresas exibida. Use uma autorização do proprietário para carregar uma cópia temporária.",
-      "safety": "As operações de teste ficam somente na memória. O chamado e seu histórico são registros reais de suporte."
+      "description": "Consulte um estabelecimento ativo pelo ID completo e escolha simulação interna ou suporte assistido.",
+      "safety": "Alterações de teste ficam na memória. Consultas internas são auditadas; chamados só são criados no suporte assistido.",
+      "assistedMode": "Suporte assistido · com autorização"
+    },
+    "direct": {
+      "title": "Simulação interna",
+      "description": "Inicie uma cópia de teste diretamente pelo ID, sem chamado, notificação ou autorização pontual do proprietário. A sessão dura 30 minutos.",
+      "privacy": "Acesso exclusivo da administração, com histórico de consultas. Perfis e colaboradores recebem identificadores fictícios; os nomes de colaboradores nos turnos são ocultados. Não há acesso a senhas, contatos, documentos ou dados financeiros privados.",
+      "start": "Iniciar simulação interna",
+      "starting": "Iniciando sessão…",
+      "page": "Tela a simular",
+      "close": "Encerrar sessão",
+      "expires": "Expira às",
+      "audit": "Consultas registradas para auditoria",
+      "closed": "Sessão encerrada. A cópia local foi descartada.",
+      "expired": "A sessão expirou. Inicie outra para consultar novamente.",
+      "invalid": "Sessão indisponível ou sem conexão. A cópia local foi descartada.",
+      "noPages": "Nenhuma tela disponível nos módulos habilitados.",
+      "profiles": "Consultar perfis de teste",
+      "profileAlias": "Perfil {{index}}"
     }
   },
   "sellerHeaderUX": {"editing": "Editando", "sale": "Tela de Venda", "history": "Minhas vendas", "communication": "Central de comunicação", "payment": "Pagamento", "confirm": "Confirmar venda"},
