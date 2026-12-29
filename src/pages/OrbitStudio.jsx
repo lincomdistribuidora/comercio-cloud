@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AudioLines, ChevronDown, ChevronUp, Clapperboard, Download, Film, Monitor, Mic, Play, Plus, Save, Square, Trash2, Upload } from "lucide-react";
+import { AudioLines, ChevronDown, ChevronUp, Clapperboard, Download, Eraser, Film, ListChecks, Monitor, Mic, Play, Plus, Save, Square, Trash2, Upload } from "lucide-react";
 import { Button, Card, Field } from "../components/ui";
 import StudioTimeline from "../components/StudioTimeline";
 import StudioScenePanel from "../components/StudioScenePanel";
 import { normalizeStudioTimeline, sceneVideoWindow, sceneAudioWindow } from "../domain/studioTimeline";
 import { prepareStudioTracks, trackSceneLength, scheduleStudioTracks, talkingAt, transcribeStudioMedia } from "../application/studioTimelineAudio";
-import { createStudioProject, makeScene, normalizeStudioProject, moveStudioScene, portableStudioProject, formatStudioTime, sceneSeconds, STUDIO_SCENES, MAX_SCENES, MAX_AUDIO_BYTES, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, sceneNeedsMedia, studioExportScenes, MAX_MEDIA_BYTES } from "../domain/orbitStudio";
+import { createStudioProject, createBlankStudioProject, makeScene, normalizeStudioProject, moveStudioScene, removeStudioScenes, portableStudioProject, formatStudioTime, sceneSeconds, STUDIO_SCENES, MAX_SCENES, MAX_AUDIO_BYTES, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, sceneNeedsMedia, studioExportScenes, MAX_MEDIA_BYTES } from "../domain/orbitStudio";
 import { readStudioProject, writeStudioProject } from "../application/orbitStudioStorage";
 import { decodeStudioAudio, drawStudioFrame, downloadStudioFile, exportStudioVideo, supportedStudioFormat } from "../application/orbitStudioRender";
 
@@ -63,9 +63,9 @@ function StudioEditor({ uid }) {
   const exportSelection=studioExportScenes(project.scenes,excludedScenes,"selection");
   const selectionSeconds=exportSelection.reduce((sum,item)=>sum+sceneSeconds(item),0);
   const selectedMissing=exportSelection.filter(sceneNeedsMedia);
-  const exportDisabled=!!busy||!format||voiceLoading||mp4Checking;
+  const exportDisabled=!!busy||!project.scenes.length||!format||voiceLoading||mp4Checking;
   const voiceSettings=studioVoiceFor(project,scene);
-  const speakerName=scene.speaker==="owner"?project.ownerName:"Órbit";
+  const speakerName=scene?.speaker==="owner"?project.ownerName:"Órbit";
   const choices=studioVoiceChoices(voices,nativeVoices);
   const chosen=chooseStudioVoice(voiceSettings,choices);
   const nativeChoice=matchNativeVoice(chosen,nativeVoices);
@@ -98,7 +98,7 @@ function StudioEditor({ uid }) {
     const resources = runtime.current; resources.mounted = true;
     let active = true;
     readStudioProject(uid).then(saved => {
-      if (active && saved) { const restored=normalizeStudioProject(saved); setProject(restored); setExcludedScenes([]); setSelected(restored.scenes[0].id); }
+      if (active && saved) { const restored=normalizeStudioProject(saved); setProject(restored); setExcludedScenes([]); setSelected(restored.scenes[0]?.id || ""); }
     }).catch(() => { if (active) setError("Não foi possível ler o projeto local. Você pode criar um novo e usar a exportação do roteiro."); }).finally(() => { if (active) setReady(true); });
     const synth=globalThis.speechSynthesis;
     const refresh = () => setVoices(synth?.getVoices() || []);
@@ -114,7 +114,7 @@ function StudioEditor({ uid }) {
       if(resources.timelineContext?.state!=="closed")void resources.timelineContext?.close().catch(()=>{});
     };
   }, [uid]);
-  const sceneMedia=scene.media, sceneMediaType=scene.mediaType, sceneMediaSeconds=scene.mediaSeconds, sceneLayout=scene.layout;
+  const sceneMedia=scene?.media, sceneMediaType=scene?.mediaType, sceneMediaSeconds=scene?.mediaSeconds, sceneLayout=scene?.layout;
   const mediaRequest=useMemo(()=>({blob:sceneMedia,type:sceneMediaType,seconds:sceneMediaSeconds,layout:sceneLayout}),[sceneMedia,sceneMediaType,sceneMediaSeconds,sceneLayout]);
   const mediaReady=mediaLoad?.request===mediaRequest&&mediaLoad.ready;
   const mediaError=mediaLoad?.request===mediaRequest?mediaLoad.error:"";
@@ -130,7 +130,7 @@ function StudioEditor({ uid }) {
     return ()=>{active=false;resource?.dispose();if(mediaResource.current===resource)mediaResource.current=null;};
   },[mediaRequest]);
   useEffect(() => {
-    if (canvas.current && !["preview","export"].includes(busy)) drawStudioFrame(canvas.current,project,scene,0,false,0,mediaResource.current);
+    if (scene && canvas.current && !["preview","export"].includes(busy)) drawStudioFrame(canvas.current,project,scene,0,false,0,mediaResource.current);
   },[project,scene,busy,mediaReady,ready]);
   function update(change) { setProject(current => ({ ...current, ...change })); setDirty(true); }
   function patchVoice(change) {const key=scene.speaker==="owner"?"ownerVoice":"voice";setProject(current=>({...current,[key]:{...studioVoiceFor(current,scene),...change}}));setDirty(true);}
@@ -145,12 +145,41 @@ function StudioEditor({ uid }) {
   }
   function stopPlayback() {runtime.current.voiceController?.abort();runtime.current.voiceController=null;clearPlayback();setBusy("");}
   function addScene(video=false) {
-    if(project.scenes.length>=MAX_SCENES)return;
-    const item={...makeScene(),...(video===true?{layout:"screen",timeline:normalizeStudioTimeline({mode:"none"}),title:"Novo clipe"}:{})};update({scenes:[...project.scenes,item]});setSelected(item.id);
+    if(busy || project.scenes.length>=MAX_SCENES)return;
+    const item={...makeScene(),...(video===true?{layout:"screen",timeline:normalizeStudioTimeline({mode:"none"}),title:"Novo clipe"}:{})};
+    update({scenes:[...project.scenes,item]});setSelected(item.id);setExportFeedback(null);setExportWarning("");
   }
-  function removeScene() {
-    if(project.scenes.length<=1 || !globalThis.confirm("Remover esta cena, sua narração e captura?"))return;
-    const scenes=project.scenes.filter(item=>item.id!==scene.id);setExcludedScenes(current=>current.filter(id=>id!==scene.id));update({scenes});setSelected(scenes[Math.max(0,index-1)].id);
+  function setSceneIncluded(id,checked) {
+    setExcludedScenes(current=>checked?current.filter(value=>value!==id):[...new Set([...current,id])]);
+  }
+  function deleteScenes(ids, action="seleção") {
+    if(busy)return;
+    const next=removeStudioScenes(project.scenes,ids,scene?.id,excludedScenes);
+    if(!next.removedCount)return;
+    const prompt=action==="roteiro"?"Limpar todo o roteiro ("+next.removedCount+" cenas)?":
+      next.removedCount===1?"Excluir a cena "+(project.scenes.findIndex(item=>ids.includes(item.id))+1)+"?":"Excluir "+next.removedCount+" cenas selecionadas?";
+    if(!globalThis.confirm(prompt+" Os áudios, capturas e legendas vinculados às cenas removidas sairão deste projeto. Esta alteração só substituirá o projeto salvo quando você clicar em Salvar no dispositivo."))return;
+    clearPlayback();update({scenes:next.scenes});setSelected(next.selectedId);setExcludedScenes(next.excludedIds);
+    setExportFeedback(null);setExportWarning("");
+    message(next.scenes.length ? next.removedCount+" cena(s) excluída(s) do roteiro." : "Roteiro vazio. Adicione suas próprias cenas ou carregue o modelo.");
+  }
+  function removeScene(id=scene?.id) { if(id)deleteScenes([id]); }
+  function removeSelectedScenes() { deleteScenes(exportSelection.map(item=>item.id)); }
+  function clearScript() { deleteScenes(project.scenes.map(item=>item.id),"roteiro"); }
+  function replaceProject(next, statusMessage) {
+    clearPlayback();update(next);setExcludedScenes([]);setSelected(next.scenes[0]?.id || "");
+    setExportFeedback(null);setExportWarning("");message(statusMessage);
+  }
+  function startBlankProject() {
+    if(busy)return;
+    if(globalThis.confirm("Começar um projeto em branco? Isso substitui o roteiro, as configurações e as mídias vinculadas ao projeto em edição. O projeto salvo só será substituído ao salvar.")){
+      replaceProject(createBlankStudioProject(),"Projeto em branco pronto para suas próprias cenas.");
+    }
+  }
+  function clearSceneText() {
+    if(!scene || busy || !globalThis.confirm("Limpar o título, o texto visual, a narração escrita e as legendas da cena atual? As mídias vinculadas, os cortes e os volumes serão mantidos."))return;
+    patchScene(scene.id,{kind:"custom",title:"",visual:"",narration:"",...(scene.timeline?{timeline:normalizeStudioTimeline({...scene.timeline,cues:[]})}:{})});
+    message("Textos da cena limpos. As mídias vinculadas foram preservadas.");
   }
   async function save() {
     setBusy("save");try{await writeStudioProject(uid,normalizeStudioProject(project));setDirty(false);message("Projeto, capturas e áudios salvos neste navegador.");}catch(cause){failure(cause);}finally{setBusy("");}
@@ -161,7 +190,7 @@ function StudioEditor({ uid }) {
   async function importScript(file) {
     if(!file)return;
     if(!globalThis.confirm("Substituir o roteiro atual? Os áudios e capturas vinculados do projeto atual serão removidos."))return;
-    try{if(file.size>1024*1024)throw new Error("O roteiro deve ter até 1 MB.");const next=normalizeStudioProject(JSON.parse(await file.text()));setProject(next);setExcludedScenes([]);setSelected(next.scenes[0].id);setDirty(true);message("Roteiro importado. Vincule os áudios e capturas das cenas.");}catch(cause){failure(cause);}
+    try{if(file.size>1024*1024)throw new Error("O roteiro deve ter até 1 MB.");const next=normalizeStudioProject(JSON.parse(await file.text()));setProject(next);setExcludedScenes([]);setSelected(next.scenes[0]?.id || "");setDirty(true);setExportFeedback(null);setExportWarning("");message(next.scenes.length?"Roteiro importado. Vincule os áudios e capturas das cenas.":"Roteiro vazio importado. Adicione suas cenas.");}catch(cause){failure(cause);}
   }
   async function attachAudio(id,file) {
     if(!file?.size || file.size>MAX_AUDIO_BYTES)throw new Error("Escolha um áudio válido de até 25 MB.");
@@ -352,7 +381,7 @@ function StudioEditor({ uid }) {
   async function exportVideo(scope="all",draft=false) {
     if(runtime.current.controller)return;
     setExportFeedback(null);setExportWarning("");
-    const target={...project,scenes:studioExportScenes(project.scenes,excludedScenes,scope,scene.id)};
+    const target={...project,scenes:studioExportScenes(project.scenes,excludedScenes,scope,scene?.id)};
     const pending=target.scenes.filter(sceneNeedsMedia);
     const plan=target.scenes.map(item=>({item,source:studioNarrationSource(project,item,choices,nativeVoices)}));
     const unavailable=plan.filter(entry=>entry.source==="unavailable");
@@ -398,6 +427,28 @@ function StudioEditor({ uid }) {
     </div>;
   }
   if(!ready)return <Card><p role="status">Carregando estúdio local…</p></Card>;
+  const sceneActions = <div className="flex flex-wrap items-center gap-2">
+    <span className={info}>{project.scenes.length} cenas · {formatStudioTime(total)}</span>
+    <Button secondary disabled={!!busy||project.scenes.length>=MAX_SCENES} onClick={()=>addScene()}><Plus size={16} className="inline"/> Nova</Button>
+    <Button secondary className="text-red-600" disabled={!!busy||!exportSelection.length} onClick={removeSelectedScenes}><Trash2 size={16} className="inline"/> Excluir selecionadas ({exportSelection.length})</Button>
+    <Button secondary className="text-red-600" disabled={!!busy||!project.scenes.length} onClick={clearScript}><Eraser size={16} className="inline"/> Limpar roteiro</Button>
+  </div>;
+  const compactControl="grid size-9 shrink-0 place-items-center rounded-lg border border-slate-300 text-ink hover:bg-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40 dark:border-slate-700";
+  const compactScenes = <>
+    <div className="studio-scene-compact-actions flex flex-wrap justify-center gap-1 pb-2">
+      <button type="button" className={compactControl} title="Nova cena" aria-label="Nova cena" disabled={!!busy||project.scenes.length>=MAX_SCENES} onClick={()=>addScene()}><Plus size={17} aria-hidden="true"/></button>
+      {!!project.scenes.length&&<button type="button" className={compactControl} title={excludedScenes.length?"Selecionar todas as cenas":"Desmarcar todas as cenas"} aria-label={excludedScenes.length?"Selecionar todas as cenas":"Desmarcar todas as cenas"} disabled={!!busy} onClick={()=>setExcludedScenes(excludedScenes.length?[]:project.scenes.map(item=>item.id))}><ListChecks size={17} aria-hidden="true"/></button>}
+      <button type="button" className={compactControl+" text-red-600"} title={"Excluir cenas selecionadas ("+exportSelection.length+")"} aria-label={"Excluir cenas selecionadas ("+exportSelection.length+")"} disabled={!!busy||!exportSelection.length} onClick={removeSelectedScenes}><Trash2 size={17} aria-hidden="true"/></button>
+    </div>
+    <ol className="studio-scene-compact-list">
+      {project.scenes.map((item,i)=><li key={item.id} className={"studio-scene-tile rounded-lg border "+(item.id===scene?.id?"border-cyan-500 bg-cyan-50 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200":"border-slate-200 dark:border-slate-700")}>
+        <button type="button" className="flex w-full flex-col items-center rounded-md px-1 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand" title={"Cena "+(i+1)+" — "+(item.title||"Sem título")} aria-label={"Cena "+(i+1)+": "+(item.title||"Sem título")} aria-current={item.id===scene?.id?"step":undefined} disabled={!!busy} onClick={()=>setSelected(item.id)}>
+          <span className="text-xs leading-tight">Cena</span><strong className="text-base tabular-nums leading-tight">{i+1}</strong>
+        </button>
+        <label className="flex justify-center pb-2" title={"Incluir cena "+(i+1)+" na seleção"}><input type="checkbox" className="accent-cyan-600" checked={!excludedScenes.includes(item.id)} disabled={!!busy} aria-label={"Incluir cena "+(i+1)+" na seleção"} onChange={event=>setSceneIncluded(item.id,event.target.checked)}/></label>
+      </li>)}
+    </ol>
+  </>;
   return <div className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="flex items-center gap-2 text-2xl font-bold"><Clapperboard className="text-brand"/> Estúdio do Órbit</h2><p className="text-sm text-slate-500">Dirija, narre e produza vídeos animados do Órbita.</p></div>
@@ -418,27 +469,29 @@ function StudioEditor({ uid }) {
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <Button secondary onClick={exportScript}><Download size={16} className="inline"/> Exportar roteiro JSON</Button>
           <label className="cursor-pointer rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600"><Upload size={16} className="inline"/> Importar roteiro<input type="file" accept=".json,application/json" className="sr-only" onChange={event=>{const file=event.target.files[0];event.target.value="";void importScript(file);}}/></label>
-          <Button secondary onClick={()=>{if(globalThis.confirm("Carregar o exemplo com dois personagens da Play Bebidas? Isso substitui o roteiro atual, áudios e capturas.")){const next=createStudioProject();update(next);setExcludedScenes([]);setSelected(next.scenes[0].id);}}}>Carregar exemplo em dupla · Play Bebidas</Button>
+          <Button secondary onClick={startBlankProject}><Eraser size={16} className="inline"/> Novo projeto em branco</Button>
+          <Button secondary onClick={()=>{if(globalThis.confirm("Carregar o exemplo com dois personagens da Play Bebidas? Isso substitui o roteiro atual, áudios e capturas."))replaceProject(createStudioProject(),"Modelo Play Bebidas carregado.");}}>Carregar exemplo em dupla · Play Bebidas</Button>
         </div>
       </fieldset>
     </Card>
     <div className="studio-editor-layout">
     <div className="studio-editor-grid grid min-w-0 items-start gap-4" data-scenes-collapsed={scenePanelCollapsed}>
-      <StudioScenePanel collapsed={scenePanelCollapsed} onToggle={()=>setScenePanelCollapsed(value=>!value)}>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span>{project.scenes.length} cenas · {formatStudioTime(total)}</span><Button secondary disabled={!!busy||project.scenes.length>=MAX_SCENES} onClick={addScene}><Plus size={16} className="inline"/> Nova</Button></div>
+      <StudioScenePanel collapsed={scenePanelCollapsed} onToggle={()=>setScenePanelCollapsed(value=>!value)} actions={sceneActions} compactContent={compactScenes}>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <span className={info}>{exportSelection.length} de {project.scenes.length} selecionadas</span>
           <div className="flex gap-2"><button type="button" className="text-xs font-semibold text-cyan-600 dark:text-cyan-300" disabled={!!busy||!excludedScenes.length} onClick={()=>setExcludedScenes([])}>Todas</button><button type="button" className="text-xs font-semibold text-slate-500" disabled={!!busy||!exportSelection.length} onClick={()=>setExcludedScenes(project.scenes.map(item=>item.id))}>Nenhuma</button></div>
         </div>
         <ol className="space-y-2">
-          {project.scenes.map((item,i)=><li key={item.id} className={"flex items-center gap-2 rounded-xl border p-2 "+(item.id===scene.id?"border-cyan-500 bg-cyan-50 dark:bg-cyan-950":"border-slate-200 dark:border-slate-700")}>
-            <input type="checkbox" className="h-5 w-5 shrink-0 accent-cyan-600" aria-label={"Incluir "+(item.title||"cena "+(i+1))+" na exportação"} checked={!excludedScenes.includes(item.id)} disabled={!!busy} onChange={event=>{const checked=event.target.checked;setExcludedScenes(current=>checked?current.filter(id=>id!==item.id):[...current,item.id]);}}/>
-            <button type="button" disabled={!!busy} onClick={()=>setSelected(item.id)} aria-current={item.id===scene.id?"step":undefined} className="min-w-0 flex-1 py-1 text-left">
+          {project.scenes.map((item,i)=><li key={item.id} className={"flex items-center gap-2 rounded-xl border p-2 "+(item.id===scene?.id?"border-cyan-500 bg-cyan-50 dark:bg-cyan-950":"border-slate-200 dark:border-slate-700")}>
+            <input type="checkbox" className="h-5 w-5 shrink-0 accent-cyan-600" aria-label={"Incluir "+(item.title||"cena "+(i+1))+" na exportação"} checked={!excludedScenes.includes(item.id)} disabled={!!busy} onChange={event=>setSceneIncluded(item.id,event.target.checked)}/>
+            <button type="button" disabled={!!busy} onClick={()=>setSelected(item.id)} aria-current={item.id===scene?.id?"step":undefined} className="min-w-0 flex-1 py-1 text-left">
               <span className="block truncate text-sm font-semibold">{i+1}. {item.title||"Sem título"}</span>
               <span className="mt-1 block text-xs text-slate-500">{STUDIO_LAYOUTS[item.layout]?.label} · {item.speaker==="owner"?project.ownerName:"Órbit"}<br/>{formatStudioTime(sceneSeconds(item))} · {sceneNeedsMedia(item)?"Sem captura · ":""}{item.timeline?.mode==="none"?"Narração desativada":item.timeline?.mode==="cues"?"Narração por legendas":item.audio?"Áudio vinculado":item.narration?(sources[i]==="unavailable"?"Voz indisponível":"Voz automática"):"Sem narração"}</span>
             </button>
+            <button type="button" className={compactControl+" text-red-600"} disabled={!!busy} title={"Excluir cena "+(i+1)+": "+(item.title||"Sem título")} aria-label={"Excluir cena "+(i+1)+": "+(item.title||"Sem título")} onClick={()=>removeScene(item.id)}><Trash2 size={16} aria-hidden="true"/></button>
           </li>)}
         </ol>
+        {!project.scenes.length&&<p className={info}>Nenhuma cena no roteiro. Use Nova para criar sua primeira cena.</p>}
         <div className="mt-3 space-y-2">
           <p className={info}>{exportSelection.length} selecionada(s) · {formatStudioTime(selectionSeconds)}{selectedMissing.length>0?" · "+selectedMissing.length+" sem captura":""}</p>
           <Button className="w-full" disabled={exportDisabled||!exportSelection.length} onClick={()=>void exportVideo("selection")}><Film size={16} className="inline"/> Exportar seleção</Button>
@@ -448,13 +501,19 @@ function StudioEditor({ uid }) {
         </div>
       </StudioScenePanel>
       <div className="min-w-0 space-y-4">
+        {!scene ? <section className="company-card rounded-2xl border border-slate-200 bg-surface p-6 text-center dark:border-slate-700">
+          <h3 className="font-semibold">Seu roteiro está vazio</h3>
+          <p className="mt-1 mb-4 text-sm text-slate-500">Crie uma cena personalizada ou adicione um clipe de vídeo.</p>
+          <div className="flex flex-wrap justify-center gap-2"><Button disabled={!!busy} onClick={()=>addScene()}><Plus size={16} className="inline"/> Criar primeira cena</Button><Button secondary disabled={!!busy} onClick={()=>addScene(true)}><Monitor size={16} className="inline"/> Adicionar clipe de vídeo</Button></div>
+        </section> : <>
         <Card title={"Cena "+(index+1)+" · direção"}>
           <canvas ref={canvas} width={1280} height={720} aria-label="Prévia da composição da cena e da captura vinculada" className="aspect-video w-full rounded-xl bg-slate-950"/>
           <div className="mt-3 flex flex-wrap gap-2">
             {busy==="preview"||busy==="voice"||busy==="listen"?<Button onClick={stopPlayback}><Square size={16} className="inline"/> Parar</Button>:<Button disabled={!!busy||voiceLoading||!!scene.media&&STUDIO_LAYOUTS[scene.layout]?.requiresMedia&&!mediaReady} onClick={preview}><Play size={16} className="inline"/> Prévia animada</Button>}
             <Button secondary disabled={!!busy||index===0} onClick={()=>update({scenes:moveStudioScene(project.scenes,scene.id,-1)})}><ChevronUp size={16} className="inline"/> Subir</Button>
             <Button secondary disabled={!!busy||index===project.scenes.length-1} onClick={()=>update({scenes:moveStudioScene(project.scenes,scene.id,1)})}><ChevronDown size={16} className="inline"/> Descer</Button>
-            <Button secondary className="text-red-600" disabled={!!busy||project.scenes.length===1} onClick={removeScene}><Trash2 size={16} className="inline"/> Excluir</Button>
+            <Button secondary className="text-red-600" disabled={!!busy} onClick={()=>removeScene()}><Trash2 size={16} className="inline"/> Excluir cena</Button>
+            <Button secondary disabled={!!busy} onClick={clearSceneText}><Eraser size={16} className="inline"/> Limpar textos da cena</Button>
           </div>
           <fieldset disabled={!!busy} className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
             <Field label="Título da cena"><input className={control} maxLength={100} value={scene.title} onChange={event=>patchScene(scene.id,{title:event.target.value})}/></Field>
@@ -531,6 +590,7 @@ function StudioEditor({ uid }) {
           {busy==="record"&&<p role="status" className="mt-2 text-sm text-red-600">● Gravando microfone… máximo de 175 segundos.</p>}
           <p className={"mt-3 "+info}>Para gerar várias falas offline no Windows: exporte o roteiro JSON, use o script <code>scripts/studio-voice.ps1</code> e importe os WAVs gerados pelo ID da cena. O script SAPI utiliza voz e velocidade disponíveis no Windows; use -VozProprietario para escolher uma segunda voz. O volume é aplicado pelo estúdio.</p>
         </Card>
+        </>}
       </div>
     </div>
     </div>
@@ -549,7 +609,7 @@ function StudioEditor({ uid }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <Button disabled={exportDisabled||!exportSelection.length} onClick={()=>void exportVideo("selection")}>Exportar seleção ({exportSelection.length})</Button>
         <Button secondary disabled={exportDisabled} onClick={()=>void exportVideo("scene")}>Exportar cena em edição</Button>
-        <Button secondary disabled={!!busy||!format||voiceLoading||mp4Checking} onClick={()=>void exportVideo("all",true)}>Exportar rascunho</Button>
+        <Button secondary disabled={exportDisabled} onClick={()=>void exportVideo("all",true)}>Exportar rascunho</Button>
       </div>
       {substituteVoices.length>0&&<p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Voz salva indisponível; prévia e vídeo usam a alternativa local: {substituteVoices.join("; ")}.</p>}
       <p className={"mt-3 "+info}>A narração automática usa Windows ou Kokoro local, sem pedir captura de tela. Se nenhuma voz direta estiver disponível, atualize as vozes em Direção de voz.</p>

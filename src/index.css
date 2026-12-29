@@ -297,13 +297,20 @@ html[data-orbita-text-reflow] .orbita-public-header nav > div { width: 100%; jus
    sidebars and browser zoom may change the space without changing the screen. */
 .studio-editor-layout { min-width: 0; container-type: inline-size; }
 .studio-editor-grid { grid-template-columns: minmax(0, 1fr); }
+.studio-scene-compact-list { display: flex; gap: .375rem; min-width: 0; overflow-x: auto; padding: .125rem; }
+.studio-scene-tile { flex: 0 0 auto; min-width: 3.25rem; }
 @container (min-width: 58rem) {
   .studio-editor-grid { grid-template-columns: minmax(15rem, 1fr) minmax(0, 2.5fr); }
 }
 @container (min-width: 40rem) {
-  .studio-editor-grid[data-scenes-collapsed="true"] { grid-template-columns: 3.75rem minmax(0, 1fr); }
+  .studio-editor-grid[data-scenes-collapsed="true"] { grid-template-columns: 4.5rem minmax(0, 1fr); }
   .studio-scene-panel[data-collapsed="true"] .studio-scene-heading { display: none; }
   .studio-scene-panel[data-collapsed="true"] .studio-scene-header { justify-content: center; }
+  .studio-scene-compact-list { flex-direction: column; max-height: 65dvh; overflow-x: hidden; overflow-y: auto; }
+  .studio-scene-tile { min-width: 0; flex-shrink: 0; }
 }
 html[data-orbita-text-reflow] .studio-editor-grid { grid-template-columns: minmax(0, 1fr); }
 html[data-orbita-text-reflow] .studio-scene-panel[data-collapsed="true"] .studio-scene-heading { display: block; }
+
+html[data-orbita-text-reflow] .studio-scene-compact-list { flex-direction: row; max-height: none; overflow-x: auto; overflow-y: hidden; }
+html[data-orbita-text-reflow] .studio-scene-tile { min-width: 3.25rem; }

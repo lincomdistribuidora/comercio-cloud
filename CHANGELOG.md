@@ -1,3 +1,10 @@
+## 0.86.2
+
+- Estúdio do Órbit: miniaturas numeradas e clicáveis no roteiro recolhido horizontalmente, com seleção individual, seleção geral e ações de inclusão/exclusão.
+- Roteiro: exclusão individual ou em lote com confirmação, limpeza integral sem recriar o exemplo e criação de projeto em branco; preserva as cenas restantes e permite salvar um roteiro vazio.
+- Direção: opção para limpar os textos da cena sem remover mídias e cortes existentes; modelo Play Bebidas continua disponível quando solicitado.
+- Testes de regressão para exclusão, seleção, persistência e navegação compacta; corrige aviso de ESLint no suporte administrativo.
+
 ## 0.86.1
 
 - Administração da plataforma: controle de recolher/expandir o menu lateral acessível no cabeçalho, mesmo após rolar o menu, e Central de suporte integrada com as permissões já validadas pela função de chamados.

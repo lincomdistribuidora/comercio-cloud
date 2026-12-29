@@ -50,18 +50,19 @@ export function Support({ embedded = false }) {
   const [adminNote,setAdminNote] = useState({});
   const [statusDraft,setStatusDraft] = useState({});
   const loadSequence = useRef(0);
+  const invalidateLoad = useCallback(()=>{loadSequence.current++;},[]);
   useEffect(()=>{
     let observedUid;
     const unsubscribe=repository.observe(session=>{
       if(observedUid !== session?.uid){
         observedUid=session?.uid;
-        loadSequence.current++;
+        invalidateLoad();
         setIsAdmin(null); setTickets([]); setError(""); setLoading(false);
       }
       setUser(session);
     });
-    return ()=>{loadSequence.current++; unsubscribe?.();};
-  },[]);
+    return ()=>{invalidateLoad(); unsubscribe?.();};
+  },[invalidateLoad]);
   const load = useCallback(async () => {
     if (!user) return;
     const sequence=++loadSequence.current;

@@ -29,6 +29,9 @@ export function makeScene(kind = "custom", id = crypto.randomUUID()) {
   const type = STUDIO_SCENES[kind] ? kind : "custom";
   return { id, kind: type, layout: "board", speaker: "orbit", media: null, mediaType: "", mediaName: "", mediaSeconds: 0, title: STUDIO_SCENES[type].label, narration: "", visual: STUDIO_SCENES[type].items.join("\n"), duration: 8, audio: null, audioName: "", audioSeconds: 0 };
 }
+export function createBlankStudioProject() {
+  return { name: "Novo roteiro", company: "Minha empresa", accent: "#45dfe9", ownerName: "Proprietário", ownerSkin: "medium", ownerShirt: "#2874c7", captions: true, voice: { ...DEFAULT_VOICE }, ownerVoice: { ...DEFAULT_VOICE }, scenes: [] };
+}
 export function createStudioProject() {
   const scripts = [
     ["introduction", "Olá! Eu sou o Órbit. Hoje vou apresentar como o Órbita ajuda na rotina da distribuidora Play Bebidas."],
@@ -45,12 +48,13 @@ export function createStudioProject() {
   scenes.find(scene=>scene.kind==="sale").speaker="owner";
   scenes.find(scene=>scene.kind==="sale").narration="Vou adicionar duas águas e um refrigerante ao carrinho, conferir o total e registrar o pagamento via Pix.";
   scenes.find(scene=>scene.kind==="finance").layout="screen";
-  return { name: "Órbita — Um dia na Play Bebidas", company: "Play Bebidas", accent: "#45dfe9", ownerName: "Proprietário", ownerSkin: "medium", ownerShirt: "#2874c7", captions: true, voice: { ...DEFAULT_VOICE }, ownerVoice: { ...DEFAULT_VOICE }, scenes };
+  return { ...createBlankStudioProject(), name: "Órbita — Um dia na Play Bebidas", company: "Play Bebidas", scenes };
 }
 export function normalizeStudioProject(project) {
-  if (!project || !Array.isArray(project.scenes) || !project.scenes.length || project.scenes.length > MAX_SCENES) throw new Error("Roteiro inválido: informe de 1 a 40 cenas.");
+  if (!project || !Array.isArray(project.scenes) || project.scenes.length > MAX_SCENES) throw new Error("Roteiro inválido: informe uma lista de até 40 cenas.");
   const seen = new Set();
   const scenes = project.scenes.map(scene => {
+    if (!scene || typeof scene !== "object" || Array.isArray(scene)) throw new Error("Roteiro inválido: cena incompatível.");
     const id = typeof scene.id === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(scene.id) && !seen.has(scene.id) ? scene.id : crypto.randomUUID();
     seen.add(id);
     const kind = STUDIO_SCENES[scene.kind] ? scene.kind : "custom";
@@ -80,6 +84,18 @@ export function moveStudioScene(scenes, id, offset) {
   if (index < 0 || next < 0 || next >= scenes.length) return scenes;
   const result = [...scenes]; [result[index], result[next]] = [result[next], result[index]]; return result;
 }
+/** Remove only explicit scene IDs. Preserve the active scene if possible,
+ * otherwise advance to the nearest remaining scene in the original order. */
+export function removeStudioScenes(scenes, ids, currentId, excludedIds = []) {
+  const removed = new Set(ids);
+  const remaining = scenes.filter(item => !removed.has(item.id));
+  const remainingIds = new Set(remaining.map(item => item.id));
+  const currentIndex = scenes.findIndex(item => item.id === currentId);
+  const selectedId = remainingIds.has(currentId) ? currentId
+    : (scenes.slice(Math.max(0, currentIndex + 1)).find(item => remainingIds.has(item.id))
+      || remaining.at(-1))?.id || "";
+  return { scenes: remaining, selectedId, excludedIds: excludedIds.filter(id => remainingIds.has(id)), removedCount: scenes.length - remaining.length };
+}
 export function portableStudioProject(project) {
   return { ...project, scenes: project.scenes.map(({ audio: _audio, audioName: _audioName, audioSeconds: _audioSeconds, media: _media, mediaName: _mediaName, mediaType: _mediaType, mediaSeconds: _mediaSeconds, ...scene }) => scene) };
 }
@@ -88,7 +104,7 @@ export function formatStudioTime(seconds) {
 }
 
 export function studioVoiceFor(project, scene) {
-  return (scene.speaker === "owner" ? project.ownerVoice : project.voice) || DEFAULT_VOICE;
+  return (scene?.speaker === "owner" ? project.ownerVoice : project.voice) || DEFAULT_VOICE;
 }
 export function sceneNeedsMedia(scene) {
   return !!STUDIO_LAYOUTS[scene.layout]?.requiresMedia && !scene.media;
