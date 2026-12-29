@@ -1,3 +1,8 @@
+## 0.85.1
+
+- Corrige a navegação e os seletores de autenticação dos testes Playwright para o fluxo real de login, sem criar usuários pelo navegador.
+- Isola as credenciais padrão e a configuração da CLI durante a execução E2E, usando chave descartável de uma conta fictícia.
+
 ## 0.85.0
 
 - Simulação isolada de empresas de clientes via chamado de suporte, com autorização temporária do proprietário, perfis de proprietário/vendedor e contagem atual do catálogo do Firebase.

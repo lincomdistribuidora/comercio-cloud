@@ -1,4 +1,4 @@
-# Simulação isolada de cliente e testes no navegador — v0.85.0
+# Simulação isolada de cliente e testes no navegador — v0.85.1
 
 ## Acesso administrativo
 A simulação de empresas próprias já existente continua inalterada e **opera sobre os dados reais do ambiente escolhido**. Para diagnosticar uma empresa de cliente, use Administração → Estabelecimentos → Simular empresa do cliente. O link abre a fila de chamados filtrada pelo estabelecimento, nunca concede associação à empresa.
@@ -13,7 +13,7 @@ O servidor consulta a empresa exclusivamente a partir do chamado autorizado; nã
 - Cadastro que está somente na fila offline do proprietário não será contado no Firebase. Se o banco tiver 4 itens, o problema deverá ser tratado no dispositivo do proprietário (revisar a fila, baixar backup antes de mexer). Se houver >20, comparar os ativos do banco com a visão real do vendedor e o limite de paginação/filtro; enviar também os diagnósticos do dispositivo.
 
 ## Testes funcionais automatizados
-Pré-requisitos: Node 22, Firebase CLI compatível com o Java instalado (CI usa 15.1.0 e Java 21), dependências do frontend e Functions, Chromium do Playwright. Os testes **nunca** devem usar produção, credenciais reais nem dados reais. Usam exclusivamente o projeto fictício `demo-orbita-e2e` e o servidor Vite em 127.0.0.1:4178. Os fixtures validam projeto e endereços locais dos emuladores antes de inicializar o Admin SDK; o navegador bloqueia requisições externas. O projeto não importa nem exporta dados do seu emulador habitual.
+Pré-requisitos: Node 22, Firebase CLI compatível com o Java instalado (CI usa 15.1.0 e Java 21), dependências do frontend e Functions, Chromium do Playwright. Os testes **nunca** devem usar produção, credenciais reais nem dados reais. Usam exclusivamente o projeto fictício `demo-orbita-e2e` e o servidor Vite em 127.0.0.1:4178. Os fixtures validam projeto e endereços locais dos emuladores antes de inicializar o Admin SDK; o navegador bloqueia requisições externas. O projeto não importa nem exporta dados do seu emulador habitual. O executor também isola a configuração da Firebase CLI e usa uma credencial ADC descartável, gerada apenas para o projeto fictício. Se a CLI exibir o aviso genérico sobre ADC, a credencial usada pelo executor é fictícia; nunca informe credenciais de produção nos testes.
 
 Com todas as instâncias de Vite/Emulator relevantes encerradas:
 ```powershell

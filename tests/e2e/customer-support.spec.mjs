@@ -4,11 +4,17 @@ import { accounts, password, seed, adminServices, tenant, ticket } from "./fixtu
 const url="/#/suporte?tenantId="+tenant;
 async function login(page,account,path=url) {
   await page.goto(path);
-  const email=page.locator('form input[name="email"]');
+  const form=page.locator("form").filter({has:page.locator('input[name="email"]')});
+  const email=form.getByRole("textbox",{name:"E-mail",exact:true});
+  await expect(form.getByRole("button",{name:"Continuar com e-mail",exact:true})).toBeVisible();
   await email.fill(account.email);
-  await page.getByRole("button",{name:"Continuar com e-mail",exact:true}).click();
-  await page.locator('form input[name="password"]').fill(password);
-  await page.locator("form").getByRole("button",{name:"Entrar",exact:true}).click();
+  await form.getByRole("button",{name:"Continuar com e-mail",exact:true}).click();
+  // The existing user branch must be selected; a wrong fixture must not create
+  // a new account. Assert the actual localized label and password mode.
+  await expect(form.getByText("Encontramos sua conta. Informe sua senha para entrar.",{exact:true})).toBeVisible();
+  await form.locator('input[name="password"][autocomplete="current-password"]').fill(password);
+  await form.getByRole("button",{name:"Entre no seu negócio",exact:true}).click();
+  await expect(form).toHaveCount(0,{timeout:30000});
 }
 async function browserSession(browser,account,path=url) {
   const context=await browser.newContext({baseURL:"http://127.0.0.1:4178",locale:"pt-BR",serviceWorkers:"block",viewport:{width:1440,height:900}});
@@ -18,6 +24,8 @@ async function browserSession(browser,account,path=url) {
     const address=new URL(route.request().url());
     return ["127.0.0.1","localhost"].includes(address.hostname) ? route.continue() : route.abort();
   });
+  context.setDefaultTimeout(25000);
+  context.setDefaultNavigationTimeout(30000);
   const page=await context.newPage();
   await login(page,account,path);
   return {page,context};
@@ -125,9 +133,10 @@ test("autorização real, escopo, catálogo do proprietário e PDV do vendedor s
 
 test("vendedor real: consulta, busca além dos quatro itens e filtro de estoque", async ({browser})=>{
   const {db}=await adminServices();
-  const seller=await browserSession(browser,accounts.seller,"/#/app");
+  const seller=await browserSession(browser,accounts.seller,"/#/login");
   try {
     const page=seller.page;
+    await expect(page).toHaveURL(/#\/app$/,{timeout:60000});
     await expect(page.getByText("Produtos para venda",{exact:true})).toBeVisible({timeout:60000});
     await page.getByRole("button",{name:"Pesquisar produtos",exact:true}).click();
     await page.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto 22");
