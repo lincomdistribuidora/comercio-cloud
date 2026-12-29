@@ -1,4 +1,4 @@
-# Simulação isolada de cliente e testes no navegador — v0.85.3
+# Simulação isolada de cliente e testes no navegador — v0.85.4
 
 ## Acesso administrativo
 A simulação de empresas próprias já existente continua inalterada e **opera sobre os dados reais do ambiente escolhido**. Para diagnosticar uma empresa de cliente, use Administração → Estabelecimentos → Simular empresa do cliente. O link abre a fila de chamados filtrada pelo estabelecimento, nunca concede associação à empresa.
@@ -23,11 +23,11 @@ npx playwright install chromium
 npm run quality:e2e
 ```
 
-O comando inicia Auth, Firestore, Functions e Storage emuladores, sobe o Vite no modo e2e e o Playwright executa os cenários no Chromium. Encerra os processos ao final. Porta 8080 ocupada indica outro Firestore Emulator aberto; pare-o normalmente em vez de apagar seus dados. Para ver os resultados:
+O comando inicia Auth, Firestore, Functions e Storage emuladores, compila um bundle isolado em `temp/e2e-dist` (sem carregar dotenv local), sobe o Vite Preview no modo e2e e o Playwright executa os cenários no Chromium. O bundle não substitui `dist/` e não deve ser publicado. Encerra os processos ao final. Porta 8080 ocupada indica outro Firestore Emulator aberto; pare-o normalmente em vez de apagar seus dados. Para ver os resultados:
 ```powershell
 npx playwright show-report temp/e2e-report
 ```
-São gerados relatório HTML, JSON e artefatos de falha locais em `temp/` (já ignorado no Git). Apenas dados fictícios; revise antes de compartilhar. O workflow de navegador é independente da evidência `quality:integration` (que continua executando testes de integração Firestore). Pode ser exigido na proteção de branch depois de rodar e validar a primeira execução.
+São gerados relatório HTML, JSON e artefatos de falha locais em `temp/` (já ignorado no Git). Em caso de falha no login, o relatório também inclui um diagnóstico com URL, texto da tela e erros do navegador. Apenas dados fictícios; revise antes de compartilhar. O workflow de navegador é independente da evidência `quality:integration` (que continua executando testes de integração Firestore). Executa em Linux a cada push para dev e também em Windows quando uma PR para main é aberta/atualizada ou o workflow é acionado manualmente. Pode ser exigido na proteção de branch depois de rodar e validar a primeira execução.
 
 Cenários de regressão iniciais: autenticação real emulada, consentimento e revogação entre sessões, perfil restrito, 24 produtos na base (dois arquivados e quatro ativos zerados), busca para além dos 4 primeiros, filtro de estoque, calculadora preservando valores, alteração/exclusão/inclusão somente na cópia, venda simulada, checagem dos dados reais após a venda, atualização manual do catálogo do vendedor. São testes ponta a ponta de fluxos críticos, não uma cobertura completa de todas as telas, todos os segmentos, browsers e dispositivos. A proteção de cache/disco e os fluxos de produção precisam ser testados no próprio ambiente do cliente.
 

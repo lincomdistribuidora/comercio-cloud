@@ -1,3 +1,9 @@
+## 0.85.4
+
+- Estabiliza o carregamento inicial de testes E2E servindo o bundle previamente compilado no modo emulado, sem ler arquivos dotenv locais, em vez de transformar módulos durante a primeira visita.
+- Amplia o prazo do login inicial e registra URL, tela e erros do navegador nas falhas, mantendo as mesmas verificações de autenticação e isolamento dos dados.
+- Acrescenta execução Windows no workflow de PR para main e em acionamentos manuais, preservando o Linux em cada push de dev.
+
 ## 0.85.3
 
 - Corrige o layout do PDV simulado dentro do suporte: painéis com altura natural e rodapé sem sobrepor os controles do catálogo. Mantém o layout de tela inteira do vendedor real.

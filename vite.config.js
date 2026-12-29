@@ -6,8 +6,10 @@ import { studioVideoExportPlugin } from "./server/studioVideoExport.js";
 import { studioNativeVoicePlugin } from "./server/studioNativeVoice.js";
 import { offlineBuildPlugin } from "./scripts/offline-build-plugin.js";
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), "");
+  const env = mode === "e2e" ? {} : loadEnv(mode, process.cwd(), "");
   return {
+    // Never load local/production dotenv files when building browser test fixtures.
+    ...(mode === "e2e" ? { envDir: false } : {}),
     worker: { format: "es" },
     resolve: {
       alias: [{

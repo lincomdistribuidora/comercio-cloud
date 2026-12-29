@@ -6,7 +6,7 @@ async function login(page,account,path=url) {
   await page.goto(path);
   const form=page.locator("form").filter({has:page.locator('input[name="email"]')});
   const email=form.getByRole("textbox",{name:"E-mail",exact:true});
-  await expect(form.getByRole("button",{name:"Continuar com e-mail",exact:true})).toBeVisible();
+  await expect(form.getByRole("button",{name:"Continuar com e-mail",exact:true})).toBeVisible({timeout:60000});
   await email.fill(account.email);
   await form.getByRole("button",{name:"Continuar com e-mail",exact:true}).click();
   // The existing user branch must be selected; a wrong fixture must not create
@@ -25,9 +25,30 @@ async function browserSession(browser,account,path=url) {
     return ["127.0.0.1","localhost"].includes(address.hostname) ? route.continue() : route.abort();
   });
   context.setDefaultTimeout(25000);
-  context.setDefaultNavigationTimeout(30000);
+  context.setDefaultNavigationTimeout(60000);
   const page=await context.newPage();
-  await login(page,account,path);
+  const errors=[];
+  const record = message => { if (errors.length < 30) errors.push(message.slice(0,1000)); };
+  page.on("pageerror",error=>record("pageerror: "+error.message));
+  page.on("console",message=>{
+    if (message.type()==="error") record("console: "+message.text());
+  });
+  page.on("requestfailed",request=>{
+    const address=new URL(request.url());
+    if (["localhost","127.0.0.1"].includes(address.hostname))
+      record("requestfailed: "+request.method()+" "+address.origin+address.pathname+" "+request.failure()?.errorText);
+  });
+  await test.step("Login emulado: "+account.uid+" ("+path+")",async()=>{
+    try {
+      await login(page,account,path);
+    } catch (error) {
+      const details=["URL: "+page.url(),"Título: "+await page.title().catch(()=>"indisponível"),
+        "Erros do navegador:",...errors,"Texto da tela:",await page.locator("body").innerText({timeout:2000}).catch(()=>"indisponível")].join("\n");
+      await test.info().attach("diagnostico-login-"+account.uid,{body:details,contentType:"text/plain"});
+      console.error(details.slice(0,8000));
+      throw error;
+    }
+  });
   return {page,context};
 }
 const ticketArticle = page => page.locator("article").filter({has:page.getByRole("heading",{name:"Sincronização E2E"})});
