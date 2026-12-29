@@ -7,6 +7,7 @@ import { collectSyncDiagnostics } from "../application/syncDiagnostics.js";
 import { ASSIST_PAGES, ASSIST_SCOPES } from "../../functions/src/domain/supportAssistance.js";
 import { diagnosticCode } from "../../functions/src/domain/supportDiagnostics.js";
 import { Button } from "./ui";
+import { CustomerSimulation } from "./CustomerSimulation.jsx";
 
 function encodeImage(source, width, height) {
   const scale = Math.min(1, 1024 / width, 768 / height);
@@ -109,17 +110,18 @@ export function SupportAssistance({ ticket, user, admin }) {
         <legend className="font-semibold">{t("assist.authorize")}</legend>
         <p>{t("assist.permissions")}</p>
         <div className="grid gap-1 sm:grid-cols-2">{ASSIST_SCOPES.map(scope => <label key={scope} className="flex gap-2"><input type="checkbox" checked={scopes.includes(scope)} onChange={e=>toggleValue(setScopes,scope,e.target.checked)}/>{t("assist.scopes."+scope)}</label>)}</div>
+        {scopes.includes("simulation") && <p className="rounded-lg border border-amber-500/50 p-2">{t("assist.simulation.consent")}</p>}
         <p>{t("assist.pages")}</p>
         <div className="grid gap-1 sm:grid-cols-2">{ASSIST_PAGES.map(value => <label key={value} className="flex gap-2"><input type="checkbox" checked={pages.includes(value)} onChange={e=>toggleValue(setPages,value,e.target.checked)}/>{t("assist.page."+value)}</label>)}</div>
         <label className="flex items-center gap-2">{t("assist.duration")} <select className="rounded border bg-surface p-2" value={minutes} onChange={e=>setMinutes(Number(e.target.value))}>{[15,30,60].map(value=><option key={value} value={value}>{value} min</option>)}</select></label>
         <label className="flex gap-2"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>{t("assist.consent")}</label>
-        <Button disabled={busy || !consent || !scopes.length || !pages.length} onClick={() => void perform(async () => {
+        <Button disabled={busy || !consent || !scopes.length || !pages.length || (scopes.includes("simulation") && !pages.some(p=>["sales","products"].includes(p)))} onClick={() => void perform(async () => {
           await call("assistGrant",{scopes,pages,minutes,consent}); setConsent(false); setPreview(null);
         })}>{t("assist.authorize")}</Button>
       </fieldset>}
       {active && <>
         <p>{session.scopes.map(scope => t("assist.scopes."+scope)).join(" · ")}</p>
-        <label className="block">{t("assist.pageSelect")} <select className="rounded border bg-surface p-2" value={selectedPage} onChange={e=>{setPage(e.target.value);setPreview(null);}}>{session.pages.map(value=><option key={value} value={value}>{t("assist.page."+value)}</option>)}</select></label>
+        <label className="block">{t("assist.pageSelect")} <select aria-label={t("assist.pageSelect")} className="rounded border bg-surface p-2" value={selectedPage} onChange={e=>{setPage(e.target.value);setPreview(null);}}>{session.pages.map(value=><option key={value} value={value}>{t("assist.page."+value)}</option>)}</select></label>
         {requester && session.scopes.includes("diagnostics") && <Button secondary disabled={busy} onClick={() => void perform(sendDiagnostic)}>{t("assist.sendDiagnostics")}</Button>}
         {requester && session.scopes.includes("snapshot") && <div className="space-y-2 rounded-xl border p-3">
           <p>{t("assist.captureHint")}</p>
@@ -134,6 +136,7 @@ export function SupportAssistance({ ticket, user, admin }) {
         {session.diagnostics && <details className="rounded-xl border p-3"><summary>{t("assist.latestDiagnostic")} · {t("assist.page."+session.diagnostics.page)}</summary><pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(session.diagnostics.content,null,2)}</pre></details>}
         {session.snapshot && <details className="rounded-xl border p-3"><summary>{t("assist.latestSnapshot")} · {t("assist.page."+session.snapshot.page)}</summary><img src={session.snapshot.content} alt={t("assist.latestSnapshot")} className="max-w-full mt-2 rounded border"/></details>}
         {admin && !requester && session.scopes.includes("guided") && ["sales","products"].includes(selectedPage) && <Button secondary disabled={busy || ["pending","accepted"].includes(session.request?.status)} onClick={()=>void perform(()=>call("assistRequest",{page:selectedPage,operation:"refreshCatalog"}))}>{t("assist.requestCatalog")}</Button>}
+        {admin && !requester && session.scopes.includes("simulation") && ["sales","products"].includes(selectedPage) && <CustomerSimulation key={ticket.id+":"+session.grantedAt+":"+selectedPage} call={call} page={selectedPage}/>}
         {session.request && <div className="rounded-xl border p-3 space-y-2">
           <p>{t("assist.catalogAction")} · {t("assist.page."+session.request.page)} · {t("assist.requestStatus."+session.request.status)}</p>
           {session.request.result && <p>{t("assist.result")}: {session.request.result.code} · {session.request.result.count ?? "—"}</p>}

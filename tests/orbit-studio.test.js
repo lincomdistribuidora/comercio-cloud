@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
-import { createStudioProject, normalizeStudioProject, moveStudioScene, portableStudioProject, sceneSeconds, makeScene, studioVoiceFor, sceneNeedsMedia, containStudioMedia } from "../src/domain/orbitStudio.js";
+import { createStudioProject, createBlankStudioProject, normalizeStudioProject, moveStudioScene, removeStudioScenes, studioExportScenes, portableStudioProject, sceneSeconds, makeScene, studioVoiceFor, sceneNeedsMedia, containStudioMedia } from "../src/domain/orbitStudio.js";
 import { supportedStudioFormat, drawStudioFrame } from "../src/application/orbitStudioRender.js";
 import { readStudioProject, writeStudioProject } from "../src/application/orbitStudioStorage.js";
 import { searchWorkspacePages } from "../src/domain/workspaceUsability.js";
@@ -11,7 +11,10 @@ test("example covers the distributor workflow and has unique scene IDs",()=>{
   assert.equal(new Set(project.scenes.map(s=>s.id)).size,8);
 });
 test("normalize imported JSON clamps settings and rejects invalid scene lists",()=>{
-  assert.throws(()=>normalizeStudioProject({scenes:[]}));
+  assert.deepEqual(normalizeStudioProject({scenes:[]}).scenes,[]);
+  assert.throws(()=>normalizeStudioProject({scenes:null}));
+  assert.throws(()=>normalizeStudioProject({scenes:[null]}));
+  assert.throws(()=>normalizeStudioProject({scenes:Array.from({length:41},()=>({}))}));
   const project=normalizeStudioProject({accent:"invalid",voice:{rate:10,pitch:-3,volume:2},scenes:[{id:"../bad",duration:-5,kind:"other"},{id:"a",duration:999}]});
   assert.equal(project.accent,"#45dfe9");assert.equal(project.voice.rate,1.4);assert.equal(project.voice.pitch,.5);assert.equal(project.voice.volume,1);
   assert.equal(project.scenes[0].duration,2);assert.equal(project.scenes[1].duration,180);assert.notEqual(project.scenes[0].id,"../bad");
@@ -89,4 +92,37 @@ test("individual presentation remains independent of screen captures",()=>{
   const normalized=normalizeStudioProject({...project,scenes:[item]});
   assert.equal(normalized.scenes[0].layout,"solo");
   assert.equal(sceneNeedsMedia(normalized.scenes[0]),false);
+});
+
+
+test("scene deletion keeps surviving order, media, selection and valid exclusions",()=>{
+  const scenes=createStudioProject().scenes.slice(0,5);
+  scenes[3].audio=new Blob(["narration"]);
+  const [a,b,c,d,e]=scenes;
+  const next=removeStudioScenes(scenes,[b.id,c.id],b.id,[c.id,d.id]);
+  assert.deepEqual(next.scenes,[a,d,e]);
+  assert.equal(next.scenes[1].audio,d.audio);
+  assert.equal(next.selectedId,d.id);
+  assert.deepEqual(next.excludedIds,[d.id]);
+  assert.equal(next.removedCount,2);
+  assert.equal(scenes.length,5);
+  assert.equal(removeStudioScenes(scenes,[e.id],e.id).selectedId,d.id);
+  assert.equal(removeStudioScenes(scenes,[a.id],c.id).selectedId,c.id);
+  const all=removeStudioScenes(scenes,scenes.map(item=>item.id),c.id,[a.id]);
+  assert.deepEqual(all,{scenes:[],selectedId:"",excludedIds:[],removedCount:5});
+});
+
+test("blank project stays blank when saved, exported and reopened, while the example is available",async()=>{
+  const blank=createBlankStudioProject();
+  assert.equal(blank.company,"Minha empresa");
+  assert.deepEqual(blank.scenes,[]);
+  assert.deepEqual(studioExportScenes(blank.scenes,[],"all"),[]);
+  assert.deepEqual(normalizeStudioProject(JSON.parse(JSON.stringify(portableStudioProject(blank)))).scenes,[]);
+  await writeStudioProject("admin-empty",blank);
+  assert.deepEqual(normalizeStudioProject(await readStudioProject("admin-empty")).scenes,[]);
+  const custom=makeScene();
+  assert.equal(custom.kind,"custom");
+  assert.equal(custom.narration,"");
+  assert.equal(custom.visual,"");
+  assert.equal(createStudioProject().scenes.length,8);
 });

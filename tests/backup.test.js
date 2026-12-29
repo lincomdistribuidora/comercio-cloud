@@ -91,7 +91,7 @@ test("restauração valida antes de substituir e não aceita privilégios globai
   await setup();
   const backup = await repo.exportBackup("demo-store");
   const bad = structuredClone(backup);
-  bad.data.products[0].stock = -1;
+  bad.data.products[0].stock = -1.5;
   await assert.rejects(
     () => repo.command("demo-store", "restoreBackup", { backup: bad }),
     /Backup inválido/,
@@ -180,3 +180,4 @@ test("CSV normaliza arrays e divide textos longos sem exceder célula de planilh
   assert.ok(!strFromU8(files["csv/customers.csv"]).includes("a".repeat(32000)));
   await assert.rejects(() => readArchive(bytes), /JSON/);
 });
+

@@ -1,3 +1,4 @@
+import { readSupportSimulation } from "./supportSimulation.js";
 import { randomUUID } from "node:crypto";
 import { HttpsError } from "firebase-functions/v2/https";
 import { activeAssistance, assistanceAllows, assistanceGrant, assistanceDiagnostic, assistanceResult, safeSnapshot, ACTIVE_TICKET } from "./domain/supportAssistance.js";
@@ -21,11 +22,12 @@ export async function handleSupportAssistance(db, req, admin) {
     // Revalidar o vínculo do solicitante até para a leitura pelo suporte.
     const member = ticket.tenantId ? await tx.get(db.doc(`tenants/${ticket.tenantId}/members/${ticket.requesterUid}`)) : null;
     const eligible = open && member?.get("active") === true;
+    const validSimulationOwner = !session?.scopes?.includes("simulation") || member?.get("role") === "owner";
     const audit = (event, page = null) => [...(session?.audit || []), { event, actorUid:uid, at:now, ...(page ? { page } : {}) }].slice(-80);
     const end = status => ({ status, grantedAt:session?.grantedAt || null, expiresAt:session?.expiresAt || null, audit:audit(status) });
     if (action === "assistRead") {
-      if (session?.status === "active" && (!eligible || !activeAssistance(session, now))) {
-        session = end(eligible ? "expired" : "revoked");
+      if (session?.status === "active" && (!eligible || !validSimulationOwner || !activeAssistance(session, now))) {
+        session = end(eligible && validSimulationOwner ? "expired" : "revoked");
         tx.set(sessionRef, session);
       }
       if (admin && !requester && activeAssistance(session, now) &&
@@ -45,10 +47,16 @@ export async function handleSupportAssistance(db, req, admin) {
     if (action === "assistGrant") {
       if (!requester) fail("Somente o solicitante pode autorizar o suporte.");
       const grant = invalid(() => assistanceGrant(data, uid, now));
+      if (grant.scopes.includes("simulation") && member?.get("role") !== "owner") fail("Somente o proprietário pode autorizar a simulação.");
       tx.set(sessionRef, { ...grant, audit:audit("granted") });
       return { saved:true };
     }
     if (!activeAssistance(session, now)) fail("A autorização não está ativa.", "failed-precondition");
+    if (action === "assistSimulationProfiles" || action === "assistSimulationLoad") {
+      const result = await readSupportSimulation({db, tx, ticket, member:member.data(), session, data, now, admin, requester});
+      tx.update(sessionRef, { audit:audit(action === "assistSimulationLoad" ? "simulationLoaded" : "simulationProfiles",data.page) });
+      return result;
+    }
     const page = data.page;
     if (action === "assistDiagnostic" || action === "assistSnapshot") {
       if (!requester) fail("Somente o cliente pode enviar dados.");

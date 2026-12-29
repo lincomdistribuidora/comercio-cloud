@@ -68,7 +68,7 @@ function CompactProductRow({ product, tenantId, settings, selected, count, price
   </tr>;
 }
 
-export function SaleProductCatalog({ products, sales = [], settings, tenantId, viewerId, configurable = false, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust, onClear }) {
+export function SaleProductCatalog({ products, sales = [], settings, tenantId, viewerId, configurable = false, simulation = false, selectedId, focusRequest, items, priceMethod, onSelect, onAdjust, onClear }) {
   const [onlyInStock, setOnlyInStock] = useState(false);
   const stockFilterActive = configurable && onlyInStock;
   const catalogProducts = useMemo(() => filterSaleCatalogByStock(products, stockFilterActive), [products, stockFilterActive]);
@@ -79,18 +79,22 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
   const [limit, setLimit] = useState(size), [groupLimit, setGroupLimit] = useState(groupSize);
   const columnsKey = "orbita:pos-card-columns:" + tenantId + ":" + (viewerId || "local");
   const [columns, setColumns] = useState(() => {
+    if (simulation) return posCardColumns(null);
     try { return posCardColumns(localStorage.getItem(columnsKey)); } catch { return posCardColumns(null); }
   });
   useEffect(() => {
+    if (simulation) return;
     try { localStorage.setItem(columnsKey, String(columns)); } catch { /* Preferência opcional. */ }
-  }, [columnsKey, columns]);
+  }, [columnsKey, columns, simulation]);
   const viewKey = "orbita:pos-catalog-view:" + tenantId;
   const [view, setView] = useState(() => {
+    if (simulation) return "cards";
     try { return localStorage.getItem(viewKey) === "list" ? "list" : "cards"; } catch { return "cards"; }
   });
   useEffect(() => {
+    if (simulation) return;
     try { localStorage.setItem(viewKey, view); } catch { /* Preferência opcional. */ }
-  }, [viewKey, view]);
+  }, [viewKey, view, simulation]);
   const handledFocus = useRef(null);
   const listRef = useRef(null), groupRef = useRef(null);
   const [listHeight, setListHeight] = useState(480);

@@ -1,0 +1,396 @@
+import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { accounts, password, seed, adminServices, tenant, otherTenant, ticket } from "./fixture.mjs";
+
+const url="/#/suporte?tenantId="+tenant;
+async function login(page,account,path=url) {
+  await page.goto(path);
+  const form=page.locator("form").filter({has:page.locator('input[name="email"]')});
+  const email=form.getByRole("textbox",{name:"E-mail",exact:true});
+  await expect(form.getByRole("button",{name:"Continuar com e-mail",exact:true})).toBeVisible({timeout:60000});
+  await email.fill(account.email);
+  await form.getByRole("button",{name:"Continuar com e-mail",exact:true}).click();
+  // The existing user branch must be selected; a wrong fixture must not create
+  // a new account. Assert the actual localized label and password mode.
+  await expect(form.getByText("Encontramos sua conta. Informe sua senha para entrar.",{exact:true})).toBeVisible();
+  await form.locator('input[name="password"][autocomplete="current-password"]').fill(password);
+  await form.getByRole("button",{name:"Entre no seu negócio",exact:true}).click();
+  await expect(form).toHaveCount(0,{timeout:30000});
+}
+async function browserSession(browser,account,path=url) {
+  const context=await browser.newContext({baseURL:"http://127.0.0.1:4178",locale:"pt-BR",serviceWorkers:"block",viewport:{width:1440,height:900}});
+  // Tests may never send traffic to a non-local server, even if future code
+  // introduces a production integration. Emulated Auth/Firestore/Functions only.
+  await context.route("**/*", route=>{
+    const address=new URL(route.request().url());
+    return ["127.0.0.1","localhost"].includes(address.hostname) ? route.continue() : route.abort();
+  });
+  context.setDefaultTimeout(25000);
+  context.setDefaultNavigationTimeout(60000);
+  const page=await context.newPage();
+  const errors=[];
+  const record = message => { if (errors.length < 30) errors.push(message.slice(0,1000)); };
+  page.on("pageerror",error=>record("pageerror: "+error.message));
+  page.on("console",message=>{
+    if (message.type()==="error") record("console: "+message.text());
+  });
+  page.on("requestfailed",request=>{
+    const address=new URL(request.url());
+    if (["localhost","127.0.0.1"].includes(address.hostname))
+      record("requestfailed: "+request.method()+" "+address.origin+address.pathname+" "+request.failure()?.errorText);
+  });
+  await test.step("Login emulado: "+account.uid+" ("+path+")",async()=>{
+    try {
+      await login(page,account,path);
+    } catch (error) {
+      const details=["URL: "+page.url(),"Título: "+await page.title().catch(()=>"indisponível"),
+        "Erros do navegador:",...errors,"Texto da tela:",await page.locator("body").innerText({timeout:2000}).catch(()=>"indisponível")].join("\n");
+      await test.info().attach("diagnostico-login-"+account.uid,{body:details,contentType:"text/plain"});
+      console.error(details.slice(0,8000));
+      throw error;
+    }
+  });
+  return {page,context};
+}
+const ticketArticle = page => page.locator("article").filter({has:page.getByRole("heading",{name:"Sincronização E2E"})});
+const support = page => ticketArticle(page).getByText("Suporte assistido",{exact:true});
+const refreshSupport = page => ticketArticle(page).getByRole("button",{name:"Atualizar",exact:true});
+const panel = page => page.getByRole("region",{name:"Simular empresa do cliente"});
+async function openSupport(page) { await support(page).click(); }
+async function authorize(page) {
+  await page.getByLabel("Simulação com dados do Firebase (sem alterar a empresa)",{exact:true}).check();
+  await page.getByRole("checkbox",{name:"Produtos",exact:true}).check();
+  await page.getByRole("checkbox",{name:"Vendas",exact:true}).check();
+  await page.getByRole("checkbox",{name:/Autorizo exclusivamente/}).check();
+  await page.getByRole("button",{name:"Autorizar suporte",exact:true}).click();
+  await expect(page.getByText("Autorização ativa",{exact:true})).toBeVisible();
+}
+async function loadSimulation(page,screen,profile) {
+  await ticketArticle(page).getByRole("combobox",{name:"Tela",exact:true}).selectOption(screen);
+  const box=panel(page);
+  await box.getByRole("button",{name:"Consultar perfis autorizados"}).click();
+  await box.getByRole("combobox",{name:"Perfil a simular",exact:true}).selectOption(profile.uid);
+  await box.getByRole("button",{name:"Carregar dados do Firebase"}).click();
+  await expect(box.getByTestId("simulation-count-total")).toHaveText("24");
+  return box;
+}
+
+test.beforeAll(seed);
+test("autorização real, escopo, catálogo do proprietário e PDV do vendedor sem gravações", async ({browser})=>{
+  const {db}=await adminServices();
+  const owner=await browserSession(browser,accounts.owner);
+  const admin=await browserSession(browser,accounts.admin);
+  try {
+    await openSupport(admin.page);
+    await expect(admin.page.getByText("Sem autorização ativa",{exact:true})).toBeVisible();
+    await expect(panel(admin.page)).toHaveCount(0);
+    await openSupport(owner.page);
+    await authorize(owner.page);
+    await refreshSupport(admin.page).click();
+    await expect(panel(admin.page)).toBeVisible();
+    const products = await loadSimulation(admin.page,"products",accounts.owner);
+    await expect(products.getByTestId("simulation-count-active")).toHaveText("22");
+    await expect(products.getByTestId("simulation-count-archived")).toHaveText("2");
+    await expect(products.getByTestId("simulation-count-inStock")).toHaveText("18");
+    await expect(products.getByText("Produto confidencial da outra empresa",{exact:true})).toHaveCount(0);
+    await products.getByRole("button",{name:"Adicionar produto simulado"}).click();
+    await products.getByRole("textbox",{name:"Nome",exact:true}).fill("Produto somente local");
+    await products.getByRole("button",{name:"Salvar na cópia"}).click();
+    await expect(products.getByText("Produto somente local",{exact:true})).toBeVisible();
+    expect((await db.collection("tenants/"+tenant+"/products").get()).size).toBe(24);
+    const local = products.locator("tr").filter({hasText:"Produto somente local"});
+    await local.getByRole("button",{name:"Editar na cópia"}).click();
+    await products.getByRole("textbox",{name:"Nome",exact:true}).fill("Produto local editado");
+    await products.getByRole("button",{name:"Salvar na cópia"}).click();
+    expect((await db.collection("tenants/"+tenant+"/products").get()).size).toBe(24);
+    const edited=products.locator("tr").filter({hasText:"Produto local editado"});
+    await edited.getByRole("button",{name:"Excluir da cópia"}).click();
+    await edited.getByRole("button",{name:"Confirmar exclusão local"}).click();
+    await expect(edited).toHaveCount(0);
+
+    const pos=await loadSimulation(admin.page,"sales",accounts.seller);
+    await expect(pos.getByTestId("simulation-count-sellerCatalog")).toHaveText("22");
+    await pos.getByRole("button",{name:"Pesquisar produtos",exact:true}).click();
+    await pos.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto 22");
+    await expect(pos.getByRole("button",{name:"Adicionar Produto 22",exact:true})).toBeVisible();
+    await pos.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto 01");
+    await pos.getByLabel("Somente em estoque").check();
+    await expect(pos.getByRole("button",{name:"Adicionar Produto 01",exact:true})).toHaveCount(0);
+    await pos.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto 22");
+    await pos.getByRole("button",{name:"Abrir calculadora",exact:true}).click();
+    const calculator=admin.page.getByRole("dialog",{name:"Calculadora"});
+    await calculator.getByRole("button",{name:"2",exact:true}).click();
+    await calculator.getByRole("button",{name:"Multiplicar",exact:true}).click();
+    await calculator.getByRole("button",{name:"6",exact:true}).click();
+    await calculator.getByRole("button",{name:"Igual",exact:true}).click();
+    await expect(calculator.locator("output")).toHaveText("12");
+    await calculator.getByRole("button",{name:"Fechar calculadora"}).click();
+    await calculator.getByRole("button",{name:"Fechar e manter valores"}).click();
+    await pos.getByRole("button",{name:"Abrir calculadora",exact:true}).click();
+    await expect(calculator.locator("output")).toHaveText("12");
+    await calculator.getByRole("button",{name:"Fechar calculadora"}).click();
+    await calculator.getByRole("button",{name:"Descartar e fechar"}).click();
+    await pos.getByRole("button",{name:"Adicionar Produto 22",exact:true}).click();
+    await pos.getByRole("button",{name:/Preencher valor restante/}).click();
+    await pos.getByRole("button",{name:"Adicionar pagamento",exact:true}).click();
+    await pos.getByRole("button",{name:"Confirmar e registrar venda",exact:true}).click();
+    await pos.getByRole("dialog").getByRole("button",{name:"Confirmar e registrar venda",exact:true}).click();
+    await expect(pos.getByText("Venda simulada concluída.",{exact:false})).toBeVisible();
+    const live=await db.doc("tenants/"+tenant+"/products/p22").get();
+    expect(live.data().stock).toBe(10);
+    expect((await db.collection("tenants/"+tenant+"/products").get()).size).toBe(24);
+    expect((await db.collection("tenants/"+tenant+"/sales").get()).size).toBe(0);
+    // No simulated commercial data or drafts are persisted in browser storage.
+    expect(await admin.page.evaluate(()=>Object.keys(sessionStorage).filter(key=>key.includes("orbita-sale-draft")))).toEqual([]);
+    // A profile whose real permission was removed must not render the POS.
+    await loadSimulation(admin.page,"sales",accounts.blocked);
+    await expect(panel(admin.page).getByText(/O perfil ou módulo não permite/)).toBeVisible();
+    await expect(panel(admin.page).getByRole("button",{name:"Adicionar Produto 22"})).toHaveCount(0);
+    // Revocation hides data when the admin checks again.
+    await owner.page.getByRole("button",{name:"Revogar acesso",exact:true}).click();
+    await expect(owner.page.getByText("Sem autorização ativa",{exact:true})).toBeVisible();
+    await refreshSupport(admin.page).click();
+    await expect(panel(admin.page)).toHaveCount(0);
+    expect((await db.doc("supportTickets/"+ticket+"/assistance/current").get()).data().status).toBe("revoked");
+  } finally { await owner.context.close(); await admin.context.close(); }
+});
+
+test("vendedor real: consulta, busca além dos quatro itens e filtro de estoque", async ({browser})=>{
+  const {db}=await adminServices();
+  const seller=await browserSession(browser,accounts.seller,"/#/login");
+  try {
+    const page=seller.page;
+    await expect(page).toHaveURL(/#\/app$/,{timeout:60000});
+    await expect(page.getByText("Produtos para venda",{exact:true})).toBeVisible({timeout:60000});
+    await page.getByRole("button",{name:"Pesquisar produtos",exact:true}).click();
+    await page.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto 22");
+    await expect(page.getByRole("button",{name:"Adicionar Produto 22",exact:true})).toBeVisible();
+    await page.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto 01");
+    await page.getByLabel("Somente em estoque").check();
+    await expect(page.getByRole("button",{name:"Adicionar Produto 01",exact:true})).toHaveCount(0);
+    await db.doc("tenants/"+tenant+"/products/new_test").set({name:"Produto sincronizado E2E",category:"Bebidas",price:1200,stock:10,unit:"un",packSize:1,createdAt:new Date()});
+    await db.doc("tenants/"+tenant).update({workspaceRevision:13});
+    await page.locator("summary").filter({hasText:/^Online$/}).click();
+    await page.getByRole("button",{name:"Forçar consulta dos produtos no banco de dados"}).click();
+    await expect(page.getByRole("region",{name:"Sincronização de produtos"}).getByRole("status")).toBeVisible();
+    await page.locator("summary").filter({hasText:/^Online$/}).click();
+    await page.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto sincronizado E2E");
+    await expect(page.getByRole("button",{name:"Adicionar Produto sincronizado E2E",exact:true})).toBeVisible();
+  } finally {await db.doc("tenants/"+tenant+"/products/new_test").delete();await db.doc("tenants/"+tenant).update({workspaceRevision:12});await seller.context.close();}
+});
+
+
+test("backup manual do proprietário: download, módulos especializados e prévia sem alterar Firebase", async ({browser})=>{
+  const {db}=await adminServices();
+  const base="tenants/"+tenant+"/", paths=[
+    "private/recruitment","private/recruitment/jobs/j1/applications/a1","private/recruitment/jobs/j1/applications/a1/resume/0",
+    "private/recruitment/people/p1","private/recruitment/people/p1/development/f1",
+    "transportData/scaleModels/records/m1","transportData/scaleModels/records/m1/tables/t1","transportData/scaleModels/records/m1/tables/t1/history/1",
+    "quality/managementSystem","communicationThreads/direct_e1/messages/m1",
+  ];
+  const batch=db.batch();
+  for(const path of paths) batch.set(db.doc(base+path),{name:"Registro de backup fictício",...(path.endsWith("resume/0")?{bytes:Buffer.from("%PDF-")}:{})});
+  batch.set(db.doc(base+"private/recruitment/limits/rate"),{test:"EXCLUIR LIMITE"});
+  batch.set(db.doc("tenants/"+otherTenant+"/private/recruitment"),{test:"EMPRESA ALHEIA"});
+  await batch.commit();
+  const owner=await browserSession(browser,accounts.owner,"/#/login");
+  try {
+    const page=owner.page;
+    await expect(page).toHaveURL(/#\/app$/,{timeout:60000});
+    await page.getByRole("button",{name:"Buscar no menu",exact:true}).click();
+    await page.getByRole("dialog",{name:"Encontrar uma tela"}).getByRole("textbox").fill("Backup");
+    await page.getByRole("dialog",{name:"Encontrar uma tela"}).getByRole("button",{name:"Backup e restauração",exact:true}).click();
+    const format=page.getByLabel("Formato do download",{exact:true});
+    await expect(page.locator("summary").filter({hasText:"Conteúdo do backup"})).toBeVisible();
+    if (!(await format.isVisible())) await page.locator("summary").filter({hasText:"Conteúdo do backup"}).click();
+    await format.selectOption("json");
+    const pending=page.waitForEvent("download",{timeout:90000});
+    await page.getByRole("button",{name:"Baixar backup",exact:true}).click();
+    const download=await pending;
+    const path=await download.path();
+    const raw=await readFile(path,"utf8"), backup=JSON.parse(raw);
+    expect(backup.source.scope).toBe("firebase-manual");
+    expect(backup.data.products).toHaveLength(24);
+    expect(backup.data.specializedGroups.flatMap(g=>g.records.map(r=>r.path)).sort()).toEqual([...paths].sort());
+    expect(backup.data.specializedGroups[0].records.find(r=>r.path.endsWith("resume/0")).data.bytes.base64).toBe("JVBERi0=");
+    expect(raw).not.toContain("EXCLUIR LIMITE");
+    expect(raw).not.toContain("EMPRESA ALHEIA");
+    expect(backup.data.settings.ownerUid).toBeUndefined();
+    await page.getByRole("button",{name:"Restaurar backup",exact:true}).click();
+    const file=page.getByLabel("Arquivo de backup (.json ou .zip)",{exact:true});
+    await expect(page.locator("summary").filter({hasText:"Conferir restauração"})).toBeVisible();
+    if (!(await file.isVisible())) await page.locator("summary").filter({hasText:"Conferir restauração"}).click();
+    await expect(file).toBeVisible();
+    await file.setInputFiles({name:"orbita-backup.json",mimeType:"application/json",buffer:Buffer.from(raw)});
+    await expect(page.getByRole("cell",{name:"RH e recrutamento",exact:true})).toBeVisible({timeout:60000});
+    await expect(page.getByRole("cell",{name:"Transporte",exact:true})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Confirmar e substituir dados",exact:true})).toBeDisabled();
+    expect((await db.collection(base+"products").get()).size).toBe(24);
+    expect((await db.doc(base+"private/recruitment/people/p1").get()).exists).toBe(true);
+  } finally {
+    await owner.context.close();
+    const clean=db.batch();
+    for(const path of paths) clean.delete(db.doc(base+path));
+    clean.delete(db.doc(base+"private/recruitment/limits/rate"));
+    clean.delete(db.doc("tenants/"+otherTenant+"/private/recruitment"));
+    await clean.commit();
+  }
+});
+
+
+test("admin: menu lateral, roteiro por cenas em duas direções e suporte integrado", async ({browser})=>{
+  const admin=await browserSession(browser,accounts.admin);
+  const {page,context}=admin;
+  try {
+    await page.goto("/#/app");
+    const sidebar=page.locator("#platform-sidebar");
+    await expect(sidebar).toBeVisible({timeout:60000});
+    const collapse=page.getByRole("button",{name:"Recolher menu lateral",exact:true});
+    const openWidth=(await sidebar.boundingBox()).width;
+    // Reproduz o menu rolado, como em telas com muitos módulos.
+    await sidebar.evaluate(node=>{node.scrollTop=node.scrollHeight;});
+    await expect(collapse).toBeInViewport();
+    await collapse.click();
+    await expect(page.getByRole("button",{name:"Expandir menu lateral",exact:true})).toHaveAttribute("aria-expanded","false");
+    await expect.poll(async()=> (await sidebar.boundingBox()).width).toBeLessThan(openWidth);
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    const panel=page.getByRole("region",{name:"Roteiro por cenas",exact:true});
+    await panel.getByRole("button",{name:"Expandir roteiro por cenas verticalmente",exact:true}).click();
+    const scene=panel.getByRole("button",{name:/2\. O proprietário entra em cena/});
+    await scene.click();
+    await expect(scene).toHaveAttribute("aria-current","step");
+    const expandedWidth=(await panel.boundingBox()).width;
+    const direction=page.locator(".studio-editor-grid > div").last();
+    const directionBefore=(await direction.boundingBox()).width;
+    await panel.getByRole("button",{name:"Recolher roteiro por cenas horizontalmente",exact:true}).click();
+    await expect(panel.getByRole("button",{name:"Expandir roteiro por cenas horizontalmente",exact:true})).toHaveAttribute("aria-expanded","false");
+    await expect(scene).toBeHidden();
+    await expect.poll(async()=> (await panel.boundingBox()).width).toBeLessThan(expandedWidth);
+    await expect.poll(async()=> (await direction.boundingBox()).width).toBeGreaterThan(directionBefore);
+    const miniScene=panel.getByRole("button",{name:"Cena 3: Cadastro da empresa",exact:true});
+    await expect(miniScene).toBeVisible();
+    await miniScene.click();
+    await expect(miniScene).toHaveAttribute("aria-current","step");
+    await expect(page.getByText("Cena 3 · direção",{exact:true})).toBeVisible();
+    await panel.getByRole("button",{name:"Desmarcar todas as cenas",exact:true}).click();
+    await panel.getByRole("checkbox",{name:"Incluir cena 3 na seleção",exact:true}).check();
+    await expect(panel.getByRole("button",{name:"Excluir cenas selecionadas (1)",exact:true})).toBeEnabled();
+    await panel.getByRole("button",{name:"Selecionar todas as cenas",exact:true}).click();
+    await panel.getByRole("button",{name:"Expandir roteiro por cenas horizontalmente",exact:true}).click();
+    const thirdScene=panel.getByRole("button",{name:/3\. Cadastro da empresa/});
+    await expect(thirdScene).toBeVisible();
+    await expect(thirdScene).toHaveAttribute("aria-current","step");
+    await panel.getByRole("button",{name:"Recolher roteiro por cenas verticalmente",exact:true}).click();
+    await expect(thirdScene).toBeHidden();
+    await panel.getByRole("button",{name:"Recolher roteiro por cenas horizontalmente",exact:true}).click();
+    await expect.poll(()=>page.evaluate(key=>localStorage.getItem(key),"orbita:studio-scene-panel-collapsed:"+accounts.admin.uid)).toBe("true");
+    await page.reload();
+    await expect(page.getByRole("button",{name:"Expandir menu lateral",exact:true})).toBeVisible({timeout:60000});
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    await expect(panel.getByRole("button",{name:"Expandir roteiro por cenas horizontalmente",exact:true})).toBeVisible();
+    await expect(miniScene).toBeVisible();
+    await panel.getByRole("button",{name:"Expandir roteiro por cenas horizontalmente",exact:true}).click();
+    await panel.getByRole("button",{name:"Expandir roteiro por cenas verticalmente",exact:true}).click();
+    await panel.getByRole("button",{name:"Nenhuma",exact:true}).click();
+    await panel.getByRole("checkbox",{name:"Incluir Apresentação na exportação",exact:true}).check();
+    await panel.getByRole("checkbox",{name:"Incluir O proprietário entra em cena na exportação",exact:true}).check();
+    const deleteTwo=panel.getByRole("button",{name:"Excluir selecionadas (2)",exact:true});
+    page.once("dialog",dialog=>dialog.dismiss());
+    await deleteTwo.click();
+    await expect(scene).toBeVisible();
+    page.once("dialog",dialog=>dialog.accept());
+    await deleteTwo.click();
+    await expect(scene).toHaveCount(0);
+    await expect(panel.getByRole("button",{name:/1\. Cadastro da empresa/})).toHaveAttribute("aria-current","step");
+    page.once("dialog",dialog=>dialog.accept());
+    await panel.getByRole("button",{name:"Excluir cena 1: Cadastro da empresa",exact:true}).click();
+    await expect(panel.getByRole("button",{name:/1\. Produtos e estoque/})).toHaveAttribute("aria-current","step");
+    page.once("dialog",dialog=>dialog.accept());
+    await panel.getByRole("button",{name:"Limpar roteiro",exact:true}).click();
+    await expect(page.getByRole("heading",{name:"Seu roteiro está vazio",exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Salvar no dispositivo",exact:true}).click();
+    await expect(page.getByText("Projeto, capturas e áudios salvos neste navegador.",{exact:true})).toBeVisible();
+    await page.reload();
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    await expect(page.getByRole("heading",{name:"Seu roteiro está vazio",exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Criar primeira cena",exact:true}).click();
+    await expect(page.getByText("Cena 1 · direção",{exact:true})).toBeVisible();
+    await panel.getByRole("button",{name:"Expandir roteiro por cenas verticalmente",exact:true}).click();
+    await expect(panel.getByRole("button",{name:/1\. Cena personalizada/})).toHaveAttribute("aria-current","step");
+    page.once("dialog",dialog=>dialog.accept());
+    await panel.getByRole("button",{name:"Excluir cena 1: Cena personalizada",exact:true}).click();
+    await expect(page.getByRole("heading",{name:"Seu roteiro está vazio",exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Expandir menu lateral",exact:true}).click();
+    await sidebar.getByRole("button",{name:"Central de suporte",exact:true}).click();
+    const content=page.locator("#platform-content");
+    await expect(content.getByRole("heading",{level:1,name:"Central de suporte",exact:true})).toBeVisible();
+    await expect(content.getByRole("button",{name:"Atualizar fila",exact:true})).toBeVisible();
+    await expect(ticketArticle(page)).toBeVisible();
+    await expect(content.getByText("Abrir novo chamado",{exact:true})).toHaveCount(0);
+    await expect(sidebar).toBeVisible();
+  } finally {await context.close();}
+});
+
+test("admin: demonstração gerada usa ações locais, legendas e exportação sem captura", async ({browser})=>{
+  const admin=await browserSession(browser,accounts.admin);
+  const {page,context}=admin;
+  try {
+    await page.goto("/#/app");
+    const sidebar=page.locator("#platform-sidebar");
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    const panel=page.getByRole("region",{name:"Roteiro por cenas",exact:true});
+    await panel.getByRole("button",{name:"Cena gerada",exact:true}).click();
+    await expect(page.getByText("Cena 9 · direção",{exact:true})).toBeVisible();
+    const demo=page.locator("details").filter({has:page.getByText("Demonstração gerada · ações na tela",{exact:true})});
+    await expect(demo.getByLabel("Modelo de demonstração",{exact:true})).toBeVisible();
+    await demo.getByLabel("Modelo de demonstração",{exact:true}).selectOption("sale");
+    page.once("dialog",dialog=>dialog.accept());
+    await demo.getByRole("button",{name:"Aplicar modelo de ações",exact:true}).click();
+    await demo.getByLabel("Nome do produto fictício",{exact:true}).fill("Água de teste");
+    await demo.getByLabel("Quantidade na venda fictícia",{exact:true}).fill("5");
+    await expect(demo.getByText("5/24 ações · 28s / 180s",{exact:true})).toBeVisible();
+    const canvas=page.getByLabel("Prévia da composição da cena e da tela demonstrada",{exact:true});
+    await demo.getByRole("button",{name:"Ver quadro da ação 1",exact:true}).click();
+    const before=await canvas.evaluate(element=>element.toDataURL());
+    await demo.getByRole("button",{name:"Ver quadro da ação 2",exact:true}).click();
+    await expect.poll(()=>canvas.evaluate(element=>element.toDataURL())).not.toBe(before);
+    await demo.getByRole("button",{name:"Copiar textos e horários para as legendas",exact:true}).click();
+    const timeline=page.locator("details").filter({has:page.getByText("Linha do tempo · edição não destrutiva",{exact:true})});
+    if(!(await timeline.getByLabel("Texto da legenda",{exact:true}).first().isVisible()))await timeline.locator("summary").click();
+    await expect(timeline.getByLabel("Texto da legenda",{exact:true})).toHaveCount(5);
+    await page.getByRole("button",{name:"Salvar no dispositivo",exact:true}).click();
+    await expect(page.getByText("Projeto, capturas e áudios salvos neste navegador.",{exact:true})).toBeVisible();
+    await page.reload();
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    await panel.getByRole("button",{name:"Expandir roteiro por cenas verticalmente",exact:true}).click();
+    await panel.getByRole("button",{name:/9\. Demonstração gerada/}).click();
+    await expect(demo.getByLabel("Nome do produto fictício",{exact:true})).toHaveValue("Água de teste");
+    await expect(demo.getByLabel("Quantidade na venda fictícia",{exact:true})).toHaveValue("5");
+    // Export a short generated-only scene without a media source or synthetic voice.
+    for(let index=5;index>=2;index--)await demo.getByRole("button",{name:"Excluir ação "+index,exact:true}).click();
+    await demo.getByLabel("Duração 1 (s)",{exact:true}).fill("2");
+    page.once("dialog",dialog=>dialog.accept());
+    await demo.getByRole("button",{name:"Copiar textos e horários para as legendas",exact:true}).click();
+    // The screen capture API would fail the test if the export attempted to use it.
+    await page.evaluate(()=>{navigator.mediaDevices.getDisplayMedia=()=>{throw Error("Captura manual não permitida neste teste.");};});
+    const exportCard=page.locator("details").filter({has:page.getByText("Exportação do filme",{exact:true})});
+    await exportCard.locator("summary").click();
+    const exportError=exportCard.getByRole("alert");
+    // Fail immediately with the actual Studio diagnostic, instead of a generic
+    // download timeout if the browser rejects an incomplete recording.
+    const outcome=Promise.race([
+      page.waitForEvent("download",{timeout:45000}),
+      exportError.waitFor({state:"visible",timeout:45000}).then(async()=>{
+        throw new Error("Falha na exportação: "+await exportError.innerText());
+      }),
+    ]);
+    // Attach a rejection handler even if the click itself fails first.
+    outcome.catch(()=>{});
+    await exportCard.getByRole("button",{name:"Exportar cena em edição",exact:true}).click();
+    const download=await outcome;
+    await expect(exportCard.getByText(/Vídeo WEBM gerado: orbita-cena\.webm/)).toBeVisible();
+    expect(download.suggestedFilename()).toBe("orbita-cena.webm");
+    const bytes=await readFile(await download.path());
+    expect([...bytes.subarray(0,4)]).toEqual([0x1a,0x45,0xdf,0xa3]);
+  } finally {await context.close();}
+});

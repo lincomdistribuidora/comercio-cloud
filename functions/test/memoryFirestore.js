@@ -31,6 +31,10 @@ export class MemoryFirestore {
     const db = this;
     const makeQuery = (options = {}) => ({
       doc(id) { return db.doc(path + "/" + id); },
+      async listDocuments() {
+        const prefix=path+"/";
+        return [...new Set([...db.docs.keys()].filter(p=>p.startsWith(prefix)).map(p=>p.slice(prefix.length).split("/")[0]))].map(id=>db.doc(prefix+id));
+      },
       where(field, operator, value) {
         return makeQuery({...options,filters:[...(options.filters||[]),{field:queryField(field),operator,value}]});
       },

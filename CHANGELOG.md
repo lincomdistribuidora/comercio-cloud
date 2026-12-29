@@ -1,3 +1,71 @@
+## 0.87.1
+
+- Estúdio do Órbit: aguarda dados efetivamente codificados pelo MediaRecorder antes de iniciar o relógio das cenas e a narração, preservando o início e o último quadro da gravação.
+- Reduz renderizações do editor durante a exportação e mantém a validação da duração do WebM/MP4; um vídeo incompleto continua bloqueado.
+- Testes de inicialização, cancelamento e diagnóstico de falhas de exportação no navegador, sem desativar o teste de download real.
+
+## 0.87.0
+
+- Estúdio do Órbit: novo tipo de cena opcional com demonstrações geradas em tela cheia ou acompanhadas pelos personagens, sem gravação manual de tela.
+- Modelos de cadastro, edição de produto, PDV do vendedor, expansão/recolhimento de cards e página personalizada, com dados fictícios, tema, cursor animado e ações configuráveis por duração, ordem e texto.
+- Linha do tempo mostra os segmentos das ações e permite copiar seus horários para legendas para narração local. Prévia em tela cheia e exportação utilizam a mesma composição; mantêm-se os layouts e arquivos já vinculados.
+- Demonstrações são ilustrações locais dos fluxos, não comandos executados no sistema real. Testes de regressão de normalização, cálculos, renderização, persistência e fluxo no navegador.
+
+## 0.86.2
+
+- Estúdio do Órbit: miniaturas numeradas e clicáveis no roteiro recolhido horizontalmente, com seleção individual, seleção geral e ações de inclusão/exclusão.
+- Roteiro: exclusão individual ou em lote com confirmação, limpeza integral sem recriar o exemplo e criação de projeto em branco; preserva as cenas restantes e permite salvar um roteiro vazio.
+- Direção: opção para limpar os textos da cena sem remover mídias e cortes existentes; modelo Play Bebidas continua disponível quando solicitado.
+- Testes de regressão para exclusão, seleção, persistência e navegação compacta; corrige aviso de ESLint no suporte administrativo.
+
+## 0.86.1
+
+- Administração da plataforma: controle de recolher/expandir o menu lateral acessível no cabeçalho, mesmo após rolar o menu, e Central de suporte integrada com as permissões já validadas pela função de chamados.
+- Estúdio do Órbit: roteiro por cenas recolhível horizontalmente e verticalmente, preservando a seleção e a preferência local de largura; layout adaptado à largura disponível e rolagem confinada da linha do tempo.
+- Testes de navegação administrativa e acesso ao suporte sem ampliar autorização, inclusive persistência dos painéis e seleção de cena no navegador emulado.
+
+## 0.86.0
+
+- Estúdio do Órbit: captura de janela/aba com microfone e áudio compartilhado opcional, mixagem local e preservação dos arquivos originais.
+- Linha do tempo por cenas com corte de vídeo e de narração, posição e volume das faixas, legenda com horários e cursor de prévia, importação/exportação SRT e voz local sincronizada por legenda.
+- Transcrição opcional de áudio/vídeo com Whisper local e FFmpeg, sem envio ao Firebase nem custos de API. Guia de instalação e uso em docs/ESTUDIO_LINHA_DO_TEMPO.md.
+
+## 0.85.6
+
+- Ajusta o teste de backup no navegador para abrir os cards recolhíveis de exportação e restauração antes de interagir com os formulários.
+
+## 0.85.5
+
+- Corrige a validação do backup para estoque negativo histórico, vendas canceladas, pagamentos personalizados, perfis imobiliários e de transporte e configurações de empresas antigas.
+- Amplia o backup manual JSON/ZIP com dados próprios de recrutamento e RH (inclusive currículos), transporte e escalas, qualidade e comunicação interna, sem incluir credenciais nem outros clientes; preserva o custo da cópia automática.
+- Valida integridade e limites do ZIP na exportação/leitura; o backup de mídia manual consulta os arquivos atuais do Storage. Mantém restauração Firebase bloqueada até existir um procedimento seguro e completo, com avisos explícitos.
+- Testes de regressão para todos os segmentos ativos, multi-segmento, isolamento de dados e download/prévia no navegador emulado.
+
+## 0.85.4
+
+- Estabiliza o carregamento inicial de testes E2E servindo o bundle previamente compilado no modo emulado, sem ler arquivos dotenv locais, em vez de transformar módulos durante a primeira visita.
+- Amplia o prazo do login inicial e registra URL, tela e erros do navegador nas falhas, mantendo as mesmas verificações de autenticação e isolamento dos dados.
+- Acrescenta execução Windows no workflow de PR para main e em acionamentos manuais, preservando o Linux em cada push de dev.
+
+## 0.85.3
+
+- Corrige o layout do PDV simulado dentro do suporte: painéis com altura natural e rodapé sem sobrepor os controles do catálogo. Mantém o layout de tela inteira do vendedor real.
+
+## 0.85.2
+
+- Identifica explicitamente os seletores de tela e perfil no suporte assistido para acessibilidade e automação Playwright; reforça a verificação de isolamento durante as alterações simuladas.
+
+## 0.85.1
+
+- Corrige a navegação e os seletores de autenticação dos testes Playwright para o fluxo real de login, sem criar usuários pelo navegador.
+- Isola as credenciais padrão e a configuração da CLI durante a execução E2E, usando chave descartável de uma conta fictícia.
+
+## 0.85.0
+
+- Simulação isolada de empresas de clientes via chamado de suporte, com autorização temporária do proprietário, perfis de proprietário/vendedor e contagem atual do catálogo do Firebase.
+- Editor local de produtos e PDV com pagamentos/vendas simulados em memória, sem persistir operações ou alterar dados comerciais reais.
+- Testes funcionais Playwright com projeto Firebase exclusivamente emulado, relatório HTML/JSON e pipeline de navegador separado.
+
 ## 0.84.0
 
 - Suporte assistido vinculado ao chamado, autorizado pelo solicitante por tela, escopo e prazo; revogação, diagnóstico técnico, captura individual com prévia e consulta guiada do catálogo (somente leitura).

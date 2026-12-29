@@ -2,21 +2,24 @@ import { useEffect, useId, useState } from "react";
 import { ChevronDown, Package, ShoppingBag, Wallet } from "lucide-react";
 
 /** Preferências de visualização locais ao navegador do vendedor. */
-export function SellerPosPanel({ title, panelId, children }) {
+export function SellerPosPanel({ title, panelId, children, simulation = false }) {
   const bodyId = useId();
   const storageKey = "orbita:pos-panel:" + panelId;
   const [open, setOpen] = useState(() => {
+    if (simulation) return true;
     try { return localStorage.getItem(storageKey) !== "closed"; }
     catch { return true; }
   });
   useEffect(() => {
+    if (simulation) return undefined;
     const reveal = event => { if (event.detail === panelId) setOpen(true); };
     window.addEventListener("orbita:open-pos-panel", reveal);
     return () => window.removeEventListener("orbita:open-pos-panel", reveal);
-  }, [panelId]);
+  }, [panelId, simulation]);
   useEffect(() => {
+    if (simulation) return;
     try { localStorage.setItem(storageKey, open ? "open" : "closed"); } catch { /* armazenamento indisponível */ }
-  }, [open, storageKey]);
+  }, [open, storageKey, simulation]);
   const Icon = panelId === "catalog" ? Package : panelId === "items" ? ShoppingBag : Wallet;
   return <section data-pos-card={panelId} className={"seller-pos-panel" + (open ? " is-open" : "")}>
     <button type="button" aria-expanded={open} aria-controls={bodyId} className="seller-pos-panel-heading" onClick={() => setOpen(value => !value)}>

@@ -1,6 +1,6 @@
 {
   "name": "comercio-cloud",
-  "version": "0.84.0",
+  "version": "0.87.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -26,7 +26,9 @@
     "i18n:check": "node scripts/check-i18n.mjs",
     "predev": "node scripts/prepare-speaker-model.mjs",
     "prebuild": "node scripts/prepare-speaker-model.mjs",
-    "quality:integration": "firebase emulators:exec --only firestore --project demo-orbita \"npm run quality:share\""
+    "quality:integration": "firebase emulators:exec --only firestore --project demo-orbita \"npm run quality:share\"",
+    "test:e2e": "playwright test",
+    "quality:e2e": "node scripts/run-browser-e2e.mjs"
   },
   "dependencies": {
     "@sherpaw/preloader": "0.3.0",
@@ -42,6 +44,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@sonar/scan": "^5.1.0",
     "@vitejs/plugin-react": "^4.3.0",
     "autoprefixer": "^10.4.20",

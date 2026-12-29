@@ -1,7 +1,10 @@
-import { sceneSeconds, MAX_DURATION, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, containStudioMedia } from "../domain/orbitStudio.js";
+import { startStudioRecorder, STUDIO_FRAME_RATE, STUDIO_ENCODER_TAIL_MS } from "./orbitStudioRecorder.js";
+import { drawStudioDemo } from "./studioDemoRender.js";
+import { sceneSeconds, MAX_DURATION, STUDIO_LAYOUTS, AVATAR_SKINS, containStudioMedia } from "../domain/orbitStudio.js";
 import { openStudioMedia, startStudioMedia, pauseStudioMedia } from "./orbitStudioMedia.js";
 import { waitStudioOperation } from "./orbitStudioAsync.js";
-import { resolveStudioNarration } from "./orbitStudioVoice.js";
+import { prepareStudioTracks, trackSceneLength, scheduleStudioTracks, talkingAt } from "./studioTimelineAudio.js";
+import { timelineCueAt, sceneVideoWindow } from "../domain/studioTimeline.js";
 import { verifyStudioWebm, finalizeStudioMp4 } from "./orbitStudioVideoFile.js";
 export const STUDIO_WIDTH = 1280;
 export const STUDIO_HEIGHT = 720;
@@ -113,14 +116,15 @@ export function drawStudioFrame(canvas, project, scene, elapsed = 0, talking = f
     rounded(ctx,468,205,344,274,20,"#143550");
     text(ctx,project.company,640,244,26,"#f5fbff",700,"center");
     items.forEach((item,i)=>wrap(ctx,item,294,2,"600 19px system-ui").forEach((line,j)=>text(ctx,line,640,286+i*43+j*19,19,"#bbddea",600,"center")));
-  } else if(layout==="coaching" || layout==="screen") {
-    const wide=layout==="screen", w=wide?1280:925, h=wide?(project.captions?552:665):409, x=wide?0:266, y=wide?33:179;
+  } else if(layout==="coaching" || layout==="screen" || STUDIO_LAYOUTS[layout]?.generated) {
+    const generated=STUDIO_LAYOUTS[layout]?.generated, wide=layout==="screen" || layout==="generatedScreen", w=wide?1280:925, h=wide?(project.captions?552:665):409, x=wide?0:266, y=wide?33:179;
     // Full-screen demonstrations retain a slim title bar and the bottom caption strip.
     if(wide){ctx.fillStyle="#07182c";ctx.fillRect(0,0,1280,720);}
     rounded(ctx,x,y-29,w,30,10,"#143550");
-    text(ctx,media?"CAPTURA VINCULADA":"CAPTURA NÃO VINCULADA",x+13,y-15,15,"#c4e7f5",700);
+    text(ctx,generated?"DEMONSTRAÇÃO GERADA":media?"CAPTURA VINCULADA":"CAPTURA NÃO VINCULADA",x+13,y-15,15,"#c4e7f5",700);
     if(wide)text(ctx,(scene.title||"Demonstração").slice(0,60),x+w-12,y-15,16,"#c4e7f5",600,"right");
-    drawCapture(ctx,media,x,y,w,h);
+    if(generated)drawStudioDemo(ctx,project,scene.demo,elapsed,x,y,w,h);
+    else drawCapture(ctx,media,x,y,w,h);
     if(!wide){
       robot(ctx,elapsed,accent,orbitTalking,149,294,.53);
       compactName(ctx,"ÓRBIT",149,400,accent,192);
@@ -143,12 +147,21 @@ export function drawStudioFrame(canvas, project, scene, elapsed = 0, talking = f
   });
   if(!items.length) text(ctx,"Órbit",878,385,45,"#18354c",700,"center");
   }
-  if(project.captions && scene.narration) {
+  const timed = !!scene.timeline?.cues.length;
+  const caption = timed ? timelineCueAt(scene,elapsed) : (["none","cues"].includes(scene.timeline?.mode) ? "" : scene.narration);
+  if(project.captions && caption) {
     rounded(ctx,38,588,1204,100,15,"#142e45");
     // Follow the spoken script in readable windows; actual timing is approximate.
-    const lines=wrap(ctx,(scene.speaker==="owner"?(project.ownerName||"Proprietário"):"Órbit")+": "+scene.narration,1130,500,"500 25px system-ui");
-    const page=Math.min(Math.max(0,Math.ceil(lines.length/3)-1),Math.floor(elapsed/Math.max(1,sceneSeconds(scene))*Math.ceil(lines.length/3)));
-    lines.slice(page*3,page*3+3).forEach((line,i)=>text(ctx,line,64,612+i*27,25,"#f6fbff"));
+    const lines=wrap(ctx,(scene.speaker==="owner"?(project.ownerName||"Proprietário"):"Órbit")+": "+caption,1130,500,"500 25px system-ui");
+    if(timed){
+      let size=25, timedLines=lines;
+      while(timedLines.length>3&&size>15){size-=2;timedLines=wrap(ctx,caption,1130,500,`500 ${size}px system-ui`);}
+      const visible=timedLines.length>4?[...timedLines.slice(0,3),timedLines[3]+"…"]:timedLines;
+      visible.forEach((line,i)=>text(ctx,line,64,607+i*(size+3),size,"#f6fbff"));
+    }else{
+      const page=Math.min(Math.max(0,Math.ceil(lines.length/3)-1),Math.floor(elapsed/Math.max(1,sceneSeconds(scene))*Math.ceil(lines.length/3)));
+      lines.slice(page*3,page*3+3).forEach((line,i)=>text(ctx,line,64,612+i*27,25,"#f6fbff"));
+    }
   }
   rounded(ctx,38,700,1204,6,3,"#20394f"); if(progress>0) rounded(ctx,38,700,1204*Math.min(1,progress),6,3,accent);
 }
@@ -175,7 +188,6 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
   const format=supportedStudioFormat();
   if(!format || !HTMLCanvasElement.prototype.captureStream || !globalThis.AudioContext) throw new Error("Este navegador não suporta a exportação. Teste no Chrome ou Edge atualizado.");
   if(!project.scenes.length)throw new Error("Selecione pelo menos uma cena.");
-  if(!generateAudio&&project.scenes.some(scene=>scene.narration.trim()&&!scene.audio)) throw new Error("Selecione uma voz exportável ou vincule áudio antes de exportar.");
   const canvas=document.createElement("canvas");canvas.width=STUDIO_WIDTH;canvas.height=STUDIO_HEIGHT;
   const context=audioContext||new AudioContext(), destination=context.createMediaStreamDestination();
   const sources=[], resources=[];let stream,recorder,raf,visibilityHandler;
@@ -186,8 +198,7 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
     const decoded=[];
     for(const scene of project.scenes){
       check();
-      const blob=await resolveStudioNarration(scene,generateAudio,signal);
-      decoded.push(blob?await decodeStudioAudio(blob,context):null);
+      decoded.push(await prepareStudioTracks(scene,project,context,generateAudio,signal));
     }
     onAudioPrepared();
     onPhase("Preparando imagens e capturas…");
@@ -195,10 +206,17 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
     for(const scene of project.scenes){
       resources.push(STUDIO_LAYOUTS[scene.layout]?.requiresMedia && scene.media?await openStudioMedia(scene.media,scene.mediaType,scene.mediaSeconds):null);check();
     }
-    const lengths=project.scenes.map((scene,i)=>Math.max(sceneSeconds(scene),decoded[i]?decoded[i].duration+.4:0,resources[i]?.seconds||0));
+    const lengths=project.scenes.map((scene,i)=>trackSceneLength(scene,decoded[i],resources[i]?.seconds||0));
     const total=lengths.reduce((a,b)=>a+b,0);
-    drawStudioFrame(canvas,project,project.scenes[0],0,false,0,resources[0]);stream=canvas.captureStream(24);
-    if(decoded.some(Boolean))for(const track of destination.stream.getAudioTracks())stream.addTrack(track);
+    drawStudioFrame(canvas,project,project.scenes[0],0,false,0,resources[0]);stream=canvas.captureStream(STUDIO_FRAME_RATE);
+    const videoTrack=stream.getVideoTracks()[0];
+    const captureFrame=()=>videoTrack?.requestFrame?.();
+    const paintOpeningFrame=()=>{
+      if(document.hidden)throw new Error("Mantenha o estúdio em primeiro plano durante a exportação.");
+      drawStudioFrame(canvas,project,project.scenes[0],0,false,0,resources[0]);
+      captureFrame();
+    };
+    if(decoded.some(tracks=>tracks.length>0))for(const track of destination.stream.getAudioTracks())stream.addTrack(track);
     recorder=new MediaRecorder(stream,{mimeType:format.mime,videoBitsPerSecond:2500000,audioBitsPerSecond:128000});
     const chunks=[];
     const complete=new Promise((resolve,reject)=>{
@@ -208,32 +226,48 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
     });
     // Attach a rejection handler immediately even if the animation is still running.
     complete.catch(()=>{});
-    // Gather the final recording in a single container rather than concatenating timeslices.
+    // Await the encoder, not only the call to recorder.start(). A cold encoder
+    // can otherwise omit the opening second of short generated clips.
+    onPhase("Inicializando o codificador de vídeo…");
+    await startStudioRecorder(recorder,paintOpeningFrame,{signal});check();
     onPhase("Renderizando vídeo…");
-    recorder.start();
-    const start=context.currentTime+.15;const wallStart=performance.now()+150;let offset=0;
-    decoded.forEach((buffer,i)=>{if(buffer){const source=context.createBufferSource();source.buffer=buffer;const gain=context.createGain();gain.gain.value=studioVoiceFor(project,project.scenes[i]).volume;source.connect(gain);gain.connect(destination);source.start(start+offset);sources.push(source);}offset+=lengths[i];});
+    const leadMs=150,start=context.currentTime+leadMs/1000,wallStart=performance.now()+leadMs;let offset=0;
+    decoded.forEach((tracks,i)=>{sources.push(...scheduleStudioTracks(context,destination,tracks,start+offset));offset+=lengths[i];});
     await new Promise((resolve,reject)=>{
-      let ended=false, activeIndex=-1;
+      let ended=false, activeIndex=-1,nextPaint,lastProgress=-Infinity;
       const finish=(error)=>{if(ended)return;ended=true;signal?.removeEventListener("abort",abort);cancelAnimationFrame(raf);error?reject(error):resolve();};
       const abort=()=>finish(new DOMException("Exportação cancelada.","AbortError"));
       visibilityHandler=()=>{if(document.hidden)finish(new Error("Mantenha o estúdio em primeiro plano durante a exportação."));};
       document.addEventListener("visibilitychange",visibilityHandler);
       signal?.addEventListener("abort",abort,{once:true});
       const paint=()=>{
+        try{
         if(signal?.aborted){abort();return;}
         if(recorder.state==="inactive"){finish(new Error("Gravação interrompida pelo navegador."));return;}
-        const time=Math.max(0,(performance.now()-wallStart)/1000);
-        if(decoded.some(Boolean)&&Math.abs(Math.max(0,context.currentTime-start)-time)>1.0){finish(new Error("A sincronização de áudio foi interrompida. Mantenha a aba ativa e tente novamente."));return;}let cursor=0,index=0;
+        if(document.hidden){finish(new Error("Mantenha o estúdio em primeiro plano durante a exportação."));return;}
+        const now=performance.now(),rawTime=(now-wallStart)/1000;
+        if(nextPaint!==undefined&&now<nextPaint-.5){raf=requestAnimationFrame(paint);return;}
+        nextPaint=Math.max(now,(nextPaint??now)+1000/STUDIO_FRAME_RATE);
+        if(rawTime<0){paintOpeningFrame();raf=requestAnimationFrame(paint);return;}
+        // Freeze the final frame briefly so the encoder can receive it before
+        // stop(), without running the narration or video clip past its end.
+        const time=Math.min(total,rawTime);
+        if(rawTime<total&&decoded.some(tracks=>tracks.length>0)&&Math.abs(Math.max(0,context.currentTime-start)-time)>1.0){finish(new Error("A sincronização de áudio foi interrompida. Mantenha a aba ativa e tente novamente."));return;}let cursor=0,index=0;
         while(index<lengths.length-1 && time>=cursor+lengths[index]){cursor+=lengths[index];index++;}
         if(activeIndex!==index){
           if(activeIndex>=0)pauseStudioMedia(resources[activeIndex]);
           activeIndex=index;
-          startStudioMedia(resources[index]).catch(cause=>finish(cause));
+          startStudioMedia(resources[index],(project.scenes[index].timeline?.videoIn||0)+Math.max(0,time-cursor)).catch(cause=>finish(cause));
         }
-        drawStudioFrame(canvas,project,{...project.scenes[index],duration:lengths[index]},time-cursor,!!decoded[index]&&time-cursor<decoded[index].duration,time/total,resources[index]);
-        onProgress(Math.min(1,time/total));
-        if(time>=total)finish();else raf=requestAnimationFrame(paint);
+        const item=project.scenes[index], local=Math.min(lengths[index]-.001,time-cursor);
+        if(rawTime>=total||item.timeline&&local>=sceneVideoWindow(item,resources[index]?.seconds||0).duration)pauseStudioMedia(resources[index]);
+        drawStudioFrame(canvas,project,{...item,duration:lengths[index]},local,rawTime<total&&talkingAt(decoded[index],local),time/total,resources[index]);
+        captureFrame();
+        // Rendering the entire React editor for every frame is unnecessary
+        // and competes with the video encoder on shared/low-end CPUs.
+        if(now-lastProgress>=200||rawTime>=total&&lastProgress<wallStart+total*1000){onProgress(time/total);lastProgress=now;}
+        if(rawTime>=total+STUDIO_ENCODER_TAIL_MS/1000)finish();else raf=requestAnimationFrame(paint);
+        }catch(cause){finish(cause);}
       };
       paint();
     });
@@ -242,7 +276,7 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
     onPhase("Validando a gravação…");
     if(outputFormat==="mp4"){
       onPhase("Finalizando MP4 compatível no FFmpeg…");
-      return {blob:await finalizeStudioMp4(blob,{duration:total,hasAudio:decoded.some(Boolean),signal}),extension:"mp4"};
+      return {blob:await finalizeStudioMp4(blob,{duration:total,hasAudio:decoded.some(tracks=>tracks.length>0),signal}),extension:"mp4"};
     }
     await verifyStudioWebm(blob,total,signal);
     return {blob,extension:"webm"};

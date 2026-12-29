@@ -1,0 +1,50 @@
+name: Órbita · Testes funcionais no navegador
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-e2e:
+    name: ${{ matrix.os == 'ubuntu-latest' && 'browser-e2e' || 'browser-e2e-windows' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linux on every dev push; also check Windows at the release gate or manually.
+        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - run: npm install -g firebase-tools@15.1.0
+      - run: npx playwright install --with-deps chromium
+        if: runner.os == 'Linux'
+      - run: npx playwright install chromium
+        if: runner.os == 'Windows'
+      - run: npm run quality:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orbita-browser-e2e-${{ runner.os }}
+          path: |
+            temp/e2e-report/
+            temp/e2e-results/
+            temp/e2e-results.json
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,6 +1,7 @@
 import { validateMenu } from "./menus.js";
 import { validateStorefront } from "./storefront.js";
 import { PERMISSIONS } from "./policy.js";
+import { backupSettings, backupPaymentMethod, EMPLOYEE_ROLES, validateSpecializedBackup } from "../../functions/src/domain/backupCoverage.js";
 /** Somente dados operacionais da unidade. Credenciais, plano, proprietário e outras empresas ficam fora. */
 export const BACKUP_COLLECTIONS = [
   "products",
@@ -33,6 +34,8 @@ export function validateBackup(input) {
   if (input?.format !== "orbita-backup-v1" || !input.data || !input.createdAt)
     fail("formato não reconhecido.");
   const d = structuredClone(input.data);
+  if (input.source?.scope === "firebase-manual") validateSpecializedBackup(d.specializedGroups);
+  else if (d.specializedGroups !== undefined) fail("cobertura especializada não identificada.");
   d.cashRegister ||= [];
   d.cashRegisterHistory ||= [];
   d.tables ||= [];
@@ -62,7 +65,7 @@ export function validateBackup(input) {
       if (typeof r.name !== "string" || !r.name.trim()) fail("nome em " + key);
   for (const p of d.products)
     if (
-      !integer(p.stock) ||
+      !integer(p.stock, true) ||
       !integer(p.price) ||
       !integer(p.cost ?? 0) ||
       !integer(p.minStock ?? 0) ||
@@ -74,7 +77,7 @@ export function validateBackup(input) {
   for (const s of d.sales) {
     if (
       !integer(s.total) ||
-      !["completed", "pending"].includes(s.status) ||
+      !["completed", "pending", "cancelled"].includes(s.status) ||
       !Number.isFinite(Date.parse(s.date)) ||
       (s.customerId && !customers.has(s.customerId))
     )
@@ -97,7 +100,7 @@ export function validateBackup(input) {
         fail("item de venda.");
     for (const p of s.payments || [])
       if (
-        !["cash", "pix", "credit_card", "debit_card"].includes(p.method) ||
+        !backupPaymentMethod(p.method) ||
         !integer(p.amount)
       )
         fail("pagamento.");
@@ -133,7 +136,7 @@ export function validateBackup(input) {
       if (
         !integer(p.amount) ||
         p.amount <= 0 ||
-        !["pix", "cash", "credit_card", "debit_card"].includes(p.method) ||
+        !backupPaymentMethod(p.method) ||
         !p.payerName ||
         (p.customerId && !customers.has(p.customerId))
       )
@@ -170,7 +173,7 @@ export function validateBackup(input) {
   }
   for (const e of d.employees)
     if (
-      !["seller", "manager"].includes(e.role) ||
+      !EMPLOYEE_ROLES.includes(e.role) ||
       !Array.isArray(e.permissions) ||
       e.permissions.some((p) => !PERMISSIONS.includes(p))
     )
@@ -195,6 +198,7 @@ export function validateBackup(input) {
     !["automatic", "approval"].includes(d.settings.salePolicy)
   )
     fail("configurações.");
+  d.settings.loginMethods ??= ["email", "phone", "username"]; // Empresas antigas e transporte não gravavam este campo.
   if (
     !Array.isArray(d.settings.loginMethods) ||
     !d.settings.loginMethods.length ||
@@ -218,15 +222,17 @@ export function validateBackup(input) {
   } catch {
     fail("moeda/localidade.");
   }
+  d.settings = backupSettings(d.settings);
   return d;
 }
 /** Cria um documento restaurável, removendo campos derivados e qualquer credencial. */
 export function makeBackup(data, source) {
-  const clean = { settings: structuredClone(data.settings) };
+  const clean = { settings: structuredClone(backupSettings(data.settings)) };
+  if (source.scope === "firebase-manual") clean.specializedGroups = structuredClone(validateSpecializedBackup(data.specializedGroups));
   for (const key of BACKUP_COLLECTIONS)
     clean[key] = structuredClone(data[key] || []);
   clean.employees = clean.employees.map(
-    ({ password: _password, credential: _credential, hasLocalPassword: _hasLocalPassword, uid: _uid, ...e }) => e,
+    ({ password: _password, credential: _credential, hasLocalPassword: _hasLocalPassword, uid: _uid, voiceProfile: _voiceProfile, voiceConsent: _voiceConsent, storeAccessUid: _storeAccessUid, storePasswordEnabled: _storePasswordEnabled, ...e }) => e,
   );
   return {
     format: "orbita-backup-v1",
@@ -235,8 +241,10 @@ export function makeBackup(data, source) {
       name: source.name,
       tenantId: source.tenantId,
       revision: source.revision || 0,
+      ...(source.scope ? { scope:source.scope } : {}),
     },
     data: clean,
   };
 }
+
 

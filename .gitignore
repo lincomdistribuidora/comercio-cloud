@@ -49,3 +49,6 @@ logs/local/
 # Inventários e recibos locais de publicação das Functions.
 /.emulator-data/
 
+
+# Optional local speech-recognition environment and model
+/.venv-studio-whisper/

@@ -3,11 +3,14 @@ import { resolve as resolvePath } from "node:path";
 import react from "@vitejs/plugin-react";
 import { localDevelopmentServer } from "./server/localDevelopmentServer.js";
 import { studioVideoExportPlugin } from "./server/studioVideoExport.js";
+import { studioMediaToolsPlugin } from "./server/studioMediaTools.js";
 import { studioNativeVoicePlugin } from "./server/studioNativeVoice.js";
 import { offlineBuildPlugin } from "./scripts/offline-build-plugin.js";
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), "");
+  const env = mode === "e2e" ? {} : loadEnv(mode, process.cwd(), "");
   return {
+    // Never load local/production dotenv files when building browser test fixtures.
+    ...(mode === "e2e" ? { envDir: false } : {}),
     worker: { format: "es" },
     resolve: {
       alias: [{
@@ -27,16 +30,16 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
-      ...(mode === "emulator" || mode === "local" ? [studioNativeVoicePlugin(),studioVideoExportPlugin()] : []),
+      ...(mode === "emulator" || mode === "local" ? [studioNativeVoicePlugin(),studioVideoExportPlugin(),studioMediaToolsPlugin()] : []),
       offlineBuildPlugin(),
-      localDevelopmentServer({
+      ...(mode === "e2e" ? [] : [localDevelopmentServer({
         instagramConfig: {
           appId: env.META_APP_ID,
           appSecret: env.META_APP_SECRET,
           version: env.META_GRAPH_VERSION,
           redirectUri: env.META_REDIRECT_URI,
         },
-      }),
+      })]),
     ],
     build: {
       // O SDK Firebase fica agrupado para evitar ciclos de inicialização;

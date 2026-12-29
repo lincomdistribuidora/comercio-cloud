@@ -738,6 +738,7 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           throw Error(
             "Os dados mudaram durante a restauração. Confira e tente novamente.",
           );
+        if (["firebase-manual","firebase-device"].includes(payload.backup?.source?.scope)) throw Error("O modo local não restaura os módulos especializados do Firebase.");
         const restored = validateBackup(payload.backup);
         const active = restored.employees.filter(
             (e) => e.active !== false,
@@ -752,12 +753,18 @@ export function createDemoRepository(localStorage = globalThis.localStorage) {
           "employees",
         );
         // Novas identidades locais não herdam credenciais nem privilégios de outra conta.
+        const employeeIds = new Map();
         restored.employees = restored.employees.map(
           ({ uid: _uid, password: _password, credential: _credential, hasLocalPassword: _hasLocalPassword, ...e }) => {
             const newUid = id();
+            employeeIds.set(e.id,newUid);
             return { ...e, id: newUid, uid: newUid };
           },
         );
+        for (const key of ["employeeLedger","properties","customers","sales","serviceVisits","appointments","tables"]) {
+          for (const row of restored[key]) for (const field of ["employeeUid","employeeId","brokerUid","sellerUid"])
+            if (employeeIds.has(row[field])) row[field]=employeeIds.get(row[field]);
+        }
         s.data[tenantId] = { ...restored, usage: d.usage };
         s.memberships.find((t) => t.id === tenantId).name =
           restored.settings.name;
@@ -1852,4 +1859,5 @@ export const demoRepository = createDemoRepository({
   setItem: (key, value) => globalThis.localStorage.setItem(key, value),
   removeItem: (key) => globalThis.localStorage.removeItem(key),
 });
+
 

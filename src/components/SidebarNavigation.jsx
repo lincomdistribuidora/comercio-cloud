@@ -11,13 +11,13 @@ export function SidebarSection({ title, compact = false, first = false, children
   </section>;
 }
 
-export function SidebarToggle({ collapsed, onToggle, onClose }) {
+export function SidebarToggle({ collapsed, onToggle, onClose, mode = "both", controls }) {
   const { t } = useTranslation();
   const label = t(collapsed ? "sidebarExpand" : "sidebarCollapse");
   const shared = "size-9 shrink-0 place-items-center rounded-lg border border-current/20 hover:bg-brand/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
   return <>
-    <button type="button" className={shared + " grid lg:hidden"} onClick={onClose} aria-label={t("closeMenu")} title={t("closeMenu")}><X size={18} aria-hidden="true"/></button>
-    <button type="button" className={shared + " hidden lg:grid"} onClick={onToggle} aria-label={label} title={label} aria-expanded={!collapsed}>{collapsed ? <ChevronRight size={18} aria-hidden="true"/> : <ChevronLeft size={18} aria-hidden="true"/>}</button>
+    {mode !== "desktop" && <button type="button" className={shared + " grid lg:hidden"} onClick={onClose} aria-label={t("closeMenu")} title={t("closeMenu")}><X size={18} aria-hidden="true"/></button>}
+    {mode !== "mobile" && <button type="button" className={shared + " hidden lg:grid"} onClick={onToggle} aria-label={label} title={label} aria-expanded={!collapsed} aria-controls={controls}>{collapsed ? <ChevronRight size={18} aria-hidden="true"/> : <ChevronLeft size={18} aria-hidden="true"/>}</button>}
   </>;
 }
 
