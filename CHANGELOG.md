@@ -1,3 +1,10 @@
+## 0.87.0
+
+- Estúdio do Órbit: novo tipo de cena opcional com demonstrações geradas em tela cheia ou acompanhadas pelos personagens, sem gravação manual de tela.
+- Modelos de cadastro, edição de produto, PDV do vendedor, expansão/recolhimento de cards e página personalizada, com dados fictícios, tema, cursor animado e ações configuráveis por duração, ordem e texto.
+- Linha do tempo mostra os segmentos das ações e permite copiar seus horários para legendas para narração local. Prévia em tela cheia e exportação utilizam a mesma composição; mantêm-se os layouts e arquivos já vinculados.
+- Demonstrações são ilustrações locais dos fluxos, não comandos executados no sistema real. Testes de regressão de normalização, cálculos, renderização, persistência e fluxo no navegador.
+
 ## 0.86.2
 
 - Estúdio do Órbit: miniaturas numeradas e clicáveis no roteiro recolhido horizontalmente, com seleção individual, seleção geral e ações de inclusão/exclusão.

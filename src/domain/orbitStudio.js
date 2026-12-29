@@ -1,3 +1,4 @@
+import { normalizeStudioDemo, studioDemoDuration } from "./studioDemo.js";
 import { normalizeStudioTimeline, sceneVideoWindow, sceneAudioWindow } from "./studioTimeline.js";
 export const STUDIO_SCENES = {
   introduction: { label: "Apresentação", items: ["Seu assistente de gestão", "Conheça o Órbita"] },
@@ -14,6 +15,8 @@ export const STUDIO_LAYOUTS = {
   dialogue: { label: "Apresentação em dupla", description: "Órbit e proprietário conversando no cenário.", requiresMedia: false },
   coaching: { label: "Aula com tela real", description: "Captura do sistema em destaque e os dois personagens ao lado.", requiresMedia: true },
   screen: { label: "Demonstração em tela cheia", description: "Demonstração real com a tela ocupando o vídeo.", requiresMedia: true },
+  generatedScreen: { label: "Demonstração gerada · tela cheia", description: "Simule ações do Órbita sem gravar ou acessar uma empresa real.", requiresMedia: false, generated: true },
+  generatedCoaching: { label: "Demonstração gerada · com personagens", description: "Mostre os passos simulados ao lado do Órbit e do proprietário.", requiresMedia: false, generated: true },
   board: { label: "Quadro ilustrativo", description: "Modelo original com Órbit e informações em cartões.", requiresMedia: false },
 };
 export const STUDIO_SPEAKERS = { orbit: "Órbit", owner: "Proprietário" };
@@ -63,21 +66,22 @@ export function normalizeStudioProject(project) {
     const speaker = Object.hasOwn(STUDIO_SPEAKERS, scene.speaker) ? scene.speaker : "orbit";
     const mediaType = scene.mediaType === "video" || scene.mediaType === "image" ? scene.mediaType : "";
     const media = scene.media instanceof Blob && scene.media.size > 0 && mediaType && scene.media.size <= (mediaType==="image"?MAX_IMAGE_BYTES:MAX_MEDIA_BYTES) ? scene.media : null;
-    return { ...(scene.timeline ? { timeline: normalizeStudioTimeline(scene.timeline) } : {}), id, kind, layout, speaker, media, mediaType: media ? mediaType : "", mediaName: media ? String(scene.mediaName || "Captura").slice(0,160) : "", mediaSeconds: media && mediaType==="video" ? clamp(scene.mediaSeconds,0,MAX_DURATION,0) : 0, title: String(scene.title || "").slice(0, 100), narration: String(scene.narration || "").slice(0, 1500), visual: String(scene.visual || "").slice(0, 500), duration: clamp(scene.duration, 2, MAX_DURATION, 8), audio, audioName: audio ? String(scene.audioName || "Narração") : "", audioSeconds: audio ? clamp(scene.audioSeconds, 0, MAX_DURATION, 0) : 0 };
+    return { ...(scene.demo || STUDIO_LAYOUTS[layout]?.generated ? { demo: normalizeStudioDemo(scene.demo) } : {}), ...(scene.timeline ? { timeline: normalizeStudioTimeline(scene.timeline) } : {}), id, kind, layout, speaker, media, mediaType: media ? mediaType : "", mediaName: media ? String(scene.mediaName || "Captura").slice(0,160) : "", mediaSeconds: media && mediaType==="video" ? clamp(scene.mediaSeconds,0,MAX_DURATION,0) : 0, title: String(scene.title || "").slice(0, 100), narration: String(scene.narration || "").slice(0, 1500), visual: String(scene.visual || "").slice(0, 500), duration: clamp(scene.duration, 2, MAX_DURATION, 8), audio, audioName: audio ? String(scene.audioName || "Narração") : "", audioSeconds: audio ? clamp(scene.audioSeconds, 0, MAX_DURATION, 0) : 0 };
   });
   const normalizeVoice = voice => ({ uri: String(voice?.uri || ""), rate: clamp(voice?.rate ?? 1, .65, 1.4, 1), pitch: clamp(voice?.pitch ?? 1, .5, 1.6, 1), volume: clamp(voice?.volume ?? 1, 0, 1, 1) });
   return { ownerName: String(project.ownerName || "Proprietário").slice(0,60), ownerSkin: Object.hasOwn(AVATAR_SKINS, project.ownerSkin) ? project.ownerSkin : "medium", ownerShirt: /^#[0-9a-f]{6}$/i.test(project.ownerShirt) ? project.ownerShirt : "#2874c7", name: String(project.name || "Novo roteiro").slice(0, 100), company: String(project.company || "Minha empresa").slice(0, 80), accent: /^#[0-9a-f]{6}$/i.test(project.accent) ? project.accent : "#45dfe9", captions: project.captions !== false,
     voice: normalizeVoice(project.voice), ownerVoice: normalizeVoice(project.ownerVoice), scenes };
 }
 export function sceneSeconds(scene) {
+  const generated = STUDIO_LAYOUTS[scene.layout]?.generated ? studioDemoDuration(scene.demo) : 0;
   if (scene.timeline) {
     const t = scene.timeline;
-    return Math.min(MAX_DURATION, Math.max(scene.duration,
+    return Math.min(MAX_DURATION, Math.max(scene.duration, generated,
       scene.audio && t.mode === "scene" ? t.audioOffset + sceneAudioWindow(scene).duration : 0,
       scene.media && scene.mediaType === "video" && STUDIO_LAYOUTS[scene.layout]?.requiresMedia ? sceneVideoWindow(scene).duration : 0,
       ...t.cues.map(cue => cue.end)));
   }
-  return Math.max(scene.duration, scene.audio ? Math.min(MAX_DURATION, scene.audioSeconds + .4) : 0, scene.media && scene.mediaType==="video" && STUDIO_LAYOUTS[scene.layout]?.requiresMedia ? scene.mediaSeconds : 0);
+  return Math.max(scene.duration, generated, scene.audio ? Math.min(MAX_DURATION, scene.audioSeconds + .4) : 0, scene.media && scene.mediaType==="video" && STUDIO_LAYOUTS[scene.layout]?.requiresMedia ? scene.mediaSeconds : 0);
 }
 export function moveStudioScene(scenes, id, offset) {
   const index = scenes.findIndex(scene => scene.id === id), next = index + offset;

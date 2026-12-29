@@ -330,3 +330,56 @@ test("admin: menu lateral, roteiro por cenas em duas direções e suporte integr
     await expect(sidebar).toBeVisible();
   } finally {await context.close();}
 });
+
+test("admin: demonstração gerada usa ações locais, legendas e exportação sem captura", async ({browser})=>{
+  const admin=await browserSession(browser,accounts.admin);
+  const {page,context}=admin;
+  try {
+    await page.goto("/#/app");
+    const sidebar=page.locator("#platform-sidebar");
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    const panel=page.getByRole("region",{name:"Roteiro por cenas",exact:true});
+    await panel.getByRole("button",{name:"Cena gerada",exact:true}).click();
+    await expect(page.getByText("Cena 9 · direção",{exact:true})).toBeVisible();
+    const demo=page.locator("details").filter({has:page.getByText("Demonstração gerada · ações na tela",{exact:true})});
+    await expect(demo.getByLabel("Modelo de demonstração",{exact:true})).toBeVisible();
+    await demo.getByLabel("Modelo de demonstração",{exact:true}).selectOption("sale");
+    page.once("dialog",dialog=>dialog.accept());
+    await demo.getByRole("button",{name:"Aplicar modelo de ações",exact:true}).click();
+    await demo.getByLabel("Nome do produto fictício",{exact:true}).fill("Água de teste");
+    await demo.getByLabel("Quantidade na venda fictícia",{exact:true}).fill("5");
+    await expect(demo.getByText("5/24 ações · 28s / 180s",{exact:true})).toBeVisible();
+    const canvas=page.getByLabel("Prévia da composição da cena e da tela demonstrada",{exact:true});
+    await demo.getByRole("button",{name:"Ver quadro da ação 1",exact:true}).click();
+    const before=await canvas.evaluate(element=>element.toDataURL());
+    await demo.getByRole("button",{name:"Ver quadro da ação 2",exact:true}).click();
+    await expect.poll(()=>canvas.evaluate(element=>element.toDataURL())).not.toBe(before);
+    await demo.getByRole("button",{name:"Copiar textos e horários para as legendas",exact:true}).click();
+    const timeline=page.locator("details").filter({has:page.getByText("Linha do tempo · edição não destrutiva",{exact:true})});
+    if(!(await timeline.getByLabel("Texto da legenda",{exact:true}).first().isVisible()))await timeline.locator("summary").click();
+    await expect(timeline.getByLabel("Texto da legenda",{exact:true})).toHaveCount(5);
+    await page.getByRole("button",{name:"Salvar no dispositivo",exact:true}).click();
+    await expect(page.getByText("Projeto, capturas e áudios salvos neste navegador.",{exact:true})).toBeVisible();
+    await page.reload();
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    await panel.getByRole("button",{name:"Expandir roteiro por cenas verticalmente",exact:true}).click();
+    await panel.getByRole("button",{name:/9\. Demonstração gerada/}).click();
+    await expect(demo.getByLabel("Nome do produto fictício",{exact:true})).toHaveValue("Água de teste");
+    await expect(demo.getByLabel("Quantidade na venda fictícia",{exact:true})).toHaveValue("5");
+    // Export a short generated-only scene without a media source or synthetic voice.
+    for(let index=5;index>=2;index--)await demo.getByRole("button",{name:"Excluir ação "+index,exact:true}).click();
+    await demo.getByLabel("Duração 1 (s)",{exact:true}).fill("2");
+    page.once("dialog",dialog=>dialog.accept());
+    await demo.getByRole("button",{name:"Copiar textos e horários para as legendas",exact:true}).click();
+    // The screen capture API would fail the test if the export attempted to use it.
+    await page.evaluate(()=>{navigator.mediaDevices.getDisplayMedia=()=>{throw Error("Captura manual não permitida neste teste.");};});
+    const exportCard=page.locator("details").filter({has:page.getByText("Exportação do filme",{exact:true})});
+    await exportCard.locator("summary").click();
+    const downloadPromise=page.waitForEvent("download",{timeout:45000});
+    await exportCard.getByRole("button",{name:"Exportar cena em edição",exact:true}).click();
+    const download=await downloadPromise;
+    expect(download.suggestedFilename()).toBe("orbita-cena.webm");
+    const bytes=await readFile(await download.path());
+    expect([...bytes.subarray(0,4)]).toEqual([0x1a,0x45,0xdf,0xa3]);
+  } finally {await context.close();}
+});

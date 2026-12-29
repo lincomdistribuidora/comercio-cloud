@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Button, Card, Field } from "./ui";
-import { sceneSeconds, formatStudioTime } from "../domain/orbitStudio";
+import { sceneSeconds, formatStudioTime, STUDIO_LAYOUTS } from "../domain/orbitStudio";
 import { normalizeStudioTimeline, sceneVideoWindow, sceneAudioWindow, cuesFromSrt, cuesToSrt, MAX_CUES } from "../domain/studioTimeline";
+import { studioDemoSegments } from "../domain/studioDemo";
 import { downloadStudioFile } from "../application/orbitStudioRender";
 const input="w-full rounded-lg border border-slate-300 bg-surface px-2 py-2 text-sm dark:border-slate-600";
 const number=(seconds)=>Number(seconds.toFixed(2));
@@ -15,6 +16,7 @@ export default function StudioTimeline({project,scene,busy,onSelect,onAddVideo,c
   const t=scene.timeline||normalizeStudioTimeline();
   const duration=sceneSeconds(scene),total=project.scenes.reduce((sum,item)=>sum+sceneSeconds(item),0);
   const video=sceneVideoWindow(scene),audio=sceneAudioWindow(scene);
+  const generated=STUDIO_LAYOUTS[scene.layout]?.generated, activeVideo=STUDIO_LAYOUTS[scene.layout]?.requiresMedia&&scene.mediaType==="video";
   const update=(change,extra={})=>onChange({timeline:normalizeStudioTimeline({...t,...change}),...extra});
   function editCue(id,change){update({cues:t.cues.map(cue=>cue.id===id?{...cue,...change}:cue)});}
   const current=Math.min(cursor,duration);
@@ -40,17 +42,17 @@ export default function StudioTimeline({project,scene,busy,onSelect,onAddVideo,c
       <div className="rounded-xl border border-slate-300 p-3 dark:border-slate-700">
         <div className="mb-2 flex justify-between text-xs"><span>0s</span><strong>{scene.title} · {number(current)}s</strong><span>{number(duration)}s</span></div>
         <div className="relative grid gap-1">
-          <div className={lane}><Segment start={0} end={scene.mediaType==="video"?video.duration:duration} total={duration} color="bg-sky-700" label="Vídeo / cenário"/></div>
-          <div className={lane}>{t.originalAudio&&scene.mediaType==="video"&&<Segment start={0} end={video.duration} total={duration} color="bg-emerald-700" label="Áudio da captura"/>}</div>
+          <div className={lane}>{generated?studioDemoSegments(scene.demo).map(step=><Segment key={step.id} start={step.start} end={step.end} total={duration} color="bg-sky-700" label={step.text||"Ação gerada"}/>):<Segment start={0} end={activeVideo?video.duration:duration} total={duration} color="bg-sky-700" label="Vídeo / cenário"/>}</div>
+          <div className={lane}>{t.originalAudio&&activeVideo&&<Segment start={0} end={video.duration} total={duration} color="bg-emerald-700" label="Áudio da captura"/>}</div>
           <div className={lane}>{t.mode==="scene"&&(scene.audio||scene.narration.trim())&&<Segment start={t.audioOffset} end={Math.min(duration,scene.audio?t.audioOffset+audio.duration:duration)} total={duration} color="bg-violet-700" label={scene.audio?"Áudio vinculado":"Voz do personagem (estimativa)"}/>}
           {t.mode==="cues"&&t.cues.map(cue=><Segment key={cue.id} start={cue.start} end={cue.end} total={duration} color="bg-violet-700" label={cue.text||"Fala"}/>)}</div>
           <div className={lane}>{t.cues.map(cue=><Segment key={cue.id} start={cue.start} end={cue.end} total={duration} color="bg-amber-700" label={cue.text||"Legenda"}/>)}</div>
           <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-0.5 bg-red-500" style={{left:100*current/duration+"%"}}/>
         </div>
         <input type="range" aria-label="Posição na linha do tempo" className="mt-2 w-full accent-cyan-600" min="0" max={duration} step=".1" value={current} onChange={event=>seek(Number(event.target.value))}/>
-        <p className="text-xs text-slate-500">Azul: vídeo · verde: áudio original · roxo: narração · amarelo: legendas. Mova o cursor para conferir o quadro.</p>
+        <p className="text-xs text-slate-500">Azul: vídeo / ações geradas · verde: áudio original · roxo: narração · amarelo: legendas. Mova o cursor para conferir o quadro.</p>
       </div>
-      {scene.mediaType==="video"&&<div className="space-y-2 rounded-xl border border-slate-300 p-3 dark:border-slate-700">
+      {activeVideo&&<div className="space-y-2 rounded-xl border border-slate-300 p-3 dark:border-slate-700">
         <h3 className="font-semibold">Faixa de vídeo e áudio original</h3>
         <div className="grid gap-2 sm:grid-cols-2">
           <Field label="Início do corte (s)"><input className={input} type="number" min="0" max={Math.max(0,scene.mediaSeconds-.1)} step=".1" value={t.videoIn} onChange={event=>update({videoIn:Math.min(Number(event.target.value),Math.max(0,scene.mediaSeconds-.1))})}/></Field>
@@ -75,7 +77,7 @@ export default function StudioTimeline({project,scene,busy,onSelect,onAddVideo,c
         <h3 className="font-semibold">Legendas sincronizadas</h3>
         <div className="flex flex-wrap gap-2">
           <Button secondary disabled={t.cues.length>=MAX_CUES} onClick={addCue}>Adicionar legenda no cursor</Button>
-          <Button secondary disabled={scene.mediaType!=="video"||!scene.media} onClick={()=>onTranscribe("video")}>Transcrever áudio do vídeo (Whisper)</Button>
+          <Button secondary disabled={!activeVideo||!scene.media} onClick={()=>onTranscribe("video")}>Transcrever áudio do vídeo (Whisper)</Button>
           {scene.audio&&<Button secondary onClick={()=>onTranscribe("audio")}>Transcrever áudio vinculado</Button>}
           <label className="cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600">Importar SRT<input type="file" accept=".srt" className="sr-only" onChange={event=>{void importSrt(event.target.files[0]);event.target.value="";}}/></label>
           <Button secondary disabled={!t.cues.length} onClick={()=>downloadStudioFile(new Blob([cuesToSrt(t.cues)],{type:"text/plain;charset=utf-8"}),"legendas-cena.srt")}>Exportar SRT da cena</Button>

@@ -1,3 +1,4 @@
+import { drawStudioDemo } from "./studioDemoRender.js";
 import { sceneSeconds, MAX_DURATION, STUDIO_LAYOUTS, AVATAR_SKINS, containStudioMedia } from "../domain/orbitStudio.js";
 import { openStudioMedia, startStudioMedia, pauseStudioMedia } from "./orbitStudioMedia.js";
 import { waitStudioOperation } from "./orbitStudioAsync.js";
@@ -114,14 +115,15 @@ export function drawStudioFrame(canvas, project, scene, elapsed = 0, talking = f
     rounded(ctx,468,205,344,274,20,"#143550");
     text(ctx,project.company,640,244,26,"#f5fbff",700,"center");
     items.forEach((item,i)=>wrap(ctx,item,294,2,"600 19px system-ui").forEach((line,j)=>text(ctx,line,640,286+i*43+j*19,19,"#bbddea",600,"center")));
-  } else if(layout==="coaching" || layout==="screen") {
-    const wide=layout==="screen", w=wide?1280:925, h=wide?(project.captions?552:665):409, x=wide?0:266, y=wide?33:179;
+  } else if(layout==="coaching" || layout==="screen" || STUDIO_LAYOUTS[layout]?.generated) {
+    const generated=STUDIO_LAYOUTS[layout]?.generated, wide=layout==="screen" || layout==="generatedScreen", w=wide?1280:925, h=wide?(project.captions?552:665):409, x=wide?0:266, y=wide?33:179;
     // Full-screen demonstrations retain a slim title bar and the bottom caption strip.
     if(wide){ctx.fillStyle="#07182c";ctx.fillRect(0,0,1280,720);}
     rounded(ctx,x,y-29,w,30,10,"#143550");
-    text(ctx,media?"CAPTURA VINCULADA":"CAPTURA NÃO VINCULADA",x+13,y-15,15,"#c4e7f5",700);
+    text(ctx,generated?"DEMONSTRAÇÃO GERADA":media?"CAPTURA VINCULADA":"CAPTURA NÃO VINCULADA",x+13,y-15,15,"#c4e7f5",700);
     if(wide)text(ctx,(scene.title||"Demonstração").slice(0,60),x+w-12,y-15,16,"#c4e7f5",600,"right");
-    drawCapture(ctx,media,x,y,w,h);
+    if(generated)drawStudioDemo(ctx,project,scene.demo,elapsed,x,y,w,h);
+    else drawCapture(ctx,media,x,y,w,h);
     if(!wide){
       robot(ctx,elapsed,accent,orbitTalking,149,294,.53);
       compactName(ctx,"ÓRBIT",149,400,accent,192);
