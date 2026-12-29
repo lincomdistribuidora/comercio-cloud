@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { inventorySummary } from "../src/domain/functionsInventoryGuide.js";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const project = "comercio-cloud", region = "southamerica-east1";
 const targetDir = path.join(root,"temp","functions-inventory");
@@ -94,7 +95,11 @@ async function main() {
   });
   const report={schema:1,project,region,generatedAt:new Date().toISOString(),dev:{commit:dev.commit,version:dev.version,date:dev.date},main:{commit:main.commit,version:main.version,date:main.date},rows};
   await writeFile(path.join(targetDir,"report.json"),JSON.stringify(report,null,2)+"\n");
+  console.log("main: v"+main.version+" ("+main.commit.slice(0,8)+") · dev: v"+dev.version+" ("+dev.commit.slice(0,8)+")");
   console.table(rows.map(({name,status,devChanged,updatedAt,deployedVersion})=>({name,status,devChanged,updatedAt,deployedVersion})));
+  const summary=inventorySummary(rows);
+  console.log("Total:",summary.total,"· Ativas:",summary.active,"· Com recibo válido:",summary.verified,"· Atualizadas:",summary.current,"· Pendentes:",summary.pending,"· Ausentes:",summary.missing,"· Sem comprovação:",summary.unknown,"· Fora da main:",summary.outsideMain);
+  console.log("Versões vazias: não comprovadas, não necessariamente antigas. Uma versão anterior com assinatura compatível pode estar atualizada. Compare as dependências antes de publicar; não faça deploy geral apenas para preencher versões.");
   console.log("Relatório: temp/functions-inventory/report.json. Pendentes conhecidas:",rows.filter(row=>["pending","missing"].includes(row.status)).map(row=>row.name).join(", ")||"nenhuma");
   console.log("Sem comprovação:",rows.filter(row=>row.status==="unknown").map(row=>row.name).join(", ")||"nenhuma");
 }

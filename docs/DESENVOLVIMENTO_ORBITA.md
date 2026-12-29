@@ -10,26 +10,68 @@ A documentação interativa fica em Sócio → Desenvolver com Órbita, após ap
 5. Antes de qualquer PR executar `npm run quality:report`. Revisar relatórios em temp/quality-reports: internacionalização, ESLint (zero avisos/erros), testes, verificação das Functions, build, métricas e auditorias npm das duas pastas. Sonar é condicional à configuração. Não utilizar npm audit fix --force nem suprimir regras.
 6. Registrar os testes funcionais e enviar somente a branch pessoal. PR para dev; administração revisa integração e PR dev → main. Não publicar em produção como colaborador.
 
-## Inventário de Functions (admin autorizado)
-Instale Google Cloud CLI: https://cloud.google.com/sdk/docs/install. Faça login com uma conta com leitura de Cloud Functions. Execute da raiz:
+## Inventário e comprovação de todas as Functions
+
+Disponível em **Sócio → Desenvolver com Órbita → Functions · GitHub e Firebase produção**, e no capítulo **Functions e produção** do guia. A administração tem o fluxo de cinco passos e o seletor de deploy granular; colaboradores consultam o snapshot e, apenas com acesso concedido, executam a consulta de leitura. Simulação não consulta produção.
+
+### 1. Conferir a integração e preparar o terminal
+Após aprovação e merge dev → main, confira o commit da main e a versão do site Render. O site e o backend podem ser publicados em momentos diferentes. Instale Google Cloud CLI (https://cloud.google.com/sdk/docs/install) e Firebase CLI na máquina autorizada. Execute na raiz do repositório:
 
 ```
-gcloud auth login
+gcloud --version
+gcloud auth list
+git status --short --branch
 git fetch origin --prune
+```
+
+Se necessário, autentique sua própria conta com `gcloud auth login`. Não compartilhe tokens ou credenciais. Colaboradores permanecem na branch pessoal.
+
+### 2. Gerar e importar o relatório (somente leitura)
+
+```
 npm run functions:inventory
 ```
 
-Importe temp/functions-inventory/report.json em Administração → Desenvolvedores Órbita. O relatório sanitizado fica disponível também aos DEV ativos. É uma fotografia da consulta, não telemetria ao vivo. O Firebase fornece updateTime/revision, não a versão SemVer do Git. Sem recibo confirmado, a versão fica desconhecida mesmo que a Function exista. Guarde temp/functions-inventory/receipts.json (sem segredos), faça backup; o histórico anterior não pode ser reconstruído com certeza apenas pelos horários.
+O comando consulta o projeto comercio-cloud, região southamerica-east1, e mostra main/dev com versão/commit, a tabela de cada Function e os totais de estados. A consulta não executa deploy. O arquivo gerado fica em `temp/functions-inventory/report.json`. Importe em Administração → Desenvolvedores Órbita → Functions · GitHub e Firebase produção → passo 2. O relatório sanitizado fica disponível aos DEV ativos. É uma fotografia, não telemetria ao vivo. Não confunda com summary.json de qualidade. Guarde `temp/functions-inventory/receipts.json` na máquina administrativa e em backup seguro.
 
-Para futuras publicações, somente na main limpa e igual a origin/main, com autorização de produção:
+### 3. Interpretar a situação e decidir a ordem de revisão
+
+| Status | Interpretação |
+| --- | --- |
+| current | Recibo corresponde à revisão ativa e assinatura do código da main. Versão SemVer anterior pode estar atualizada se a assinatura não mudou. |
+| pending | Recibo válido, assinatura diferente da main. Revise alteração direta e dependências antes de publicar. |
+| missing | Function exportada na main, não localizada pela consulta. Confirme projeto, região e configuração. |
+| unknown | Sem recibo correspondente à revisão ativa. Não significa automaticamente desatualizada; a data de updateTime não revela a versão histórica. |
+| outside-main | Encontrada em produção/dev, não exportada na main. Investigue; não exclua automaticamente. |
+
+ACTIVE não comprova versão nem homologação funcional. devChanged compara dev com main, não o backend em produção. O contador de recibos válidos soma evidências de versões comprovadas, inclusive pending; não é a quantidade current. O inventário analisa index/bootstrap, manifests, configuração Firebase e dependências compartilhadas conservadoramente; importações dinâmicas ou configuração externa exigem revisão manual. Não interprete todos os pending como alteração direta. Não interprete ausência de pending como 100% de atualização se existirem unknown ou missing.
+
+No painel é possível buscar pelo nome, filtrar status e visualizar versão, commit, revisão, runtime e data. Use o prompt de diagnóstico para enviar o report.json sanitizado à IA. Não compartilhe recibos, tokens, credenciais ou dados de clientes. Se não houver evidência histórica confiável para um unknown, uma nova publicação planejada registra uma referência comprovada; não recupera a versão histórica. Revise e escalone em lotes pequenos, priorizando o fluxo operacional afetado.
+
+### 4. Admin: deploy de uma Function revisada
+
+Na máquina administrativa, pare os servidores locais, confira que a árvore está limpa e execute somente após merge:
 
 ```
+git status --short --branch
+git fetch origin --prune
 git switch main
 git pull --ff-only origin main
+git status --short --branch
+git rev-parse HEAD
+git rev-parse origin/main
+```
+
+Se houver alteração local ou algum comando falhar, pare. Os hashes devem coincidir. Instale dependências com `npm ci --prefix functions` se necessário e confira status novamente. Nunca use reset/clean para contornar proteção. Mantenha os recibos e dados locais. No painel de inventário, escolha a Function (pending, missing ou unknown), confirme a revisão e copie **somente um** comando:
+
+```
 npm run functions:inventory -- --deploy NOME_DA_FUNCTION
 ```
 
-O comando chama o deploy sequencial existente para um endpoint, verifica revisão ativa nova no Google Cloud e registra commit, versão e assinatura do código. Reimportar o relatório após a publicação. Mudanças no index/manifesto, dependências compartilhadas e Firebase config são analisadas conservadoramente; importações dinâmicas ou config externa exigem revisão manual. Não há exclusão automática, nem deploy geral, nem alteração de IAM. Regras Firestore/Storage, índices e secrets são tratados separadamente. Para deploy externo, sem recibo, a versão fica desconhecida. Não interpretar ausência de pendências conhecidas como confirmação de todas as versões.
+Valide configuração externa, secrets e impacto antes de executar. O comando chama o deploy sequencial existente para um endpoint, verifica se uma nova revisão está ativa no Google Cloud e registra commit, versão e assinatura do código. Ele não executa deploy geral ou exclusão, nem altera IAM. Regras Firestore/Storage, índices e secrets são tratados separadamente.
+
+### 5. Revalidar, publicar o snapshot e homologar
+Após cada endpoint, execute novamente `npm run functions:inventory`, confira current, versão/commit comprovados, revisão ativa e data; interrompa se houver falha. Reimporte report.json e preserve receipts.json. Se a revisão ou recibo não corresponder, não declare sucesso. Um deploy externo sem recibo fica unknown. Para comprovação integral, todas as Functions exportadas na main precisam estar current; avalie qualquer outside-main separadamente. Teste os fluxos no emulador primeiro e depois em produção de modo controlado e autorizado.
 
 ## FAQ
 - Timeout Functions: ver Node 22, dependências, inicialização e logs. Diagnóstico: FUNCTIONS_DISCOVERY_TIMEOUT=60 (sintaxe depende do terminal), reiniciar emulador.

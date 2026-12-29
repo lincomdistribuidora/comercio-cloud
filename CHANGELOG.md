@@ -1,3 +1,9 @@
+## 0.87.2
+
+- Inventário de Functions: fluxo em cards expansíveis para consulta, interpretação, revisão individual de deploy e revalidação; contadores de atividade, recibos e status, busca, filtros e versão/commit/revisão comprovados.
+- Guia DEV: passos após integração da PR, prompt para análise do relatório sanitizado e orientação de comprovação gradual das versões. A CLI exibe também os totais e versões de main/dev, mantendo os recibos e fingerprints existentes.
+- Deploy granular continua restrito à administração, com confirmação individual e sem execução automática; não há mudança de backend ou regras Firebase.
+
 ## 0.87.1
 
 - Estúdio do Órbit: aguarda dados efetivamente codificados pelo MediaRecorder antes de iniciar o relógio das cenas e a narração, preservando o início e o último quadro da gravação.
