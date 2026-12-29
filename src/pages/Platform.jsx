@@ -247,7 +247,7 @@ export function Platform({ user, section = "overview", onMembershipChanged, onNa
           {filtered.map(row => {
             const status = row.billingStatus || (row.plan === "free" ? "free" : "unconfigured");
             return <tr key={row.id}>
-              <Cell><div className="font-semibold">{row.name || a("unnamed")}</div><div className="mt-1 text-xs text-slate-400">{row.id}</div></Cell>
+              <Cell><div className="font-semibold">{row.name || a("unnamed")}</div><div className="mt-1 text-xs text-slate-400">{row.id}</div><a className="mt-2 inline-block text-sm font-semibold text-brand underline" href={`/#/suporte?tenantId=${encodeURIComponent(row.id)}`}>{t("assist.simulation.title")}</a></Cell>
               <Cell><div>{row.ownerEmail || a("noEmail")}</div><div className="mt-1 text-xs text-slate-400">{row.ownerUid || ""}</div></Cell>
               <Cell>{t("plans." + row.plan) || row.plan || "—"}</Cell>
               <Cell><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[status] || statusStyles.unconfigured}`}>{a("status."+(statusStyles[status] ? status : "unconfigured"))}</span></Cell>

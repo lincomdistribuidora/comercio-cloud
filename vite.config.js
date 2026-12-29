@@ -29,14 +29,14 @@ export default defineConfig(({ mode }) => {
       react(),
       ...(mode === "emulator" || mode === "local" ? [studioNativeVoicePlugin(),studioVideoExportPlugin()] : []),
       offlineBuildPlugin(),
-      localDevelopmentServer({
+      ...(mode === "e2e" ? [] : [localDevelopmentServer({
         instagramConfig: {
           appId: env.META_APP_ID,
           appSecret: env.META_APP_SECRET,
           version: env.META_GRAPH_VERSION,
           redirectUri: env.META_REDIRECT_URI,
         },
-      }),
+      })]),
     ],
     build: {
       // O SDK Firebase fica agrupado para evitar ciclos de inicialização;

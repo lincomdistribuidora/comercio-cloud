@@ -32,11 +32,11 @@ function CompactVoiceSection({ children }) {
 function PlainSaleSection({ children }) {
   return <section className="seller-pos-sale">{children}</section>;
 }
-function CatalogPanel({ sellerMode, children }) {
-  return sellerMode ? <SellerPosPanel title="Produtos para venda" panelId="catalog">{children}</SellerPosPanel> : children;
+function CatalogPanel({ sellerMode, simulation, children }) {
+  return sellerMode ? <SellerPosPanel title="Produtos para venda" panelId="catalog" simulation={simulation}>{children}</SellerPosPanel> : children;
 }
-function SaleSummaryPanel({ sellerMode, title, panelId, children }) {
-  if (sellerMode) return <SellerPosPanel title={title} panelId={panelId}>{children}</SellerPosPanel>;
+function SaleSummaryPanel({ sellerMode, simulation, title, panelId, children }) {
+  if (sellerMode) return <SellerPosPanel title={title} panelId={panelId} simulation={simulation}>{children}</SellerPosPanel>;
   return <section className="space-y-3"><h3 className="font-semibold">{title}</h3>{children}</section>;
 }
 function ClearSaleEntries({ kind, target, setTarget, onConfirm }) {
@@ -64,6 +64,7 @@ export function NewSale({
   busy,
   saleContext,
   sellerMode = false,
+  simulation = false,
   sellerToolbar,
   onSaleStepChange,
   onDraftActivity,
@@ -111,7 +112,7 @@ export function NewSale({
     m = (n) => money(n, settings.currency || "BRL");
   const [draft, setDraft] = useState(() => {
     try {
-      const saved = readSaleDraft(globalThis.sessionStorage, draftKey);
+      const saved = simulation ? null : readSaleDraft(globalThis.sessionStorage, draftKey);
       return (
         saved ? {...saved, priceMethod:saved.priceMethod || defaultMethod} : {
           items: [],
@@ -167,7 +168,7 @@ export function NewSale({
   const completed = useRef(false),
     submitting = useRef(false);
   useEffect(() => {
-    if (!completed.current) {
+    if (!simulation && !completed.current) {
       if (draft.items.length || draft.payments.length || draft.customerId || draft.pendingAmount)
         globalThis.sessionStorage?.setItem(
           draftKey,
@@ -175,7 +176,7 @@ export function NewSale({
         );
       else globalThis.sessionStorage?.removeItem(draftKey);
     }
-  }, [draft, draftKey]);
+  }, [draft, draftKey, simulation]);
   const items = draft.items.map((i) => {
     const product = i.productId ? products.find((item) => item.id === i.productId) : null;
     const service = i.serviceId ? services.find((item) => item.id === i.serviceId) : null;
@@ -252,7 +253,7 @@ export function NewSale({
   }
   function focusProduct(id) {
     if (!id) return;
-    window.dispatchEvent(new CustomEvent("orbita:open-pos-panel", { detail:"catalog" }));
+    if (!simulation) window.dispatchEvent(new CustomEvent("orbita:open-pos-panel", { detail:"catalog" }));
     setItemType("product"); setProduct(id); setFocusRequest({ id, token:crypto.randomUUID() });
     document.getElementById("sale-product-catalog")?.scrollIntoView({ block:"nearest", behavior:"smooth" });
   }
@@ -344,7 +345,7 @@ export function NewSale({
         })
       ) {
         completed.current = true;
-        globalThis.sessionStorage?.removeItem(draftKey);
+        if (!simulation) globalThis.sessionStorage?.removeItem(draftKey);
         onSaved();
       } else {
         setConfirmOpen(false);
@@ -368,7 +369,7 @@ export function NewSale({
     <div className="space-y-3">
       <p role="alert">O caixa está fechado para hoje. Entre em contato com o proprietário para abrir o caixa.</p>
       <div className="flex flex-wrap gap-2">
-        {member.role === "owner" && <Button type="button" onClick={onOpenCash}>Abrir página Caixa</Button>}
+        {member.role === "owner" && onOpenCash && <Button type="button" onClick={onOpenCash}>Abrir página Caixa</Button>}
         <Button type="button" secondary onClick={() => onRestored?.()}>Atualizar situação do caixa</Button>
       </div>
     </div>
@@ -384,7 +385,7 @@ export function NewSale({
           <Button
             onClick={() => {
               completed.current = true;
-              globalThis.sessionStorage?.removeItem(draftKey);
+              if (!simulation) globalThis.sessionStorage?.removeItem(draftKey);
               onBack();
             }}
           >
@@ -407,7 +408,7 @@ export function NewSale({
         <p>A venda não foi confirmada. Confira a conexão e a situação atual do caixa antes de tentar novamente.</p>
         <Button type="button" secondary onClick={() => { setSaleFailure(false); onRestored?.(); }}>Atualizar situação do caixa</Button>
       </div>}
-      {sellerMode && sellerVoiceOpen && <VoicePanel>
+      {sellerMode && !simulation && sellerVoiceOpen && <VoicePanel>
         <div className="flex items-center justify-between"><b>Órbit por voz</b><VoicePanelClose onClose={() => setSellerVoiceOpen(false)} /></div>
         <VoiceDictation contextLabel="vendas" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} label="Ativar Órbit" activeLabel="Parar Órbit" onTranscript={setVoiceText} />
         {voiceText && <div className="space-y-2"><Field label="Comando reconhecido" value={voiceText} onChange={e => setVoiceText(e.target.value)} /><Button type="button" onClick={applyVoiceCommand}>Aplicar ao rascunho</Button></div>}
@@ -444,7 +445,7 @@ export function NewSale({
             )}
             {(availableProducts.length > 0 || pricedServices.length > 0) && (
               <>
-              {!sellerMode && <VoiceContainer title="Fale com o Órbit" collapsible description="Dite os itens e confira as informações antes de confirmar a venda.">
+              {!simulation && !sellerMode && <VoiceContainer title="Fale com o Órbit" collapsible description="Dite os itens e confira as informações antes de confirmar a venda.">
                 <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
                   <VoiceDictation floating contextLabel="vendas" member={member} tenantId={tenantId} run={run} requireProfile={d.settings?.requireVoiceProfile === true} label="Ativar Órbit" activeLabel="Parar Orbit" onTranscript={setVoiceText} />
                   {!sellerMode && <p className="mt-2 text-xs text-slate-500">Fale o produto, a quantidade, o cliente e/ou o pagamento. O Orbit só preenche este rascunho; confira e confirme a venda manualmente.</p>}
@@ -454,9 +455,9 @@ export function NewSale({
               <ManualContainer title="Lançamento manual" collapsible defaultOpen description="Selecione produtos e ajuste as quantidades diretamente nos cards.">
                 <div className={sellerMode ? "seller-pos-columns" : "grid gap-4 lg:grid-cols-12"}>
                   <div className={sellerMode ? "seller-pos-catalog" : "space-y-4 lg:col-span-7"} id="sale-product-catalog">
-                    <CatalogPanel sellerMode={sellerMode}>
+                    <CatalogPanel sellerMode={sellerMode} simulation={simulation}>
                       <div className="seller-pos-catalog-content">
-                        {itemType === "product" && <SaleProductCatalog products={availableProducts} sales={Array.isArray(d?.sales) ? d.sales : []} settings={settings} tenantId={tenantId} viewerId={member?.uid} configurable={sellerMode}
+                        {itemType === "product" && <SaleProductCatalog products={availableProducts} sales={Array.isArray(d?.sales) ? d.sales : []} settings={settings} tenantId={tenantId} viewerId={member?.uid} configurable={sellerMode} simulation={simulation}
                       selectedId={productId} focusRequest={focusRequest} items={items} priceMethod={draft.priceMethod}
                       onSelect={setProduct} onAdjust={adjustProduct} onClear={clearProduct} />}
                     {itemType === "service" && pricedServices.length > 0 && <form onSubmit={addService} className="space-y-3">
@@ -471,7 +472,7 @@ export function NewSale({
                   </div>
                   <aside className={sellerMode ? "seller-pos-summary" : "space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700 lg:col-span-5 lg:sticky lg:top-4 lg:self-start"}>
                     {sellerMode && sellerToolbar}
-                    <SaleSummaryPanel sellerMode={sellerMode} panelId="items" title={`Itens da venda (${items.length})`}>
+                    <SaleSummaryPanel sellerMode={sellerMode} simulation={simulation} panelId="items" title={`Itens da venda (${items.length})`}>
                     {sellerMode && items.length > 0 && <ClearSaleEntries kind="items" target={clearTarget} setTarget={setClearTarget} onConfirm={clearAll} />}
                     <div className={sellerMode ? "divide-y divide-slate-400/25" : "space-y-2"}>
                     {items.map(item => {
@@ -516,7 +517,7 @@ export function NewSale({
                     {!items.length && <p className="rounded-lg border border-dashed p-4 text-sm">Use + no produto para adicioná-lo.</p>}
                     </SaleSummaryPanel>
                     {!sellerMode && <p className="border-t pt-3 text-lg font-semibold">{u("saleTotal")}: {m(total)}</p>}
-                    <SaleSummaryPanel sellerMode={sellerMode} panelId="payments" title={sellerMode ? `Pagamentos (${draft.payments.length})` : "Pagamentos"}>
+                    <SaleSummaryPanel sellerMode={sellerMode} simulation={simulation} panelId="payments" title={sellerMode ? `Pagamentos (${draft.payments.length})` : "Pagamentos"}>
                       {customers.length ? <Autocomplete value={draft.customerId} onPendingChange={setCustomerPending}
                         onChange={id => setDraft(current => ({...current, customerId:id}))}
                         options={[{value:"", label:t("sales.walkIn")}, ...customers.map(c => ({value:c.id,label:c.name,searchText:[c.email,c.phone].join(" ")}))]} />
@@ -571,13 +572,13 @@ export function NewSale({
         {isBarbershop && servicesEnabled && pricedServices.length === 0 && member?.role === "owner" && (
           <div className="my-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
             <p className="font-semibold">Cadastre e salve os serviços e valores antes de lançar a venda.</p>
-            <Button type="button" secondary className="mt-3" onClick={onOpenServices}>Configurar serviços</Button>
+            {!simulation && <Button type="button" secondary className="mt-3" onClick={onOpenServices}>Configurar serviços</Button>}
           </div>
         )}
         {isBarbershop && !servicesEnabled && availableProducts.length === 0 && member?.role === "owner" && (
           <div className="my-4 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
             <p>Ative o módulo de serviços ou produtos para lançar uma venda.</p>
-            <Button type="button" secondary className="mt-3" onClick={onOpenSettings}>Abrir configurações</Button>
+            {!simulation && <Button type="button" secondary className="mt-3" onClick={onOpenSettings}>Abrir configurações</Button>}
           </div>
         )}
         {itemType === "product" && !availableProducts.length && pricedServices.length > 0 && (
@@ -594,7 +595,7 @@ export function NewSale({
           <div className="my-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
             <p className="font-semibold">{sellerMode ? "Nenhum produto disponível para venda." : "Cadastre ao menos um produto antes de lançar uma venda."}</p>
             <p className="mt-1">{sellerMode ? "Consulte o administrador da empresa." : "Depois de salvar o produto, volte para Vendas e inicie a operação."}</p>
-            {member.role !== "seller" && can(member, "products.write") && <Button type="button" secondary className="mt-3" onClick={onOpenProducts}>Cadastrar produto</Button>}
+            {!simulation && member.role !== "seller" && can(member, "products.write") && <Button type="button" secondary className="mt-3" onClick={onOpenProducts}>Cadastrar produto</Button>}
           </div>
         )}
         {sellerMode && <div className="seller-pos-footer space-y-2">

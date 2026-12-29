@@ -1,3 +1,9 @@
+## 0.85.0
+
+- Simulação isolada de empresas de clientes via chamado de suporte, com autorização temporária do proprietário, perfis de proprietário/vendedor e contagem atual do catálogo do Firebase.
+- Editor local de produtos e PDV com pagamentos/vendas simulados em memória, sem persistir operações ou alterar dados comerciais reais.
+- Testes funcionais Playwright com projeto Firebase exclusivamente emulado, relatório HTML/JSON e pipeline de navegador separado.
+
 ## 0.84.0
 
 - Suporte assistido vinculado ao chamado, autorizado pelo solicitante por tela, escopo e prazo; revogação, diagnóstico técnico, captura individual com prévia e consulta guiada do catálogo (somente leitura).

@@ -27,7 +27,13 @@ export function Support() {
   const { t, i18n } = useTranslation();
   const locale = i18n.language === "ja" ? "ja-JP" : i18n.language === "en" ? "en-US" : "pt-BR";
   const [user,setUser] = useState(undefined);
-  const supportParams = new URLSearchParams(window.location.hash.split("?")[1] || "");
+  const [supportHash,setSupportHash] = useState(()=>window.location.hash);
+  useEffect(()=>{
+    const update=()=>setSupportHash(window.location.hash);
+    window.addEventListener("hashchange",update);
+    return ()=>window.removeEventListener("hashchange",update);
+  },[]);
+  const supportParams = new URLSearchParams(supportHash.split("?")[1] || "");
   const tenantId = supportParams.get("tenantId") || "";
   const partnerSource = supportParams.get("source") === "socio";
   const requestedType = supportParams.get("type") === "new_module" ? "new_module" : "existing_issue";
@@ -136,6 +142,7 @@ export function Support() {
   if(!user) return <Auth partner={partnerSource} initialRegister={partnerSource}/>;
   const visibleTickets = tickets.filter(ticket => {
     if (!isAdmin) return true;
+    if (tenantId && ticket.tenantId !== tenantId) return false;
     const opened = ticketDate(ticket.createdAt);
     if (filters.from && (!opened || opened < new Date(filters.from + "T00:00:00"))) return false;
     if (filters.to && (!opened || opened > new Date(filters.to + "T23:59:59.999"))) return false;
@@ -166,6 +173,7 @@ export function Support() {
     {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
     <Card title={isAdmin ? t("support.adminTickets") : t("support.myTickets")}>
+      {isAdmin && tenantId && <p className="mb-3 text-sm">{t("support.establishment")}: {tenantId} · <a className="underline" href="/#/suporte">{t("support.all")}</a></p>}
       {isAdmin&&<div className="orbita-adaptive-grid mb-4 grid gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800 sm:grid-cols-3">
         <label className="text-sm">{t("support.openedFrom")}<input type="date" value={filters.from} onChange={e=>setFilters(v=>({...v,from:e.target.value}))} className="mt-1 block w-full rounded border bg-surface p-2 text-ink dark:bg-slate-900 dark:text-slate-100"/></label>
         <label className="text-sm">{t("support.openedTo")}<input type="date" value={filters.to} onChange={e=>setFilters(v=>({...v,to:e.target.value}))} className="mt-1 block w-full rounded border bg-surface p-2 text-ink dark:bg-slate-900 dark:text-slate-100"/></label>

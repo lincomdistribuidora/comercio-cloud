@@ -1,6 +1,6 @@
 import { sanitizeSyncDiagnostics, diagnosticCode } from "./supportDiagnostics.js";
 export const ASSIST_PAGES = ["products","sales","stock","backup","finance","settings","transport","other"];
-export const ASSIST_SCOPES = ["diagnostics","snapshot","guided"];
+export const ASSIST_SCOPES = ["diagnostics","snapshot","guided","simulation"];
 export const ACTIVE_TICKET = ["open","in_progress","waiting_user"];
 const validSelection = (raw, allowed) => Array.isArray(raw) && raw.length > 0 &&
   raw.every(value => allowed.includes(value)) ? [...new Set(raw)] : null;
@@ -11,6 +11,8 @@ export function assistanceGrant(data, uid, now = Date.now()) {
   const scopes = validSelection(data.scopes, ASSIST_SCOPES), pages = validSelection(data.pages, ASSIST_PAGES);
   if (!scopes || !pages || ![15,30,60].includes(data.minutes) || data.consent !== true)
     throw Error("Selecione as permissões, telas e duração e confirme a autorização.");
+  if (scopes.includes("simulation") && !pages.some(page => ["products","sales"].includes(page)))
+    throw Error("A simulação exige autorização para Produtos ou Vendas.");
   return { status:"active", scopes, pages, grantedBy:uid, grantedAt:now, expiresAt:now + data.minutes * 60000 };
 }
 export function assistanceAllows(session, scope, page, now = Date.now()) {

@@ -8,6 +8,8 @@ const sourceFiles = [
   "server/**/*.js",
   "scripts/**/*.mjs",
   "tests/**/*.js",
+  "tests/**/*.mjs",
+  "playwright.config.mjs",
   "vite.config.js",
 ];
 

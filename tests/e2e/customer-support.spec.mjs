@@ -1,0 +1,147 @@
+import { test, expect } from "@playwright/test";
+import { accounts, password, seed, adminServices, tenant, ticket } from "./fixture.mjs";
+
+const url="/#/suporte?tenantId="+tenant;
+async function login(page,account,path=url) {
+  await page.goto(path);
+  const email=page.locator('form input[name="email"]');
+  await email.fill(account.email);
+  await page.getByRole("button",{name:"Continuar com e-mail",exact:true}).click();
+  await page.locator('form input[name="password"]').fill(password);
+  await page.locator("form").getByRole("button",{name:"Entrar",exact:true}).click();
+}
+async function browserSession(browser,account,path=url) {
+  const context=await browser.newContext({baseURL:"http://127.0.0.1:4178",locale:"pt-BR",serviceWorkers:"block",viewport:{width:1440,height:900}});
+  // Tests may never send traffic to a non-local server, even if future code
+  // introduces a production integration. Emulated Auth/Firestore/Functions only.
+  await context.route("**/*", route=>{
+    const address=new URL(route.request().url());
+    return ["127.0.0.1","localhost"].includes(address.hostname) ? route.continue() : route.abort();
+  });
+  const page=await context.newPage();
+  await login(page,account,path);
+  return {page,context};
+}
+const ticketArticle = page => page.locator("article").filter({has:page.getByRole("heading",{name:"Sincronização E2E"})});
+const support = page => ticketArticle(page).getByText("Suporte assistido",{exact:true});
+const refreshSupport = page => ticketArticle(page).getByRole("button",{name:"Atualizar",exact:true});
+const panel = page => page.getByRole("region",{name:"Simular empresa do cliente"});
+async function openSupport(page) { await support(page).click(); }
+async function authorize(page) {
+  await page.getByLabel("Simulação com dados do Firebase (sem alterar a empresa)",{exact:true}).check();
+  await page.getByRole("checkbox",{name:"Produtos",exact:true}).check();
+  await page.getByRole("checkbox",{name:"Vendas",exact:true}).check();
+  await page.getByRole("checkbox",{name:/Autorizo exclusivamente/}).check();
+  await page.getByRole("button",{name:"Autorizar suporte",exact:true}).click();
+  await expect(page.getByText("Autorização ativa",{exact:true})).toBeVisible();
+}
+async function loadSimulation(page,screen,profile) {
+  await page.getByLabel("Tela",{exact:true}).selectOption(screen);
+  const box=panel(page);
+  await box.getByRole("button",{name:"Consultar perfis autorizados"}).click();
+  await box.getByLabel("Perfil a simular").selectOption(profile.uid);
+  await box.getByRole("button",{name:"Carregar dados do Firebase"}).click();
+  await expect(box.getByTestId("simulation-count-total")).toHaveText("24");
+  return box;
+}
+
+test.beforeAll(seed);
+test("autorização real, escopo, catálogo do proprietário e PDV do vendedor sem gravações", async ({browser})=>{
+  const {db}=await adminServices();
+  const owner=await browserSession(browser,accounts.owner);
+  const admin=await browserSession(browser,accounts.admin);
+  try {
+    await openSupport(admin.page);
+    await expect(admin.page.getByText("Sem autorização ativa",{exact:true})).toBeVisible();
+    await expect(panel(admin.page)).toHaveCount(0);
+    await openSupport(owner.page);
+    await authorize(owner.page);
+    await refreshSupport(admin.page).click();
+    await expect(panel(admin.page)).toBeVisible();
+    const products = await loadSimulation(admin.page,"products",accounts.owner);
+    await expect(products.getByTestId("simulation-count-active")).toHaveText("22");
+    await expect(products.getByTestId("simulation-count-archived")).toHaveText("2");
+    await expect(products.getByTestId("simulation-count-inStock")).toHaveText("18");
+    await expect(products.getByText("Produto confidencial da outra empresa",{exact:true})).toHaveCount(0);
+    await products.getByRole("button",{name:"Adicionar produto simulado"}).click();
+    await products.getByLabel("Nome",{exact:true}).fill("Produto somente local");
+    await products.getByRole("button",{name:"Salvar na cópia"}).click();
+    await expect(products.getByText("Produto somente local",{exact:true})).toBeVisible();
+    const local = products.locator("tr").filter({hasText:"Produto somente local"});
+    await local.getByRole("button",{name:"Editar na cópia"}).click();
+    await products.getByLabel("Nome",{exact:true}).fill("Produto local editado");
+    await products.getByRole("button",{name:"Salvar na cópia"}).click();
+    const edited=products.locator("tr").filter({hasText:"Produto local editado"});
+    await edited.getByRole("button",{name:"Excluir da cópia"}).click();
+    await edited.getByRole("button",{name:"Confirmar exclusão local"}).click();
+    await expect(edited).toHaveCount(0);
+
+    const pos=await loadSimulation(admin.page,"sales",accounts.seller);
+    await expect(pos.getByTestId("simulation-count-sellerCatalog")).toHaveText("22");
+    await pos.getByRole("button",{name:"Pesquisar produtos",exact:true}).click();
+    await pos.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto 22");
+    await expect(pos.getByRole("button",{name:"Adicionar Produto 22",exact:true})).toBeVisible();
+    await pos.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto 01");
+    await pos.getByLabel("Somente em estoque").check();
+    await expect(pos.getByRole("button",{name:"Adicionar Produto 01",exact:true})).toHaveCount(0);
+    await pos.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto 22");
+    await pos.getByRole("button",{name:"Abrir calculadora",exact:true}).click();
+    const calculator=admin.page.getByRole("dialog",{name:"Calculadora"});
+    await calculator.getByRole("button",{name:"2",exact:true}).click();
+    await calculator.getByRole("button",{name:"Multiplicar",exact:true}).click();
+    await calculator.getByRole("button",{name:"6",exact:true}).click();
+    await calculator.getByRole("button",{name:"Igual",exact:true}).click();
+    await expect(calculator.locator("output")).toHaveText("12");
+    await calculator.getByRole("button",{name:"Fechar calculadora"}).click();
+    await calculator.getByRole("button",{name:"Fechar e manter valores"}).click();
+    await pos.getByRole("button",{name:"Abrir calculadora",exact:true}).click();
+    await expect(calculator.locator("output")).toHaveText("12");
+    await calculator.getByRole("button",{name:"Fechar calculadora"}).click();
+    await calculator.getByRole("button",{name:"Descartar e fechar"}).click();
+    await pos.getByRole("button",{name:"Adicionar Produto 22",exact:true}).click();
+    await pos.getByRole("button",{name:/Preencher valor restante/}).click();
+    await pos.getByRole("button",{name:"Adicionar pagamento",exact:true}).click();
+    await pos.getByRole("button",{name:"Confirmar e registrar venda",exact:true}).click();
+    await pos.getByRole("dialog").getByRole("button",{name:"Confirmar e registrar venda",exact:true}).click();
+    await expect(pos.getByText("Venda simulada concluída.",{exact:false})).toBeVisible();
+    const live=await db.doc("tenants/"+tenant+"/products/p22").get();
+    expect(live.data().stock).toBe(10);
+    expect((await db.collection("tenants/"+tenant+"/products").get()).size).toBe(24);
+    expect((await db.collection("tenants/"+tenant+"/sales").get()).size).toBe(0);
+    // No simulated commercial data or drafts are persisted in browser storage.
+    expect(await admin.page.evaluate(()=>Object.keys(sessionStorage).filter(key=>key.includes("orbita-sale-draft")))).toEqual([]);
+    // A profile whose real permission was removed must not render the POS.
+    await loadSimulation(admin.page,"sales",accounts.blocked);
+    await expect(panel(admin.page).getByText(/O perfil ou módulo não permite/)).toBeVisible();
+    await expect(panel(admin.page).getByRole("button",{name:"Adicionar Produto 22"})).toHaveCount(0);
+    // Revocation hides data when the admin checks again.
+    await owner.page.getByRole("button",{name:"Revogar acesso",exact:true}).click();
+    await expect(owner.page.getByText("Sem autorização ativa",{exact:true})).toBeVisible();
+    await refreshSupport(admin.page).click();
+    await expect(panel(admin.page)).toHaveCount(0);
+    expect((await db.doc("supportTickets/"+ticket+"/assistance/current").get()).data().status).toBe("revoked");
+  } finally { await owner.context.close(); await admin.context.close(); }
+});
+
+test("vendedor real: consulta, busca além dos quatro itens e filtro de estoque", async ({browser})=>{
+  const {db}=await adminServices();
+  const seller=await browserSession(browser,accounts.seller,"/#/app");
+  try {
+    const page=seller.page;
+    await expect(page.getByText("Produtos para venda",{exact:true})).toBeVisible({timeout:60000});
+    await page.getByRole("button",{name:"Pesquisar produtos",exact:true}).click();
+    await page.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto 22");
+    await expect(page.getByRole("button",{name:"Adicionar Produto 22",exact:true})).toBeVisible();
+    await page.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto 01");
+    await page.getByLabel("Somente em estoque").check();
+    await expect(page.getByRole("button",{name:"Adicionar Produto 01",exact:true})).toHaveCount(0);
+    await db.doc("tenants/"+tenant+"/products/new_test").set({name:"Produto sincronizado E2E",category:"Bebidas",price:1200,stock:10,unit:"un",packSize:1,createdAt:new Date()});
+    await db.doc("tenants/"+tenant).update({workspaceRevision:13});
+    await page.locator("summary").filter({hasText:/^Online$/}).click();
+    await page.getByRole("button",{name:"Forçar consulta dos produtos no banco de dados"}).click();
+    await expect(page.getByRole("region",{name:"Sincronização de produtos"}).getByRole("status")).toBeVisible();
+    await page.locator("summary").filter({hasText:/^Online$/}).click();
+    await page.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto sincronizado E2E");
+    await expect(page.getByRole("button",{name:"Adicionar Produto sincronizado E2E",exact:true})).toBeVisible();
+  } finally {await db.doc("tenants/"+tenant+"/products/new_test").delete();await db.doc("tenants/"+tenant).update({workspaceRevision:12});await seller.context.close();}
+});
