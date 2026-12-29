@@ -403,7 +403,7 @@ export function NewSale({
           <div key={label} className={"rounded-xl border-2 p-3 " + style}><p className="text-xs font-semibold uppercase">{label}</p><p className="text-xl font-bold">{m(value)}</p></div>)}
       </div>;
   return (
-    <div className={sellerMode ? "seller-pos-editor" : "space-y-5"}>
+    <div className={sellerMode ? "seller-pos-editor" + (simulation ? " seller-pos-embedded" : "") : "space-y-5"}>
       {saleFailure && <div role="alert" className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
         <p>A venda não foi confirmada. Confira a conexão e a situação atual do caixa antes de tentar novamente.</p>
         <Button type="button" secondary onClick={() => { setSaleFailure(false); onRestored?.(); }}>Atualizar situação do caixa</Button>

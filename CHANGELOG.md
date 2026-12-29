@@ -1,3 +1,7 @@
+## 0.85.3
+
+- Corrige o layout do PDV simulado dentro do suporte: painéis com altura natural e rodapé sem sobrepor os controles do catálogo. Mantém o layout de tela inteira do vendedor real.
+
 ## 0.85.2
 
 - Identifica explicitamente os seletores de tela e perfil no suporte assistido para acessibilidade e automação Playwright; reforça a verificação de isolamento durante as alterações simuladas.

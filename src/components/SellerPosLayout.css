@@ -100,3 +100,25 @@
   flex: 0 0 auto;
 }
 .seller-pos-workspace { gap: 0; }
+
+
+/* The actual seller workspace has a fixed viewport. A customer support
+   simulation is embedded in a scrollable document: its catalog and totals
+   need intrinsic height, otherwise the zero-basis flex panels overlap. */
+.seller-pos-embedded,
+.seller-pos-embedded .seller-pos-sale,
+.seller-pos-embedded .seller-pos-columns,
+.seller-pos-embedded .seller-pos-panel.is-open {
+  flex: 0 0 auto;
+  min-height: auto;
+}
+.seller-pos-embedded .seller-pos-panel-body {
+  min-height: auto;
+  max-height: none;
+  overflow: visible;
+}
+.seller-pos-embedded .seller-pos-footer {
+  position: static;
+  z-index: auto;
+  margin-top: 0;
+}

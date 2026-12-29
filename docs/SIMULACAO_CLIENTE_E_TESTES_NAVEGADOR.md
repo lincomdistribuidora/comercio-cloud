@@ -1,4 +1,4 @@
-# Simulação isolada de cliente e testes no navegador — v0.85.2
+# Simulação isolada de cliente e testes no navegador — v0.85.3
 
 ## Acesso administrativo
 A simulação de empresas próprias já existente continua inalterada e **opera sobre os dados reais do ambiente escolhido**. Para diagnosticar uma empresa de cliente, use Administração → Estabelecimentos → Simular empresa do cliente. O link abre a fila de chamados filtrada pelo estabelecimento, nunca concede associação à empresa.
