@@ -1,5 +1,5 @@
 import { SupportAssistance } from "../components/SupportAssistance";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { firebase } from "../infrastructure/firebase";
@@ -23,7 +23,7 @@ function ticketDate(value) {
 }
 const allowedTypes = ["image/png","image/jpeg","image/webp","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
 
-export function Support() {
+export function Support({ embedded = false }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language === "ja" ? "ja-JP" : i18n.language === "en" ? "en-US" : "pt-BR";
   const [user,setUser] = useState(undefined);
@@ -33,12 +33,12 @@ export function Support() {
     window.addEventListener("hashchange",update);
     return ()=>window.removeEventListener("hashchange",update);
   },[]);
-  const supportParams = new URLSearchParams(supportHash.split("?")[1] || "");
+  const supportParams = new URLSearchParams(embedded ? "" : supportHash.split("?")[1] || "");
   const tenantId = supportParams.get("tenantId") || "";
   const partnerSource = supportParams.get("source") === "socio";
   const requestedType = supportParams.get("type") === "new_module" ? "new_module" : "existing_issue";
   const [tickets,setTickets] = useState([]);
-  const [isAdmin,setIsAdmin] = useState(false);
+  const [isAdmin,setIsAdmin] = useState(null);
   const [filters,setFilters] = useState({from:"",to:"",type:"",priority:"",status:"",sort:"newest"});
   const [priorityDraft,setPriorityDraft] = useState({});
   const [loading,setLoading] = useState(false);
@@ -49,16 +49,30 @@ export function Support() {
   const [reply,setReply] = useState({});
   const [adminNote,setAdminNote] = useState({});
   const [statusDraft,setStatusDraft] = useState({});
-  useEffect(()=>repository.observe(setUser),[]);
+  const loadSequence = useRef(0);
+  useEffect(()=>{
+    let observedUid;
+    const unsubscribe=repository.observe(session=>{
+      if(observedUid !== session?.uid){
+        observedUid=session?.uid;
+        loadSequence.current++;
+        setIsAdmin(null); setTickets([]); setError(""); setLoading(false);
+      }
+      setUser(session);
+    });
+    return ()=>{loadSequence.current++; unsubscribe?.();};
+  },[]);
   const load = useCallback(async () => {
     if (!user) return;
+    const sequence=++loadSequence.current;
     setLoading(true); setError("");
     try {
       const {data} = await httpsCallable(firebase.functions,"supportTickets")({action:"list"});
+      if(sequence !== loadSequence.current) return;
       setIsAdmin(data?.isAdmin === true);
       setTickets(Array.isArray(data?.tickets) ? data.tickets : (Array.isArray(data) ? data : []));
-    } catch { setError(t("support.loadError")); }
-    finally { setLoading(false); }
+    } catch { if(sequence === loadSequence.current) { setIsAdmin(null); setTickets([]); setError(t("support.loadError")); } }
+    finally { if(sequence === loadSequence.current) setLoading(false); }
   }, [user, t]);
   useEffect(() => {
     const timer = window.setTimeout(() => { void load(); }, 0);
@@ -139,7 +153,14 @@ export function Support() {
     } catch { setError(t("support.attachmentOpenError")); }
   }
   if(user===undefined) return <main className="p-8">{t("support.loadingSupport")}</main>;
-  if(!user) return <Auth partner={partnerSource} initialRegister={partnerSource}/>;
+  if(!user) return embedded ? <p role="alert">{t("denied")}</p> : <Auth partner={partnerSource} initialRegister={partnerSource}/>;
+  // The embedded menu is a presentation choice, not an authorization grant.
+  // Never show administration or customer controls until the callable
+  // confirms the signed-in user's actual role.
+  if(isAdmin === null) return <div className="space-y-3">
+    {error ? <><p role="alert">{error}</p><Button secondary disabled={loading} onClick={load}>{t("support.refresh")}</Button></> : <p role="status">{t("support.loadingSupport")}</p>}
+  </div>;
+  if(embedded && !isAdmin) return <p role="alert">{t("denied")}</p>;
   const visibleTickets = tickets.filter(ticket => {
     if (!isAdmin) return true;
     if (tenantId && ticket.tenantId !== tenantId) return false;
@@ -155,8 +176,9 @@ export function Support() {
     const bv = ticketDate(b.createdAt)?.getTime() || 0;
     return filters.sort === "oldest" ? av-bv : bv-av;
   });
-  return <main className="mx-auto orbita-fluid space-y-6 p-6 lg:p-10">
-    <nav aria-label={t("support.navigation")} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><LanguageSelector compact /><a className="font-semibold text-brand" href="/#/home">{t("support.orbitaHome")}</a><div className="flex flex-wrap gap-2 text-sm"><a className="rounded-lg px-3 py-2 underline" href="/#/parceiros">{t("support.partnerBenefits")}</a>{partnerSource&&<a className="rounded-lg px-3 py-2 underline" href="/#/parceiros/portal">{t("support.backToPartner")}</a>}<a className="rounded-lg px-3 py-2 underline" href="/#/login">{t("support.enterAsCustomer")}</a></div></nav>
+  const Container = embedded ? "section" : "main";
+  return <Container className={embedded ? "orbita-fluid space-y-5" : "mx-auto orbita-fluid space-y-6 p-6 lg:p-10"}>
+    {!embedded && <nav aria-label={t("support.navigation")} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><LanguageSelector compact /><a className="font-semibold text-brand" href="/#/home">{t("support.orbitaHome")}</a><div className="flex flex-wrap gap-2 text-sm"><a className="rounded-lg px-3 py-2 underline" href="/#/parceiros">{t("support.partnerBenefits")}</a>{partnerSource&&<a className="rounded-lg px-3 py-2 underline" href="/#/parceiros/portal">{t("support.backToPartner")}</a>}<a className="rounded-lg px-3 py-2 underline" href="/#/login">{t("support.enterAsCustomer")}</a></div></nav>}
     <header><p className="text-sm font-semibold uppercase tracking-widest text-brand">{t("support.orbitaSupport")}</p><h1 className="mt-2 text-3xl font-semibold">{t("support.title")}</h1><p className="mt-2 text-sm text-slate-500">{isAdmin ? t("support.adminDescription") : t("support.customerDescription")}</p><p className="mt-2 text-sm">{t("support.destination")} <strong>yuri.takeo.miyazaki@gmail.com</strong></p></header>
     {!isAdmin&&<NotificationPreferences compact supportOnly />}
     {!isAdmin&&<Card title={t("support.openTicket")}>
@@ -172,7 +194,7 @@ export function Support() {
     </Card>}
     {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
-    <Card title={isAdmin ? t("support.adminTickets") : t("support.myTickets")}>
+    <Card title={isAdmin ? t("support.adminTickets") : t("support.myTickets")} defaultOpen={embedded || undefined}>
       {isAdmin && tenantId && <p className="mb-3 text-sm">{t("support.establishment")}: {tenantId} · <a className="underline" href="/#/suporte">{t("support.all")}</a></p>}
       {isAdmin&&<div className="orbita-adaptive-grid mb-4 grid gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800 sm:grid-cols-3">
         <label className="text-sm">{t("support.openedFrom")}<input type="date" value={filters.from} onChange={e=>setFilters(v=>({...v,from:e.target.value}))} className="mt-1 block w-full rounded border bg-surface p-2 text-ink dark:bg-slate-900 dark:text-slate-100"/></label>
@@ -204,6 +226,6 @@ export function Support() {
         </article>)}
       </div>
     </Card>
-    <a className="text-sm text-brand underline" href="/#/home">{t("support.backToOrbita")}</a>
-  </main>;
+    {!embedded && <a className="text-sm text-brand underline" href="/#/home">{t("support.backToOrbita")}</a>}
+  </Container>;
 }

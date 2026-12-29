@@ -1,3 +1,9 @@
+## 0.86.1
+
+- Administração da plataforma: controle de recolher/expandir o menu lateral acessível no cabeçalho, mesmo após rolar o menu, e Central de suporte integrada com as permissões já validadas pela função de chamados.
+- Estúdio do Órbit: roteiro por cenas recolhível horizontalmente e verticalmente, preservando a seleção e a preferência local de largura; layout adaptado à largura disponível e rolagem confinada da linha do tempo.
+- Testes de navegação administrativa e acesso ao suporte sem ampliar autorização, inclusive persistência dos painéis e seleção de cena no navegador emulado.
+
 ## 0.86.0
 
 - Estúdio do Órbit: captura de janela/aba com microfone e áudio compartilhado opcional, mixagem local e preservação dos arquivos originais.

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, ChevronDown, ChevronUp, Clapperboard, Download, Film, Monitor, Mic, Play, Plus, Save, Square, Trash2, Upload } from "lucide-react";
 import { Button, Card, Field } from "../components/ui";
 import StudioTimeline from "../components/StudioTimeline";
+import StudioScenePanel from "../components/StudioScenePanel";
 import { normalizeStudioTimeline, sceneVideoWindow, sceneAudioWindow } from "../domain/studioTimeline";
 import { prepareStudioTracks, trackSceneLength, scheduleStudioTracks, talkingAt, transcribeStudioMedia } from "../application/studioTimelineAudio";
 import { createStudioProject, makeScene, normalizeStudioProject, moveStudioScene, portableStudioProject, formatStudioTime, sceneSeconds, STUDIO_SCENES, MAX_SCENES, MAX_AUDIO_BYTES, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, sceneNeedsMedia, studioExportScenes, MAX_MEDIA_BYTES } from "../domain/orbitStudio";
@@ -17,6 +18,15 @@ import { openStudioMedia, studioMediaType, startStudioMedia, pauseStudioMedia, d
 const control = "w-full rounded-xl border border-slate-300 bg-surface px-3 py-2 text-sm dark:border-slate-600";
 const info = "text-xs leading-relaxed text-slate-600 dark:text-slate-300";
 function StudioEditor({ uid }) {
+  const scenePanelKey = "orbita:studio-scene-panel-collapsed:" + uid;
+  const [scenePanelCollapsed,setScenePanelCollapsed] = useState(() => {
+    try { return localStorage.getItem(scenePanelKey) === "true"; }
+    catch { return false; }
+  });
+  useEffect(()=>{
+    try { localStorage.setItem(scenePanelKey,String(scenePanelCollapsed)); }
+    catch { /* Keep the current choice when browser storage is unavailable. */ }
+  },[scenePanelKey,scenePanelCollapsed]);
   const [project, setProject] = useState(createStudioProject);
   const [selected, setSelected] = useState("");
   const [excludedScenes,setExcludedScenes]=useState([]);
@@ -397,7 +407,7 @@ function StudioEditor({ uid }) {
     {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{error}</p>}
     {status&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{status}</p>}
     <Card title="Projeto">
-      <fieldset disabled={!!busy} className="grid gap-3 sm:grid-cols-2">
+      <fieldset disabled={!!busy} className="grid min-w-0 gap-3 sm:grid-cols-2">
         <Field label="Título do vídeo"><input className={control} value={project.name} maxLength={100} onChange={event=>update({name:event.target.value})}/></Field>
         <Field label="Empresa / cenário"><input className={control} value={project.company} maxLength={80} onChange={event=>update({company:event.target.value})}/></Field>
         <Field label="Nome do proprietário / avatar"><input className={control} value={project.ownerName} maxLength={60} onChange={event=>update({ownerName:event.target.value})}/></Field>
@@ -412,9 +422,10 @@ function StudioEditor({ uid }) {
         </div>
       </fieldset>
     </Card>
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(215px,1fr)_minmax(0,2.5fr)]">
-      <Card title="Roteiro por cenas">
-        <div className="mb-3 flex items-center justify-between text-xs text-slate-500"><span>{project.scenes.length} cenas · {formatStudioTime(total)}</span><Button secondary disabled={!!busy||project.scenes.length>=MAX_SCENES} onClick={addScene}><Plus size={16} className="inline"/> Nova</Button></div>
+    <div className="studio-editor-layout">
+    <div className="studio-editor-grid grid min-w-0 items-start gap-4" data-scenes-collapsed={scenePanelCollapsed}>
+      <StudioScenePanel collapsed={scenePanelCollapsed} onToggle={()=>setScenePanelCollapsed(value=>!value)}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span>{project.scenes.length} cenas · {formatStudioTime(total)}</span><Button secondary disabled={!!busy||project.scenes.length>=MAX_SCENES} onClick={addScene}><Plus size={16} className="inline"/> Nova</Button></div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <span className={info}>{exportSelection.length} de {project.scenes.length} selecionadas</span>
           <div className="flex gap-2"><button type="button" className="text-xs font-semibold text-cyan-600 dark:text-cyan-300" disabled={!!busy||!excludedScenes.length} onClick={()=>setExcludedScenes([])}>Todas</button><button type="button" className="text-xs font-semibold text-slate-500" disabled={!!busy||!exportSelection.length} onClick={()=>setExcludedScenes(project.scenes.map(item=>item.id))}>Nenhuma</button></div>
@@ -435,7 +446,7 @@ function StudioEditor({ uid }) {
           
           {exportFeedbackPanel()}
         </div>
-      </Card>
+      </StudioScenePanel>
       <div className="min-w-0 space-y-4">
         <Card title={"Cena "+(index+1)+" · direção"}>
           <canvas ref={canvas} width={1280} height={720} aria-label="Prévia da composição da cena e da captura vinculada" className="aspect-video w-full rounded-xl bg-slate-950"/>
@@ -445,7 +456,7 @@ function StudioEditor({ uid }) {
             <Button secondary disabled={!!busy||index===project.scenes.length-1} onClick={()=>update({scenes:moveStudioScene(project.scenes,scene.id,1)})}><ChevronDown size={16} className="inline"/> Descer</Button>
             <Button secondary className="text-red-600" disabled={!!busy||project.scenes.length===1} onClick={removeScene}><Trash2 size={16} className="inline"/> Excluir</Button>
           </div>
-          <fieldset disabled={!!busy} className="mt-4 grid gap-3 sm:grid-cols-2">
+          <fieldset disabled={!!busy} className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
             <Field label="Título da cena"><input className={control} maxLength={100} value={scene.title} onChange={event=>patchScene(scene.id,{title:event.target.value})}/></Field>
             <Field label="Modelo de cena"><select className={control} value={scene.kind} onChange={event=>{const kind=event.target.value;patchScene(scene.id,{kind,visual:STUDIO_SCENES[kind].items.join("\n")});}}>{Object.entries(STUDIO_SCENES).map(([id,model])=><option key={id} value={id}>{model.label}</option>)}</select></Field>
             <div className="sm:col-span-2">
@@ -489,7 +500,7 @@ function StudioEditor({ uid }) {
         <StudioTimeline key={scene.id} project={project} scene={scene} busy={busy} onSelect={setSelected} onAddVideo={()=>addScene(true)} canAddVideo={project.scenes.length<MAX_SCENES} onChange={change=>patchScene(scene.id,change)} onSeek={seekTimeline} onTranscribe={transcribe} onCancel={()=>runtime.current.voiceController?.abort()} onError={failure}/>
         <Card title={"Direção de voz · "+speakerName}>
           <p className={info}>Escolha uma voz do Windows ou Kokoro-82M para cada personagem. A voz local é gerada e nivelada da mesma forma na prévia e nos vídeos, sem compartilhar tela.</p>
-          <fieldset disabled={!!busy} className="mt-3 grid gap-3 sm:grid-cols-2">
+          <fieldset disabled={!!busy} className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2"><Field label={"Voz de "+speakerName}><select className={control} value={chosen?.voiceURI||""} onChange={event=>patchVoice({uri:event.target.value})}>
               {!chosen&&<option value="">{voiceSettings.uri?"Voz salva indisponível — selecione uma voz":"Nenhuma voz pt-BR disponível"}</option>}
               {windowsChoices.length>0&&<optgroup label="Windows / navegador">{windowsChoices.map(voice=><option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang} {studioVoiceSource(voice,nativeVoices)==="native"?"(geração direta)": "(somente prévia)"}</option>)}</optgroup>}
@@ -521,6 +532,7 @@ function StudioEditor({ uid }) {
           <p className={"mt-3 "+info}>Para gerar várias falas offline no Windows: exporte o roteiro JSON, use o script <code>scripts/studio-voice.ps1</code> e importe os WAVs gerados pelo ID da cena. O script SAPI utiliza voz e velocidade disponíveis no Windows; use -VozProprietario para escolher uma segunda voz. O volume é aplicado pelo estúdio.</p>
         </Card>
       </div>
+    </div>
     </div>
     <Card title="Exportação do filme">
       <div className="flex flex-wrap items-center justify-between gap-3">

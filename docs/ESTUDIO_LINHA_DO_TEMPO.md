@@ -4,6 +4,8 @@ O estúdio mantém os arquivos originais no navegador (IndexedDB, por conta do a
 
 ## Fluxo sugerido
 
+Use a seta no cabeçalho da administração para recolher/expandir o menu lateral. No card **Roteiro por cenas**, a seta vertical alterna a lista e o ícone de painel lateral reduz a coluna, liberando espaço para o editor. A preferência horizontal é lembrada neste navegador; a cena selecionada não muda ao recolher o painel. Em telas estreitas, o roteiro e o editor ficam empilhados para evitar rolagem da página na horizontal.
+
 1. Abra o Estúdio pelo painel administrativo. Use **Adicionar clipe de vídeo** ou escolha uma cena com layout de tela real.
 2. Marque Microfone para gravar a explicação. Opcionalmente marque Áudio da janela/aba. Chrome/Edge pedem autorização; algumas janelas não oferecem áudio do sistema. Selecione uma aba com áudio quando necessário. O microfone continua funcionando independentemente do áudio da janela.
 3. Finalize a captura; a faixa original fica ativa se houver áudio. Para clipes importados, habilite a faixa quando desejar.

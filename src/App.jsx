@@ -49,6 +49,7 @@ const AppearanceAccessibility = lazy(() => import("./pages/AppearanceAccessibili
 const PropertyManagement = lazy(() => import("./pages/PropertyManagement.jsx").then((m) => ({ default: m.PropertyManagement })));
 const OrbitStudio = lazy(() => import("./pages/OrbitStudio.jsx").then(m => ({ default: m.OrbitStudio })));
 const Platform = lazy(() => import("./pages/Platform.jsx").then((m) => ({ default: m.Platform })));
+const PlatformSupport = lazy(() => import("./pages/Support.jsx").then(m => ({ default: m.Support })));
 const QualityManagement = lazy(() => import("./pages/QualityManagement.jsx").then((m) => ({ default: m.QualityManagement })));
 const Files = lazy(() => import("./pages/Files.jsx").then((m) => ({ default: m.Files })));
 
@@ -89,6 +90,7 @@ import {
   Scissors,
   Award,
   CalendarDays,
+  LifeBuoy,
 } from "lucide-react";
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
@@ -523,21 +525,22 @@ export default function App() {
       ["platformDevelopers", Users], ["platformTransport", Truck], ["platformPlans", BookOpen],
       ["platformBilling", Wallet], ["platformUsage", Activity], ["platformPayments", Banknote],
       ["platformNotifications", ShieldCheck], ["platformAgenda", CalendarDays], ["platformStudio", Clapperboard],
+      ...(isFirebase ? [["platformSupport", LifeBuoy]] : []),
       ["businesses", Building2], ["myProfile", Contact], ["platformProfiles", Users],
     ];
     const owned = w.tenants.filter(x => x.member.role === "owner");
     const selected = owned.find(x => x.id === w.selectedTenantId) || owned[0];
-    const label = key => key === "platform" ? t("sidebar.platformPanel") : key === "businesses" ? t("sidebar.testCompanies") : key === "myProfile" ? t("sidebar.myProfile") : key === "platformProfiles" ? t("sidebar.customerPreferences") : workspacePageLabel(key, t, navigationLanguage);
+    const label = key => key === "platformSupport" ? t("sidebar.support") : key === "platform" ? t("sidebar.platformPanel") : key === "businesses" ? t("sidebar.testCompanies") : key === "myProfile" ? t("sidebar.myProfile") : key === "platformProfiles" ? t("sidebar.customerPreferences") : workspacePageLabel(key, t, navigationLanguage);
     const adminCompact = platformSidebarCollapsed && !mobile;
     const navigateAdmin = key => { setStandalonePlatformPage(key); setMobile(false); window.scrollTo({top:0}); };
     return (
       <div className="min-h-screen bg-mist text-ink lg:flex" data-company-theme style={{"--brand": theme === "dark" ? "52 211 153" : "20 125 100"}}>
         <SkipToContent target="platform-content" />
         <SidebarBackdrop open={mobile} onClose={()=>setMobile(false)}/>
-        <aside aria-label={t("sidebar.groups.platformManagement")} className={sidebarPanelClass(mobile, platformSidebarCollapsed)}>
+        <aside id="platform-sidebar" aria-label={t("sidebar.groups.platformManagement")} className={sidebarPanelClass(mobile, platformSidebarCollapsed)}>
           <div className={`mb-3 flex items-center gap-2 ${adminCompact ? "flex-col justify-center" : "justify-between"}`}>
             <h1 className="text-xl font-bold text-brand" title={t("brand")}>◉ <span className={adminCompact ? "sr-only" : ""}>{t("brand")}</span></h1>
-            <SidebarToggle collapsed={platformSidebarCollapsed} onToggle={()=>setPlatformSidebarCollapsed(v=>!v)} onClose={()=>setMobile(false)}/>
+            <SidebarToggle mode="mobile" collapsed={platformSidebarCollapsed} onClose={()=>setMobile(false)}/>
           </div>
           {!adminCompact && <div className="mb-3 rounded-2xl border border-current/15 p-3">
             <p className="text-xs font-semibold opacity-75">{t("sidebar.simulate")}</p>
@@ -560,7 +563,7 @@ export default function App() {
         </aside>
         <div className="min-w-0 flex-1">
           <header className="orbita-workspace-header sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-surface/95 px-4 py-2 backdrop-blur dark:border-slate-700 sm:px-6">
-            <div className="flex min-w-0 items-center gap-2"><button type="button" className="grid size-10 shrink-0 place-items-center rounded-xl border border-current/15 lg:hidden" onClick={()=>setMobile(true)} aria-expanded={mobile} aria-label={t("menu")}><Menu size={20}/></button><div className="min-w-0"><p className="text-xs text-slate-500">{t("sidebar.groups.platformManagement")}</p><h2 className="font-semibold">{label(standalonePlatformPage)}</h2></div></div>
+            <div className="flex min-w-0 items-center gap-2"><button type="button" className="grid size-10 shrink-0 place-items-center rounded-xl border border-current/15 lg:hidden" onClick={()=>setMobile(true)} aria-expanded={mobile} aria-label={t("menu")}><Menu size={20}/></button><SidebarToggle mode="desktop" controls="platform-sidebar" collapsed={platformSidebarCollapsed} onToggle={()=>setPlatformSidebarCollapsed(v=>!v)}/><div className="min-w-0"><p className="text-xs text-slate-500">{t("sidebar.groups.platformManagement")}</p><h2 className="font-semibold">{label(standalonePlatformPage)}</h2></div></div>
             <div className="flex items-center gap-2"><PosInfo page={standalonePlatformPage}/><NotificationControls user={w.user} tenantId=""/><button type="button" onClick={toggleTheme} aria-label={t(theme === "dark" ? "appearance.light" : "appearance.dark")} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700">{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</button></div>
           </header>
           <main id="platform-content" tabIndex={-1} className="orbita-fluid space-y-6 p-4 sm:p-6">
@@ -568,7 +571,7 @@ export default function App() {
             {w.notice && <p role="status" className="rounded-xl border border-emerald-500/50 p-3">{t(w.notice.key,w.notice.values)} <button className="underline" onClick={()=>w.setNotice(null)}>{t("sidebar.dismiss")}</button></p>}
             {w.error && <p role="alert" className="rounded-xl border border-red-400 p-3 text-red-600">{w.error} <button className="underline" onClick={() => w.setError("")}>{t("sidebar.dismiss")}</button></p>}
             <WorkspaceCardLayout><PageLoadBoundary pageName={standalonePlatformPage} onReturn={() => navigateAdmin("platform")}><Suspense fallback={<p role="status">{t("sidebar.loading")}</p>}>
-              {standalonePlatformPage === "platformStudio" ? <OrbitStudio user={w.user}/> : standalonePlatformPage === "businesses" ? <Businesses run={w.run} busy={w.busy} tenantId="" onMembershipChanged={w.reload}/> : standalonePlatformPage === "myProfile" ? <PersonalPreferences user={w.user}/> : standalonePlatformPage === "platformProfiles" ? <PersonalPreferencesSummary/> : <Platform user={w.user} onMembershipChanged={w.reload} onNavigate={navigateAdmin} section={standalonePlatformPage === "platform" ? "overview" : standalonePlatformPage.replace("platform", "").toLowerCase()}/>}
+              {standalonePlatformPage === "platformStudio" ? <OrbitStudio user={w.user}/> : standalonePlatformPage === "platformSupport" && isFirebase ? <PlatformSupport key={w.user.uid} embedded/> : standalonePlatformPage === "businesses" ? <Businesses run={w.run} busy={w.busy} tenantId="" onMembershipChanged={w.reload}/> : standalonePlatformPage === "myProfile" ? <PersonalPreferences user={w.user}/> : standalonePlatformPage === "platformProfiles" ? <PersonalPreferencesSummary/> : <Platform user={w.user} onMembershipChanged={w.reload} onNavigate={navigateAdmin} section={standalonePlatformPage === "platform" ? "overview" : standalonePlatformPage.replace("platform", "").toLowerCase()}/>}
             </Suspense></PageLoadBoundary></WorkspaceCardLayout>
           </main>
         </div>

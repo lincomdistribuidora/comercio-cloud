@@ -30,9 +30,9 @@ export default function StudioTimeline({project,scene,busy,onSelect,onAddVideo,c
   };
   return <Card title="Linha do tempo · edição não destrutiva">
     <p className="mb-3 text-xs text-slate-500">Organize os clipes na ordem das cenas. Os cortes e faixas de áudio não modificam os arquivos originais.</p>
-    <fieldset disabled={!!busy} className="space-y-3">
+    <fieldset disabled={!!busy} className="min-w-0 space-y-3">
       <Button secondary disabled={!canAddVideo} onClick={onAddVideo}>Adicionar clipe de vídeo</Button>
-      <div className="overflow-x-auto pb-2">
+      <div className="min-w-0 max-w-full overflow-x-auto pb-2">
         <div className="flex min-w-full gap-1" style={{width:Math.max(340,total*4)+"px"}}>
           {project.scenes.map((item,i)=><button type="button" key={item.id} aria-pressed={scene.id===item.id} title={item.title} onClick={()=>{setCursor(0);onSelect(item.id);}} style={{flexGrow:sceneSeconds(item),flexBasis:0,minWidth:54}} className={"rounded-lg border p-2 text-left text-xs "+(scene.id===item.id?"border-cyan-500 bg-cyan-100 dark:bg-cyan-950":"border-slate-300 dark:border-slate-700")}><span className="block truncate font-semibold">{i+1}. {item.title}</span><span>{formatStudioTime(sceneSeconds(item))}</span></button>)}
         </div>
@@ -82,7 +82,7 @@ export default function StudioTimeline({project,scene,busy,onSelect,onAddVideo,c
           <Button secondary disabled={!t.cues.some(cue=>cue.text.trim())} onClick={()=>update({mode:"cues",originalAudio:false})}>Substituir voz original</Button>
         </div>
         <p className="text-xs text-slate-500">Edite a transcrição para deixar a explicação mais clara. Os horários são relativos à cena editada. Whisper é opcional, local e precisa ser preparado uma vez. <a className="underline" href="https://github.com/lincomdistribuidora/comercio-cloud/blob/dev/docs/ESTUDIO_LINHA_DO_TEMPO.md" target="_blank" rel="noreferrer">Guia de instalação e edição</a>.</p>
-        {t.cues.map((cue,i)=><div key={cue.id} className="grid items-end gap-2 rounded-lg border border-slate-200 p-2 dark:border-slate-700 sm:grid-cols-[85px_85px_1fr_auto]">
+        {t.cues.map((cue,i)=><div key={cue.id} className="grid items-end gap-2 rounded-lg border border-slate-200 p-2 dark:border-slate-700 sm:grid-cols-[85px_85px_minmax(0,1fr)_auto]">
           <Field label={"Início "+(i+1)+" (s)"}><input className={input} type="number" min="0" max="179.9" step=".1" value={cue.start} onChange={event=>editCue(cue.id,{start:Number(event.target.value)})}/></Field>
           <Field label="Fim (s)"><input className={input} type="number" min={cue.start+.1} max="180" step=".1" value={cue.end} onChange={event=>editCue(cue.id,{end:Number(event.target.value)})}/></Field>
           <Field label="Texto da legenda"><textarea rows={2} className={input} maxLength={600} value={cue.text} onChange={event=>editCue(cue.id,{text:event.target.value})}/></Field>

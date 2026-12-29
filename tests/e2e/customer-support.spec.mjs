@@ -236,3 +236,55 @@ test("backup manual do proprietário: download, módulos especializados e prévi
     await clean.commit();
   }
 });
+
+
+test("admin: menu lateral, roteiro por cenas em duas direções e suporte integrado", async ({browser})=>{
+  const admin=await browserSession(browser,accounts.admin);
+  const {page,context}=admin;
+  try {
+    await page.goto("/#/app");
+    const sidebar=page.locator("#platform-sidebar");
+    await expect(sidebar).toBeVisible({timeout:60000});
+    const collapse=page.getByRole("button",{name:"Recolher menu lateral",exact:true});
+    const openWidth=(await sidebar.boundingBox()).width;
+    // Reproduz o menu rolado, como em telas com muitos módulos.
+    await sidebar.evaluate(node=>{node.scrollTop=node.scrollHeight;});
+    await expect(collapse).toBeInViewport();
+    await collapse.click();
+    await expect(page.getByRole("button",{name:"Expandir menu lateral",exact:true})).toHaveAttribute("aria-expanded","false");
+    await expect.poll(async()=> (await sidebar.boundingBox()).width).toBeLessThan(openWidth);
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    const panel=page.getByRole("region",{name:"Roteiro por cenas",exact:true});
+    await panel.getByRole("button",{name:"Expandir roteiro por cenas verticalmente",exact:true}).click();
+    const scene=panel.getByRole("button",{name:/2\. O proprietário entra em cena/});
+    await scene.click();
+    await expect(scene).toHaveAttribute("aria-current","step");
+    const expandedWidth=(await panel.boundingBox()).width;
+    const direction=page.locator(".studio-editor-grid > div").last();
+    const directionBefore=(await direction.boundingBox()).width;
+    await panel.getByRole("button",{name:"Recolher roteiro por cenas horizontalmente",exact:true}).click();
+    await expect(panel.getByRole("button",{name:"Expandir roteiro por cenas horizontalmente",exact:true})).toHaveAttribute("aria-expanded","false");
+    await expect(scene).toBeHidden();
+    await expect.poll(async()=> (await panel.boundingBox()).width).toBeLessThan(expandedWidth);
+    await expect.poll(async()=> (await direction.boundingBox()).width).toBeGreaterThan(directionBefore);
+    await panel.getByRole("button",{name:"Expandir roteiro por cenas horizontalmente",exact:true}).click();
+    await expect(scene).toBeVisible();
+    await expect(scene).toHaveAttribute("aria-current","step");
+    await panel.getByRole("button",{name:"Recolher roteiro por cenas verticalmente",exact:true}).click();
+    await expect(scene).toBeHidden();
+    await panel.getByRole("button",{name:"Recolher roteiro por cenas horizontalmente",exact:true}).click();
+    await expect.poll(()=>page.evaluate(key=>localStorage.getItem(key),"orbita:studio-scene-panel-collapsed:"+accounts.admin.uid)).toBe("true");
+    await page.reload();
+    await expect(page.getByRole("button",{name:"Expandir menu lateral",exact:true})).toBeVisible({timeout:60000});
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    await expect(panel.getByRole("button",{name:"Expandir roteiro por cenas horizontalmente",exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Expandir menu lateral",exact:true}).click();
+    await sidebar.getByRole("button",{name:"Central de suporte",exact:true}).click();
+    const content=page.locator("#platform-content");
+    await expect(content.getByRole("heading",{level:1,name:"Central de suporte",exact:true})).toBeVisible();
+    await expect(content.getByRole("button",{name:"Atualizar fila",exact:true})).toBeVisible();
+    await expect(ticketArticle(page)).toBeVisible();
+    await expect(content.getByText("Abrir novo chamado",{exact:true})).toHaveCount(0);
+    await expect(sidebar).toBeVisible();
+  } finally {await context.close();}
+});

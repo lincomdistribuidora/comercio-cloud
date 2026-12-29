@@ -19,7 +19,7 @@ test("perfis com acesso restrito mantêm apenas páginas fornecidas e não mostr
 });
 test("admin e sócio agrupam todas as páginas, inclusive futuras, exatamente uma vez", ()=>{
   for (const [profile,ids] of [
-    ["platform",["platform","platformEstablishments","platformSuggestions","platformDevelopers","platformTransport","platformPlans","platformBilling","platformUsage","platformPayments","platformNotifications","platformAgenda","platformStudio","businesses","myProfile","platformProfiles","future"]],
+    ["platform",["platform","platformEstablishments","platformSuggestions","platformDevelopers","platformTransport","platformPlans","platformBilling","platformUsage","platformPayments","platformNotifications","platformAgenda","platformStudio","platformSupport","businesses","myProfile","platformProfiles","future"]],
     ["partner",["overview","referrals","modules","catalog","package","alerts","earnings","contact","payout","appearance","personal","developer","collaboration","sales","future"]],
   ]) {
     const input=pages(ids), grouped=groupSidebarPages(input,profile);
@@ -36,4 +36,12 @@ test("todos os rótulos novos estão disponíveis em português, inglês e japon
     assert.ok(sidebarTranslations[lang].adminOverview.status.active);
     assert.equal(sidebarTranslations[lang].adminOverview.columns.length,6);
   }
+});
+
+test("central de suporte administrativa aparece nas ferramentas somente quando fornecida pelo perfil",()=>{
+  const input=pages(["platform","platformStudio","platformSupport","myProfile"]);
+  const groups=groupSidebarPages(input,"platform");
+  assert.deepEqual(groups.find(g=>g.id==="platformTools").pages.map(([key])=>key),["platformStudio","platformSupport"]);
+  assert.ok(!groupSidebarPages(pages(["platform","myProfile"]),"platform").flatMap(g=>g.pages).some(([key])=>key==="platformSupport"));
+  assert.ok(!groupSidebarPages(pages(["overview","products"]),"workspace").flatMap(g=>g.pages).some(([key])=>key==="platformSupport"));
 });

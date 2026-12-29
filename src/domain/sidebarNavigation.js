@@ -9,7 +9,7 @@ const groups = {
     ["platformManagement", ["platform", "platformEstablishments"]],
     ["development", ["platformSuggestions", "platformDevelopers", "platformTransport"]],
     ["billing", ["platformPlans", "platformBilling", "platformUsage", "platformPayments"]],
-    ["platformTools", ["platformNotifications", "platformAgenda", "platformStudio"]],
+    ["platformTools", ["platformNotifications", "platformAgenda", "platformStudio", "platformSupport"]],
     ["account", ["businesses", "myProfile", "platformProfiles"]],
   ],
   partner: [
