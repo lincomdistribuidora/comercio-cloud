@@ -128,7 +128,12 @@ test("generated Bash simulation creates a local branch without remote and preser
     writeFileSync(join(bin,"npm"),"#!/bin/sh\nexit 0\n",{mode:0o755});
     git("config","core.excludesFile",join(directory,".local-exclude"));
     writeFileSync(join(directory,".local-exclude"),"bin/\n.local-exclude\n");
-    const command=developerCommands(process.platform==="win32"?"gitbash":"linux",directory,"dev-orbita-yuridev","simulation").quality;
+    // Resolve the directory in the actual Bash runtime (Git Bash/MSYS/Cygwin).
+    const location=spawnSync("bash",["-c","pwd -P"],{cwd:directory,encoding:"utf8"});
+    assert.equal(location.status,0,location.stderr);
+    const shellDirectory=location.stdout.trim();
+    assert.ok(shellDirectory);
+    const command=developerCommands(process.platform==="win32"?"gitbash":"linux",shellDirectory,"dev-orbita-yuridev","simulation").quality;
     const run=()=>spawnSync("bash",["-c",'export PATH="$(pwd)/bin:$PATH"; '+command],{cwd:directory,encoding:"utf8"});
     const first=run();
     assert.equal(first.status,0,first.stderr);
