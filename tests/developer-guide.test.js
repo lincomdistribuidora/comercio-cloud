@@ -128,11 +128,9 @@ test("generated Bash simulation creates a local branch without remote and preser
     writeFileSync(join(bin,"npm"),"#!/bin/sh\nexit 0\n",{mode:0o755});
     git("config","core.excludesFile",join(directory,".local-exclude"));
     writeFileSync(join(directory,".local-exclude"),"bin/\n.local-exclude\n");
-    // Start Bash outside the disposable repository so Windows child processes
-    // do not inherit a native working-directory handle to it.
-    const location=process.platform==="win32"
-      ? spawnSync("bash",["--noprofile","--norc","-c",'cygpath -u "$1"',"orbita",directory],{encoding:"utf8"})
-      : {status:0,stdout:directory};
+    // Resolve the native directory through Bash itself, without assuming a
+    // particular drive mount or requiring cygpath on PATH.
+    const location=spawnSync("bash",["--noprofile","--norc","-c","pwd -P"],{cwd:directory,encoding:"utf8"});
     assert.equal(location.status,0,location.stderr);
     const shellDirectory=location.stdout.trim();
     assert.ok(shellDirectory);
