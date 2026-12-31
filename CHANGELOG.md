@@ -1,4 +1,11 @@
 
+## 0.91.0
+
+- Sincronização: revisão agrupada da fila legada, inclusive cadastros sem revisão e edições subsequentes; sequência original e IDs idempotentes preservados, conflitos de produto protegidos pela base do recibo anterior e contagens físicas conferidas separadamente.
+- Vendas: proprietário pode abrir o painel PDV no próprio login, sem mudar seu perfil, mantendo as permissões, regras de estoque e caixa.
+- Administração: espelho operacional em tela cheia com sidebar, perfis e módulos da empresa, usando componentes de Produtos, Estoque e PDV e cópia efêmera. Sem gravações externas; módulos não reproduzidos permanecem bloqueados, dados pessoais e custos privados não são carregados.
+- Testes de regressão com 89 operações e 55 IDs fictícios, alterações locais e isolamento. Após merge, atualizar a Function command; manter workspace e supportTickets atualizadas conforme inventário anterior.
+
 ## 0.90.1
 
 - Segurança: atualiza minimatch, glob, rimraf e dependências transitivas nos lockfiles para corrigir novos avisos moderados da auditoria npm; mantém Node 22 e o bloqueio de qualidade. O pacote compartilhado de Functions mudou: validar o inventário e programar a atualização gradual das Functions implantadas, priorizando command, workspace e supportTickets para a sincronização e o suporte.

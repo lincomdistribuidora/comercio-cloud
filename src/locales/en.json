@@ -1,5 +1,25 @@
 {
   "assist": {
+    "mirror": {
+      "title": "Customer workspace mirror",
+      "open": "Open workspace mirror",
+      "badge": "SIMULATION · NO WRITES",
+      "close": "Exit mirror",
+      "intro": "List profiles and load a copy of the catalog and operational settings to navigate the actual screens.",
+      "profiles": "List profiles",
+      "profile": "Profile to simulate",
+      "load": "Load mirror from Firebase",
+      "refresh": "Refresh mirror from Firebase",
+      "reset": "Restore initial copy",
+      "resetDone": "Initial copy restored.",
+      "saved": "Change applied only to this copy.",
+      "limits": "Temporary in-memory copy. Actual product, stock and POS screens with permitted cloud data. Photos, contacts, costs (simulated as zero), private histories, voice and integrations are excluded. Modules not yet reproduced are disabled.",
+      "notAvailable": "Modules not reproduced",
+      "configuration": "Profile configuration",
+      "permissions": "Permissions",
+      "owner": "Owner",
+      "modules": "Enabled modules"
+    },
     "customerActor": "Requester",
     "supportActor": "Órbita administration",
     "title": "Assisted support",
@@ -255,6 +275,14 @@
   "save": "Save",
   "saved": "Changes saved successfully.",
   "offline": {
+    "reviewLegacyBatch": "Review legacy product queue in bulk",
+    "legacyExplanation": "Review old creates and edits grouped by product. Expand each item to compare fields. Original queue order is preserved; physical counts and new conflicts require separate review.",
+    "legacyCreate": "Missing new product",
+    "legacyEdit": "Existing product edit",
+    "legacyOperations": "{{count}} operation(s)",
+    "legacyConfirm": "Confirm old operations for {{count}} selected products in their original order? Stock conflicts will not be ignored.",
+    "legacySelected": "Confirm and send queue for {{count}} product(s)",
+
     "inventoryConfirm": "Apply recorded count over current stock? Later movements may be lost from the balance. Confirm only after a physical stock check.",
     "inventoryComparison": "{{name}} · current confirmed stock: {{current}} · previous expected stock: {{expected}} · recorded count: {{counted}}.",
     "reviewInventory": "Review inventory count conflict",
@@ -1255,6 +1283,9 @@
     "accountHistory": "Credit and debt transactions"
   },
   "salesUX": {
+    "openPos": "Open point of sale (POS)",
+    "backToSales": "Back to sales",
+
     "listTitle": "Sales",
     "listHint": "View a sale or start a new transaction.",
     "new": "New sale",

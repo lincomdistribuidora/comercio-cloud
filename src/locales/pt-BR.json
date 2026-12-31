@@ -1,5 +1,25 @@
 {
   "assist": {
+    "mirror": {
+      "title": "Espelho operacional do cliente",
+      "open": "Abrir espelho operacional",
+      "badge": "SIMULAÇÃO · SEM GRAVAÇÃO",
+      "close": "Sair do espelho",
+      "intro": "Consulte os perfis e carregue uma cópia do catálogo e das configurações operacionais para navegar nas telas.",
+      "profiles": "Consultar perfis",
+      "profile": "Perfil a simular",
+      "load": "Carregar espelho do Firebase",
+      "refresh": "Atualizar espelho do Firebase",
+      "reset": "Restaurar cópia inicial",
+      "resetDone": "Cópia inicial restaurada.",
+      "saved": "Alteração aplicada somente nesta cópia.",
+      "limits": "Cópia temporária em memória. Produtos, Estoque e PDV reais com dados autorizados da nuvem. Fotos, contatos, custos (simulados como zero), históricos privados, voz e integrações não são carregados. Módulos ainda não reproduzidos aparecem bloqueados.",
+      "notAvailable": "Módulos não reproduzidos",
+      "configuration": "Configuração do perfil",
+      "permissions": "Permissões",
+      "owner": "Proprietário",
+      "modules": "Módulos habilitados"
+    },
     "customerActor": "Solicitante",
     "supportActor": "Administração Órbita",
     "title": "Suporte assistido",
@@ -255,6 +275,14 @@
   "save": "Salvar",
   "saved": "Dados registrados com sucesso.",
   "offline": {
+    "reviewLegacyBatch": "Revisar fila antiga de produtos em lote",
+    "legacyExplanation": "Confira os cadastros e as edições antigas agrupados por produto. Expanda cada item para comparar os campos. A fila mantém a ordem; contagens físicas e divergências novas exigem revisão separada.",
+    "legacyCreate": "Novo cadastro ausente",
+    "legacyEdit": "Edição de produto existente",
+    "legacyOperations": "{{count}} operação(ões)",
+    "legacyConfirm": "Confirma as operações antigas dos {{count}} produtos selecionados, na ordem original? Os conflitos de estoque não serão ignorados.",
+    "legacySelected": "Confirmar e enviar fila de {{count}} produto(s)",
+
     "inventoryConfirm": "Confirma aplicar a contagem registrada sobre o saldo atual? Isso pode desconsiderar movimentos posteriores. Só confirme após conferir fisicamente o estoque.",
     "inventoryComparison": "{{name}} · estoque confirmado agora: {{current}} · saldo anterior esperado: {{expected}} · contagem registrada: {{counted}}.",
     "reviewInventory": "Revisar conflito de contagem",
@@ -765,6 +793,9 @@
     "accountHistory": "Movimentações de débito e crédito"
   },
   "salesUX": {
+    "openPos": "Abrir painel de venda (PDV)",
+    "backToSales": "Voltar para vendas",
+
     "listTitle": "Vendas realizadas",
     "listHint": "Consulte uma venda ou inicie uma nova operação.",
     "new": "Nova venda",

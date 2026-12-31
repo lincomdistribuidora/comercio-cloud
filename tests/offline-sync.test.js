@@ -185,3 +185,47 @@ test("falha de Storage só impede comandos que referenciam o upload pendente",as
   assert.equal(referencesPendingMedia({attachments:[{id:"image-1"}]},ids),true);
   assert.equal(referencesPendingMedia({name:"image-10"},ids),false);
 });
+
+test("fila legada com 89 operações: 55 IDs, quatro existentes, 51 ausentes e alterações encadeadas", async()=>{
+  const {planLegacyCatalogRecovery,recoverLegacyCatalog}=await import("../src/application/offlineSync.js");
+  const {productEditSnapshot,productBaseConflict,recoveryChainConflict,LEGACY_CONFLICT_MESSAGE}=await import("../functions/src/domain/productEditConflict.js");
+  const uid="legacy-owner",tenant="legacy-store",server=new Map(),receipts=new Map();
+  for(let n=0;n<4;n++)server.set("p"+n,{id:"p"+n,name:"Remoto "+n,price:100,stock:10});
+  const originals=[];
+  for(let n=0;n<55;n++){
+    const id="p"+n;
+    await queueCommand(uid,tenant,"product",{id,name:"Local "+n,price:200,...(n>=4&&n<54?{openingInventory:{counted:10,reason:"Inicial"}}:{})},n<4?1:undefined);
+    if(n<10)await queueCommand(uid,tenant,"inventoryCount",{productId:id,kind:"count",expectedStock:10,counted:11});
+  }
+  for(let n=0;n<24;n++)await queueCommand(uid,tenant,"product",{id:"p"+n,name:"Editado "+n,price:300},1);
+  await flushQueue(uid,tenant,async()=>{throw Object.assign(Error(LEGACY_CONFLICT_MESSAGE),{code:"functions/failed-precondition"});},()=>uid);
+  const items=await queueItems(uid,tenant); originals.push(...items);
+  assert.equal(items.length,89);
+  const plan=planLegacyCatalogRecovery(items,[...server.values()]);
+  assert.equal(plan.length,55);assert.equal(plan.filter(p=>p.kind==="create").length,51);
+  const changed=[...server.values()].map(p=>p.id==="p0"?{...p,price:999}:p);
+  await assert.rejects(recoverLegacyCatalog(uid,tenant,changed,plan));
+  assert.equal(await recoverLegacyCatalog(uid,tenant,[...server.values()],plan),79);
+  const sent=[];
+  await flushQueue(uid,tenant,async item=>{
+    const p=item.payload;sent.push(item.commandId);
+    if(item.action==="inventoryCount"){
+      const old=server.get(p.productId);
+      assert.equal(old.stock,p.expectedStock);
+      old.stock=p.counted;return {ok:true};
+    }
+    const old=server.get(p.id);
+    if(p.recoveryPreviousCommandId){
+      const receipt=receipts.get(p.recoveryPreviousCommandId);
+      assert.equal(recoveryChainConflict(receipt,uid,p.id,old),false);
+      assert.equal(recoveryChainConflict(receipt,"other",p.id,old),true);
+      assert.equal(recoveryChainConflict(receipt,uid,p.id,{...old,price:999}),true);
+    }else assert.equal(productBaseConflict(p.baseProduct,!!old,old),false);
+    const next={...old,id:p.id,name:p.name,price:p.price,stock:old?.stock??p.openingInventory?.counted??0};
+    server.set(p.id,next);receipts.set(item.commandId,{actorUid:uid,productRecovery:{id:p.id,base:productEditSnapshot(next)}});
+    return {ok:true};
+  },()=>uid);
+  assert.deepEqual(sent,originals.map(item=>item.commandId));
+  assert.equal(server.size,55);assert.equal(server.get("p0").stock,11);assert.equal(server.get("p0").price,300);
+  assert.ok((await queueItems(uid,tenant)).every(item=>item.status==="synced"));
+});

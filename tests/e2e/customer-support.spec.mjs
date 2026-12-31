@@ -228,6 +228,16 @@ test("admin: simulação interna por ID sem chamado, atualização da cópia e e
     const events=(await session.ref.collection("events").get()).docs.map(doc=>doc.data());
     expect(events.filter(event=>event.action==="simulationDirectProfiles")).toHaveLength(1);
     expect(events.filter(event=>event.action==="simulationDirectLoad")).toHaveLength(2);
+    await lab.getByRole("button",{name:"Abrir espelho operacional",exact:true}).click();
+    const mirror=page.getByTestId("client-workspace-mirror");
+    await expect(mirror).toBeVisible();
+    await mirror.getByRole("button",{name:"Consultar perfis",exact:true}).click();
+    await mirror.getByRole("button",{name:"Carregar espelho do Firebase",exact:true}).click();
+    await expect(mirror.getByText("Configuração do perfil",{exact:true})).toBeVisible();
+    await mirror.locator("#mirror-sidebar").getByRole("button",{name:"Vendas",exact:true}).click();
+    await expect(mirror.getByText("Produtos para venda",{exact:true})).toBeVisible();
+    await confirmDiscard(page,mirror.getByRole("button",{name:"Sair do espelho",exact:true}));
+    await expect(mirror).toHaveCount(0);
     await confirmDiscard(page,lab.getByRole("button",{name:"Encerrar sessão",exact:true}));
     await expect(box).toHaveCount(0);
     await expect(lab.getByRole("button",{name:"Iniciar simulação interna",exact:true})).toBeVisible();

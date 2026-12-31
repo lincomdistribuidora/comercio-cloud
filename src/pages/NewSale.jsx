@@ -83,7 +83,7 @@ export function NewSale({
 }) {
   const products = Array.isArray(d?.products) ? d.products : [];
   const customers = (Array.isArray(d?.customers) ? d.customers : [])
-    .filter(customer => !customer.archived && (!sellerMode || customer.allowSellerSelection === true));
+    .filter(customer => !customer.archived && (member.role !== "seller" || customer.allowSellerSelection === true));
   const settings = d?.settings || {};
   const [businessDay, setBusinessDay] = useState(() => cashBusinessDate());
   const cashStatus = settings.cashRegisterStatus;
@@ -118,7 +118,7 @@ export function NewSale({
           items: [],
           priceMethod: defaultMethod,
           payments: [],
-          customerId: !sellerMode || customers.some(c => c.id === saleContext?.customerId) ? saleContext?.customerId || "" : "",
+          customerId: member.role !== "seller" || customers.some(c => c.id === saleContext?.customerId) ? saleContext?.customerId || "" : "",
           requestId: crypto.randomUUID(),
         }
       );
@@ -127,7 +127,7 @@ export function NewSale({
         items: [],
         priceMethod: defaultMethod,
         payments: [],
-        customerId: !sellerMode || customers.some(c => c.id === saleContext?.customerId) ? saleContext?.customerId || "" : "",
+        customerId: member.role !== "seller" || customers.some(c => c.id === saleContext?.customerId) ? saleContext?.customerId || "" : "",
         requestId: crypto.randomUUID(),
       };
     }
@@ -197,13 +197,13 @@ export function NewSale({
   const change = draft.payments.reduce((n, p) => n + (p.change || 0), 0);
   const customer = customers.find(c => c.id === draft.customerId);
   useEffect(() => {
-    if (!sellerMode || !draft.customerId || customers.some(c => c.id === draft.customerId)) return undefined;
+    if (member.role !== "seller" || !draft.customerId || customers.some(c => c.id === draft.customerId)) return undefined;
     const frame = requestAnimationFrame(() => {
       setDraft(current => ({...current, customerId:""}));
       setCustomerPending(false);
     });
     return () => cancelAnimationFrame(frame);
-  }, [sellerMode, draft.customerId, customers]);
+  }, [member.role, draft.customerId, customers]);
   const allowNegativeStock = settings.allowNegativeStock === true;
   const service = pricedServices.find(item => item.id === serviceId);
   const stockImpact = [...new Set(items.filter(item => item.productId).map(item => item.productId))]

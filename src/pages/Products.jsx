@@ -140,7 +140,7 @@ function ProductDisclosureIcon({ open }) {
   );
 }
 
-export function Products({ data: d, member, run, busy, tenantId, productVoiceOpen: voicePanelOpen = false, setProductVoiceOpen: setVoicePanelOpen, productVoiceMinimized: voiceMinimized = false, setProductVoiceMinimized: setVoiceMinimized }) {
+export function Products({ data: d, member, run, busy, tenantId, simulation = false, productVoiceOpen: voicePanelOpen = false, setProductVoiceOpen: setVoicePanelOpen, productVoiceMinimized: voiceMinimized = false, setProductVoiceMinimized: setVoiceMinimized }) {
   const { t } = useTranslation();
   const [showArchived, setShowArchived] = useState(false);
   const [listCardOpen, setListCardOpen] = useState(false);
@@ -198,8 +198,8 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     [selectedVoiceProposals, setSelectedVoiceProposals] = useState([]),
     suggestionMicReplaceRef = useRef(""),
     [selectedPendingField, setSelectedPendingField] = useState([]),
-    [uppercaseSuggestions, setUppercaseSuggestions] = useState(() => { try { return localStorage.getItem(uppercasePreferenceKey) === "true"; } catch { return false; } }),
-    [onlyMissingSuggestions, setOnlyMissingSuggestions] = useState(() => { try { return localStorage.getItem(voiceScopePreferenceKey) === "true"; } catch { return false; } }),
+    [uppercaseSuggestions, setUppercaseSuggestions] = useState(() => { if(simulation)return false; try { return localStorage.getItem(uppercasePreferenceKey) === "true"; } catch { return false; } }),
+    [onlyMissingSuggestions, setOnlyMissingSuggestions] = useState(() => { if(simulation)return false; try { return localStorage.getItem(voiceScopePreferenceKey) === "true"; } catch { return false; } }),
     [submitError, setSubmitError] = useState(""),
     [voiceSessionKey, setVoiceSessionKey] = useState(0),
     [voiceTranscriptResetSignal, setVoiceTranscriptResetSignal] = useState(0),
@@ -520,6 +520,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     ].filter(Boolean).join(" ");
   }
   async function loadProductImageResults(query, page = 1, index = 0) {
+    if(simulation)return;
     setImageSearchLoading(true);
     setImageSearchError("");
     try {
@@ -591,6 +592,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     });
   }
   async function importPublicProductImage(item) {
+    if(simulation)return;
     setImageSearchLoading(true);
     setImageSearchError("");
     try {
@@ -691,7 +693,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     }
   }
   async function upload(file) {
-    if (!file) return;
+    if (!file || simulation) return;
     setUploading(true);
     setImageError("");
     let media;
@@ -708,7 +710,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   }
   async function discardStagedImage() {
     if (stagedImageId) {
-      try { await productImages.remove(tenantId, stagedImageId); } catch { /* limpeza pode ser repetida */ }
+      try { if(!simulation)await productImages.remove(tenantId, stagedImageId); } catch { /* limpeza pode ser repetida */ }
       setOpenInventory(false);
       setStagedImageId("");
       setStagedImageSource("");
@@ -1043,7 +1045,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
     setTimeout(() => document.getElementById("orbit-product-assistant")?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
   }
   function voiceFieldAction(name) {
-    if (!productFieldValue(name).trim()) return null;
+    if (simulation || !productFieldValue(name).trim()) return null;
     return (
       <button type="button" className="rounded-lg border border-cyan-700/40 bg-cyan-50 px-2.5 py-1 text-xs font-semibold text-cyan-900 hover:bg-cyan-100 dark:bg-cyan-950/30 dark:text-cyan-100 dark:hover:bg-cyan-900/50" onClick={() => editProductFieldWithVoice(name)}>
         Editar com Órbita
@@ -1231,13 +1233,13 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   function setUppercaseSuggestionMode(enabled) {
     const next = Boolean(enabled);
     setUppercaseSuggestions(next);
-    try { localStorage.setItem(uppercasePreferenceKey, String(next)); } catch { /* mantenha nesta sessão */ }
+    try { if(!simulation)localStorage.setItem(uppercasePreferenceKey, String(next)); } catch { /* mantenha nesta sessão */ }
     setVoiceResult(current => current ? { ...current, proposals: recaseProductSuggestions(current.proposals, current.accepted, next) } : current);
   }
   function setOnlyMissingSuggestionMode(enabled) {
     const next = Boolean(enabled);
     setOnlyMissingSuggestions(next);
-    try { localStorage.setItem(voiceScopePreferenceKey, String(next)); } catch { /* mantenha nesta sessão */ }
+    try { if(!simulation)localStorage.setItem(voiceScopePreferenceKey, String(next)); } catch { /* mantenha nesta sessão */ }
     // Retomar o modo geral, sem misturar o filtro novo com uma fala anterior.
     voiceTargetFieldRef.current = [];
     voiceFocusedFieldRef.current = null;
@@ -1869,7 +1871,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
           return;
         }
       }
-      if (!ok?.queued && stagedImageId && previousImageId && previousImageId !== stagedImageId)
+      if (!simulation && !ok?.queued && stagedImageId && previousImageId && previousImageId !== stagedImageId)
         await productImages.remove(tenantId, previousImageId).catch(() => {});
       setStagedImageId("");
       setStagedImageSource("");
@@ -1924,7 +1926,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
   const selectedExample = selectedVoiceExample();
   return (
     <div className="space-y-6">
-      <VoicePanel open={voicePanelOpen && voicePurpose === "search"} label="Órbit por voz para produtos"
+      {!simulation&&<VoicePanel open={voicePanelOpen && voicePurpose === "search"} label="Órbit por voz para produtos"
         minimized={voiceMinimized} onMinimize={() => setVoiceMinimized?.(true)}
         compactContent={<ProductVoiceCompact listening={searchVoiceListening} status={searchVoiceStatus}
           onToggle={() => searchVoiceControlRef.current?.toggle()} onExpand={() => setVoiceMinimized?.(false)} onClose={closeProductVoicePanel}
@@ -1952,7 +1954,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
             </div>
           </div>}
         </div>
-      </VoicePanel>
+      </VoicePanel>}
       <details id="product-list-card" open={listCardOpen}
         onToggle={event => { if (event.target === event.currentTarget) setListCardOpen(event.currentTarget.open); }}
         className="rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-700">
@@ -2195,7 +2197,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                 <p className="mt-1 text-sm">{t("productEditorUX.editHint")}</p>
               </div>
             </div>}
-            <VoicePanel open={voicePanelOpen && voicePurpose === "product"}
+            {!simulation&&<VoicePanel open={voicePanelOpen && voicePurpose === "product"}
               minimized={voiceMinimized} onMinimize={() => setVoiceMinimized?.(true)}
               compactContent={<ProductVoiceCompact listening={voiceListening}
                 status={voiceEditingField ? suggestionVoiceStatus : productVoiceStatus}
@@ -2739,7 +2741,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               </div>
             </details>
 
-            </VoicePanel>
+            </VoicePanel>}
 
             <details
               id="manual-product-fields"
@@ -3035,7 +3037,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   capture="environment"
-                  disabled={uploading}
+                  disabled={simulation || uploading}
                   onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }}
                 />
                 <div className="w-full">
@@ -3047,7 +3049,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                     placeholder="Informe o nome, marca e apresentação do produto"
                     autoComplete="off"
                   />
-                  <Button type="button" secondary className="mt-2" disabled={imageSearchLoading} onClick={searchProductImage}>
+                  <Button type="button" secondary className="mt-2" disabled={simulation || imageSearchLoading} onClick={searchProductImage}>
                     {imageSearchLoading ? "Pesquisando..." : "Buscar imagens"}
                   </Button>
                 </div>
@@ -3073,7 +3075,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
                 )}
                 {imageSearchError && <p role="alert" className="w-full text-sm text-amber-700">{imageSearchError}</p>}
                 {stagedImageId && <Button type="button" secondary disabled={uploading} onClick={discardStagedImage}>Remover imagem selecionada</Button>}
-                {edit?.imageId && !stagedImageId && <Button type="button" secondary disabled={busy || uploading} onClick={async () => {
+                {!simulation && edit?.imageId && !stagedImageId && <Button type="button" secondary disabled={busy || uploading} onClick={async () => {
                   if (await run("productImage", { id: edit.id, imageId: "" })) {
                     await productImages.remove(tenantId, edit.imageId).catch(() => {});
                     setEdit({ ...edit, imageId: "" });
@@ -3210,7 +3212,7 @@ export function Products({ data: d, member, run, busy, tenantId, productVoiceOpe
               onChange={(e) => setBarcode(e.target.value)}
               maxLength={60}
             />
-            <BarcodeCamera onRead={setBarcode} />
+            {!simulation&&<BarcodeCamera onRead={setBarcode} />}
             </div>
                           </div>
             </details>
