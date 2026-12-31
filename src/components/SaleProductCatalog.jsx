@@ -17,9 +17,12 @@ function More({ onMore, hasMore, root }) {
   const ref = useRef(null);
   useEffect(() => {
     if (!hasMore || !ref.current || !globalThis.IntersectionObserver) return undefined;
+    const candidate = root?.current;
+    const style = candidate && getComputedStyle(candidate);
+    const scrollRoot = style && /auto|scroll/.test(style.overflowX + " " + style.overflowY) ? candidate : null;
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) onMore();
-    }, { root:root?.current || null, rootMargin:"120px" });
+    }, { root:scrollRoot, rootMargin:"120px" });
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, [hasMore, onMore, root]);
@@ -51,13 +54,13 @@ function CompactProductRow({ product, tenantId, settings, selected, count, price
         <span className="min-w-0 truncate" title={product.name}>{product.namingMode === "invoice" && product.invoiceName ? product.invoiceName : product.name}</span>
       </button>
     </td>
-    <td className="whitespace-nowrap pr-2 text-xs tabular-nums"><StockNumber product={product}/> {product.unit}</td>
+    <td className="whitespace-nowrap pr-2 text-xs tabular-nums"><span className="pos-mobile-stock-label">Estoque </span><StockNumber product={product}/> {product.unit}</td>
     <td className="whitespace-nowrap pr-2 text-right text-sm font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
       {price.discounted && <span className="mr-1 text-xs text-slate-500 line-through">{money(price.original, settings.currency)}</span>}
       {money(price.applied, settings.currency)}
     </td>
     <td className="whitespace-nowrap py-1">
-      <div className="flex items-center justify-end gap-1">
+      <div className="pos-row-quantity flex items-center justify-end gap-1">
         <button type="button" disabled={!count} aria-label={"Subtrair " + product.name} onClick={() => onAdjust(product.id,-1)} className="grid size-8 place-items-center rounded-lg border border-slate-400/30 disabled:opacity-40"><Minus size={15}/></button>
         <CountBadge count={count}/>
         <button type="button" aria-label={"Adicionar " + product.name} onClick={() => onAdjust(product.id,1)} className="grid size-8 place-items-center rounded-lg bg-emerald-700 text-white"><Plus size={15}/></button>
@@ -254,7 +257,7 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
     </div>
     <div ref={listRef} className={view === "list" ? "pos-catalog-results overflow-auto pr-1" : "pos-catalog-results max-h-[65vh] space-y-2 overflow-y-auto pr-1"}
       style={view === "list" ? { maxHeight:listHeight } : undefined}>
-    {view === "list" ? <table className="w-full border-collapse text-left">
+    {view === "list" ? <table className="pos-catalog-table w-full border-collapse text-left">
       <thead className="sticky top-0 z-[1] bg-surface text-xs text-slate-500 dark:text-slate-300">
         <tr className="border-b border-slate-400/30"><th className="py-1.5">Produto</th><th>Estoque</th><th className="pr-2 text-right">Preço</th><th className="text-right">Quantidade</th></tr>
       </thead>
@@ -279,7 +282,7 @@ export function SaleProductCatalog({ products, sales = [], settings, tenantId, v
             <ProductIcon product={product} settings={settings}/>
           </button>
           <div className="text-sm">{price.discounted && <span className="mr-2 text-slate-500 line-through">{money(price.original, settings.currency)}</span>}<strong className="text-emerald-600 dark:text-emerald-400">{money(price.applied, settings.currency)}</strong></div>
-          <div className="flex items-center justify-between gap-2"><span className="whitespace-nowrap text-sm">Qtd. <CountBadge count={count}/></span>
+          <div className="pos-card-quantity flex items-center justify-between gap-2"><span className="whitespace-nowrap text-sm">Qtd. <CountBadge count={count}/></span>
             <div className="flex flex-wrap items-center justify-end gap-1"><ClearProduct product={product} count={count} onClear={onClear}/><Button type="button" secondary disabled={!count} aria-label={"Subtrair " + product.name} onClick={() => onAdjust(product.id,-1)}><Minus size={16}/></Button>
             <Button type="button" aria-label={"Adicionar " + product.name} onClick={() => onAdjust(product.id,1)}><Plus size={16}/></Button></div></div>
           {product.packSize > 1 && <Button type="button" secondary onClick={() => onAdjust(product.id,product.packSize)}>+ Embalagem ({product.packSize})</Button>}

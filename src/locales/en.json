@@ -1219,7 +1219,14 @@
     "plansHint": "Finance is included in all plans. Monthly prices are shown in BRL; subscriptions and billing are not active yet.",
     "freeDescription": "Products, sales, inventory, team, and basic finance to try out your operation."
   },
+  "mobilePos": {
+    "navigation": "Sale sections",
+    "products": "Products",
+    "items": "Items ({{count}})",
+    "payments": "Payments ({{count}})"
+  },
   "header": {
+    "scrollTop": "Back to top",
     "back": "Back",
     "backLabel": "Back to previous screen",
     "morning": "Good morning, {{name}}",

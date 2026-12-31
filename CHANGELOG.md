@@ -1,3 +1,9 @@
+## 0.96.2
+
+- Cabeçalho de trabalho responsivo: menu, página atual, retorno quando disponível e voltar ao topo permanecem em uma barra compacta no celular; as demais ferramentas continuam acessíveis no topo.
+- PDV real do vendedor: rolagem única no celular, atalhos para catálogo, itens e pagamentos, lista responsiva, alvos de toque maiores e confirmação sem sobrepor o conteúdo. Mantém painel de desktop, rascunhos e validações de venda.
+- Sem alterações em Functions, Firebase Auth, regras, permissões ou configuração de produção.
+
 ## 0.96.1
 
 - Corrige o bloqueio da autenticação Google no Playwright: o build E2E usa credencial Google fictícia aceita pelo Auth Emulator, sem acessar a infraestrutura OAuth externa. Confere UID e provedor reais do emulador; sem modificar permissões ou o login Google por popup em produção.

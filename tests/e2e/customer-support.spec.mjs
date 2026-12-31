@@ -26,8 +26,8 @@ async function login(page,account,path=url) {
   expect((await response.json()).localId).toBe(account.uid);
   await expect(google).toHaveCount(0,{timeout:30000});
 }
-async function browserSession(browser,account,path=url) {
-  const context=await browser.newContext({baseURL:"http://127.0.0.1:4178",locale:"pt-BR",serviceWorkers:"block",viewport:{width:1440,height:900}});
+async function browserSession(browser,account,path=url,viewport={width:1440,height:900}) {
+  const context=await browser.newContext({baseURL:"http://127.0.0.1:4178",locale:"pt-BR",serviceWorkers:"block",viewport});
   // Tests may never send traffic to a non-local server, even if future code
   // introduces a production integration. Emulated Auth/Firestore/Functions only.
   await context.route("**/*", route=>{
@@ -301,6 +301,43 @@ test("vendedor real: consulta, busca além dos quatro itens e filtro de estoque"
   } finally {await db.doc("tenants/"+tenant+"/products/new_test").delete();await db.doc("tenants/"+tenant).update({workspaceRevision:12});await seller.context.close();}
 });
 
+
+test("PDV móvel: navegação compacta, catálogo, itens e pagamentos sem gravar venda", async ({browser})=>{
+  const seller=await browserSession(browser,accounts.seller,"/#/login",{width:360,height:800});
+  try {
+    const page=seller.page;
+    await expect(page).toHaveURL(/#\/app$/,{timeout:60000});
+    const bar=page.locator(".orbita-mobile-workspace-bar");
+    const fullHeader=page.locator(".orbita-workspace-header");
+    const nav=page.getByRole("navigation",{name:"Etapas da venda"});
+    await expect(bar).toBeVisible();
+    await expect(nav).toBeVisible();
+    await expect(page.getByRole("button",{name:"Pesquisar produtos",exact:true})).toBeVisible({timeout:60000});
+    await nav.getByRole("button",{name:"Produtos",exact:true}).click();
+    await page.evaluate(()=>window.scrollBy(0,400));
+    await expect.poll(()=>fullHeader.evaluate(el=>el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(54);
+    await expect.poll(()=>bar.evaluate(el=>Math.round(el.getBoundingClientRect().top))).toBe(0);
+    await page.getByRole("button",{name:"Pesquisar produtos",exact:true}).click();
+    await page.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto 22");
+    await page.getByRole("button",{name:"Adicionar Produto 22",exact:true}).click();
+    await nav.getByRole("button",{name:"Itens (1)",exact:true}).click();
+    await expect(page.locator('[data-pos-card="items"]').getByRole("button",{name:"Produto 22",exact:true})).toBeVisible();
+    await nav.getByRole("button",{name:"Pagamentos (0)",exact:true}).click();
+    await expect(page.locator('[data-pos-card="payments"]')).toBeInViewport();
+    await expect(page.getByRole("button",{name:"Confirmar e registrar venda",exact:true})).toBeDisabled();
+    await bar.getByRole("button",{name:"Voltar ao topo"}).click();
+    await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
+    await expect(fullHeader).toBeInViewport();
+    await nav.getByRole("button",{name:"Produtos",exact:true}).click();
+    await page.getByRole("button",{name:"Lista",exact:true}).click();
+    await expect(page.getByRole("button",{name:"Adicionar Produto 22",exact:true})).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.setViewportSize({width:320,height:720});
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await bar.getByRole("button",{name:"Menu do vendedor",exact:true}).click();
+    await expect(page.getByRole("dialog",{name:"Menu do vendedor"})).toBeVisible();
+  } finally { await seller.context.close(); }
+});
 
 test("backup manual do proprietário: download, módulos especializados e prévia sem alterar Firebase", async ({browser})=>{
   const {db}=await adminServices();

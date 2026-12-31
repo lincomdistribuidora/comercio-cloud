@@ -862,7 +862,14 @@
     "receivable": "A receber",
     "settled": "Quitada"
   },
+  "mobilePos": {
+    "navigation": "Etapas da venda",
+    "products": "Produtos",
+    "items": "Itens ({{count}})",
+    "payments": "Pagamentos ({{count}})"
+  },
   "header": {
+    "scrollTop": "Voltar ao topo",
     "back": "Voltar",
     "backLabel": "Voltar à tela anterior",
     "morning": "Bom dia, {{name}}",

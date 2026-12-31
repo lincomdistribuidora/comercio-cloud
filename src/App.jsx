@@ -10,6 +10,7 @@ import { sellerPageAllowed } from "../functions/src/domain/sellerWorkspaceAccess
 import { employeeLoginUrl, employeePathFromLocation } from "./domain/employeeAccess.js";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
+import { MobileWorkspaceBar } from "./components/MobileWorkspaceBar";
 import { WorkspaceNavigator, workspacePageLabel } from "./components/WorkspaceNavigator";
 import { SkipToContent } from "./components/SkipToContent";
 import { usabilityLanguage } from "./domain/workspaceUsability";
@@ -569,8 +570,9 @@ export default function App() {
           </div>
         </aside>
         <div className="min-w-0 flex-1">
-          <header className="orbita-workspace-header sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-surface/95 px-4 py-2 backdrop-blur dark:border-slate-700 sm:px-6">
-            <div className="flex min-w-0 items-center gap-2"><button type="button" className="grid size-10 shrink-0 place-items-center rounded-xl border border-current/15 lg:hidden" onClick={()=>setMobile(true)} aria-expanded={mobile} aria-label={t("menu")}><Menu size={20}/></button><SidebarToggle mode="desktop" controls="platform-sidebar" collapsed={platformSidebarCollapsed} onToggle={()=>setPlatformSidebarCollapsed(v=>!v)}/><div className="min-w-0"><p className="text-xs text-slate-500">{t("sidebar.groups.platformManagement")}</p><h2 className="font-semibold">{label(standalonePlatformPage)}</h2></div></div>
+          <MobileWorkspaceBar title={label(standalonePlatformPage)} menuLabel={t("menu")} menuOpen={mobile} onMenu={()=>setMobile(true)}/>
+          <header className="orbita-workspace-header relative lg:sticky lg:top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-surface/95 px-4 py-2 backdrop-blur dark:border-slate-700 sm:px-6">
+            <div className="hidden min-w-0 items-center gap-2 lg:flex"><SidebarToggle mode="desktop" controls="platform-sidebar" collapsed={platformSidebarCollapsed} onToggle={()=>setPlatformSidebarCollapsed(v=>!v)}/><div className="min-w-0"><p className="text-xs text-slate-500">{t("sidebar.groups.platformManagement")}</p><h2 className="font-semibold">{label(standalonePlatformPage)}</h2></div></div>
             <div className="flex items-center gap-2"><PosInfo page={standalonePlatformPage}/><NotificationControls user={w.user} tenantId=""/><button type="button" onClick={toggleTheme} aria-label={t(theme === "dark" ? "appearance.light" : "appearance.dark")} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700">{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</button></div>
           </header>
           <main id="platform-content" tabIndex={-1} className="orbita-fluid space-y-6 p-4 sm:p-6">
@@ -911,9 +913,13 @@ export default function App() {
           </aside>
         </div>}
         <main className={"min-w-0 flex-1" + (sellerMode && effectivePage === "sales" && sellerSection === "sale" ? " seller-pos-screen" : "")}>
+          <MobileWorkspaceBar title={sellerMode ? workspacePageLabel(navigationCurrent, t, navigationLanguage) : workspacePageLabel(effectivePage, t, navigationLanguage)}
+            menuLabel={t(sellerMode ? "sidebar.sellerMenu" : "menu")} menuOpen={sellerMode ? sellerMenuOpen : mobile}
+            onMenu={() => sellerMode ? setSellerMenuOpen(true) : setMobile(!mobile)}
+            onBack={!sellerMode && (backRegistry.back || shortcutReturn?.destination === page) ? goBack : undefined} backDisabled={w.busy}/>
           <header
             data-help-header
-            className={sellerMode ? "orbita-workspace-header sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-3 py-2 dark:border-slate-700 sm:px-6" : "orbita-workspace-header sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"}
+            className={sellerMode ? "orbita-workspace-header relative lg:sticky lg:top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-3 py-2 dark:border-slate-700 sm:px-6" : "orbita-workspace-header relative lg:sticky lg:top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"}
           >
             {sellerMode && <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
               <div className="mr-auto flex min-w-0 items-center gap-3">
@@ -964,11 +970,11 @@ export default function App() {
                 {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
               </button>
               <button type="button" aria-label={t("sidebar.sellerMenu")} aria-expanded={sellerMenuOpen}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-400/40"
+                className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-400/40 lg:flex"
                 onClick={() => setSellerMenuOpen(true)}><Menu size={20}/></button>
               </div>
             </div>}
-            {!sellerMode && <div className="flex min-w-0 w-full flex-1 basis-full items-center gap-1.5 sm:gap-3 xl:basis-auto">
+            {!sellerMode && <div className="hidden min-w-0 w-full flex-1 basis-full items-center gap-1.5 sm:gap-3 lg:flex xl:basis-auto">
               {!sellerMode && (backRegistry.back || shortcutReturn?.destination === page) && (
                 <button
                   type="button"
@@ -982,14 +988,6 @@ export default function App() {
                   <span className="hidden sm:inline">{t("header.back")}</span>
                 </button>
               )}
-              {!sellerMode && <button
-                type="button"
-                aria-label={t("menu")} aria-expanded={mobile}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl lg:hidden"
-                onClick={() => setMobile(!mobile)}
-              >
-                <Menu size={20} />
-              </button>}
               {!sellerMode && <span className="min-w-0 truncate text-xs text-slate-500 dark:text-slate-300 sm:text-sm">
                 <span className="hidden sm:inline">{t("workspace")} / </span>
                 <b className="font-medium text-ink">{workspacePageLabel(effectivePage, t, navigationLanguage)}</b>
@@ -1008,7 +1006,7 @@ export default function App() {
                 <StorageStatus userId={w.user?.uid} />
                 <PosInfo page={navigationCurrent} />
               </div>
-              <div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto sm:gap-3">
+              <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap sm:gap-3">
                 <div className="w-[min(42vw,16rem)] min-w-0 shrink-0 xl:w-56 xl:max-w-none xl:flex-none">
                   <SessionGreeting user={w.user} member={member} showPhoto={compactSidebar} />
                 </div>
