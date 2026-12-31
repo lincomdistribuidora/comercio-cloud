@@ -1,11 +1,12 @@
 {
   "assist": {
     "mirror": {
+      "loading": "Loading the profile workspace…",
       "title": "Customer workspace mirror",
       "open": "Open workspace mirror",
-      "badge": "SIMULATION · NO WRITES",
+      "badge": "SIMULATION · ISOLATED COPY",
       "close": "Exit mirror",
-      "intro": "List profiles and load a copy of the catalog and operational settings to navigate the actual screens.",
+      "intro": "Select an active profile and load a Firebase snapshot to open the same workspace used by the customer.",
       "profiles": "List profiles",
       "profile": "Profile to simulate",
       "load": "Load mirror from Firebase",
@@ -13,7 +14,7 @@
       "reset": "Restore initial copy",
       "resetDone": "Initial copy restored.",
       "saved": "Change applied only to this copy.",
-      "limits": "Temporary in-memory copy. Actual product, stock and POS screens with permitted cloud data. Photos, contacts, costs (simulated as zero), private histories, voice and integrations are excluded. Modules not yet reproduced are disabled.",
+      "limits": "The copy uses cloud settings and data, not the device cache. Credentials, private personal data, media, private messages and external integrations are excluded; external actions and workflows not yet reproduced are disabled.",
       "notAvailable": "Modules not reproduced",
       "configuration": "Profile configuration",
       "permissions": "Permissions",

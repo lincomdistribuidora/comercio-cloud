@@ -1,11 +1,12 @@
 {
   "assist": {
     "mirror": {
-      "title": "Espelho operacional do cliente",
+      "loading": "Carregando o painel do perfil…",
+      "title": "Espelho da área de trabalho do cliente",
       "open": "Abrir espelho operacional",
-      "badge": "SIMULAÇÃO · SEM GRAVAÇÃO",
+      "badge": "SIMULAÇÃO · CÓPIA ISOLADA",
       "close": "Sair do espelho",
-      "intro": "Consulte os perfis e carregue uma cópia do catálogo e das configurações operacionais para navegar nas telas.",
+      "intro": "Selecione um perfil ativo e carregue a fotografia do Firebase para abrir o mesmo painel utilizado pelo cliente.",
       "profiles": "Consultar perfis",
       "profile": "Perfil a simular",
       "load": "Carregar espelho do Firebase",
@@ -13,7 +14,7 @@
       "reset": "Restaurar cópia inicial",
       "resetDone": "Cópia inicial restaurada.",
       "saved": "Alteração aplicada somente nesta cópia.",
-      "limits": "Cópia temporária em memória. Produtos, Estoque e PDV reais com dados autorizados da nuvem. Fotos, contatos, custos (simulados como zero), históricos privados, voz e integrações não são carregados. Módulos ainda não reproduzidos aparecem bloqueados.",
+      "limits": "A cópia usa as configurações e dados disponíveis na nuvem, não o cache do dispositivo. Senhas, dados pessoais privados, mídias, mensagens privadas e integrações externas não são copiados; ações externas e fluxos ainda não reproduzidos são desativados.",
       "notAvailable": "Módulos não reproduzidos",
       "configuration": "Configuração do perfil",
       "permissions": "Permissões",

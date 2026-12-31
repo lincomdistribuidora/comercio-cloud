@@ -1,3 +1,10 @@
+## 0.92.0
+
+- Administração: o espelho passa a abrir o painel real do Órbita em um ambiente isolado, preservando os módulos, as permissões, a configuração do site, a aparência e os dados operacionais disponíveis no Firebase para o perfil selecionado.
+- Captura coerente em transação, auditoria administrativa, limite explícito de 5.000 registros por cadastro e 8 MB por cópia; sem truncamento silencioso. Alterações de teste são locais e descartadas ao restaurar, atualizar ou encerrar.
+- Adaptador de memória para as telas comuns e operações locais selecionadas de caixa, qualidade, comunicação, recrutamento e transporte. Dados pessoais privados, credenciais, mídias, integrações externas, mensagens privadas e a fila/cache do dispositivo não são reproduzidos. Fluxos especializados não implementados falham explicitamente.
+- Após homologação e merge, atualizar a Function supportTickets; nenhuma migração dos dados dos clientes é necessária.
+
 
 ## 0.91.0
 

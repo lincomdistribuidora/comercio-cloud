@@ -9,7 +9,7 @@ import { ClientWorkspaceMirror } from "./ClientWorkspaceMirror";
 import { CustomerSimulation } from "./CustomerSimulation";
 import { SIMULATION_PAGES } from "../../functions/src/domain/supportAssistance.js";
 
-const directAction={assistSimulationProfiles:"simulationDirectProfiles",assistSimulationLoad:"simulationDirectLoad"};
+const directAction={assistSimulationProfiles:"simulationDirectProfiles",assistSimulationLoad:"simulationDirectLoad",assistMirrorProfiles:"simulationDirectWorkspaceProfiles",assistMirrorLoad:"simulationDirectWorkspaceLoad"};
 const hasCopy=()=>!!document.querySelector("[data-testid=direct-simulation-lab] [data-testid=customer-simulation-snapshot], [data-testid=direct-simulation-lab] [data-testid=transport-simulation-snapshot]");
 export function DirectSimulationLab({user,tenantId}){
   const {t}=useTranslation(), s=key=>t("assist.direct."+key);
@@ -98,11 +98,11 @@ export function DirectSimulationLab({user,tenantId}){
             {session.pages.filter(id=>SIMULATION_PAGES.includes(id)).map(id=><option key={id} value={id}>{t("assist.page."+id)}</option>)}
           </select>
         </label>
-        {session.pages.some(id=>["products","stock","sales"].includes(id))&&<Button type="button" onClick={()=>setMirrorOpen(true)}>{t("assist.mirror.open")}</Button>}
+        <Button type="button" onClick={()=>setMirrorOpen(true)}>{t("assist.mirror.open")}</Button>
         <Button type="button" secondary onClick={close}><span className="flex items-center gap-2"><X size={16}/>{s("close")}</span></Button>
       </div>
       <p className="text-xs text-slate-500">{s("expires")} {new Date(session.expiresAt).toLocaleTimeString()} · {s("audit")}</p>
-      {mirrorOpen&&session.pages.some(id=>["products","stock","sales"].includes(id))&&<ClientWorkspaceMirror key={sessionId+":"+session.pages.join(",")} call={call} pages={session.pages} onClose={()=>setMirrorOpen(false)}/>}
+      {mirrorOpen&&<ClientWorkspaceMirror key={sessionId} call={call} onClose={()=>setMirrorOpen(false)}/>}
       {page&&session.pages.includes(page)?<CustomerSimulation key={sessionId+":"+page} page={page} call={call} direct/>:<p>{s("noPages")}</p>}
     </>}
   </section>;

@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { HttpsError } from "firebase-functions/v2/https";
 import { SIMULATION_PAGES, simulationSettings } from "./domain/supportSimulation.js";
+import { readWorkspaceMirror } from "./supportWorkspaceMirror.js";
 import { readSimulationSnapshot } from "./supportSimulation.js";
 
 export const DIRECT_SIMULATION_MINUTES=30;
-export const DIRECT_SIMULATION_ACTIONS=["simulationDirectStart","simulationDirectRead","simulationDirectProfiles","simulationDirectLoad","simulationDirectClose"];
+export const DIRECT_SIMULATION_ACTIONS=["simulationDirectStart","simulationDirectRead","simulationDirectProfiles","simulationDirectLoad","simulationDirectClose","simulationDirectWorkspaceProfiles","simulationDirectWorkspaceLoad"];
 const validId=value=>typeof value==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(value);
 const fail=(message,code="permission-denied")=>{throw new HttpsError(code,message);};
 const pagesFor=settings=>SIMULATION_PAGES.filter(page=>settings.enabledModules.includes(page));
@@ -39,13 +40,17 @@ export async function handleDirectSimulation(db,req,admin){
     if(owner?.active!==true||owner.role!=="owner")fail("O proprietário precisa ter vínculo ativo.","failed-precondition");
     const pages=pagesFor(simulationSettings(realSettings,null,now));
     if(action==="simulationDirectStart"){
-      if(!pages.length)fail("Nenhum módulo disponível para simulação interna.","failed-precondition");
       const expiresAt=now+DIRECT_SIMULATION_MINUTES*60000;
       tx.create(ref,{actorUid,tenantId,status:"active",startedAt:now,expiresAt,aliasKey:randomUUID(),mode:"internal"});
       return {sessionId:ref.id,tenantId,pages,expiresAt,serverNow:now};
     }
     const meta={sessionId:ref.id,tenantId,pages,expiresAt:session.expiresAt,serverNow:now};
     if(action==="simulationDirectRead")return meta;
+    if(action==="simulationDirectWorkspaceProfiles"||action==="simulationDirectWorkspaceLoad"){
+      const result=await readWorkspaceMirror({tx,tenant,settings:realSettings,session,now,profileUid:req.data.profileUid,profilesOnly:action==="simulationDirectWorkspaceProfiles"});
+      tx.create(ref.collection("events").doc(randomUUID()),{actorUid,tenantId,action,at:now});
+      return {...result,...meta};
+    }
     if(!pages.includes(req.data.page))fail("Módulo não habilitado para simulação.");
     const data={action:action==="simulationDirectProfiles"?"assistSimulationProfiles":"assistSimulationLoad",
       page:req.data.page,profileUid:req.data.profileUid,dataset:req.data.dataset};

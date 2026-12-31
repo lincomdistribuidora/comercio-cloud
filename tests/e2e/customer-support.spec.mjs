@@ -187,6 +187,8 @@ test("admin: simulação interna por ID sem chamado, atualização da cópia e e
   const ticketsBefore=(await db.collection("supportTickets").get()).docs.map(doc=>doc.id).sort();
   const original=db.doc("tenants/"+tenant+"/products/p05");
   const originalStock=(await original.get()).data().stock;
+  const company=db.doc("tenants/"+tenant),originalCompany=(await company.get()).data();
+  await company.update({enabledModules:[...originalCompany.enabledModules,"website"],publicSite:{enabled:false,headline:"Site original E2E"}});
   try{
     await page.goto("/#/app");
     const sidebar=page.locator("#platform-sidebar");
@@ -233,9 +235,21 @@ test("admin: simulação interna por ID sem chamado, atualização da cópia e e
     await expect(mirror).toBeVisible();
     await mirror.getByRole("button",{name:"Consultar perfis",exact:true}).click();
     await mirror.getByRole("button",{name:"Carregar espelho do Firebase",exact:true}).click();
-    await expect(mirror.getByText("Configuração do perfil",{exact:true})).toBeVisible();
-    await mirror.locator("#mirror-sidebar").getByRole("button",{name:"Vendas",exact:true}).click();
-    await expect(mirror.getByText("Produtos para venda",{exact:true})).toBeVisible();
+    const frame=mirror.frameLocator("iframe");
+    const salesNav=frame.getByRole("button",{name:"Vendas",exact:true}).first();
+    await expect(salesNav).toBeVisible({timeout:60000});
+    await expect(frame.getByRole("button",{name:"Configurações",exact:true}).first()).toBeVisible();
+    await frame.getByRole("button",{name:"Site da loja",exact:true}).first().click();
+    const headline=frame.getByLabel("Chamada principal",{exact:true});
+    await expect(headline).toHaveValue("Site original E2E");
+    await headline.fill("Site alterado somente no espelho");
+    await frame.getByRole("button",{name:"Salvar site da loja",exact:true}).click();
+    await expect(frame.getByText("Configurações do site salvas.",{exact:true})).toBeVisible();
+    expect((await company.get()).data().publicSite.headline).toBe("Site original E2E");
+    await salesNav.click();
+    await frame.getByRole("button",{name:"Abrir painel de venda (PDV)",exact:true}).click();
+    await expect(frame.getByText("Produtos para venda",{exact:true})).toBeVisible();
+    expect((await db.collection("tenants/"+tenant+"/products").get()).size).toBe(24);
     await confirmDiscard(page,mirror.getByRole("button",{name:"Sair do espelho",exact:true}));
     await expect(mirror).toHaveCount(0);
     await confirmDiscard(page,lab.getByRole("button",{name:"Encerrar sessão",exact:true}));
@@ -248,6 +262,7 @@ test("admin: simulação interna por ID sem chamado, atualização da cópia e e
   }finally{
     await context.close();
     await original.update({stock:originalStock});
+    await company.set(originalCompany);
   }
 });
 

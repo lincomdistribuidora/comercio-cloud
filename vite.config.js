@@ -49,6 +49,7 @@ export default defineConfig(({ mode }) => {
         input: {
           main: resolvePath(process.cwd(), "index.html"),
           seller: resolvePath(process.cwd(), "vendedor/index.html"),
+          mirror: resolvePath(process.cwd(), "mirror.html"),
         },
         output: {
           manualChunks(id) {

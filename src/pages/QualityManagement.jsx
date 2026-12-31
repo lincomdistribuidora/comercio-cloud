@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../infrastructure/mirrorCallable.js";
 import { firebase } from "../infrastructure/firebase";
 import { Button, Card, Field } from "../components/ui";
 import { useTranslation } from "react-i18next";

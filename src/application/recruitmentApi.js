@@ -1,10 +1,11 @@
-import { httpsCallable } from "firebase/functions";
+import { isMirror } from "../infrastructure/mirrorSession.js";
+import { httpsCallable } from "../infrastructure/mirrorCallable.js";
 import { firebase, isFirebase } from "../infrastructure/firebase";
 import { MAX_RESUME_BYTES } from "../domain/recruitment.js";
 
 // Informações pessoais de candidatos nunca passam pelo cache geral do workspace.
 export async function recruitmentCall(action, params) {
-  if (!isFirebase || !firebase?.functions) throw Error("O recrutamento requer conexão com o servidor.");
+  if (!isMirror && (!isFirebase || !firebase?.functions)) throw Error("O recrutamento requer conexão com o servidor.");
   const timeout = ["hrReport","hrAgenda","hrOrganizationSave","hrAgendaReindex"].includes(action) ? 125000 : 30000;
   const { data } = await httpsCallable(firebase.functions, "recruitment", { timeout })({ ...params, action });
   return data;

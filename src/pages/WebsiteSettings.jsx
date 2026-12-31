@@ -1,3 +1,4 @@
+import { isMirror } from "../infrastructure/mirrorSession.js";
 import { isFirebase } from "../infrastructure/firebase";
 import { InstagramConnection } from "../components/InstagramConnection";
 import { LinkInspection } from "../components/LinkInspection";
@@ -52,7 +53,7 @@ export function WebsiteSettings({ data, member, tenantId, run, busy, onOpenRecru
     setSaving(true);
     try {
       const valid = validateStorefront(site);
-      if (!isFirebase && valid.enabled && data.settings.logoId)
+      if (!isFirebase && !isMirror && valid.enabled && data.settings.logoId)
         await syncPublicLogo(tenantId, data.settings.logoId);
       if ((await run("websiteSettings", valid)) !== false) setSaved(true);
     } catch (e) {
@@ -63,7 +64,7 @@ export function WebsiteSettings({ data, member, tenantId, run, busy, onOpenRecru
   }
   return (
     <form onSubmit={save} className="space-y-6">
-      {isFirebase && data.settings.enabledModules?.includes("recruitment") && can(member, "recruitment.manage") && <Card title={t("nav.recruitment")}>
+      {(isFirebase || isMirror) && data.settings.enabledModules?.includes("recruitment") && can(member, "recruitment.manage") && <Card title={t("nav.recruitment")}>
         <p className="text-sm">Gerencie vagas, candidaturas e destaques do site pelo módulo de recrutamento.</p>
         <Button type="button" secondary onClick={onOpenRecruitment}>Configurar vagas e recrutamento</Button>
       </Card>}
