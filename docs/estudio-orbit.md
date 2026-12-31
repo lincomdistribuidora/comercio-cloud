@@ -104,3 +104,15 @@ Instalação opcional no computador que exportará, não em Firebase, Render ou 
 3. Exporte o backup completo, crie outro projeto e importe o arquivo. Confira cada cena, áudio, captura, cortes e legendas, inclusive cenas desmarcadas. Teste um arquivo incompleto sem sacrificar o projeto atual.
 4. Role a página com o roteiro expandido e recolhido horizontalmente; confira que a linha do tempo geral e a seleção da cena correspondem ao editor. Teste também em janela estreita.
 5. Rode `npm run quality:report` e `npm run quality:e2e` (sem emuladores já ocupando as portas). Nenhuma Function precisa de deploy nesta versão.
+
+
+## Pausa de vídeo e foto da tela (0.94.0)
+
+Em uma cena com layout **Aula com tela real** ou **Demonstração em tela cheia**, abra **Tela real do Órbita**:
+
+1. Escolha microfone e/ou áudio da janela e clique **Gravar tela / aba**. Selecione a fonte no seletor do navegador.
+2. **Pausar gravação** congela a gravação de imagem e áudio. O compartilhamento permanece autorizado, e o contador mostra apenas o tempo efetivamente gravado. Use **Retomar gravação** para continuar no mesmo arquivo, sem nova permissão. O limite permanece 175 segundos ativos e 100 MB. **Finalizar captura** funciona durante a gravação ou a pausa. Parar o compartilhamento pelo navegador também finaliza. A confirmação de saída oferece finalizar e salvar mesmo quando pausado.
+3. Para uma imagem estática, clique **Capturar foto da tela**, selecione a tela, janela ou aba desejada e aguarde a captura do quadro PNG. Não solicita áudio nem microfone; o compartilhamento é encerrado automaticamente após copiar o quadro. A foto é vinculada à cena (até 15 MB), sem mudar sua duração mínima, narração ou legendas. A cena usa a foto durante sua duração, e as legendas sincronizadas continuam editáveis em **Linha do tempo · edição não destrutiva**. A captura anterior só é substituída depois de confirmar e obter uma imagem válida.
+4. Confira a prévia, salve no dispositivo e exporte um backup completo para recuperar tanto os vídeos quanto as fotos. Não há envio dessas mídias ao Firebase.
+
+Homologação: grave alguns segundos com áudio, pause durante um carregamento, aguarde e retome; depois pause novamente e finalize. Confira o clipe e áudio sem o intervalo de espera. Repita finalizando a partir do aviso de saída. Capture uma foto em outra cena com legendas configuradas, confira a duração e as legendas na prévia, e teste salvar/exportar/importar o backup. O navegador controla as permissões e as fontes de compartilhamento; valide o Chrome/Edge com o microfone e o áudio real no Windows. Os testes automatizados usam fontes sintéticas. Nenhuma Function precisa ser atualizada.

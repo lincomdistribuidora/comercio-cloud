@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AudioLines, ChevronDown, ChevronUp, Clapperboard, Download, Eraser, Film, ListChecks, Maximize, Monitor, WandSparkles, Mic, Play, Plus, Save, Square, Trash2, Upload } from "lucide-react";
+import { AudioLines, ChevronDown, ChevronUp, Clapperboard, Camera, Download, Eraser, Film, ListChecks, Maximize, Monitor, Pause, WandSparkles, Mic, Play, Plus, Save, Square, Trash2, Upload } from "lucide-react";
 import { Button, Card, Field } from "../components/ui";
 import StudioTimeline from "../components/StudioTimeline";
 import StudioScenePanel from "../components/StudioScenePanel";
@@ -19,7 +19,9 @@ import { studioMp4Available } from "../application/orbitStudioVideoFile";
 import { listNativeStudioVoices, studioVoiceChoices, chooseStudioVoice, matchNativeVoice, generateNativeStudioVoice, studioVoiceSource, studioNarrationSource } from "../application/orbitStudioVoice";
 import { createStudioUtterance } from "../application/orbitStudioSpeechCapture";
 import { normalizeStudioVoice } from "../application/orbitStudioLoudness";
-import { openStudioMedia, studioMediaType, startStudioMedia, pauseStudioMedia, displayRecordingFormat, mixStudioCapture } from "../application/orbitStudioMedia";
+import { openStudioMedia, studioMediaType, startStudioMedia, pauseStudioMedia, displayRecordingFormat, mixStudioCapture, captureStudioScreenImage } from "../application/orbitStudioMedia";
+
+import { createStudioCaptureClock, STUDIO_CAPTURE_LIMIT_MS } from "../application/studioCaptureClock";
 
 const control = "w-full rounded-xl border border-slate-300 bg-surface px-3 py-2 text-sm dark:border-slate-600";
 const info = "text-xs leading-relaxed text-slate-600 dark:text-slate-300";
@@ -60,6 +62,8 @@ function StudioEditor({ uid }) {
   const [ready, setReady] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [captureElapsed,setCaptureElapsed]=useState(0);
+  const screenRecording=busy==="screenRecord"||busy==="screenPaused";
   const [captureMic,setCaptureMic]=useState(true);
   const [captureSystem,setCaptureSystem]=useState(false);
   const [mediaLoad, setMediaLoad] = useState(null);
@@ -117,15 +121,24 @@ function StudioEditor({ uid }) {
     refresh(); synth?.addEventListener("voiceschanged",refresh);
     return () => {
       active=false; resources.mounted=false; draftSession.dispose(); synth?.removeEventListener("voiceschanged",refresh);
-      resources.controller?.abort(); resources.voiceController?.abort(); synth?.cancel(); resources.audio?.pause();
+      resources.controller?.abort(); resources.voiceController?.abort(); resources.photoController?.abort(); synth?.cancel(); resources.audio?.pause();
       if(resources.url)URL.revokeObjectURL(resources.url);
       clearTimeout(resources.timer);cancelAnimationFrame(resources.animation);
-      if(resources.recorder?.state==="recording"){resources.recorder.onstop=null;resources.recorder.stop();}
+      resources.captureClock?.finish();
+      if(resources.recorder&&resources.recorder.state!=="inactive"){resources.recorder.onstop=null;resources.recorder.stop();}
       resources.captureDispose?.();
       resources.stream?.getTracks().forEach(track=>track.stop());
       if(resources.timelineContext?.state!=="closed")void resources.timelineContext?.close().catch(()=>{});
     };
   }, [draftSession]);
+  useEffect(()=>{
+    if(!screenRecording)return;
+    const timer=setInterval(()=>{
+      const clock=runtime.current.captureClock;
+      if(clock)setCaptureElapsed(clock.elapsed()/1000);
+    },250);
+    return ()=>clearInterval(timer);
+  },[screenRecording]);
   useEffect(()=>{
     if(!ready)return;
     const unregister=registerStudioNavigation({
@@ -244,14 +257,15 @@ function StudioEditor({ uid }) {
     try{
       const r=runtime.current;
       if(["preview","voice","listen"].includes(busy))stopPlayback();
-      if(["screenRecord","record"].includes(busy)){
+      if(["screenRecord","screenPaused","record"].includes(busy)){
         if(keep){
           const done=r.recordingDone;
           if(!done)throw new Error("Não foi possível finalizar a gravação. Continue no Estúdio e tente novamente.");
-          if(r.recorder?.state==="recording")r.recorder.stop();
+          if(r.recorder&&r.recorder.state!=="inactive"){if(r.stopCapture)r.stopCapture();else r.recorder.stop();}
           if(!await done)throw new Error("A gravação não foi vinculada. Confira a mensagem no Estúdio antes de sair.");
-        }else if(r.recorder?.state==="recording"){
-          r.recorder.onstop=null;r.recorder.stop();clearTimeout(r.timer);
+        }else if(r.recorder&&r.recorder.state!=="inactive"){
+          r.recorder.onstop=null;r.captureClock?.finish();r.recorder.stop();clearTimeout(r.timer);
+          r.captureClock=null;r.stopCapture=null;
           r.captureDispose?.();r.stream?.getTracks().forEach(track=>track.stop());r.captureDispose=null;r.stream=null;r.recorder=null;setBusy("");
         }
       }
@@ -307,12 +321,38 @@ function StudioEditor({ uid }) {
         const previous=project.scenes.find(item=>item.id===id);
         const timeline=normalizeStudioTimeline({...previous?.timeline,videoIn:0,videoOut:null,...(capturedAudio!==null?{originalAudio:capturedAudio,mode:"none",cues:[]}: {originalAudio:false})});
         patchScene(id,{media:file,mediaType:type,mediaName:file.name||"Captura do sistema",mediaSeconds:seconds,timeline,...(capturedAudio!==null?{duration:Math.max(2,seconds)}:{})});
-        message("Captura vinculada à cena. Revise se há informações sensíveis antes de publicar.");return true;
+        message(type==="image"?"Foto vinculada à cena. Revise as legendas e informações sensíveis antes de publicar.":"Captura vinculada à cena. Revise se há informações sensíveis antes de publicar.");return true;
       }
     }catch(cause){if(runtime.current.mounted){failure(cause);if(capturedAudio!==null)downloadStudioFile(file,file.name);}}
     finally{if(runtime.current.mounted)setBusy("");}
   }
+  function confirmCaptureReplacement() {
+    return !scene.media||globalThis.confirm("Substituir a captura vinculada nesta cena? O último projeto salvo e os backups existentes permanecem disponíveis.");
+  }
+  async function capturePhoto() {
+    if(busy||!confirmCaptureReplacement())return;
+    const r=runtime.current,id=scene.id;
+    const controller=new AbortController();r.photoController=controller;
+    setBusy("photoPending");setError("");
+    try{
+      const photo=await captureStudioScreenImage({signal:controller.signal});
+      if(r.mounted&&!controller.signal.aborted)await attachMedia(photo,id);
+    }catch(cause){if(r.mounted&&!controller.signal.aborted)failure(cause);}
+    finally{if(r.photoController===controller)r.photoController=null;if(r.mounted)setBusy("");}
+  }
+  function toggleScreenCapture() {
+    const r=runtime.current,recorder=r.recorder,clock=r.captureClock;
+    if(!recorder||!clock)return;
+    try{
+      if(recorder.state==="recording"){
+        recorder.pause();clock.pause();setCaptureElapsed(clock.elapsed()/1000);setBusy("screenPaused");
+      }else if(recorder.state==="paused"){
+        recorder.resume();clock.resume();setBusy("screenRecord");
+      }
+    }catch(cause){failure(cause);}
+  }
   async function recordScreen() {
+    if(busy||!confirmCaptureReplacement())return;
     const mime=displayRecordingFormat();
     if(!navigator.mediaDevices?.getDisplayMedia||!mime){failure(new Error("Captura de tela indisponível. Use Chrome/Edge atualizado ou importe uma gravação."));return;}
     setBusy("screenPending");setError("");
@@ -331,21 +371,23 @@ function StudioEditor({ uid }) {
       const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000,audioBitsPerSecond:128000});r.recorder=recorder;
       let finish; r.recordingDone=new Promise(resolve=>{finish=resolve;});
       const chunks=[];let bytes=0,oversized=false;
-      const id=scene.id,start=performance.now();
-      const stop=()=>{if(recorder.state==="recording")recorder.stop();};
+      const id=scene.id;
+      const clock=createStudioCaptureClock({onLimit:()=>stop()});
+      const stop=()=>{clock.finish();if(recorder.state!=="inactive")recorder.stop();};
+      r.captureClock=clock;r.stopCapture=stop;
       stream.getVideoTracks()[0]?.addEventListener("ended",stop,{once:true});
       recorder.ondataavailable=event=>{bytes+=event.data.size;if(bytes>MAX_MEDIA_BYTES){oversized=true;stop();return;}if(event.data.size)chunks.push(event.data);};
-      const cleanup=()=>{clearTimeout(r.timer);mixed.dispose();r.captureDispose=null;r.stream=null;r.recorder=null;};
+      const cleanup=()=>{clock.finish();mixed.dispose();r.captureDispose=null;r.stream=null;r.recorder=null;r.captureClock=null;r.stopCapture=null;};
       recorder.onerror=()=>{recorder.onstop=null;cleanup();finish(false);if(r.mounted){failure(new Error("Falha na gravação da tela."));setBusy("");}};
       recorder.onstop=()=>{
-        cleanup();if(!r.mounted){finish(false);return;}
+        const seconds=clock.finish();cleanup();if(!r.mounted){finish(false);return;}
         if(oversized){failure(new Error("Captura excedeu 100 MB. Grave um trecho menor."));setBusy("");finish(false);return;}
         const type=recorder.mimeType||mime;
-        void attachMedia(new File(chunks,"captura-orbita."+(type.includes("mp4")?"mp4":"webm"),{type}),id,(performance.now()-start)/1000,hasAudio).then(value=>finish(value===true),()=>finish(false));
+        void attachMedia(new File(chunks,"captura-orbita."+(type.includes("mp4")?"mp4":"webm"),{type}),id,seconds,hasAudio).then(value=>finish(value===true),()=>finish(false));
       };
-      recorder.start(500);setBusy("screenRecord");r.timer=setTimeout(stop,175000);
+      recorder.start(500);clock.resume();setCaptureElapsed(0);setBusy("screenRecord");
       message("Gravação iniciada"+(hasAudio?" com áudio.":".")+(captureSystem&&!display.getAudioTracks().length?" O navegador não compartilhou áudio da janela; somente o microfone foi gravado.":" Opere a janela compartilhada e volte para finalizar."));
-    }catch(cause){mixed?.dispose();display?.getTracks().forEach(track=>track.stop());mic?.getTracks().forEach(track=>track.stop());r.captureDispose=null;r.stream=null;if(r.mounted){failure(cause);setBusy("");}}
+    }catch(cause){r.captureClock?.finish();r.captureClock=null;r.stopCapture=null;r.recorder=null;mixed?.dispose();display?.getTracks().forEach(track=>track.stop());mic?.getTracks().forEach(track=>track.stop());r.captureDispose=null;r.stream=null;if(r.mounted){failure(cause);setBusy("");}}
   }
   function seekTimeline(seconds) {
     const media=mediaResource.current;
@@ -639,17 +681,23 @@ function StudioEditor({ uid }) {
         </Card>
         {STUDIO_LAYOUTS[scene.layout]?.generated&&<StudioDemoEditor key={scene.id} scene={scene} busy={busy} onChange={change=>patchScene(scene.id,change)} onSeek={previewDemoStep} onMessage={message}/>}
         {STUDIO_LAYOUTS[scene.layout]?.requiresMedia&&<Card title="Tela real do Órbita">
-          <p className={info}>Abra o sistema em outra aba, entre com o perfil adequado e use dados de teste. Grave apenas a aba desejada. Escolha o microfone e/ou o áudio compartilhado pelo navegador. Você poderá silenciar a faixa original ou substituí-la na linha do tempo. Evite mostrar dados pessoais, credenciais ou informações reais de clientes.</p>
+          <p className={info}>Abra o sistema em outra aba, entre com o perfil adequado e use dados de teste. Grave apenas a aba desejada. Escolha o microfone e/ou o áudio compartilhado pelo navegador. Pause e retome a gravação para pular esperas ou capture somente uma foto da tela. Você poderá silenciar a faixa original ou substituí-la na linha do tempo. Evite mostrar dados pessoais, credenciais ou informações reais de clientes.</p>
           <fieldset disabled={!!busy} className="mt-3 flex flex-wrap gap-4 text-sm">
             <label className="flex items-center gap-2"><input type="checkbox" checked={captureMic} onChange={event=>setCaptureMic(event.target.checked)}/> Microfone</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={captureSystem} onChange={event=>setCaptureSystem(event.target.checked)}/> Áudio da janela/aba (se autorizado pelo navegador)</label>
           </fieldset>
           <div className="mt-3 flex flex-wrap gap-2">
-            {busy==="screenRecord"?<Button onClick={()=>runtime.current.recorder?.stop()}><Square size={16} className="inline"/> Finalizar captura</Button>:<Button disabled={!!busy} onClick={recordScreen}><Monitor size={16} className="inline"/> Gravar tela / aba</Button>}
+            {screenRecording?<><Button secondary onClick={toggleScreenCapture}>{busy==="screenPaused"?<Play size={16} className="inline"/>:<Pause size={16} className="inline"/>} {busy==="screenPaused"?"Retomar gravação":"Pausar gravação"}</Button><Button onClick={()=>runtime.current.stopCapture?.()}><Square size={16} className="inline"/> Finalizar captura</Button></>:<Button disabled={!!busy} onClick={recordScreen}><Monitor size={16} className="inline"/> Gravar tela / aba</Button>}
+            <Button secondary disabled={!!busy} onClick={capturePhoto}><Camera size={16} className="inline"/> Capturar foto da tela</Button>
             <label className={"rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600 "+(busy?"opacity-50":"cursor-pointer")}><Upload size={16} className="inline"/> Importar captura<input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,.mov" aria-label="Importar imagem ou vídeo da tela" disabled={!!busy} className="sr-only" onChange={event=>{const file=event.target.files[0];event.target.value="";void attachMedia(file);}}/></label>
             {scene.media&&<Button secondary disabled={!!busy} onClick={()=>patchScene(scene.id,{media:null,mediaName:"",mediaType:"",mediaSeconds:0,...(scene.timeline?{timeline:normalizeStudioTimeline({...scene.timeline,originalAudio:false,videoIn:0,videoOut:null})}:{})})}>Remover captura</Button>}
           </div>
-          {busy==="screenRecord"&&<p role="status" className="mt-2 text-sm text-red-600">● Gravando tela (máximo 175 segundos). Use o botão de parar do navegador ou volte aqui.</p>}
+          {screenRecording&&<div className={"mt-3 rounded-xl border p-3 text-sm "+(busy==="screenPaused"?"border-amber-500/50 text-amber-700 dark:text-amber-300":"border-red-500/50 text-red-600 dark:text-red-300")}>
+            <strong role="status">{busy==="screenPaused"?"Gravação pausada":"● Gravando tela"}</strong>
+            <span className="ml-2 tabular-nums" aria-label="Tempo gravado">{formatStudioTime(Math.floor(Math.min(captureElapsed,STUDIO_CAPTURE_LIMIT_MS/1000)))} / {formatStudioTime(STUDIO_CAPTURE_LIMIT_MS/1000)}</span>
+            <p className="mt-1">{busy==="screenPaused"?"O vídeo e o áudio estão pausados. O compartilhamento continua autorizado; retome quando estiver pronto.":"Pause durante carregamentos ou finalize pelo Estúdio. Parar o compartilhamento no navegador também finaliza o vídeo."}</p>
+          </div>}
+          {busy==="photoPending"&&<p role="status" className="mt-2 text-sm">Selecione a tela, janela ou aba. A foto será capturada e o compartilhamento encerrado automaticamente, sem áudio.</p>}
           {scene.media&&<p className="mt-2 text-sm font-semibold">{scene.mediaName} · {scene.mediaType==="image"?"Imagem":formatStudioTime(scene.mediaSeconds)} {mediaReady?"· Pronta para prévia":""}</p>}
           {mediaError&&<p role="alert" className="mt-2 text-sm text-red-600">{mediaError}</p>}
           {!scene.media&&<p className="mt-2 text-sm text-amber-700 dark:text-amber-300">Sem captura vinculada: a cena será exportada com o espaço reservado da prévia.</p>}

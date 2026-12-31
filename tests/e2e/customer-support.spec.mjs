@@ -607,19 +607,36 @@ test("admin: alerta de suporte protege gravação, backup completo restaura capt
     // A real MediaRecorder receives a synthetic canvas stream so CI never
     // needs permission to capture the display or microphone of a person.
     await page.evaluate(()=>{
-      navigator.mediaDevices.getDisplayMedia=async()=>{
+      navigator.mediaDevices.getDisplayMedia=async({audio}={})=>{
         const canvas=document.createElement("canvas");canvas.width=320;canvas.height=180;
         const ctx=canvas.getContext("2d");let frame=0;
         const draw=()=>{ctx.fillStyle=frame++%2?"#147d64":"#123456";ctx.fillRect(0,0,320,180);};
         draw();const stream=canvas.captureStream(24);const timer=setInterval(draw,40);
         const track=stream.getVideoTracks()[0];const stop=track.stop.bind(track);
         track.stop=()=>{clearInterval(timer);stop();};
+        if(audio){
+          const audioContext=new AudioContext();await audioContext.resume();
+          const destination=audioContext.createMediaStreamDestination();
+          const audioTrack=destination.stream.getAudioTracks()[0],stopAudio=audioTrack.stop.bind(audioTrack);
+          audioTrack.stop=()=>{stopAudio();if(audioContext.state!=="closed")void audioContext.close();};
+          stream.addTrack(audioTrack);
+        }
         return stream;
       };
     });
     await real.getByRole("checkbox",{name:"Microfone",exact:true}).uncheck();
+    await real.getByRole("checkbox",{name:/Áudio da janela/}).check();
     await real.getByRole("button",{name:"Gravar tela / aba",exact:true}).click();
     await expect(real.getByRole("button",{name:"Finalizar captura",exact:true})).toBeVisible();
+    await page.waitForTimeout(850);
+    await real.getByRole("button",{name:"Pausar gravação",exact:true}).click();
+    await expect(real.getByText("Gravação pausada",{exact:true})).toBeVisible();
+    const frozenTime=await real.getByLabel("Tempo gravado",{exact:true}).textContent();
+    await page.waitForTimeout(2500);
+    await expect(real.getByLabel("Tempo gravado",{exact:true})).toHaveText(frozenTime);
+    await real.getByRole("button",{name:"Retomar gravação",exact:true}).click();
+    await page.waitForTimeout(950);
+    await real.getByRole("button",{name:"Pausar gravação",exact:true}).click();
     const support=page.getByRole("button",{name:/^Abrir suporte/});
     await expect(support).toBeVisible();
     await support.click();
@@ -627,6 +644,7 @@ test("admin: alerta de suporte protege gravação, backup completo restaura capt
     await expect(guard.getByRole("button",{name:"Finalizar, salvar e continuar",exact:true})).toBeVisible();
     await guard.getByRole("button",{name:"Continuar editando",exact:true}).click();
     await expect(real.getByRole("button",{name:"Finalizar captura",exact:true})).toBeVisible();
+    await expect(real.getByRole("button",{name:"Retomar gravação",exact:true})).toBeVisible();
     await page.waitForTimeout(1100);
     await support.click();
     await guard.getByRole("button",{name:"Finalizar, salvar e continuar",exact:true}).click();
@@ -634,6 +652,31 @@ test("admin: alerta de suporte protege gravação, backup completo restaura capt
     await page.goto("/#/app");
     await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
     await all.getByRole("button",{name:"Dirigir cena 3: Captura para recuperação",exact:true}).click();
+    // A second scene uses a single screen frame, retaining its own captions.
+    await all.getByRole("button",{name:"Dirigir cena 4: Produtos e estoque",exact:true}).click();
+    const timeline=page.locator("details").filter({has:page.getByText("Linha do tempo · edição não destrutiva",{exact:true})});
+    if(!await timeline.getByRole("button",{name:"Adicionar legenda no cursor",exact:true}).isVisible())await timeline.locator("summary").click();
+    await timeline.getByRole("button",{name:"Adicionar legenda no cursor",exact:true}).click();
+    await timeline.getByLabel("Texto da legenda",{exact:true}).fill("Legenda da foto");
+    await page.evaluate(()=>{
+      navigator.mediaDevices.getDisplayMedia=async options=>{
+        if(options.audio!==false)throw new Error("A foto não pode solicitar áudio");
+        const canvas=document.createElement("canvas");canvas.width=320;canvas.height=180;
+        const ctx=canvas.getContext("2d"),stream=canvas.captureStream(24);
+        const draw=()=>{ctx.fillStyle="#147d64";ctx.fillRect(0,0,320,180);};
+        draw();const timer=setInterval(draw,40);
+        const track=stream.getVideoTracks()[0],stop=track.stop.bind(track);
+        track.stop=()=>{clearInterval(timer);stop();};
+        window.studioPhotoTrack=track;
+        return stream;
+      };
+    });
+    if(!await real.getByRole("button",{name:"Capturar foto da tela",exact:true}).isVisible())await real.locator("summary").click();
+    await real.getByRole("button",{name:"Capturar foto da tela",exact:true}).click();
+    await expect(page.getByText(/Foto vinculada à cena. Revise/)).toBeVisible();
+    await expect(real.getByText(/foto-tela-orbita.png · Imagem/)).toBeVisible();
+    await expect(timeline.getByLabel("Texto da legenda",{exact:true})).toHaveValue("Legenda da foto");
+    expect(await page.evaluate(()=>window.studioPhotoTrack.readyState)).toBe("ended");
     const [backup]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Exportar backup completo",exact:true}).click()]);
     expect(backup.suggestedFilename()).toMatch(/\.orbita-studio$/);
     const backupPath=await backup.path();
@@ -657,12 +700,19 @@ test("admin: alerta de suporte protege gravação, backup completo restaura capt
       const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("orbita-director-studio-v1",2);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
       const value=await new Promise((resolve,reject)=>{const r=db.transaction("projects").objectStore("projects").get(uid);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
       db.close();
-      const media=value.scenes[2].media;
-      return {name:value.name,title:value.scenes[2].title,size:media.size,magic:[...new Uint8Array(await media.slice(0,4).arrayBuffer())]};
+      const video=value.scenes[2],media=video.media,photo=value.scenes[3];
+      return {name:value.name,title:video.title,size:media.size,seconds:video.mediaSeconds,originalAudio:video.timeline.originalAudio,magic:[...new Uint8Array(await media.slice(0,4).arrayBuffer())],photoType:photo.mediaType,photoMagic:[...new Uint8Array(await photo.media.slice(0,8).arrayBuffer())],caption:photo.timeline.cues[0].text,duration:photo.duration};
     },accounts.admin.uid);
     expect(recovered.name).not.toBe("Alteração que vai ser descartada");
     expect(recovered.title).toBe("Captura para recuperação");
     expect(recovered.size).toBeGreaterThan(0);
     expect(recovered.magic).toEqual([0x1a,0x45,0xdf,0xa3]);
+    expect(recovered.originalAudio).toBe(true);
+    expect(recovered.seconds).toBeGreaterThan(1);
+    expect(recovered.seconds).toBeLessThan(4);
+    expect(recovered.photoType).toBe("image");
+    expect(recovered.photoMagic).toEqual([137,80,78,71,13,10,26,10]);
+    expect(recovered.caption).toBe("Legenda da foto");
+    expect(recovered.duration).toBe(12);
   }finally{await context.close();}
 });

@@ -1,3 +1,10 @@
+## 0.94.0
+
+- Estúdio: pausar e retomar o mesmo vídeo com áudio, sem contabilizar o período pausado no limite de gravação; finalizar inclusive durante a pausa, com proteção do rascunho e confirmação de saída.
+- Foto da tela, janela ou aba: captura PNG sem áudio, encerramento automático do compartilhamento e vínculo à cena, preservando duração, legendas e narração.
+- Indicador de tempo ativo, diferenciação entre vídeo e foto no roteiro e confirmação antes de substituir uma captura existente.
+- Frontend e testes; não exige deploy de Functions.
+
 ## 0.93.0
 
 - Estúdio: confirmação antes de sair para suporte, menu, troca de empresa, logout ou rota com rascunho/operação em andamento; finalizar a gravação e salvar antes da saída, descartar ou continuar editando.

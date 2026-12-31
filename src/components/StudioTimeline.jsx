@@ -42,7 +42,7 @@ export default function StudioTimeline({project,scene,busy,onSelect,onAddVideo,c
       <div className="rounded-xl border border-slate-300 p-3 dark:border-slate-700">
         <div className="mb-2 flex justify-between text-xs"><span>0s</span><strong>{scene.title} · {number(current)}s</strong><span>{number(duration)}s</span></div>
         <div className="relative grid gap-1">
-          <div className={lane}>{generated?studioDemoSegments(scene.demo).map(step=><Segment key={step.id} start={step.start} end={step.end} total={duration} color="bg-sky-700" label={step.text||"Ação gerada"}/>):<Segment start={0} end={activeVideo?video.duration:duration} total={duration} color="bg-sky-700" label="Vídeo / cenário"/>}</div>
+          <div className={lane}>{generated?studioDemoSegments(scene.demo).map(step=><Segment key={step.id} start={step.start} end={step.end} total={duration} color="bg-sky-700" label={step.text||"Ação gerada"}/>):<Segment start={0} end={activeVideo?video.duration:duration} total={duration} color="bg-sky-700" label={scene.mediaType==="image"?"Foto / imagem":"Vídeo / cenário"}/>}</div>
           <div className={lane}>{t.originalAudio&&activeVideo&&<Segment start={0} end={video.duration} total={duration} color="bg-emerald-700" label="Áudio da captura"/>}</div>
           <div className={lane}>{t.mode==="scene"&&(scene.audio||scene.narration.trim())&&<Segment start={t.audioOffset} end={Math.min(duration,scene.audio?t.audioOffset+audio.duration:duration)} total={duration} color="bg-violet-700" label={scene.audio?"Áudio vinculado":"Voz do personagem (estimativa)"}/>}
           {t.mode==="cues"&&t.cues.map(cue=><Segment key={cue.id} start={cue.start} end={cue.end} total={duration} color="bg-violet-700" label={cue.text||"Fala"}/>)}</div>
@@ -50,7 +50,7 @@ export default function StudioTimeline({project,scene,busy,onSelect,onAddVideo,c
           <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-0.5 bg-red-500" style={{left:100*current/duration+"%"}}/>
         </div>
         <input type="range" aria-label="Posição na linha do tempo" className="mt-2 w-full accent-cyan-600" min="0" max={duration} step=".1" value={current} onChange={event=>seek(Number(event.target.value))}/>
-        <p className="text-xs text-slate-500">Azul: vídeo / ações geradas · verde: áudio original · roxo: narração · amarelo: legendas. Mova o cursor para conferir o quadro.</p>
+        <p className="text-xs text-slate-500">Azul: vídeo / foto / ações geradas · verde: áudio original · roxo: narração · amarelo: legendas. Mova o cursor para conferir o quadro.</p>
       </div>
       {activeVideo&&<div className="space-y-2 rounded-xl border border-slate-300 p-3 dark:border-slate-700">
         <h3 className="font-semibold">Faixa de vídeo e áudio original</h3>

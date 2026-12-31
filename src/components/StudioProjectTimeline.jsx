@@ -16,7 +16,7 @@ export default function StudioProjectTimeline({scenes,selected,excluded,busy,onS
           <span className="block truncate font-semibold">{i+1}. {scene.title||"Sem título"}</span>
           <span className="block tabular-nums">{formatStudioTime(start)} – {formatStudioTime(end)}</span>
           <span className={"mt-1 block h-2 rounded-full "+(sceneNeedsMedia(scene)?"bg-amber-500":scene.media?"bg-sky-600":STUDIO_LAYOUTS[scene.layout]?.generated?"bg-violet-600":"bg-emerald-600")}/>
-          <span className="mt-1 block truncate">{excluded.includes(scene.id)?"Fora da seleção":sceneNeedsMedia(scene)?"Sem captura":scene.media?"Captura vinculada":STUDIO_LAYOUTS[scene.layout]?.generated?"Gerada":"Cenário"}</span>
+          <span className="mt-1 block truncate">{excluded.includes(scene.id)?"Fora da seleção":sceneNeedsMedia(scene)?"Sem captura":scene.media?(scene.mediaType==="image"?"Foto vinculada":"Vídeo vinculado"):STUDIO_LAYOUTS[scene.layout]?.generated?"Gerada":"Cenário"}</span>
         </button>)}
       </div>
     </div>}
