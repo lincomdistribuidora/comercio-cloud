@@ -10,12 +10,12 @@ import {
   sendPasswordResetEmail,
   getIdTokenResult,
   GoogleAuthProvider,
-  signInWithPopup,
   linkWithPopup,
   sendEmailVerification,
 } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
 import { firebase } from "./firebase";
+import { signInGoogle } from "./googleSignIn.js";
 import { canStoreLocally, reportStorageProblem, refreshStorageStatus } from "./clientStorage";
 import { syncStore } from "./syncStore.js";
 import { flushQueue, isNetworkFailure, isQueueable, queueCommand, referencesPendingMedia } from "../application/offlineSync.js";
@@ -212,7 +212,7 @@ export const firebaseRepository = {
   async loginWithGoogle() {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
-    return (await signInWithPopup(firebase.auth, provider)).user;
+    return (await signInGoogle(firebase.auth, provider)).user;
   },
   async linkGoogleToCurrentUser(user) {
     const provider = new GoogleAuthProvider();

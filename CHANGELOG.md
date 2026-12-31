@@ -1,3 +1,9 @@
+## 0.96.1
+
+- Corrige o bloqueio da autenticação Google no Playwright: o build E2E usa credencial Google fictícia aceita pelo Auth Emulator, sem acessar a infraestrutura OAuth externa. Confere UID e provedor reais do emulador; sem modificar permissões ou o login Google por popup em produção.
+- O build E2E exige projeto demo, chave fictícia e emuladores; mantém o bloqueio de rede externa e não carrega o CDN opcional do visualizador 3D. A interface de produção e a vinculação de contas continuam intactas.
+- Testes de regressão do isolamento do adaptador; a abertura do popup oficial Google e o visualizador 3D ficam fora do escopo do E2E offline. Sem alterações nas Functions.
+
 ## 0.96.0
 
 - Entrada pública separada para proprietário, sócio, desenvolvedor e administração; Google para clientes, sócios e desenvolvedores, preservando acesso administrativo legado.

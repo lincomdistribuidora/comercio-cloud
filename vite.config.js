@@ -7,7 +7,14 @@ import { studioMediaToolsPlugin } from "./server/studioMediaTools.js";
 import { studioNativeVoicePlugin } from "./server/studioNativeVoice.js";
 import { offlineBuildPlugin } from "./scripts/offline-build-plugin.js";
 export default defineConfig(({ mode }) => {
-  const env = mode === "e2e" ? {} : loadEnv(mode, process.cwd(), "");
+  const e2e = mode === "e2e";
+  if (e2e && (process.env.VITE_DATA_ADAPTER !== "firebase" ||
+    process.env.VITE_USE_EMULATORS !== "true" ||
+    process.env.VITE_FIREBASE_PROJECT_ID !== "demo-orbita-e2e" ||
+    process.env.VITE_FIREBASE_API_KEY !== "fake-e2e-key")) {
+    throw new Error("Build E2E exige o projeto demo e Auth Emulator. Use npm run quality:e2e.");
+  }
+  const env = e2e ? {} : loadEnv(mode, process.cwd(), "");
   return {
     // Never load local/production dotenv files when building browser test fixtures.
     ...(mode === "e2e" ? { envDir: false } : {}),
@@ -16,7 +23,10 @@ export default defineConfig(({ mode }) => {
       alias: [{
         find: /^module$/,
         replacement: resolvePath(process.cwd(), "src/infrastructure/browserModuleShim.js"),
-      }],
+      }, ...(e2e ? [{
+        find: /^\.\/googleSignIn\.js$/,
+        replacement: resolvePath(process.cwd(), "tests/e2e/googleSignIn.mjs"),
+      }] : [])],
     },
     optimizeDeps: {
       exclude: ["@sherpaw/speaker-identification", "@sherpaw/preloader"],
@@ -30,6 +40,17 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
+      // These tests do not exercise the optional 3D storefront renderer.
+      // Keep external requests blocked and omit this CDN script only in E2E.
+      ...(e2e ? [{
+        name: "orbita-e2e-local-html",
+        transformIndexHtml: {
+          order: "pre",
+          handler(html) {
+            return html.replace('<script type="module" src="https://unpkg.com/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>', "");
+          },
+        },
+      }] : []),
       ...(mode === "emulator" || mode === "local" ? [studioNativeVoicePlugin(),studioVideoExportPlugin(),studioMediaToolsPlugin()] : []),
       offlineBuildPlugin(),
       ...(mode === "e2e" ? [] : [localDevelopmentServer({

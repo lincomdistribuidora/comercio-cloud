@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { accounts, seed, adminServices, tenant, otherTenant, ticket } from "./fixture.mjs";
+import { googleFixtureKey } from "./googleIdentity.mjs";
 
 const url="/#/suporte?tenantId="+tenant;
 async function login(page,account,path=url) {
@@ -8,8 +9,21 @@ async function login(page,account,path=url) {
   const google=page.getByRole("button",{name:"Continuar com Google",exact:true});
   await expect(google).toBeVisible({timeout:60000});
   await expect(page.locator('input[name="email"]')).toHaveCount(0);
-  const [popup]=await Promise.all([page.waitForEvent("popup"),google.click()]);
-  await popup.locator(".js-reuse-account").filter({hasText:account.email}).click();
+  // The Auth Emulator accepts mock Google ID tokens. The actual public button,
+  // Firebase SDK sign-in, persistence, UID and authorization still run; only
+  // the external OAuth popup handshake is replaced in the E2E build.
+  await page.evaluate(({key,account})=>sessionStorage.setItem(key,JSON.stringify(account)),{key:googleFixtureKey,account});
+  const [response]=await Promise.all([
+    page.waitForResponse(response=>{
+      const address=new URL(response.url());
+      return ["127.0.0.1","localhost"].includes(address.hostname) &&
+        address.port==="9099" && address.pathname.endsWith("/accounts:signInWithIdp") &&
+        response.request().method()==="POST";
+    }),
+    google.click(),
+  ]);
+  expect(response.ok(), "Google credential must be accepted by Auth Emulator").toBe(true);
+  expect((await response.json()).localId).toBe(account.uid);
   await expect(google).toHaveCount(0,{timeout:30000});
 }
 async function browserSession(browser,account,path=url) {
@@ -42,6 +56,7 @@ async function browserSession(browser,account,path=url) {
         "Erros do navegador:",...errors,"Texto da tela:",await page.locator("body").innerText({timeout:2000}).catch(()=>"indisponível")].join("\n");
       await test.info().attach("diagnostico-login-"+account.uid,{body:details,contentType:"text/plain"});
       console.error(details.slice(0,8000));
+      await context.close();
       throw error;
     }
   });
