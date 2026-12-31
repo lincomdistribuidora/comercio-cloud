@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { developerCommands, developerPrompt, formatDeveloperDate, quoteShell } from "../src/domain/developerGuide.js";
@@ -123,11 +123,6 @@ test("generated Bash simulation creates a local branch without remote and preser
     git("config","user.name","Test");
     git("commit","--allow-empty","-m","base");
     const base=git("rev-parse","HEAD");
-    const bin=join(directory,"bin");
-    mkdirSync(bin);
-    writeFileSync(join(bin,"npm"),"#!/bin/sh\nexit 0\n",{mode:0o755});
-    mkdirSync(join(directory,".git","info"),{recursive:true});
-    writeFileSync(join(directory,".git","info","exclude"),"/bin/\n");
     assert.equal(git("status","--porcelain"),"","Simulation fixture must start clean");
     // Resolve the native directory through Bash itself, without assuming a
     // particular drive mount or requiring cygpath on PATH.
@@ -136,7 +131,10 @@ test("generated Bash simulation creates a local branch without remote and preser
     const shellDirectory=location.stdout.trim();
     assert.ok(shellDirectory);
     const command=developerCommands(process.platform==="win32"?"gitbash":"linux",shellDirectory,"dev-orbita-yuridev","simulation").quality;
-    const run=()=>spawnSync("bash",["--noprofile","--norc","-c",'export PATH="$1/bin:$PATH"; ( '+command+' )',"orbita",shellDirectory],{encoding:"utf8"});
+    // A shell function is independent of Windows executable suffixes and
+    // MSYS PATH conversion. Only the expected npm commands are simulated.
+    const npmStub='npm() { case "$*" in "ci"|"ci --prefix functions"|"run quality:share -- --simulation --skip-sonar"|"run quality:verify -- --simulation") return 0 ;; *) printf "Unexpected npm invocation: %s\\n" "$*" >&2; return 97 ;; esac; }; ';
+    const run=()=>spawnSync("bash",["--noprofile","--norc","-c",npmStub+'( '+command+' )'],{encoding:"utf8"});
     const first=run();
     assert.equal(first.status,0,first.stderr);
     assert.equal(git("branch","--show-current"),"dev-orbita-yuridev");
