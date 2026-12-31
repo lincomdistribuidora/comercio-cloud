@@ -657,9 +657,50 @@ test("admin: alerta de suporte protege gravação, backup completo restaura capt
     await page.goto("/#/app");
     await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
     await all.getByRole("button",{name:"Dirigir cena 3: Captura para recuperação",exact:true}).click();
+    // Cut a middle interval of the actual recorded clip and retain its source.
+    const timeline=page.locator("details").filter({has:page.getByText("Linha do tempo · edição não destrutiva",{exact:true})});
+    if(!await timeline.getByRole("button",{name:"Adicionar legenda no cursor",exact:true}).isVisible())await timeline.locator("summary").click();
+    await timeline.getByRole("button",{name:"Adicionar legenda no cursor",exact:true}).click();
+    await timeline.getByLabel("Início 1 (s)",{exact:true}).fill("1.6");
+    await timeline.getByLabel("Fim (s)",{exact:true}).fill("2.4");
+    await timeline.getByLabel("Texto da legenda",{exact:true}).fill("Após o trecho removido");
+    const cuts=timeline.getByRole("region",{name:"Recortar trechos do vídeo",exact:true});
+    await cuts.getByLabel("Início do trecho (s)",{exact:true}).fill("0.5");
+    await cuts.getByLabel("Fim do trecho (s)",{exact:true}).fill("1.2");
+    await cuts.getByRole("button",{name:/^Remover trecho/}).click();
+    await expect(cuts.getByText("0.5 – 1.2 s (0.7 s)",{exact:true})).toBeVisible();
+    await expect.poll(async()=>Number(await timeline.getByLabel("Início 1 (s)",{exact:true}).inputValue())).toBeCloseTo(.9,5);
+    // Undo restores the previous caption, then apply the same edit for backup.
+    await cuts.getByRole("button",{name:"Desfazer último corte",exact:true}).click();
+    await expect(timeline.getByLabel("Início 1 (s)",{exact:true})).toHaveValue("1.6");
+    await cuts.getByLabel("Início do trecho (s)",{exact:true}).fill("0.5");
+    await cuts.getByLabel("Fim do trecho (s)",{exact:true}).fill("1.2");
+    await cuts.getByRole("button",{name:/^Remover trecho/}).click();
+    if(!await direction.getByLabel("Posição da prévia",{exact:true}).isVisible())await direction.locator("summary").click();
+    const slider=direction.getByLabel("Posição da prévia",{exact:true});
+    await slider.fill("0.4");
+    await expect(timeline.getByLabel("Posição na linha do tempo",{exact:true})).toHaveValue("0.4");
+    await direction.getByRole("button",{name:"Prévia animada",exact:true}).click();
+    await expect(direction.getByRole("button",{name:"Pausar prévia",exact:true})).toBeVisible({timeout:15000});
+    await direction.getByRole("button",{name:"Pausar prévia",exact:true}).click();
+    await slider.fill("1.1");
+    await expect(slider).toHaveValue("1.1");
+    await direction.getByRole("button",{name:"Retomar prévia",exact:true}).click();
+    await expect.poll(async()=>Number(await slider.inputValue())).toBeGreaterThan(1.2);
+    await direction.getByRole("button",{name:"Parar",exact:true}).click();
+    // Export the cut clip through the actual renderer with its original audio.
+    const exportCard=page.locator("details").filter({has:page.getByText("Exportação do filme",{exact:true})});
+    if(!await exportCard.getByRole("button",{name:"Exportar cena em edição",exact:true}).isVisible())await exportCard.locator("summary").click();
+    const exportOutcome=Promise.race([
+      page.waitForEvent("download",{timeout:45000}),
+      exportCard.getByRole("alert").waitFor({state:"visible",timeout:45000}).then(async()=>{throw new Error("Falha na exportação: "+await exportCard.getByRole("alert").innerText());}),
+    ]);exportOutcome.catch(()=>{});
+    await exportCard.getByRole("button",{name:"Exportar cena em edição",exact:true}).click();
+    const edited=await exportOutcome;
+    expect(edited.suggestedFilename()).toBe("orbita-cena.webm");
+    expect([...(await readFile(await edited.path())).subarray(0,4)]).toEqual([0x1a,0x45,0xdf,0xa3]);
     // A second scene uses a single screen frame, retaining its own captions.
     await all.getByRole("button",{name:"Dirigir cena 4: Produtos e estoque",exact:true}).click();
-    const timeline=page.locator("details").filter({has:page.getByText("Linha do tempo · edição não destrutiva",{exact:true})});
     if(!await timeline.getByRole("button",{name:"Adicionar legenda no cursor",exact:true}).isVisible())await timeline.locator("summary").click();
     await timeline.getByRole("button",{name:"Adicionar legenda no cursor",exact:true}).click();
     await timeline.getByLabel("Texto da legenda",{exact:true}).fill("Legenda da foto");
@@ -706,13 +747,16 @@ test("admin: alerta de suporte protege gravação, backup completo restaura capt
       const value=await new Promise((resolve,reject)=>{const r=db.transaction("projects").objectStore("projects").get(uid);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
       db.close();
       const video=value.scenes[2],media=video.media,photo=value.scenes[3];
-      return {name:value.name,title:video.title,size:media.size,seconds:video.mediaSeconds,originalAudio:video.timeline.originalAudio,magic:[...new Uint8Array(await media.slice(0,4).arrayBuffer())],photoType:photo.mediaType,photoMagic:[...new Uint8Array(await photo.media.slice(0,8).arrayBuffer())],caption:photo.timeline.cues[0].text,duration:photo.duration};
+      return {name:value.name,title:video.title,size:media.size,seconds:video.mediaSeconds,originalAudio:video.timeline.originalAudio,cuts:video.timeline.videoCuts,cutCaption:video.timeline.cues[0],magic:[...new Uint8Array(await media.slice(0,4).arrayBuffer())],photoType:photo.mediaType,photoMagic:[...new Uint8Array(await photo.media.slice(0,8).arrayBuffer())],caption:photo.timeline.cues[0].text,duration:photo.duration};
     },accounts.admin.uid);
     expect(recovered.name).not.toBe("Alteração que vai ser descartada");
     expect(recovered.title).toBe("Captura para recuperação");
     expect(recovered.size).toBeGreaterThan(0);
     expect(recovered.magic).toEqual([0x1a,0x45,0xdf,0xa3]);
     expect(recovered.originalAudio).toBe(true);
+    expect(recovered.cuts).toEqual([{start:0.5,end:1.2}]);
+    expect(recovered.cutCaption.start).toBeCloseTo(.9,5);
+    expect(recovered.cutCaption.text).toBe("Após o trecho removido");
     expect(recovered.seconds).toBeGreaterThan(1);
     expect(recovered.seconds).toBeLessThan(6);
     expect(recovered.photoType).toBe("image");

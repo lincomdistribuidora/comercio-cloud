@@ -1,3 +1,10 @@
+## 0.95.0
+
+- Estúdio: remoção não destrutiva de múltiplos trechos internos do vídeo, seleção por cursor ou horários, mapa da mídia original, restauração de trechos e desfazer o último corte durante a edição.
+- Áudio original, legendas sincronizadas e transcrição acompanham os trechos mantidos; roteiro e backup preservam o arquivo sem recodificação.
+- Prévia: play/pause, arrastar a posição da cena, voltar/avançar 5 s e continuar a reprodução a partir do ponto escolhido, inclusive com controles na tela cheia.
+- Exportação usa a mesma sequência de intervalos mantidos; sem alterações em Functions do Firebase.
+
 ## 0.94.0
 
 - Estúdio: pausar e retomar o mesmo vídeo com áudio, sem contabilizar o período pausado no limite de gravação; finalizar inclusive durante a pausa, com proteção do rascunho e confirmação de saída.

@@ -1,10 +1,11 @@
 import { startStudioRecorder, STUDIO_FRAME_RATE, STUDIO_ENCODER_TAIL_MS } from "./orbitStudioRecorder.js";
 import { drawStudioDemo } from "./studioDemoRender.js";
 import { sceneSeconds, MAX_DURATION, STUDIO_LAYOUTS, AVATAR_SKINS, containStudioMedia } from "../domain/orbitStudio.js";
-import { openStudioMedia, startStudioMedia, pauseStudioMedia } from "./orbitStudioMedia.js";
+import { openStudioMedia, pauseStudioMedia } from "./orbitStudioMedia.js";
 import { waitStudioOperation } from "./orbitStudioAsync.js";
 import { prepareStudioTracks, trackSceneLength, scheduleStudioTracks, talkingAt } from "./studioTimelineAudio.js";
-import { timelineCueAt, sceneVideoWindow } from "../domain/studioTimeline.js";
+import { timelineCueAt, sceneVideoSegments } from "../domain/studioTimeline.js";
+import { syncStudioVideo } from "./studioVideoPlayback.js";
 import { verifyStudioWebm, finalizeStudioMp4 } from "./orbitStudioVideoFile.js";
 export const STUDIO_WIDTH = 1280;
 export const STUDIO_HEIGHT = 720;
@@ -208,6 +209,15 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
     }
     const lengths=project.scenes.map((scene,i)=>trackSceneLength(scene,decoded[i],resources[i]?.seconds||0));
     const total=lengths.reduce((a,b)=>a+b,0);
+    const videoParts=project.scenes.map((item,i)=>sceneVideoSegments(item,resources[i]?.seconds||0));
+    const videoStates=project.scenes.map(()=>({index:-1,playing:false}));
+    for(let i=0;i<resources.length;i++){
+      const resource=resources[i];
+      if(resource?.type!=="video")continue;
+      if(!videoParts[i].length)throw new Error("A cena "+(i+1)+" não possui trecho de vídeo mantido.");
+      syncStudioVideo(resource,videoParts[i],0,false,videoStates[i]);
+      if(resource.element.seeking)await waitStudioOperation(new Promise(resolve=>resource.element.addEventListener("seeked",resolve,{once:true})),{signal,timeout:12000,message:"Não foi possível localizar o quadro inicial da captura."});
+    }
     drawStudioFrame(canvas,project,project.scenes[0],0,false,0,resources[0]);stream=canvas.captureStream(STUDIO_FRAME_RATE);
     const videoTrack=stream.getVideoTracks()[0];
     const captureFrame=()=>videoTrack?.requestFrame?.();
@@ -255,12 +265,11 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
         if(rawTime<total&&decoded.some(tracks=>tracks.length>0)&&Math.abs(Math.max(0,context.currentTime-start)-time)>1.0){finish(new Error("A sincronização de áudio foi interrompida. Mantenha a aba ativa e tente novamente."));return;}let cursor=0,index=0;
         while(index<lengths.length-1 && time>=cursor+lengths[index]){cursor+=lengths[index];index++;}
         if(activeIndex!==index){
-          if(activeIndex>=0)pauseStudioMedia(resources[activeIndex]);
+          if(activeIndex>=0){videoStates[activeIndex].playing=false;videoStates[activeIndex].playToken=(videoStates[activeIndex].playToken||0)+1;pauseStudioMedia(resources[activeIndex]);}
           activeIndex=index;
-          startStudioMedia(resources[index],(project.scenes[index].timeline?.videoIn||0)+Math.max(0,time-cursor)).catch(cause=>finish(cause));
         }
         const item=project.scenes[index], local=Math.min(lengths[index]-.001,time-cursor);
-        if(rawTime>=total||item.timeline&&local>=sceneVideoWindow(item,resources[index]?.seconds||0).duration)pauseStudioMedia(resources[index]);
+        syncStudioVideo(resources[index],videoParts[index],local,rawTime<total,videoStates[index],cause=>finish(cause));
         drawStudioFrame(canvas,project,{...item,duration:lengths[index]},local,rawTime<total&&talkingAt(decoded[index],local),time/total,resources[index]);
         captureFrame();
         // Rendering the entire React editor for every frame is unnecessary
