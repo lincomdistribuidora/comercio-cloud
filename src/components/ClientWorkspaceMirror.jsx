@@ -73,7 +73,7 @@ export function ClientWorkspaceMirror({call,onClose}){
         {original&&!loaded&&<p role="status">{s("loading")}</p>}
       </div>
       {!original&&<p className="p-4 text-sm">{s("limits")}</p>}
-      {original&&<iframe ref={frame} key={nonce} name={nonce} src="/mirror.html" sandbox="allow-scripts allow-same-origin allow-modals allow-downloads"
+      {original&&<iframe ref={frame} key={nonce} name={nonce} src="/mirror.html" sandbox="allow-scripts allow-same-origin allow-modals allow-downloads allow-forms"
         onLoad={()=>frame.current?.contentWindow?.postMessage({type:"orbita-mirror-snapshot",nonce,snapshot:original},location.origin)} title={s("title")} data-testid="client-workspace-frame" className="min-h-0 w-full flex-1 border-0"/>}
     </div>
   </dialog>,document.body);
