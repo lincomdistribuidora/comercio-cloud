@@ -3,12 +3,16 @@ import { AudioLines, ChevronDown, ChevronUp, Clapperboard, Download, Eraser, Fil
 import { Button, Card, Field } from "../components/ui";
 import StudioTimeline from "../components/StudioTimeline";
 import StudioScenePanel from "../components/StudioScenePanel";
+import StudioProjectTimeline from "../components/StudioProjectTimeline";
+import StudioLeaveDialog from "../components/StudioLeaveDialog";
 import StudioDemoEditor from "../components/StudioDemoEditor";
 import { makeStudioDemo } from "../domain/studioDemo";
 import { normalizeStudioTimeline, sceneVideoWindow, sceneAudioWindow } from "../domain/studioTimeline";
 import { prepareStudioTracks, trackSceneLength, scheduleStudioTracks, talkingAt, transcribeStudioMedia } from "../application/studioTimelineAudio";
 import { createStudioProject, createBlankStudioProject, makeScene, normalizeStudioProject, moveStudioScene, removeStudioScenes, portableStudioProject, formatStudioTime, sceneSeconds, STUDIO_SCENES, MAX_SCENES, MAX_AUDIO_BYTES, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, sceneNeedsMedia, studioExportScenes, MAX_MEDIA_BYTES } from "../domain/orbitStudio";
-import { readStudioProject, writeStudioProject } from "../application/orbitStudioStorage";
+import { createStudioDraftSession } from "../application/studioDraftSession";
+import { createStudioBackup, importStudioBackup, STUDIO_BACKUP_EXTENSION } from "../application/studioProjectBackup";
+import { registerStudioNavigation } from "../application/studioNavigation";
 import { decodeStudioAudio, drawStudioFrame, downloadStudioFile, exportStudioVideo, supportedStudioFormat } from "../application/orbitStudioRender";
 
 import { studioMp4Available } from "../application/orbitStudioVideoFile";
@@ -29,7 +33,13 @@ function StudioEditor({ uid }) {
     try { localStorage.setItem(scenePanelKey,String(scenePanelCollapsed)); }
     catch { /* Keep the current choice when browser storage is unavailable. */ }
   },[scenePanelKey,scenePanelCollapsed]);
-  const [project, setProject] = useState(createStudioProject);
+  const [draftStatus,setDraftStatus]=useState("");
+  const [draftSession]=useState(()=>createStudioDraftSession(uid,createStudioProject(),setDraftStatus));
+  const [project, setProject] = useState(()=>draftSession.project());
+  const [pendingLeave,setPendingLeave]=useState(null);
+  const [leaveWorking,setLeaveWorking]=useState(false);
+  const [leaveError,setLeaveError]=useState("");
+  const editorLayout=useRef(null);
   const [selected, setSelected] = useState("");
   const [excludedScenes,setExcludedScenes]=useState([]);
   const [exportFeedback,setExportFeedback]=useState(null);
@@ -99,14 +109,14 @@ function StudioEditor({ uid }) {
   useEffect(() => {
     const resources = runtime.current; resources.mounted = true;
     let active = true;
-    readStudioProject(uid).then(saved => {
-      if (active && saved) { const restored=normalizeStudioProject(saved); setProject(restored); setExcludedScenes([]); setSelected(restored.scenes[0]?.id || ""); }
+    draftSession.load().then(({project:restored,recovered}) => {
+      if (active) { setProject(restored); setDirty(recovered); setExcludedScenes([]); setSelected(restored.scenes[0]?.id || ""); if(recovered)setStatus("Rascunho recuperado automaticamente, incluindo as mídias já protegidas."); }
     }).catch(() => { if (active) setError("Não foi possível ler o projeto local. Você pode criar um novo e usar a exportação do roteiro."); }).finally(() => { if (active) setReady(true); });
     const synth=globalThis.speechSynthesis;
     const refresh = () => setVoices(synth?.getVoices() || []);
     refresh(); synth?.addEventListener("voiceschanged",refresh);
     return () => {
-      active=false; resources.mounted=false; synth?.removeEventListener("voiceschanged",refresh);
+      active=false; resources.mounted=false; draftSession.dispose(); synth?.removeEventListener("voiceschanged",refresh);
       resources.controller?.abort(); resources.voiceController?.abort(); synth?.cancel(); resources.audio?.pause();
       if(resources.url)URL.revokeObjectURL(resources.url);
       clearTimeout(resources.timer);cancelAnimationFrame(resources.animation);
@@ -115,7 +125,29 @@ function StudioEditor({ uid }) {
       resources.stream?.getTracks().forEach(track=>track.stop());
       if(resources.timelineContext?.state!=="closed")void resources.timelineContext?.close().catch(()=>{});
     };
-  }, [uid]);
+  }, [draftSession]);
+  useEffect(()=>{
+    if(!ready)return;
+    const unregister=registerStudioNavigation({
+      blocked:()=>!runtime.current.leaveApproved&&(draftSession.isDirty()||!!busy),
+      prompt:action=>{setLeaveError("");setPendingLeave(current=>current||{action});}
+    });
+    const checkpoint=()=>{void draftSession.checkpoint().catch(()=>{});};
+    window.addEventListener("pagehide",checkpoint);
+    document.addEventListener("visibilitychange",checkpoint);
+    return ()=>{unregister();window.removeEventListener("pagehide",checkpoint);document.removeEventListener("visibilitychange",checkpoint);};
+  },[ready,busy,draftSession]);
+  useEffect(()=>{
+    if(!ready)return;
+    const layout=editorLayout.current,header=document.querySelector(".orbita-workspace-header");
+    if(!layout)return;
+    const measure=()=>layout.style.setProperty("--studio-sticky-top",((header&&getComputedStyle(header).position==="sticky"?header.getBoundingClientRect().height:0)+12)+"px");
+    measure();
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;
+    if(header)observer?.observe(header);
+    window.addEventListener("resize",measure);
+    return()=>{observer?.disconnect();window.removeEventListener("resize",measure);};
+  },[ready]);
   const sceneMedia=scene?.media, sceneMediaType=scene?.mediaType, sceneMediaSeconds=scene?.mediaSeconds, sceneLayout=scene?.layout;
   const mediaRequest=useMemo(()=>({blob:sceneMedia,type:sceneMediaType,seconds:sceneMediaSeconds,layout:sceneLayout}),[sceneMedia,sceneMediaType,sceneMediaSeconds,sceneLayout]);
   const mediaReady=mediaLoad?.request===mediaRequest&&mediaLoad.ready;
@@ -134,9 +166,10 @@ function StudioEditor({ uid }) {
   useEffect(() => {
     if (scene && canvas.current && !["preview","export"].includes(busy)) drawStudioFrame(canvas.current,project,scene,0,false,0,mediaResource.current);
   },[project,scene,busy,mediaReady,ready]);
-  function update(change) { setProject(current => ({ ...current, ...change })); setDirty(true); }
-  function patchVoice(change) {const key=scene.speaker==="owner"?"ownerVoice":"voice";setProject(current=>({...current,[key]:{...studioVoiceFor(current,scene),...change}}));setDirty(true);}
-  function patchScene(id, change) {setProject(current=>({...current,scenes:current.scenes.map(item=>item.id===id?{...item,...change}:item)}));setDirty(true);}
+  function edit(transform,immediate=false){setProject(draftSession.edit(transform,immediate));setDirty(true);}
+  function update(change) { edit(current=>({...current,...change})); }
+  function patchVoice(change) {const key=scene.speaker==="owner"?"ownerVoice":"voice";edit(current=>({...current,[key]:{...studioVoiceFor(current,scene),...change}}));}
+  function patchScene(id, change) {edit(current=>({...current,scenes:current.scenes.map(item=>item.id===id?{...item,...change}:item)}),change.media instanceof Blob||change.audio instanceof Blob);}
   function message(value) {setStatus(value);setError("");}
   function failure(cause) {setError(cause?.message||String(cause));setStatus("");}
   function clearPlayback() {
@@ -184,14 +217,16 @@ function StudioEditor({ uid }) {
   function removeSelectedScenes() { deleteScenes(exportSelection.map(item=>item.id)); }
   function clearScript() { deleteScenes(project.scenes.map(item=>item.id),"roteiro"); }
   function replaceProject(next, statusMessage) {
-    clearPlayback();update(next);setExcludedScenes([]);setSelected(next.scenes[0]?.id || "");
+    clearPlayback();edit(()=>next,true);setExcludedScenes([]);setSelected(next.scenes[0]?.id || "");
     setExportFeedback(null);setExportWarning("");message(statusMessage);
+  }
+  function requestReplacement(action,label){
+    if(draftSession.isDirty()){setLeaveError("");setPendingLeave({action,label});}
+    else if(globalThis.confirm(label))action();
   }
   function startBlankProject() {
     if(busy)return;
-    if(globalThis.confirm("Começar um projeto em branco? Isso substitui o roteiro, as configurações e as mídias vinculadas ao projeto em edição. O projeto salvo só será substituído ao salvar.")){
-      replaceProject(createBlankStudioProject(),"Projeto em branco pronto para suas próprias cenas.");
-    }
+    requestReplacement(()=>replaceProject(createBlankStudioProject(),"Projeto em branco pronto para suas próprias cenas."),"Começar um projeto em branco? Isso substitui o roteiro, as configurações e as mídias do projeto em edição.");
   }
   function clearSceneText() {
     if(!scene || busy || !globalThis.confirm("Limpar o título, o texto visual, a narração escrita e as legendas da cena atual? As mídias vinculadas, os cortes e os volumes serão mantidos."))return;
@@ -199,15 +234,52 @@ function StudioEditor({ uid }) {
     message("Textos da cena limpos. As mídias vinculadas foram preservadas.");
   }
   async function save() {
-    setBusy("save");try{await writeStudioProject(uid,normalizeStudioProject(project));setDirty(false);message("Projeto, capturas e áudios salvos neste navegador.");}catch(cause){failure(cause);}finally{setBusy("");}
+    setBusy("save");
+    try{await draftSession.save();setDirty(draftSession.isDirty());message("Projeto, capturas e áudios salvos neste navegador.");return true;}
+    catch(cause){failure(cause);return false;}finally{setBusy("");}
+  }
+  async function finishLeave(keep){
+    if(leaveWorking||!pendingLeave)return;
+    setLeaveWorking(true);setLeaveError("");
+    try{
+      const r=runtime.current;
+      if(["preview","voice","listen"].includes(busy))stopPlayback();
+      if(["screenRecord","record"].includes(busy)){
+        if(keep){
+          const done=r.recordingDone;
+          if(!done)throw new Error("Não foi possível finalizar a gravação. Continue no Estúdio e tente novamente.");
+          if(r.recorder?.state==="recording")r.recorder.stop();
+          if(!await done)throw new Error("A gravação não foi vinculada. Confira a mensagem no Estúdio antes de sair.");
+        }else if(r.recorder?.state==="recording"){
+          r.recorder.onstop=null;r.recorder.stop();clearTimeout(r.timer);
+          r.captureDispose?.();r.stream?.getTracks().forEach(track=>track.stop());r.captureDispose=null;r.stream=null;r.recorder=null;setBusy("");
+        }
+      }
+      if(keep){if(!await save())throw new Error("Não foi possível salvar. O projeto continua aberto; libere espaço ou exporte o backup completo.");}
+      else{await draftSession.discard();setDirty(false);}
+      const action=pendingLeave.action;
+      setPendingLeave(null);
+      if(!pendingLeave.label){runtime.current.leaveApproved=true;setTimeout(()=>{runtime.current.leaveApproved=false;},1000);}
+      action();
+    }catch(cause){setLeaveError(cause.message||String(cause));}
+    finally{setLeaveWorking(false);}
   }
   function exportScript() {
-    downloadStudioFile(new Blob([JSON.stringify(portableStudioProject(project),null,2)],{type:"application/json"}),"orbita-roteiro.json");message("Roteiro exportado (sem áudios e capturas).");
+    downloadStudioFile(new Blob([JSON.stringify(portableStudioProject(project),null,2)],{type:"application/json"}),"orbita-roteiro.json");message("Roteiro JSON exportado (somente texto e configurações). Para levar as mídias, exporte o backup completo.");
+  }
+  function exportBackup(){
+    try{const blob=createStudioBackup(draftSession.project());downloadStudioFile(blob,"orbita-projeto-"+new Date().toISOString().slice(0,10)+STUDIO_BACKUP_EXTENSION);message("Backup completo preparado com roteiro e mídias. Confira o arquivo nos downloads antes de apagar o projeto.");}
+    catch(cause){failure(cause);}
   }
   async function importScript(file) {
     if(!file)return;
-    if(!globalThis.confirm("Substituir o roteiro atual? Os áudios e capturas vinculados do projeto atual serão removidos."))return;
-    try{if(file.size>1024*1024)throw new Error("O roteiro deve ter até 1 MB.");const next=normalizeStudioProject(JSON.parse(await file.text()));setProject(next);setExcludedScenes([]);setSelected(next.scenes[0]?.id || "");setDirty(true);setExportFeedback(null);setExportWarning("");message(next.scenes.length?"Roteiro importado. Vincule os áudios e capturas das cenas.":"Roteiro vazio importado. Adicione suas cenas.");}catch(cause){failure(cause);}
+    setBusy("import");
+    try{
+      const json=/\.json$/i.test(file.name);
+      if(json&&file.size>1024*1024)throw new Error("O roteiro JSON deve ter até 1 MB.");
+      const next=json?normalizeStudioProject(JSON.parse(await file.text())):await importStudioBackup(file);
+      requestReplacement(()=>replaceProject(next,json?"Roteiro JSON importado. Vincule as mídias das cenas.":"Backup completo restaurado, incluindo capturas e áudios."),"Importar este projeto e substituir o roteiro em edição?");
+    }catch(cause){failure(cause);}finally{setBusy("");}
   }
   async function attachAudio(id,file) {
     if(!file?.size || file.size>MAX_AUDIO_BYTES)throw new Error("Escolha um áudio válido de até 25 MB.");
@@ -235,9 +307,9 @@ function StudioEditor({ uid }) {
         const previous=project.scenes.find(item=>item.id===id);
         const timeline=normalizeStudioTimeline({...previous?.timeline,videoIn:0,videoOut:null,...(capturedAudio!==null?{originalAudio:capturedAudio,mode:"none",cues:[]}: {originalAudio:false})});
         patchScene(id,{media:file,mediaType:type,mediaName:file.name||"Captura do sistema",mediaSeconds:seconds,timeline,...(capturedAudio!==null?{duration:Math.max(2,seconds)}:{})});
-        message("Captura vinculada à cena. Revise se há informações sensíveis antes de publicar.");
+        message("Captura vinculada à cena. Revise se há informações sensíveis antes de publicar.");return true;
       }
-    }catch(cause){if(runtime.current.mounted)failure(cause);}
+    }catch(cause){if(runtime.current.mounted){failure(cause);if(capturedAudio!==null)downloadStudioFile(file,file.name);}}
     finally{if(runtime.current.mounted)setBusy("");}
   }
   async function recordScreen() {
@@ -257,18 +329,19 @@ function StudioEditor({ uid }) {
       const hasAudio=stream.getAudioTracks().length>0;
       if((captureSystem||captureMic)&&!hasAudio)throw new Error("Nenhuma faixa de áudio foi autorizada. Selecione o microfone ou compartilhe uma aba com áudio.");
       const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000,audioBitsPerSecond:128000});r.recorder=recorder;
+      let finish; r.recordingDone=new Promise(resolve=>{finish=resolve;});
       const chunks=[];let bytes=0,oversized=false;
       const id=scene.id,start=performance.now();
       const stop=()=>{if(recorder.state==="recording")recorder.stop();};
       stream.getVideoTracks()[0]?.addEventListener("ended",stop,{once:true});
       recorder.ondataavailable=event=>{bytes+=event.data.size;if(bytes>MAX_MEDIA_BYTES){oversized=true;stop();return;}if(event.data.size)chunks.push(event.data);};
       const cleanup=()=>{clearTimeout(r.timer);mixed.dispose();r.captureDispose=null;r.stream=null;r.recorder=null;};
-      recorder.onerror=()=>{recorder.onstop=null;cleanup();if(r.mounted){failure(new Error("Falha na gravação da tela."));setBusy("");}};
+      recorder.onerror=()=>{recorder.onstop=null;cleanup();finish(false);if(r.mounted){failure(new Error("Falha na gravação da tela."));setBusy("");}};
       recorder.onstop=()=>{
-        cleanup();if(!r.mounted)return;
-        if(oversized){failure(new Error("Captura excedeu 100 MB. Grave um trecho menor."));setBusy("");return;}
+        cleanup();if(!r.mounted){finish(false);return;}
+        if(oversized){failure(new Error("Captura excedeu 100 MB. Grave um trecho menor."));setBusy("");finish(false);return;}
         const type=recorder.mimeType||mime;
-        void attachMedia(new File(chunks,"captura-orbita."+(type.includes("mp4")?"mp4":"webm"),{type}),id,(performance.now()-start)/1000,hasAudio);
+        void attachMedia(new File(chunks,"captura-orbita."+(type.includes("mp4")?"mp4":"webm"),{type}),id,(performance.now()-start)/1000,hasAudio).then(value=>finish(value===true),()=>finish(false));
       };
       recorder.start(500);setBusy("screenRecord");r.timer=setTimeout(stop,175000);
       message("Gravação iniciada"+(hasAudio?" com áudio.":".")+(captureSystem&&!display.getAudioTracks().length?" O navegador não compartilhou áudio da janela; somente o microfone foi gravado.":" Opere a janela compartilhada e volte para finalizar."));
@@ -384,13 +457,15 @@ function StudioEditor({ uid }) {
       if(!r.mounted){stream.getTracks().forEach(track=>track.stop());return;}
       r.stream=stream;
       const recorder=new MediaRecorder(stream);r.recorder=recorder;const chunks=[];const id=scene.id;
+      let finish; r.recordingDone=new Promise(resolve=>{finish=resolve;});
       recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
-      recorder.onerror=()=>{clearTimeout(r.timer);stream.getTracks().forEach(track=>track.stop());if(r.mounted){failure(new Error("Falha na gravação do microfone."));setBusy("");}};
+      recorder.onerror=()=>{finish(false);clearTimeout(r.timer);stream.getTracks().forEach(track=>track.stop());if(r.mounted){failure(new Error("Falha na gravação do microfone."));setBusy("");}};
       recorder.onstop=async()=>{
         clearTimeout(r.timer);stream.getTracks().forEach(track=>track.stop());r.stream=null;r.recorder=null;
-        if(!r.mounted)return;
+        if(!r.mounted){finish(false);return;}
         setBusy("audio");
-        try{await attachAudio(id,new File(chunks,"microfone."+ (recorder.mimeType.includes("mp4")?"m4a":"webm"),{type:recorder.mimeType}));if(r.mounted)message("Narração gravada e vinculada.");}catch(cause){if(r.mounted)failure(cause);}finally{if(r.mounted)setBusy("");}
+        const file=new File(chunks,"microfone."+ (recorder.mimeType.includes("mp4")?"m4a":"webm"),{type:recorder.mimeType});
+        try{await attachAudio(id,file);if(r.mounted)message("Narração gravada e vinculada.");finish(true);}catch(cause){finish(false);if(r.mounted){failure(cause);downloadStudioFile(file,file.name);}}finally{if(r.mounted)setBusy("");}
       };
       recorder.start();setBusy("record");r.timer=setTimeout(()=>{if(recorder.state==="recording")recorder.stop();},175000);
     } catch(cause){r.stream?.getTracks().forEach(track=>track.stop());if(r.mounted){failure(cause);setBusy("");}}
@@ -469,11 +544,12 @@ function StudioEditor({ uid }) {
     </ol>
   </>;
   return <div className="space-y-4">
+    {pendingLeave&&<StudioLeaveDialog pending={pendingLeave} busy={busy} working={leaveWorking} error={leaveError} onSave={()=>void finishLeave(true)} onDiscard={()=>void finishLeave(false)} onCancel={()=>{setPendingLeave(null);setLeaveError("");}}/>}
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="flex items-center gap-2 text-2xl font-bold"><Clapperboard className="text-brand"/> Estúdio do Órbit</h2><p className="text-sm text-slate-500">Dirija, narre e produza vídeos animados do Órbita.</p></div>
-      <Button disabled={!!busy} onClick={save}><Save size={17} className="mr-1 inline"/> Salvar no dispositivo</Button>
+      <div className="flex flex-wrap gap-2"><Button secondary disabled={!!busy} onClick={exportBackup}><Download size={16} className="inline"/> Exportar backup completo</Button><Button disabled={!!busy} onClick={save}><Save size={17} className="mr-1 inline"/> Salvar no dispositivo</Button></div>
     </div>
-    <p className={info}>{dirty?"Alterações não salvas — salve antes de sair.":"Projeto local por conta de administrador. Nenhum áudio ou captura é enviado ao Firebase."}</p>
+    <p className={info}>{dirty?(draftStatus==="protected"?"Rascunho protegido neste navegador · salve para atualizar o projeto definitivo.":draftStatus==="error"?"Não foi possível proteger o rascunho. Salve ou exporte o backup completo antes de sair.":"Protegendo alterações do rascunho…"):"Projeto local por conta de administrador. Nenhum áudio ou captura é enviado ao Firebase."}</p>
     {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{error}</p>}
     {status&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{status}</p>}
     <Card title="Projeto">
@@ -487,13 +563,14 @@ function StudioEditor({ uid }) {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={project.captions} onChange={event=>update({captions:event.target.checked})}/> Legendas no vídeo</label>
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <Button secondary onClick={exportScript}><Download size={16} className="inline"/> Exportar roteiro JSON</Button>
-          <label className="cursor-pointer rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600"><Upload size={16} className="inline"/> Importar roteiro<input type="file" accept=".json,application/json" className="sr-only" onChange={event=>{const file=event.target.files[0];event.target.value="";void importScript(file);}}/></label>
+          <label className="cursor-pointer rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600"><Upload size={16} className="inline"/> Importar backup ou roteiro<input aria-label="Importar backup ou roteiro" type="file" accept=".orbita-studio,.json,application/json,application/octet-stream" className="sr-only" onChange={event=>{const file=event.target.files[0];event.target.value="";void importScript(file);}}/></label>
           <Button secondary onClick={startBlankProject}><Eraser size={16} className="inline"/> Novo projeto em branco</Button>
-          <Button secondary onClick={()=>{if(globalThis.confirm("Carregar o exemplo com dois personagens da Play Bebidas? Isso substitui o roteiro atual, áudios e capturas."))replaceProject(createStudioProject(),"Modelo Play Bebidas carregado.");}}>Carregar exemplo em dupla · Play Bebidas</Button>
+          <Button secondary onClick={()=>requestReplacement(()=>replaceProject(createStudioProject(),"Modelo Play Bebidas carregado."),"Carregar o exemplo com dois personagens da Play Bebidas? Isso substitui o roteiro atual, áudios e capturas.")}>Carregar exemplo em dupla · Play Bebidas</Button>
         </div>
       </fieldset>
     </Card>
-    <div className="studio-editor-layout">
+    <StudioProjectTimeline scenes={project.scenes} selected={scene?.id} excluded={excludedScenes} busy={busy} onSelect={setSelected}/>
+    <div ref={editorLayout} className="studio-editor-layout">
     <div className="studio-editor-grid grid min-w-0 items-start gap-4" data-scenes-collapsed={scenePanelCollapsed}>
       <StudioScenePanel collapsed={scenePanelCollapsed} onToggle={()=>setScenePanelCollapsed(value=>!value)} actions={sceneActions} compactContent={compactScenes}>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

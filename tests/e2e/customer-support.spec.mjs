@@ -434,6 +434,7 @@ test("admin: menu lateral, roteiro por cenas em duas direções e suporte integr
     await expect(page.getByRole("heading",{name:"Seu roteiro está vazio",exact:true})).toBeVisible();
     await page.getByRole("button",{name:"Expandir menu lateral",exact:true}).click();
     await sidebar.getByRole("button",{name:"Central de suporte",exact:true}).click();
+    await page.getByRole("dialog",{name:"Salvar antes de continuar?"}).getByRole("button",{name:"Descartar e continuar",exact:true}).click();
     const content=page.locator("#platform-content");
     await expect(content.getByRole("heading",{level:1,name:"Central de suporte",exact:true})).toBeVisible();
     await expect(content.getByRole("button",{name:"Atualizar fila",exact:true})).toBeVisible();
@@ -580,4 +581,88 @@ test("proprietário recupera cadastro legado ausente e contagem pela fila real d
     for(const commandId of commandIds)clean.delete(db.doc("tenants/"+otherTenant+"/commandReceipts/"+commandId));
     await clean.commit();
   }
+});
+
+test("admin: alerta de suporte protege gravação, backup completo restaura captura e roteiro",async({browser})=>{
+  const {page,context}=await browserSession(browser,accounts.admin);
+  try{
+    await page.goto("/#/app");
+    const sidebar=page.locator("#platform-sidebar");
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    const all=page.getByLabel("Linha do tempo de todas as cenas",{exact:true});
+    await all.getByRole("button",{name:"Dirigir cena 3: Cadastro da empresa",exact:true}).click();
+    await expect(page.getByText("Cena 3 · direção",{exact:true})).toBeVisible();
+    const direction=page.locator("details").filter({has:page.getByText("Cena 3 · direção",{exact:true})});
+    if(!await direction.getByLabel("Título da cena",{exact:true}).isVisible())await direction.locator("summary").click();
+    await direction.getByLabel("Título da cena",{exact:true}).fill("Captura para recuperação");
+    const scenePanel=page.getByRole("region",{name:"Roteiro por cenas",exact:true});
+    await page.locator(".studio-editor-grid").evaluate(grid=>window.scrollTo(0,grid.getBoundingClientRect().top+window.scrollY+180));
+    await expect.poll(async()=>{
+      const panelBox=await scenePanel.boundingBox(),header=await page.locator(".orbita-workspace-header").boundingBox();
+      return panelBox.y>=header.y+header.height-1&&panelBox.y<=header.y+header.height+24;
+    }).toBe(true);
+    const real=page.locator("details").filter({has:page.getByText("Tela real do Órbita",{exact:true})});
+    if(!await real.getByRole("button",{name:"Gravar tela / aba",exact:true}).isVisible())await real.locator("summary").click();
+    await expect(real.getByRole("button",{name:"Gravar tela / aba",exact:true})).toBeVisible();
+    // A real MediaRecorder receives a synthetic canvas stream so CI never
+    // needs permission to capture the display or microphone of a person.
+    await page.evaluate(()=>{
+      navigator.mediaDevices.getDisplayMedia=async()=>{
+        const canvas=document.createElement("canvas");canvas.width=320;canvas.height=180;
+        const ctx=canvas.getContext("2d");let frame=0;
+        const draw=()=>{ctx.fillStyle=frame++%2?"#147d64":"#123456";ctx.fillRect(0,0,320,180);};
+        draw();const stream=canvas.captureStream(24);const timer=setInterval(draw,40);
+        const track=stream.getVideoTracks()[0];const stop=track.stop.bind(track);
+        track.stop=()=>{clearInterval(timer);stop();};
+        return stream;
+      };
+    });
+    await real.getByRole("checkbox",{name:"Microfone",exact:true}).uncheck();
+    await real.getByRole("button",{name:"Gravar tela / aba",exact:true}).click();
+    await expect(real.getByRole("button",{name:"Finalizar captura",exact:true})).toBeVisible();
+    const support=page.getByRole("button",{name:/^Abrir suporte/});
+    await expect(support).toBeVisible();
+    await support.click();
+    const guard=page.getByRole("dialog",{name:"Salvar antes de continuar?"});
+    await expect(guard.getByRole("button",{name:"Finalizar, salvar e continuar",exact:true})).toBeVisible();
+    await guard.getByRole("button",{name:"Continuar editando",exact:true}).click();
+    await expect(real.getByRole("button",{name:"Finalizar captura",exact:true})).toBeVisible();
+    await page.waitForTimeout(1100);
+    await support.click();
+    await guard.getByRole("button",{name:"Finalizar, salvar e continuar",exact:true}).click();
+    await expect(page).toHaveURL(/#\/suporte/, {timeout:60000});
+    await page.goto("/#/app");
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    await all.getByRole("button",{name:"Dirigir cena 3: Captura para recuperação",exact:true}).click();
+    const [backup]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Exportar backup completo",exact:true}).click()]);
+    expect(backup.suggestedFilename()).toMatch(/\.orbita-studio$/);
+    const backupPath=await backup.path();
+    const project=page.locator("details").filter({has:page.getByText("Projeto",{exact:true})});
+    if(!await project.getByLabel("Título do vídeo",{exact:true}).isVisible())await project.locator("summary").click();
+    await project.getByLabel("Título do vídeo",{exact:true}).fill("Alteração que vai ser descartada");
+    await expect(page.getByText(/Rascunho protegido neste navegador/)).toBeVisible();
+    // A reload should restore the recovery draft even if the user forced exit.
+    page.once("dialog",dialog=>dialog.accept());
+    await page.reload();
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    await expect(page.getByText(/Rascunho recuperado automaticamente/)).toBeVisible();
+    if(!await project.getByLabel("Título do vídeo",{exact:true}).isVisible())await project.locator("summary").click();
+    await expect(project.getByLabel("Título do vídeo",{exact:true})).toHaveValue("Alteração que vai ser descartada");
+    await project.getByLabel("Importar backup ou roteiro",{exact:true}).setInputFiles({name:backup.suggestedFilename(),mimeType:"application/octet-stream",buffer:await readFile(backupPath)});
+    await guard.getByRole("button",{name:"Descartar e continuar",exact:true}).click();
+    await expect(page.getByText("Backup completo restaurado, incluindo capturas e áudios.",{exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Salvar no dispositivo",exact:true}).click();
+    await expect(page.getByText("Projeto, capturas e áudios salvos neste navegador.",{exact:true})).toBeVisible();
+    const recovered=await page.evaluate(async uid=>{
+      const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("orbita-director-studio-v1",2);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+      const value=await new Promise((resolve,reject)=>{const r=db.transaction("projects").objectStore("projects").get(uid);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+      db.close();
+      const media=value.scenes[2].media;
+      return {name:value.name,title:value.scenes[2].title,size:media.size,magic:[...new Uint8Array(await media.slice(0,4).arrayBuffer())]};
+    },accounts.admin.uid);
+    expect(recovered.name).not.toBe("Alteração que vai ser descartada");
+    expect(recovered.title).toBe("Captura para recuperação");
+    expect(recovered.size).toBeGreaterThan(0);
+    expect(recovered.magic).toEqual([0x1a,0x45,0xdf,0xa3]);
+  }finally{await context.close();}
 });

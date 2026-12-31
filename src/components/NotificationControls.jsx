@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { Bell, MessageCircle } from "lucide-react";
 import { firebase, isFirebase } from "../infrastructure/firebase";
+import { requestStudioNavigation } from "../application/studioNavigation";
 import { NotificationPreferences } from "./NotificationPreferences";
 import { markSupportTicketsSeen, shouldShowSupportShortcut, unreadSupportTickets } from "../domain/supportIndicator";
 
@@ -75,6 +76,7 @@ export function NotificationControls({ user, tenantId = "" }) {
   const showSupport = shouldShowSupportShortcut(tickets, seenByTicket);
 
   function openSupport() {
+    requestStudioNavigation(()=>{
     const nextSeen = markSupportTicketsSeen(tickets, seenByTicket);
     try {
       localStorage.setItem(seenKey(user.uid), JSON.stringify(nextSeen));
@@ -83,6 +85,7 @@ export function NotificationControls({ user, tenantId = "" }) {
     }
     setSupportState((current) => ({ ...current, uid: user.uid, seenByTicket: nextSeen }));
     window.location.assign(`/#/suporte?tenantId=${encodeURIComponent(tenantId)}`);
+    });
   }
 
   return (

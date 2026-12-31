@@ -1,3 +1,11 @@
+## 0.93.0
+
+- Estúdio: confirmação antes de sair para suporte, menu, troca de empresa, logout ou rota com rascunho/operação em andamento; finalizar a gravação e salvar antes da saída, descartar ou continuar editando.
+- Recuperação automática local em IndexedDB, independente do último salvamento explícito, com proteção imediata dos arquivos vinculados e aviso se o armazenamento falhar.
+- Backup completo importável (.orbita-studio) com roteiro, configurações, vídeos, imagens, áudios e edição não destrutiva; JSON de texto continua disponível para ferramentas de narração.
+- Linha do tempo geral acima do roteiro, seleção sincronizada e painel de cenas fixado abaixo do cabeçalho em telas largas, com rolagem interna; layout empilhado em telas estreitas.
+- Alterações apenas no frontend; não exige deploy de Functions.
+
 ## 0.92.0
 
 - Administração: o espelho passa a abrir o painel real do Órbita em um ambiente isolado, preservando os módulos, as permissões, a configuração do site, a aparência e os dados operacionais disponíveis no Firebase para o perfil selecionado.
