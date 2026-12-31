@@ -323,7 +323,7 @@ function StudioEditor({ uid }) {
         patchScene(id,{media:file,mediaType:type,mediaName:file.name||"Captura do sistema",mediaSeconds:seconds,timeline,...(capturedAudio!==null?{duration:Math.max(2,seconds)}:{})});
         message(type==="image"?"Foto vinculada à cena. Revise as legendas e informações sensíveis antes de publicar.":"Captura vinculada à cena. Revise se há informações sensíveis antes de publicar.");return true;
       }
-    }catch(cause){if(runtime.current.mounted){failure(cause);if(capturedAudio!==null)downloadStudioFile(file,file.name);}}
+    }catch(cause){if(runtime.current.mounted){failure(cause);if(capturedAudio!==null&&file.size)downloadStudioFile(file,file.name);}}
     finally{if(runtime.current.mounted)setBusy("");}
   }
   function confirmCaptureReplacement() {
@@ -383,6 +383,7 @@ function StudioEditor({ uid }) {
         const seconds=clock.finish();cleanup();if(!r.mounted){finish(false);return;}
         if(oversized){failure(new Error("Captura excedeu 100 MB. Grave um trecho menor."));setBusy("");finish(false);return;}
         const type=recorder.mimeType||mime;
+        if(!chunks.length){failure(new Error("O navegador não gerou dados para a captura. Confira o compartilhamento e as fontes de áudio; o projeto anterior foi preservado."));setBusy("");finish(false);return;}
         void attachMedia(new File(chunks,"captura-orbita."+(type.includes("mp4")?"mp4":"webm"),{type}),id,seconds,hasAudio).then(value=>finish(value===true),()=>finish(false));
       };
       recorder.start(500);clock.resume();setCaptureElapsed(0);setBusy("screenRecord");

@@ -617,8 +617,12 @@ test("admin: alerta de suporte protege gravação, backup completo restaura capt
         if(audio){
           const audioContext=new AudioContext();await audioContext.resume();
           const destination=audioContext.createMediaStreamDestination();
+          // Feed real samples into the synthetic audio stream. An unconnected
+          // destination can yield no audio packets and stall the WebM muxer.
+          const tone=audioContext.createOscillator(),gain=audioContext.createGain();
+          tone.frequency.value=440;gain.gain.value=.02;tone.connect(gain).connect(destination);tone.start();
           const audioTrack=destination.stream.getAudioTracks()[0],stopAudio=audioTrack.stop.bind(audioTrack);
-          audioTrack.stop=()=>{stopAudio();if(audioContext.state!=="closed")void audioContext.close();};
+          audioTrack.stop=()=>{stopAudio();if(audioContext.state!=="closed"){tone.stop();void audioContext.close();}};
           stream.addTrack(audioTrack);
         }
         return stream;
@@ -628,14 +632,14 @@ test("admin: alerta de suporte protege gravação, backup completo restaura capt
     await real.getByRole("checkbox",{name:/Áudio da janela/}).check();
     await real.getByRole("button",{name:"Gravar tela / aba",exact:true}).click();
     await expect(real.getByRole("button",{name:"Finalizar captura",exact:true})).toBeVisible();
-    await page.waitForTimeout(850);
+    await page.waitForTimeout(1500);
     await real.getByRole("button",{name:"Pausar gravação",exact:true}).click();
     await expect(real.getByText("Gravação pausada",{exact:true})).toBeVisible();
     const frozenTime=await real.getByLabel("Tempo gravado",{exact:true}).textContent();
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(3500);
     await expect(real.getByLabel("Tempo gravado",{exact:true})).toHaveText(frozenTime);
     await real.getByRole("button",{name:"Retomar gravação",exact:true}).click();
-    await page.waitForTimeout(950);
+    await page.waitForTimeout(1500);
     await real.getByRole("button",{name:"Pausar gravação",exact:true}).click();
     const support=page.getByRole("button",{name:/^Abrir suporte/});
     await expect(support).toBeVisible();
@@ -648,6 +652,7 @@ test("admin: alerta de suporte protege gravação, backup completo restaura capt
     await page.waitForTimeout(1100);
     await support.click();
     await guard.getByRole("button",{name:"Finalizar, salvar e continuar",exact:true}).click();
+    await expect(guard).not.toBeVisible({timeout:20000});
     await expect(page).toHaveURL(/#\/suporte/, {timeout:60000});
     await page.goto("/#/app");
     await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
@@ -709,7 +714,7 @@ test("admin: alerta de suporte protege gravação, backup completo restaura capt
     expect(recovered.magic).toEqual([0x1a,0x45,0xdf,0xa3]);
     expect(recovered.originalAudio).toBe(true);
     expect(recovered.seconds).toBeGreaterThan(1);
-    expect(recovered.seconds).toBeLessThan(4);
+    expect(recovered.seconds).toBeLessThan(6);
     expect(recovered.photoType).toBe("image");
     expect(recovered.photoMagic).toEqual([137,80,78,71,13,10,26,10]);
     expect(recovered.caption).toBe("Legenda da foto");
