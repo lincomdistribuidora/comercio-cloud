@@ -152,7 +152,7 @@ test("generated Bash simulation creates a local branch without remote and preser
     assert.match(git("status","--short"),/pending.txt/);
   } catch(error) {
     try {rmSync(directory,{recursive:true,force:true,maxRetries:3,retryDelay:200});}
-    catch(cleanupError){throw new AggregateError([error,cleanupError],`Simulation failed: ${error.message}; cleanup failed: ${cleanupError.message}`);}
+    catch(cleanupError){throw new AggregateError([error,cleanupError],`Simulation failed: ${error.message}; cleanup failed: ${cleanupError.message}`,{cause:cleanupError});}
     throw error;
   }
   rmSync(directory,{recursive:true,force:true,maxRetries:3,retryDelay:200});
