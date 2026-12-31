@@ -1,3 +1,7 @@
+
+## 0.90.1
+
+- Segurança: atualiza minimatch, glob, rimraf e dependências transitivas nos lockfiles para corrigir novos avisos moderados da auditoria npm; mantém Node 22 e o bloqueio de qualidade. O pacote compartilhado de Functions mudou: validar o inventário e programar a atualização gradual das Functions implantadas, priorizando command, workspace e supportTickets para a sincronização e o suporte.
 ## 0.90.0
 
 - Suporte: anexos de qualquer formato limitados a 10 por chamado e 20 MB por arquivo, preservando o nome e extensão. Arquivos novos são opacos, sem visualização executável. Download autenticado em blocos (sem depender de URL assinada), opção de nome/ extensão e inclusão em chamado já existente.
