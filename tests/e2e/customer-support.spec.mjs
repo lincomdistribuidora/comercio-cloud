@@ -1,21 +1,16 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { accounts, password, seed, adminServices, tenant, otherTenant, ticket } from "./fixture.mjs";
+import { accounts, seed, adminServices, tenant, otherTenant, ticket } from "./fixture.mjs";
 
 const url="/#/suporte?tenantId="+tenant;
 async function login(page,account,path=url) {
   await page.goto(path);
-  const form=page.locator("form").filter({has:page.locator('input[name="email"]')});
-  const email=form.getByRole("textbox",{name:"E-mail",exact:true});
-  await expect(form.getByRole("button",{name:"Continuar com e-mail",exact:true})).toBeVisible({timeout:60000});
-  await email.fill(account.email);
-  await form.getByRole("button",{name:"Continuar com e-mail",exact:true}).click();
-  // The existing user branch must be selected; a wrong fixture must not create
-  // a new account. Assert the actual localized label and password mode.
-  await expect(form.getByText("Encontramos sua conta. Informe sua senha para entrar.",{exact:true})).toBeVisible();
-  await form.locator('input[name="password"][autocomplete="current-password"]').fill(password);
-  await form.getByRole("button",{name:"Entre no seu negócio",exact:true}).click();
-  await expect(form).toHaveCount(0,{timeout:30000});
+  const google=page.getByRole("button",{name:"Continuar com Google",exact:true});
+  await expect(google).toBeVisible({timeout:60000});
+  await expect(page.locator('input[name="email"]')).toHaveCount(0);
+  const [popup]=await Promise.all([page.waitForEvent("popup"),google.click()]);
+  await popup.locator(".js-reuse-account").filter({hasText:account.email}).click();
+  await expect(google).toHaveCount(0,{timeout:30000});
 }
 async function browserSession(browser,account,path=url) {
   const context=await browser.newContext({baseURL:"http://127.0.0.1:4178",locale:"pt-BR",serviceWorkers:"block",viewport:{width:1440,height:900}});
@@ -765,3 +760,28 @@ test("admin: alerta de suporte protege gravação, backup completo restaura capt
     expect(recovered.duration).toBe(12);
   }finally{await context.close();}
 });
+
+
+test("entrada pública Google e workspace DEV isolado do comercial", async ({browser})=>{
+  const {page,context}=await browserSession(browser,accounts.developer,"/#/desenvolvedores/portal");
+  try {
+    await expect(page.getByRole("heading",{name:"Sua jornada de desenvolvimento"})).toBeVisible();
+    const sidebar=page.getByRole("complementary",{name:"Desenvolvedor"});
+    await expect(sidebar.getByText("Meus projetos e templates",{exact:true})).toBeVisible();
+    await expect(sidebar.getByText("Manual · Desenvolvimento e deploy",{exact:true})).toHaveCount(0);
+    await sidebar.getByText("Meus projetos e templates",{exact:true}).click();
+    await expect(page.getByRole("heading",{name:"Meus projetos e templates",level:2})).toBeVisible();
+    await page.getByLabel("Nome do projeto",{exact:true}).fill("Template E2E");
+    await page.getByLabel("Segmento",{exact:true}).fill("Comércio");
+    await page.getByLabel("Descrição",{exact:true}).fill("Template exclusivamente fictício.");
+    await page.getByRole("button",{name:"Salvar projeto",exact:true}).click();
+    await expect(page.getByText("Projeto salvo.",{exact:true})).toBeVisible();
+    await page.goto("/#/parceiros/portal");
+    await expect(page.getByRole("button",{name:"Ativar este perfil",exact:true})).toBeVisible();
+    const {db}=await adminServices();
+    assertProfiles(await db.doc("partners/"+accounts.developer.uid).get());
+  } finally {await context.close();}
+});
+function assertProfiles(snapshot) {
+  expect(snapshot.get("profiles")).toEqual({commercial:false,developer:true});
+}

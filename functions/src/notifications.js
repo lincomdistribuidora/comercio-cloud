@@ -6,7 +6,7 @@ import { classifyAccountRoles } from "./domain/accountRoles.js";
 import { isPlatformOperator } from "./domain/platformOperator.js";
 
 const categories = ["platform", "products", "support", "billing", "sales"];
-const audiences = ["all", "cliente", "socio"];
+const audiences = ["all", "cliente", "socio", "desenvolvedor"];
 const defaults = Object.freeze({ platform: true, products: true, support: true, billing: true, sales: true });
 
 function fail(message, code = "invalid-argument") {

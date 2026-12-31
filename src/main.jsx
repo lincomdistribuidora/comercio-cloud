@@ -13,6 +13,7 @@ const PartnerEntryGate = lazy(() => import("./components/PartnerEntryGate").then
 const CommercialPlans = lazy(() => import("./pages/CommercialPlans").then(module => ({ default: module.CommercialPlans })));
 const PartnerPortal = lazy(() => import("./pages/PartnerPortal").then(module => ({ default: module.PartnerPortal })));
 const PublicPartnerCatalog = lazy(() => import("./pages/PublicPartnerCatalog").then(module => ({ default: module.PublicPartnerCatalog })));
+const DeveloperLanding = lazy(() => import("./pages/DeveloperLanding").then(module => ({ default: module.DeveloperLanding })));
 const PartnerLanding = lazy(() => import("./pages/PartnerLanding").then(module => ({ default: module.PartnerLanding })));
 const SponsorPage = lazy(() => import("./pages/SponsorPage").then(module => ({ default: module.SponsorPage })));
 const Support = lazy(() => import("./pages/Support").then(module => ({ default: module.Support })));
@@ -34,7 +35,7 @@ function Root() {
     const update = () => {
       const nextRoute = currentRoute();
       setRoute(nextRoute);
-      if (nextRoute === "parceiros" || nextRoute.startsWith("parceiros/")) {
+      if (nextRoute === "parceiros" || nextRoute.startsWith("parceiros/") || nextRoute.startsWith("desenvolvedores")) {
         window.scrollTo({ top: 0, left: 0 });
       }
     };
@@ -54,7 +55,13 @@ function Root() {
   if (isFirebase && route === "parceiros") return <Suspense fallback={loadingScreen}><PartnerLanding /></Suspense>;
   if (isFirebase && route.startsWith("parceiros/catalogo/")) return <Suspense fallback={loadingScreen}><PublicPartnerCatalog /></Suspense>;
   if (isFirebase && (route === "patrocinador" || route.startsWith("patrocinador/"))) return <Suspense fallback={loadingScreen}><SponsorPage /></Suspense>;
-  if (isFirebase && partnerPath) return <Suspense fallback={loadingScreen}><PartnerPortal /></Suspense>;
+  if (isFirebase && route === "desenvolvedores") return <Suspense fallback={loadingScreen}><DeveloperLanding /></Suspense>;
+  if (isFirebase && (route === "desenvolvedores/portal" || route === "desenvolvedores/login")) return <Suspense fallback={loadingScreen}><PartnerPortal key="developer" developer /></Suspense>;
+  if (isFirebase && partnerPath) {
+    const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
+    const developer = params.get("perfil") === "desenvolvedor" || params.has("github_oauth");
+    return <Suspense fallback={loadingScreen}><PartnerPortal key={developer ? "developer" : "partner"} developer={developer} /></Suspense>;
+  }
   if (isFirebase && route === "planos") return <Suspense fallback={loadingScreen}><CommercialPlans /></Suspense>;
   return <Suspense fallback={loadingScreen}><PartnerEntryGate><App /></PartnerEntryGate></Suspense>;
 }

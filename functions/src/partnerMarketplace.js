@@ -1,3 +1,4 @@
+import { collaborationProfiles } from "./domain/collaborationProfiles.js";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
@@ -102,7 +103,7 @@ export const partnerMarketplace = onCall(
         .get();
       return {
         sellers: snapshot.docs
-          .filter(doc => !["inactive_unpaid", "canceled_by_customer"].includes(doc.get("status")))
+          .filter(doc => collaborationProfiles(doc.get("profiles")).commercial && !["inactive_unpaid", "canceled_by_customer"].includes(doc.get("status")))
           .map(doc => publicSeller(doc.id, doc.data()))
           .filter(seller => seller.whatsappEnabled || seller.inAppEnabled)
           .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
@@ -124,7 +125,7 @@ export const partnerMarketplace = onCall(
 
     if (action === "configure-seller") {
       const partner = await partnerRef.get();
-      if (!partner.exists) fail("Cadastre-se como sócio primeiro.", "failed-precondition");
+      if (!partner.exists || !collaborationProfiles(partner.get("profiles")).commercial) fail("Ative o perfil comercial.", "permission-denied");
       const submitted = req.data?.seller || {};
       const contact = partner.get("contact") || {};
       const seller = {
@@ -157,7 +158,7 @@ export const partnerMarketplace = onCall(
             developerPercent < 0 || sellerPercent < 0 || developerPercent + sellerPercent !== 50) {
           fail("A divisão do Time deve totalizar os 50% de participação do parceiro Órbita.");
         }
-        const devProfile = await db.collection("developerContributions").doc(uid).get();
+        const devProfile = await db.collection("developerContributors").doc(uid).get();
         if (!devProfile.exists || devProfile.get("status") !== "active") {
           fail("Ative primeiro um perfil de desenvolvedor Órbita para configurar a participação do desenvolvedor.", "failed-precondition");
         }
@@ -177,7 +178,7 @@ export const partnerMarketplace = onCall(
         await partnerRef.update({ commercialTerms: { ...terms, updatedAt: FieldValue.serverTimestamp() } });
         return { saved: true, terms };
       }
-      const devProfile = await db.collection("developerContributions").doc(uid).get();
+      const devProfile = await db.collection("developerContributors").doc(uid).get();
       if (!devProfile.exists || devProfile.get("status") !== "active") {
         fail("Ative primeiro seu perfil de desenvolvedor Órbita para configurar o modelo direto.", "failed-precondition");
       }
@@ -279,7 +280,7 @@ export const partnerMarketplace = onCall(
 
     if (action === "inbox") {
       const partner = await partnerRef.get();
-      if (!partner.exists || partner.get("sellerProfile.enabled") !== true ||
+      if (!partner.exists || !collaborationProfiles(partner.get("profiles")).commercial || partner.get("sellerProfile.enabled") !== true ||
           partner.get("sellerProfile.inAppEnabled") !== true) {
         fail("Ative o recebimento de mensagens na página Vendas Órbita.", "failed-precondition");
       }

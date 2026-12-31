@@ -1,3 +1,10 @@
+## 0.96.0
+
+- Entrada pública separada para proprietário, sócio, desenvolvedor e administração; Google para clientes, sócios e desenvolvedores, preservando acesso administrativo legado.
+- Área DEV independente com onboarding, GitHub, documentação, qualidade, inventário e portfólio, preservando aprovação e permissões existentes.
+- Vitrine pública de templates aprovados e propostas privadas de contribuição, com preço e participação por projeto. Sem cobrança automática, contrato ou deploy.
+- Perfis acumuláveis mediante ativação explícita, sem apagar vínculos anteriores; testes de isolamento e regressão.
+
 ## 0.95.1
 
 - Estúdio: inicialização da faixa de áudio com PCM silencioso antes da espera pelo primeiro bloco codificado; narração e relógio do filme continuam aguardando o codificador.

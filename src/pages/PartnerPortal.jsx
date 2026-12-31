@@ -17,6 +17,7 @@ import { NotificationPreferences } from "../components/NotificationPreferences";
 import { FunctionsInventory } from "../components/FunctionsInventory";
 import { DeveloperSetupGuide } from "../components/DeveloperSetupGuide";
 import { DeveloperQualityTimeline } from "../components/DeveloperQualityTimeline";
+import { DeveloperProjects } from "../components/DeveloperProjects";
 import { DeveloperPortfolioEditor } from "../components/DeveloperPortfolioEditor";
 import { LoadingSplash } from "../components/LoadingSplash";
 import { AppVersion } from "../components/AppVersion";
@@ -31,7 +32,7 @@ import { Button } from "../components/ui";
 import {
   LayoutDashboard, Users, Wallet, Link2, Palette, Package, Building2,
   Moon, Sun, Copy, ExternalLink, Sparkles, Globe, ShoppingBag,
-  Warehouse, Home, LifeBuoy, CheckCircle2, Bell, Scissors, CalendarDays, Award, Code2, Menu, Search, Contact, LogOut,
+  Warehouse, Home, LifeBuoy, CheckCircle2, ClipboardList, Bell, Scissors, CalendarDays, Award, Code2, Menu, Search, Contact, LogOut,
 } from "lucide-react";
 
 const ICON_BY_MODULE = { products: Package, sales: ShoppingBag, stock: Warehouse, customers: Users, suppliers: Building2, team: Users, finance: Wallet, reports: LayoutDashboard, website: Globe, menus: Globe, employee_vouchers: Wallet, property_management: Home, quality: CheckCircle2, services: Scissors, appointments: CalendarDays, loyalty: Award };
@@ -59,21 +60,17 @@ const DEFAULT_CATALOG = {
 };
 const money = cents => (cents / 100).toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
 
-export function PartnerPortal() {
+export function PartnerPortal({ developer = false }) {
   const { t } = useTranslation();
-  const requestedProfile = new URLSearchParams(window.location.hash.split("?")[1] || "").get("perfil");
   const [user, setUser] = useState(undefined);
-  const [enrollment, setEnrollment] = useState(null);
   useEffect(() => repository.observe(setUser), []);
   if (user === undefined) return <LoadingSplash message={t("partnerPortal.loadingPartner")} />;
-  if (!user) return <Auth partner initialRegister defaultRole={requestedProfile === "desenvolvedor" ? "developer" : "commercial"} onPartnerEnrolled={(data, uid) => setEnrollment({ uid, code:data.code })} />;
-  // Authentication and enrollment changes get a new workspace instance.
-  // Forms, requests and private partner data must not survive a user change.
-  const enrollmentCode = enrollment?.uid === user.uid ? enrollment.code : "";
-  return <PartnerWorkspace key={user.uid + ":" + (enrollmentCode || "")} user={user} requestedProfile={requestedProfile} />;
+  if (!user) return <Auth area={developer ? "developer" : "partner"} />;
+  if (user.orbitaEmployee) return <main className="mx-auto max-w-xl p-8"><p role="alert">{t("access.employeeDenied")}</p><Button type="button" onClick={()=>repository.logout()}>{t("logout")}</Button></main>;
+  return <PartnerWorkspace key={user.uid + ":" + developer} user={user} developer={developer} />;
 }
 
-function PartnerWorkspace({ user, requestedProfile }) {
+function PartnerWorkspace({ user, developer }) {
   const { t } = useTranslation();
   const userUid = user.uid;
   const mounted = useRef(false);
@@ -81,7 +78,7 @@ function PartnerWorkspace({ user, requestedProfile }) {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  const [page, setPage] = useState("overview");
+  const [page, setPage] = useState(developer ? "developer" : "overview");
   const [sidebarCollapsed,setSidebarCollapsed] = useState(() => localStorage.getItem("orbita-partner-sidebar") === "true");
   const [navSearch,setNavSearch] = useState("");
   const [mobileMenu,setMobileMenu] = useState(false);
@@ -94,12 +91,12 @@ function PartnerWorkspace({ user, requestedProfile }) {
   const [selectedIndustry, setSelectedIndustry] = useState("distributor");
   const [quoteSelection, setQuoteSelection] = useState(() => createQuoteSelection("distributor"));
   const [profileLoading, setProfileLoading] = useState(true);
+  const [profileFailed, setProfileFailed] = useState(false);
   const [hasClientWorkspace, setHasClientWorkspace] = useState(false);
   const [clientProfileStatus, setClientProfileStatus] = useState("loading");
-  const [code, setCode] = useState("");
-  const report = reportResult?.code === code ? reportResult.data : null;
-  const reportError = reportResult?.code === code ? reportResult.error : "";
-  const [contact, setContact] = useState({name:"",phone:""});
+  const [enrollmentCode, setCode] = useState("");
+
+  const [contact, setContact] = useState({name:user.name || "",phone:""});
   const [payout, setPayout] = useState({pixKeyType:"cpf",pixKey:"",pixKeyMasked:"",verificationStatus:"not-provided"});
   const [notice,setNotice] = useState("");
   const [error,setError] = useState("");
@@ -111,10 +108,17 @@ function PartnerWorkspace({ user, requestedProfile }) {
   const [devUsername, setDevUsername] = useState("");
   const [devSettledCode, setDevSettledCode] = useState("");
   const [devRefreshing, setDevRefreshing] = useState(false);
-  const devLoading = Boolean(code && devSettledCode !== code) || devRefreshing;
   const [devBusy, setDevBusy] = useState(false);
-  const [collaboration, setCollaboration] = useState(() => ({profiles:{commercial:requestedProfile !== "desenvolvedor",developer:requestedProfile === "desenvolvedor"},contribution:{wantsFinancialContribution:true,model:"orbita_standard",annualBonusEligible:true}}));
+  const [collaboration, setCollaboration] = useState(() => ({profiles:{commercial:!developer,developer},contribution:{wantsFinancialContribution:true,model:"orbita_standard",annualBonusEligible:true}}));
   const [collaborationBusy, setCollaborationBusy] = useState(false);
+  const role = developer ? "developer" : "commercial";
+  const code = collaboration.profiles[role] === true ? enrollmentCode : "";
+  const missingRole = Boolean(enrollmentCode && !code);
+  const report = reportResult?.code === code ? reportResult.data : null;
+  const reportError = reportResult?.code === code ? reportResult.error : "";
+  const devLoading = Boolean(code && devSettledCode !== code) || devRefreshing;
+  const areaTitle = t(developer ? "access.developer.title" : "partner.center");
+
   const emulatorGithubLink = import.meta.env.MODE === "emulator" || import.meta.env.VITE_USE_EMULATORS === "true";
 
   useEffect(() => {
@@ -153,7 +157,7 @@ function PartnerWorkspace({ user, requestedProfile }) {
         setPayout({pixKeyType:data.payout?.pixKeyType || "cpf",pixKey:"",pixKeyMasked:data.payout?.pixKeyMasked || "",verificationStatus:data.payout?.verificationStatus || "not-provided"});
         setCollaboration({profiles:data.profiles || {commercial:true,developer:false},contribution:data.contribution || {wantsFinancialContribution:true,model:"orbita_standard",annualBonusEligible:true}});
       })
-      .catch(e => { if(active) setError(e.message); })
+      .catch(e => { if(active) { setError(e.message); setProfileFailed(true); } })
       .finally(() => { if(active) setProfileLoading(false); });
     return () => { active = false; };
   },[userUid]);
@@ -170,21 +174,29 @@ function PartnerWorkspace({ user, requestedProfile }) {
     return () => { active = false; };
   }, [userUid]);
   useEffect(() => {
-    if (!code) return;
+    if (!code || developer) return;
     let active = true;
     httpsCallable(firebase.functions,"partnerReport")({})
       .then(({data}) => { if(active) setReportResult({code, data, error:""}); })
       .catch(e => { if(active) setReportResult({code, data:null, error:e.message}); });
     return () => { active = false; };
-  },[userUid,code]);
+  },[userUid,code,developer]);
 
   async function enroll(update=false) {
     setBusy(true); setError(""); setNotice("");
     try {
-      const response = await httpsCallable(firebase.functions,"partnerEnrollment")({contact,profiles:collaboration.profiles,contribution:collaboration.contribution});
+      const response = await httpsCallable(firebase.functions,"partnerEnrollment")(update ? {contact} : {contact,profiles:collaboration.profiles,contribution:collaboration.contribution});
       setContact(response.data.contact || {name:"",phone:""}); setCode(response.data.code);
+      if (response.data.profiles) setCollaboration(current=>({...current,profiles:response.data.profiles,contribution:response.data.contribution || current.contribution}));
       setNotice(update ? t("partnerPortal.saveContactUpdated") : t("partnerPortal.enrollmentCompleted"));
     } catch(e) { setError(e.message); } finally { setBusy(false); }
+  }
+  async function activateRole() {
+    setBusy(true); setError("");
+    try {
+      const {data} = await httpsCallable(firebase.functions,"partnerEnrollment")({action:"activateProfile",role});
+      setCollaboration(current=>({...current,profiles:data.profiles}));
+    } catch(cause) { setError(cause.message); } finally {setBusy(false);}
   }
   async function saveAppearance(event) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
@@ -232,7 +244,7 @@ function PartnerWorkspace({ user, requestedProfile }) {
   }
 
   const fetchDeveloperProfile = useCallback((isActive) => {
-    if (!code) return Promise.resolve();
+    if (!code || !developer) return Promise.resolve();
     return httpsCallable(firebase.functions, "developerContributions")({ action: "status" }).then(({ data }) => {
       if (!isActive()) return;
       const next = data?.profile || { status: "not_requested", githubUsername: "", branchName: "" };
@@ -244,14 +256,14 @@ function PartnerWorkspace({ user, requestedProfile }) {
         if (oauthStatus === "connected") setNotice(t("partnerPortal.githubVerified"));
         else if (oauthStatus === "cancelled") setNotice(t("partnerPortal.githubCancelled"));
         else setError(t("partnerPortal.githubLinkFailed"));
-        window.history.replaceState(null, "", window.location.pathname + window.location.search + hashParts[0]);
+        window.history.replaceState(null, "", window.location.pathname + window.location.search + "#/desenvolvedores/portal");
       }
     }).catch(cause => {
       if (isActive()) setError(cause.message || t("partnerPortal.devProfileFailed"));
     }).finally(() => {
       if (isActive()) setDevSettledCode(code);
     });
-  }, [code, t]);
+  }, [code, t, developer]);
   useEffect(() => {
     let active = true;
     void fetchDeveloperProfile(() => active);
@@ -376,7 +388,7 @@ function PartnerWorkspace({ user, requestedProfile }) {
   async function saveCollaboration(event) {
     event.preventDefault(); setCollaborationBusy(true); setError(""); setNotice("");
     try {
-      const {data} = await httpsCallable(firebase.functions,"partnerEnrollment")({action:"collaboration",profiles:collaboration.profiles,contribution:collaboration.contribution});
+      const {data} = await httpsCallable(firebase.functions,"partnerEnrollment")({action:"collaboration",contribution:collaboration.contribution});
       setCollaboration({profiles:data.profiles,contribution:data.contribution});
       setNotice(t("partnerPortal.collaborationSaved"));
     } catch(e) { setError(e.message || t("partnerPortal.collaborationFailed")); }
@@ -391,7 +403,7 @@ function PartnerWorkspace({ user, requestedProfile }) {
   const catalogUrl = code ? new URL("/#/parceiros/catalogo/" + code,window.location.origin).href : "";
   const whatsapp = contact.phone ? "https://wa.me/" + contact.phone.replace(/\D/g,"") + "?text=" + encodeURIComponent(t("partnerPortal.whatsappGreeting")) : "";
 
-  const pages = [
+  const partnerPages = [
     ["overview","partner.nav.overview",LayoutDashboard],
     ["referrals","partner.nav.referrals",Users],
     ["modules","partner.nav.modules",Package],
@@ -403,14 +415,26 @@ function PartnerWorkspace({ user, requestedProfile }) {
     ["payout","partner.nav.payout",Wallet],
     ["appearance","partner.nav.appearance",Palette],
     ["personal","sidebar.myProfile",Contact],
-    ["developer","partner.nav.developer",Code2],
     ["collaboration","partner.nav.collaboration",Users],
     ["sales","partner.nav.sales",ShoppingBag],
   ];
+  const pages = developer ? [
+    ["developer","developerWorkspace.onboarding",Code2],
+    ["projects","developerWorkspace.projects",Package],
+    ["guide","developerWorkspace.guide",ClipboardList],
+    ["quality","developerWorkspace.quality",CheckCircle2],
+    ["inventory","developerWorkspace.inventory",Warehouse],
+    ["portfolio","developerWorkspace.portfolio",Contact],
+    ["collaboration","developerWorkspace.terms",Users],
+    ["alerts","partner.nav.alerts",Bell],
+    ["payout","partner.nav.payout",Wallet],
+    ["personal","sidebar.myProfile",Contact],
+    ["appearance","partner.nav.appearance",Palette],
+  ].filter(([id])=>devProfile.status==="active" || !["guide","quality","inventory","portfolio"].includes(id)) : partnerPages;
   const partnerCompact = sidebarCollapsed && !mobileMenu;
   const filteredPages = pages.filter(([,label])=>!navSearch || normalizeNavigationSearch(t(label)).includes(normalizeNavigationSearch(navSearch)));
-  const nav = <nav aria-label={t("partnerPortal.partnerNavLabel")}>
-    {groupSidebarPages(filteredPages,"partner").map((group,i)=><SidebarSection key={group.id} title={t("sidebar.groups."+group.id)} compact={partnerCompact} first={i===0}>
+  const nav = <nav aria-label={areaTitle}>
+    {groupSidebarPages(filteredPages,developer ? "developer" : "partner").map((group,i)=><SidebarSection key={group.id} title={t("sidebar.groups."+group.id)} compact={partnerCompact} first={i===0}>
       {group.pages.map(([id,label,Icon]) => <button key={id} type="button" aria-current={page===id ? "page" : undefined} title={t(label)} aria-label={t(label)} onClick={()=>{if(id==="sales" && page!==id) setSalesVisit(current=>current+1);setPage(id);setNotice("");setError("");setMobileMenu(false);setNavSearch("");window.scrollTo({top:0});}} className={`flex w-full items-center rounded-xl py-2.5 text-left text-sm transition ${partnerCompact ? "justify-center px-1" : "gap-3 px-3"} ${page===id ? "bg-brand/10 font-semibold text-brand" : "hover:bg-mist"}`}><Icon size={18} className="shrink-0"/><span className={partnerCompact ? "sr-only" : "min-w-0"}>{t(label)}</span></button>)}
     </SidebarSection>)}
   </nav>;
@@ -426,9 +450,9 @@ function PartnerWorkspace({ user, requestedProfile }) {
 
   return <div className="min-h-screen lg:flex" data-company-theme="true" data-card-colors={cardAppearance.ids} style={shellStyle}>
     {code && <SidebarBackdrop open={mobileMenu} onClose={()=>setMobileMenu(false)}/>}
-    {code && <aside aria-label={t("partnerPortal.partnerNavLabel")} className={sidebarPanelClass(mobileMenu, sidebarCollapsed)}>
+    {code && <aside aria-label={areaTitle} className={sidebarPanelClass(mobileMenu, sidebarCollapsed)}>
       <div className={`mb-3 flex items-center gap-2 ${partnerCompact ? "flex-col justify-center" : "justify-between"}`}><span className="text-xl font-bold text-brand" title={t("brand")}>◉ <span className={partnerCompact ? "sr-only" : ""}>{t("brand")}</span></span><SidebarToggle collapsed={sidebarCollapsed} onToggle={()=>{setSidebarCollapsed(v=>!v);localStorage.setItem("orbita-partner-sidebar",String(!sidebarCollapsed));setNavSearch("");}} onClose={()=>setMobileMenu(false)}/></div>
-      {!partnerCompact && <div className="mb-3 rounded-xl border border-current/15 p-3"><p className="text-sm font-semibold">{t("partner.center")}</p><p className="mt-1 truncate text-xs opacity-75" title={user.email}>{contact.name || user.email}</p></div>}
+      {!partnerCompact && <div className="mb-3 rounded-xl border border-current/15 p-3"><p className="text-sm font-semibold">{areaTitle}</p><p className="mt-1 truncate text-xs opacity-75" title={user.email}>{contact.name || user.email}</p></div>}
       {!partnerCompact && <label className="mb-3 flex items-center gap-2"><Search size={16} className="shrink-0"/><input aria-label={t("sidebar.searchMenu")} placeholder={t("sidebar.searchMenu")} value={navSearch} onChange={e=>setNavSearch(e.target.value)}/></label>}
       {nav}
       <div className="mt-auto pt-3">
@@ -442,24 +466,26 @@ function PartnerWorkspace({ user, requestedProfile }) {
     <div className="min-w-0 flex-1">
     <header className={`orbita-workspace-header sticky top-0 z-30 border-b backdrop-blur ${theme === "dark" ? "border-slate-800 bg-slate-950/95 text-slate-100" : "border-slate-200 bg-white/95 text-slate-900"}`}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        {code && <button type="button" className="rounded-xl border p-2 lg:hidden" aria-label={t("menu")} aria-expanded={mobileMenu} onClick={()=>setMobileMenu(v=>!v)}><Menu size={20}/></button>}<a href="/#/parceiros/portal" className={"flex min-w-0 items-center gap-3 " + (code ? "lg:hidden" : "")}><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/80 text-xl font-bold text-white">◉</span><span className="min-w-0"><b className="block text-lg leading-tight tracking-tight">Órbita</b><span className="block text-xs text-slate-500 dark:text-slate-400">{t("partner.center")}</span></span></a>
-        <div className="flex flex-wrap items-center justify-end gap-2"><a href="/#/app" className="rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-900 hover:bg-cyan-100 dark:border-cyan-900 dark:bg-cyan-950 dark:text-cyan-100 dark:hover:bg-cyan-900">{clientProfileStatus === "loading" ? t("partnerPortal.verifyingClient") : clientProfileStatus === "unavailable" ? t("partnerPortal.openClientArea") : hasClientWorkspace ? t("partner.goClient") : t("partner.startClient")}</a><span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200"><Building2 size={14}/> {t("partner.profile")}</span>{!code && <><LanguageSelector compact/><AppVersion compact/></>}<button type="button" onClick={toggleTheme} aria-label={theme==="dark" ? t("partnerPortal.lightTheme") : t("partnerPortal.darkTheme")} className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">{theme==="dark" ? <Sun size={18}/> : <Moon size={18}/>}</button>{!code && <button type="button" onClick={()=>repository.logout()} className="rounded-xl border border-current/15 px-3 py-2 text-sm font-semibold">{t("partner.signOut")}</button>}</div>
+        {code && <button type="button" className="rounded-xl border p-2 lg:hidden" aria-label={t("menu")} aria-expanded={mobileMenu} onClick={()=>setMobileMenu(v=>!v)}><Menu size={20}/></button>}<a href={developer ? "/#/desenvolvedores/portal" : "/#/parceiros/portal"} className={"flex min-w-0 items-center gap-3 " + (code ? "lg:hidden" : "")}><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/80 text-xl font-bold text-white">◉</span><span className="min-w-0"><b className="block text-lg leading-tight tracking-tight">Órbita</b><span className="block text-xs text-slate-500 dark:text-slate-400">{areaTitle}</span></span></a>
+        <div className="flex flex-wrap items-center justify-end gap-2"><a href="/#/app" className="rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-900 hover:bg-cyan-100 dark:border-cyan-900 dark:bg-cyan-950 dark:text-cyan-100 dark:hover:bg-cyan-900">{clientProfileStatus === "loading" ? t("partnerPortal.verifyingClient") : clientProfileStatus === "unavailable" ? t("partnerPortal.openClientArea") : hasClientWorkspace ? t("partner.goClient") : t("partner.startClient")}</a><a href={developer ? "/#/parceiros/portal" : "/#/desenvolvedores/portal"} className="rounded-xl border border-violet-300 px-3 py-2 text-xs font-semibold">{t(developer ? "access.partner.title" : "access.developer.title")}</a><span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200"><Building2 size={14}/> {t(developer ? "access.developer.title" : "partner.profile")}</span>{!code && <><LanguageSelector compact/><AppVersion compact/></>}<button type="button" onClick={toggleTheme} aria-label={theme==="dark" ? t("partnerPortal.lightTheme") : t("partnerPortal.darkTheme")} className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">{theme==="dark" ? <Sun size={18}/> : <Moon size={18}/>}</button>{!code && <button type="button" onClick={()=>repository.logout()} className="rounded-xl border border-current/15 px-3 py-2 text-sm font-semibold">{t("partner.signOut")}</button>}</div>
       </div>
     </header>
 
       <main className="orbita-fluid p-4 sm:p-6 lg:p-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3" data-help-title>
-          <div><p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-700 dark:text-emerald-300">{t("partner.program")}</p><h1 className="mt-2 text-3xl font-bold tracking-tight">{title}</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{contact.name ? "Olá, " + contact.name + ". " : ""}{t("partner.subtitle")}</p></div>
-          <span className="rounded-full border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200">{t("partner.profile")}</span>
+          <div><p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-700 dark:text-emerald-300">{t(developer ? "developerWorkspace.title" : "partner.program")}</p><h1 className="mt-2 text-3xl font-bold tracking-tight">{title}</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{contact.name ? "Olá, " + contact.name + ". " : ""}{t(developer ? "developerWorkspace.subtitle" : "partner.subtitle")}</p></div>
+          <span className="rounded-full border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200">{t(developer ? "access.developer.title" : "partner.profile")}</span>
         </div>
         {(notice || error) && <div className={`mb-5 rounded-xl border p-4 text-sm ${error ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200" : "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"}`} role={error ? "alert" : "status"}>{error || notice}</div>}
-        {!code && <section className={panel}><h2 className="text-xl font-semibold">{t("partner.registrationTitle")}</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t("partner.registrationText")}</p><form className="orbita-adaptive-grid mt-5 grid gap-4 sm:grid-cols-2" onSubmit={event => {event.preventDefault();enroll(false);}}><label className="text-sm font-medium">{t("partner.publicName")}<input className={inputClass} name="publicName" autoComplete="name" required maxLength={80} value={contact.name} onChange={e=>setContact({...contact,name:e.target.value})}/></label><label className="text-sm font-medium">{t("partner.phone")}<input className={inputClass} name="phone" autoComplete="tel" type="tel" required placeholder="27999999999" value={contact.phone} onChange={e=>setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label><fieldset className="sm:col-span-2 flex flex-wrap gap-4"><legend className="mb-2 text-sm font-semibold">{t("partner.collaborationProfiles")}</legend><label className="flex gap-2 text-sm"><input type="checkbox" checked={collaboration.profiles.commercial} onChange={e=>setCollaboration(current=>({...current,profiles:{...current.profiles,commercial:e.target.checked}}))}/>{t("partner.commercialRepresentative")}</label><label className="flex gap-2 text-sm"><input type="checkbox" checked={collaboration.profiles.developer} onChange={e=>setCollaboration(current=>({...current,profiles:{...current.profiles,developer:e.target.checked}}))}/>{t("partner.developerContributor")}</label></fieldset><label className="sm:col-span-2 flex items-start gap-2 text-sm"><input type="checkbox" checked={collaboration.contribution.wantsFinancialContribution} onChange={e=>setCollaboration(current=>({...current,contribution:{...current.contribution,wantsFinancialContribution:e.target.checked,model:e.target.checked?"orbita_standard":"independent",annualBonusEligible:e.target.checked}}))}/><span>{t("partnerPortal.financialContribution")}</span></label><div className="sm:col-span-2"><Button disabled={busy || (!collaboration.profiles.commercial && !collaboration.profiles.developer)}>{busy ? t("partner.saving") : t("partner.completeRegistration")}</Button></div></form></section>}
-        {code && <div data-help-workspace className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-950 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-100"><span className="font-semibold">{t("partner.workspaceNotice")}</span><span className="text-xs">{t("partner.demoNotice")}</span></div>}
-        {code && orbitOpen && <section className="mb-6 rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-white p-5 dark:border-cyan-900 dark:from-cyan-950/60 dark:to-slate-900"><div className="flex items-start gap-4"><div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-cyan-800 p-1"><OrbiAvatar/></div><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-widest text-cyan-800 dark:text-cyan-300">{t("partner.guideEyebrow")}</p><h2 className="mt-1 text-xl font-semibold">{t("partner.guideTitle")}</h2><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{t("partner.guideText")}</p></div><button type="button" onClick={()=>{setOrbitOpen(false);localStorage.setItem("orbita-partner-orbit-dismissed","true");}} aria-label={t("partnerPortal.closeOrbit")} className="rounded-lg p-2 text-slate-500 hover:bg-black/5 dark:hover:bg-white/10">×</button></div><div className="mt-4 flex flex-wrap gap-2"><Button type="button" onClick={()=>setPage("catalog")}>{t("partner.guideCatalog")}</Button><Button type="button" secondary onClick={()=>document.querySelector("[data-help-tour-trigger]")?.click()}>{t("partner.guideTour")}</Button></div></section>}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900"><div className="text-sm"><b>{t("partner.helpTitle")}</b><p className="text-xs text-slate-500 dark:text-slate-400">{t("partner.helpText")}</p></div><div className="w-52"><HelpTour page={page} tenantId="partner-portal" disabled={busy} /></div></div>
+        {!code && !missingRole && !profileFailed && <section className={panel}><h2 className="text-xl font-semibold">{t(developer ? "developerWorkspace.register" : "partner.registrationTitle")}</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t(developer ? "developerWorkspace.registerHint" : "partner.registrationText")}</p><form className="orbita-adaptive-grid mt-5 grid gap-4 sm:grid-cols-2" onSubmit={event => {event.preventDefault();enroll(false);}}><label className="text-sm font-medium">{t("partner.publicName")}<input className={inputClass} name="publicName" autoComplete="name" required maxLength={80} value={contact.name} onChange={e=>setContact({...contact,name:e.target.value})}/></label><label className="text-sm font-medium">{t("partner.phone")}<input className={inputClass} name="phone" autoComplete="tel" type="tel" placeholder="27999999999" value={contact.phone} onChange={e=>setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label><p className="sm:col-span-2 text-sm text-slate-500">{t("access.permissions")}</p><label className="sm:col-span-2 flex items-start gap-2 text-sm"><input type="checkbox" checked={collaboration.contribution.wantsFinancialContribution} onChange={e=>setCollaboration(current=>({...current,contribution:{...current.contribution,wantsFinancialContribution:e.target.checked,model:e.target.checked?"orbita_standard":"independent",annualBonusEligible:e.target.checked}}))}/><span>{t("partnerPortal.financialContribution")}</span></label><div className="sm:col-span-2"><Button disabled={busy || (!collaboration.profiles.commercial && !collaboration.profiles.developer)}>{busy ? t("partner.saving") : t("partner.completeRegistration")}</Button></div></form></section>}
+        {missingRole && !profileFailed && <section className={panel}><h2 className="text-xl font-semibold">{t("developerWorkspace.activateRole", {role:areaTitle})}</h2><p className="my-3 text-sm text-slate-500">{t("developerWorkspace.activateHint")}</p><Button type="button" disabled={busy} onClick={activateRole}>{t("developerWorkspace.activate")}</Button></section>}
+        {profileFailed && <Button type="button" onClick={()=>window.location.reload()}>{t("partnerPortal.update")}</Button>}
+        {code && !developer && <div data-help-workspace className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-950 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-100"><span className="font-semibold">{t("partner.workspaceNotice")}</span><span className="text-xs">{t("partner.demoNotice")}</span></div>}
+        {code && !developer && orbitOpen && <section className="mb-6 rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-white p-5 dark:border-cyan-900 dark:from-cyan-950/60 dark:to-slate-900"><div className="flex items-start gap-4"><div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-cyan-800 p-1"><OrbiAvatar/></div><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-widest text-cyan-800 dark:text-cyan-300">{t("partner.guideEyebrow")}</p><h2 className="mt-1 text-xl font-semibold">{t("partner.guideTitle")}</h2><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{t("partner.guideText")}</p></div><button type="button" onClick={()=>{setOrbitOpen(false);localStorage.setItem("orbita-partner-orbit-dismissed","true");}} aria-label={t("partnerPortal.closeOrbit")} className="rounded-lg p-2 text-slate-500 hover:bg-black/5 dark:hover:bg-white/10">×</button></div><div className="mt-4 flex flex-wrap gap-2"><Button type="button" onClick={()=>setPage("catalog")}>{t("partner.guideCatalog")}</Button><Button type="button" secondary onClick={()=>document.querySelector("[data-help-tour-trigger]")?.click()}>{t("partner.guideTour")}</Button></div></section>}
+        {!developer && <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900"><div className="text-sm"><b>{t("partner.helpTitle")}</b><p className="text-xs text-slate-500 dark:text-slate-400">{t("partner.helpText")}</p></div><div className="w-52"><HelpTour page={page} tenantId="partner-portal" disabled={busy} /></div></div>}
         <div data-help-header className="sr-only">{t("partnerPortal.partnerArea")}</div>
         <div data-help-content>
-          {code && page==="developer" && <section className={panel}>
+          {code && developer && page==="developer" && <section className={panel}>
             <div className="flex items-start gap-3"><Code2 className="mt-1 text-emerald-600"/><div><h2 className="text-xl font-semibold">{t("partnerPortal.contributeOrbita")}</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">{t("partnerPortal.devIntro")}</p></div></div>
             {devLoading ? <p role="status" className="mt-5 text-sm text-slate-500">{t("partnerPortal.checkingRequest")}</p> : <div className="mt-5 space-y-4">
               <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
@@ -473,11 +499,17 @@ function PartnerWorkspace({ user, requestedProfile }) {
                 {devProfile.status === "active" && <><p className="mt-2 text-sm">Branch individual de referência: <code className="rounded bg-slate-100 px-2 py-1 dark:bg-slate-800">{devProfile.branchName || "dev-orbita-" + devProfile.githubUsername.toLowerCase()}</code></p><p className="mt-2 text-sm">{devProfile.githubAccessStatus === "granted" ? t("partnerPortal.githubGranted") : devProfile.githubAccessStatus === "invited" ? t("partnerPortal.githubInvited") : devProfile.githubAccessStatus === "simulated" ? t("partnerPortal.githubSimulated") : devProfile.githubAccessStatus === "revoked" ? t("partnerPortal.githubRevoked") : t("partnerPortal.githubNotConfigured")}</p>{devProfile.githubInvitationUrl && <a className="mt-2 inline-block text-sm text-blue-700 underline dark:text-blue-300" href={devProfile.githubInvitationUrl} target="_blank" rel="noreferrer">Abrir convite GitHub</a>}<p className="mt-2 text-xs text-slate-500">{t("partnerPortal.branchInfo")}</p><Button type="button" secondary disabled={devBusy} onClick={deactivateDeveloperAccess}>Desativar meu perfil DEV</Button></>}
                 {!["pending","active"].includes(devProfile.status) && <div className="mt-4"><Button type="button" disabled={devBusy || !devProfile.githubUsername} onClick={requestDeveloperAccess}>{devBusy ? "Enviando…" : "Solicitar acesso DEV"}</Button>{!devProfile.githubUsername && <p className="mt-2 text-xs text-slate-500">Vincule sua conta GitHub antes de solicitar.</p>}</div>}
               </div>
-              {devProfile.status === "active" && <><DeveloperQualityTimeline /><FunctionsInventory /><DeveloperPortfolioEditor profile={devProfile} onSaved={portfolio=>setDevProfile(current=>({...current,portfolio}))} /><DeveloperSetupGuide key={userUid + ":" + devProfile.githubUsername} profile={devProfile} uid={userUid} /></>}
+              {devProfile.status === "active" && <Button type="button" onClick={()=>setPage("guide")}>{t("developerWorkspace.guide")}</Button>}
             </div>}
           </section>}
 
-          {code && page==="sales" && <div className="space-y-5">
+          {code && developer && page==="projects" && <DeveloperProjects active={devProfile.status==="active"} />}
+          {code && developer && page==="guide" && devProfile.status==="active" && <DeveloperSetupGuide key={userUid + ":" + devProfile.githubUsername} profile={devProfile} uid={userUid} onOpenInventory={()=>setPage("inventory")} />}
+          {code && developer && page==="quality" && devProfile.status==="active" && <DeveloperQualityTimeline />}
+          {code && developer && page==="inventory" && devProfile.status==="active" && <FunctionsInventory />}
+          {code && developer && page==="portfolio" && devProfile.status==="active" && <DeveloperPortfolioEditor profile={devProfile} onSaved={portfolio=>setDevProfile(current=>({...current,portfolio}))} />}
+          {code && developer && page==="developer" && <section className={panel}><h2 className="text-lg font-semibold">{t("developerWorkspace.journey")}</h2><ol className="mt-3 list-decimal space-y-2 pl-5 text-sm"><li>{t("developerWorkspace.step1")}</li><li>{t("developerWorkspace.step2")}</li><li>{t("developerWorkspace.step3")}</li><li>{t("developerWorkspace.step4")}</li><li>{t("developerWorkspace.step5")}</li></ol></section>}
+          {code && !developer && page==="sales" && <div className="space-y-5">
             <section className={panel}><h2 className="text-xl font-semibold">{t("partnerPortal.salesProfileTitle")}</h2><p className="mt-2 text-sm text-slate-500">{t("partnerPortal.salesProfileDescription")}</p>
               <form className="orbita-adaptive-grid mt-4 grid gap-4 sm:grid-cols-2" onSubmit={saveSellerProfile}>
                 <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={sellerProfile.enabled} onChange={e=>setSellerProfile({...sellerProfile,enabled:e.target.checked})}/> Publicar perfil de vendedor</label>
@@ -509,16 +541,14 @@ function PartnerWorkspace({ user, requestedProfile }) {
             <h2 className="text-xl font-semibold">{t("partnerPortal.collaborationTitle")}</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500">{t("partnerPortal.collaborationIntro")}</p>
             <form className="mt-5 space-y-5" onSubmit={saveCollaboration}>
-              <fieldset className="orbita-adaptive-grid grid gap-3 sm:grid-cols-2"><legend className="mb-2 text-sm font-semibold">{t("partnerPortal.myProfiles")}</legend>
-                <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700"><input type="checkbox" checked={collaboration.profiles.commercial} onChange={e=>setCollaboration(current=>({...current,profiles:{...current.profiles,commercial:e.target.checked}}))}/><span><b className="block">{t("partnerPortal.salesRep")}</b><span className="mt-1 block text-xs text-slate-500">{t("partnerPortal.salesRepDescription")}</span></span></label>
-                <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700"><input type="checkbox" checked={collaboration.profiles.developer} onChange={e=>setCollaboration(current=>({...current,profiles:{...current.profiles,developer:e.target.checked}}))}/><span><b className="block">{t("partnerPortal.developerContributor")}</b><span className="mt-1 block text-xs text-slate-500">{t("partnerPortal.developerDescription")}</span></span></label>
-              </fieldset>
+              <p className="text-sm">{t("partnerPortal.myProfiles")}: {[collaboration.profiles.commercial && t("access.partner.title"),collaboration.profiles.developer && t("access.developer.title")].filter(Boolean).join(" · ")}</p>
               <fieldset className="rounded-xl border border-emerald-300/50 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/30"><legend className="px-1 text-sm font-semibold">{t("partnerPortal.financialParticipation")}</legend>
                 <label className="flex items-start gap-3"><input type="checkbox" checked={collaboration.contribution.wantsFinancialContribution} onChange={e=>setCollaboration(current=>({...current,contribution:{...current.contribution,wantsFinancialContribution:e.target.checked,model:e.target.checked?"orbita_standard":"independent",annualBonusEligible:e.target.checked}}))}/><span><b>{t("partnerPortal.contributeSustainability")}</b><span className="mt-1 block text-sm leading-5 text-slate-600 dark:text-slate-300">{t("partnerPortal.recommendedContribution")}</span></span></label>
                 {!collaboration.contribution.wantsFinancialContribution && <p className="mt-3 rounded-lg bg-white/70 p-3 text-sm text-slate-700 dark:bg-slate-900/60 dark:text-slate-200">{t("partnerPortal.financialDisclosure")}</p>}
                 <p className="mt-3 text-xs leading-5 text-slate-500">{t("partnerPortal.financialPreferenceDisclosure")}</p>
               </fieldset>
-              <Button disabled={collaborationBusy || (!collaboration.profiles.commercial && !collaboration.profiles.developer)}>{collaborationBusy?t("partnerPortal.saving"):t("partnerPortal.saveProfiles")}</Button>
+              <a href={developer ? "/#/parceiros/portal" : "/#/desenvolvedores/portal"} className="block text-brand underline">{t(developer ? "access.partner.title" : "access.developer.title")}</a>
+              <Button disabled={collaborationBusy}>{collaborationBusy?t("partnerPortal.saving"):t("partnerPortal.saveProfiles")}</Button>
             </form>
           </section>}
         {code && page==="overview" && <div className="space-y-5">
@@ -537,7 +567,7 @@ function PartnerWorkspace({ user, requestedProfile }) {
           {code && page==="personal" && <PersonalPreferences user={user}/>}
           {code && page==="appearance" && <div className="space-y-4"><form onSubmit={saveAppearance}><AppearanceFields settings={appearance} busy={busy} tenantId={"partner:"+user.uid} themeOptions={PARTNER_THEME_OPTIONS} partner/></form><CollapsibleSection title={t("partnerPortal.textSize")} status="optional"><FontScaleControl/></CollapsibleSection></div>}
         </div>
-        <footer className="mt-8 border-t border-slate-200 py-5 text-xs leading-6 text-slate-500 dark:border-slate-800 dark:text-slate-400"><p className="font-semibold">{t("partnerPortal.footer")}</p><p>{t("partnerPortal.profileSeparation")}</p><p className="mt-2"><a className="underline" href="/#/planos">{t("partnerPortal.plans")}</a> · <a className="underline" href="/#/suporte">{t("partnerPortal.support")}</a> · <a className="underline" href="/#/parceiros">{t("partnerPortal.program")}</a></p></footer>
+        <footer className="mt-8 border-t border-slate-200 py-5 text-xs leading-6 text-slate-500 dark:border-slate-800 dark:text-slate-400"><p className="font-semibold">{t("partnerPortal.footer")}</p><p>{t("partnerPortal.profileSeparation")}</p><p className="mt-2"><a className="underline" href="/#/planos">{t("partnerPortal.plans")}</a> · <a className="underline" href="/#/suporte">{t("partnerPortal.support")}</a> · <a className="underline" href={developer ? "/#/desenvolvedores" : "/#/parceiros"}>{t(developer ? "developerWorkspace.title" : "partnerPortal.program")}</a></p></footer>
       </main>
     </div>
   </div>;

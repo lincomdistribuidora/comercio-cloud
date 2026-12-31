@@ -226,12 +226,12 @@ export default function App() {
   }, [w.user, w.tenantId, w.tenant]);
   useEffect(() => {
     let active = true;
-    if (!w.user?.uid || !isFirebase) return () => { active = false; };
+    if (!w.user?.uid || !isFirebase || w.user.orbitaEmployee) return () => { active = false; };
     httpsCallable(firebase.functions, "partnerEnrollment")({ action: "lookup" })
       .then(({ data }) => {
         if (active) setPartnerAccessState({
           uid: w.user.uid,
-          value: { status: "ready", enrolled: data?.enrolled === true },
+          value: { status: "ready", enrolled: data?.enrolled === true && data?.profiles?.commercial !== false, developer: data?.profiles?.developer === true },
         });
       })
       .catch((error) => {
@@ -484,6 +484,7 @@ export default function App() {
       </Suspense>
     </>
   );
+  if (isFirebase && /^#\/?administracao\/login(?:\?|$)/.test(window.location.hash) && !w.user.platformAdmin) return <main className="mx-auto max-w-xl space-y-5 p-8"><h1 className="text-2xl font-bold">{t("access.admin.title")}</h1><p role="alert">{t("access.adminDenied")}</p><Button onClick={()=>repository.logout()}>{t("logout")}</Button><a className="block text-brand underline" href="/#/app">{t("access.client.title")}</a></main>;
   if (w.employeeAccessDenied) return <main className="mx-auto max-w-lg space-y-4 p-8">
     <h1 className="text-xl font-bold">{t("employeeAccess.title")}</h1>
     <p role="alert">{t("employeeAccess.denied")}</p>
@@ -851,7 +852,8 @@ export default function App() {
               </button>
             ))}</SidebarSection>)}
             {member.role !== "seller" && <SidebarSection title={t("sidebar.groups.ecosystem")} compact={compactSidebar}>
-            {(isFirebase || isMirror) && member.role !== "seller" && <a title={t("sidebar.partnerArea")} aria-label={t("sidebar.partnerArea")} href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className={`flex w-full items-center rounded-xl py-2 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Award size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{partnerAccess.status === "loading" ? t("sidebar.checkingPartner") : partnerAccess.enrolled ? t("sidebar.accessPartner") : t("sidebar.knowPartner")}</span></a>}
+            {isFirebase && !w.user.orbitaEmployee && member.role !== "seller" && <a title={t("access.developer.title")} href="/#/desenvolvedores/portal" className={`flex w-full items-center rounded-xl py-2 text-sm font-semibold text-violet-700 hover:bg-mist dark:text-violet-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><span aria-hidden="true" className="shrink-0 font-mono">&lt;/&gt;</span><span className={compactSidebar ? "sr-only" : ""}>{t("access.developer.title")}</span></a>}
+            {(isFirebase || isMirror) && !w.user.orbitaEmployee && member.role !== "seller" && <a title={t("sidebar.partnerArea")} aria-label={t("sidebar.partnerArea")} href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className={`flex w-full items-center rounded-xl py-2 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Award size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{partnerAccess.status === "loading" ? t("sidebar.checkingPartner") : partnerAccess.enrolled ? t("sidebar.accessPartner") : t("sidebar.knowPartner")}</span></a>}
             {member.role !== "seller" && <a title={t("sidebar.sponsor")} aria-label={t("sidebar.sponsor")} href="/#/patrocinador" className={`flex w-full items-center rounded-xl py-2 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><ShieldCheck size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{t("sidebar.sponsor")}</span></a>}
             {member.role !== "seller" && <a title={t("sidebar.support")} aria-label={t("sidebar.support")} href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className={`flex w-full items-center rounded-xl py-2 text-sm text-slate-500 hover:bg-mist dark:text-slate-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Contact size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{t("sidebar.support")}</span></a>}
             </SidebarSection>}

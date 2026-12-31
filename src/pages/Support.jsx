@@ -194,7 +194,7 @@ export function Support({ embedded = false }) {
     finally { setDownloading(""); }
   }
   if(user===undefined) return <main className="p-8">{t("support.loadingSupport")}</main>;
-  if(!user) return embedded ? <p role="alert">{t("denied")}</p> : <Auth partner={partnerSource} initialRegister={partnerSource}/>;
+  if(!user) return embedded ? <p role="alert">{t("denied")}</p> : <Auth area={partnerSource ? "partner" : "client"}/>;
   // The embedded menu is a presentation choice, not an authorization grant.
   // Never show administration or customer controls until the callable
   // confirms the signed-in user's actual role.

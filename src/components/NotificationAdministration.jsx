@@ -3,7 +3,7 @@ import { httpsCallable } from "firebase/functions";
 import { firebase } from "../infrastructure/firebase";
 import { BellRing, RefreshCw, Send } from "lucide-react";
 
-const roleLabels = { admin: "Administração", socio: "Sócio", cliente: "Cliente" };
+const roleLabels = { admin: "Administração", socio: "Sócio", desenvolvedor: "Desenvolvedor", cliente: "Cliente" };
 
 
 export function NotificationAdministration() {
@@ -62,7 +62,7 @@ export function NotificationAdministration() {
     <form onSubmit={send} className="grid gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800 sm:grid-cols-2">
       <label className="text-sm font-medium">Enviar para
         <select name="audience" className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
-          <option value="all">Todos os perfis inscritos</option><option value="cliente">Clientes</option><option value="socio">Sócios</option>
+          <option value="all">Todos os perfis inscritos</option><option value="cliente">Clientes</option><option value="socio">Sócios</option><option value="desenvolvedor">Desenvolvedores</option>
         </select>
       </label>
       <label className="text-sm font-medium">Categoria
@@ -80,7 +80,7 @@ export function NotificationAdministration() {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h3 className="font-semibold">Quem permitiu notificações</h3><p className="text-xs text-slate-500">{users.length} usuário(s) · {users.reduce((sum, user) => sum + user.devices, 0)} dispositivo(s) ativo(s)</p></div>
       <select aria-label="Filtrar inscritos por perfil" value={audienceFilter} onChange={(e) => setAudienceFilter(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
-        <option value="all">Todos os perfis</option><option value="cliente">Clientes</option><option value="socio">Sócios</option><option value="admin">Administração</option>
+        <option value="all">Todos os perfis</option><option value="cliente">Clientes</option><option value="socio">Sócios</option><option value="desenvolvedor">Desenvolvedores</option><option value="admin">Administração</option>
       </select>
     </div>
     {loading && <p role="status" className="text-sm text-slate-500">Carregando usuários inscritos…</p>}

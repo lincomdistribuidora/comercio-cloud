@@ -12,6 +12,12 @@ const groups = {
     ["platformTools", ["platformNotifications", "platformAgenda", "platformStudio", "platformSupport"]],
     ["account", ["businesses", "myProfile", "platformProfiles"]],
   ],
+  developer: [
+    ["development", ["developer", "guide", "quality", "inventory"]],
+    ["partnership", ["projects", "portfolio", "collaboration"]],
+    ["billing", ["payout"]],
+    ["account", ["alerts", "personal", "appearance"]],
+  ],
   partner: [
     ["partnership", ["overview", "referrals", "modules", "catalog", "package", "sales"]],
     ["billing", ["earnings", "payout"]],

@@ -36,15 +36,15 @@ export function PublicSite() {
   const form =
     employeeRoute ? (
       isFirebase ? <EmployeeLogin key={route} /> : <DemoAccess key={route} storeLoginPath={employeeLoginPath(route)} />
-    ) : route === "login" ? (
-      isFirebase ? <Auth /> : <DemoAccess />
+    ) : ["login","administracao/login"].includes(route) ? (
+      isFirebase ? <Auth key={route} area={route === "administracao/login" ? "admin" : "client"}/> : <DemoAccess />
     ) : route === "admin-setup" && !isFirebase ? (
       <DemoAccess mode="setup" />
     ) : route === "register" ? (
-      isFirebase ? <Auth initialRegister /> : <Signup />
+      isFirebase ? <Auth /> : <Signup />
     ) : null;
 
-  const authOwnsLayout = isFirebase && (employeeRoute || route === "login" || route === "register");
+  const authOwnsLayout = isFirebase && (employeeRoute || route === "login" || route === "administracao/login" || route === "register");
 
   const features = [
     { icon: Package, title: t("publicSite.feature.products.title"), description: t("publicSite.feature.products.description") },
@@ -72,7 +72,7 @@ export function PublicSite() {
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#segmentos">{t("publicSite.nav.segments")}</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#planos">{t("publicSite.nav.plans")}</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#/atualizacoes">{t("publicSite.nav.updates")}</a>
-            {isFirebase && <a className="hidden rounded-lg px-2 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100 lg:inline-flex" href="#/parceiros/cadastro">{t("publicSite.nav.partner")}</a>}
+            {isFirebase && <a href="/#/desenvolvedores" className="hidden text-cyan-200 lg:inline">{t("access.developer.title")}</a>}{isFirebase && <a className="hidden rounded-lg px-2 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-300/10 hover:text-emerald-100 lg:inline-flex" href="#/parceiros/cadastro">{t("publicSite.nav.partner")}</a>}
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#ecossistema">{t("publicSite.nav.ecosystem")}</a>
             <a className="hidden text-slate-300 transition hover:text-white lg:inline" href="#sugestoes">{t("publicSite.nav.suggestions")}</a>
             {isFirebase && <a className="hidden rounded-xl border border-cyan-300/25 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-200/10 xl:inline-flex" href="/#/patrocinador">{t("publicSite.nav.sponsor")}</a>}
@@ -86,7 +86,7 @@ export function PublicSite() {
                   ["#recursos", t("publicSite.nav.features")], ["#segmentos", t("publicSite.nav.segments")],
                   ["#planos", t("publicSite.nav.plans")], ["#/atualizacoes", t("publicSite.nav.updates")],
                   ["#ecossistema", t("publicSite.nav.ecosystem")], ["#sugestoes", t("publicSite.nav.suggestions")],
-                  ["#/agenda", "Agenda"], ...(isFirebase ? [["#/parceiros/cadastro", t("publicSite.nav.partner")], ["/#/patrocinador", t("publicSite.nav.sponsor")]] : []),
+                  ["#/agenda", "Agenda"], ...(isFirebase ? [["/#/desenvolvedores", t("access.developer.title")], ["#/parceiros/cadastro", t("publicSite.nav.partner")], ["/#/patrocinador", t("publicSite.nav.sponsor")]] : []),
                 ].map(([href, label]) => <a key={href} href={href} className="rounded-lg px-3 py-2 hover:bg-white/10"
                   onClick={e => { e.currentTarget.closest("details").open = false; }}>{label}</a>)}
               </div>
@@ -162,6 +162,7 @@ export function PublicSite() {
             </div>
           </section>
 
+          {isFirebase && <section className="mx-auto orbita-fluid px-5 py-12 sm:px-8"><div className="rounded-3xl border border-violet-300/25 bg-violet-300/[.07] p-8"><h2 className="text-3xl font-bold">{t("developerPublic.headline")}</h2><p className="mt-3 max-w-3xl text-slate-300">{t("developerPublic.intro")}</p><a href="/#/desenvolvedores" className="mt-5 inline-block rounded-xl bg-violet-300 px-5 py-3 font-bold text-slate-950">{t("access.learnDeveloper")}</a></div></section>}
           {isFirebase && <section className="mx-auto orbita-fluid px-5 py-16 sm:px-8"><div className="rounded-3xl border border-cyan-300/20 bg-cyan-300/[.07] p-8 sm:p-10"><div className="orbita-adaptive-grid grid gap-8 md:grid-cols-[1fr_auto] md:items-center"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">{t("publicSite.partners.eyebrow")}</p><h2 className="mt-3 text-3xl font-bold">{t("publicSite.partners.title")}</h2><p className="mt-3 max-w-2xl text-slate-300">{t("publicSite.partners.description")}</p></div><a href="/#/parceiros" className="inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-200/30 px-5 py-3 font-semibold text-cyan-100 hover:bg-cyan-200/10">{t("publicSite.partners.cta")} <ArrowRight size={17}/></a></div></div></section>}
 
 
