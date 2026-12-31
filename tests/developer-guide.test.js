@@ -126,8 +126,9 @@ test("generated Bash simulation creates a local branch without remote and preser
     const bin=join(directory,"bin");
     mkdirSync(bin);
     writeFileSync(join(bin,"npm"),"#!/bin/sh\nexit 0\n",{mode:0o755});
-    git("config","core.excludesFile",join(directory,".local-exclude"));
-    writeFileSync(join(directory,".local-exclude"),"bin/\n.local-exclude\n");
+    mkdirSync(join(directory,".git","info"),{recursive:true});
+    writeFileSync(join(directory,".git","info","exclude"),"/bin/\n");
+    assert.equal(git("status","--porcelain"),"","Simulation fixture must start clean");
     // Resolve the native directory through Bash itself, without assuming a
     // particular drive mount or requiring cygpath on PATH.
     const location=spawnSync("bash",["--noprofile","--norc","-c","pwd -P"],{cwd:directory,encoding:"utf8"});
