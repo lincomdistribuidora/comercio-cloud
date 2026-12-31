@@ -146,7 +146,7 @@ test("generated Bash simulation creates a local branch without remote and preser
     assert.notEqual(run().status,0);
     assert.equal(git("branch","--show-current"),"dev");
     assert.match(git("status","--short"),/pending.txt/);
-  } finally {rmSync(directory,{recursive:true,force:true});}
+  } finally {rmSync(directory,{recursive:true,force:true,maxRetries:10,retryDelay:200});}
 });
 
 test("Kokoro setup is explicit, isolated and tailored to each supported shell", async()=>{
