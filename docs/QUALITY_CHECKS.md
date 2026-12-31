@@ -109,3 +109,7 @@ npm run dev -- --mode emulator 2>&1 | Tee-Object temp/quality-reports/vite-dev.t
 ```
 
 Reproduza o erro uma vez. Se ele só aparecer no navegador, compartilhe a primeira mensagem completa do Console e a requisição falhada (URL, status e resposta), removendo tokens e dados pessoais. Não envie logs enormes se o arquivo filtrado da etapa que falhou for suficiente.
+
+### Simulação Bash no Windows
+
+O teste de simulação usa Git Bash quando executado no Windows, com diretório convertido e PATH preparado dentro do shell. A ausência de Bash mantém o teste ignorado. Execute `bash --version`, `npm run quality:integration` e `npm run quality:e2e` antes da PR; verifique o resultado do teste de simulação e da exportação real.

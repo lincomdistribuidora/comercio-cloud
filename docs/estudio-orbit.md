@@ -128,3 +128,7 @@ Homologação: grave alguns segundos com áudio, pause durante um carregamento, 
 6. Salve e exporte o vídeo ou backup completo. O backup guarda os cortes, as legendas e o vídeo original. A exportação aplica os cortes; o arquivo fonte permanece intacto.
 
 Homologação: capture áudio e vídeo, retire dois trechos, confira a duração e as legendas, recue e avance na prévia, pause e retome, restaure um trecho e exporte a cena. Confira o vídeo e reimporte o backup. Em máquinas lentas, a transição visual depende da velocidade de busca/decodificação do navegador; confira a prévia e o arquivo exportado. Não há deploy de Functions.
+
+### Inicialização do exportador (0.95.1)
+
+Quando há áudio, o destino Web Audio recebe PCM silencioso durante a inicialização do MediaRecorder. As faixas reais continuam sendo agendadas após o primeiro bloco codificado. Validar exportação com cortes, áudio e legendas no E2E; o teste unitário não substitui a codificação real do navegador.

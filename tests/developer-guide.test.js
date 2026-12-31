@@ -114,7 +114,7 @@ test("simulated quality reports cannot be imported as real contributions",async(
   assert.match(qualityPrompt(branch,"simulation"),/não autorize PR/);
 });
 
-test("generated Bash simulation creates a local branch without remote and preserves dirty work", {skip:process.platform==="win32"},()=>{
+test("generated Bash simulation creates a local branch without remote and preserves dirty work", {skip:spawnSync("bash",["--version"],{encoding:"utf8"}).status!==0},()=>{
   const directory=mkdtempSync(join(tmpdir(),"orbita simulation "));
   const git=(...args)=>execFileSync("git",args,{cwd:directory,encoding:"utf8"}).trim();
   try {
@@ -128,8 +128,8 @@ test("generated Bash simulation creates a local branch without remote and preser
     writeFileSync(join(bin,"npm"),"#!/bin/sh\nexit 0\n",{mode:0o755});
     git("config","core.excludesFile",join(directory,".local-exclude"));
     writeFileSync(join(directory,".local-exclude"),"bin/\n.local-exclude\n");
-    const command=developerCommands("linux",directory,"dev-orbita-yuridev","simulation").quality;
-    const run=()=>spawnSync("bash",["-c",command],{encoding:"utf8",env:{...process.env,PATH:bin+":"+process.env.PATH}});
+    const command=developerCommands(process.platform==="win32"?"gitbash":"linux",directory,"dev-orbita-yuridev","simulation").quality;
+    const run=()=>spawnSync("bash",["-c",'export PATH="$(pwd)/bin:$PATH"; '+command],{cwd:directory,encoding:"utf8"});
     const first=run();
     assert.equal(first.status,0,first.stderr);
     assert.equal(git("branch","--show-current"),"dev-orbita-yuridev");

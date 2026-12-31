@@ -1,3 +1,9 @@
+## 0.95.1
+
+- Estúdio: inicialização da faixa de áudio com PCM silencioso antes da espera pelo primeiro bloco codificado; narração e relógio do filme continuam aguardando o codificador.
+- Teste de regressão da inicialização e adaptação da simulação Bash para Git Bash no Windows, com caminhos e PATH do próprio shell.
+- Sem alterações em Functions. Homologação de navegador e qualidade obrigatória antes da integração à main.
+
 ## 0.95.0
 
 - Estúdio: remoção não destrutiva de múltiplos trechos internos do vídeo, seleção por cursor ou horários, mapa da mídia original, restauração de trechos e desfazer o último corte durante a edição.

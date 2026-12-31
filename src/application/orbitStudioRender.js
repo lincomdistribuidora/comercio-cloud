@@ -1,4 +1,4 @@
-import { startStudioRecorder, STUDIO_FRAME_RATE, STUDIO_ENCODER_TAIL_MS } from "./orbitStudioRecorder.js";
+import { startStudioRecorder, startStudioAudioWarmup, STUDIO_FRAME_RATE, STUDIO_ENCODER_TAIL_MS } from "./orbitStudioRecorder.js";
 import { drawStudioDemo } from "./studioDemoRender.js";
 import { sceneSeconds, MAX_DURATION, STUDIO_LAYOUTS, AVATAR_SKINS, containStudioMedia } from "../domain/orbitStudio.js";
 import { openStudioMedia, pauseStudioMedia } from "./orbitStudioMedia.js";
@@ -226,7 +226,10 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
       drawStudioFrame(canvas,project,project.scenes[0],0,false,0,resources[0]);
       captureFrame();
     };
-    if(decoded.some(tracks=>tracks.length>0))for(const track of destination.stream.getAudioTracks())stream.addTrack(track);
+    if(decoded.some(tracks=>tracks.length>0)){
+      for(const track of destination.stream.getAudioTracks())stream.addTrack(track);
+      sources.push(startStudioAudioWarmup(context,destination));
+    }
     recorder=new MediaRecorder(stream,{mimeType:format.mime,videoBitsPerSecond:2500000,audioBitsPerSecond:128000});
     const chunks=[];
     const complete=new Promise((resolve,reject)=>{
@@ -293,7 +296,7 @@ export async function exportStudioVideo(project, { signal, onProgress=()=>{}, ge
     if(visibilityHandler)document.removeEventListener("visibilitychange",visibilityHandler);
     cancelAnimationFrame(raf);if(recorder?.state==="recording")recorder.stop();
     for(const resource of resources)resource?.dispose();
-    for(const source of sources){try{source.stop();}catch{/* ended */}}
+    for(const source of sources){try{source.stop();}catch{/* ended */}source.disconnect();}
     for(const track of stream?.getTracks()||[])track.stop();
     for(const track of destination.stream.getTracks())track.stop();
     if(!audioContext)await context.close();
