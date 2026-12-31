@@ -76,7 +76,8 @@ export async function readWorkspaceMirror({tx,tenant,settings,session,profileUid
     const records=await rows(tx,query);
     return [name,records.filter(r=>name!=="sales"||canViewSale(real,settings,r,real.id)).map(r=>{
       const safe=mirrorSanitize(sellerRecord(real,name,r,r.id),key,ids);
-      if(name==="employees"){safe.uid=ids.get(r.uid||r.id)||alias(key,r.uid||r.id);safe.id=ids.get(r.id)||safe.uid;safe.name="Colaborador "+safe.uid.slice(-6);}
+      if(name==="employees"){safe.uid=ids.get(r.uid||r.id)||alias(key,r.uid||r.id);safe.id=ids.get(r.id)||safe.uid;safe.name="Colaborador "+safe.uid.slice(-6);safe.email=safe.uid+"@example.invalid";}
+      if(name==="audit")return Object.fromEntries(Object.entries(safe).filter(([key])=>["id","action","date","createdAt","actorUid","uid","entityId","targetId","kind"].includes(key)));
       if(name==="customers")safe.name="Cliente "+alias(key,r.id).slice(-6);
       return safe;
     })];

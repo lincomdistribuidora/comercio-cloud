@@ -240,6 +240,7 @@ test("admin: simulação interna por ID sem chamado, atualização da cópia e e
     await expect(salesNav).toBeVisible({timeout:60000});
     await expect(frame.getByRole("button",{name:"Configurações",exact:true}).first()).toBeVisible();
     await frame.getByRole("button",{name:"Site da loja",exact:true}).first().click();
+    await frame.locator("summary").filter({hasText:"Apresentação e contato"}).click();
     const headline=frame.getByLabel("Chamada principal",{exact:true});
     await expect(headline).toHaveValue("Site original E2E");
     await headline.fill("Site alterado somente no espelho");
