@@ -6,8 +6,10 @@ import { offlineMediaStore } from "../infrastructure/offlineMediaStore.js";
 import { exportFolder } from "./folderExport.js";
 import { connectionState } from "./connectionMode.js";
 import { readFolderBackup } from "../infrastructure/folderReader.js";
+import { deviceSyncKey as key } from "./syncStatus.js";
 
-const key = (kind, uid, tenant) => `${kind}:${uid}:${tenant}`;
+export { folderStatus, deviceSyncStatus } from "./syncStatus.js";
+
 const defaults = { cache: true, folder: false };
 export async function syncPreferences(uid, tenant) {
   return { ...defaults, ...(await syncStore.get(offlineEnabledKey(uid, tenant)))?.value };
@@ -40,11 +42,6 @@ export async function grantSyncFolder(uid, tenant) {
   if (!handle || await handle.requestPermission({ mode: "readwrite" }) !== "granted")
     throw Error("Permissão da pasta não concedida.");
   globalThis.dispatchEvent?.(new Event("orbita:device-sync-settings"));
-}
-export async function folderStatus(uid, tenant) {
-  const handle = (await syncStore.get(key("folder", uid, tenant)))?.value;
-  if (!handle) return { name: "", permission: "missing" };
-  return { name: handle.name, permission: await handle.queryPermission({ mode: "readwrite" }) };
 }
 export async function readDeviceBackup(uid, tenant) {
   const prefs = await syncPreferences(uid, tenant);
@@ -112,7 +109,4 @@ export function syncDevice(uid, tenant, repository, force = false) {
   }).finally(() => running.delete(scope));
   running.set(scope, task);
   return task;
-}
-export async function deviceSyncStatus(uid, tenant) {
-  return (await syncStore.get(key("device-status", uid, tenant)))?.value || null;
 }

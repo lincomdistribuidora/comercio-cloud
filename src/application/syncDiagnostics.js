@@ -2,6 +2,7 @@ import { syncStore } from "../infrastructure/syncStore.js";
 import { diagnosticCode, sanitizeSyncDiagnostics } from "../../functions/src/domain/supportDiagnostics.js";
 import { isProductReviewable } from "../../functions/src/domain/productEditConflict.js";
 import { connectionState } from "./connectionMode.js";
+import { queueItems, folderStatus, deviceSyncStatus } from "./syncStatus.js";
 import packageJson from "../../package.json" with { type: "json" };
 
 const key = (uid, tenant, stage) => `diagnostic:${uid}:${tenant}:${stage}`;
@@ -15,8 +16,6 @@ export function noteSyncEvent(uid, tenant, stage, errorCode = "ok", extra = {}) 
   }).catch(() => {});
 }
 export async function collectSyncDiagnostics(uid, tenant) {
-  const { queueItems } = await import("./offlineSync.js");
-  const { folderStatus, deviceSyncStatus } = await import("./deviceSync.js");
   const [items, folder, backup, ...records] = await Promise.all([
     queueItems(uid, tenant).catch(() => null),
     folderStatus(uid, tenant).catch(() => null),
