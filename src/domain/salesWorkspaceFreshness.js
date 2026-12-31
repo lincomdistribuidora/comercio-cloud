@@ -3,13 +3,13 @@ import { sellerPageAllowed } from "../../functions/src/domain/sellerWorkspaceAcc
 
 // O PDV e o cadastro consultam o catálogo completo no servidor. A cópia offline
 // só é usada como fallback, nunca sobre uma resposta autorizada dessas páginas.
-export const isCatalogWorkspace = page => page === "sales" || page === "products";
+export const isCatalogWorkspace = page => ["sales","products","stock"].includes(page);
 export const CATALOG_MAX_AGE_MS = 5 * 60_000;
 
 // O menu de conexão não precisa estar na página Produtos para consultar o catálogo.
 // O vendedor usa exclusivamente a projeção autorizada de vendas, sem custos.
 export function catalogWorkspaceForMember(member, currentPage) {
-  if (member?.role === "owner") return currentPage === "sales" ? "sales" : "products";
+  if (member?.role === "owner") return isCatalogWorkspace(currentPage) ? currentPage : "products";
   if (member?.role === "seller" && sellerPageAllowed(member, "sales")) return "sales";
   return "";
 }
@@ -28,7 +28,7 @@ export function workspaceNeedsRefresh(page, cached, revision, today = cashBusine
 }
 
 export function workspaceRevalidationMs(page, failed) {
-  return failed || page === "sales" ? 30_000 : 300_000;
+  return failed || isCatalogWorkspace(page) ? 30_000 : 300_000;
 }
 
 // Nunca atribuir uma consulta do histórico de vendas à atualização do catálogo.

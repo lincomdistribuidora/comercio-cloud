@@ -15,7 +15,7 @@ import { tenantSectors, teamModuleEnabled } from "./domain/tenantSectors.js";
 import { validateStockEntryReasons } from "./domain/stockReasons.js";
 import { validatePaymentPrices, productUnitPrice, paymentChoices, customPaymentId, validatePaymentMethods, productDiscountEnabled } from "./domain/paymentPrices.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { productEditSnapshot, PRODUCT_CONFLICT_MESSAGE } from "./domain/productEditConflict.js";
+import { productBaseConflict, PRODUCT_CONFLICT_MESSAGE } from "./domain/productEditConflict.js";
 import { OFFLINE_COMMANDS, validCommandId } from "./domain/offlineCommands.js";
 import { defineSecret } from "firebase-functions/params";
 import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayout.js";
@@ -1052,9 +1052,9 @@ async function handleCommand(req, meter) {
       const old = await meteredGet(tx, r);
       const previous = old.data() || {};
       if (p.baseProduct !== undefined) {
-        if (typeof p.baseProduct !== "string" || p.baseProduct.length > 50000 || !p.id)
+        if ((p.baseProduct !== null && (typeof p.baseProduct !== "string" || p.baseProduct.length > 50000)) || !p.id)
           fail("Base da edição inválida.");
-        if (!old.exists || previous.archived || productEditSnapshot(previous) !== p.baseProduct)
+        if (productBaseConflict(p.baseProduct, old.exists, previous))
           fail(PRODUCT_CONFLICT_MESSAGE, "failed-precondition");
       }
       const hasField = (name) => Object.prototype.hasOwnProperty.call(p, name);

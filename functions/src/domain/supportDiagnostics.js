@@ -2,7 +2,7 @@ import { OFFLINE_COMMANDS } from "./offlineCommands.js";
 const stages = ["catalog", "queue", "backup", "folder", "media"];
 const codes = ["ok", "unavailable", "deadline-exceeded", "permission-denied", "unauthenticated",
   "failed-precondition", "invalid-argument", "not-found", "already-exists", "resource-exhausted",
-  "internal", "network-request-failed", "folder-permission", "unknown"];
+  "internal", "aborted", "network-request-failed", "folder-permission", "unknown"];
 export function diagnosticCode(code) {
   const value = String(code || "").split("/").at(-1);
   return codes.includes(value) ? value : "unknown";

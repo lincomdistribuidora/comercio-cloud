@@ -98,3 +98,90 @@ test("base do produto não reage a venda ou contagem, mas reage a preço, custo 
   for(const change of [{price:200},{cost:100},{archived:true},{name:"B"},{imageId:"other"}])
     assert.notEqual(productEditSnapshot(p),productEditSnapshot({...p,...change}));
 });
+
+test("recuperação explícita de 51 cadastros antigos leva 4 produtos confirmados a 55, preservando ID e ordem das contagens", async () => {
+  const { planMissingProducts, recoverMissingProducts } = await import("../src/application/offlineSync.js");
+  const { LEGACY_CONFLICT_MESSAGE, productBaseConflict } = await import("../functions/src/domain/productEditConflict.js");
+  const uid="recovery-owner", tenant="recovery-store";
+  const server = new Map(Array.from({length:4},(_,i)=>["existing-"+i,{id:"existing-"+i,name:"Confirmado "+i,stock:10}]));
+  const movements = new Set();
+  for(let i=0;i<51;i++){
+    const id="legacy-"+i;
+    await queueCommand(uid,tenant,"product",{id,name:"Local "+i,price:100},28);
+    await queueCommand(uid,tenant,"inventoryCount",{productId:id,requestId:"count-"+i,expectedStock:0,counted:i+1,kind:"opening"});
+  }
+  const send = async item=>{
+    if(item.action==="product"){
+      if(item.payload.baseProduct===undefined)throw Object.assign(Error(LEGACY_CONFLICT_MESSAGE),{code:"functions/failed-precondition"});
+      assert.equal(item.payload.baseProduct,null);
+      assert.equal(productBaseConflict(item.payload.baseProduct,server.has(item.payload.id),server.get(item.payload.id)),false);
+      server.set(item.payload.id,{...item.payload,stock:0});
+    } else {
+      const row=server.get(item.payload.productId);
+      assert.equal(row.stock,item.payload.expectedStock);
+      assert.ok(!movements.has(item.payload.requestId));
+      movements.add(item.payload.requestId); row.stock=item.payload.counted;
+    }
+    return {ok:true};
+  };
+  assert.equal(await flushQueue(uid,tenant,send,()=>uid),0);
+  const pending=await queueItems(uid,tenant);
+  assert.equal(projectPendingArchives({products:[...server.values()]},pending).products.length,55);
+  const plan=planMissingProducts(pending,[...server.values()]);
+  assert.equal(plan.length,51);
+  await assert.rejects(recoverMissingProducts("another",tenant,[...server.values()],plan));
+  assert.equal(await recoverMissingProducts(uid,tenant,[...server.values()],plan),51);
+  const updated=await queueItems(uid,tenant);
+  assert.deepEqual(updated.map(item=>item.commandId),pending.map(item=>item.commandId));
+  assert.equal(await flushQueue(uid,tenant,send,()=>uid),102);
+  assert.equal(server.size,55);
+  assert.equal(movements.size,51);
+  assert.equal(server.get("legacy-50").stock,51);
+  assert.equal(await flushQueue(uid,tenant,send,()=>uid),0);
+  assert.ok((await queueItems(uid,tenant)).every(item=>item.status==="synced"));
+  assert.equal(productBaseConflict(null,true,{id:"legacy-50"}),true);
+  assert.equal(productBaseConflict(null,true,{archived:true}),true);
+});
+
+test("recuperação bloqueia registros arquivados, códigos duplicados e alvo alterado; novos cadastros são create-only", async()=>{
+  const {planMissingProducts,recoverMissingProducts}=await import("../src/application/offlineSync.js");
+  const uid="duplicates",tenant="store";
+  await queueCommand(uid,tenant,"product",{id:"archived",name:"Antigo"},1);
+  await queueCommand(uid,tenant,"product",{id:"dup",name:"Mesmo código",barcode:"789"},1);
+  await queueCommand(uid,tenant,"product",{id:"missing",name:"Novo"},1);
+  await queueCommand(uid,tenant,"product",{name:"Nova criação"},1);
+  const items=await queueItems(uid,tenant);
+  const remote=[{id:"archived",archived:true},{id:"other",name:"Existing",barcode:"789"}];
+  const plan=planMissingProducts(items,remote);
+  assert.deepEqual(plan.map(row=>[row.id,row.duplicate]),[["dup","Existing"],["missing",""]]);
+  await assert.rejects(recoverMissingProducts(uid,tenant,remote,plan));
+  await assert.rejects(recoverMissingProducts(uid,tenant,[...remote,{id:"missing"}],plan.slice(1)));
+  assert.equal(items.at(-1).payload.baseProduct,null);
+  assert.equal(items.at(-1).baseRevision,undefined);
+});
+
+test("revisão da contagem mantém a quantidade física e ID, sem alterar saldo automaticamente",async()=>{
+  const {resolveInventoryConflict}=await import("../src/application/offlineSync.js");
+  const uid="inventory-review",tenant="store";
+  const seq=await queueCommand(uid,tenant,"inventoryCount",{productId:"p",requestId:"count",expectedStock:10,counted:11,kind:"count"});
+  await flushQueue(uid,tenant,async()=>{throw Object.assign(Error("O estoque mudou."),{code:"functions/aborted"});},()=>uid);
+  const [item]=await queueItems(uid,tenant);
+  await assert.rejects(retryQueueItem(uid,tenant,seq));
+  await assert.rejects(resolveInventoryConflict(uid,tenant,seq,item.commandId,{id:"wrong",stock:9}));
+  await resolveInventoryConflict(uid,tenant,seq,item.commandId,{id:"p",stock:9});
+  const [updated]=await queueItems(uid,tenant);
+  assert.equal(updated.commandId,item.commandId);
+  assert.equal(updated.payload.expectedStock,9);
+  assert.equal(updated.payload.counted,11);
+  assert.equal(updated.payload.requestId,"count");
+  assert.equal(updated.status,"pending");
+});
+
+test("falha de Storage só impede comandos que referenciam o upload pendente",async()=>{
+  const {referencesPendingMedia}=await import("../src/application/offlineSync.js");
+  const ids=new Set(["image-1"]);
+  assert.equal(referencesPendingMedia({name:"Bebida",price:200},ids),false);
+  assert.equal(referencesPendingMedia({imageId:"image-1"},ids),true);
+  assert.equal(referencesPendingMedia({attachments:[{id:"image-1"}]},ids),true);
+  assert.equal(referencesPendingMedia({name:"image-10"},ids),false);
+});

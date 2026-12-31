@@ -229,3 +229,9 @@ Confira zero erros/avisos ESLint e zero vulnerabilidades em **ambos** os pacotes
 
 ## Suporte assistido e sincronização
 Para investigar chamados sem operar dados reais de clientes, use exclusivamente o emulador e cenários de filas pendentes. Consulte [Suporte assistido](SUPORTE_ASSISTIDO.md): diagnóstico sanitizado, exportação de pendências, conflito por produto, permissões por chamado, revogação e roteiro de teste. Nunca solicitar credenciais, limpar os dados do navegador do cliente ou reenviar contagens sem conferir o saldo.
+
+### Regressão de sincronização e anexos de suporte
+- `node --test tests/offline-sync.test.js tests/sales-workspace-freshness.test.js tests/support-attachments.test.js`: fila persistente, cenário de cadastro legado 4 → 55, checagem de saldo, conflito/isolamento, CSV sanitizado e validação de anexos.
+- `npm run quality:e2e`: navegador e emuladores dedicados; inclui anexar CSV, download original/renomeado, recuperação de cadastro e contagem no Firebase emulado.
+- `npm run quality:report`: relatório do projeto; depois de aprovado, atualizar main e somente as Functions alteradas com o inventário. Na 0.90.0: `command`, `workspace`, `supportTickets` e regras do Storage (deploy separado `firebase deploy --only storage --project comercio-cloud`).
+- Na homologação, não usar dados pessoais nos testes automatizados. Para o dispositivo real, seguir [Backup e restauração](BACKUP_RESTAURACAO.md), baixar relatório técnico CSV e manter o JSON da fila em local protegido. Não forçar edição nem descartar operações para atingir uma quantidade.

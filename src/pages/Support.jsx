@@ -1,7 +1,8 @@
 import { SupportAssistance } from "../components/SupportAssistance";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { httpsCallable } from "firebase/functions";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { ref, uploadBytes } from "firebase/storage";
+import { SUPPORT_FILE_TYPE, supportDisposition, validSupportName, validSupportSize } from "../../functions/src/domain/supportAttachments.js";
 import { firebase } from "../infrastructure/firebase";
 import { repository } from "../application/repository";
 import { Button, Card, Field } from "../components/ui";
@@ -21,7 +22,7 @@ function ticketDate(value) {
   if (typeof value._seconds === "number") return new Date(value._seconds * 1000);
   return null;
 }
-const allowedTypes = ["image/png","image/jpeg","image/webp","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+const validFiles = (files, remaining = 10) => files.length <= remaining && files.every(file => validSupportName(file.name) && validSupportSize(file.size));
 
 export function Support({ embedded = false }) {
   const { t, i18n } = useTranslation();
@@ -47,6 +48,7 @@ export function Support({ embedded = false }) {
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
   const [files,setFiles] = useState([]);
+  const [downloading,setDownloading] = useState("");
   const [reply,setReply] = useState({});
   const [adminNote,setAdminNote] = useState({});
   const [statusDraft,setStatusDraft] = useState({});
@@ -85,7 +87,7 @@ export function Support({ embedded = false }) {
     const form=event.currentTarget;
     const data=new FormData(form);
     const selected=[...files];
-    if(selected.some(file=>!allowedTypes.includes(file.type)||file.size>20*1024*1024)) {
+    if(!validFiles(selected)) {
       setError(t("support.invalidAttachment"));
       return;
     }
@@ -100,17 +102,35 @@ export function Support({ embedded = false }) {
         description:data.get("description"),
         tenantId,
       });
-      for(const file of selected) {
-        const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,120);
-        const storagePath="support/"+user.uid+"/"+created.data.id+"/"+crypto.randomUUID()+"-"+safeName;
-        await uploadBytes(ref(firebase.storage,storagePath),file,{contentType:file.type});
-        await httpsCallable(firebase.functions,"supportTickets")({
-          action:"attach",ticketId:created.data.id,storagePath,name:file.name,size:file.size,type:file.type,
-        });
-      }
       form.reset(); setFiles([]); setNotice(t("support.ticketRegistered", { number: created.data.number }));
+      try { await uploadAttachments(created.data.id, selected); }
+      catch { await load(); setError(t("support.partialAttachments")); return; }
       await load();
     } catch { setError(t("support.createError")); }
+    finally { setBusy(false); }
+  }
+  async function uploadAttachments(id, selected) {
+    for (const file of selected) {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,120);
+      const storagePath = "support/" + user.uid + "/" + id + "/" + crypto.randomUUID() + "-" + safeName;
+      await uploadBytes(ref(firebase.storage,storagePath),file,{
+        contentType:SUPPORT_FILE_TYPE, contentDisposition:supportDisposition(file.name),
+      });
+      await httpsCallable(firebase.functions,"supportTickets")({
+        action:"attach",ticketId:id,storagePath,name:file.name,size:file.size,type:SUPPORT_FILE_TYPE,
+      });
+    }
+  }
+  async function attachExisting(ticket, input) {
+    const selected = Array.from(input.files || []);
+    input.value = "";
+    if (!selected.length) return;
+    if (!validFiles(selected, 10 - (ticket.attachments?.length || 0))) {
+      setError(t("support.invalidAttachment")); return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    try { await uploadAttachments(ticket.id, selected); await load(); setNotice(t("support.attachmentsSaved")); }
+    catch { await load(); setError(t("support.partialAttachments")); }
     finally { setBusy(false); }
   }
   async function sendReply(ticketId) {
@@ -148,11 +168,30 @@ export function Support({ embedded = false }) {
     } catch { setError(t("support.reopenError")); }
     finally { setBusy(false); }
   }
-  async function openAttachment(file) {
+  async function downloadAttachment(ticketId, file, rename = false) {
+    const name = rename ? window.prompt(t("support.downloadName"), file.name) : file.name;
+    if (name === null) return;
+    if (!validSupportName(name)) { setError(t("support.invalidAttachment")); return; }
+    setDownloading(file.storagePath); setError("");
     try {
-      const url=file.signedUrl || await getDownloadURL(ref(firebase.storage,file.storagePath));
-      window.open(url,"_blank","noopener,noreferrer");
+      const chunks = [];
+      let offset = 0, generation;
+      const call = httpsCallable(firebase.functions, "supportTickets", { timeout: 60000 });
+      while (offset < file.size) {
+        const {data} = await call({action:"downloadAttachment", ticketId, storagePath:file.storagePath, offset,
+          ...(generation === undefined ? {} : { generation })});
+        if (data.size !== file.size || data.next <= offset || data.next > file.size ||
+            (generation !== undefined && data.generation !== generation)) throw Error("Download incompleto.");
+        const bytes = Uint8Array.from(atob(data.bytes), value => value.charCodeAt(0));
+        if (bytes.length !== data.next - offset) throw Error("Download incompleto.");
+        chunks.push(bytes); offset = data.next; generation = data.generation;
+      }
+      const url = URL.createObjectURL(new Blob(chunks,{type:SUPPORT_FILE_TYPE}));
+      const link = document.createElement("a");
+      link.href = url; link.download = name; document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
     } catch { setError(t("support.attachmentOpenError")); }
+    finally { setDownloading(""); }
   }
   if(user===undefined) return <main className="p-8">{t("support.loadingSupport")}</main>;
   if(!user) return embedded ? <p role="alert">{t("denied")}</p> : <Auth partner={partnerSource} initialRegister={partnerSource}/>;
@@ -190,7 +229,7 @@ export function Support({ embedded = false }) {
         <Field label={t("support.subject")} name="title" required maxLength={120}/>
         <label>{t("support.priority")}<select name="priority" className="block w-full rounded border p-2"><option value="normal">{t("support.priorities.normal")}</option><option value="low">{t("support.priorities.low")}</option><option value="high">{t("support.priorities.high")}</option><option value="urgent">{t("support.priorities.urgent")}</option></select></label>
         <label className="sm:col-span-2">{t("support.description")}<textarea name="description" required maxLength={5000} rows={5} className="mt-1 block w-full rounded-xl border border-slate-300 bg-transparent p-3 dark:border-slate-700" placeholder={t("support.descriptionPlaceholder")}/></label>
-        <label className="sm:col-span-2">{t("support.attachmentsLabel")}<input className="mt-2 block w-full" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.doc,.docx" onChange={e=>setFiles([...e.target.files].slice(0,10))}/><span className="text-xs text-slate-500">{t("support.filesSelected", { count: files.length })}</span></label>
+        <label className="sm:col-span-2">{t("support.attachmentsLabel")}<input className="mt-2 block w-full" type="file" multiple disabled={busy} onChange={e=>setFiles([...e.target.files])}/><span className="text-xs text-slate-500">{t("support.filesSelected", { count: files.length })}</span></label>
         <div className="sm:col-span-2"><Button disabled={busy}>{busy ? t("support.sending") : t("support.submitTicket")}</Button></div>
       </form>
     </Card>}
@@ -219,7 +258,8 @@ export function Support({ embedded = false }) {
           {ticket.errorReport&&ticket.diagnostics&&<details className="mt-3 rounded-xl border border-amber-300 p-3 dark:border-amber-800"><summary className="cursor-pointer text-sm font-semibold">{t("support.diagnosticSent", { count: ticket.diagnostics.errors?.length||0 })}</summary><p className="mt-2 text-xs text-slate-500">{t("support.diagnosticDetails", { page: ticket.diagnostics.page||"—", version: ticket.diagnostics.appVersion||"—", browser: ticket.diagnostics.userAgent||"—" })}</p><pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-100 p-3 text-xs dark:bg-slate-900">{JSON.stringify(ticket.diagnostics.errors||[],null,2)}</pre></details>}{isAdmin&&ticket.errorReport&&ticket.history?.some(item=>item.note)&&<details className="mt-2 text-xs"><summary>{t("support.validationHistory")}</summary>{ticket.history.filter(item=>item.note).map((item,index)=><p key={index} className="mt-1">{item.createdAt?new Date(item.createdAt).toLocaleString(locale):""} · {item.note}</p>)}</details>}
           {ticket.errorReport && ticket.diagnostics?.sync && <details className="mt-3 rounded-xl border p-3"><summary>{t("assist.latestDiagnostic")}</summary><pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(ticket.diagnostics.sync,null,2)}</pre></details>}
           <SupportAssistance key={user.uid + ":" + ticket.id} ticket={ticket} user={user} admin={isAdmin} initialOpen={!!ticketId&&ticket.id===ticketId} />
-          {ticket.attachments?.length>0&&<div className="mt-3"><p className="text-xs font-semibold text-slate-500">{t("support.attachments")}</p>{ticket.attachments.map(file=><button key={file.storagePath} className="mr-3 mt-1 text-sm text-brand underline" onClick={()=>openAttachment(file)}>{file.name}</button>)}</div>}
+          {ticket.attachments?.length>0&&<div className="mt-3 space-y-2"><p className="text-xs font-semibold text-slate-500">{t("support.attachments")}</p>{ticket.attachments.map(file=><div key={file.storagePath} className="flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm"><span className="min-w-0 flex-1 break-all">{file.name}</span><Button secondary disabled={!!downloading} onClick={()=>downloadAttachment(ticket.id,file)}>{downloading===file.storagePath?t("support.downloading"):t("support.downloadFile")}</Button><Button secondary disabled={!!downloading} onClick={()=>downloadAttachment(ticket.id,file,true)}>{t("support.downloadAs")}</Button></div>)}</div>}
+          {!isAdmin&&ticket.status!=="closed"&&(ticket.attachments?.length||0)<10&&<label className="mt-3 block text-sm">{t("support.addAttachments")}<input className="mt-1 block w-full" type="file" multiple disabled={busy} onChange={event=>void attachExisting(ticket,event.currentTarget)}/></label>}
           <div className="mt-4 space-y-3 border-t pt-3 dark:border-slate-700">
             {(ticket.messages||[]).map(message=><div key={message.id} className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800"><p className="font-semibold">{message.actorName||t("support.user")} <span className="font-normal text-slate-500">· {message.createdAt?new Date(message.createdAt).toLocaleString(locale):""}</span></p><p className="mt-1 whitespace-pre-wrap">{message.body}</p></div>)}
             {ticket.status!=="closed"&&<div className="flex flex-col gap-2 sm:flex-row"><input className="min-w-0 flex-1 rounded-xl border bg-transparent p-2" value={reply[ticket.id]||""} onChange={e=>setReply(current=>({...current,[ticket.id]:e.target.value}))} placeholder={t("support.replyPlaceholder")}/><Button disabled={busy||!String(reply[ticket.id]||"").trim()} onClick={()=>sendReply(ticket.id)}>{t("support.reply")}</Button></div>}

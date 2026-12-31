@@ -159,18 +159,19 @@ service firebase.storage {
         (category == "property-attachments" && permitted(tid, "properties.manage"));
     }
 
-    // Anexos de chamados: cada usuário acessa somente os próprios arquivos.
-    // A administração recebe URLs assinadas temporárias pela Cloud Function.
+    // Anexos de chamados: downloads administrativos passam pela Function
+    // autenticada e vinculada ao chamado. Novos formatos são arquivos opacos.
     match /support/{uid}/{ticketId}/{fileName} {
       allow read: if signed() && request.auth.uid == uid;
-      allow create, update: if signed() && request.auth.uid == uid &&
+      allow create: if signed() && request.auth.uid == uid &&
         request.resource.size > 0 &&
         request.resource.size <= 20 * 1024 * 1024 &&
-        request.resource.contentType in [
+        ((request.resource.contentType == "application/octet-stream" &&
+          request.resource.contentDisposition.matches('attachment;.*')) ||
+         request.resource.contentType in [
           "image/png", "image/jpeg", "image/webp", "application/pdf",
-          "text/plain", "application/msword",
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        ];
+          "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ]);
       allow delete: if signed() && request.auth.uid == uid;
     }
 

@@ -189,7 +189,7 @@ export async function workspaceSnapshot(db, req, meter) {
       // Listas operacionais continuam limitadas a 100.
       const limit = name === "sales" ? (page === "overview" ? 8 : 10_000) : name === "customerLedger" || name === "employeeLedger" || name === "audit" ? 10_000 : 100;
       const collection = tenant.collection(name);
-      if (["sales", "products"].includes(page) && name === "products") {
+      if (["sales", "products", "stock"].includes(page) && name === "products") {
         const records = [];
         let cursor = null;
         do {

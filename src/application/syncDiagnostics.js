@@ -37,3 +37,29 @@ export async function collectSyncDiagnostics(uid, tenant) {
     catalogCount: catalog?.count, catalogRevision: catalog?.revision, events,
   });
 }
+
+// Technical CSV only: no payloads, names, tokens, emails or file paths.
+export function syncDiagnosticCsv(report, items, comparison = null) {
+  const safe = value => '"' + String(value ?? "").replace(/"/g,'""') + '"';
+  const rows = [["section","action","status","code","date","value","revision"]];
+  rows.push(["summary","version","","",report.capturedAt,report.version,""],
+    ["summary","connection",report.connection,"",report.capturedAt,"",""],
+    ["summary","firebase-products","","",report.capturedAt,report.catalogCount,report.catalogRevision],
+    ["summary","queue-pending","","",report.capturedAt,report.pending,""],
+    ["summary","queue-failed","","",report.capturedAt,report.failed,""],
+    ["summary","folder",report.folderPermission,"",report.backupAt,"",""]);
+  if (comparison && Number.isSafeInteger(comparison.projected) && comparison.projected >= 0 &&
+      Number.isSafeInteger(comparison.count) && comparison.count >= 0 && Number.isSafeInteger(comparison.at)) {
+    const at = new Date(comparison.at).toISOString();
+    rows.push(["comparison","firebase-products","","",at,comparison.count,""],
+      ["comparison","projected-products","","",at,comparison.projected,""]);
+  }
+  for (const event of report.events || []) rows.push(["event",event.stage,"",event.code,event.at,"",""]);
+  for (const item of items) {
+    if (item.status === "synced") continue;
+    const detail = sanitizeSyncDiagnostics({firstFailure:{action:item.action,code:item.errorCode,createdAt:item.createdAt}}).firstFailure;
+    if (detail) rows.push(["queue",detail.action,item.status==="failed"?"failed":"pending",detail.code,detail.createdAt,"",
+      Number.isSafeInteger(item.baseRevision)&&item.baseRevision>=0?item.baseRevision:""]);
+  }
+  return "\uFEFF" + rows.map(row => row.map(safe).join(";")).join("\r\n");
+}

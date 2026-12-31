@@ -150,7 +150,8 @@ export function useWorkspace(activePage = "overview", simulationUid = "") {
     flush();
     const timer = window.setInterval(flush, 15000);
     window.addEventListener("online", flush);
-    return () => { window.clearInterval(timer); window.removeEventListener("online", flush); };
+    window.addEventListener("focus", flush);
+    return () => { window.clearInterval(timer); window.removeEventListener("online", flush); window.removeEventListener("focus", flush); };
   }, [userUid, tenantId, connection]);
 
   useEffect(() => {

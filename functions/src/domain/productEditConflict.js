@@ -20,6 +20,18 @@ export const PRODUCT_CONFLICT_MESSAGE = "O produto mudou desde a edição. Revis
 export const LEGACY_CONFLICT_MESSAGE = "A empresa mudou desde a edição. Atualize os dados e revise o cadastro antes de reenviar.";
 export function isProductReviewable(item) {
   return item?.action === "product" && item.status === "failed" && !!item.payload?.id &&
-    !item.payload.openingInventory && ["functions/failed-precondition", "failed-precondition"].includes(item.errorCode) &&
+    (!item.payload.openingInventory || item.error === LEGACY_CONFLICT_MESSAGE) && (!item.errorCode || ["functions/failed-precondition", "failed-precondition"].includes(item.errorCode)) &&
     [PRODUCT_CONFLICT_MESSAGE, LEGACY_CONFLICT_MESSAGE].includes(item.error);
+}
+
+// A base nula é um cadastro com ID reservado no dispositivo: só pode criar.
+export function productBaseConflict(base, exists, previous) {
+  if (base === undefined) return false;
+  if (base === null) return exists;
+  return !exists || previous?.archived === true || productEditSnapshot(previous) !== base;
+}
+export function isInventoryReviewable(item) {
+  return item?.action === "inventoryCount" && item.status === "failed" &&
+    ["functions/aborted", "aborted"].includes(item.errorCode) &&
+    !!item.payload?.productId && item.payload.kind === "count";
 }

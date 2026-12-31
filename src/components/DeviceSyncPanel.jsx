@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Card } from "./ui";
-import { connectionState } from "../application/connectionMode.js";
+import { connectionState, subscribeConnection } from "../application/connectionMode.js";
 import { repository } from "../application/repository";
 import { isFirebase } from "../infrastructure/firebase";
 import {
   deviceSyncStatus, folderStatus, grantSyncFolder, saveSyncPreferences,
   selectSyncFolder, syncDevice, syncPreferences,
 } from "../application/deviceSync";
-import { isProductReviewable, PRODUCT_EDIT_FIELDS } from "../../functions/src/domain/productEditConflict.js";
-import { discardQueueItem, queueItems, retryQueueItem, resolveProductConflict, exportPendingQueue } from "../application/offlineSync";
+import { isProductReviewable, isInventoryReviewable, PRODUCT_EDIT_FIELDS } from "../../functions/src/domain/productEditConflict.js";
+import { discardQueueItem, queueItems, retryQueueItem, resolveProductConflict, exportPendingQueue, planMissingProducts, recoverMissingProducts, resolveInventoryConflict } from "../application/offlineSync";
+import { projectPendingArchives } from "../domain/offlineProjection.js";
+import { collectSyncDiagnostics, syncDiagnosticCsv } from "../application/syncDiagnostics.js";
 import { offlineMediaStore } from "../infrastructure/offlineMediaStore.js";
+
+const checkedNow = () => Date.now();
 
 export function DeviceSyncPanel({ uid, tenantId, owner }) {
   const { t } = useTranslation();
@@ -18,6 +22,9 @@ export function DeviceSyncPanel({ uid, tenantId, owner }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState(null);
+  const [recovery,setRecovery] = useState(null);
+  const [serverCount,setServerCount] = useState(null);
+  const connection = useSyncExternalStore(subscribeConnection,connectionState,()=> "online");
   const [online, setOnline] = useState(() => globalThis.navigator?.onLine !== false);
   const refresh = useCallback(async () => {
     const [items, prefs, folder, status, media] = await Promise.all([
@@ -51,36 +58,81 @@ export function DeviceSyncPanel({ uid, tenantId, owner }) {
   async function perform(task) {
     setBusy(true);
     setMessage("");
-    try { await task(); await refresh(); }
+    try { await task(); }
     catch (error) { setMessage(error.message); }
-    finally { setBusy(false); }
+    finally { await refresh().catch(() => {}); setBusy(false); }
   }
   async function changePrefs(prefs) {
     await saveSyncPreferences(uid, tenantId, prefs);
     if (!prefs.cache) repository.invalidateWorkspace(tenantId);
     if (prefs.cache || prefs.folder) await syncDevice(uid, tenantId, repository);
   }
-  async function downloadQueue() {
-    const backup = await exportPendingQueue(uid, tenantId);
-    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type:"application/json" }));
+  function saveFile(content, type, extension) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
     const link = document.createElement("a");
-    link.href = url; link.download = "orbita-fila-pendente-" + new Date().toISOString().slice(0,10) + ".json";
-    link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    link.href = url; link.download = "orbita-sincronizacao-" + new Date().toISOString().slice(0,10) + extension;
+    document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  async function downloadQueue() {
+    saveFile(JSON.stringify(await exportPendingQueue(uid, tenantId), null, 2), "application/json", "-fila.json");
+  }
+  async function downloadReport() {
+    const report = await collectSyncDiagnostics(uid,tenantId);
+    saveFile(syncDiagnosticCsv(report,await queueItems(uid,tenantId),serverCount?.uid===uid&&serverCount.tenantId===tenantId?serverCount:null), "text/csv;charset=utf-8", ".csv");
+  }
+  async function checkFirebase() {
+    const remote = await repository.refreshCatalog(tenantId, "products");
+    if (repository.currentUid() !== uid) throw Error(t("offline.reviewMissing"));
+    const projected = projectPendingArchives(remote,await queueItems(uid,tenantId));
+    if (repository.currentUid() !== uid) throw Error(t("offline.reviewMissing"));
+    setServerCount({ uid, tenantId, count:remote.products.filter(row=>!row.archived).length, projected:projected.products.filter(row=>!row.archived).length, at:checkedNow() });
+    return remote;
+  }
+  async function sendQueue() {
+    if (connectionState() !== "online" && navigator.onLine !== false) await repository.reconnect(tenantId);
+    await repository.flushOffline(tenantId);
+    if (owner) await checkFirebase();
+    const items = await queueItems(uid,tenantId);
+    setMessage(t(items.some(item=>item.status==="failed") ? "offline.blockedQueue" : "offline.queueChecked",
+      { count:items.filter(item=>item.status!=="synced").length }));
   }
   async function reviewProduct(item) {
     setReview(null);
-    const remote = await repository.refreshCatalog(tenantId, "products");
+    const remote = await checkFirebase();
     const product = remote.products.find(row => row.id === item.payload.id);
     if (!product || product.archived) throw Error(t("offline.reviewMissing"));
-    setReview({ uid, tenantId, item, product });
+    setReview({ uid, tenantId, item, product, kind:"product" });
+  }
+  async function reviewInventory(item) {
+    setReview(null);
+    const remote = await checkFirebase();
+    const product = remote.products.find(row=>row.id===item.payload.productId&&!row.archived);
+    if (!product) throw Error(t("offline.reviewMissing"));
+    setReview({ uid, tenantId, item, product, kind:"inventory" });
+  }
+  async function reviewMissing() {
+    setRecovery(null);
+    const remote = await checkFirebase();
+    const plan = planMissingProducts(await queueItems(uid,tenantId),remote.products);
+    setRecovery({ uid, tenantId, plan, products:remote.products, selected:[] });
   }
   const pending = (view?.items || []).filter((item) => item.status !== "synced");
   return (
     <Card title={t("offline.title")} collapsible description={t("offline.description")}>
       <div className="space-y-4">
-        <p role="status" className="text-sm font-semibold">{t("offline.connection")} · {t(online ? "offline.online" : "offline.offline")}</p>
+        <p role="status" className="text-sm font-semibold">{t("offline.connection")} · {t("connection."+connection)}</p>
         {view?.status?.error && <p role="alert" className="rounded-xl border p-3 text-sm">{view.status.error}</p>}
         {message && message !== view?.status?.error && <p role="alert" className="rounded-xl border p-3 text-sm">{message}</p>}
+        <div className="rounded-xl border p-3 space-y-2">
+          <p className="text-sm font-semibold">{t("offline.firebaseQueue")}</p>
+          <p className="text-xs">{t("offline.autoSend")}</p>
+          {owner && serverCount?.uid===uid && serverCount.tenantId===tenantId && <p className="text-sm">{t("offline.serverCount",{count:serverCount.count,projected:serverCount.projected,date:new Date(serverCount.at).toLocaleString()})}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy||!online} onClick={()=>void perform(sendQueue)}>{t("offline.sendFirebase")}</Button>
+            {owner&&<Button secondary disabled={busy||!online} onClick={()=>void perform(checkFirebase)}>{t("offline.checkFirebase")}</Button>}
+            <Button secondary disabled={busy} onClick={()=>void perform(downloadReport)}>{t("offline.exportReport")}</Button>
+          </div>
+        </div>
         {owner && view?.prefs && <>
           <p className="text-sm">{t("offline.order")}</p>
           <label className="flex items-center gap-3 text-sm">
@@ -98,7 +150,7 @@ export function DeviceSyncPanel({ uid, tenantId, owner }) {
             })}>{t("offline.chooseFolder")}</Button>
             {view.folder?.name && view.folder.permission !== "granted" &&
               <Button secondary disabled={busy} onClick={() => void perform(() => grantSyncFolder(uid, tenantId))}>{t("offline.grant")}</Button>}
-            <Button disabled={busy || !online} onClick={() => void perform(async () => { if (connectionState() === "offline" && navigator.onLine !== false) await repository.reconnect(tenantId); await syncDevice(uid, tenantId, repository, true); })}>{t("offline.syncNow")}</Button>
+            <Button disabled={busy || !online} onClick={() => void perform(async () => { if (connectionState() === "offline" && navigator.onLine !== false) await repository.reconnect(tenantId); await sendQueue(); await syncDevice(uid, tenantId, repository, true); })}>{t("offline.syncNow")}</Button>
           </div>
           <p className="text-xs">{t("offline.folder")}: {view.folder?.name || "—"} · {t("offline.last")}: {view.status?.at ? new Date(view.status.at).toLocaleString() : "—"}</p>
           <p className="text-xs">{t("offline.scope")}</p>
@@ -113,7 +165,26 @@ export function DeviceSyncPanel({ uid, tenantId, owner }) {
         <h3 className="font-semibold">{t("offline.queue")} ({pending.length})</h3>
         {pending.length > 0 && <div className="rounded-xl border border-amber-500/50 p-3 space-y-2">
           <p className="text-sm">{t("offline.preserveQueue")}</p>
-          <Button secondary disabled={busy} onClick={() => void perform(downloadQueue)}>{t("offline.exportQueue")}</Button>
+          <div className="flex flex-wrap gap-2"><Button secondary disabled={busy} onClick={() => void perform(downloadQueue)}>{t("offline.exportQueue")}</Button>
+          {owner&&<Button secondary disabled={busy||!online} onClick={()=>void perform(reviewMissing)}>{t("offline.reviewMissingBatch")}</Button>}</div>
+        </div>}
+        {recovery?.uid===uid&&recovery.tenantId===tenantId&&<div className="space-y-3 rounded-xl border border-amber-500 p-3">
+          <p className="font-semibold">{t("offline.reviewMissingBatch")} ({recovery.plan.length})</p>
+          <p className="text-sm">{t("offline.recoveryExplanation")}</p>
+          {!recovery.plan.length&&<p>{t("offline.noRecovery")}</p>}
+          <div className="max-h-72 overflow-auto space-y-1">{recovery.plan.map(row=><label key={row.commandId} className="flex gap-2 items-start border-b p-2 text-sm">
+            <input type="checkbox" disabled={busy||!!row.duplicate} checked={recovery.selected.some(selected=>selected.commandId===row.commandId)} onChange={event=>setRecovery(current=>({...current,selected:event.target.checked?[...current.selected,row]:current.selected.filter(selected=>selected.commandId!==row.commandId)}))}/>
+            <span>{row.name} <span className="text-xs break-all">· {row.id}</span>{row.duplicate&&<span className="block text-amber-600">{t("offline.duplicateCode",{name:row.duplicate})}</span>}</span>
+          </label>)}</div>
+          <div className="flex flex-wrap gap-2">
+            <Button secondary disabled={busy||!recovery.plan.some(row=>!row.duplicate)} onClick={()=>setRecovery(current=>({...current,selected:current.plan.filter(row=>!row.duplicate)}))}>{t("offline.selectRecoverable")}</Button>
+            <Button disabled={busy||!online||!recovery.selected.length} onClick={()=>{if(window.confirm(t("offline.recoverConfirm",{count:recovery.selected.length})))void perform(async()=>{
+              const remote=await checkFirebase();
+              await recoverMissingProducts(uid,tenantId,remote.products,recovery.selected);
+              setRecovery(null); await sendQueue();
+            });}}>{t("offline.recoverSelected",{count:recovery.selected.length})}</Button>
+            <Button secondary disabled={busy} onClick={()=>setRecovery(null)}>{t("offline.reviewCancel")}</Button>
+          </div>
         </div>}
         {pending.length === 0 && <p className="text-sm">{t("offline.empty")}</p>}
         {pending.map((item) => (
@@ -121,13 +192,15 @@ export function DeviceSyncPanel({ uid, tenantId, owner }) {
             <p>{item.action}{item.action === "product" && item.payload?.name ? " · " + item.payload.name : ""} · {new Date(item.createdAt).toLocaleString()} · {t(item.status === "failed" ? "offline.failed" : "offline.pending")}</p>
             {item.error && <p role="alert">{item.error}</p>}
             {item.status === "failed" && <div className="flex flex-wrap gap-2">
-              {isProductReviewable(item) ? <Button secondary disabled={busy || !online} onClick={() => void perform(() => reviewProduct(item))}>{t("offline.reviewConflict")}</Button> :
+              {owner && isProductReviewable(item) && !item.payload.openingInventory ? <Button secondary disabled={busy || !online} onClick={() => void perform(() => reviewProduct(item))}>{t("offline.reviewConflict")}</Button> :
+              owner && isInventoryReviewable(item) ? <Button secondary disabled={busy||!online} onClick={()=>void perform(()=>reviewInventory(item))}>{t("offline.reviewInventory")}</Button> :
+              isProductReviewable(item) || isInventoryReviewable(item) ? null :
               <Button secondary disabled={busy} onClick={() => void perform(async () => { await retryQueueItem(uid, tenantId, item.seq); await repository.flushOffline(tenantId); })}>{t("offline.retry")}</Button>}
               <Button secondary disabled={busy} onClick={() => {
                 if (window.confirm(t("offline.discardConfirm"))) void perform(() => discardQueueItem(uid, tenantId, item.seq));
               }}>{t("offline.discard")}</Button>
             </div>}
-            {review?.uid === uid && review.tenantId === tenantId && review.item.seq === item.seq && item.status === "failed" && <div className="rounded-xl border border-amber-500 p-3 space-y-3">
+            {review?.uid === uid && review.tenantId === tenantId && review.item.seq === item.seq && item.status === "failed" && review.kind==="product" && <div className="rounded-xl border border-amber-500 p-3 space-y-3">
               <p className="font-semibold">{t("offline.reviewConflict")}</p>
               <p>{t("offline.reviewExplanation")}</p>
               <div className="overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th>{t("offline.reviewField")}</th><th>{t("offline.reviewServer")}</th><th>{t("offline.reviewLocal")}</th></tr></thead><tbody>
@@ -136,13 +209,20 @@ export function DeviceSyncPanel({ uid, tenantId, owner }) {
               <div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={() => {
                 if (window.confirm(t("offline.reviewConfirm"))) void perform(async () => {
                   await resolveProductConflict(uid, tenantId, item.seq, item.commandId, review.product);
-                  setReview(null); await repository.flushOffline(tenantId);
+                  setReview(null); await sendQueue();
                 });
               }}>{t("offline.reviewApply")}</Button><Button secondary onClick={() => setReview(null)}>{t("offline.reviewCancel")}</Button></div>
             </div>}
+            {review?.uid===uid&&review.tenantId===tenantId&&review.item.seq===item.seq&&item.status==="failed"&&review.kind==="inventory"&&<div className="rounded-xl border border-amber-500 p-3 space-y-2">
+              <p className="font-semibold">{t("offline.reviewInventory")}</p>
+              <p>{t("offline.inventoryComparison",{name:review.product.name,current:review.product.stock,expected:item.payload.expectedStock,counted:item.payload.counted})}</p>
+              <div className="flex flex-wrap gap-2"><Button disabled={busy||!online} onClick={()=>{if(window.confirm(t("offline.inventoryConfirm")))void perform(async()=>{
+                await resolveInventoryConflict(uid,tenantId,item.seq,item.commandId,review.product);setReview(null);await sendQueue();
+              });}}>{t("offline.reviewApply")}</Button><Button secondary onClick={()=>setReview(null)}>{t("offline.reviewCancel")}</Button></div>
+            </div>}
           </div>
         ))}
-        {pending.length > 0 && <Button secondary disabled={busy || !online} onClick={() => void perform(() => repository.flushOffline(tenantId))}>{t("offline.send")}</Button>}
+        {pending.length > 0 && <Button secondary disabled={busy || !online} onClick={() => void perform(sendQueue)}>{t("offline.send")}</Button>}
       </div>
     </Card>
   );

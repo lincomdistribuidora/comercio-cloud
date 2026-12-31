@@ -480,3 +480,78 @@ test("admin: demonstração gerada usa ações locais, legendas e exportação s
     expect([...bytes.subarray(0,4)]).toEqual([0x1a,0x45,0xdf,0xa3]);
   } finally {await context.close();}
 });
+
+test("cliente anexa CSV original ao chamado e administração baixa os mesmos bytes com nome original ou escolhido", async ({browser})=>{
+  const csv=Buffer.from("\uFEFFproduto;estado\r\nBebida;pendente\r\n","utf8");
+  const owner=await browserSession(browser,accounts.owner);
+  const admin=await browserSession(browser,accounts.admin);
+  try {
+    const article=ticketArticle(owner.page);
+    await article.getByLabel("Adicionar anexos a este chamado",{exact:true}).setInputFiles({
+      name:"relatorio-sincronizacao.csv",mimeType:"text/csv",buffer:csv,
+    });
+    await expect(article.getByText("relatorio-sincronizacao.csv",{exact:true})).toBeVisible({timeout:60000});
+    await admin.page.getByRole("button",{name:"Atualizar fila",exact:true}).click();
+    const target=ticketArticle(admin.page);
+    await expect(target.getByText("relatorio-sincronizacao.csv",{exact:true})).toBeVisible();
+    const [first]=await Promise.all([admin.page.waitForEvent("download"),target.getByRole("button",{name:"Baixar",exact:true}).click()]);
+    expect(first.suggestedFilename()).toBe("relatorio-sincronizacao.csv");
+    expect(await readFile(await first.path())).toEqual(csv);
+    admin.page.once("dialog",dialog=>dialog.accept("relatorio-recuperado.csv"));
+    const [second]=await Promise.all([admin.page.waitForEvent("download"),target.getByRole("button",{name:"Baixar como…",exact:true}).click()]);
+    expect(second.suggestedFilename()).toBe("relatorio-recuperado.csv");
+    expect(await readFile(await second.path())).toEqual(csv);
+  } finally {await owner.context.close();await admin.context.close();}
+});
+
+test("proprietário recupera cadastro legado ausente e contagem pela fila real do emulador",async({browser})=>{
+  const {db}=await adminServices();
+  const owner=await browserSession(browser,accounts.outsider);
+  const id="legacy-recovery-e2e",countId="legacy-count-e2e";
+  const commandIds=["80ad1328-d570-405b-b98f-6012d0f37f90","80ad1328-d570-405b-b98f-6012d0f37f91"];
+  const productPath="tenants/"+otherTenant+"/products/"+id;
+  const movementPath="tenants/"+otherTenant+"/movements/"+countId;
+  try {
+    await owner.page.evaluate(async({uid,tenantId,id,countId,commandIds})=>{
+      const db=await new Promise((resolve,reject)=>{
+        const request=indexedDB.open("orbita-sync-v1",1);
+        request.onupgradeneeded=()=>{request.result.createObjectStore("queue",{keyPath:"seq",autoIncrement:true});request.result.createObjectStore("meta",{keyPath:"key"});};
+        request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+      });
+      await new Promise((resolve,reject)=>{
+        const tx=db.transaction("queue","readwrite"),store=tx.objectStore("queue");
+        const common={uid,tenantId,scope:uid+":"+tenantId,createdAt:new Date().toISOString(),baseRevision:1};
+        store.add({...common,commandId:commandIds[0],action:"product",payload:{id,name:"Produto recuperado E2E",sku:"REC-E2E",unit:"un",packSize:1,price:350,cost:100},status:"failed",errorCode:"functions/failed-precondition",
+          error:"A empresa mudou desde a edição. Atualize os dados e revise o cadastro antes de reenviar."});
+        store.add({...common,commandId:commandIds[1],action:"inventoryCount",payload:{productId:id,requestId:countId,expectedStock:0,counted:7,kind:"opening",reason:"Contagem E2E"},status:"pending"});
+        tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+      });db.close();
+    },{uid:accounts.outsider.uid,tenantId:otherTenant,id,countId,commandIds});
+    const page=owner.page;
+    await page.goto("/#/app");
+    await page.getByRole("button",{name:"Buscar no menu",exact:true}).click();
+    const search=page.getByRole("dialog",{name:"Encontrar uma tela"});
+    await search.getByRole("textbox").fill("Backup");await search.getByRole("button",{name:"Backup e restauração",exact:true}).click();
+    const recover=page.getByRole("button",{name:"Revisar cadastros ausentes no Firebase",exact:true});
+    const summary=page.locator("summary").filter({hasText:"Sincronização e dados offline"});
+    await expect(summary).toBeVisible();
+    if(!(await recover.isVisible()))await summary.click();
+    await recover.click();
+    await expect(page.getByText(/Produto recuperado E2E.*legacy-recovery-e2e/)).toBeVisible();
+    expect((await db.doc(productPath).get()).exists).toBe(false);
+    await page.getByRole("button",{name:"Selecionar todos sem conflito de código",exact:true}).click();
+    page.once("dialog",dialog=>dialog.accept());
+    await page.getByRole("button",{name:"Confirmar e enviar 1 cadastro(s)",exact:true}).click();
+    await expect.poll(async()=> (await db.doc(productPath).get()).data()?.stock,{timeout:60000}).toBe(7);
+    await expect(page.getByText("Nenhuma operação pendente neste dispositivo.",{exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Enviar pendências ao Firebase",exact:true}).click();
+    expect((await db.doc(movementPath).get()).data().stockAfter).toBe(7);
+    expect((await db.doc("tenants/"+otherTenant+"/products/private").get()).data().stock).toBe(3);
+  }finally{
+    await owner.context.close();
+    const clean=db.batch();
+    clean.delete(db.doc(productPath));clean.delete(db.doc(movementPath));
+    for(const commandId of commandIds)clean.delete(db.doc("tenants/"+otherTenant+"/commandReceipts/"+commandId));
+    await clean.commit();
+  }
+});

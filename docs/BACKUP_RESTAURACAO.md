@@ -52,3 +52,19 @@ Não aplica a substituição de dados de um backup nativo: importa o legado pelo
 
 ## Fila travada e suporte assistido (0.84.0)
 Antes de reenviar, use **Baixar fila pendente (JSON)** para preservar as operações locais; não limpe o armazenamento do navegador. Para produtos com conflito, compare o cadastro confirmado no Firebase com a edição pendente. A confirmação mantém a ordem e as proteções de estoque/vendas. Consulte [Suporte assistido](SUPORTE_ASSISTIDO.md) para os detalhes de diagnóstico, autorização e homologação.
+
+
+## Recuperação segura de cadastros pendentes (0.90.0)
+
+**Não limpe o navegador, não desinstale a PWA e não restaure um backup completo para tratar uma diferença de contagem.** A fila é específica da conta, empresa e navegador onde os dados foram registrados. O modo de simulação administrativa lê o Firebase; ele não pode enviar as operações guardadas no computador do cliente.
+
+1. No computador original, selecione a empresa correta e abra **Backup e restauração → Sincronização e dados offline**.
+2. Baixe **Baixar fila pendente (JSON)** e guarde em local seguro. O JSON contém dados operacionais privados. Baixe também **Baixar relatório técnico (CSV)**: não inclui payload, nomes, e-mails, credenciais ou caminhos de arquivos; informa versão, conexão, contagem remota, revisão, códigos, ações e datas das pendências.
+3. Clique em **Consultar quantidade no Firebase** e em **Enviar pendências ao Firebase**. A contagem confirmada não inclui a projeção local. Permissão de pasta é independente.
+4. Se a fila travar em conflito de cadastro legado, clique em **Revisar cadastros ausentes no Firebase**. Confira os nomes e IDs; selecione apenas registros que realmente devem existir. Um ID ausente pode ter sido excluído, portanto não há recuperação automática de dados históricos. Códigos de barras/SKU já presentes são sinalizados e não selecionáveis. Será feita nova consulta e a transação do servidor exige que o ID continue ausente. O comando mantém o ID/idempotência e ordem originais. Nenhum cadastro existente é sobrescrito.
+5. Quando a primeira falha corresponder a um produto existente, use **Revisar conflito do produto**; compare os campos. Para contagem com saldo divergente, confira fisicamente o estoque antes de confirmar a revisão. Não descarte vendas ou movimentos para liberar a fila. Contagens iniciais impossíveis, registros arquivados, erros de permissão, mídia ou outros conflitos não são forçados.
+6. Reenvie e compare a quantidade do Firebase no dispositivo do cliente, na simulação administrativa e no PDV (respeitando produtos ativos, estoque e filtros). Se persistir divergência, envie o CSV técnico pelo chamado e preserve o JSON. Se não houver operação pendente correspondente aos dados locais, a recuperação por fila não se aplica: investigue as cópias locais antes de importar qualquer dado.
+
+Envio automático: a aplicação tenta enviar a fila a cada 15 s, no retorno da conexão e ao focar a janela, enquanto a sessão está autenticada e online. Conflitos continuam bloqueando o FIFO para evitar efeitos fora de ordem. Produtos, estoque e PDV revalidam a revisão a cada 30 s com a página ativa; cópias offline não substituem a leitura remota dessas páginas. A pasta local só pode ser atualizada quando autorizada pelo navegador.
+
+Após PR mergeada e main sincronizada, publicar as Functions `command`, `workspace` e `supportTickets`, além de `firebase deploy --only storage --project comercio-cloud`, antes de testar anexos e recuperação no cliente. O teste automatizado de 4 → 55 utiliza dados fictícios e não confirma a quantidade real em produção.
