@@ -118,7 +118,9 @@ export async function resolveProductConflict(uid, tenantId, seq, commandId, revi
     if (item?.scope !== key || item.commandId !== commandId || !isProductReviewable(item) ||
         !reviewedProduct || reviewedProduct.id !== item.payload.id || reviewedProduct.archived || item.payload.openingInventory)
       throw Error("A operação ou o produto mudou. Revise novamente.");
-    await syncStore.update({ ...item, payload: { ...item.payload, baseProduct: productEditSnapshot(reviewedProduct) },
+    const { recoveryPreviousCommandId: _previous, ...payload } = item.payload;
+    void _previous;
+    await syncStore.update({ ...item, payload: { ...payload, baseProduct: productEditSnapshot(reviewedProduct) },
       status: "pending", error: "", errorCode: "", reviewedAt: new Date().toISOString() });
     announce();
   } finally { await release(key, token); }
@@ -141,8 +143,7 @@ export function planMissingProducts(items, products) {
     const p = item.payload;
     if (item.action !== "product" || !p?.id || seen.has(p.id)) continue;
     seen.add(p.id);
-    if (remoteIds.has(p.id) || p.baseProduct !== undefined ||
-        !Number.isSafeInteger(item.baseRevision) ||
+    if (remoteIds.has(p.id) || p.baseProduct !== undefined || p.recoveryPreviousCommandId ||
         !(item.status === "pending" || (isProductReviewable(item) && item.error === LEGACY_CONFLICT_MESSAGE))) continue;
     // Não sugerir recriação de outro registro que já possui mesmo código.
     const normalize = value => String(value || "").trim().toLowerCase();
@@ -178,6 +179,52 @@ export async function recoverMissingProducts(uid, tenantId, products, selected) 
     announce();
     return eligible.length;
   } finally { await release(key, token); }
+}
+// Agrupa apenas operações legadas consecutivas por produto. A primeira guarda a
+// base conferida pelo proprietário; as demais dependem do recibo da edição anterior.
+// Contagens permanecem na fila original e nunca são recalculadas automaticamente.
+export function planLegacyCatalogRecovery(items, products) {
+  if (!Array.isArray(products)) throw Error("Consulte o catálogo do Firebase.");
+  const remote = new Map(products.map(p=>[p.id,p]));
+  const missing = new Map(planMissingProducts(items,products).map(row=>[row.id,row]));
+  const groups = new Map(), blocked = new Set();
+  const norm=value=>String(value||"").trim().toLowerCase();
+  for (const item of items) {
+    const p=item.payload, id=p?.id;
+    if(item.action!=="product"||!id||item.status==="synced")continue;
+    if(blocked.has(id))continue;
+    const existing=remote.get(id), group=groups.get(id);
+    const eligible=(item.status==="pending"||isProductReviewable(item)) &&
+      p.baseProduct===undefined && !p.recoveryPreviousCommandId &&
+      (!p.openingInventory||(!existing&&!group));
+    if(!eligible||existing?.archived||(!existing&&!group&&!missing.has(id))){blocked.add(id);continue;}
+    const duplicate=products.find(row=>row.id!==id&&["sku","barcode"].some(k=>norm(p[k])&&norm(p[k])===norm(row[k]))) ||
+      items.find(other=>other.action==="product"&&other.status!=="synced"&&other.payload?.id!==id&&["sku","barcode"].some(k=>norm(p[k])&&norm(p[k])===norm(other.payload?.[k])));
+    if(!group)groups.set(id,{id,seq:item.seq,commandId:item.commandId,name:p.name,kind:existing?"edit":"create",
+      base:productEditSnapshot(existing),before:existing||null,after:{...p},steps:[{seq:item.seq,commandId:item.commandId,payload:structuredClone(p)}],duplicate:duplicate?.name||duplicate?.payload?.name||missing.get(id)?.duplicate||""});
+    else { group.steps.push({seq:item.seq,commandId:item.commandId,payload:structuredClone(p)});group.after={...group.after,...p};group.name=p.name||group.name;if(duplicate)group.duplicate=duplicate.name||duplicate.payload?.name||"ID"; }
+  }
+  return [...groups.values()];
+}
+export async function recoverLegacyCatalog(uid,tenantId,products,selected) {
+  const key=scope(uid,tenantId),token=crypto.randomUUID();
+  if(!(await acquire(key,token)))throw Error("A fila está sendo sincronizada. Tente novamente.");
+  try {
+    const items=await queueItems(uid,tenantId), plan=planLegacyCatalogRecovery(items,products);
+    const chosen=plan.filter(row=>selected.some(old=>old.commandId===row.commandId));
+    if(!chosen.length||chosen.length!==selected.length||chosen.some(row=>row.duplicate||!selected.some(old=>
+      old.commandId===row.commandId&&old.id===row.id&&old.base===row.base&&
+      JSON.stringify(old.steps)===JSON.stringify(row.steps)&&JSON.stringify(old.after)===JSON.stringify(row.after))))
+      throw Error("A fila, o produto ou a base no Firebase mudou. Confira novamente.");
+    const edits=new Map();
+    for(const row of chosen)row.steps.forEach((step,index)=>edits.set(step.seq,index===0?
+      {baseProduct:row.base}:{recoveryPreviousCommandId:row.steps[index-1].commandId}));
+    await syncTransaction("queue","readwrite",store=>{
+      for(const item of items.filter(row=>edits.has(row.seq)))store.put({...item,payload:{...item.payload,...edits.get(item.seq)},
+        status:"pending",error:"",errorCode:"",reviewedAt:new Date().toISOString()});
+    });
+    announce();return edits.size;
+  }finally{await release(key,token);}
 }
 export async function resolveInventoryConflict(uid, tenantId, seq, commandId, product) {
   const token = crypto.randomUUID(), key = scope(uid, tenantId);

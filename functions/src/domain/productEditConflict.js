@@ -35,3 +35,10 @@ export function isInventoryReviewable(item) {
     ["functions/aborted", "aborted"].includes(item.errorCode) &&
     !!item.payload?.productId && item.payload.kind === "count";
 }
+
+// O recibo fica no próprio estabelecimento e contém somente a base pós-gravação.
+// Uma edição de outro dispositivo, outro ator ou outro produto invalida a cadeia.
+export function recoveryChainConflict(receipt, uid, productId, existing) {
+  return !receipt || receipt.actorUid!==uid || receipt.productRecovery?.id!==productId ||
+    typeof receipt.productRecovery?.base!=="string" || productBaseConflict(receipt.productRecovery.base,!!existing,existing);
+}

@@ -1,3 +1,4 @@
+import { isMirror } from "./mirrorSession.js";
 import { isSellerAppPath } from "../domain/sellerApp.js";
 /** Interface de desenvolvimento: dados compartilhados, sessão HttpOnly por navegador. */
 const listeners = new Set();
@@ -41,4 +42,4 @@ export const localServerRepository = new Proxy(
   },
 );
 export const sharedLocal =
-  import.meta.env.DEV && import.meta.env.VITE_LOCAL_SERVER !== "false";
+  !isMirror && import.meta.env.DEV && import.meta.env.VITE_LOCAL_SERVER !== "false";

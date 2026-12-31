@@ -15,7 +15,7 @@ import { tenantSectors, teamModuleEnabled } from "./domain/tenantSectors.js";
 import { validateStockEntryReasons } from "./domain/stockReasons.js";
 import { validatePaymentPrices, productUnitPrice, paymentChoices, customPaymentId, validatePaymentMethods, productDiscountEnabled } from "./domain/paymentPrices.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { productBaseConflict, PRODUCT_CONFLICT_MESSAGE } from "./domain/productEditConflict.js";
+import { productBaseConflict, productEditSnapshot, recoveryChainConflict, PRODUCT_CONFLICT_MESSAGE, LEGACY_CONFLICT_MESSAGE } from "./domain/productEditConflict.js";
 import { OFFLINE_COMMANDS, validCommandId } from "./domain/offlineCommands.js";
 import { defineSecret } from "firebase-functions/params";
 import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayout.js";
@@ -910,6 +910,7 @@ async function handleCommand(req, meter) {
     const commandId = req.data?.commandId;
     let commandReceipt = null;
     let commandHash = "";
+    let productRecovery = null;
     if (commandId !== undefined) {
       if (req.data?.actorUid !== uid)
         fail("A sessão mudou. Entre novamente para sincronizar esta operação.", "permission-denied");
@@ -923,7 +924,7 @@ async function handleCommand(req, meter) {
           fail("Identificador de operação já utilizado.", "already-exists");
         return receipt.get("result");
       }
-      if (((action === "property" || (action === "product" && p.baseProduct === undefined)) && p.id || ["settings","stockPolicy","websiteSettings","barbershopSettings"].includes(action)) && Number.isSafeInteger(req.data?.baseRevision) &&
+      if (((action === "property" || (action === "product" && p.baseProduct === undefined && !p.recoveryPreviousCommandId)) && p.id || ["settings","stockPolicy","websiteSettings","barbershopSettings"].includes(action)) && Number.isSafeInteger(req.data?.baseRevision) &&
           req.data.baseRevision !== (Number(settings.workspaceRevision) || 0))
         fail("A empresa mudou desde a edição. Atualize os dados e revise o cadastro antes de reenviar.", "failed-precondition");
     }
@@ -1051,6 +1052,16 @@ async function handleCommand(req, meter) {
       const r = ref("products", p.id ? identifier(p.id) : undefined);
       const old = await meteredGet(tx, r);
       const previous = old.data() || {};
+      if(p.recoveryPreviousCommandId !== undefined) {
+        if(member.role!=="owner"||!commandReceipt||!p.id||p.baseProduct!==undefined||p.openingInventory||
+          !validCommandId(p.recoveryPreviousCommandId)||p.recoveryPreviousCommandId===commandId)
+          fail("Cadeia de recuperação inválida.", "permission-denied");
+        const prior=await meteredGet(tx,tenant.collection("commandReceipts").doc(p.recoveryPreviousCommandId));
+        if(recoveryChainConflict(prior.data(),uid,p.id,old.exists?previous:null))
+          fail(PRODUCT_CONFLICT_MESSAGE,"failed-precondition");
+      } else if(commandReceipt && p.id && old.exists && p.baseProduct===undefined && !Number.isSafeInteger(req.data?.baseRevision)) {
+        fail(LEGACY_CONFLICT_MESSAGE,"failed-precondition");
+      }
       if (p.baseProduct !== undefined) {
         if ((p.baseProduct !== null && (typeof p.baseProduct !== "string" || p.baseProduct.length > 50000)) || !p.id)
           fail("Base da edição inválida.");
@@ -1092,7 +1103,7 @@ async function handleCommand(req, meter) {
         try { paymentPrices = validatePaymentPrices(hasField("paymentPrices") ? p.paymentPrices : paymentPrices,
           hasField("price") ? integer(p.price, 0, 1e11) : previous.price || 0); } catch (error) { fail(error.message); }
       }
-      set(r, {
+      const nextProduct = {
         paymentPrices,
         discountEnabled,
         name: text(p.name),
@@ -1120,7 +1131,9 @@ async function handleCommand(req, meter) {
         supplierOffers: previous.supplierOffers || [],
         createdAt: previous.createdAt || stamp(),
         updatedAt: stamp(),
-      });
+      };
+      set(r,nextProduct);
+      if(commandReceipt&&p.id)productRecovery={id:r.id,base:productEditSnapshot(nextProduct)};
       if (openingInventory) set(ref("movements"), { productId:r.id, product:p.name, delta:openingInventory.counted,
         stockBefore:0, stockAfter:openingInventory.counted, counted:openingInventory.counted, kind:"opening",
         reason:openingInventory.reason, date:now, actorUid:uid, createdAt:stamp() });
@@ -2525,7 +2538,7 @@ async function handleCommand(req, meter) {
     meter.firestoreWrites += writes + 2 + (action === "settings" || action === "stockPolicy" || action === "cashPolicy" || action === "companyLogo" ? 1 : 0);
     const result = { ok: true, employeeCreated, ...(createdSupplierId ? { supplierId: createdSupplierId } : {}) };
     if (commandReceipt) {
-      tx.create(commandReceipt, { hash: commandHash, result, actorUid: uid, createdAt: stamp() });
+      tx.create(commandReceipt, { hash: commandHash, result, actorUid: uid, ...(productRecovery?{productRecovery}:{}), createdAt: stamp() });
       meter.firestoreWrites++;
     }
     return result;

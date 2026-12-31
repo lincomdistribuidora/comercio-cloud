@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import { FontScaleProvider, FontScaleQuickAccess } from "./components/FontScale";
 import "./i18n";
+import { isMirror } from "./infrastructure/mirrorSession.js";
 import { isFirebase } from "./infrastructure/firebase";
 import { PartnerLab } from "./pages/PartnerLab";
 import { BillingLab } from "./pages/BillingLab";
@@ -75,11 +76,12 @@ function renderApplication() {
     <React.StrictMode><FontScaleProvider><Root /><FontScaleQuickAccess /></FontScaleProvider></React.StrictMode>,
   );
 }
-renderApplication();
+if (!isMirror) renderApplication();
+else document.getElementById("root").textContent="Retorne ao espelho pela administração.";
 
 // O service worker disponibiliza o shell estático da aplicação após a primeira visita.
 // Dados comerciais, autenticação e chamadas Firebase permanecem fora do cache.
-if (import.meta.env.PROD && (import.meta.env.VITE_USE_EMULATORS !== "true" || import.meta.env.VITE_ENABLE_OFFLINE_SHELL === "true") && "serviceWorker" in navigator) {
+if (!isMirror && import.meta.env.PROD && (import.meta.env.VITE_USE_EMULATORS !== "true" || import.meta.env.VITE_ENABLE_OFFLINE_SHELL === "true") && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => {
       // A aplicação continua utilizável mesmo se o navegador bloquear o service worker.

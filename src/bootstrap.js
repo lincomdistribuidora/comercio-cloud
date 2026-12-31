@@ -1,7 +1,8 @@
+import { isMirror } from "./infrastructure/mirrorSession.js";
 import { isSellerAppPath } from "./domain/sellerApp.js";
 import { employeeLoginPath } from "./domain/employeeAccess.js";
 
-if (isSellerAppPath(window.location.pathname)) {
+if (!isMirror && isSellerAppPath(window.location.pathname)) {
   const path = employeeLoginPath(window.location.hash);
   if (path) localStorage.setItem("orbita:seller-login-path", path);
   else if (!window.location.hash) {
@@ -14,7 +15,7 @@ const isLocalDevelopment = ["localhost", "127.0.0.1"].includes(window.location.h
 
 async function clearLegacyLocalServiceWorker() {
   if (import.meta.env.PROD && import.meta.env.VITE_ENABLE_OFFLINE_SHELL === "true") return;
-  if (!isLocalDevelopment || !("serviceWorker" in navigator)) return;
+  if (isMirror || !isLocalDevelopment || !("serviceWorker" in navigator)) return;
 
   try {
     const registrations = await navigator.serviceWorker.getRegistrations();
@@ -38,6 +39,7 @@ async function clearLegacyLocalServiceWorker() {
 }
 
 (async () => {
+  if (isMirror) { document.getElementById("root").textContent="Retorne ao espelho pela administração."; return; }
   await clearLegacyLocalServiceWorker();
   await import("./main.jsx");
 })();

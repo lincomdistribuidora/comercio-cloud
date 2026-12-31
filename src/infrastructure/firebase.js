@@ -1,3 +1,4 @@
+import { isMirror } from "./mirrorSession.js";
 import { isSellerAppPath } from "../domain/sellerApp.js";
 import { initializeApp } from "firebase/app";
 import { getAuth, connectAuthEmulator } from "firebase/auth";
@@ -8,7 +9,7 @@ import {
 import { getFunctions, connectFunctionsEmulator } from "firebase/functions";
 import { getStorage, connectStorageEmulator } from "firebase/storage";
 const env = import.meta.env;
-export const isFirebase = env.VITE_DATA_ADAPTER === "firebase";
+export const isFirebase = !isMirror && env.VITE_DATA_ADAPTER === "firebase";
 /** Inicializa apenas o modo escolhido; configuração ausente nunca vira demonstração silenciosamente. */
 function configure() {
   if (!isFirebase) return {};

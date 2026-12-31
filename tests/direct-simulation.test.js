@@ -111,3 +111,31 @@ test("Transcol interno mantém dados operacionais, mas não devolve identidade r
   await assert.rejects(call(db,"simulationDirectLoad",{...data,sessionId:other.sessionId,dataset:"employees"}));
   assert.deepEqual(originals(db),before);
 });
+
+test("espelho da área de trabalho consulta a configuração e dados do perfil, sem gravação produtiva",async()=>{
+  const db=database();
+  db.seed("tenants/a",{...db.docs.get("tenants/a"),enabledModules:["products","sales","stock","website","customers"],salePageSize:4,publicSite:{enabled:true,title:"Site da empresa"}});
+  db.seed("tenants/a/sales/s",{product:"Produto A",sellerUid:"seller-real",total:123,status:"completed",date:"2026-12-29"});
+  const before=originals(db),{sessionId}=await call(db,"simulationDirectStart");
+  const {profiles}=await call(db,"simulationDirectWorkspaceProfiles",{sessionId});
+  const owner=profiles.find(r=>r.role==="owner"),seller=profiles.find(r=>r.permissions.includes("sales.create"));
+  const args={sessionId,profileUid:owner.uid};
+  const copy=await call(db,"simulationDirectWorkspaceLoad",args);
+  assert.equal(copy.format,"orbita-workspace-mirror-v1");
+  assert.equal(copy.data.products[0].name,"Produto A");
+  assert.equal(copy.data.products[0].cost,80);
+  assert.equal(copy.data.settings.publicSite.title,"Site da empresa");
+  assert.equal(copy.data.settings.salePageSize,4);
+  assert.equal(copy.data.sales.length,1);
+  assert.notEqual(copy.data.customers[0].name,"Cliente privado");
+  assert.doesNotMatch(JSON.stringify(copy.data),/private-token|owner@example|owner-real|seller-real|Produto B/);
+  assert.equal(copy.membership.member.role,"owner");
+  const sellerCopy=await call(db,"simulationDirectWorkspaceLoad",{sessionId,profileUid:seller.uid});
+  assert.equal(sellerCopy.data.products[0].cost,undefined);
+  assert.equal(sellerCopy.data.settings.publicSite,undefined);
+  assert.equal(sellerCopy.membership.member.role,"seller");
+  copy.data.products[0].stock=999;
+  assert.equal((await call(db,"simulationDirectWorkspaceLoad",args)).data.products[0].stock,12);
+  assert.deepEqual(originals(db),before);
+  await assert.rejects(call(db,"simulationDirectWorkspaceLoad",args,"other-admin"));
+});

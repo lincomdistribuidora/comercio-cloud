@@ -1,4 +1,5 @@
 import { SellerSaleWorkspace } from "../components/SellerSaleWorkspace";
+import { SellerCalculatorTools } from "../components/SellerCalculatorTools";
 import { ListFilter } from "lucide-react";
 import { canViewSale } from "../../functions/src/domain/saleAccess.js";
 import { Tables } from "./Tables";
@@ -68,6 +69,13 @@ export function Sales(props) {
   }
   usePanelBack(back, view !== "list", 10);
   if (props.sellerMode && props.sellerSection === "sale") return <SellerSaleWorkspace {...props} />;
+  if (view === "pos" && member.role==="owner" && modules.has("sales") && can(member,"sales.create")) return <div className="space-y-3">
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <Button secondary type="button" onClick={back}>{t("salesUX.backToSales")}</Button>
+      <SellerCalculatorTools products={products} settings={settings}/>
+    </header>
+    <div className="seller-pos-screen seller-pos-embedded"><SellerSaleWorkspace {...props} sellerMode sellerSection="sale"/></div>
+  </div>;
   if (view === "new")
     return (
       <NewSale
@@ -148,11 +156,13 @@ export function Sales(props) {
             {u("listHint")}
           </p>}
         </div>
-        {!props.sellerMode && can(member, "sales.create") && !hasDraft && hasSaleCatalog && (
-          <Button disabled={busy} onClick={start}>
-            {u("new")}
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {!props.sellerMode && member.role==="owner" && modules.has("sales") && can(member,"sales.create") &&
+            <Button disabled={busy} type="button" onClick={()=>setView("pos")}>{u("openPos")}</Button>}
+          {!props.sellerMode && can(member, "sales.create") && !hasDraft && hasSaleCatalog && (
+            <Button secondary={member.role==="owner"} disabled={busy} onClick={start}>{u("new")}</Button>
+          )}
+        </div>
       </div>
       {!props.sellerMode && can(member, "sales.create") && !hasSaleCatalog && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">

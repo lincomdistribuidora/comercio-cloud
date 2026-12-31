@@ -1,7 +1,8 @@
+import { isMirror } from "../infrastructure/mirrorSession.js";
 import { CollapsibleSection } from "./CollapsibleSection";
 import { UserRound, Plus, Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../infrastructure/mirrorCallable.js";
 import { firebase, isFirebase } from "../infrastructure/firebase";
 import { Button } from "./ui";
 const blank = () => ({birthDate:"",gender:"",colors:[],consent:false});
@@ -29,11 +30,11 @@ export function PersonalPreferences({user}) {
   const [error,setError] = useState("");
   useEffect(()=>{
     let active=true;
-    if (!isFirebase || !user?.uid) return;
+    if ((!isFirebase && !isMirror) || !user?.uid) return;
     call("get").then(data=>{if(active)setValue(data);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
     return ()=>{active=false;};
   },[user?.uid]);
-  if (!isFirebase || !user?.uid || user.orbitaEmployee) return null;
+  if ((!isFirebase && !isMirror) || !user?.uid || user.orbitaEmployee) return null;
   async function save(action) {
     setLoading(true);setError("");setMessage("");
     try { setValue(await call(action,value));setMessage(action==="clear"?"Preferências excluídas.":"Preferências salvas."); }

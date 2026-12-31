@@ -1,5 +1,6 @@
+import { isMirror } from "../infrastructure/mirrorSession.js";
 import { useCallback, useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../infrastructure/mirrorCallable.js";
 import { firebase, isFirebase } from "../infrastructure/firebase";
 import { Button, Card, Field } from "../components/ui";
 
@@ -11,7 +12,7 @@ export function StoreCommunication({ tenantId }) {
   const [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(null), [name, setName] = useState(""), [participants, setParticipants] = useState([]);
   const call = useCallback(async (action, payload = {}) => {
-    if (!isFirebase) throw Error("O portal de comunicação requer conexão com o Firebase.");
+    if (!isFirebase && !isMirror) throw Error("O portal de comunicação requer conexão com o Firebase.");
     return (await httpsCallable(firebase.functions, "storeCommunication")({ tenantId, action, ...payload })).data;
   }, [tenantId]);
   const load = useCallback(async () => {

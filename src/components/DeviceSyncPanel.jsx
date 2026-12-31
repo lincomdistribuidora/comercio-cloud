@@ -9,7 +9,7 @@ import {
   selectSyncFolder, syncDevice, syncPreferences,
 } from "../application/deviceSync";
 import { isProductReviewable, isInventoryReviewable, PRODUCT_EDIT_FIELDS } from "../../functions/src/domain/productEditConflict.js";
-import { discardQueueItem, queueItems, retryQueueItem, resolveProductConflict, exportPendingQueue, planMissingProducts, recoverMissingProducts, resolveInventoryConflict } from "../application/offlineSync";
+import { discardQueueItem, queueItems, retryQueueItem, resolveProductConflict, exportPendingQueue, planMissingProducts, recoverMissingProducts, planLegacyCatalogRecovery, recoverLegacyCatalog, resolveInventoryConflict } from "../application/offlineSync";
 import { projectPendingArchives } from "../domain/offlineProjection.js";
 import { collectSyncDiagnostics, syncDiagnosticCsv } from "../application/syncDiagnostics.js";
 import { offlineMediaStore } from "../infrastructure/offlineMediaStore.js";
@@ -91,8 +91,12 @@ export function DeviceSyncPanel({ uid, tenantId, owner }) {
   async function sendQueue() {
     if (connectionState() !== "online" && navigator.onLine !== false) await repository.reconnect(tenantId);
     await repository.flushOffline(tenantId);
-    if (owner) await checkFirebase();
+    const remote = owner ? await checkFirebase() : null;
     const items = await queueItems(uid,tenantId);
+    if(owner&&remote&&items.some(isProductReviewable)) {
+      const plan=planLegacyCatalogRecovery(items,remote.products);
+      if(plan.length)setRecovery({uid,tenantId,plan,selected:[],legacy:true});
+    }
     setMessage(t(items.some(item=>item.status==="failed") ? "offline.blockedQueue" : "offline.queueChecked",
       { count:items.filter(item=>item.status!=="synced").length }));
   }
@@ -115,6 +119,10 @@ export function DeviceSyncPanel({ uid, tenantId, owner }) {
     const remote = await checkFirebase();
     const plan = planMissingProducts(await queueItems(uid,tenantId),remote.products);
     setRecovery({ uid, tenantId, plan, products:remote.products, selected:[] });
+  }
+  async function reviewLegacy() {
+    const remote=await checkFirebase();
+    setRecovery({uid,tenantId,plan:planLegacyCatalogRecovery(await queueItems(uid,tenantId),remote.products),selected:[],legacy:true});
   }
   const pending = (view?.items || []).filter((item) => item.status !== "synced");
   return (
@@ -166,23 +174,30 @@ export function DeviceSyncPanel({ uid, tenantId, owner }) {
         {pending.length > 0 && <div className="rounded-xl border border-amber-500/50 p-3 space-y-2">
           <p className="text-sm">{t("offline.preserveQueue")}</p>
           <div className="flex flex-wrap gap-2"><Button secondary disabled={busy} onClick={() => void perform(downloadQueue)}>{t("offline.exportQueue")}</Button>
-          {owner&&<Button secondary disabled={busy||!online} onClick={()=>void perform(reviewMissing)}>{t("offline.reviewMissingBatch")}</Button>}</div>
+          {owner&&<><Button secondary disabled={busy||!online} onClick={()=>void perform(reviewMissing)}>{t("offline.reviewMissingBatch")}</Button><Button secondary disabled={busy||!online} onClick={()=>void perform(reviewLegacy)}>{t("offline.reviewLegacyBatch")}</Button></>}</div>
         </div>}
         {recovery?.uid===uid&&recovery.tenantId===tenantId&&<div className="space-y-3 rounded-xl border border-amber-500 p-3">
-          <p className="font-semibold">{t("offline.reviewMissingBatch")} ({recovery.plan.length})</p>
-          <p className="text-sm">{t("offline.recoveryExplanation")}</p>
+          <p className="font-semibold">{t(recovery.legacy?"offline.reviewLegacyBatch":"offline.reviewMissingBatch")} ({recovery.plan.length})</p>
+          <p className="text-sm">{t(recovery.legacy?"offline.legacyExplanation":"offline.recoveryExplanation")}</p>
           {!recovery.plan.length&&<p>{t("offline.noRecovery")}</p>}
-          <div className="max-h-72 overflow-auto space-y-1">{recovery.plan.map(row=><label key={row.commandId} className="flex gap-2 items-start border-b p-2 text-sm">
+          <div className="max-h-96 overflow-auto space-y-1">{recovery.plan.map(row=><div key={row.commandId} className="border-b p-2 text-sm"><label className="flex gap-2 items-start">
             <input type="checkbox" disabled={busy||!!row.duplicate} checked={recovery.selected.some(selected=>selected.commandId===row.commandId)} onChange={event=>setRecovery(current=>({...current,selected:event.target.checked?[...current.selected,row]:current.selected.filter(selected=>selected.commandId!==row.commandId)}))}/>
             <span>{row.name} <span className="text-xs break-all">· {row.id}</span>{row.duplicate&&<span className="block text-amber-600">{t("offline.duplicateCode",{name:row.duplicate})}</span>}</span>
-          </label>)}</div>
+          </label>
+            {recovery.legacy&&<details className="ml-6 mt-1"><summary className="cursor-pointer text-xs">{t(row.kind==="create"?"offline.legacyCreate":"offline.legacyEdit")} · {t("offline.legacyOperations",{count:row.steps.length})}</summary>
+              <table className="w-full table-fixed break-words text-xs"><thead><tr><th>{t("offline.reviewField")}</th><th>{t("offline.reviewServer")}</th><th>{t("offline.reviewLocal")}</th></tr></thead>
+              <tbody>{PRODUCT_EDIT_FIELDS.filter(key=>Object.hasOwn(row.after,key)&&JSON.stringify(row.before?.[key]??null)!==JSON.stringify(row.after[key]??null)).map(key=><tr key={key}><th className="text-left">{key}</th><td>{JSON.stringify(row.before?.[key]??null)}</td><td>{JSON.stringify(row.after[key]??null)}</td></tr>)}</tbody></table>
+              {row.steps.length>1&&<ul className="mt-2 list-inside list-disc">{row.steps.map(step=><li key={step.commandId}><details className="inline"><summary className="cursor-pointer">{step.seq} · {step.payload.name}</summary><dl className="break-words">{PRODUCT_EDIT_FIELDS.filter(key=>Object.hasOwn(step.payload,key)).map(key=><div key={key}><dt className="inline font-semibold">{key}: </dt><dd className="inline">{JSON.stringify(step.payload[key])}</dd></div>)}</dl></details></li>)}</ul>}
+            </details>}
+          </div>)}</div>
           <div className="flex flex-wrap gap-2">
             <Button secondary disabled={busy||!recovery.plan.some(row=>!row.duplicate)} onClick={()=>setRecovery(current=>({...current,selected:current.plan.filter(row=>!row.duplicate)}))}>{t("offline.selectRecoverable")}</Button>
-            <Button disabled={busy||!online||!recovery.selected.length} onClick={()=>{if(window.confirm(t("offline.recoverConfirm",{count:recovery.selected.length})))void perform(async()=>{
+            <Button disabled={busy||!online||!recovery.selected.length} onClick={()=>{if(window.confirm(t(recovery.legacy?"offline.legacyConfirm":"offline.recoverConfirm",{count:recovery.selected.length})))void perform(async()=>{
               const remote=await checkFirebase();
-              await recoverMissingProducts(uid,tenantId,remote.products,recovery.selected);
+              if(recovery.legacy)await recoverLegacyCatalog(uid,tenantId,remote.products,recovery.selected);
+              else await recoverMissingProducts(uid,tenantId,remote.products,recovery.selected);
               setRecovery(null); await sendQueue();
-            });}}>{t("offline.recoverSelected",{count:recovery.selected.length})}</Button>
+            });}}>{t(recovery.legacy?"offline.legacySelected":"offline.recoverSelected",{count:recovery.selected.length})}</Button>
             <Button secondary disabled={busy} onClick={()=>setRecovery(null)}>{t("offline.reviewCancel")}</Button>
           </div>
         </div>}

@@ -1,3 +1,17 @@
+## 0.92.0
+
+- Administração: o espelho passa a abrir o painel real do Órbita em um ambiente isolado, preservando os módulos, as permissões, a configuração do site, a aparência e os dados operacionais disponíveis no Firebase para o perfil selecionado.
+- Captura coerente em transação, auditoria administrativa, limite explícito de 5.000 registros por cadastro e 8 MB por cópia; sem truncamento silencioso. Alterações de teste são locais e descartadas ao restaurar, atualizar ou encerrar.
+- Adaptador de memória para as telas comuns e operações locais selecionadas de caixa, qualidade, comunicação, recrutamento e transporte. Dados pessoais privados, credenciais, mídias, integrações externas, mensagens privadas e a fila/cache do dispositivo não são reproduzidos. Fluxos especializados não implementados falham explicitamente.
+- Após homologação e merge, atualizar a Function supportTickets; nenhuma migração dos dados dos clientes é necessária.
+
+
+## 0.91.0
+
+- Sincronização: revisão agrupada da fila legada, inclusive cadastros sem revisão e edições subsequentes; sequência original e IDs idempotentes preservados, conflitos de produto protegidos pela base do recibo anterior e contagens físicas conferidas separadamente.
+- Vendas: proprietário pode abrir o painel PDV no próprio login, sem mudar seu perfil, mantendo as permissões, regras de estoque e caixa.
+- Administração: espelho operacional em tela cheia com sidebar, perfis e módulos da empresa, usando componentes de Produtos, Estoque e PDV e cópia efêmera. Sem gravações externas; módulos não reproduzidos permanecem bloqueados, dados pessoais e custos privados não são carregados.
+- Testes de regressão com 89 operações e 55 IDs fictícios, alterações locais e isolamento. Após merge, atualizar a Function command; manter workspace e supportTickets atualizadas conforme inventário anterior.
 
 ## 0.90.1
 

@@ -1,8 +1,9 @@
+import { isMirror } from "../infrastructure/mirrorSession.js";
 import { cashPolicyErrorMessage } from "../domain/cashPolicyFeedback.js";
 import { connectionState } from "../application/connectionMode.js";
 import { cashBusinessDate } from "../../functions/src/domain/cashPolicy.js";
 import { useCallback, useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../infrastructure/mirrorCallable.js";
 import { firebase, isFirebase } from "../infrastructure/firebase";
 import { money } from "../pages/shared";
 import { Button, Field } from "./ui";
@@ -32,7 +33,7 @@ export function CashRegister({ tenantId, currency = "BRL", settings, member, run
   const [confirmClose, setConfirmClose] = useState(false);
   const [message, setMessage] = useState("");
   const call = useCallback(async (operation, payload = {}) => {
-    if (!isFirebase) throw Error("O controle de caixa exige o Firebase conectado.");
+    if (!isFirebase && !isMirror) throw Error("O controle de caixa exige o Firebase conectado.");
     const result = await httpsCallable(firebase.functions, "cashRegister", { timeout:120000 })({ tenantId, operation, ...payload });
     return result.data;
   }, [tenantId]);

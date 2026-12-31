@@ -1,3 +1,4 @@
+import { isMirror } from "../infrastructure/mirrorSession.js";
 import { employeeLoginUrl } from "../domain/employeeAccess.js";
 import { StockEntryReasonsSettings } from "../components/StockEntryReason";
 import { stockEntryReasons, validateStockEntryReasons } from "../../functions/src/domain/stockReasons.js";
@@ -10,7 +11,7 @@ import { CompanyLogoSettings } from "../components/CompanyLogo";
 import { isFirebase } from "../infrastructure/firebase";
 import { LOGIN_METHODS } from "../domain/access.js";
 import { useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../infrastructure/mirrorCallable.js";
 import { firebase } from "../infrastructure/firebase";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Card } from "../components/ui";
@@ -70,7 +71,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
               sectors: industries,
               moduleSelectionVersion:2, modules,
               ...(industries.includes("public_transport") ? { transportProfile:transportProfileForName(transportProfile,businessName) } : {}),
-              ...(!isFirebase ? { loginMethods: methods } : {}),
+              ...((!isFirebase && !isMirror) ? { loginMethods: methods } : {}),
             });
           }}
           className="grid gap-4 sm:grid-cols-2"
@@ -214,7 +215,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
               </p>
             </fieldset>
           </CollapsibleSection>
-          {!isFirebase && (
+          {!isFirebase && !isMirror && (
             <CollapsibleSection
               title="Acesso e autenticação"
               description="Defina quais métodos de entrada são aceitos no ambiente local."
@@ -265,7 +266,7 @@ export function Settings({ data: d, member, run, busy, tenantId }) {
           </Card>
         ))}
       </div>
-      {isFirebase && <Card title="Cancelamento do serviço Órbita">
+      {(isFirebase || isMirror) && <Card title="Cancelamento do serviço Órbita">
         <p className="text-sm text-slate-600 dark:text-slate-300">Você pode cancelar a qualquer momento, sem multa ou cobrança de mensalidades futuras. O acesso permanece até o fim do período já pago, quando essa data estiver registrada. O uso e os custos operacionais já realizados continuam registrados para análise administrativa.</p>
         <Button type="button" secondary disabled={cancelBusy} onClick={async()=>{
           if(!globalThis.confirm("Deseja realmente cancelar o serviço Órbita deste estabelecimento? Não haverá novas renovações."))return;

@@ -132,3 +132,21 @@ test("Transcol: simulação estritamente local, com módulos e campos autorizado
   db.seed("tenants/a",{...db.docs.get("tenants/a"),archived:true});
   assert.equal((await call("operator",true,"assistRead")).session.status,"revoked");
 });
+
+test("espelho operacional usa cópia efêmera, módulos e permissões reais, sem alterar consulta original", async()=>{
+  const {mirrorWorkspace,mirrorCommand}=await import("../src/domain/customerSimulation.js");
+  const snapshot={settings:{...simulationSettings(settings,null),cashRegisterRequired:false},products:[{id:"p1",name:"Produto",price:100,stock:12,packSize:2,imageId:"secret"}]};
+  const owner={role:"owner",permissions:[]},seller={role:"seller",permissions:["sales.create"]};
+  const id=()=>"local-id",now="2026-12-30";
+  const initial=mirrorWorkspace(snapshot);
+  assert.equal(initial.products[0].imageId,undefined);assert.equal(initial.products[0].cost,0);
+  const edited=mirrorCommand(initial,owner,"product",{id:"p1",name:"Editado",price:200},id,now);
+  const counted=mirrorCommand(edited,owner,"inventoryCount",{productId:"p1",expectedStock:12,counted:10},id,now);
+  const sold=mirrorCommand(counted,seller,"sale",{items:[{productId:"p1",quantity:2,pack:"package"}]},id,now);
+  assert.equal(sold.products[0].stock,6);assert.equal(sold.sales.length,1);assert.equal(snapshot.products[0].stock,12);
+  assert.equal(initial.products[0].name,"Produto");assert.throws(()=>mirrorCommand(sold,seller,"product",{id:"p1"},id,now));
+  assert.throws(()=>mirrorCommand(sold,owner,"settings",{},id,now));
+  assert.throws(()=>mirrorCommand(sold,owner,"inventoryCount",{productId:"p1",expectedStock:12,counted:1},id,now));
+  const archived=mirrorCommand(sold,owner,"deleteItem",{collection:"products",id:"p1"},id,now);
+  assert.equal(archived.products[0].archived,true);assert.equal(snapshot.products[0].archived,undefined);
+});

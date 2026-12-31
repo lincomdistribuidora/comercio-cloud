@@ -6,7 +6,7 @@ export function ProductImage({ tenantId, product, className = "h-16 w-16", fallb
   useEffect(() => {
     let active = true,
       objectUrl = "";
-    if (product.imageId)
+    if (tenantId && product.imageId)
       productImages
         .read(tenantId, product.imageId)
         .then((blob) => {

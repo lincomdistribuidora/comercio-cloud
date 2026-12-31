@@ -96,6 +96,7 @@ import {
 import { useWorkspace } from "./application/useWorkspace";
 import { repository } from "./application/repository";
 import { sharedLocal } from "./infrastructure/localServerRepository";
+import { isMirror } from "./infrastructure/mirrorSession.js";
 import { firebase, isFirebase } from "./infrastructure/firebase";
 import { httpsCallable } from "firebase/functions";
 import { can } from "./domain/policy";
@@ -120,9 +121,10 @@ import { recordClientError } from "./observability/clientErrors";
 /** Shell responsivo: autorização visual complementa a verificação obrigatória no servidor. */
 export default function App() {
   const [standalonePlatformPage, setStandalonePlatformPage] = useState("platform");
+  const [, setMirrorRoute] = useState("");
   const [publicAgendaRoute, setPublicAgendaRoute] = useState(() => /^#\/?agenda(?:\?|$)/.test(window.location.hash));
   useEffect(() => {
-    const update = () => setPublicAgendaRoute(/^#\/?agenda(?:\?|$)/.test(window.location.hash));
+    const update = () => { setPublicAgendaRoute(/^#\/?agenda(?:\?|$)/.test(window.location.hash)); if (isMirror) setMirrorRoute(window.location.hash); };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
@@ -632,7 +634,7 @@ export default function App() {
   const pages = [
     ...(member.role === "owner" ? [["businesses", Building2]] : []),
     ["overview", LayoutDashboard],
-    ...(isFirebase && !w.user.orbitaEmployee ? [["myProfile", Contact]] : []),
+    ...((isFirebase || isMirror) && !w.user.orbitaEmployee ? [["myProfile", Contact]] : []),
     ...(hasModule("communication") ? [["communication", Contact]] : []),
     ...(hasModule("transport") && canUseTransport ? [["transport", Truck]] : []),
     ...(hasModule("quality") && member.role === "owner" ? [["quality", ShieldCheck]] : []),
@@ -650,11 +652,11 @@ export default function App() {
     ...(hasModule("cash_sessions") && can(member, "finance.manage") ? [["cash", Banknote]] : []),
     ...(hasModule("expenses") && can(member, "finance.manage") ? [["expenses", ReceiptText]] : []),
     ...(hasModule("finance") && can(member, "finance.manage") ? [["finance", Wallet]] : []),
-    ...(isFirebase && hasModule("recruitment") && member.role !== "seller" && can(member, "recruitment.manage") ? [["recruitment", BriefcaseBusiness]] : []),
+    ...((isFirebase || isMirror) && hasModule("recruitment") && member.role !== "seller" && can(member, "recruitment.manage") ? [["recruitment", BriefcaseBusiness]] : []),
     ...(hasModule("website") && can(member, "website.manage") ? [["website", Building2]] : []),
     ...(hasModule("menus") && can(member, "website.manage") ? [["menus", BookOpen]] : []),
     ...(hasModule("employee_vouchers") && (member.role === "owner" || member.voucherEnabled || member.voucherHistoryEnabled || (appData?.employeeLedger?.length || 0) > 0) ? [["vouchers", Wallet]] : []),
-    ...(can(member, "files.manage") && !isFirebase ? [["files", FolderOpen]] : []),
+    ...(can(member, "files.manage") && !isFirebase && !isMirror ? [["files", FolderOpen]] : []),
     ...(member.role !== "owner" ? [["backup", FolderOpen]] : []),
     ...(member.role === "owner" ? [
       ...(w.user.platformAdmin && legacyExportMenuVisible(import.meta.env, window.location.hostname) ? [["legacyExport", FolderOpen]] : []),
@@ -683,6 +685,7 @@ export default function App() {
     member,
     run: w.run,
     busy: w.busy,
+    simulation: isMirror,
     tenantId: w.tenantId,
     tenantName: w.tenant.name,
     onRestored: w.reload,
@@ -845,13 +848,13 @@ export default function App() {
               </button>
             ))}</SidebarSection>)}
             {member.role !== "seller" && <SidebarSection title={t("sidebar.groups.ecosystem")} compact={compactSidebar}>
-            {isFirebase && member.role !== "seller" && <a title={t("sidebar.partnerArea")} aria-label={t("sidebar.partnerArea")} href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className={`flex w-full items-center rounded-xl py-2 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Award size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{partnerAccess.status === "loading" ? t("sidebar.checkingPartner") : partnerAccess.enrolled ? t("sidebar.accessPartner") : t("sidebar.knowPartner")}</span></a>}
+            {(isFirebase || isMirror) && member.role !== "seller" && <a title={t("sidebar.partnerArea")} aria-label={t("sidebar.partnerArea")} href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className={`flex w-full items-center rounded-xl py-2 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Award size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{partnerAccess.status === "loading" ? t("sidebar.checkingPartner") : partnerAccess.enrolled ? t("sidebar.accessPartner") : t("sidebar.knowPartner")}</span></a>}
             {member.role !== "seller" && <a title={t("sidebar.sponsor")} aria-label={t("sidebar.sponsor")} href="/#/patrocinador" className={`flex w-full items-center rounded-xl py-2 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><ShieldCheck size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{t("sidebar.sponsor")}</span></a>}
             {member.role !== "seller" && <a title={t("sidebar.support")} aria-label={t("sidebar.support")} href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className={`flex w-full items-center rounded-xl py-2 text-sm text-slate-500 hover:bg-mist dark:text-slate-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Contact size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{t("sidebar.support")}</span></a>}
             </SidebarSection>}
           </nav>
           <div className="mt-auto pt-3">
-            {!compactSidebar && !isFirebase &&
+            {!compactSidebar && !isFirebase && !isMirror &&
               !sharedLocal &&
               import.meta.env.VITE_ENABLE_DEMO_SWITCHER === "true" && (
                 <DemoSessionSwitch
@@ -1028,7 +1031,7 @@ export default function App() {
             </div>}
           </header>
           <div id="workspace-content" tabIndex={-1} className="w-full scroll-mt-24 p-4 lg:p-6">
-            {!isFirebase && (
+            {!isFirebase && !isMirror && (
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
                 <span>
                   {sharedLocal

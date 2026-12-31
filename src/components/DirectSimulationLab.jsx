@@ -5,15 +5,17 @@ import { useTranslation } from "react-i18next";
 import { firebase } from "../infrastructure/firebase";
 import { repository } from "../application/repository";
 import { Button } from "./ui";
+import { ClientWorkspaceMirror } from "./ClientWorkspaceMirror";
 import { CustomerSimulation } from "./CustomerSimulation";
 import { SIMULATION_PAGES } from "../../functions/src/domain/supportAssistance.js";
 
-const directAction={assistSimulationProfiles:"simulationDirectProfiles",assistSimulationLoad:"simulationDirectLoad"};
+const directAction={assistSimulationProfiles:"simulationDirectProfiles",assistSimulationLoad:"simulationDirectLoad",assistMirrorProfiles:"simulationDirectWorkspaceProfiles",assistMirrorLoad:"simulationDirectWorkspaceLoad"};
 const hasCopy=()=>!!document.querySelector("[data-testid=direct-simulation-lab] [data-testid=customer-simulation-snapshot], [data-testid=direct-simulation-lab] [data-testid=transport-simulation-snapshot]");
 export function DirectSimulationLab({user,tenantId}){
   const {t}=useTranslation(), s=key=>t("assist.direct."+key);
   const [session,setSession]=useState(null),[page,setPage]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const [notice,setNotice]=useState("");
+  const [mirrorOpen,setMirrorOpen]=useState(false);
   const sequence=useRef(0), active=useRef(null);
   const invoke=useCallback(async(action,extra={})=>{
     if(!user.platformAdmin||repository.currentUid?.()!==user.uid)throw Error("session-changed");
@@ -34,7 +36,7 @@ export function DirectSimulationLab({user,tenantId}){
     let mounted=true,deadline=performance.now()+Math.max(0,started.expiresAt-started.serverNow);
     const stop=message=>{
       if(!mounted||active.current?.sessionId!==sessionId)return;
-      active.current=null;sequence.current++;setSession(null);setNotice(message);
+      active.current=null;sequence.current++;setSession(null);setMirrorOpen(false);setNotice(message);
     };
     const poll=async()=>{
       try{
@@ -64,7 +66,7 @@ export function DirectSimulationLab({user,tenantId}){
   function close(){
     if(hasCopy()&&!window.confirm(t("assist.simulation.discardConfirm")))return;
     const id=active.current?.sessionId;
-    active.current=null;sequence.current++;setSession(null);setNotice("closed");
+    active.current=null;sequence.current++;setSession(null);setMirrorOpen(false);setNotice("closed");
     if(id)void invoke("simulationDirectClose",{sessionId:id}).catch(()=>{});
   }
   async function call(action,extra){
@@ -78,7 +80,7 @@ export function DirectSimulationLab({user,tenantId}){
       // Auth/expiry failure immediately removes copy; data limits remain
       // visible as recoverable errors in the individual simulation page.
       if(["functions/permission-denied","functions/failed-precondition","functions/unauthenticated","functions/not-found"].includes(err.code)||err.message==="session-changed"){
-        active.current=null;sequence.current++;setSession(null);setNotice("invalid");
+        active.current=null;sequence.current++;setSession(null);setMirrorOpen(false);setNotice("invalid");
       }
       throw err;
     }
@@ -96,9 +98,11 @@ export function DirectSimulationLab({user,tenantId}){
             {session.pages.filter(id=>SIMULATION_PAGES.includes(id)).map(id=><option key={id} value={id}>{t("assist.page."+id)}</option>)}
           </select>
         </label>
+        <Button type="button" onClick={()=>setMirrorOpen(true)}>{t("assist.mirror.open")}</Button>
         <Button type="button" secondary onClick={close}><span className="flex items-center gap-2"><X size={16}/>{s("close")}</span></Button>
       </div>
       <p className="text-xs text-slate-500">{s("expires")} {new Date(session.expiresAt).toLocaleTimeString()} · {s("audit")}</p>
+      {mirrorOpen&&<ClientWorkspaceMirror key={sessionId} call={call} onClose={()=>setMirrorOpen(false)}/>}
       {page&&session.pages.includes(page)?<CustomerSimulation key={sessionId+":"+page} page={page} call={call} direct/>:<p>{s("noPages")}</p>}
     </>}
   </section>;

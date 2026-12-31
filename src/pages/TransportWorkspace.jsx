@@ -1,7 +1,7 @@
 import {TransportOperationalWorkspace,OperationalConfiguration} from "../components/TransportOperationalWorkspace";
 import {DEFAULT_OPER_CONFIG,classifyPrefix} from "../domain/transportOperationalRules";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../infrastructure/mirrorCallable.js";
 import { firebase } from "../infrastructure/firebase";
 import { Card, Button, Field } from "../components/ui";
 import { TransportPontualCatalog, TransportWorkRules, TransportEmployeeImporter } from "../components/TransportPlanningTools";

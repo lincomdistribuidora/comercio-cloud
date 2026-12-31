@@ -1,5 +1,26 @@
 {
   "assist": {
+    "mirror": {
+      "loading": "プロフィールの画面を読み込み中…",
+      "title": "顧客のワークスペースのミラー",
+      "open": "ワークスペースのミラーを開く",
+      "badge": "シミュレーション · 分離されたコピー",
+      "close": "ミラーを終了",
+      "intro": "有効なプロフィールを選択し、Firebase のスナップショットを読み込んで顧客と同じ画面を開きます。",
+      "profiles": "プロフィール一覧",
+      "profile": "シミュレーション対象",
+      "load": "Firebase からミラーを読み込む",
+      "refresh": "Firebase からミラーを更新",
+      "reset": "初期コピーに戻す",
+      "resetDone": "初期コピーを復元しました。",
+      "saved": "このコピーのみに変更を反映しました。",
+      "limits": "クラウド上の設定とデータを使用します。端末のキャッシュ、認証情報、非公開の個人情報、メディア、メッセージ、外部連携は対象外です。未対応の操作は無効になります。",
+      "notAvailable": "未対応モジュール",
+      "configuration": "プロフィール設定",
+      "permissions": "権限",
+      "owner": "オーナー",
+      "modules": "有効なモジュール"
+    },
     "customerActor": "依頼者",
     "supportActor": "Órbita管理者",
     "title": "支援サポート",
@@ -255,6 +276,14 @@
   "save": "保存",
   "saved": "変更を保存しました。",
   "offline": {
+    "reviewLegacyBatch": "旧商品キューを一括確認",
+    "legacyExplanation": "旧登録と編集を商品ごとに確認します。各項目を展開して比較してください。キューの順序は維持され、実地棚卸と新しい競合は別途確認が必要です。",
+    "legacyCreate": "未登録の新商品",
+    "legacyEdit": "既存商品の編集",
+    "legacyOperations": "{{count}} 件の操作",
+    "legacyConfirm": "選択した {{count}} 商品の旧操作を元の順序で送信しますか。在庫の競合は無視されません。",
+    "legacySelected": "{{count}} 商品のキューを確認して送信",
+
     "inventoryConfirm": "現在の在庫に記録済みの実数を適用しますか？後続の移動が残高に反映されなくなる可能性があります。実地確認後のみ確定してください。",
     "inventoryComparison": "{{name}}・現在の確定在庫：{{current}}・以前の予定在庫：{{expected}}・記録した実数：{{counted}}。",
     "reviewInventory": "棚卸の競合を確認",
@@ -1255,6 +1284,9 @@
     "accountHistory": "クレジットと未払いの履歴"
   },
   "salesUX": {
+    "openPos": "販売画面（POS）を開く",
+    "backToSales": "販売一覧に戻る",
+
     "listTitle": "売上",
     "listHint": "売上を確認するか、新しい取引を開始します。",
     "new": "新しい販売",

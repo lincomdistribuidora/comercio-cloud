@@ -3,7 +3,9 @@ import { repository } from "../application/repository";
 import { usePanelBack } from "../application/usePanelBack";
 import { filterPermissionsForModules } from "../domain/industryCatalog";
 
-import { isFirebase } from "../infrastructure/firebase";
+import { isFirebase as realFirebase } from "../infrastructure/firebase";
+import { isMirror } from "../infrastructure/mirrorSession.js";
+const isFirebase = realFirebase || isMirror;
 import { useEffect, useRef, useState } from "react";
 import { X, MessageCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -142,8 +144,8 @@ export function Team({ data: d, member, run, busy, tenantId, onRestored }) {
               autoComplete="email"
               type="email"
               defaultValue={edit?.email}
-              required={isFirebase}
-              readOnly={isFirebase && !!edit}
+              required={isFirebase && !isMirror}
+              readOnly={isFirebase && !!edit && !isMirror}
             />
             {isFirebase && <Field label="WhatsApp do funcionário (opcional)" name="phone" type="tel" autoComplete="tel" defaultValue={edit?.phone || ""} maxLength={50} placeholder="+55 27 99999-9999" />}
             {!isFirebase && (
