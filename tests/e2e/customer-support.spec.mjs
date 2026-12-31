@@ -1,21 +1,30 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { accounts, password, seed, adminServices, tenant, otherTenant, ticket } from "./fixture.mjs";
+import { accounts, seed, adminServices, tenant, otherTenant, ticket } from "./fixture.mjs";
+import { googleFixtureKey } from "./googleIdentity.mjs";
 
 const url="/#/suporte?tenantId="+tenant;
 async function login(page,account,path=url) {
   await page.goto(path);
-  const form=page.locator("form").filter({has:page.locator('input[name="email"]')});
-  const email=form.getByRole("textbox",{name:"E-mail",exact:true});
-  await expect(form.getByRole("button",{name:"Continuar com e-mail",exact:true})).toBeVisible({timeout:60000});
-  await email.fill(account.email);
-  await form.getByRole("button",{name:"Continuar com e-mail",exact:true}).click();
-  // The existing user branch must be selected; a wrong fixture must not create
-  // a new account. Assert the actual localized label and password mode.
-  await expect(form.getByText("Encontramos sua conta. Informe sua senha para entrar.",{exact:true})).toBeVisible();
-  await form.locator('input[name="password"][autocomplete="current-password"]').fill(password);
-  await form.getByRole("button",{name:"Entre no seu negócio",exact:true}).click();
-  await expect(form).toHaveCount(0,{timeout:30000});
+  const google=page.getByRole("button",{name:"Continuar com Google",exact:true});
+  await expect(google).toBeVisible({timeout:60000});
+  await expect(page.locator('input[name="email"]')).toHaveCount(0);
+  // The Auth Emulator accepts mock Google ID tokens. The actual public button,
+  // Firebase SDK sign-in, persistence, UID and authorization still run; only
+  // the external OAuth popup handshake is replaced in the E2E build.
+  await page.evaluate(({key,account})=>sessionStorage.setItem(key,JSON.stringify(account)),{key:googleFixtureKey,account});
+  const [response]=await Promise.all([
+    page.waitForResponse(response=>{
+      const address=new URL(response.url());
+      return ["127.0.0.1","localhost"].includes(address.hostname) &&
+        address.port==="9099" && address.pathname.endsWith("/accounts:signInWithIdp") &&
+        response.request().method()==="POST";
+    }),
+    google.click(),
+  ]);
+  expect(response.ok(), "Google credential must be accepted by Auth Emulator").toBe(true);
+  expect((await response.json()).localId).toBe(account.uid);
+  await expect(google).toHaveCount(0,{timeout:30000});
 }
 async function browserSession(browser,account,path=url) {
   const context=await browser.newContext({baseURL:"http://127.0.0.1:4178",locale:"pt-BR",serviceWorkers:"block",viewport:{width:1440,height:900}});
@@ -47,6 +56,7 @@ async function browserSession(browser,account,path=url) {
         "Erros do navegador:",...errors,"Texto da tela:",await page.locator("body").innerText({timeout:2000}).catch(()=>"indisponível")].join("\n");
       await test.info().attach("diagnostico-login-"+account.uid,{body:details,contentType:"text/plain"});
       console.error(details.slice(0,8000));
+      await context.close();
       throw error;
     }
   });
@@ -434,6 +444,7 @@ test("admin: menu lateral, roteiro por cenas em duas direções e suporte integr
     await expect(page.getByRole("heading",{name:"Seu roteiro está vazio",exact:true})).toBeVisible();
     await page.getByRole("button",{name:"Expandir menu lateral",exact:true}).click();
     await sidebar.getByRole("button",{name:"Central de suporte",exact:true}).click();
+    await page.getByRole("dialog",{name:"Salvar antes de continuar?"}).getByRole("button",{name:"Descartar e continuar",exact:true}).click();
     const content=page.locator("#platform-content");
     await expect(content.getByRole("heading",{level:1,name:"Central de suporte",exact:true})).toBeVisible();
     await expect(content.getByRole("button",{name:"Atualizar fila",exact:true})).toBeVisible();
@@ -581,3 +592,211 @@ test("proprietário recupera cadastro legado ausente e contagem pela fila real d
     await clean.commit();
   }
 });
+
+test("admin: alerta de suporte protege gravação, backup completo restaura captura e roteiro",async({browser})=>{
+  const {page,context}=await browserSession(browser,accounts.admin);
+  try{
+    await page.goto("/#/app");
+    const sidebar=page.locator("#platform-sidebar");
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    const all=page.getByLabel("Linha do tempo de todas as cenas",{exact:true});
+    await all.getByRole("button",{name:"Dirigir cena 3: Cadastro da empresa",exact:true}).click();
+    await expect(page.getByText("Cena 3 · direção",{exact:true})).toBeVisible();
+    const direction=page.locator("details").filter({has:page.getByText("Cena 3 · direção",{exact:true})});
+    if(!await direction.getByLabel("Título da cena",{exact:true}).isVisible())await direction.locator("summary").click();
+    await direction.getByLabel("Título da cena",{exact:true}).fill("Captura para recuperação");
+    const scenePanel=page.getByRole("region",{name:"Roteiro por cenas",exact:true});
+    await page.locator(".studio-editor-grid").evaluate(grid=>window.scrollTo(0,grid.getBoundingClientRect().top+window.scrollY+180));
+    await expect.poll(async()=>{
+      const panelBox=await scenePanel.boundingBox(),header=await page.locator(".orbita-workspace-header").boundingBox();
+      return panelBox.y>=header.y+header.height-1&&panelBox.y<=header.y+header.height+24;
+    }).toBe(true);
+    const real=page.locator("details").filter({has:page.getByText("Tela real do Órbita",{exact:true})});
+    if(!await real.getByRole("button",{name:"Gravar tela / aba",exact:true}).isVisible())await real.locator("summary").click();
+    await expect(real.getByRole("button",{name:"Gravar tela / aba",exact:true})).toBeVisible();
+    // A real MediaRecorder receives a synthetic canvas stream so CI never
+    // needs permission to capture the display or microphone of a person.
+    await page.evaluate(()=>{
+      navigator.mediaDevices.getDisplayMedia=async({audio}={})=>{
+        const canvas=document.createElement("canvas");canvas.width=320;canvas.height=180;
+        const ctx=canvas.getContext("2d");let frame=0;
+        const draw=()=>{ctx.fillStyle=frame++%2?"#147d64":"#123456";ctx.fillRect(0,0,320,180);};
+        draw();const stream=canvas.captureStream(24);const timer=setInterval(draw,40);
+        const track=stream.getVideoTracks()[0];const stop=track.stop.bind(track);
+        track.stop=()=>{clearInterval(timer);stop();};
+        if(audio){
+          const audioContext=new AudioContext();await audioContext.resume();
+          const destination=audioContext.createMediaStreamDestination();
+          // Feed real samples into the synthetic audio stream. An unconnected
+          // destination can yield no audio packets and stall the WebM muxer.
+          const tone=audioContext.createOscillator(),gain=audioContext.createGain();
+          tone.frequency.value=440;gain.gain.value=.02;tone.connect(gain).connect(destination);tone.start();
+          const audioTrack=destination.stream.getAudioTracks()[0],stopAudio=audioTrack.stop.bind(audioTrack);
+          audioTrack.stop=()=>{stopAudio();if(audioContext.state!=="closed"){tone.stop();void audioContext.close();}};
+          stream.addTrack(audioTrack);
+        }
+        return stream;
+      };
+    });
+    await real.getByRole("checkbox",{name:"Microfone",exact:true}).uncheck();
+    await real.getByRole("checkbox",{name:/Áudio da janela/}).check();
+    await real.getByRole("button",{name:"Gravar tela / aba",exact:true}).click();
+    await expect(real.getByRole("button",{name:"Finalizar captura",exact:true})).toBeVisible();
+    await page.waitForTimeout(1500);
+    await real.getByRole("button",{name:"Pausar gravação",exact:true}).click();
+    await expect(real.getByText("Gravação pausada",{exact:true})).toBeVisible();
+    const frozenTime=await real.getByLabel("Tempo gravado",{exact:true}).textContent();
+    await page.waitForTimeout(3500);
+    await expect(real.getByLabel("Tempo gravado",{exact:true})).toHaveText(frozenTime);
+    await real.getByRole("button",{name:"Retomar gravação",exact:true}).click();
+    await page.waitForTimeout(1500);
+    await real.getByRole("button",{name:"Pausar gravação",exact:true}).click();
+    const support=page.getByRole("button",{name:/^Abrir suporte/});
+    await expect(support).toBeVisible();
+    await support.click();
+    const guard=page.getByRole("dialog",{name:"Salvar antes de continuar?"});
+    await expect(guard.getByRole("button",{name:"Finalizar, salvar e continuar",exact:true})).toBeVisible();
+    await guard.getByRole("button",{name:"Continuar editando",exact:true}).click();
+    await expect(real.getByRole("button",{name:"Finalizar captura",exact:true})).toBeVisible();
+    await expect(real.getByRole("button",{name:"Retomar gravação",exact:true})).toBeVisible();
+    await page.waitForTimeout(1100);
+    await support.click();
+    await guard.getByRole("button",{name:"Finalizar, salvar e continuar",exact:true}).click();
+    await expect(guard).not.toBeVisible({timeout:20000});
+    await expect(page).toHaveURL(/#\/suporte/, {timeout:60000});
+    await page.goto("/#/app");
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    await all.getByRole("button",{name:"Dirigir cena 3: Captura para recuperação",exact:true}).click();
+    // Cut a middle interval of the actual recorded clip and retain its source.
+    const timeline=page.locator("details").filter({has:page.getByText("Linha do tempo · edição não destrutiva",{exact:true})});
+    if(!await timeline.getByRole("button",{name:"Adicionar legenda no cursor",exact:true}).isVisible())await timeline.locator("summary").click();
+    await timeline.getByRole("button",{name:"Adicionar legenda no cursor",exact:true}).click();
+    await timeline.getByLabel("Início 1 (s)",{exact:true}).fill("1.6");
+    await timeline.getByLabel("Fim (s)",{exact:true}).fill("2.4");
+    await timeline.getByLabel("Texto da legenda",{exact:true}).fill("Após o trecho removido");
+    const cuts=timeline.getByRole("region",{name:"Recortar trechos do vídeo",exact:true});
+    await cuts.getByLabel("Início do trecho (s)",{exact:true}).fill("0.5");
+    await cuts.getByLabel("Fim do trecho (s)",{exact:true}).fill("1.2");
+    await cuts.getByRole("button",{name:/^Remover trecho/}).click();
+    await expect(cuts.getByText("0.5 – 1.2 s (0.7 s)",{exact:true})).toBeVisible();
+    await expect.poll(async()=>Number(await timeline.getByLabel("Início 1 (s)",{exact:true}).inputValue())).toBeCloseTo(.9,5);
+    // Undo restores the previous caption, then apply the same edit for backup.
+    await cuts.getByRole("button",{name:"Desfazer último corte",exact:true}).click();
+    await expect(timeline.getByLabel("Início 1 (s)",{exact:true})).toHaveValue("1.6");
+    await cuts.getByLabel("Início do trecho (s)",{exact:true}).fill("0.5");
+    await cuts.getByLabel("Fim do trecho (s)",{exact:true}).fill("1.2");
+    await cuts.getByRole("button",{name:/^Remover trecho/}).click();
+    if(!await direction.getByLabel("Posição da prévia",{exact:true}).isVisible())await direction.locator("summary").click();
+    const slider=direction.getByLabel("Posição da prévia",{exact:true});
+    await slider.fill("0.4");
+    await expect(timeline.getByLabel("Posição na linha do tempo",{exact:true})).toHaveValue("0.4");
+    await direction.getByRole("button",{name:"Prévia animada",exact:true}).click();
+    await expect(direction.getByRole("button",{name:"Pausar prévia",exact:true})).toBeVisible({timeout:15000});
+    await direction.getByRole("button",{name:"Pausar prévia",exact:true}).click();
+    await slider.fill("1.1");
+    await expect(slider).toHaveValue("1.1");
+    await direction.getByRole("button",{name:"Retomar prévia",exact:true}).click();
+    await expect.poll(async()=>Number(await slider.inputValue())).toBeGreaterThan(1.2);
+    await direction.getByRole("button",{name:"Parar",exact:true}).click();
+    // Export the cut clip through the actual renderer with its original audio.
+    const exportCard=page.locator("details").filter({has:page.getByText("Exportação do filme",{exact:true})});
+    if(!await exportCard.getByRole("button",{name:"Exportar cena em edição",exact:true}).isVisible())await exportCard.locator("summary").click();
+    const exportOutcome=Promise.race([
+      page.waitForEvent("download",{timeout:45000}),
+      exportCard.getByRole("alert").waitFor({state:"visible",timeout:45000}).then(async()=>{throw new Error("Falha na exportação: "+await exportCard.getByRole("alert").innerText());}),
+    ]);exportOutcome.catch(()=>{});
+    await exportCard.getByRole("button",{name:"Exportar cena em edição",exact:true}).click();
+    const edited=await exportOutcome;
+    expect(edited.suggestedFilename()).toBe("orbita-cena.webm");
+    expect([...(await readFile(await edited.path())).subarray(0,4)]).toEqual([0x1a,0x45,0xdf,0xa3]);
+    // A second scene uses a single screen frame, retaining its own captions.
+    await all.getByRole("button",{name:"Dirigir cena 4: Produtos e estoque",exact:true}).click();
+    if(!await timeline.getByRole("button",{name:"Adicionar legenda no cursor",exact:true}).isVisible())await timeline.locator("summary").click();
+    await timeline.getByRole("button",{name:"Adicionar legenda no cursor",exact:true}).click();
+    await timeline.getByLabel("Texto da legenda",{exact:true}).fill("Legenda da foto");
+    await page.evaluate(()=>{
+      navigator.mediaDevices.getDisplayMedia=async options=>{
+        if(options.audio!==false)throw new Error("A foto não pode solicitar áudio");
+        const canvas=document.createElement("canvas");canvas.width=320;canvas.height=180;
+        const ctx=canvas.getContext("2d"),stream=canvas.captureStream(24);
+        const draw=()=>{ctx.fillStyle="#147d64";ctx.fillRect(0,0,320,180);};
+        draw();const timer=setInterval(draw,40);
+        const track=stream.getVideoTracks()[0],stop=track.stop.bind(track);
+        track.stop=()=>{clearInterval(timer);stop();};
+        window.studioPhotoTrack=track;
+        return stream;
+      };
+    });
+    if(!await real.getByRole("button",{name:"Capturar foto da tela",exact:true}).isVisible())await real.locator("summary").click();
+    await real.getByRole("button",{name:"Capturar foto da tela",exact:true}).click();
+    await expect(page.getByText(/Foto vinculada à cena. Revise/)).toBeVisible();
+    await expect(real.getByText(/foto-tela-orbita.png · Imagem/)).toBeVisible();
+    await expect(timeline.getByLabel("Texto da legenda",{exact:true})).toHaveValue("Legenda da foto");
+    expect(await page.evaluate(()=>window.studioPhotoTrack.readyState)).toBe("ended");
+    const [backup]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Exportar backup completo",exact:true}).click()]);
+    expect(backup.suggestedFilename()).toMatch(/\.orbita-studio$/);
+    const backupPath=await backup.path();
+    const project=page.locator("details").filter({has:page.getByText("Projeto",{exact:true})});
+    if(!await project.getByLabel("Título do vídeo",{exact:true}).isVisible())await project.locator("summary").click();
+    await project.getByLabel("Título do vídeo",{exact:true}).fill("Alteração que vai ser descartada");
+    await expect(page.getByText(/Rascunho protegido neste navegador/)).toBeVisible();
+    // A reload should restore the recovery draft even if the user forced exit.
+    page.once("dialog",dialog=>dialog.accept());
+    await page.reload();
+    await sidebar.getByRole("button",{name:"Estúdio do Órbit",exact:true}).click();
+    await expect(page.getByText(/Rascunho recuperado automaticamente/)).toBeVisible();
+    if(!await project.getByLabel("Título do vídeo",{exact:true}).isVisible())await project.locator("summary").click();
+    await expect(project.getByLabel("Título do vídeo",{exact:true})).toHaveValue("Alteração que vai ser descartada");
+    await project.getByLabel("Importar backup ou roteiro",{exact:true}).setInputFiles({name:backup.suggestedFilename(),mimeType:"application/octet-stream",buffer:await readFile(backupPath)});
+    await guard.getByRole("button",{name:"Descartar e continuar",exact:true}).click();
+    await expect(page.getByText("Backup completo restaurado, incluindo capturas e áudios.",{exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Salvar no dispositivo",exact:true}).click();
+    await expect(page.getByText("Projeto, capturas e áudios salvos neste navegador.",{exact:true})).toBeVisible();
+    const recovered=await page.evaluate(async uid=>{
+      const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("orbita-director-studio-v1",2);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+      const value=await new Promise((resolve,reject)=>{const r=db.transaction("projects").objectStore("projects").get(uid);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+      db.close();
+      const video=value.scenes[2],media=video.media,photo=value.scenes[3];
+      return {name:value.name,title:video.title,size:media.size,seconds:video.mediaSeconds,originalAudio:video.timeline.originalAudio,cuts:video.timeline.videoCuts,cutCaption:video.timeline.cues[0],magic:[...new Uint8Array(await media.slice(0,4).arrayBuffer())],photoType:photo.mediaType,photoMagic:[...new Uint8Array(await photo.media.slice(0,8).arrayBuffer())],caption:photo.timeline.cues[0].text,duration:photo.duration};
+    },accounts.admin.uid);
+    expect(recovered.name).not.toBe("Alteração que vai ser descartada");
+    expect(recovered.title).toBe("Captura para recuperação");
+    expect(recovered.size).toBeGreaterThan(0);
+    expect(recovered.magic).toEqual([0x1a,0x45,0xdf,0xa3]);
+    expect(recovered.originalAudio).toBe(true);
+    expect(recovered.cuts).toEqual([{start:0.5,end:1.2}]);
+    expect(recovered.cutCaption.start).toBeCloseTo(.9,5);
+    expect(recovered.cutCaption.text).toBe("Após o trecho removido");
+    expect(recovered.seconds).toBeGreaterThan(1);
+    expect(recovered.seconds).toBeLessThan(6);
+    expect(recovered.photoType).toBe("image");
+    expect(recovered.photoMagic).toEqual([137,80,78,71,13,10,26,10]);
+    expect(recovered.caption).toBe("Legenda da foto");
+    expect(recovered.duration).toBe(12);
+  }finally{await context.close();}
+});
+
+
+test("entrada pública Google e workspace DEV isolado do comercial", async ({browser})=>{
+  const {page,context}=await browserSession(browser,accounts.developer,"/#/desenvolvedores/portal");
+  try {
+    await expect(page.getByRole("heading",{name:"Sua jornada de desenvolvimento"})).toBeVisible();
+    const sidebar=page.getByRole("complementary",{name:"Desenvolvedor"});
+    await expect(sidebar.getByText("Meus projetos e templates",{exact:true})).toBeVisible();
+    await expect(sidebar.getByText("Manual · Desenvolvimento e deploy",{exact:true})).toHaveCount(0);
+    await sidebar.getByText("Meus projetos e templates",{exact:true}).click();
+    await expect(page.getByRole("heading",{name:"Meus projetos e templates",level:2})).toBeVisible();
+    await page.getByLabel("Nome do projeto",{exact:true}).fill("Template E2E");
+    await page.getByLabel("Segmento",{exact:true}).fill("Comércio");
+    await page.getByLabel("Descrição",{exact:true}).fill("Template exclusivamente fictício.");
+    await page.getByRole("button",{name:"Salvar projeto",exact:true}).click();
+    await expect(page.getByText("Projeto salvo.",{exact:true})).toBeVisible();
+    await page.goto("/#/parceiros/portal");
+    await expect(page.getByRole("button",{name:"Ativar este perfil",exact:true})).toBeVisible();
+    const {db}=await adminServices();
+    assertProfiles(await db.doc("partners/"+accounts.developer.uid).get());
+  } finally {await context.close();}
+});
+function assertProfiles(snapshot) {
+  expect(snapshot.get("profiles")).toEqual({commercial:false,developer:true});
+}

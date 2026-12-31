@@ -12,7 +12,7 @@ export default function StudioScenePanel({ collapsed, onToggle, actions, compact
   const verticalLabel = (verticalOpen ? "Recolher" : "Expandir") + " roteiro por cenas verticalmente";
   const horizontalLabel = (collapsed ? "Expandir" : "Recolher") + " roteiro por cenas horizontalmente";
   return <section aria-label="Roteiro por cenas" data-collapsed={collapsed} className="studio-scene-panel company-card min-w-0 rounded-2xl border border-slate-200 bg-surface shadow-sm dark:border-slate-700">
-    <div className={"studio-scene-header flex min-w-0 items-center gap-2 " + (collapsed ? "p-2" : "px-3 py-4 sm:px-4")}>
+    <div className={"studio-scene-header bg-surface flex min-w-0 items-center gap-2 " + (collapsed ? "p-2" : "px-3 py-4 sm:px-4")}>
       {!collapsed && <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300"><PanelsTopLeft size={18}/></span>}
       <h3 className="studio-scene-heading min-w-0 flex-1 break-words font-semibold">Roteiro por cenas</h3>
       {!collapsed && <button type="button" className={control} title={verticalLabel} aria-label={verticalLabel} aria-controls={contentId} aria-expanded={verticalOpen} onClick={()=>setVerticalOpen(value=>!value)}><ChevronDown size={18} className={verticalOpen ? "rotate-180" : ""} aria-hidden="true"/></button>}

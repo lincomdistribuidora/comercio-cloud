@@ -11,6 +11,7 @@ export const accounts = {
   owner:{uid:"e2e_owner",email:"owner@example.test",name:"Proprietário E2E"},
   seller:{uid:"e2e_seller",email:"seller@example.test",name:"Vendedor E2E"},
   blocked:{uid:"e2e_blocked",email:"blocked@example.test",name:"Vendedor sem permissão"},
+  developer:{uid:"e2e_developer",email:"developer@example.test",name:"Desenvolvedor E2E"},
   outsider:{uid:"e2e_outsider",email:"outsider@example.test",name:"Outra empresa"}
 };
 // Fail closed before importing/initializing the Admin SDK or reading data.
@@ -38,6 +39,8 @@ export async function seed() {
     const record={email:row.email,emailVerified:true,password,displayName:row.name};
     if (existing) await auth.updateUser(row.uid,record);
     else await auth.createUser({uid:row.uid,...record});
+    // Populate the emulator Google account chooser with the existing UID, not a new account.
+    await auth.updateUser(row.uid,{providerToLink:{providerId:"google.com",uid:"google-"+row.uid,email:row.email,displayName:row.name}});
   }
   const batch=db.batch(), now=new Date();
   const settings={name:"Distribuidora E2E",ownerUid:accounts.owner.uid,sector:"distributor",sectors:["distributor"],
@@ -45,6 +48,7 @@ export async function seed() {
     currency:"BRL",plan:"free",salePolicy:"automatic",allowNegativeStock:false,cashRegisterRequired:false,
     onboardingComplete:true,salePageSize:4,saleGroupPageSize:4,workspaceRevision:12,createdAt:now,
     accountSlug:"e2e",storeSlug:"distribuidora"};
+  batch.set(db.doc("partners/"+accounts.developer.uid),{code:"e2eDeveloperCode0001",contact:{name:accounts.developer.name,phone:""},profiles:{commercial:false,developer:true},createdAt:now});
   batch.set(db.doc("tenants/"+tenant),settings);
   batch.set(db.doc("tenants/"+otherTenant),{...settings,name:"Empresa isolada",ownerUid:accounts.outsider.uid,storeSlug:"outra"});
   for (const [key,role,tid,permissions] of [

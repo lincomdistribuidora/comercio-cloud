@@ -109,3 +109,13 @@ npm run dev -- --mode emulator 2>&1 | Tee-Object temp/quality-reports/vite-dev.t
 ```
 
 Reproduza o erro uma vez. Se ele só aparecer no navegador, compartilhe a primeira mensagem completa do Console e a requisição falhada (URL, status e resposta), removendo tokens e dados pessoais. Não envie logs enormes se o arquivo filtrado da etapa que falhou for suficiente.
+
+### Simulação Bash no Windows
+
+O teste de simulação usa Git Bash quando executado no Windows, com diretório convertido e PATH preparado dentro do shell. A ausência de Bash mantém o teste ignorado. Execute `bash --version`, `npm run quality:integration` e `npm run quality:e2e` antes da PR; verifique o resultado do teste de simulação e da exportação real.
+
+### Google no E2E sem rede externa (0.96.1)
+
+Execute `npm run quality:e2e` somente depois de encerrar os emuladores locais já abertos. O projeto isolado `demo-orbita-e2e` mantém o bloqueio de rede não local do Playwright. O build nesse modo substitui somente o transporte do popup OAuth por uma credencial fictícia Google aceita pelo Firebase Auth Emulator. O teste clica no botão real, exige sucesso de `accounts:signInWithIdp`, confirma o UID sem criar outra identidade e valida o provedor Google no token. Não injeta sessão nem permissões: as regras e Functions reais emuladas são utilizadas.
+
+O popup oficial depende de `apis.google.com` e precisa ser homologado separadamente em um navegador com rede; o visualizador 3D externo também não faz parte deste E2E offline. Ambos continuam disponíveis no build normal. O relatório HTML pode usar outra porta se a 9323 estiver ocupada: `npx playwright show-report temp/e2e-report --port 9324`.

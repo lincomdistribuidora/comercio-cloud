@@ -2896,6 +2896,7 @@
     "roles": {
       "admin": "Administrador",
       "socio": "Sócio",
+      "desenvolvedor": "Desenvolvedor",
       "cliente": "Cliente"
     },
     "statuses": {
@@ -3238,5 +3239,108 @@
     "received": "Candidatura recebida.",
     "receivedHint": "A empresa poderá avaliar seus dados e entrar em contato.",
     "error": "Não foi possível enviar a candidatura."
+  },
+  "access": {
+    "title": "Escolha sua área de acesso",
+    "intro": "Uma conta Google, diferentes responsabilidades. Selecione a área em que deseja atuar.",
+    "google": "Continuar com Google",
+    "learnDeveloper": "Conheça o programa Desenvolver com Órbita",
+    "permissions": "O login não concede permissões administrativas ou acesso a repositórios. Cada perfil tem suas próprias autorizações.",
+    "legacyAccount": "Esta conta foi criada com outro método. Procure o suporte para vincular o Google à conta existente, sem criar uma conta duplicada.",
+    "loginFailed": "Não foi possível entrar. Tente novamente ou fale com o suporte.",
+    "adminLegacy": "Acesso administrativo por senha existente",
+    "adminDenied": "Esta conta não possui autorização administrativa. Troque de conta ou acesse a área de cliente.",
+    "employeeDenied": "Esta sessão de funcionário é restrita à loja. Saia para acessar outro perfil.",
+    "client": {
+      "title": "Proprietário da loja",
+      "description": "Gerencie sua empresa, equipe, vendas e operações.",
+      "hint": "Entre com sua conta Google para acessar ou cadastrar sua empresa."
+    },
+    "partner": {
+      "title": "Sócio",
+      "description": "Atuação comercial, indicações, propostas e vendas.",
+      "hint": "Use o Google para acessar ou iniciar seu perfil comercial."
+    },
+    "developer": {
+      "title": "Desenvolvedor",
+      "description": "Projetos, GitHub, onboarding e qualidade técnica.",
+      "hint": "Use o Google para acessar ou criar seu perfil DEV. O acesso ao repositório é solicitado separadamente."
+    },
+    "admin": {
+      "title": "Administração da plataforma",
+      "description": "Acesso restrito aos administradores autorizados.",
+      "hint": "Entre com a conta administrativa autorizada."
+    }
+  },
+  "developerWorkspace": {
+    "title": "Desenvolver com Órbita",
+    "subtitle": "Acompanhe sua jornada técnica, projetos, qualidade e participação.",
+    "onboarding": "Início e onboarding DEV",
+    "projects": "Meus projetos e templates",
+    "guide": "Manual · Desenvolvimento e deploy",
+    "quality": "Qualidade e testes",
+    "inventory": "Inventário de Functions",
+    "portfolio": "Portfólio profissional",
+    "terms": "Modelo de participação",
+    "register": "Criar perfil de desenvolvedor",
+    "registerHint": "Preencha seus dados para começar. Este cadastro não ativa o perfil comercial nem concede acesso ao GitHub.",
+    "activateRole": "Ativar área: {{role}}",
+    "activateHint": "O perfil atual será mantido. Esta escolha habilita a área, sem aprovar acesso técnico nem alterar seus acordos existentes.",
+    "activate": "Ativar este perfil",
+    "journey": "Sua jornada de desenvolvimento",
+    "step1": "Crie seu perfil e informe sua forma de participação.",
+    "step2": "Conecte o GitHub e solicite acesso ao repositório Órbita; aguarde aprovação.",
+    "step3": "Configure seu ambiente, use a branch atribuída e teste com emuladores.",
+    "step4": "Execute lint, testes, build, integração e E2E. Compartilhe relatórios sanitizados.",
+    "step5": "Abra uma PR para revisão e acompanhe a publicação autorizada. Não faça deploy em produção sem permissão."
+  },
+  "developerPublic": {
+    "headline": "Conectamos quem desenvolve a quem precisa de soluções",
+    "intro": "A Órbita aproxima programadores e empresas de todos os segmentos e portes. Crie soluções, apresente seu trabalho e negocie projetos com transparência.",
+    "enter": "Entrar como desenvolvedor",
+    "templatesTitle": "Templates por segmento",
+    "templatesText": "Disponibilize soluções próprias ou autorizadas para segmentos específicos. Defina seu preço, forma de cobrança e condições.",
+    "contributeTitle": "Colaboração em repositórios",
+    "contributeText": "Proponha melhorias em projetos existentes e alinhe escopo, licença, revisão e remuneração com os respectivos responsáveis.",
+    "participationTitle": "Participação configurável",
+    "participationText": "Escolha o modelo colaborativo padrão da Órbita ou um acordo independente. Os responsáveis definem os preços e negociam a divisão conforme as condições do projeto.",
+    "companiesTitle": "Empresas de todos os portes",
+    "companiesText": "Da pequena empresa a operações de grande porte, encontre necessidades reais e apresente soluções especializadas.",
+    "permission": "Cada repositório tem suas próprias permissões e regras. A aprovação do perfil DEV Órbita não concede acesso a repositórios de terceiros.",
+    "catalog": "Templates publicados",
+    "catalogError": "Não foi possível carregar o catálogo. Tente novamente mais tarde.",
+    "catalogEmpty": "Nenhum template publicado no momento.",
+    "contact": "Consultar desenvolvedor"
+  },
+  "developerProjects": {
+    "intro": "Organize templates e propostas de contribuição, com preço e condições por projeto.",
+    "new": "Novo projeto",
+    "empty": "Nenhum projeto cadastrado.",
+    "name": "Nome do projeto",
+    "segment": "Segmento",
+    "kind": "Tipo de projeto",
+    "template": "Template próprio ou autorizado",
+    "contribution": "Proposta de contribuição",
+    "repository": "Repositório GitHub (privado no cadastro)",
+    "description": "Descrição",
+    "pricing": "Forma de cobrança",
+    "estimate": "Sob consulta",
+    "monthly": "Mensal",
+    "one_time": "Pagamento único",
+    "price": "Preço proposto (R$)",
+    "model": "Modelo colaborativo",
+    "orbita_standard": "Órbita padrão (50 / 20 / 30)",
+    "independent": "Acordo independente",
+    "share": "Minha participação",
+    "split": "Colaboradores: {{collaborators}}% · Reserva de bônus: {{bonus}}% · Operação: {{operation}}%",
+    "contact": "Link HTTPS público de contato",
+    "rights": "Confirmo que possuo autorização para oferecer este template.",
+    "publish": "Publicar no catálogo de desenvolvedores",
+    "approval": "A publicação exige aprovação do perfil DEV. Você pode salvar rascunhos antes disso.",
+    "disclaimer": "Condições propostas, sem cobrança automática. A disponibilidade, licença, manutenção, custos de uso e divisão definitiva exigem acordo entre as partes. Contribuições ficam privadas até negociação com o responsável.",
+    "save": "Salvar projeto",
+    "saved": "Projeto salvo.",
+    "draft": "Rascunho",
+    "published": "Publicado"
   }
 }

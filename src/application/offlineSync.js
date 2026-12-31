@@ -2,18 +2,17 @@ import { noteSyncEvent } from "./syncDiagnostics.js";
 import { isProductReviewable, isInventoryReviewable, productEditSnapshot, LEGACY_CONFLICT_MESSAGE } from "../../functions/src/domain/productEditConflict.js";
 import { OFFLINE_COMMANDS } from "../../functions/src/domain/offlineCommands.js";
 import { syncStore, syncTransaction } from "../infrastructure/syncStore.js";
+import { queueItems, queueScope as scope } from "./syncStatus.js";
+
+export { queueItems };
 
 export const isNetworkFailure = (error) => [
   "functions/unavailable", "functions/deadline-exceeded", "unavailable",
   "deadline-exceeded", "auth/network-request-failed", "network-request-failed",
 ].includes(error?.code);
 export const offlineEnabledKey = (uid, tenantId) => `sync-prefs:${uid}:${tenantId}`;
-const scope = (uid, tenantId) => `${uid}:${tenantId}`;
 const announce = () => globalThis.dispatchEvent?.(new Event("orbita:queue-updated"));
 export const isQueueable = (action) => OFFLINE_COMMANDS.has(action);
-export async function queueItems(uid, tenantId) {
-  return (await syncStore.all()).filter((r) => r.scope === scope(uid, tenantId));
-}
 export async function queueCommand(uid, tenantId, action, payload, baseRevision) {
   if (!uid || !tenantId || !isQueueable(action)) throw Error("Operação indisponível offline.");
   const draft = structuredClone(payload || {});

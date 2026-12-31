@@ -1,3 +1,4 @@
+import { collaborationProfiles, activateCollaborationProfile } from "./domain/collaborationProfiles.js";
 import { INDUSTRIES, MODULES, modulesForIndustries, modulesAvailableForIndustries, effectiveModulesForSettings, expandLegacyModules, permissionsForModules, cashModuleEnabled } from "./domain/industryCatalog.js";
 export { personalPreferences } from "./personalPreferences.js";
 import { handleRecruitment } from "./recruitment.js";
@@ -21,6 +22,7 @@ import { defineSecret } from "firebase-functions/params";
 import { normalizePixKey, maskPixKey, encryptPixKey } from "./domain/partnerPayout.js";
 export { commercialPlans } from "./planCatalog.js";
 export { updatesHistory } from "./updatesHistory.js";
+export { developerProjects } from "./developerProjects.js";
 export { developerContributions } from "./developerContributions.js";
 export { githubDeveloperOAuthStart, githubDeveloperOAuthCallback } from "./developerGithubOAuth.js";
 export { transportEnrollment, transportManagement } from "./transportCollective.js";
@@ -436,6 +438,7 @@ export const partnerReport = onCall(async req => {
   const uid = uidOf(req);
   const partner = await db.collection("partners").doc(uid).get();
   if (!partner.exists) fail("Cadastre-se como parceiro primeiro.", "failed-precondition");
+  if (!collaborationProfiles(partner.get("profiles")).commercial) fail("Ative o perfil comercial.", "permission-denied");
   if (["inactive_unpaid", "canceled_by_customer"].includes(partner.get("status"))) fail(partner.get("status") === "canceled_by_customer" ? "Este cadastro de parceiro foi cancelado pelo titular." : "Este cadastro de parceiro foi desativado por falta de pagamento.", "permission-denied");
   const rows = await db.collection("partnerReferrals").where("partnerUid", "==", uid).limit(501).get();
   if (rows.size > 500) fail("Relatório excedeu o limite. Solicite um relatório completo ao suporte.", "resource-exhausted");
@@ -447,12 +450,22 @@ export const partnerReport = onCall(async req => {
 
 export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] }, async (req) => {
   const uid = uidOf(req);
+  if (req.auth.token.orbitaEmployee === true) fail("Acesso restrito à loja.", "permission-denied");
   const ref = db.collection("partners").doc(uid);
+  if (req.data?.action === "activateProfile") {
+    const role = req.data?.role;
+    if (!["commercial","developer"].includes(role)) fail("Perfil de colaboração inválido.");
+    const developerRef = db.collection("developerContributors").doc(uid);
+    return db.runTransaction(async tx => {
+      const [existing, developer] = await Promise.all([tx.get(ref), tx.get(developerRef)]);
+      if (!existing.exists) fail("Conclua primeiro seu cadastro.", "failed-precondition");
+      const profiles = activateCollaborationProfile(existing.get("profiles"), role, developer.data());
+      tx.update(ref, {profiles});
+      return {saved:true, profiles};
+    });
+  }
   if (req.data?.action === "collaboration") {
-    const existing = await ref.get();
-    if (!existing.exists) fail("Conclua o cadastro de sócio antes de configurar a colaboração.", "failed-precondition");
-    const profiles = req.data?.profiles || {};
-    if (profiles.commercial !== true && profiles.developer !== true) fail("Selecione ao menos um perfil de colaboração.");
+    const developerRef = db.collection("developerContributors").doc(uid);
     const wantsFinancialContribution = req.data?.contribution?.wantsFinancialContribution !== false;
     const contribution = {
       wantsFinancialContribution,
@@ -462,26 +475,17 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
       customTermsAllowed: !wantsFinancialContribution,
       updatedAt: FieldValue.serverTimestamp(),
     };
-    const savedProfiles = { commercial: profiles.commercial === true, developer: profiles.developer === true };
-    await ref.set({
-      profiles: savedProfiles,
-      contribution,
-      financialContributionOptOut: !wantsFinancialContribution,
-      financialContributionUpdatedAt: FieldValue.serverTimestamp(),
-      email: String(req.auth.token.email || ""),
-    }, { merge: true });
-    await db.collection("developerContributions").doc(uid).set({
-      profiles: savedProfiles,
-      financialContribution: {
-        wantsFinancialContribution,
-        model: contribution.model,
-        annualBonusEligible: contribution.annualBonusEligible,
-        standardCommissionsEligible: contribution.standardCommissionsEligible,
-        customTermsAllowed: contribution.customTermsAllowed,
-        updatedAt: FieldValue.serverTimestamp(),
-      },
-    }, { merge: true });
-    return { saved:true, profiles:savedProfiles, contribution };
+    return db.runTransaction(async tx => {
+      const [existing, developer] = await Promise.all([tx.get(ref), tx.get(developerRef)]);
+      if (!existing.exists) fail("Conclua o cadastro antes de configurar a colaboração.", "failed-precondition");
+      const profiles = collaborationProfiles(existing.get("profiles"), developer.data());
+      // Legacy callers can add a role, but cannot erase another active workspace.
+      for (const role of ["commercial","developer"]) if (req.data?.profiles?.[role] === true) profiles[role] = true;
+      tx.update(ref, {profiles, contribution, financialContributionOptOut: !wantsFinancialContribution,
+        financialContributionUpdatedAt: FieldValue.serverTimestamp()});
+      if (developer.exists) tx.set(developerRef, {financialContribution:contribution}, {merge:true});
+      return {saved:true, profiles, contribution};
+    });
   }
   if (req.data?.action === "contributionAudit") {
     if (!isPlatformOperator(req.auth.token)) fail("Acesso exclusivo da administração da plataforma.", "permission-denied");
@@ -542,7 +546,8 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
     return {saved:true};
   }
   if (req.data?.action === "catalog") {
-    if (!(await ref.get()).exists) fail("Cadastre-se como parceiro primeiro.", "failed-precondition");
+    const existing = await ref.get();
+    if (!existing.exists || !collaborationProfiles(existing.get("profiles")).commercial) fail("Ative o perfil comercial.", "permission-denied");
     const submitted = req.data.catalog || {};
     const headline = text(submitted.headline, 100);
     const description = text(submitted.description, 1200);
@@ -554,9 +559,9 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
     return { saved: true, catalog: { headline, description, items: catalog.items, published: catalog.published } };
   }
   if (req.data?.action === "lookup") {
-    const existing = await ref.get();
+    const [existing, developer] = await Promise.all([ref.get(), db.collection("developerContributors").doc(uid).get()]);
     return existing.exists
-      ? { enrolled: true, appearance:existing.get("appearance") || null, catalog:existing.get("catalog") ? {headline:existing.get("catalog.headline"), description:existing.get("catalog.description"), items:existing.get("catalog.items") || [], published:existing.get("catalog.published") === true, showPhone:existing.get("catalog.showPhone") === true} : null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""}, profiles:existing.get("profiles") || {commercial:true,developer:false}, contribution:existing.get("contribution") || {wantsFinancialContribution:true,model:"orbita_standard",annualBonusEligible:true,standardCommissionsEligible:true,customTermsAllowed:false}, payout: existing.get("payout") ? {pixKeyType:existing.get("payout.pixKeyType"), pixKeyMasked:existing.get("payout.pixKeyMasked"), verificationStatus:existing.get("payout.verificationStatus") || "pending"} : null }
+      ? { enrolled: true, appearance:existing.get("appearance") || null, catalog:existing.get("catalog") ? {headline:existing.get("catalog.headline"), description:existing.get("catalog.description"), items:existing.get("catalog.items") || [], published:existing.get("catalog.published") === true, showPhone:existing.get("catalog.showPhone") === true} : null, code: existing.get("code"), contact: existing.get("contact") || {name:"", phone:""}, profiles:collaborationProfiles(existing.get("profiles"), developer.data()), contribution:existing.get("contribution") || {wantsFinancialContribution:true,model:"orbita_standard",annualBonusEligible:true,standardCommissionsEligible:true,customTermsAllowed:false}, payout: existing.get("payout") ? {pixKeyType:existing.get("payout.pixKeyType"), pixKeyMasked:existing.get("payout.pixKeyMasked"), verificationStatus:existing.get("payout.verificationStatus") || "pending"} : null }
       : { enrolled: false };
   }
   return db.runTransaction(async tx => {
@@ -574,9 +579,10 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
       if (req.data?.profiles !== undefined) {
         const profiles = req.data.profiles || {};
         if (profiles.commercial !== true && profiles.developer !== true) fail("Selecione ao menos um perfil de colaboração.");
-        changes.profiles = {commercial:profiles.commercial===true,developer:profiles.developer===true};
+        const previous = collaborationProfiles(existing.get("profiles"));
+        changes.profiles = {commercial:previous.commercial || profiles.commercial===true,developer:previous.developer || profiles.developer===true};
       }
-      if (req.data?.contribution !== undefined) {
+      if (req.data?.contribution !== undefined && req.data?.profiles === undefined) {
         const wants = req.data.contribution?.wantsFinancialContribution !== false;
         changes.financialContributionOptOut = !wants;
         changes.contribution = {wantsFinancialContribution:wants,model:wants?"orbita_standard":"independent",annualBonusEligible:wants,standardCommissionsEligible:wants,customTermsAllowed:!wants,updatedAt:FieldValue.serverTimestamp()};
@@ -599,7 +605,7 @@ export const partnerEnrollment = onCall({ secrets: [partnerDataEncryptionKey] },
     const contribution = {wantsFinancialContribution:wants,model:wants?"orbita_standard":"independent",annualBonusEligible:wants,standardCommissionsEligible:wants,customTermsAllowed:!wants,updatedAt:FieldValue.serverTimestamp()};
     tx.create(ref, {code: invite.id, contact, email:String(req.auth.token.email || ""), profiles:{commercial:profiles.commercial===true,developer:profiles.developer===true}, contribution, financialContributionOptOut:!wants, financialContributionUpdatedAt:FieldValue.serverTimestamp(), createdAt: FieldValue.serverTimestamp()});
     tx.create(invite, {uid, contact});
-    return {code: invite.id, contact};
+    return {code: invite.id, contact, profiles:{commercial:profiles.commercial===true,developer:profiles.developer===true}, contribution};
   });
 });
 
@@ -609,6 +615,8 @@ export const referralPreview = onCall(async req => {
   const invite = await db.collection("partnerInvites").doc(code).get();
   if (!invite.exists) fail("Convite não encontrado. Peça o link completo ao parceiro.", "not-found");
   if (["inactive_unpaid", "canceled_by_customer"].includes(invite.get("status"))) fail("Este link de parceiro está desativado e não pode gerar novas indicações.", "failed-precondition");
+  const referringPartner = await db.collection("partners").doc(invite.get("uid")).get();
+  if (!referringPartner.exists || !collaborationProfiles(referringPartner.get("profiles")).commercial) fail("Indicação comercial indisponível.", "not-found");
   return {name: invite.get("contact")?.name || "",
     own: !!req.auth && invite.get("uid") === req.auth.uid};
 });
@@ -659,6 +667,8 @@ async function handleCommand(req, meter) {
         if (!/^[a-zA-Z0-9]{20}$/.test(p.referral)) fail("Indicação inválida.");
         const invite = await meteredGet(tx, db.collection("partnerInvites").doc(p.referral));
         if (!invite.exists) fail("Convite não encontrado. Peça o link completo ao parceiro.");
+        const referringPartner = await meteredGet(tx, db.collection("partners").doc(invite.get("uid")));
+        if (!referringPartner.exists || !collaborationProfiles(referringPartner.get("profiles")).commercial) fail("Indicação comercial indisponível.");
         if (invite.get("uid") === uid) fail("Este link é seu. Saia e entre com a conta da loja indicada.");
         tx.create(db.collection("partnerReferrals").doc(tenant.id), {
           partnerUid: invite.get("uid"), tenantId: tenant.id, status: "pending",
@@ -2847,7 +2857,7 @@ export const partnerPublicCatalog = onCall(async req => {
   const uid = invite.get("uid");
   const partner = await db.collection("partners").doc(uid).get();
   const catalog = partner.get("catalog");
-  if (!partner.exists || !catalog || catalog.published !== true) fail("Este parceiro ainda não publicou seu catálogo.", "not-found");
+  if (!partner.exists || !collaborationProfiles(partner.get("profiles")).commercial || !catalog || catalog.published !== true) fail("Este parceiro ainda não publicou seu catálogo.", "not-found");
   const contact = partner.get("contact") || {};
   return { name: text(contact.name || "Parceiro Órbita", 80), phone: catalog.showPhone === true ? (contact.phone || "") : "", headline: catalog.headline || "Conheça a Órbita", description: catalog.description || "", items: Array.isArray(catalog.items) ? catalog.items.slice(0, 8) : [] };
 });

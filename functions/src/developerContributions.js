@@ -1,3 +1,4 @@
+import { collaborationProfiles } from "./domain/collaborationProfiles.js";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
@@ -143,6 +144,7 @@ async function revokeGithubAccess(profile) {
 
 function requireUser(request) {
   if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Entre na sua conta.");
+  if (request.auth.token.orbitaEmployee === true) throw new HttpsError("permission-denied", "Acesso restrito à loja.");
   return request.auth.uid;
 }
 
@@ -302,8 +304,9 @@ export const developerContributions = onCall({
       throw new HttpsError("invalid-argument", "Informe um usuário GitHub válido.");
     }
     const partner = await db().collection("partners").doc(uid).get();
-    if (!partner.exists) throw new HttpsError("failed-precondition", "Conclua primeiro o cadastro de sócio Órbita.");
+    if (!partner.exists) throw new HttpsError("failed-precondition", "Conclua primeiro o cadastro de colaboração Órbita.");
     const existing = await ref.get();
+    if (!collaborationProfiles(partner.get("profiles"), existing.data()).developer) throw new HttpsError("permission-denied", "Ative o perfil DEV.");
     if (existing.exists && existing.get("status") === "active") {
       throw new HttpsError("failed-precondition", "Desative o perfil DEV antes de trocar a conta GitHub.");
     }
@@ -327,8 +330,9 @@ export const developerContributions = onCall({
       db().collection("partners").doc(uid).get(),
       ref.get(),
     ]);
-    if (!partner.exists) throw new HttpsError("failed-precondition", "Conclua primeiro o cadastro de sócio Órbita.");
+    if (!partner.exists) throw new HttpsError("failed-precondition", "Conclua primeiro o cadastro de colaboração Órbita.");
     const data = profile.data() || {};
+    if (!collaborationProfiles(partner.get("profiles"), data).developer) throw new HttpsError("permission-denied", "Ative o perfil DEV.");
     return {
       enrolled: true,
       profile: profile.exists ? {
@@ -398,9 +402,10 @@ export const developerContributions = onCall({
 
   if (action === "request") {
     const partner = await db().collection("partners").doc(uid).get();
-    if (!partner.exists) throw new HttpsError("failed-precondition", "Conclua primeiro o cadastro de sócio Órbita.");
+    if (!partner.exists) throw new HttpsError("failed-precondition", "Conclua primeiro o cadastro de colaboração Órbita.");
     const snapshot = await ref.get();
     const profile = snapshot.data() || {};
+    if (!collaborationProfiles(partner.get("profiles"), profile).developer) throw new HttpsError("permission-denied", "Ative o perfil DEV.");
     if (profile.githubConnected !== true || !profile.githubUsername) {
       throw new HttpsError("failed-precondition", "Conecte uma conta GitHub antes de solicitar acesso DEV.");
     }

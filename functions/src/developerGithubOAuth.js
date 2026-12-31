@@ -1,3 +1,4 @@
+import { collaborationProfiles } from "./domain/collaborationProfiles.js";
 import { createHash, randomBytes } from "node:crypto";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
@@ -7,7 +8,7 @@ const oauthClientId = defineSecret("GITHUB_DEVELOPER_OAUTH_CLIENT_ID");
 const oauthClientSecret = defineSecret("GITHUB_DEVELOPER_OAUTH_CLIENT_SECRET");
 const REGION = "southamerica-east1";
 const PRODUCTION_ORIGIN = "https://comercio-cloud.onrender.com";
-const FRONTEND_ROUTE = "/#/parceiros/cadastro";
+const FRONTEND_ROUTE = "/#/desenvolvedores/portal";
 const STATE_TTL_MS = 10 * 60 * 1000;
 const githubLoginPattern = /^[a-zA-Z0-9-]{1,39}$/;
 
@@ -62,6 +63,7 @@ export const githubDeveloperOAuthStart = onCall({
 }, async request => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Entre na sua conta.");
+  if (request.auth.token.orbitaEmployee === true) throw new HttpsError("permission-denied", "Acesso restrito à loja.");
   const clientId = secretValue(oauthClientId, "GITHUB_DEVELOPER_OAUTH_CLIENT_ID");
   if (!clientId) throw new HttpsError("failed-precondition", "A autenticação GitHub ainda não foi configurada.");
 
@@ -73,7 +75,8 @@ export const githubDeveloperOAuthStart = onCall({
     db.collection("partners").doc(uid).get(),
     db.collection("developerContributors").doc(uid).get(),
   ]);
-  if (!partner.exists) throw new HttpsError("failed-precondition", "Conclua primeiro o cadastro de sócio Órbita.");
+  if (!partner.exists) throw new HttpsError("failed-precondition", "Conclua primeiro o cadastro de colaboração Órbita.");
+  if (!collaborationProfiles(partner.get("profiles"), profile.data()).developer) throw new HttpsError("permission-denied", "Ative o perfil DEV.");
   if (profile.exists && ["active", "pending"].includes(profile.get("status"))) {
     throw new HttpsError("failed-precondition", "Finalize ou desative sua solicitação DEV antes de trocar a conta GitHub.");
   }

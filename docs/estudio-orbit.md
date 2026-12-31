@@ -1,6 +1,6 @@
 # Estúdio do Órbit (administrador da plataforma)
  
-O estúdio é local, disponível no menu do administrador com ou sem estabelecimento. Não usa Functions, Firestore, Storage ou serviços pagos. O roteiro e os arquivos de áudio são salvos explicitamente por UID no IndexedDB do navegador, sem sincronização entre dispositivos. Exporte JSON para transportar o roteiro; leve também os arquivos de áudio separadamente.
+O estúdio é local, disponível no menu do administrador com ou sem estabelecimento. Não usa Functions, Firestore, Storage ou serviços pagos. O roteiro e as mídias ficam por UID no IndexedDB do navegador, sem sincronização entre dispositivos. Desde 0.93.0 há recuperação automática separada do projeto salvo e backup completo importável com arquivos de mídia. O JSON de texto continua disponível para ferramentas como o script de narração.
 
 ## Dirigir um vídeo
 
@@ -86,3 +86,49 @@ O compartilhamento de áudio do sistema usado nas versões 0.71.2–0.71.3 foi r
 ## FFmpeg e compartilhamento MP4 (0.73.9)
 
 Instalação opcional no computador que exportará, não em Firebase, Render ou todos os computadores DEV. Consulte https://ffmpeg.org/download.html. Windows (PowerShell, CMD ou Git Bash): `winget install --id Gyan.FFmpeg --exact`; Ubuntu/Debian: `sudo apt update && sudo apt install ffmpeg`; macOS com Homebrew: `brew install ffmpeg`. Outras distribuições Linux: gerenciador correspondente. Reabra o terminal e confira `ffmpeg -version`, `ffprobe -version` e `ffmpeg -hide_banner -encoders` (libx264 e aac). Reinicie Vite no modo emulador/local. No Estúdio, clique Verificar FFmpeg e selecione MP4. O teste `node --test tests/orbit-studio-video-export.test.js` gera e decodifica uma amostra sintética; se estiver ignorado, o ambiente não está pronto. O MP4 H.264/AAC é indicado para compartilhar pelo WhatsApp, sem garantia de aceitação de vídeos grandes ou longos. Nunca apenas renomeie WebM para MP4. Se precisar converter um vídeo já baixado, use o comando na seção Converter WebM para MP4 acima. Consulte o FAQ do portal de sócios, capítulo 3.8.
+
+
+## Proteção do trabalho, backup e direção do roteiro (0.93.0)
+
+- **Salvar no dispositivo** confirma o projeto local completo, incluindo mídias. O **rascunho protegido** é separado do último salvamento e atualizado automaticamente cerca de 500 ms após editar; uma captura ou áudio vinculado inicia a proteção imediatamente. Ao reabrir o Estúdio, um rascunho pendente é restaurado. As edições são locais, isoladas por conta e origem do navegador. Evite editar a mesma conta em várias abas simultaneamente.
+- Ao clicar na mensagem de suporte, navegar pelo menu, trocar de empresa ou sair com alterações/atividade, escolha **Continuar editando**, **Descartar e continuar** ou **Salvar e continuar**. Durante gravação, **Finalizar, salvar e continuar** espera o arquivo ser vinculado e o IndexedDB confirmar o salvamento. Se falhar, a saída é bloqueada. Outras operações em andamento precisam terminar antes de sair. Novo projeto, exemplo e importação também protegem rascunhos.
+- Fechar/recarregar a aba ou usar navegação externa pode disparar a confirmação nativa do navegador; não é possível finalizar uma gravação em um encerramento forçado. O rascunho já confirmado pode ser recuperado; uma captura ainda não finalizada pode ser perdida. Falhas de quota, limpeza dos dados do site e modo privado exigem atenção. Faça backups periódicos para não depender do navegador.
+- **Exportar backup completo** gera um arquivo binário versionado `.orbita-studio` com manifesto e os arquivos originais sem recodificação nem base64. Ele inclui todas as cenas (inclusive desmarcadas), fotos, vídeos, áudios, configurações, cortes, legendas e demonstrações geradas. O limite existente por cena permanece: 100 MB de vídeo/15 MB de imagem, 25 MB de áudio, 180 s de duração e 40 cenas por projeto. O tamanho total depende das mídias, da memória e do espaço disponível. Confira o download e mantenha o arquivo em local seguro, pois pode conter dados exibidos em capturas reais.
+- **Importar backup ou roteiro** aceita o arquivo completo e os JSONs antigos. Valida formato, tamanhos, associação por ID da cena e integridade estrutural antes de substituir a edição; um arquivo incompleto é recusado. JSON continua sendo somente o roteiro, sem mídias. O backup não é um filme renderizado; use a exportação de vídeo para gerar WebM/MP4.
+- **Linha do tempo · roteiro completo** localiza todas as cenas pela duração prevista, com estado de captura e seleção. Clique numa cena para editar. O painel lateral permanece acessível abaixo do cabeçalho enquanto rola a área de direção, com sua própria rolagem quando necessário. Em telas pequenas ou ampliação de fonte, fica empilhado para não encobrir o editor.
+
+### Roteiro de homologação local
+
+1. Grave um trecho de tela com microfone (Chrome/Edge) e clique no ícone de mensagens durante a captura. Cancele a saída e confira que continua gravando. Repita e finalize/salve; volte ao Estúdio e reproduza o clipe.
+2. Edite uma legenda ou o título, aguarde o estado de rascunho protegido, recarregue e confirme a recuperação. Teste descarte e confirmação de salvamento pelo menu.
+3. Exporte o backup completo, crie outro projeto e importe o arquivo. Confira cada cena, áudio, captura, cortes e legendas, inclusive cenas desmarcadas. Teste um arquivo incompleto sem sacrificar o projeto atual.
+4. Role a página com o roteiro expandido e recolhido horizontalmente; confira que a linha do tempo geral e a seleção da cena correspondem ao editor. Teste também em janela estreita.
+5. Rode `npm run quality:report` e `npm run quality:e2e` (sem emuladores já ocupando as portas). Nenhuma Function precisa de deploy nesta versão.
+
+
+## Pausa de vídeo e foto da tela (0.94.0)
+
+Em uma cena com layout **Aula com tela real** ou **Demonstração em tela cheia**, abra **Tela real do Órbita**:
+
+1. Escolha microfone e/ou áudio da janela e clique **Gravar tela / aba**. Selecione a fonte no seletor do navegador.
+2. **Pausar gravação** congela a gravação de imagem e áudio. O compartilhamento permanece autorizado, e o contador mostra apenas o tempo efetivamente gravado. Use **Retomar gravação** para continuar no mesmo arquivo, sem nova permissão. O limite permanece 175 segundos ativos e 100 MB. **Finalizar captura** funciona durante a gravação ou a pausa. Parar o compartilhamento pelo navegador também finaliza. A confirmação de saída oferece finalizar e salvar mesmo quando pausado.
+3. Para uma imagem estática, clique **Capturar foto da tela**, selecione a tela, janela ou aba desejada e aguarde a captura do quadro PNG. Não solicita áudio nem microfone; o compartilhamento é encerrado automaticamente após copiar o quadro. A foto é vinculada à cena (até 15 MB), sem mudar sua duração mínima, narração ou legendas. A cena usa a foto durante sua duração, e as legendas sincronizadas continuam editáveis em **Linha do tempo · edição não destrutiva**. A captura anterior só é substituída depois de confirmar e obter uma imagem válida.
+4. Confira a prévia, salve no dispositivo e exporte um backup completo para recuperar tanto os vídeos quanto as fotos. Não há envio dessas mídias ao Firebase.
+
+Homologação: grave alguns segundos com áudio, pause durante um carregamento, aguarde e retome; depois pause novamente e finalize. Confira o clipe e áudio sem o intervalo de espera. Repita finalizando a partir do aviso de saída. Capture uma foto em outra cena com legendas configuradas, confira a duração e as legendas na prévia, e teste salvar/exportar/importar o backup. O navegador controla as permissões e as fontes de compartilhamento; valide o Chrome/Edge com o microfone e o áudio real no Windows. Os testes automatizados usam fontes sintéticas. Nenhuma Function precisa ser atualizada.
+
+
+## Cortes internos e prévia navegável (0.95.0)
+
+1. Grave ou importe um vídeo e abra **Linha do tempo · edição não destrutiva → Remover trechos do vídeo**.
+2. Arraste **Posição da prévia** (ou a posição da linha do tempo), clique em **Marcar início no cursor**, avance até o fim da parte indesejada e clique em **Marcar fim no cursor**. Também pode digitar os horários em segundos na linha do tempo editada.
+3. Clique em **Remover trecho**. O período é retirado tanto da imagem quanto do áudio original; os demais trechos ficam contíguos, sem alterar o arquivo. Pode repetir até 40 intervalos internos por cena, mantendo no mínimo 0,1 s de vídeo. A duração mínima da cena ainda é 2 s, e narração ou legendas mais longas podem estender a composição.
+4. O mapa mostra os intervalos mantidos e removidos na mídia original. **Desfazer último corte** durante a mesma edição recupera a configuração anterior (incluindo legendas). **Restaurar trecho** ou **Restaurar todos os trechos** recupera o vídeo original e reposiciona as legendas restantes, mas não recria textos totalmente removidos. As legendas sincronizadas são encurtadas e deslocadas seguindo o vídeo; a narração independente (personalizada ou texto da cena) permanece na sua própria faixa e deve ser revisada se necessário. A transcrição do vídeo também utiliza os intervalos mantidos.
+5. Na direção da cena, use **Prévia animada**, **Pausar prévia**, **Retomar prévia**, **Voltar 5 s**, **Avançar 5 s** ou arraste a barra para examinar qualquer posição. A prévia e a linha do tempo compartilham a posição; a tela cheia mantém os controles. A reprodução com áudio original, arquivo vinculado e vozes locais utiliza o mesmo relógio de mídia. A síntese de voz do navegador (somente prévia) não suporta posicionamento dentro da fala: ao buscar, a prévia continua visualmente, com aviso; para navegação com voz use voz local ou áudio vinculado.
+6. Salve e exporte o vídeo ou backup completo. O backup guarda os cortes, as legendas e o vídeo original. A exportação aplica os cortes; o arquivo fonte permanece intacto.
+
+Homologação: capture áudio e vídeo, retire dois trechos, confira a duração e as legendas, recue e avance na prévia, pause e retome, restaure um trecho e exporte a cena. Confira o vídeo e reimporte o backup. Em máquinas lentas, a transição visual depende da velocidade de busca/decodificação do navegador; confira a prévia e o arquivo exportado. Não há deploy de Functions.
+
+### Inicialização do exportador (0.95.1)
+
+Quando há áudio, o destino Web Audio recebe PCM silencioso durante a inicialização do MediaRecorder. As faixas reais continuam sendo agendadas após o primeiro bloco codificado. Validar exportação com cortes, áudio e legendas no E2E; o teste unitário não substitui a codificação real do navegador.

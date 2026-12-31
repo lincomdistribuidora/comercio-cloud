@@ -2299,6 +2299,7 @@
     "roles": {
       "admin": "Admin",
       "socio": "Partner",
+      "desenvolvedor": "Developer",
       "cliente": "Customer"
     },
     "statuses": {
@@ -3541,5 +3542,108 @@
     "received": "Application received.",
     "receivedHint": "The company may review your details and contact you.",
     "error": "Could not submit the application."
+  },
+  "access": {
+    "title": "Choose your workspace",
+    "intro": "One Google account, different responsibilities. Choose where you want to work.",
+    "google": "Continue with Google",
+    "learnDeveloper": "Explore Develop with Órbita",
+    "permissions": "Signing in does not grant administrative or repository access. Each profile has its own permissions.",
+    "legacyAccount": "This account uses another sign-in method. Contact support to link Google to your existing account without creating a duplicate.",
+    "loginFailed": "Could not sign in. Try again or contact support.",
+    "adminLegacy": "Existing administrator password access",
+    "adminDenied": "This account is not authorized for administration. Switch accounts or open the customer area.",
+    "employeeDenied": "This employee session is restricted to the store. Sign out to use another profile.",
+    "client": {
+      "title": "Store owner",
+      "description": "Manage your business, team, sales and operations.",
+      "hint": "Use your Google account to access or register your business."
+    },
+    "partner": {
+      "title": "Partner",
+      "description": "Commercial activities, referrals, proposals and sales.",
+      "hint": "Use Google to access or start your commercial profile."
+    },
+    "developer": {
+      "title": "Developer",
+      "description": "Projects, GitHub, onboarding and technical quality.",
+      "hint": "Use Google to access or create your DEV profile. Repository access is requested separately."
+    },
+    "admin": {
+      "title": "Platform administration",
+      "description": "Restricted to authorized administrators.",
+      "hint": "Sign in with your authorized administrator account."
+    }
+  },
+  "developerWorkspace": {
+    "title": "Develop with Órbita",
+    "subtitle": "Manage your technical journey, projects, quality and participation.",
+    "onboarding": "DEV onboarding",
+    "projects": "My projects and templates",
+    "guide": "Guide · Development and deployment",
+    "quality": "Quality and tests",
+    "inventory": "Functions inventory",
+    "portfolio": "Professional portfolio",
+    "terms": "Participation model",
+    "register": "Create developer profile",
+    "registerHint": "Complete your details to begin. This does not activate a commercial profile or grant GitHub access.",
+    "activateRole": "Activate workspace: {{role}}",
+    "activateHint": "Your current profile is preserved. This enables the workspace without approving technical access or changing existing terms.",
+    "activate": "Activate this profile",
+    "journey": "Your development journey",
+    "step1": "Create your profile and select your participation model.",
+    "step2": "Connect GitHub and request access to the Órbita repository; wait for approval.",
+    "step3": "Set up your environment, use your assigned branch and test with emulators.",
+    "step4": "Run lint, tests, build, integration and E2E. Share sanitized reports.",
+    "step5": "Open a PR for review and track authorized releases. Never deploy to production without permission."
+  },
+  "developerPublic": {
+    "headline": "Connecting developers with businesses that need solutions",
+    "intro": "Órbita connects developers with businesses of every industry and size. Create solutions, showcase your work and negotiate projects transparently.",
+    "enter": "Sign in as a developer",
+    "templatesTitle": "Industry templates",
+    "templatesText": "Offer your own or authorized solutions for specific industries. Set your price, billing model and terms.",
+    "contributeTitle": "Repository collaboration",
+    "contributeText": "Propose improvements to existing projects and agree on scope, licensing, review and payment with their owners.",
+    "participationTitle": "Configurable participation",
+    "participationText": "Choose Órbita's standard collaborative model or an independent agreement. Project owners set prices and negotiate the split according to project terms.",
+    "companiesTitle": "Businesses of all sizes",
+    "companiesText": "From small businesses to large operations, discover real needs and present specialized solutions.",
+    "permission": "Every repository has its own permissions and rules. Órbita DEV approval does not grant access to third-party repositories.",
+    "catalog": "Published templates",
+    "catalogError": "Could not load the catalog. Try again later.",
+    "catalogEmpty": "No templates published yet.",
+    "contact": "Contact developer"
+  },
+  "developerProjects": {
+    "intro": "Organize templates and contribution proposals with project-specific prices and terms.",
+    "new": "New project",
+    "empty": "No projects yet.",
+    "name": "Project name",
+    "segment": "Industry",
+    "kind": "Project type",
+    "template": "Own or authorized template",
+    "contribution": "Contribution proposal",
+    "repository": "GitHub repository (private in your record)",
+    "description": "Description",
+    "pricing": "Pricing type",
+    "estimate": "Quote on request",
+    "monthly": "Monthly",
+    "one_time": "One-time",
+    "price": "Proposed price (BRL)",
+    "model": "Collaboration model",
+    "orbita_standard": "Órbita standard (50 / 20 / 30)",
+    "independent": "Independent agreement",
+    "share": "My participation",
+    "split": "Collaborators: {{collaborators}}% · Bonus reserve: {{bonus}}% · Operations: {{operation}}%",
+    "contact": "Public HTTPS contact link",
+    "rights": "I confirm I am authorized to offer this template.",
+    "publish": "Publish in the developer catalog",
+    "approval": "Publishing requires DEV approval. You can save drafts before approval.",
+    "disclaimer": "Proposed terms only; no automatic billing. Availability, licensing, maintenance, usage costs and the final split require agreement between the parties. Contributions remain private until negotiated with the owner.",
+    "save": "Save project",
+    "saved": "Project saved.",
+    "draft": "Draft",
+    "published": "Published"
   }
 }

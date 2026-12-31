@@ -43,3 +43,13 @@ export async function startStudioRecorder(recorder,paintOpeningFrame,{
     recorder.removeEventListener("stop",onStop);
   }
 }
+
+// Keep the destination producing silent PCM while the muxer starts. Actual
+// narration is scheduled only after the first encoded chunk is available.
+export function startStudioAudioWarmup(context,destination){
+  const source=context.createConstantSource();
+  source.offset.value=0;
+  source.connect(destination);
+  try{source.start();}catch(error){source.disconnect();throw error;}
+  return source;
+}

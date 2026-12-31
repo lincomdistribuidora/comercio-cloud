@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createStudioProject, normalizeStudioProject, sceneSeconds } from "../src/domain/orbitStudio.js";
+import { normalizeStudioTimeline, sceneVideoSegments, sceneVideoWindow, videoSourceAt, removeStudioVideoInterval, editStudioVideoCuts } from "../src/domain/studioTimeline.js";
+import { createStudioBackup, importStudioBackup } from "../src/application/studioProjectBackup.js";
+import { prepareStudioTracks, tracksFromPosition } from "../src/application/studioTimelineAudio.js";
+import { createStudioPreviewTransport } from "../src/application/studioPreviewTransport.js";
+import { syncStudioVideo } from "../src/application/studioVideoPlayback.js";
+const makeVideo=()=>({...createStudioProject().scenes[2],media:new Blob(["original"],{type:"video/webm"}),mediaType:"video",mediaSeconds:20,duration:20,timeline:normalizeStudioTimeline({originalAudio:true,mode:"none",cues:[{id:"a",start:1,end:3,text:"before"},{id:"b",start:5,end:7,text:"remove"},{id:"c",start:3,end:10,text:"across"},{id:"d",start:12,end:14,text:"after"}]})});
+test("multiple internal removals translate edited time to original media, shorten scene and synchronize captions",()=>{
+  const scene=makeVideo();
+  let next={...scene,...removeStudioVideoInterval(scene,4,8)};
+  assert.deepEqual(next.timeline.videoCuts,[{start:4,end:8}]);
+  assert.equal(next.media,scene.media);
+  assert.equal(sceneSeconds(next),16);
+  assert.deepEqual(next.timeline.cues.map(({id,start,end})=>[id,start,end]),[["a",1,3],["c",3,6],["d",8,10]]);
+  next={...next,...removeStudioVideoInterval(next,3,6)};
+  assert.deepEqual(next.timeline.videoCuts,[{start:3,end:10}]);
+  assert.equal(sceneSeconds(next),13);
+  assert.deepEqual(sceneVideoSegments(next),[{start:0,end:3,offset:0,duration:3},{start:10,end:20,offset:3,duration:10}]);
+  assert.deepEqual(videoSourceAt(sceneVideoSegments(next),3),{index:1,seconds:10});
+  assert.equal(videoSourceAt(sceneVideoSegments(next),99).seconds,20);
+  assert.deepEqual(scene.timeline.videoCuts,[]);
+  const restored={...next,...editStudioVideoCuts(next,[])};
+  assert.equal(sceneVideoWindow(restored).duration,20);
+  assert.equal(restored.timeline.cues.find(c=>c.id==="d").start,12);
+});
+test("cutting entire video or invalid range is rejected and trim limits are respected",()=>{
+  const scene=makeVideo();
+  assert.throws(()=>removeStudioVideoInterval(scene,0,20),/Mantenha/);
+  assert.throws(()=>removeStudioVideoInterval(scene,5,4),/Marque/);
+  scene.timeline=normalizeStudioTimeline({...scene.timeline,videoIn:2,videoOut:18,videoCuts:[{start:0,end:4},{start:16,end:20}]});
+  assert.equal(sceneVideoWindow(scene).duration,12);
+  assert.equal(videoSourceAt(sceneVideoSegments(scene),0).seconds,4);
+});
+test("original audio uses the same source intervals and resuming inside track uses its correct playback offset",async()=>{
+  const scene=makeVideo(),next={...scene,...removeStudioVideoInterval(scene,4,8)};
+  const tracks=await prepareStudioTracks(next,createStudioProject(),{decodeAudioData:async()=>({duration:20})},null);
+  assert.deepEqual(tracks.map(({offset,sourceStart,duration})=>[offset,sourceStart,duration]),[[0,0,4],[4,8,12]]);
+  assert.deepEqual(tracksFromPosition(tracks,6).map(({offset,sourceStart,duration})=>[offset,sourceStart,duration]),[[0,10,10]]);
+  assert.deepEqual(tracksFromPosition([{offset:2,sourceStart:1,duration:5,rate:1.5}],4),[{offset:0,sourceStart:4,duration:3,rate:1.5}]);
+});
+test("preview seek cancels old sources, schedules remaining audio, pauses clock and reaches end",()=>{
+  let time=0,frame,ended=0,scheduled=[],stopped=0,frames=[];
+  const context={get currentTime(){return time;},destination:{},createBufferSource(){return {playbackRate:{},connect(){},start(...args){scheduled.push(args);},stop(){stopped++;}};},createGain(){return {gain:{},connect(){}};}};
+  const t=createStudioPreviewTransport({context,tracks:[{buffer:{},offset:0,sourceStart:0,duration:10,rate:1,volume:1}],duration:10,onFrame:(...args)=>frames.push(args),onEnd:()=>ended++,requestFrame:cb=>{frame=cb;return 1;},cancelFrame:()=>{frame=null;}});
+  t.play();time=2;frame();assert.equal(t.current(),2);
+  t.seek(6);assert.equal(stopped,1);assert.deepEqual(scheduled.at(-1),[2,6,4]);
+  time=3;frame();t.pause();assert.equal(t.current(),7);assert.equal(stopped,2);
+  time=9;assert.equal(t.current(),7);
+  t.seek(1);t.play();assert.deepEqual(scheduled.at(-1),[9,1,9]);
+  time=18;frame();assert.equal(ended,1);assert.deepEqual(frames.at(-1),[10,false]);t.dispose();
+});
+test("video playback jumps over removed source range and stops at the end of retained media",()=>{
+  const scene={...makeVideo(),timeline:normalizeStudioTimeline({videoCuts:[{start:5,end:10}]})};
+  const parts=sceneVideoSegments(scene),state={index:-1};
+  const element={currentTime:0,paused:true,seeking:false,play(){this.paused=false;return Promise.resolve();},pause(){this.paused=true;}};
+  const resource={type:"video",seconds:20,element};
+  syncStudioVideo(resource,parts,4,true,state);assert.equal(element.currentTime,4);
+  syncStudioVideo(resource,parts,5,true,state);assert.equal(element.currentTime,10);
+  syncStudioVideo(resource,parts,30,true,state);assert.ok(element.currentTime>19.9);assert.equal(element.paused,true);
+});
+test("backup retains cut metadata, edited captions and untouched original file",async()=>{
+  const p=createStudioProject(),scene=makeVideo();
+  p.scenes[2]={...scene,...removeStudioVideoInterval(scene,4,8)};
+  const q=await importStudioBackup(createStudioBackup(p));
+  assert.deepEqual(q.scenes[2].timeline.videoCuts,[{start:4,end:8}]);
+  assert.equal(await q.scenes[2].media.text(),"original");
+  assert.deepEqual(q.scenes[2].timeline.cues,normalizeStudioProject(p).scenes[2].timeline.cues);
+});

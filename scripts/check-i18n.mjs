@@ -9,6 +9,8 @@ const files = [
   "src/components/AppVersion.jsx",
   "src/pages/PartnerLanding.jsx",
   "src/pages/Auth.jsx",
+  "src/pages/DeveloperLanding.jsx",
+  "src/components/DeveloperProjects.jsx",
   "src/components/ReferralNotice.jsx",
   "src/pages/PartnerPortal.jsx",
   "src/pages/PublicSite.jsx",
@@ -35,7 +37,7 @@ for (const file of files) {
   const source = fs.readFileSync(file, "utf8");
   for (const match of source.matchAll(keyPattern)) {
     const key = match[1];
-    if (key.endsWith(".") || !/^(partner|partnerLanding|partnerPortal|publicSite|commercialPlans|publicCatalog|authPage|referral|support|quote|sidebar)\./.test(key)) continue;
+    if (key.endsWith(".") || !/^(partner|partnerLanding|partnerPortal|publicSite|commercialPlans|publicCatalog|authPage|access|developerWorkspace|developerPublic|developerProjects|referral|support|quote|sidebar)\./.test(key)) continue;
     for (const locale of locales) {
       const value = lookup(dictionaries[locale], key);
       if (value === undefined || value === null || value === "") {
@@ -69,7 +71,7 @@ for (const locale of locales) {
 const supportDynamicValues = {
   priorities: ["low", "normal", "high", "urgent"],
   statuses: ["open", "in_progress", "waiting_user", "resolved", "closed"],
-  roles: ["admin", "socio", "cliente"],
+  roles: ["admin", "socio", "cliente", "desenvolvedor"],
 };
 for (const locale of locales) {
   for (const [group, values] of Object.entries(supportDynamicValues)) {

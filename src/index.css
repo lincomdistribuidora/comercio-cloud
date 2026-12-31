@@ -314,3 +314,19 @@ html[data-orbita-text-reflow] .studio-scene-panel[data-collapsed="true"] .studio
 
 html[data-orbita-text-reflow] .studio-scene-compact-list { flex-direction: row; max-height: none; overflow-x: auto; overflow-y: hidden; }
 html[data-orbita-text-reflow] .studio-scene-tile { min-width: 3.25rem; }
+
+/* The scene list is reachable while directing long scenes. On narrow and
+   text-reflow layouts the stacked panel remains in normal document flow. */
+@container (min-width: 58rem) {
+  .studio-scene-panel { position: sticky; top: var(--studio-sticky-top, 5rem); max-height: calc(100dvh - var(--studio-sticky-top, 5rem) - .75rem); overflow-y: auto; overscroll-behavior: contain; }
+  .studio-scene-header { position: sticky; top: 0; z-index: 1; }
+}
+@container (min-width: 40rem) {
+  .studio-scene-panel[data-collapsed="true"] { position: sticky; top: var(--studio-sticky-top, 5rem); max-height: calc(100dvh - var(--studio-sticky-top, 5rem) - .75rem); overflow-y: auto; overscroll-behavior: contain; }
+  .studio-scene-panel[data-collapsed="true"] .studio-scene-header { position: sticky; top: 0; z-index: 1; }
+  .studio-scene-compact-list { max-height: none; overflow: visible; }
+}
+html[data-orbita-text-reflow] .studio-scene-panel,
+html[data-orbita-text-reflow] .studio-scene-panel[data-collapsed="true"] { position: static; max-height: none; overflow: visible; }
+html[data-orbita-text-reflow] .studio-scene-header,
+html[data-orbita-text-reflow] .studio-scene-panel[data-collapsed="true"] .studio-scene-header { position: static; }

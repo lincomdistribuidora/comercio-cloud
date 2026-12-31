@@ -1,3 +1,44 @@
+## 0.96.1
+
+- Corrige o bloqueio da autenticação Google no Playwright: o build E2E usa credencial Google fictícia aceita pelo Auth Emulator, sem acessar a infraestrutura OAuth externa. Confere UID e provedor reais do emulador; sem modificar permissões ou o login Google por popup em produção.
+- O build E2E exige projeto demo, chave fictícia e emuladores; mantém o bloqueio de rede externa e não carrega o CDN opcional do visualizador 3D. A interface de produção e a vinculação de contas continuam intactas.
+- Testes de regressão do isolamento do adaptador; a abertura do popup oficial Google e o visualizador 3D ficam fora do escopo do E2E offline. Sem alterações nas Functions.
+
+## 0.96.0
+
+- Entrada pública separada para proprietário, sócio, desenvolvedor e administração; Google para clientes, sócios e desenvolvedores, preservando acesso administrativo legado.
+- Área DEV independente com onboarding, GitHub, documentação, qualidade, inventário e portfólio, preservando aprovação e permissões existentes.
+- Vitrine pública de templates aprovados e propostas privadas de contribuição, com preço e participação por projeto. Sem cobrança automática, contrato ou deploy.
+- Perfis acumuláveis mediante ativação explícita, sem apagar vínculos anteriores; testes de isolamento e regressão.
+
+## 0.95.1
+
+- Estúdio: inicialização da faixa de áudio com PCM silencioso antes da espera pelo primeiro bloco codificado; narração e relógio do filme continuam aguardando o codificador.
+- Teste de regressão da inicialização e adaptação da simulação Bash para Git Bash no Windows, com caminhos e PATH do próprio shell.
+- Sem alterações em Functions. Homologação de navegador e qualidade obrigatória antes da integração à main.
+
+## 0.95.0
+
+- Estúdio: remoção não destrutiva de múltiplos trechos internos do vídeo, seleção por cursor ou horários, mapa da mídia original, restauração de trechos e desfazer o último corte durante a edição.
+- Áudio original, legendas sincronizadas e transcrição acompanham os trechos mantidos; roteiro e backup preservam o arquivo sem recodificação.
+- Prévia: play/pause, arrastar a posição da cena, voltar/avançar 5 s e continuar a reprodução a partir do ponto escolhido, inclusive com controles na tela cheia.
+- Exportação usa a mesma sequência de intervalos mantidos; sem alterações em Functions do Firebase.
+
+## 0.94.0
+
+- Estúdio: pausar e retomar o mesmo vídeo com áudio, sem contabilizar o período pausado no limite de gravação; finalizar inclusive durante a pausa, com proteção do rascunho e confirmação de saída.
+- Foto da tela, janela ou aba: captura PNG sem áudio, encerramento automático do compartilhamento e vínculo à cena, preservando duração, legendas e narração.
+- Indicador de tempo ativo, diferenciação entre vídeo e foto no roteiro e confirmação antes de substituir uma captura existente.
+- Frontend e testes; não exige deploy de Functions.
+
+## 0.93.0
+
+- Estúdio: confirmação antes de sair para suporte, menu, troca de empresa, logout ou rota com rascunho/operação em andamento; finalizar a gravação e salvar antes da saída, descartar ou continuar editando.
+- Recuperação automática local em IndexedDB, independente do último salvamento explícito, com proteção imediata dos arquivos vinculados e aviso se o armazenamento falhar.
+- Backup completo importável (.orbita-studio) com roteiro, configurações, vídeos, imagens, áudios e edição não destrutiva; JSON de texto continua disponível para ferramentas de narração.
+- Linha do tempo geral acima do roteiro, seleção sincronizada e painel de cenas fixado abaixo do cabeçalho em telas largas, com rolagem interna; layout empilhado em telas estreitas.
+- Alterações apenas no frontend; não exige deploy de Functions.
+
 ## 0.92.0
 
 - Administração: o espelho passa a abrir o painel real do Órbita em um ambiente isolado, preservando os módulos, as permissões, a configuração do site, a aparência e os dados operacionais disponíveis no Firebase para o perfil selecionado.

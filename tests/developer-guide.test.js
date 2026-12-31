@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { developerCommands, developerPrompt, formatDeveloperDate, quoteShell } from "../src/domain/developerGuide.js";
@@ -114,7 +114,7 @@ test("simulated quality reports cannot be imported as real contributions",async(
   assert.match(qualityPrompt(branch,"simulation"),/não autorize PR/);
 });
 
-test("generated Bash simulation creates a local branch without remote and preserves dirty work", {skip:process.platform==="win32"},()=>{
+test("generated Bash simulation creates a local branch without remote and preserves dirty work", {skip:spawnSync("bash",["--version"],{encoding:"utf8"}).status!==0},()=>{
   const directory=mkdtempSync(join(tmpdir(),"orbita simulation "));
   const git=(...args)=>execFileSync("git",args,{cwd:directory,encoding:"utf8"}).trim();
   try {
@@ -123,25 +123,39 @@ test("generated Bash simulation creates a local branch without remote and preser
     git("config","user.name","Test");
     git("commit","--allow-empty","-m","base");
     const base=git("rev-parse","HEAD");
-    const bin=join(directory,"bin");
-    mkdirSync(bin);
-    writeFileSync(join(bin,"npm"),"#!/bin/sh\nexit 0\n",{mode:0o755});
-    git("config","core.excludesFile",join(directory,".local-exclude"));
-    writeFileSync(join(directory,".local-exclude"),"bin/\n.local-exclude\n");
-    const command=developerCommands("linux",directory,"dev-orbita-yuridev","simulation").quality;
-    const run=()=>spawnSync("bash",["-c",command],{encoding:"utf8",env:{...process.env,PATH:bin+":"+process.env.PATH}});
+    assert.equal(git("status","--porcelain"),"","Simulation fixture must start clean");
+    // Resolve the native directory through Bash itself, without assuming a
+    // particular drive mount or requiring cygpath on PATH.
+    const location=spawnSync("bash",["--noprofile","--norc","-c","pwd -P"],{cwd:directory,encoding:"utf8"});
+    assert.equal(location.status,0,location.stderr);
+    const shellDirectory=location.stdout.trim();
+    assert.ok(shellDirectory);
+    const command=developerCommands(process.platform==="win32"?"gitbash":"linux",shellDirectory,"dev-orbita-yuridev","simulation").quality;
+    // A shell function is independent of Windows executable suffixes and
+    // MSYS PATH conversion. Only the expected npm commands are simulated.
+    const npmStub='npm() { case "$*" in "ci"|"ci --prefix functions"|"run quality:share -- --simulation --skip-sonar"|"run quality:verify -- --simulation") return 0 ;; *) printf "Unexpected npm invocation: %s\\n" "$*" >&2; return 97 ;; esac; }; ';
+    // Pass script via stdin to preserve shell variables and nested quoting on Windows.
+    const run=()=>spawnSync("bash",["--noprofile","--norc","-s"],{input:npmStub+"( "+command+" )\n",encoding:"utf8"});
     const first=run();
     assert.equal(first.status,0,first.stderr);
     assert.equal(git("branch","--show-current"),"dev-orbita-yuridev");
     assert.equal(git("rev-parse","HEAD"),base);
     assert.equal(git("remote"),"");
-    assert.equal(run().status,0);
+    const repeated=run();
+    assert.equal(repeated.status,0,repeated.stderr);
     git("switch","dev");
     writeFileSync(join(directory,"pending.txt"),"preserve me");
-    assert.notEqual(run().status,0);
+    const dirty=run();
+    assert.equal(dirty.status,1,dirty.stderr);
+    assert.match(dirty.stderr,/Existem alteracoes locais/);
     assert.equal(git("branch","--show-current"),"dev");
     assert.match(git("status","--short"),/pending.txt/);
-  } finally {rmSync(directory,{recursive:true,force:true});}
+  } catch(error) {
+    try {rmSync(directory,{recursive:true,force:true,maxRetries:3,retryDelay:200});}
+    catch(cleanupError){throw new AggregateError([error,cleanupError],`Simulation failed: ${error.message}; cleanup failed: ${cleanupError.message}`,{cause:cleanupError});}
+    throw error;
+  }
+  rmSync(directory,{recursive:true,force:true,maxRetries:3,retryDelay:200});
 });
 
 test("Kokoro setup is explicit, isolated and tailored to each supported shell", async()=>{

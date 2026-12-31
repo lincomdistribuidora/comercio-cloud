@@ -17,7 +17,7 @@ export function PartnerEntryGate({ children }) {
     const unsubscribe = repository.observe(async user => {
       const current = ++generation;
       setError("");
-      if (!user || user.platformAdmin) {
+      if (!user || user.platformAdmin || user.orbitaEmployee) {
         setStatus("ready");
         return;
       }
@@ -28,7 +28,7 @@ export function PartnerEntryGate({ children }) {
         if (typeof data.enrolled !== "boolean") throw new Error("Atualize a função partnerEnrollment para continuar.");
         const route = window.location.hash.replace(/^#\/?/, "").split("?")[0];
         const enteredThroughHome = !route || route === "home";
-        if (data.enrolled && enteredThroughHome) window.location.replace("/#/parceiros/portal");
+        if (data.enrolled && enteredThroughHome) window.location.replace(data.profiles?.commercial === false && data.profiles?.developer === true ? "/#/desenvolvedores/portal" : "/#/parceiros/portal");
         else setStatus("ready");
       } catch (e) {
         if (current !== generation) return;

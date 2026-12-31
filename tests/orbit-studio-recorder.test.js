@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { startStudioRecorder, STUDIO_CHUNK_MS } from "../src/application/orbitStudioRecorder.js";
+import { startStudioRecorder, startStudioAudioWarmup, STUDIO_CHUNK_MS } from "../src/application/orbitStudioRecorder.js";
 
 class Recorder extends EventTarget {
   state="inactive";
@@ -54,4 +54,14 @@ test("encoder startup errors and stalls are reported without consuming the scene
   assert.equal(scheduler.pending.size,0);
   await assert.rejects(startStudioRecorder(new Recorder(),()=>{throw Error("paint failed");},scheduler),/paint failed/);
   assert.equal(scheduler.pending.size,0);
+});
+
+ test("audio destination receives silent PCM before the recorder waits for its first chunk",async()=>{
+  const recorder=new Recorder(),scheduler=frameScheduler(),destination={};
+  let connected=false,started=false;
+  const source={offset:{value:1},connect(target){assert.equal(target,destination);connected=true;},start(){assert.equal(this.offset.value,0);assert.ok(connected);started=true;}};
+  assert.equal(startStudioAudioWarmup({createConstantSource:()=>source},destination),source);
+  const result=startStudioRecorder(recorder,()=>{assert.ok(started);},scheduler);
+  recorder.emit("dataavailable",{data:new Blob(["muxed"])});
+  await result;
 });

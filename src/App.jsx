@@ -57,6 +57,7 @@ const Files = lazy(() => import("./pages/Files.jsx").then((m) => ({ default: m.F
 import { useTheme } from "./application/useTheme";
 import { Preferences } from "./components/Preferences";
 import { NotificationControls } from "./components/NotificationControls";
+import { requestStudioNavigation } from "./application/studioNavigation";
 import { announceOrbitFeedback } from "./application/orbitFeedback";
 import { DemoSessionSwitch } from "./components/DemoSessionSwitch";
 
@@ -225,12 +226,12 @@ export default function App() {
   }, [w.user, w.tenantId, w.tenant]);
   useEffect(() => {
     let active = true;
-    if (!w.user?.uid || !isFirebase) return () => { active = false; };
+    if (!w.user?.uid || !isFirebase || w.user.orbitaEmployee) return () => { active = false; };
     httpsCallable(firebase.functions, "partnerEnrollment")({ action: "lookup" })
       .then(({ data }) => {
         if (active) setPartnerAccessState({
           uid: w.user.uid,
-          value: { status: "ready", enrolled: data?.enrolled === true },
+          value: { status: "ready", enrolled: data?.enrolled === true && data?.profiles?.commercial !== false, developer: data?.profiles?.developer === true },
         });
       })
       .catch((error) => {
@@ -411,6 +412,7 @@ export default function App() {
 
   function navigate(next) {
     if (!next || next === page) return;
+    if(page==="platformStudio"){requestStudioNavigation(()=>commitNavigation(next));return;}
     pendingVoiceReturnRef.current = null;
     if (activeVoiceInstancesRef.current.size > 0) {
       setPendingVoiceNavigation(next);
@@ -420,6 +422,7 @@ export default function App() {
   }
   function navigateFromCurrentPage(next) {
     if (!next || next === page) return;
+    if(page==="platformStudio"){requestStudioNavigation(()=>commitNavigation(next,{page,scrollY:window.scrollY}));return;}
     const returnTo = { page, scrollY: window.scrollY };
     if (activeVoiceInstancesRef.current.size > 0) {
       pendingVoiceReturnRef.current = returnTo;
@@ -481,6 +484,7 @@ export default function App() {
       </Suspense>
     </>
   );
+  if (isFirebase && /^#\/?administracao\/login(?:\?|$)/.test(window.location.hash) && !w.user.platformAdmin) return <main className="mx-auto max-w-xl space-y-5 p-8"><h1 className="text-2xl font-bold">{t("access.admin.title")}</h1><p role="alert">{t("access.adminDenied")}</p><Button onClick={()=>repository.logout()}>{t("logout")}</Button><a className="block text-brand underline" href="/#/app">{t("access.client.title")}</a></main>;
   if (w.employeeAccessDenied) return <main className="mx-auto max-w-lg space-y-4 p-8">
     <h1 className="text-xl font-bold">{t("employeeAccess.title")}</h1>
     <p role="alert">{t("employeeAccess.denied")}</p>
@@ -516,7 +520,7 @@ export default function App() {
       <Card title="Acesso ao Transporte coletivo">
         <p>Sua solicitação para <strong>{transportApplication.organizationName || businessName}</strong> foi enviada à administração da Órbita. O acesso aos módulos será liberado depois da aprovação.</p>
         <p className="mt-2 text-sm text-slate-500">Após a aprovação, entre novamente ou atualize esta página para abrir o portal.</p>
-        <div className="mt-4 flex gap-2"><Button onClick={() => window.location.reload()}>Atualizar situação</Button><Button secondary onClick={() => repository.logout()}>{t("logout")}</Button></div>
+        <div className="mt-4 flex gap-2"><Button onClick={() => window.location.reload()}>Atualizar situação</Button><Button secondary onClick={() => requestStudioNavigation(()=>repository.logout())}>{t("logout")}</Button></div>
       </Card>
       {supportReporter}
     </main>;
@@ -535,7 +539,7 @@ export default function App() {
     const selected = owned.find(x => x.id === w.selectedTenantId) || owned[0];
     const label = key => key === "platformSupport" ? t("sidebar.support") : key === "platform" ? t("sidebar.platformPanel") : key === "businesses" ? t("sidebar.testCompanies") : key === "myProfile" ? t("sidebar.myProfile") : key === "platformProfiles" ? t("sidebar.customerPreferences") : workspacePageLabel(key, t, navigationLanguage);
     const adminCompact = platformSidebarCollapsed && !mobile;
-    const navigateAdmin = key => { setStandalonePlatformPage(key); setMobile(false); window.scrollTo({top:0}); };
+    const navigateAdmin = key => { if(key!==standalonePlatformPage)requestStudioNavigation(()=>{setStandalonePlatformPage(key);setMobile(false);window.scrollTo({top:0});}); };
     return (
       <div className="min-h-screen bg-mist text-ink lg:flex" data-company-theme style={{"--brand": theme === "dark" ? "52 211 153" : "20 125 100"}}>
         <SkipToContent target="platform-content" />
@@ -548,9 +552,9 @@ export default function App() {
           {!adminCompact && <div className="mb-3 rounded-2xl border border-current/15 p-3">
             <p className="text-xs font-semibold opacity-75">{t("sidebar.simulate")}</p>
             {selected ? <><select aria-label={t("sidebar.selectCompany")} className="mt-2 w-full" value={selected.id} onChange={e => w.setTenantId(e.target.value)}>{owned.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-              <Button className="mt-3 w-full" disabled={w.busy} onClick={() => { w.setTenantId(selected.id); setPage("overview"); setSimulationUid(w.user.uid); setMobile(false); }}>{t("sidebar.simulateCompany")}</Button></> : <p className="mt-2 text-sm text-slate-500">{t("sidebar.noCompany")}</p>}
+              <Button className="mt-3 w-full" disabled={w.busy} onClick={() => requestStudioNavigation(()=>{w.setTenantId(selected.id);setPage("overview");setSimulationUid(w.user.uid);setMobile(false);})}>{t("sidebar.simulateCompany")}</Button></> : <p className="mt-2 text-sm text-slate-500">{t("sidebar.noCompany")}</p>}
           </div>}
-          {adminCompact && selected && <button type="button" className="mb-3 grid w-full place-items-center rounded-xl border border-brand/30 p-2 text-brand" title={t("sidebar.simulateCompany")+": "+selected.name} aria-label={t("sidebar.simulateCompany")+": "+selected.name} disabled={w.busy} onClick={()=>{w.setTenantId(selected.id);setPage("overview");setSimulationUid(w.user.uid);setMobile(false);}}><Building2 size={18}/></button>}
+          {adminCompact && selected && <button type="button" className="mb-3 grid w-full place-items-center rounded-xl border border-brand/30 p-2 text-brand" title={t("sidebar.simulateCompany")+": "+selected.name} aria-label={t("sidebar.simulateCompany")+": "+selected.name} disabled={w.busy} onClick={()=>requestStudioNavigation(()=>{w.setTenantId(selected.id);setPage("overview");setSimulationUid(w.user.uid);setMobile(false);})}><Building2 size={18}/></button>}
           <nav aria-label={t("sidebar.groups.platformManagement")}>
             {groupSidebarPages(adminPages, "platform").map((group,i)=><SidebarSection key={group.id} title={t("sidebar.groups."+group.id)} compact={adminCompact} first={i===0}>
               {group.pages.map(([key, Icon]) => <button key={key} type="button" onClick={() => navigateAdmin(key)} title={label(key)} aria-label={label(key)} aria-current={standalonePlatformPage === key ? "page" : undefined} className={`flex w-full items-center rounded-xl py-2.5 text-left text-sm ${adminCompact ? "justify-center px-1" : "gap-3 px-3"} ${standalonePlatformPage === key ? "bg-brand/10 font-semibold text-brand" : "hover:bg-mist"}`}><Icon size={18} className="shrink-0"/><span className={adminCompact ? "sr-only" : "min-w-0"}>{label(key)}</span></button>)}
@@ -561,7 +565,7 @@ export default function App() {
               <Preferences theme={theme} toggleTheme={toggleTheme} compact={adminCompact}/>
               <SidebarMeta compact={adminCompact}/>
             </SidebarSection>
-            <button type="button" onClick={()=>repository.logout()} title={t("logout")} aria-label={t("logout")} className={`mt-3 flex w-full items-center rounded-xl border border-red-500/30 py-2.5 text-sm font-semibold text-red-700 dark:text-red-300 ${adminCompact ? "justify-center px-1" : "gap-3 px-3"}`}><LogOut size={18} className="shrink-0"/><span className={adminCompact ? "sr-only" : ""}>{t("logout")}</span></button>
+            <button type="button" onClick={()=>requestStudioNavigation(()=>repository.logout())} title={t("logout")} aria-label={t("logout")} className={`mt-3 flex w-full items-center rounded-xl border border-red-500/30 py-2.5 text-sm font-semibold text-red-700 dark:text-red-300 ${adminCompact ? "justify-center px-1" : "gap-3 px-3"}`}><LogOut size={18} className="shrink-0"/><span className={adminCompact ? "sr-only" : ""}>{t("logout")}</span></button>
           </div>
         </aside>
         <div className="min-w-0 flex-1">
@@ -614,7 +618,7 @@ export default function App() {
             <Businesses run={w.run} busy={w.busy} tenantId="" />
           </div>
         )}
-        <button className="mt-5 block text-sm" onClick={() => repository.logout()}>
+        <button className="mt-5 block text-sm" onClick={() => requestStudioNavigation(()=>repository.logout())}>
           {t("logout")}
         </button>
         {supportReporter}
@@ -798,7 +802,7 @@ export default function App() {
             )}
             <SidebarToggle collapsed={sidebarCollapsed} onToggle={()=>setSidebarCollapsed(v=>!v)} onClose={()=>setMobile(false)}/>
           </div>
-          {w.user.platformAdmin && <button type="button" title={t("sidebar.backToPlatform")} aria-label={t("sidebar.backToPlatform")} className="mb-3 flex items-center gap-2 rounded-xl bg-emerald-800 px-3 py-2 text-sm text-white" onClick={() => { globalThis.dispatchEvent?.(new CustomEvent("orbita:stop-voice")); setSimulationUid(""); setStandalonePlatformPage("platform"); setMobile(false); }}><ArrowLeft size={18}/><span className={compactSidebar ? "sr-only" : ""}>{t("sidebar.backToPlatform")}</span></button>}
+          {w.user.platformAdmin && <button type="button" title={t("sidebar.backToPlatform")} aria-label={t("sidebar.backToPlatform")} className="mb-3 flex items-center gap-2 rounded-xl bg-emerald-800 px-3 py-2 text-sm text-white" onClick={() => requestStudioNavigation(()=>{globalThis.dispatchEvent?.(new CustomEvent("orbita:stop-voice"));setSimulationUid("");setStandalonePlatformPage("platform");setMobile(false);})}><ArrowLeft size={18}/><span className={compactSidebar ? "sr-only" : ""}>{t("sidebar.backToPlatform")}</span></button>}
           {!compactSidebar && <UserProfilePhoto user={w.user} />}
           {!compactSidebar && <div className="my-5 rounded-xl bg-mist p-3" data-help-workspace>
             <p className="mb-2 text-xs text-slate-400 dark:text-slate-400">
@@ -848,7 +852,8 @@ export default function App() {
               </button>
             ))}</SidebarSection>)}
             {member.role !== "seller" && <SidebarSection title={t("sidebar.groups.ecosystem")} compact={compactSidebar}>
-            {(isFirebase || isMirror) && member.role !== "seller" && <a title={t("sidebar.partnerArea")} aria-label={t("sidebar.partnerArea")} href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className={`flex w-full items-center rounded-xl py-2 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Award size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{partnerAccess.status === "loading" ? t("sidebar.checkingPartner") : partnerAccess.enrolled ? t("sidebar.accessPartner") : t("sidebar.knowPartner")}</span></a>}
+            {isFirebase && !w.user.orbitaEmployee && member.role !== "seller" && <a title={t("access.developer.title")} href="/#/desenvolvedores/portal" className={`flex w-full items-center rounded-xl py-2 text-sm font-semibold text-violet-700 hover:bg-mist dark:text-violet-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><span aria-hidden="true" className="shrink-0 font-mono">&lt;/&gt;</span><span className={compactSidebar ? "sr-only" : ""}>{t("access.developer.title")}</span></a>}
+            {(isFirebase || isMirror) && !w.user.orbitaEmployee && member.role !== "seller" && <a title={t("sidebar.partnerArea")} aria-label={t("sidebar.partnerArea")} href={partnerAccess.enrolled ? "/#/parceiros/portal" : "/#/parceiros"} className={`flex w-full items-center rounded-xl py-2 text-sm font-semibold text-emerald-700 hover:bg-mist dark:text-emerald-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Award size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{partnerAccess.status === "loading" ? t("sidebar.checkingPartner") : partnerAccess.enrolled ? t("sidebar.accessPartner") : t("sidebar.knowPartner")}</span></a>}
             {member.role !== "seller" && <a title={t("sidebar.sponsor")} aria-label={t("sidebar.sponsor")} href="/#/patrocinador" className={`flex w-full items-center rounded-xl py-2 text-sm font-semibold text-cyan-700 hover:bg-mist dark:text-cyan-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><ShieldCheck size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{t("sidebar.sponsor")}</span></a>}
             {member.role !== "seller" && <a title={t("sidebar.support")} aria-label={t("sidebar.support")} href={`/#/suporte?tenantId=${encodeURIComponent(w.tenantId)}`} className={`flex w-full items-center rounded-xl py-2 text-sm text-slate-500 hover:bg-mist dark:text-slate-300 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`}><Contact size={18} className="shrink-0" /><span className={compactSidebar ? "sr-only" : ""}>{t("sidebar.support")}</span></a>}
             </SidebarSection>}
@@ -878,7 +883,7 @@ export default function App() {
             </SidebarSection>
             <button
               type="button"
-              onClick={() => repository.logout()}
+              onClick={() => requestStudioNavigation(()=>repository.logout())}
               className={`mt-4 flex w-full items-center rounded-xl border border-red-200 bg-red-50 py-3 text-left text-sm font-semibold text-red-700 transition hover:border-red-300 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300 dark:hover:border-red-800 dark:hover:bg-red-950 ${compactSidebar ? "justify-center px-2" : "gap-3 px-3"}`} title={t("logout")} aria-label={t("logout")}
             >
               <LogOut size={18} className="shrink-0" />

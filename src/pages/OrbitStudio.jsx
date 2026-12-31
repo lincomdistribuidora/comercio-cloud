@@ -1,21 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AudioLines, ChevronDown, ChevronUp, Clapperboard, Download, Eraser, Film, ListChecks, Maximize, Monitor, WandSparkles, Mic, Play, Plus, Save, Square, Trash2, Upload } from "lucide-react";
+import { AudioLines, ChevronDown, ChevronUp, Clapperboard, Camera, Download, Eraser, Film, ListChecks, Maximize, RotateCcw, RotateCw, Monitor, Pause, WandSparkles, Mic, Play, Plus, Save, Square, Trash2, Upload } from "lucide-react";
 import { Button, Card, Field } from "../components/ui";
 import StudioTimeline from "../components/StudioTimeline";
 import StudioScenePanel from "../components/StudioScenePanel";
+import StudioProjectTimeline from "../components/StudioProjectTimeline";
+import StudioLeaveDialog from "../components/StudioLeaveDialog";
 import StudioDemoEditor from "../components/StudioDemoEditor";
 import { makeStudioDemo } from "../domain/studioDemo";
-import { normalizeStudioTimeline, sceneVideoWindow, sceneAudioWindow } from "../domain/studioTimeline";
-import { prepareStudioTracks, trackSceneLength, scheduleStudioTracks, talkingAt, transcribeStudioMedia } from "../application/studioTimelineAudio";
+import { normalizeStudioTimeline, sceneVideoSegments, sceneVideoWindow, sceneAudioWindow, remapVideoCues } from "../domain/studioTimeline";
+import { prepareStudioTracks, trackSceneLength, talkingAt, transcribeStudioMedia } from "../application/studioTimelineAudio";
 import { createStudioProject, createBlankStudioProject, makeScene, normalizeStudioProject, moveStudioScene, removeStudioScenes, portableStudioProject, formatStudioTime, sceneSeconds, STUDIO_SCENES, MAX_SCENES, MAX_AUDIO_BYTES, STUDIO_LAYOUTS, AVATAR_SKINS, studioVoiceFor, sceneNeedsMedia, studioExportScenes, MAX_MEDIA_BYTES } from "../domain/orbitStudio";
-import { readStudioProject, writeStudioProject } from "../application/orbitStudioStorage";
+import { createStudioDraftSession } from "../application/studioDraftSession";
+import { createStudioBackup, importStudioBackup, STUDIO_BACKUP_EXTENSION } from "../application/studioProjectBackup";
+import { registerStudioNavigation } from "../application/studioNavigation";
 import { decodeStudioAudio, drawStudioFrame, downloadStudioFile, exportStudioVideo, supportedStudioFormat } from "../application/orbitStudioRender";
 
 import { studioMp4Available } from "../application/orbitStudioVideoFile";
 import { listNativeStudioVoices, studioVoiceChoices, chooseStudioVoice, matchNativeVoice, generateNativeStudioVoice, studioVoiceSource, studioNarrationSource } from "../application/orbitStudioVoice";
 import { createStudioUtterance } from "../application/orbitStudioSpeechCapture";
 import { normalizeStudioVoice } from "../application/orbitStudioLoudness";
-import { openStudioMedia, studioMediaType, startStudioMedia, pauseStudioMedia, displayRecordingFormat, mixStudioCapture } from "../application/orbitStudioMedia";
+import { openStudioMedia, studioMediaType, pauseStudioMedia, displayRecordingFormat, mixStudioCapture, captureStudioScreenImage } from "../application/orbitStudioMedia";
+
+import { createStudioCaptureClock, STUDIO_CAPTURE_LIMIT_MS } from "../application/studioCaptureClock";
+
+import { syncStudioVideo } from "../application/studioVideoPlayback";
+import { createStudioPreviewTransport } from "../application/studioPreviewTransport";
 
 const control = "w-full rounded-xl border border-slate-300 bg-surface px-3 py-2 text-sm dark:border-slate-600";
 const info = "text-xs leading-relaxed text-slate-600 dark:text-slate-300";
@@ -29,7 +38,13 @@ function StudioEditor({ uid }) {
     try { localStorage.setItem(scenePanelKey,String(scenePanelCollapsed)); }
     catch { /* Keep the current choice when browser storage is unavailable. */ }
   },[scenePanelKey,scenePanelCollapsed]);
-  const [project, setProject] = useState(createStudioProject);
+  const [draftStatus,setDraftStatus]=useState("");
+  const [draftSession]=useState(()=>createStudioDraftSession(uid,createStudioProject(),setDraftStatus));
+  const [project, setProject] = useState(()=>draftSession.project());
+  const [pendingLeave,setPendingLeave]=useState(null);
+  const [leaveWorking,setLeaveWorking]=useState(false);
+  const [leaveError,setLeaveError]=useState("");
+  const editorLayout=useRef(null);
   const [selected, setSelected] = useState("");
   const [excludedScenes,setExcludedScenes]=useState([]);
   const [exportFeedback,setExportFeedback]=useState(null);
@@ -50,14 +65,22 @@ function StudioEditor({ uid }) {
   const [ready, setReady] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [captureElapsed,setCaptureElapsed]=useState(0);
+  const screenRecording=busy==="screenRecord"||busy==="screenPaused";
   const [captureMic,setCaptureMic]=useState(true);
   const [captureSystem,setCaptureSystem]=useState(false);
   const [mediaLoad, setMediaLoad] = useState(null);
   const mediaResource=useRef(null);
   const canvas = useRef(null);
+  const previewContainer=useRef(null);
+  const [previewInfo,setPreviewInfo]=useState({sceneId:"",position:0,duration:0,phase:"idle"});
   const runtime = useRef({ mounted: false, stream: null, recorder: null, audio: null, url: null, animation: null, controller: null, timer: null, utterance: null });
   const scene = project.scenes.find(item => item.id === selected) || project.scenes[0];
   const index = project.scenes.indexOf(scene);
+  const previewActive=busy==="preview";
+  const previewDuration=scene?Math.max(sceneSeconds(scene),previewActive&&previewInfo.sceneId===scene.id?previewInfo.duration:0):0;
+  const previewPosition=scene&&previewInfo.sceneId===scene.id?Math.min(previewDuration,previewInfo.position):0;
+  const previewPhase=previewActive?previewInfo.phase:"idle";
   const total = project.scenes.reduce((sum, item) => sum + sceneSeconds(item), 0);
   const format = supportedStudioFormat();
   
@@ -99,23 +122,54 @@ function StudioEditor({ uid }) {
   useEffect(() => {
     const resources = runtime.current; resources.mounted = true;
     let active = true;
-    readStudioProject(uid).then(saved => {
-      if (active && saved) { const restored=normalizeStudioProject(saved); setProject(restored); setExcludedScenes([]); setSelected(restored.scenes[0]?.id || ""); }
+    draftSession.load().then(({project:restored,recovered}) => {
+      if (active) { setProject(restored); setDirty(recovered); setExcludedScenes([]); setSelected(restored.scenes[0]?.id || ""); if(recovered)setStatus("Rascunho recuperado automaticamente, incluindo as mídias já protegidas."); }
     }).catch(() => { if (active) setError("Não foi possível ler o projeto local. Você pode criar um novo e usar a exportação do roteiro."); }).finally(() => { if (active) setReady(true); });
     const synth=globalThis.speechSynthesis;
     const refresh = () => setVoices(synth?.getVoices() || []);
     refresh(); synth?.addEventListener("voiceschanged",refresh);
     return () => {
-      active=false; resources.mounted=false; synth?.removeEventListener("voiceschanged",refresh);
-      resources.controller?.abort(); resources.voiceController?.abort(); synth?.cancel(); resources.audio?.pause();
+      active=false; resources.mounted=false; draftSession.dispose(); synth?.removeEventListener("voiceschanged",refresh);
+      resources.previewTransport?.dispose(); resources.controller?.abort(); resources.voiceController?.abort(); resources.photoController?.abort(); synth?.cancel(); resources.audio?.pause();
       if(resources.url)URL.revokeObjectURL(resources.url);
       clearTimeout(resources.timer);cancelAnimationFrame(resources.animation);
-      if(resources.recorder?.state==="recording"){resources.recorder.onstop=null;resources.recorder.stop();}
+      resources.captureClock?.finish();
+      if(resources.recorder&&resources.recorder.state!=="inactive"){resources.recorder.onstop=null;resources.recorder.stop();}
       resources.captureDispose?.();
       resources.stream?.getTracks().forEach(track=>track.stop());
       if(resources.timelineContext?.state!=="closed")void resources.timelineContext?.close().catch(()=>{});
     };
-  }, [uid]);
+  }, [draftSession]);
+  useEffect(()=>{
+    if(!screenRecording)return;
+    const timer=setInterval(()=>{
+      const clock=runtime.current.captureClock;
+      if(clock)setCaptureElapsed(clock.elapsed()/1000);
+    },250);
+    return ()=>clearInterval(timer);
+  },[screenRecording]);
+  useEffect(()=>{
+    if(!ready)return;
+    const unregister=registerStudioNavigation({
+      blocked:()=>!runtime.current.leaveApproved&&(draftSession.isDirty()||!!busy),
+      prompt:action=>{setLeaveError("");setPendingLeave(current=>current||{action});}
+    });
+    const checkpoint=()=>{void draftSession.checkpoint().catch(()=>{});};
+    window.addEventListener("pagehide",checkpoint);
+    document.addEventListener("visibilitychange",checkpoint);
+    return ()=>{unregister();window.removeEventListener("pagehide",checkpoint);document.removeEventListener("visibilitychange",checkpoint);};
+  },[ready,busy,draftSession]);
+  useEffect(()=>{
+    if(!ready)return;
+    const layout=editorLayout.current,header=document.querySelector(".orbita-workspace-header");
+    if(!layout)return;
+    const measure=()=>layout.style.setProperty("--studio-sticky-top",((header&&getComputedStyle(header).position==="sticky"?header.getBoundingClientRect().height:0)+12)+"px");
+    measure();
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;
+    if(header)observer?.observe(header);
+    window.addEventListener("resize",measure);
+    return()=>{observer?.disconnect();window.removeEventListener("resize",measure);};
+  },[ready]);
   const sceneMedia=scene?.media, sceneMediaType=scene?.mediaType, sceneMediaSeconds=scene?.mediaSeconds, sceneLayout=scene?.layout;
   const mediaRequest=useMemo(()=>({blob:sceneMedia,type:sceneMediaType,seconds:sceneMediaSeconds,layout:sceneLayout}),[sceneMedia,sceneMediaType,sceneMediaSeconds,sceneLayout]);
   const mediaReady=mediaLoad?.request===mediaRequest&&mediaLoad.ready;
@@ -132,20 +186,31 @@ function StudioEditor({ uid }) {
     return ()=>{active=false;resource?.dispose();if(mediaResource.current===resource)mediaResource.current=null;};
   },[mediaRequest]);
   useEffect(() => {
-    if (scene && canvas.current && !["preview","export"].includes(busy)) drawStudioFrame(canvas.current,project,scene,0,false,0,mediaResource.current);
-  },[project,scene,busy,mediaReady,ready]);
-  function update(change) { setProject(current => ({ ...current, ...change })); setDirty(true); }
-  function patchVoice(change) {const key=scene.speaker==="owner"?"ownerVoice":"voice";setProject(current=>({...current,[key]:{...studioVoiceFor(current,scene),...change}}));setDirty(true);}
-  function patchScene(id, change) {setProject(current=>({...current,scenes:current.scenes.map(item=>item.id===id?{...item,...change}:item)}));setDirty(true);}
+    if(!scene||!canvas.current||["preview","export"].includes(busy))return;
+    const resource=mediaResource.current,at=previewPosition;
+    const draw=()=>{if(canvas.current)drawStudioFrame(canvas.current,project,scene,at,false,at/Math.max(1,sceneSeconds(scene)),resource);};
+    if(resource?.type==="video"){
+      syncStudioVideo(resource,sceneVideoSegments(scene,resource.seconds),at,false,{index:-1});
+      if(resource.element.seeking){
+        resource.element.addEventListener("seeked",draw,{once:true});
+        return ()=>resource.element.removeEventListener("seeked",draw);
+      }
+    }
+    draw();
+  },[project,scene,busy,mediaReady,ready,previewPosition]);
+  function edit(transform,immediate=false){setProject(draftSession.edit(transform,immediate));setDirty(true);}
+  function update(change) { edit(current=>({...current,...change})); }
+  function patchVoice(change) {const key=scene.speaker==="owner"?"ownerVoice":"voice";edit(current=>({...current,[key]:{...studioVoiceFor(current,scene),...change}}));}
+  function patchScene(id, change) {edit(current=>({...current,scenes:current.scenes.map(item=>item.id===id?{...item,...change}:item)}),change.media instanceof Blob||change.audio instanceof Blob);}
   function message(value) {setStatus(value);setError("");}
   function failure(cause) {setError(cause?.message||String(cause));setStatus("");}
-  function clearPlayback() {
-    const r=runtime.current;r.utterance=null;globalThis.speechSynthesis?.cancel();
+  function clearPlayback(reset=true) {
+    const r=runtime.current;r.previewTransport?.dispose();r.previewTransport=null;r.previewBrowserVoice=false;r.utterance=null;globalThis.speechSynthesis?.cancel();
     r.audio?.pause();r.audio=null;if(r.url)URL.revokeObjectURL(r.url);r.url=null;
     if(r.timelineContext?.state!=="closed")void r.timelineContext?.close().catch(()=>{});r.timelineContext=null;
-    cancelAnimationFrame(r.animation);pauseStudioMedia(mediaResource.current,true);
+    cancelAnimationFrame(r.animation);pauseStudioMedia(mediaResource.current,reset);
   }
-  function stopPlayback() {runtime.current.voiceController?.abort();runtime.current.voiceController=null;clearPlayback();setBusy("");}
+  function stopPlayback() {runtime.current.voiceController?.abort();runtime.current.voiceController=null;clearPlayback();setPreviewInfo({sceneId:scene?.id||"",position:0,duration:0,phase:"idle"});setBusy("");}
   function addScene(video=false) {
     if(busy || project.scenes.length>=MAX_SCENES)return;
     const item={...makeScene(),...(video===true?{layout:"screen",timeline:normalizeStudioTimeline({mode:"none"}),title:"Novo clipe"}:video==="generated"?{layout:"generatedScreen",demo:makeStudioDemo(),duration:2,title:"Demonstração gerada",timeline:normalizeStudioTimeline()}:{})};
@@ -162,8 +227,8 @@ function StudioEditor({ uid }) {
   }
   async function fullscreenPreview() {
     try{
-      if(!canvas.current?.requestFullscreen)throw new Error("Tela cheia indisponível neste navegador.");
-      await canvas.current.requestFullscreen();
+      if(!previewContainer.current?.requestFullscreen)throw new Error("Tela cheia indisponível neste navegador.");
+      await previewContainer.current.requestFullscreen();
     }catch(cause){failure(cause);}
   }
   function setSceneIncluded(id,checked) {
@@ -184,14 +249,16 @@ function StudioEditor({ uid }) {
   function removeSelectedScenes() { deleteScenes(exportSelection.map(item=>item.id)); }
   function clearScript() { deleteScenes(project.scenes.map(item=>item.id),"roteiro"); }
   function replaceProject(next, statusMessage) {
-    clearPlayback();update(next);setExcludedScenes([]);setSelected(next.scenes[0]?.id || "");
+    clearPlayback();edit(()=>next,true);setExcludedScenes([]);setSelected(next.scenes[0]?.id || "");
     setExportFeedback(null);setExportWarning("");message(statusMessage);
+  }
+  function requestReplacement(action,label){
+    if(draftSession.isDirty()){setLeaveError("");setPendingLeave({action,label});}
+    else if(globalThis.confirm(label))action();
   }
   function startBlankProject() {
     if(busy)return;
-    if(globalThis.confirm("Começar um projeto em branco? Isso substitui o roteiro, as configurações e as mídias vinculadas ao projeto em edição. O projeto salvo só será substituído ao salvar.")){
-      replaceProject(createBlankStudioProject(),"Projeto em branco pronto para suas próprias cenas.");
-    }
+    requestReplacement(()=>replaceProject(createBlankStudioProject(),"Projeto em branco pronto para suas próprias cenas."),"Começar um projeto em branco? Isso substitui o roteiro, as configurações e as mídias do projeto em edição.");
   }
   function clearSceneText() {
     if(!scene || busy || !globalThis.confirm("Limpar o título, o texto visual, a narração escrita e as legendas da cena atual? As mídias vinculadas, os cortes e os volumes serão mantidos."))return;
@@ -199,15 +266,53 @@ function StudioEditor({ uid }) {
     message("Textos da cena limpos. As mídias vinculadas foram preservadas.");
   }
   async function save() {
-    setBusy("save");try{await writeStudioProject(uid,normalizeStudioProject(project));setDirty(false);message("Projeto, capturas e áudios salvos neste navegador.");}catch(cause){failure(cause);}finally{setBusy("");}
+    setBusy("save");
+    try{await draftSession.save();setDirty(draftSession.isDirty());message("Projeto, capturas e áudios salvos neste navegador.");return true;}
+    catch(cause){failure(cause);return false;}finally{setBusy("");}
+  }
+  async function finishLeave(keep){
+    if(leaveWorking||!pendingLeave)return;
+    setLeaveWorking(true);setLeaveError("");
+    try{
+      const r=runtime.current;
+      if(["preview","voice","listen"].includes(busy))stopPlayback();
+      if(["screenRecord","screenPaused","record"].includes(busy)){
+        if(keep){
+          const done=r.recordingDone;
+          if(!done)throw new Error("Não foi possível finalizar a gravação. Continue no Estúdio e tente novamente.");
+          if(r.recorder&&r.recorder.state!=="inactive"){if(r.stopCapture)r.stopCapture();else r.recorder.stop();}
+          if(!await done)throw new Error("A gravação não foi vinculada. Confira a mensagem no Estúdio antes de sair.");
+        }else if(r.recorder&&r.recorder.state!=="inactive"){
+          r.recorder.onstop=null;r.captureClock?.finish();r.recorder.stop();clearTimeout(r.timer);
+          r.captureClock=null;r.stopCapture=null;
+          r.captureDispose?.();r.stream?.getTracks().forEach(track=>track.stop());r.captureDispose=null;r.stream=null;r.recorder=null;setBusy("");
+        }
+      }
+      if(keep){if(!await save())throw new Error("Não foi possível salvar. O projeto continua aberto; libere espaço ou exporte o backup completo.");}
+      else{await draftSession.discard();setDirty(false);}
+      const action=pendingLeave.action;
+      setPendingLeave(null);
+      if(!pendingLeave.label){runtime.current.leaveApproved=true;setTimeout(()=>{runtime.current.leaveApproved=false;},1000);}
+      action();
+    }catch(cause){setLeaveError(cause.message||String(cause));}
+    finally{setLeaveWorking(false);}
   }
   function exportScript() {
-    downloadStudioFile(new Blob([JSON.stringify(portableStudioProject(project),null,2)],{type:"application/json"}),"orbita-roteiro.json");message("Roteiro exportado (sem áudios e capturas).");
+    downloadStudioFile(new Blob([JSON.stringify(portableStudioProject(project),null,2)],{type:"application/json"}),"orbita-roteiro.json");message("Roteiro JSON exportado (somente texto e configurações). Para levar as mídias, exporte o backup completo.");
+  }
+  function exportBackup(){
+    try{const blob=createStudioBackup(draftSession.project());downloadStudioFile(blob,"orbita-projeto-"+new Date().toISOString().slice(0,10)+STUDIO_BACKUP_EXTENSION);message("Backup completo preparado com roteiro e mídias. Confira o arquivo nos downloads antes de apagar o projeto.");}
+    catch(cause){failure(cause);}
   }
   async function importScript(file) {
     if(!file)return;
-    if(!globalThis.confirm("Substituir o roteiro atual? Os áudios e capturas vinculados do projeto atual serão removidos."))return;
-    try{if(file.size>1024*1024)throw new Error("O roteiro deve ter até 1 MB.");const next=normalizeStudioProject(JSON.parse(await file.text()));setProject(next);setExcludedScenes([]);setSelected(next.scenes[0]?.id || "");setDirty(true);setExportFeedback(null);setExportWarning("");message(next.scenes.length?"Roteiro importado. Vincule os áudios e capturas das cenas.":"Roteiro vazio importado. Adicione suas cenas.");}catch(cause){failure(cause);}
+    setBusy("import");
+    try{
+      const json=/\.json$/i.test(file.name);
+      if(json&&file.size>1024*1024)throw new Error("O roteiro JSON deve ter até 1 MB.");
+      const next=json?normalizeStudioProject(JSON.parse(await file.text())):await importStudioBackup(file);
+      requestReplacement(()=>replaceProject(next,json?"Roteiro JSON importado. Vincule as mídias das cenas.":"Backup completo restaurado, incluindo capturas e áudios."),"Importar este projeto e substituir o roteiro em edição?");
+    }catch(cause){failure(cause);}finally{setBusy("");}
   }
   async function attachAudio(id,file) {
     if(!file?.size || file.size>MAX_AUDIO_BYTES)throw new Error("Escolha um áudio válido de até 25 MB.");
@@ -233,14 +338,40 @@ function StudioEditor({ uid }) {
       const seconds=resource.seconds;resource.dispose();
       if(runtime.current.mounted){
         const previous=project.scenes.find(item=>item.id===id);
-        const timeline=normalizeStudioTimeline({...previous?.timeline,videoIn:0,videoOut:null,...(capturedAudio!==null?{originalAudio:capturedAudio,mode:"none",cues:[]}: {originalAudio:false})});
+        const timeline=normalizeStudioTimeline({...previous?.timeline,videoIn:0,videoOut:null,videoCuts:[],...(capturedAudio!==null?{originalAudio:capturedAudio,mode:"none",cues:[]}: {originalAudio:false})});
         patchScene(id,{media:file,mediaType:type,mediaName:file.name||"Captura do sistema",mediaSeconds:seconds,timeline,...(capturedAudio!==null?{duration:Math.max(2,seconds)}:{})});
-        message("Captura vinculada à cena. Revise se há informações sensíveis antes de publicar.");
+        message(type==="image"?"Foto vinculada à cena. Revise as legendas e informações sensíveis antes de publicar.":"Captura vinculada à cena. Revise se há informações sensíveis antes de publicar.");return true;
       }
-    }catch(cause){if(runtime.current.mounted)failure(cause);}
+    }catch(cause){if(runtime.current.mounted){failure(cause);if(capturedAudio!==null&&file.size)downloadStudioFile(file,file.name);}}
     finally{if(runtime.current.mounted)setBusy("");}
   }
+  function confirmCaptureReplacement() {
+    return !scene.media||globalThis.confirm("Substituir a captura vinculada nesta cena? O último projeto salvo e os backups existentes permanecem disponíveis.");
+  }
+  async function capturePhoto() {
+    if(busy||!confirmCaptureReplacement())return;
+    const r=runtime.current,id=scene.id;
+    const controller=new AbortController();r.photoController=controller;
+    setBusy("photoPending");setError("");
+    try{
+      const photo=await captureStudioScreenImage({signal:controller.signal});
+      if(r.mounted&&!controller.signal.aborted)await attachMedia(photo,id);
+    }catch(cause){if(r.mounted&&!controller.signal.aborted)failure(cause);}
+    finally{if(r.photoController===controller)r.photoController=null;if(r.mounted)setBusy("");}
+  }
+  function toggleScreenCapture() {
+    const r=runtime.current,recorder=r.recorder,clock=r.captureClock;
+    if(!recorder||!clock)return;
+    try{
+      if(recorder.state==="recording"){
+        recorder.pause();clock.pause();setCaptureElapsed(clock.elapsed()/1000);setBusy("screenPaused");
+      }else if(recorder.state==="paused"){
+        recorder.resume();clock.resume();setBusy("screenRecord");
+      }
+    }catch(cause){failure(cause);}
+  }
   async function recordScreen() {
+    if(busy||!confirmCaptureReplacement())return;
     const mime=displayRecordingFormat();
     if(!navigator.mediaDevices?.getDisplayMedia||!mime){failure(new Error("Captura de tela indisponível. Use Chrome/Edge atualizado ou importe uma gravação."));return;}
     setBusy("screenPending");setError("");
@@ -257,31 +388,38 @@ function StudioEditor({ uid }) {
       const hasAudio=stream.getAudioTracks().length>0;
       if((captureSystem||captureMic)&&!hasAudio)throw new Error("Nenhuma faixa de áudio foi autorizada. Selecione o microfone ou compartilhe uma aba com áudio.");
       const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000,audioBitsPerSecond:128000});r.recorder=recorder;
+      let finish; r.recordingDone=new Promise(resolve=>{finish=resolve;});
       const chunks=[];let bytes=0,oversized=false;
-      const id=scene.id,start=performance.now();
-      const stop=()=>{if(recorder.state==="recording")recorder.stop();};
+      const id=scene.id;
+      const clock=createStudioCaptureClock({onLimit:()=>stop()});
+      const stop=()=>{clock.finish();if(recorder.state!=="inactive")recorder.stop();};
+      r.captureClock=clock;r.stopCapture=stop;
       stream.getVideoTracks()[0]?.addEventListener("ended",stop,{once:true});
       recorder.ondataavailable=event=>{bytes+=event.data.size;if(bytes>MAX_MEDIA_BYTES){oversized=true;stop();return;}if(event.data.size)chunks.push(event.data);};
-      const cleanup=()=>{clearTimeout(r.timer);mixed.dispose();r.captureDispose=null;r.stream=null;r.recorder=null;};
-      recorder.onerror=()=>{recorder.onstop=null;cleanup();if(r.mounted){failure(new Error("Falha na gravação da tela."));setBusy("");}};
+      const cleanup=()=>{clock.finish();mixed.dispose();r.captureDispose=null;r.stream=null;r.recorder=null;r.captureClock=null;r.stopCapture=null;};
+      recorder.onerror=()=>{recorder.onstop=null;cleanup();finish(false);if(r.mounted){failure(new Error("Falha na gravação da tela."));setBusy("");}};
       recorder.onstop=()=>{
-        cleanup();if(!r.mounted)return;
-        if(oversized){failure(new Error("Captura excedeu 100 MB. Grave um trecho menor."));setBusy("");return;}
+        const seconds=clock.finish();cleanup();if(!r.mounted){finish(false);return;}
+        if(oversized){failure(new Error("Captura excedeu 100 MB. Grave um trecho menor."));setBusy("");finish(false);return;}
         const type=recorder.mimeType||mime;
-        void attachMedia(new File(chunks,"captura-orbita."+(type.includes("mp4")?"mp4":"webm"),{type}),id,(performance.now()-start)/1000,hasAudio);
+        if(!chunks.length){failure(new Error("O navegador não gerou dados para a captura. Confira o compartilhamento e as fontes de áudio; o projeto anterior foi preservado."));setBusy("");finish(false);return;}
+        void attachMedia(new File(chunks,"captura-orbita."+(type.includes("mp4")?"mp4":"webm"),{type}),id,seconds,hasAudio).then(value=>finish(value===true),()=>finish(false));
       };
-      recorder.start(500);setBusy("screenRecord");r.timer=setTimeout(stop,175000);
+      recorder.start(500);clock.resume();setCaptureElapsed(0);setBusy("screenRecord");
       message("Gravação iniciada"+(hasAudio?" com áudio.":".")+(captureSystem&&!display.getAudioTracks().length?" O navegador não compartilhou áudio da janela; somente o microfone foi gravado.":" Opere a janela compartilhada e volte para finalizar."));
-    }catch(cause){mixed?.dispose();display?.getTracks().forEach(track=>track.stop());mic?.getTracks().forEach(track=>track.stop());r.captureDispose=null;r.stream=null;if(r.mounted){failure(cause);setBusy("");}}
+    }catch(cause){r.captureClock?.finish();r.captureClock=null;r.stopCapture=null;r.recorder=null;mixed?.dispose();display?.getTracks().forEach(track=>track.stop());mic?.getTracks().forEach(track=>track.stop());r.captureDispose=null;r.stream=null;if(r.mounted){failure(cause);setBusy("");}}
   }
   function seekTimeline(seconds) {
-    const media=mediaResource.current;
-    const draw=()=>{if(canvas.current)drawStudioFrame(canvas.current,project,scene,seconds,false,seconds/sceneSeconds(scene),media);};
-    if(media?.type==="video"){
-      const window=sceneVideoWindow(scene,media.seconds);
-      const target=Math.min(Math.max(window.start,window.end-.04),window.start+seconds);
-      if(Math.abs(media.element.currentTime-target)>.02){media.element.addEventListener("seeked",draw,{once:true});media.element.currentTime=target;}else draw();
-    }else draw();
+    if(!scene)return;
+    const r=runtime.current,transport=r.previewTransport;
+    if(previewActive&&transport){
+      if(r.previewBrowserVoice){r.previewBrowserVoice=false;r.utterance=null;globalThis.speechSynthesis?.cancel();message("A voz do navegador não permite buscar trechos. Use uma voz local ou áudio vinculado para navegar com narração.");}
+      transport.seek(seconds);
+      if(r.previewTransport===transport)setPreviewInfo({sceneId:scene.id,position:transport.current(),duration:transport.duration,phase:transport.isPlaying()?"playing":"paused"});
+      return;
+    }
+    if(busy)return;
+    setPreviewInfo({sceneId:scene.id,position:Math.max(0,Math.min(sceneSeconds(scene),seconds)),duration:sceneSeconds(scene),phase:"idle"});
   }
   async function transcribe(kind) {
     const isVideo=kind==="video";
@@ -296,7 +434,9 @@ function StudioEditor({ uid }) {
       const t=normalizeStudioTimeline(scene.timeline);
       const window=isVideo?sceneVideoWindow(scene):sceneAudioWindow(scene);
       const offset=isVideo?0:t.audioOffset;
-      const cues=result.cues.filter(cue=>cue.end>window.start&&cue.start<window.end).map(cue=>({...cue,start:Math.max(0,cue.start-window.start)+offset,end:Math.min(window.end,cue.end)-window.start+offset}));
+      const sourceCues=normalizeStudioTimeline({cues:result.cues}).cues;
+      const cues=isVideo?remapVideoCues(sourceCues.filter(cue=>cue.start<scene.mediaSeconds),[{start:0,end:scene.mediaSeconds,offset:0,duration:scene.mediaSeconds}],sceneVideoSegments(scene))
+        :sourceCues.filter(cue=>cue.end>window.start&&cue.start<window.end).map(cue=>({...cue,start:Math.max(0,cue.start-window.start)+offset,end:Math.min(window.end,cue.end)-window.start+offset}));
       if(!cues.length)throw new Error("Nenhuma fala detectada no intervalo selecionado.");
       patchScene(scene.id,{timeline:normalizeStudioTimeline({...t,cues})});
       message("Transcrição pronta. Revise o texto e os horários; depois selecione Substituir voz original.");
@@ -334,46 +474,62 @@ function StudioEditor({ uid }) {
       }else speak(stopPlayback);
     }catch(cause){if(!controller.signal.aborted&&runtime.current.mounted){failure(cause);stopPlayback();}}
   }
+  function togglePreview(){
+    const r=runtime.current,transport=r.previewTransport;
+    if(!transport)return;
+    if(transport.isPlaying()){
+      transport.pause();
+      if(r.previewBrowserVoice)globalThis.speechSynthesis?.pause();
+    }else{
+      if(r.previewBrowserVoice)globalThis.speechSynthesis?.resume();
+      transport.play();
+    }
+  }
   async function preview() {
+    if(!scene)return;
     clearPlayback();setError("");setBusy("preview");
-    try {
-      if(scene.timeline){
-        const r=runtime.current,controller=new AbortController();r.voiceController=controller;
-        const context=new AudioContext();r.timelineContext=context;
-        await context.resume();
-        const tracks=await prepareStudioTracks(scene,project,context,(item,signal)=>prepareAutomaticVoice(item,chosen,signal),controller.signal);
+    const r=runtime.current,controller=new AbortController();r.voiceController=controller;
+    const initial=previewPosition>=previewDuration-.001?0:previewPosition;
+    setPreviewInfo({sceneId:scene.id,position:initial,duration:previewDuration,phase:"preparing"});
+    try{
+      const context=new AudioContext();r.timelineContext=context;
+      await context.resume();
+      const browserVoice=source!=="native"&&!scene.audio&&(!scene.timeline||scene.timeline.mode==="scene")&&!!scene.narration.trim();
+      const audioScene=browserVoice?{...scene,narration:""}:scene;
+      const tracks=await prepareStudioTracks(audioScene,project,context,(item,signal)=>prepareAutomaticVoice(item,chosen,signal),controller.signal);
+      if(controller.signal.aborted)return;
+      const resource=mediaResource.current,parts=sceneVideoSegments(scene,resource?.seconds||0);
+      if(resource?.type==="video"&&!parts.length)throw new Error("Mantenha pelo menos um trecho do vídeo na cena.");
+      const duration=trackSceneLength(scene,tracks,resource?.seconds||0);
+      const videoState={index:-1,playing:false};
+      let lastPosition=-Infinity,lastPhase="";
+      const draw=(at,playing)=>{
         if(controller.signal.aborted)return;
-        const duration=trackSceneLength(scene,tracks,mediaResource.current?.seconds||0);
-        await startStudioMedia(mediaResource.current,scene.timeline.videoIn);
-        if(controller.signal.aborted)return;
-        const start=context.currentTime;
-        scheduleStudioTracks(context,context.destination,tracks,start);
-        const frame=()=>{
-          if(controller.signal.aborted)return;
-          const elapsed=Math.max(0,context.currentTime-start);
-          if(elapsed>=sceneVideoWindow(scene,mediaResource.current?.seconds||0).duration)pauseStudioMedia(mediaResource.current);
-          if(canvas.current)drawStudioFrame(canvas.current,project,scene,elapsed,talkingAt(tracks,elapsed),elapsed/duration,mediaResource.current);
-          if(elapsed<duration)r.animation=requestAnimationFrame(frame);else stopPlayback();
-        };r.animation=requestAnimationFrame(frame);return;
+        syncStudioVideo(resource,parts,at,playing,videoState,cause=>{if(!controller.signal.aborted){failure(cause);stopPlayback();}});
+        const paint=()=>{if(canvas.current&&!controller.signal.aborted)drawStudioFrame(canvas.current,project,{...scene,duration},at,talkingAt(tracks,at)||!!r.utterance,at/duration,resource);};
+        if(!playing&&resource?.type==="video"&&resource.element.seeking){
+          // Only paint the latest requested position after the decoder finishes seeking.
+          const token=r.previewSeekToken=(r.previewSeekToken||0)+1;
+          resource.element.addEventListener("seeked",()=>{if(r.previewSeekToken===token)paint();},{once:true});
+        }else{r.previewSeekToken=(r.previewSeekToken||0)+1;paint();}
+        const phase=playing?"playing":"paused";
+        if(phase!==lastPhase||!playing||Math.abs(at-lastPosition)>=.1){
+          lastPhase=phase;lastPosition=at;
+          setPreviewInfo({sceneId:scene.id,position:at,duration,phase});
+        }
+      };
+      const transport=createStudioPreviewTransport({context,tracks,duration,onFrame:draw,onEnd:()=>{
+        controller.abort();r.voiceController=null;clearPlayback(false);
+        setPreviewInfo({sceneId:scene.id,position:duration,duration,phase:"idle"});setBusy("");
+      }});
+      r.previewTransport=transport;
+      transport.seek(initial);
+      if(browserVoice){
+        if(initial<.01&&chosen){r.previewBrowserVoice=true;speak(()=>{r.previewBrowserVoice=false;});}
+        else message("Prévia visual: a voz do navegador não permite buscar trechos. Use voz local ou áudio vinculado para navegar com narração.");
       }
-      if(scene.audio)playAudio();else if(scene.narration.trim()&&chosen){
-        if(source==="native"){
-          const controller=new AbortController();runtime.current.voiceController=controller;
-          const blob=await prepareAutomaticVoice(scene,chosen,controller.signal);
-          if(controller.signal.aborted)return;
-          playAudio(()=>{},blob);
-        }else speak();
-      }else if(scene.narration.trim())message("Prévia visual sem voz: escolha uma voz disponível.");
-      startStudioMedia(mediaResource.current).catch(cause=>{failure(cause);stopPlayback();});
-      const duration=sceneSeconds(scene);const r=runtime.current;
-      let start;
-      const frame=now=>{
-        start??=now;
-        const elapsed=(now-start)/1000;
-        if(canvas.current)drawStudioFrame(canvas.current,project,scene,elapsed,!!(r.utterance||r.audio&&!r.audio.ended),elapsed/duration,mediaResource.current);
-        if(elapsed<duration || r.utterance || (r.audio&&!r.audio.ended))r.animation=requestAnimationFrame(frame);else stopPlayback();
-      }; r.animation=requestAnimationFrame(frame);
-    } catch(cause){if(cause.name!=="AbortError"){failure(cause);stopPlayback();}}
+      transport.play();
+    }catch(cause){if(!controller.signal.aborted&&r.mounted){failure(cause);stopPlayback();}}
   }
   async function record() {
     if(!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder){failure(new Error("Microfone indisponível neste navegador ou contexto inseguro."));return;}
@@ -384,13 +540,15 @@ function StudioEditor({ uid }) {
       if(!r.mounted){stream.getTracks().forEach(track=>track.stop());return;}
       r.stream=stream;
       const recorder=new MediaRecorder(stream);r.recorder=recorder;const chunks=[];const id=scene.id;
+      let finish; r.recordingDone=new Promise(resolve=>{finish=resolve;});
       recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
-      recorder.onerror=()=>{clearTimeout(r.timer);stream.getTracks().forEach(track=>track.stop());if(r.mounted){failure(new Error("Falha na gravação do microfone."));setBusy("");}};
+      recorder.onerror=()=>{finish(false);clearTimeout(r.timer);stream.getTracks().forEach(track=>track.stop());if(r.mounted){failure(new Error("Falha na gravação do microfone."));setBusy("");}};
       recorder.onstop=async()=>{
         clearTimeout(r.timer);stream.getTracks().forEach(track=>track.stop());r.stream=null;r.recorder=null;
-        if(!r.mounted)return;
+        if(!r.mounted){finish(false);return;}
         setBusy("audio");
-        try{await attachAudio(id,new File(chunks,"microfone."+ (recorder.mimeType.includes("mp4")?"m4a":"webm"),{type:recorder.mimeType}));if(r.mounted)message("Narração gravada e vinculada.");}catch(cause){if(r.mounted)failure(cause);}finally{if(r.mounted)setBusy("");}
+        const file=new File(chunks,"microfone."+ (recorder.mimeType.includes("mp4")?"m4a":"webm"),{type:recorder.mimeType});
+        try{await attachAudio(id,file);if(r.mounted)message("Narração gravada e vinculada.");finish(true);}catch(cause){finish(false);if(r.mounted){failure(cause);downloadStudioFile(file,file.name);}}finally{if(r.mounted)setBusy("");}
       };
       recorder.start();setBusy("record");r.timer=setTimeout(()=>{if(recorder.state==="recording")recorder.stop();},175000);
     } catch(cause){r.stream?.getTracks().forEach(track=>track.stop());if(r.mounted){failure(cause);setBusy("");}}
@@ -469,11 +627,12 @@ function StudioEditor({ uid }) {
     </ol>
   </>;
   return <div className="space-y-4">
+    {pendingLeave&&<StudioLeaveDialog pending={pendingLeave} busy={busy} working={leaveWorking} error={leaveError} onSave={()=>void finishLeave(true)} onDiscard={()=>void finishLeave(false)} onCancel={()=>{setPendingLeave(null);setLeaveError("");}}/>}
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="flex items-center gap-2 text-2xl font-bold"><Clapperboard className="text-brand"/> Estúdio do Órbit</h2><p className="text-sm text-slate-500">Dirija, narre e produza vídeos animados do Órbita.</p></div>
-      <Button disabled={!!busy} onClick={save}><Save size={17} className="mr-1 inline"/> Salvar no dispositivo</Button>
+      <div className="flex flex-wrap gap-2"><Button secondary disabled={!!busy} onClick={exportBackup}><Download size={16} className="inline"/> Exportar backup completo</Button><Button disabled={!!busy} onClick={save}><Save size={17} className="mr-1 inline"/> Salvar no dispositivo</Button></div>
     </div>
-    <p className={info}>{dirty?"Alterações não salvas — salve antes de sair.":"Projeto local por conta de administrador. Nenhum áudio ou captura é enviado ao Firebase."}</p>
+    <p className={info}>{dirty?(draftStatus==="protected"?"Rascunho protegido neste navegador · salve para atualizar o projeto definitivo.":draftStatus==="error"?"Não foi possível proteger o rascunho. Salve ou exporte o backup completo antes de sair.":"Protegendo alterações do rascunho…"):"Projeto local por conta de administrador. Nenhum áudio ou captura é enviado ao Firebase."}</p>
     {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{error}</p>}
     {status&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{status}</p>}
     <Card title="Projeto">
@@ -487,13 +646,14 @@ function StudioEditor({ uid }) {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={project.captions} onChange={event=>update({captions:event.target.checked})}/> Legendas no vídeo</label>
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <Button secondary onClick={exportScript}><Download size={16} className="inline"/> Exportar roteiro JSON</Button>
-          <label className="cursor-pointer rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600"><Upload size={16} className="inline"/> Importar roteiro<input type="file" accept=".json,application/json" className="sr-only" onChange={event=>{const file=event.target.files[0];event.target.value="";void importScript(file);}}/></label>
+          <label className="cursor-pointer rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600"><Upload size={16} className="inline"/> Importar backup ou roteiro<input aria-label="Importar backup ou roteiro" type="file" accept=".orbita-studio,.json,application/json,application/octet-stream" className="sr-only" onChange={event=>{const file=event.target.files[0];event.target.value="";void importScript(file);}}/></label>
           <Button secondary onClick={startBlankProject}><Eraser size={16} className="inline"/> Novo projeto em branco</Button>
-          <Button secondary onClick={()=>{if(globalThis.confirm("Carregar o exemplo com dois personagens da Play Bebidas? Isso substitui o roteiro atual, áudios e capturas."))replaceProject(createStudioProject(),"Modelo Play Bebidas carregado.");}}>Carregar exemplo em dupla · Play Bebidas</Button>
+          <Button secondary onClick={()=>requestReplacement(()=>replaceProject(createStudioProject(),"Modelo Play Bebidas carregado."),"Carregar o exemplo com dois personagens da Play Bebidas? Isso substitui o roteiro atual, áudios e capturas.")}>Carregar exemplo em dupla · Play Bebidas</Button>
         </div>
       </fieldset>
     </Card>
-    <div className="studio-editor-layout">
+    <StudioProjectTimeline scenes={project.scenes} selected={scene?.id} excluded={excludedScenes} busy={busy} onSelect={setSelected}/>
+    <div ref={editorLayout} className="studio-editor-layout">
     <div className="studio-editor-grid grid min-w-0 items-start gap-4" data-scenes-collapsed={scenePanelCollapsed}>
       <StudioScenePanel collapsed={scenePanelCollapsed} onToggle={()=>setScenePanelCollapsed(value=>!value)} actions={sceneActions} compactContent={compactScenes}>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -526,10 +686,18 @@ function StudioEditor({ uid }) {
           <div className="flex flex-wrap justify-center gap-2"><Button disabled={!!busy} onClick={()=>addScene()}><Plus size={16} className="inline"/> Criar primeira cena</Button><Button secondary disabled={!!busy} onClick={()=>addScene("generated")}><WandSparkles size={16} className="inline"/> Criar cena gerada</Button><Button secondary disabled={!!busy} onClick={()=>addScene(true)}><Monitor size={16} className="inline"/> Adicionar clipe de vídeo</Button></div>
         </section> : <>
         <Card title={"Cena "+(index+1)+" · direção"}>
-          <canvas ref={canvas} width={1280} height={720} aria-label="Prévia da composição da cena e da tela demonstrada" className="aspect-video w-full rounded-xl bg-slate-950 object-contain"/>
+          <div ref={previewContainer} className="group min-w-0 fullscreen:flex fullscreen:flex-col fullscreen:justify-center fullscreen:bg-surface fullscreen:p-3">
+            <canvas ref={canvas} width={1280} height={720} aria-label="Prévia da composição da cena e da tela demonstrada" className="aspect-video w-full rounded-xl bg-slate-950 object-contain group-fullscreen:max-h-[calc(100dvh-9rem)]"/>
+            <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+              {previewActive?<><Button disabled={previewPhase==="preparing"} onClick={togglePreview}>{previewPhase==="playing"?<Pause size={16} className="inline"/>:<Play size={16} className="inline"/>} {previewPhase==="playing"?"Pausar prévia":previewPhase==="preparing"?"Preparando prévia…":"Retomar prévia"}</Button><Button secondary onClick={stopPlayback}><Square size={16} className="inline"/> Parar</Button></>:busy==="voice"||busy==="listen"?<Button onClick={stopPlayback}><Square size={16} className="inline"/> Parar</Button>:<Button disabled={!!busy||voiceLoading||!!scene.media&&STUDIO_LAYOUTS[scene.layout]?.requiresMedia&&!mediaReady} onClick={preview}><Play size={16} className="inline"/> Prévia animada</Button>}
+              <Button secondary disabled={!!busy&&(!previewActive||previewPhase==="preparing")} onClick={()=>seekTimeline(previewPosition-5)}><RotateCcw size={16} className="inline"/> Voltar 5 s</Button>
+              <Button secondary disabled={!!busy&&(!previewActive||previewPhase==="preparing")} onClick={()=>seekTimeline(previewPosition+5)}><RotateCw size={16} className="inline"/> Avançar 5 s</Button>
+              <span className="text-sm tabular-nums" aria-label="Tempo da prévia">{formatStudioTime(Math.floor(previewPosition))} / {formatStudioTime(previewDuration)}</span>
+              <Button secondary disabled={!!busy&&!previewActive} onClick={()=>void fullscreenPreview()}><Maximize size={16} className="inline"/> Tela cheia da prévia</Button>
+            </div>
+            <input type="range" aria-label="Posição da prévia" className="mt-3 w-full accent-cyan-600" min="0" max={previewDuration} step=".01" value={previewPosition} disabled={!!busy&&(!previewActive||previewPhase==="preparing")} onChange={event=>seekTimeline(Number(event.target.value))}/>
+          </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            {busy==="preview"||busy==="voice"||busy==="listen"?<Button onClick={stopPlayback}><Square size={16} className="inline"/> Parar</Button>:<Button disabled={!!busy||voiceLoading||!!scene.media&&STUDIO_LAYOUTS[scene.layout]?.requiresMedia&&!mediaReady} onClick={preview}><Play size={16} className="inline"/> Prévia animada</Button>}
-            <Button secondary disabled={!!busy&&busy!=="preview"} onClick={()=>void fullscreenPreview()}><Maximize size={16} className="inline"/> Tela cheia da prévia</Button>
             <Button secondary disabled={!!busy||index===0} onClick={()=>update({scenes:moveStudioScene(project.scenes,scene.id,-1)})}><ChevronUp size={16} className="inline"/> Subir</Button>
             <Button secondary disabled={!!busy||index===project.scenes.length-1} onClick={()=>update({scenes:moveStudioScene(project.scenes,scene.id,1)})}><ChevronDown size={16} className="inline"/> Descer</Button>
             <Button secondary className="text-red-600" disabled={!!busy} onClick={()=>removeScene()}><Trash2 size={16} className="inline"/> Excluir cena</Button>
@@ -562,22 +730,28 @@ function StudioEditor({ uid }) {
         </Card>
         {STUDIO_LAYOUTS[scene.layout]?.generated&&<StudioDemoEditor key={scene.id} scene={scene} busy={busy} onChange={change=>patchScene(scene.id,change)} onSeek={previewDemoStep} onMessage={message}/>}
         {STUDIO_LAYOUTS[scene.layout]?.requiresMedia&&<Card title="Tela real do Órbita">
-          <p className={info}>Abra o sistema em outra aba, entre com o perfil adequado e use dados de teste. Grave apenas a aba desejada. Escolha o microfone e/ou o áudio compartilhado pelo navegador. Você poderá silenciar a faixa original ou substituí-la na linha do tempo. Evite mostrar dados pessoais, credenciais ou informações reais de clientes.</p>
+          <p className={info}>Abra o sistema em outra aba, entre com o perfil adequado e use dados de teste. Grave apenas a aba desejada. Escolha o microfone e/ou o áudio compartilhado pelo navegador. Pause e retome a gravação para pular esperas ou capture somente uma foto da tela. Você poderá silenciar a faixa original ou substituí-la na linha do tempo. Evite mostrar dados pessoais, credenciais ou informações reais de clientes.</p>
           <fieldset disabled={!!busy} className="mt-3 flex flex-wrap gap-4 text-sm">
             <label className="flex items-center gap-2"><input type="checkbox" checked={captureMic} onChange={event=>setCaptureMic(event.target.checked)}/> Microfone</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={captureSystem} onChange={event=>setCaptureSystem(event.target.checked)}/> Áudio da janela/aba (se autorizado pelo navegador)</label>
           </fieldset>
           <div className="mt-3 flex flex-wrap gap-2">
-            {busy==="screenRecord"?<Button onClick={()=>runtime.current.recorder?.stop()}><Square size={16} className="inline"/> Finalizar captura</Button>:<Button disabled={!!busy} onClick={recordScreen}><Monitor size={16} className="inline"/> Gravar tela / aba</Button>}
+            {screenRecording?<><Button secondary onClick={toggleScreenCapture}>{busy==="screenPaused"?<Play size={16} className="inline"/>:<Pause size={16} className="inline"/>} {busy==="screenPaused"?"Retomar gravação":"Pausar gravação"}</Button><Button onClick={()=>runtime.current.stopCapture?.()}><Square size={16} className="inline"/> Finalizar captura</Button></>:<Button disabled={!!busy} onClick={recordScreen}><Monitor size={16} className="inline"/> Gravar tela / aba</Button>}
+            <Button secondary disabled={!!busy} onClick={capturePhoto}><Camera size={16} className="inline"/> Capturar foto da tela</Button>
             <label className={"rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600 "+(busy?"opacity-50":"cursor-pointer")}><Upload size={16} className="inline"/> Importar captura<input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,.mov" aria-label="Importar imagem ou vídeo da tela" disabled={!!busy} className="sr-only" onChange={event=>{const file=event.target.files[0];event.target.value="";void attachMedia(file);}}/></label>
-            {scene.media&&<Button secondary disabled={!!busy} onClick={()=>patchScene(scene.id,{media:null,mediaName:"",mediaType:"",mediaSeconds:0,...(scene.timeline?{timeline:normalizeStudioTimeline({...scene.timeline,originalAudio:false,videoIn:0,videoOut:null})}:{})})}>Remover captura</Button>}
+            {scene.media&&<Button secondary disabled={!!busy} onClick={()=>patchScene(scene.id,{media:null,mediaName:"",mediaType:"",mediaSeconds:0,...(scene.timeline?{timeline:normalizeStudioTimeline({...scene.timeline,originalAudio:false,videoIn:0,videoOut:null,videoCuts:[]})}:{})})}>Remover captura</Button>}
           </div>
-          {busy==="screenRecord"&&<p role="status" className="mt-2 text-sm text-red-600">● Gravando tela (máximo 175 segundos). Use o botão de parar do navegador ou volte aqui.</p>}
+          {screenRecording&&<div className={"mt-3 rounded-xl border p-3 text-sm "+(busy==="screenPaused"?"border-amber-500/50 text-amber-700 dark:text-amber-300":"border-red-500/50 text-red-600 dark:text-red-300")}>
+            <strong role="status">{busy==="screenPaused"?"Gravação pausada":"● Gravando tela"}</strong>
+            <span className="ml-2 tabular-nums" aria-label="Tempo gravado">{formatStudioTime(Math.floor(Math.min(captureElapsed,STUDIO_CAPTURE_LIMIT_MS/1000)))} / {formatStudioTime(STUDIO_CAPTURE_LIMIT_MS/1000)}</span>
+            <p className="mt-1">{busy==="screenPaused"?"O vídeo e o áudio estão pausados. O compartilhamento continua autorizado; retome quando estiver pronto.":"Pause durante carregamentos ou finalize pelo Estúdio. Parar o compartilhamento no navegador também finaliza o vídeo."}</p>
+          </div>}
+          {busy==="photoPending"&&<p role="status" className="mt-2 text-sm">Selecione a tela, janela ou aba. A foto será capturada e o compartilhamento encerrado automaticamente, sem áudio.</p>}
           {scene.media&&<p className="mt-2 text-sm font-semibold">{scene.mediaName} · {scene.mediaType==="image"?"Imagem":formatStudioTime(scene.mediaSeconds)} {mediaReady?"· Pronta para prévia":""}</p>}
           {mediaError&&<p role="alert" className="mt-2 text-sm text-red-600">{mediaError}</p>}
           {!scene.media&&<p className="mt-2 text-sm text-amber-700 dark:text-amber-300">Sem captura vinculada: a cena será exportada com o espaço reservado da prévia.</p>}
         </Card>}
-        <StudioTimeline key={scene.id} project={project} scene={scene} busy={busy} onSelect={setSelected} onAddVideo={()=>addScene(true)} canAddVideo={project.scenes.length<MAX_SCENES} onChange={change=>patchScene(scene.id,change)} onSeek={seekTimeline} onTranscribe={transcribe} onCancel={()=>runtime.current.voiceController?.abort()} onError={failure}/>
+        <StudioTimeline key={scene.id} project={project} scene={scene} busy={busy} cursor={previewPosition} onSelect={setSelected} onAddVideo={()=>addScene(true)} canAddVideo={project.scenes.length<MAX_SCENES} onChange={change=>patchScene(scene.id,change)} onSeek={seekTimeline} onTranscribe={transcribe} onCancel={()=>runtime.current.voiceController?.abort()} onError={failure}/>
         <Card title={"Direção de voz · "+speakerName}>
           <p className={info}>Escolha uma voz do Windows ou Kokoro-82M para cada personagem. A voz local é gerada e nivelada da mesma forma na prévia e nos vídeos, sem compartilhar tela.</p>
           <fieldset disabled={!!busy} className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">

@@ -1,5 +1,5 @@
 import { sceneSeconds, studioVoiceFor, STUDIO_LAYOUTS, MAX_DURATION } from "../domain/orbitStudio.js";
-import { sceneVideoWindow, sceneAudioWindow, validateCueVoice } from "../domain/studioTimeline.js";
+import { sceneVideoWindow, sceneVideoSegments, sceneAudioWindow, validateCueVoice } from "../domain/studioTimeline.js";
 import { resolveStudioNarration } from "./orbitStudioVoice.js";
 
 async function localMediaRequest(path, blob, signal) {
@@ -39,10 +39,11 @@ export async function prepareStudioTracks(scene, project, context, generateAudio
   if(t?.originalAudio&&scene.media&&scene.mediaType==="video"&&STUDIO_LAYOUTS[scene.layout]?.requiresMedia){
     check();
     const buffer=await originalBuffer(scene,context,signal);check();
-    const video=sceneVideoWindow(scene);
-    const duration=Math.min(video.duration,Math.max(0,buffer.duration-video.start));
-    if(duration>0)tracks.push({buffer,offset:0,sourceStart:video.start,duration,rate:1,volume:t.originalVolume,spoken:false});
-    else throw new Error("O corte escolhido não possui áudio original. Desative essa faixa ou ajuste o corte.");
+    for(const part of sceneVideoSegments(scene)){
+      const duration=Math.min(part.duration,Math.max(0,buffer.duration-part.start));
+      if(duration>0)tracks.push({buffer,offset:part.offset,sourceStart:part.start,duration,rate:1,volume:t.originalVolume,spoken:false});
+    }
+    if(!tracks.length)throw new Error("O corte escolhido não possui áudio original. Desative essa faixa ou ajuste o corte.");
   }
   if(!t||t.mode==="scene"){
     const blob=await resolveStudioNarration(scene,generateAudio,signal);
@@ -70,8 +71,15 @@ export function trackSceneLength(scene, tracks, mediaSeconds=0) {
   return Math.min(MAX_DURATION,Math.max(sceneSeconds(scene),scene.timeline?sceneVideoWindow(scene,mediaSeconds).duration:mediaSeconds,
     ...tracks.map(track=>track.offset+track.duration+(!scene.timeline && track.spoken ? .4 : 0))));
 }
-export function scheduleStudioTracks(context, destination, tracks, when) {
-  return tracks.map(track=>{
+export function tracksFromPosition(tracks, position=0) {
+  return tracks.flatMap(track=>{
+    const skipped=Math.max(0,position-track.offset),duration=track.duration-skipped;
+    if(duration<=.000001)return [];
+    return [{...track,offset:Math.max(0,track.offset-position),sourceStart:track.sourceStart+skipped*track.rate,duration}];
+  });
+}
+export function scheduleStudioTracks(context, destination, tracks, when, position=0) {
+  return tracksFromPosition(tracks,position).map(track=>{
     const source=context.createBufferSource();source.buffer=track.buffer;source.playbackRate.value=track.rate;
     const gain=context.createGain();gain.gain.value=track.volume;source.connect(gain);gain.connect(destination);
     source.start(when+track.offset,track.sourceStart,track.duration*track.rate);
