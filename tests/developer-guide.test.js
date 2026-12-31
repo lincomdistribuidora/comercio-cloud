@@ -128,25 +128,36 @@ test("generated Bash simulation creates a local branch without remote and preser
     writeFileSync(join(bin,"npm"),"#!/bin/sh\nexit 0\n",{mode:0o755});
     git("config","core.excludesFile",join(directory,".local-exclude"));
     writeFileSync(join(directory,".local-exclude"),"bin/\n.local-exclude\n");
-    // Resolve the directory in the actual Bash runtime (Git Bash/MSYS/Cygwin).
-    const location=spawnSync("bash",["-c","pwd -P"],{cwd:directory,encoding:"utf8"});
+    // Start Bash outside the disposable repository so Windows child processes
+    // do not inherit a native working-directory handle to it.
+    const location=process.platform==="win32"
+      ? spawnSync("bash",["--noprofile","--norc","-c",'cygpath -u "$1"',"orbita",directory],{encoding:"utf8"})
+      : {status:0,stdout:directory};
     assert.equal(location.status,0,location.stderr);
     const shellDirectory=location.stdout.trim();
     assert.ok(shellDirectory);
     const command=developerCommands(process.platform==="win32"?"gitbash":"linux",shellDirectory,"dev-orbita-yuridev","simulation").quality;
-    const run=()=>spawnSync("bash",["-c",'export PATH="$(pwd)/bin:$PATH"; '+command],{cwd:directory,encoding:"utf8"});
+    const run=()=>spawnSync("bash",["--noprofile","--norc","-c",'export PATH="$1/bin:$PATH"; ( '+command+' )',"orbita",shellDirectory],{encoding:"utf8"});
     const first=run();
     assert.equal(first.status,0,first.stderr);
     assert.equal(git("branch","--show-current"),"dev-orbita-yuridev");
     assert.equal(git("rev-parse","HEAD"),base);
     assert.equal(git("remote"),"");
-    assert.equal(run().status,0);
+    const repeated=run();
+    assert.equal(repeated.status,0,repeated.stderr);
     git("switch","dev");
     writeFileSync(join(directory,"pending.txt"),"preserve me");
-    assert.notEqual(run().status,0);
+    const dirty=run();
+    assert.equal(dirty.status,1,dirty.stderr);
+    assert.match(dirty.stderr,/Existem alteracoes locais/);
     assert.equal(git("branch","--show-current"),"dev");
     assert.match(git("status","--short"),/pending.txt/);
-  } finally {rmSync(directory,{recursive:true,force:true,maxRetries:10,retryDelay:200});}
+  } catch(error) {
+    try {rmSync(directory,{recursive:true,force:true,maxRetries:3,retryDelay:200});}
+    catch(cleanupError){throw new AggregateError([error,cleanupError],`Simulation failed: ${error.message}; cleanup failed: ${cleanupError.message}`);}
+    throw error;
+  }
+  rmSync(directory,{recursive:true,force:true,maxRetries:3,retryDelay:200});
 });
 
 test("Kokoro setup is explicit, isolated and tailored to each supported shell", async()=>{
