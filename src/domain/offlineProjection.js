@@ -5,7 +5,12 @@ export function projectPendingArchives(data, items) {
   if (!data) return data;
   let result = data;
   for (const item of items) {
-    if (item.status !== "pending") continue;
+    // O cadastro com falha e ainda ausente deve continuar visível no dispositivo,
+    // mas nunca encobrir um produto já confirmado no servidor.
+    const failedLocalProduct = item.status === "failed" && item.action === "product" &&
+      item.payload?.id && Array.isArray(result.products) &&
+      !result.products.some(row => row.id === item.payload.id);
+    if (item.status !== "pending" && !failedLocalProduct) continue;
     const payload = item.payload || {};
     const simpleCollection = { customer:"customers", supplier:"suppliers", financeSupplier:"suppliers", entry:"entries" }[item.action];
     if (simpleCollection && item.commandId && Array.isArray(result[simpleCollection])) {
@@ -51,7 +56,7 @@ export function projectPendingArchives(data, items) {
     }
     if (item.action === "product" && payload.id && Array.isArray(result.products)) {
       const old = result.products.find(row => row.id === payload.id);
-      const product = { ...old, ...payload, id:payload.id, discountEnabled:payload.discountEnabled ?? old?.discountEnabled ?? (old ? !!old.paymentPrices?.length : false), stock:old?.stock ?? payload.openingInventory?.counted ?? 0, pendingSync:true };
+      const product = { ...old, ...payload, id:payload.id, discountEnabled:payload.discountEnabled ?? old?.discountEnabled ?? (old ? !!old.paymentPrices?.length : false), stock:old?.stock ?? payload.openingInventory?.counted ?? 0, pendingSync:true, ...(failedLocalProduct ? { syncFailed:true } : {}) };
       result = { ...result, products:old ? result.products.map(row => row.id === payload.id ? product : row) : [product, ...result.products] };
       if (!old && payload.openingInventory && Array.isArray(result.movements)) {
         result = { ...result, movements:[{ id:item.commandId, productId:payload.id, product:payload.name,

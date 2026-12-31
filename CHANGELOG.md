@@ -1,3 +1,10 @@
+## 0.90.0
+
+- Suporte: anexos de qualquer formato limitados a 10 por chamado e 20 MB por arquivo, preservando o nome e extensão. Arquivos novos são opacos, sem visualização executável. Download autenticado em blocos (sem depender de URL assinada), opção de nome/ extensão e inclusão em chamado já existente.
+- Sincronização: revisão em lote de cadastros antigos com ID ausente no Firebase, confirmação do proprietário, proteção transacional de criação sem sobrescrita e manutenção da fila e contagens originais. Conflitos reais continuam exigindo revisão, inclusive contagem física.
+- Catálogo/estoque consultam o Firebase diretamente e revalidam a revisão a cada 30 segundos com a tela ativa; envio automático da fila com sessão aberta, conferência explícita de produtos confirmados e relatório CSV técnico sanitizado. Backup da pasta não substitui o envio de comandos.
+- Testes de recuperação 4 → 55, isolamento, duplicidade, contagem e anexos CSV. Após merge, atualizar Functions command, workspace e supportTickets e regras do Storage.
+
 ## 0.89.0
 
 - Administração: modo de simulação interna por ID, sem abrir chamado ou solicitar autorização pontual; sessão de 30 minutos exclusiva de operador verificado, com auditoria segregada de consultas.

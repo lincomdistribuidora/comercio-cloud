@@ -1,5 +1,5 @@
 import { noteSyncEvent } from "../application/syncDiagnostics.js";
-import { isProductReviewable } from "../../functions/src/domain/productEditConflict.js";
+import { isProductReviewable, isInventoryReviewable } from "../../functions/src/domain/productEditConflict.js";
 import { signInWithCustomToken } from "firebase/auth";
 import { isPlatformOperator } from "../../functions/src/domain/platformOperator.js";
 import {
@@ -18,11 +18,12 @@ import { httpsCallable } from "firebase/functions";
 import { firebase } from "./firebase";
 import { canStoreLocally, reportStorageProblem, refreshStorageStatus } from "./clientStorage";
 import { syncStore } from "./syncStore.js";
-import { flushQueue, isNetworkFailure, isQueueable, queueCommand } from "../application/offlineSync.js";
+import { flushQueue, isNetworkFailure, isQueueable, queueCommand, referencesPendingMedia } from "../application/offlineSync.js";
 import { BACKUP_COLLECTIONS, makeBackup } from "../domain/backup.js";
 import { SPECIALIZED_BACKUP_GROUPS } from "../../functions/src/domain/backupCoverage.js";
 import { readDeviceBackup, syncPreferences } from "../application/deviceSync.js";
-import { flushMedia, isMediaNetworkFailure } from "./firebaseMediaStore.js";
+import { flushMedia } from "./firebaseMediaStore.js";
+import { offlineMediaStore } from "./offlineMediaStore.js";
 import { connectionState, markUnavailable, setManualOffline, withDeadline } from "../application/connectionMode.js";
 import { readOfflinePage } from "../application/offlineWorkspace.js";
 import { prepareOfflineWorkspace } from "../application/prepareOffline.js";
@@ -35,6 +36,7 @@ const INSTAGRAM_STATUS_CACHE_TTL_MS = 5 * 60_000;
 const OWNED_REVALIDATE_MS = 5 * 60_000;
 const CACHE_DB_NAME = "orbita-local-data-v1", CACHE_STORE = "records";
 const workspaceCache = new Map(), workspaceInflight = new Map(), validationInflight = new Map();
+const queueInflight = new Map();
 const membershipsCache = new Map(), membershipsInflight = new Map();
 const instagramStatusCache = new Map(), instagramStatusInflight = new Map();
 const instagramCacheKey = (tenantId) => `${firebase.auth.currentUser?.uid || "anonymous"}:${tenantId}`;
@@ -523,27 +525,46 @@ export const firebaseRepository = {
     const tenants = new Set((await syncStore.all()).filter(item => item.uid === uid && item.status === "pending").map(item => item.tenantId));
     if (activeTenant) tenants.add(activeTenant);
     for (const tenant of tenants) {
-      if (connectionState() !== "online") break;
+      if (connectionState() !== "online" || firebase.auth.currentUser?.uid !== uid) break;
       await this.flushOffline(tenant).catch(() => {});
     }
   },
   async flushOffline(tenantId) {
     if (connectionState() !== "online") return;
     const uid = firebase.auth.currentUser?.uid;
-    try { await withDeadline(flushMedia(tenantId),15000); }
-    catch (error) { noteSyncEvent(uid, tenantId, "media", error.code || "unknown"); if (isMediaNetworkFailure(error)) { markUnavailable(); return; } throw error; }
-    await flushQueue(uid, tenantId, async (item) => {
-      let response;
-      try { response = await withDeadline(httpsCallable(firebase.functions, "command", { timeout:120000 })({
-        tenantId: item.tenantId, action: item.action, payload: item.payload, commandId: item.commandId,
-        actorUid: item.uid, ...(Number.isSafeInteger(item.baseRevision) ? { baseRevision:item.baseRevision } : {}),
-      }), 15000); }
-      catch (error) { if (isNetworkFailure(error)) markUnavailable(); throw error; }
-      const { data } = response;
-      invalidateAfterWrite(tenantId);
-      emit("orbita:offline-synced", { uid, tenantId });
-      return data;
-    }, () => firebase.auth.currentUser?.uid);
+    if (!uid || !tenantId) return;
+    const key = JSON.stringify([uid,tenantId]);
+    if (queueInflight.has(key)) return queueInflight.get(key);
+    const task = (async () => {
+      const pendingMediaIds = new Set();
+      try { await withDeadline(flushMedia(tenantId),15000); }
+      catch (error) {
+        noteSyncEvent(uid, tenantId, "media", error.code || "unknown");
+        // Storage and callable Functions can fail independently. Do not make the
+        // whole catalog offline for an unrelated image. Referencing commands wait.
+        for (const item of await offlineMediaStore.list(uid,tenantId)) {
+          if (item.status === "upload") pendingMediaIds.add(item.id);
+        }
+      }
+      if (firebase.auth.currentUser?.uid !== uid) return;
+      const sent = await flushQueue(uid, tenantId, async (item) => {
+        if (connectionState() !== "online" || referencesPendingMedia(item.payload,pendingMediaIds))
+          throw Object.assign(Error("Envio aguardando conexão ou mídia."), { code:"functions/unavailable" });
+        let response;
+        try { response = await withDeadline(httpsCallable(firebase.functions, "command", { timeout:120000 })({
+          tenantId: item.tenantId, action: item.action, payload: item.payload, commandId: item.commandId,
+          actorUid: item.uid, ...(Number.isSafeInteger(item.baseRevision) ? { baseRevision:item.baseRevision } : {}),
+        }), 15000); }
+        catch (error) { if (isNetworkFailure(error)) markUnavailable(); throw error; }
+        const { data } = response;
+        invalidateAfterWrite(tenantId);
+        return data;
+      }, () => firebase.auth.currentUser?.uid);
+      if (sent) emit("orbita:offline-synced", { uid, tenantId });
+      return sent || 0;
+    })().finally(() => queueInflight.delete(key));
+    queueInflight.set(key,task);
+    return task;
   },
   invalidateWorkspace(tenantId) { invalidateWorkspace(tenantId); },
   async publicSponsorCarousel(cursor = 0) {
@@ -623,7 +644,7 @@ export const firebaseRepository = {
       if (connectionState() === "online") await this.flushOffline(tenantId);
       const item = await syncStore.item(seq);
       if (item?.status === "failed") {
-        if (isProductReviewable(item)) return { queued: true, conflict: true };
+        if (isProductReviewable(item) || isInventoryReviewable(item)) return { queued: true, conflict: true };
         if (["functions/invalid-argument", "functions/failed-precondition", "functions/permission-denied", "functions/not-found", "functions/already-exists"].includes(item.errorCode)) {
           await syncStore.remove(seq);
           globalThis.dispatchEvent?.(new Event("orbita:queue-updated"));

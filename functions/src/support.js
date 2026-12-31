@@ -1,3 +1,4 @@
+import { LEGACY_SUPPORT_TYPES, SUPPORT_FILE_TYPE, validSupportSize, validSupportName, supportChunk } from "./domain/supportAttachments.js";
 import { handleSupportAssistance } from "./supportAssistance.js";
 import { handleSimulationOffice } from "./supportSimulationOffice.js";
 import { DIRECT_SIMULATION_ACTIONS, handleDirectSimulation } from "./supportSimulationDirect.js";
@@ -173,20 +174,7 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
         : db.collection("supportTickets").where("requesterUid", "==", uid).limit(100).get());
       docs=snapshot.docs;
     }
-    const rows = await Promise.all(docs.map(async doc => {
-      const row = {id:doc.id, ...doc.data()};
-      if (admin && Array.isArray(row.attachments)) {
-        row.attachments = await Promise.all(row.attachments.map(async file => {
-          try {
-            const [signedUrl] = await getStorage().bucket().file(file.storagePath).getSignedUrl({
-              action:"read", expires:Date.now() + 15 * 60 * 1000,
-            });
-            return {...file, signedUrl};
-          } catch { return {...file, signedUrl:null}; }
-        }));
-      }
-      return row;
-    }));
+    const rows = docs.map(doc => ({id:doc.id, ...doc.data()}));
     return {
       isAdmin: admin,
       tickets: rows.sort((a,b) => {
@@ -200,30 +188,61 @@ export const supportTickets = onCall({ region: "southamerica-east1" }, async req
   if (action === "attach") {
     const ticketId = clean(req.data?.ticketId, 128);
     const storagePath = clean(req.data?.storagePath, 500);
-    const name = clean(req.data?.name, 180);
+    const name = req.data?.name;
     const size = req.data?.size;
     const type = req.data?.type;
-    if (!Number.isSafeInteger(size) || size < 1 || size > 20 * 1024 * 1024)
-      fail("O anexo deve ter até 20 MB.");
-    if (!["image/png","image/jpeg","image/webp","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(type))
-      fail("Tipo de arquivo não permitido.");
+    if (!validSupportSize(size)) fail("O anexo deve ter até 20 MB.");
+    if (!validSupportName(name)) fail("Nome de arquivo inválido.");
+    if (type !== SUPPORT_FILE_TYPE && !LEGACY_SUPPORT_TYPES.includes(type)) fail("Tipo de arquivo não permitido.");
     const ref = db.collection("supportTickets").doc(ticketId);
     const snapshot = await ref.get();
     if (!snapshot.exists) fail("Chamado não encontrado.", "not-found");
     if (!admin && snapshot.get("requesterUid") !== uid) fail("Você não pode anexar arquivos a este chamado.", "permission-denied");
-    if (!storagePath.startsWith("support/" + snapshot.get("requesterUid") + "/" + ticketId + "/"))
+    if (storagePath.split("/").length !== 4 || !storagePath.startsWith("support/" + snapshot.get("requesterUid") + "/" + ticketId + "/"))
       fail("Caminho de anexo inválido.", "permission-denied");
     const file = getStorage().bucket().file(storagePath);
     const [metadata] = await file.getMetadata().catch(() => [null]);
     if (!metadata || Number(metadata.size) !== size || metadata.contentType !== type)
       fail("O arquivo enviado não corresponde aos metadados informados.", "failed-precondition");
-    const attachments = snapshot.get("attachments") || [];
-    if (attachments.length >= 10) fail("Este chamado atingiu o limite de 10 anexos.", "resource-exhausted");
-    await ref.update({
-      attachments:FieldValue.arrayUnion({name, size, type, storagePath}),
-      updatedAt:FieldValue.serverTimestamp(),
+    await db.runTransaction(async tx => {
+      const current = await tx.get(ref);
+      if (!current.exists || (!admin && current.get("requesterUid") !== uid))
+        fail("Chamado indisponível.", "permission-denied");
+      const attachments = current.get("attachments") || [];
+      if (attachments.some(item => item.storagePath === storagePath)) return;
+      if (attachments.length >= 10) fail("Este chamado atingiu o limite de 10 anexos.", "resource-exhausted");
+      tx.update(ref, {
+        attachments:FieldValue.arrayUnion({name, size, type, storagePath}),
+        updatedAt:FieldValue.serverTimestamp(),
+      });
     });
     return {saved:true};
+  }
+
+  // A cada bloco a sessão e o vínculo com o chamado são verificados de novo.
+  // Funciona sem URL assinada, permissões signBlob ou CORS do bucket.
+  if (action === "downloadAttachment") {
+    const ticketId = clean(req.data?.ticketId, 128);
+    const storagePath = clean(req.data?.storagePath, 500);
+    const snapshot = await db.collection("supportTickets").doc(ticketId).get();
+    if (!snapshot.exists || (!admin && snapshot.get("requesterUid") !== uid))
+      fail("Chamado indisponível.", "permission-denied");
+    const attachment = (snapshot.get("attachments") || []).find(item => item.storagePath === storagePath);
+    if (!attachment || storagePath.split("/").length !== 4 || !storagePath.startsWith("support/" + snapshot.get("requesterUid") + "/" + ticketId + "/"))
+      fail("Anexo indisponível.", "permission-denied");
+    const bucket = getStorage().bucket();
+    const [metadata] = await bucket.file(storagePath).getMetadata().catch(() => [null]);
+    if (!metadata || Number(metadata.size) !== attachment.size || !validSupportSize(attachment.size))
+      fail("Arquivo indisponível ou alterado.", "failed-precondition");
+    const generation = String(metadata.generation || "");
+    if (req.data?.offset !== 0 && req.data?.generation !== generation)
+      fail("Arquivo alterado. Inicie o download novamente.", "failed-precondition");
+    let range;
+    try { range = supportChunk(attachment.size, req.data?.offset); }
+    catch (error) { fail(error.message); }
+    const [bytes] = await bucket.file(storagePath, { generation }).download({ ...range, validation:false });
+    if (bytes.length !== range.end - range.start + 1) fail("Download incompleto.", "data-loss");
+    return { bytes:bytes.toString("base64"), size:attachment.size, generation, next:range.end + 1 };
   }
 
   if (action === "reply") {

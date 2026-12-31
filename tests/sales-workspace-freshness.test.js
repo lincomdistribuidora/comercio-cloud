@@ -9,7 +9,7 @@ test("PDV online mantém os 13 produtos e o caixa remoto mesmo com cópia offlin
   const prepared = { revision:8, products:remote.products.slice(0,4), settings:{} };
   assert.equal(mergePreparedWorkspace("sales", remote, prepared), remote);
   assert.equal(mergePreparedWorkspace("products", remote, prepared),remote);
-  assert.equal(mergePreparedWorkspace("stock", remote, prepared).products.length,4);
+  assert.equal(mergePreparedWorkspace("stock", remote, prepared),remote);
 });
 test("revalida revisão, ausência de caixa e virada de dia; PDV tem intervalo próprio", () => {
   const today = "2026-12-24";
@@ -20,7 +20,7 @@ test("revalida revisão, ausência de caixa e virada de dia; PDV tem intervalo p
   assert.equal(workspaceNeedsRefresh("sales",cached,8,"2026-12-25"),true);
   assert.equal(workspaceNeedsRefresh("sales",null,8,today),true);
   assert.equal(workspaceRevalidationMs("sales",false),30_000);
-  assert.equal(workspaceRevalidationMs("products",false),300_000);
+  assert.equal(workspaceRevalidationMs("products",false),30_000);
 });
 test("estoque zero e negativo são críticos, mínimo positivo é amarelo, acima é verde", () => {
   for (const [stock,minStock,tone] of [[12,5,"good"],[5,5,"low"],[1,5,"low"],[0,5,"empty"],[-1,5,"empty"],[3,undefined,"good"],[undefined,5,"unknown"]])
@@ -70,7 +70,7 @@ test("menu de conexão usa catálogo autorizado independentemente da página atu
   const owner = { role:"owner" };
   const seller = { role:"seller", permissions:["sales.create"] };
   for (const page of ["products","stock","overview","backup"]) {
-    assert.equal(catalogWorkspaceForMember(owner,page),"products");
+    assert.equal(catalogWorkspaceForMember(owner,page),page==="stock"?"stock":"products");
     assert.equal(catalogWorkspaceForMember(seller,page),"sales");
   }
   assert.equal(catalogWorkspaceForMember(owner,"sales"),"sales");
