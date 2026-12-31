@@ -134,7 +134,8 @@ test("generated Bash simulation creates a local branch without remote and preser
     // A shell function is independent of Windows executable suffixes and
     // MSYS PATH conversion. Only the expected npm commands are simulated.
     const npmStub='npm() { case "$*" in "ci"|"ci --prefix functions"|"run quality:share -- --simulation --skip-sonar"|"run quality:verify -- --simulation") return 0 ;; *) printf "Unexpected npm invocation: %s\\n" "$*" >&2; return 97 ;; esac; }; ';
-    const run=()=>spawnSync("bash",["--noprofile","--norc","-c",npmStub+'( '+command+' )'],{encoding:"utf8"});
+    // Pass script via stdin to preserve shell variables and nested quoting on Windows.
+    const run=()=>spawnSync("bash",["--noprofile","--norc","-s"],{input:npmStub+"( "+command+" )\n",encoding:"utf8"});
     const first=run();
     assert.equal(first.status,0,first.stderr);
     assert.equal(git("branch","--show-current"),"dev-orbita-yuridev");
