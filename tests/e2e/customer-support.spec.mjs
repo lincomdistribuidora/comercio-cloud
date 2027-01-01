@@ -1,14 +1,15 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { accounts, seed, adminServices, tenant, otherTenant, ticket } from "./fixture.mjs";
+import { exerciseProductVoiceWindow } from "./productVoiceWindow.mjs";
 import { googleFixtureKey } from "./googleIdentity.mjs";
 
 const url="/#/suporte?tenantId="+tenant;
-async function login(page,account,path=url) {
+async function login(page,account,path=url,employeeForm=false) {
   await page.goto(path);
   const google=page.getByRole("button",{name:"Continuar com Google",exact:true});
   await expect(google).toBeVisible({timeout:60000});
-  await expect(page.locator('input[name="email"]')).toHaveCount(0);
+  if (!employeeForm) await expect(page.locator('input[name="email"]')).toHaveCount(0);
   // The Auth Emulator accepts mock Google ID tokens. The actual public button,
   // Firebase SDK sign-in, persistence, UID and authorization still run; only
   // the external OAuth popup handshake is replaced in the E2E build.
@@ -26,14 +27,15 @@ async function login(page,account,path=url) {
   expect((await response.json()).localId).toBe(account.uid);
   await expect(google).toHaveCount(0,{timeout:30000});
 }
-async function browserSession(browser,account,path=url) {
-  const context=await browser.newContext({baseURL:"http://127.0.0.1:4178",locale:"pt-BR",serviceWorkers:"block",viewport:{width:1440,height:900}});
+async function browserSession(browser,account,path=url,viewport={width:1440,height:900},serviceWorkers="block",initScript) {
+  const context=await browser.newContext({baseURL:"http://127.0.0.1:4178",locale:"pt-BR",serviceWorkers,viewport});
   // Tests may never send traffic to a non-local server, even if future code
   // introduces a production integration. Emulated Auth/Firestore/Functions only.
   await context.route("**/*", route=>{
     const address=new URL(route.request().url());
     return ["127.0.0.1","localhost"].includes(address.hostname) ? route.continue() : route.abort();
   });
+  if (initScript) await context.addInitScript(initScript);
   context.setDefaultTimeout(25000);
   context.setDefaultNavigationTimeout(60000);
   const page=await context.newPage();
@@ -301,6 +303,58 @@ test("vendedor real: consulta, busca além dos quatro itens e filtro de estoque"
   } finally {await db.doc("tenants/"+tenant+"/products/new_test").delete();await db.doc("tenants/"+tenant).update({workspaceRevision:12});await seller.context.close();}
 });
 
+
+test("PDV móvel: navegação compacta, catálogo, itens e pagamentos sem gravar venda", async ({browser})=>{
+  const seller=await browserSession(browser,accounts.seller,"/#/login",{width:360,height:800});
+  try {
+    const page=seller.page;
+    await expect(page).toHaveURL(/#\/app$/,{timeout:60000});
+    const bar=page.locator(".orbita-mobile-workspace-bar");
+    const fullHeader=page.locator(".orbita-workspace-header");
+    const nav=page.getByRole("navigation",{name:"Etapas da venda"});
+    await expect(bar).toBeVisible();
+    await expect(nav).toBeVisible();
+    await expect(page.getByRole("button",{name:"Pesquisar produtos",exact:true})).toBeVisible({timeout:60000});
+    await nav.getByRole("button",{name:"Produtos",exact:true}).click();
+    await page.evaluate(()=>window.scrollBy(0,400));
+    await expect.poll(()=>fullHeader.evaluate(el=>el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(54);
+    await expect.poll(()=>bar.evaluate(el=>Math.round(el.getBoundingClientRect().top))).toBe(0);
+    await page.getByRole("button",{name:"Pesquisar produtos",exact:true}).click();
+    await page.getByRole("searchbox",{name:"Pesquisar produtos"}).fill("Produto 22");
+    await page.getByRole("button",{name:"Adicionar Produto 22",exact:true}).click();
+    await nav.getByRole("button",{name:"Itens (1)",exact:true}).click();
+    await expect(page.locator('[data-pos-card="items"]').getByRole("button",{name:"Produto 22",exact:true})).toBeVisible();
+    await nav.getByRole("button",{name:"Pagamentos (0)",exact:true}).click();
+    await expect(page.locator('[data-pos-card="payments"]')).toBeInViewport();
+    await expect(page.getByRole("button",{name:"Confirmar e registrar venda",exact:true})).toBeDisabled();
+    await bar.getByRole("button",{name:"Voltar ao topo"}).click();
+    await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
+    await expect(fullHeader).toBeInViewport();
+    await nav.getByRole("button",{name:"Produtos",exact:true}).click();
+    await page.getByRole("button",{name:"Lista",exact:true}).click();
+    await expect(page.getByRole("button",{name:"Adicionar Produto 22",exact:true})).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.setViewportSize({width:320,height:720});
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await bar.getByRole("button",{name:"Menu do vendedor",exact:true}).click();
+    await expect(page.getByRole("dialog",{name:"Menu do vendedor"})).toBeVisible();
+  } finally { await seller.context.close(); }
+});
+
+test("Órbit móvel: card compacto, escuta e sugestões preservadas ao minimizar e mover", async ({browser})=>{
+  const {db}=await adminServices();
+  const owner=await browserSession(browser,accounts.owner,"/#/login",{width:390,height:844});
+  try {
+    const page=owner.page;
+    const before=await db.collection("tenants/"+tenant+"/products").get();
+    await expect(page).toHaveURL(/#\/app$/,{timeout:60000});
+    await page.getByRole("button",{name:"Abrir menu",exact:true}).click();
+    await page.locator("aside").getByRole("button",{name:"Produtos",exact:true}).click();
+    await exerciseProductVoiceWindow(page);
+    const after=await db.collection("tenants/"+tenant+"/products").get();
+    expect(after.docs.map(doc=>[doc.id,doc.data()])).toEqual(before.docs.map(doc=>[doc.id,doc.data()]));
+  } finally { await owner.context.close(); }
+});
 
 test("backup manual do proprietário: download, módulos especializados e prévia sem alterar Firebase", async ({browser})=>{
   const {db}=await adminServices();
@@ -800,3 +854,180 @@ test("entrada pública Google e workspace DEV isolado do comercial", async ({bro
 function assertProfiles(snapshot) {
   expect(snapshot.get("profiles")).toEqual({commercial:false,developer:true});
 }
+
+test("Órbit DEV: autorização, sessão compacta, sugestão e documentação", async ({browser})=>{
+  const {db}=await adminServices();
+  const ref=db.doc("developerContributors/"+accounts.developer.uid);
+  await ref.set({status:"pending",githubUsername:"developer-e2e",branchName:"dev-orbita-developer-e2e",githubAccessStatus:"simulated"});
+  const {page,context}=await browserSession(browser,accounts.developer,"/#/desenvolvedores/portal",{width:390,height:844});
+  try {
+    const trigger=page.getByRole("button",{name:"Órbit por voz · DEV",exact:true});
+    await expect(page.getByText("Solicitação pendente de aprovação", {exact:true})).toBeVisible();
+    await expect(trigger).toHaveCount(0);
+    await ref.update({status:"active"});
+    await page.getByRole("button",{name:"Atualizar situação",exact:true}).click();
+    await expect(trigger).toBeVisible();
+    await page.evaluate(()=>{
+      window.__developerVoice={starts:0,current:null};
+      window.SpeechRecognition=class {
+        start(){window.__developerVoice.starts++;window.__developerVoice.current=this;}
+        stop(){queueMicrotask(()=>this.onend?.());}
+        abort(){queueMicrotask(()=>this.onend?.());}
+      };
+    });
+    await trigger.click();
+    const compact=page.getByRole("region",{name:"Órbit DEV compacto"});
+    await expect(compact).toBeVisible();
+    await expect(compact.getByText(/Simulação local/)).toBeVisible();
+    await compact.getByRole("button",{name:"Ativar microfone"}).click();
+    await expect.poll(()=>page.evaluate(()=>window.__developerVoice.starts)).toBe(1);
+    await page.evaluate(()=>{
+      const result=Object.assign([{transcript:"corrigir erro no estoque"}],{isFinal:true});
+      window.__developerVoice.current.onresult({results:[result],resultIndex:0});
+    });
+    await expect(compact.getByText("corrigir erro no estoque",{exact:true})).toBeVisible();
+    await compact.getByRole("button",{name:"Expandir Órbit"}).click();
+    const expanded=page.getByRole("dialog",{name:"Órbit — Desenvolvimento"});
+    await expect(expanded.getByRole("button",{name:"Parar microfone"})).toBeVisible();
+    await expanded.getByRole("button",{name:"Aceitar fala"}).click();
+    await expect(expanded.getByLabel("Solicitação de desenvolvimento")).toHaveValue("corrigir erro no estoque");
+    await expanded.getByLabel("Critérios de aceite").fill("Reproduzir e validar estoque no emulador");
+    await expanded.getByRole("button",{name:"Voltar ao card compacto"}).click();
+    await compact.getByRole("button",{name:"Abrir documentação"}).click();
+    const minimized=page.getByRole("region",{name:"Órbit DEV recolhido"});
+    await expect(minimized).toBeVisible();
+    await expect(minimized.getByRole("status")).toContainText("Microfone ativo");
+    await expect(page.getByRole("heading",{name:"Documentação do desenvolvedor Órbita"})).toBeVisible();
+    await minimized.getByRole("button",{name:"Reabrir Órbit DEV"}).click();
+    await compact.getByRole("button",{name:"Expandir Órbit"}).click();
+    await expect(expanded.getByLabel("Critérios de aceite")).toHaveValue("Reproduzir e validar estoque no emulador");
+    await expect(expanded.getByRole("button",{name:"Copiar resumo para revisão do PR"})).toHaveCount(0);
+    await expect.poll(()=>page.evaluate(()=>window.__developerVoice.starts)).toBe(1);
+    await ref.update({status:"inactive"});
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await expect(trigger).toHaveCount(0);
+    await expect(expanded).toHaveCount(0);
+  } finally {await context.close();await ref.delete();}
+});
+
+test("ADM e VENDAS: troca de conta, cabeçalho compacto e sessões separadas por perfil", async ({browser})=>{
+  const owner = await browserSession(browser,accounts.owner,"/#/login",{width:650,height:800},"allow",()=>{
+    Object.defineProperty(navigator,"install",{value:undefined, configurable:true});
+    Object.defineProperty(navigator,"getInstalledRelatedApps",{value:async()=>[{platform:"webapp",id:location.origin+"/"}],configurable:true});
+  });
+  const {page,context} = owner;
+  try {
+    await expect(page).toHaveURL(/#\/app$/,{timeout:60000});
+    await page.getByRole("button",{name:"Abrir menu",exact:true}).click();
+    await page.locator("aside").getByRole("button",{name:"Produtos",exact:true}).click();
+    const header = page.locator(".orbita-workspace-header");
+    await expect(header.getByRole("button",{name:"Órbit por voz"})).toBeVisible();
+    await expect(header.getByRole("link",{name:"Instalar ADM"})).toHaveCount(0);
+    await expect.poll(()=>header.evaluate(el=>el.getBoundingClientRect().height)).toBeLessThan(100);
+    await header.getByRole("button",{name:"Mais ferramentas"}).click();
+    await expect(header.getByRole("link",{name:"Instalar ADM"})).toHaveCount(0);
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await page.getByRole("button",{name:"Abrir menu",exact:true}).click();
+    const ownerMenu = page.locator("aside");
+    await expect(ownerMenu.getByRole("link",{name:"Instalar ADM"})).toBeVisible();
+    const admUrl = await ownerMenu.getByRole("link",{name:"Instalar ADM"}).getAttribute("href");
+    const sellerInstallUrl = await ownerMenu.getByRole("link",{name:"Instalar VENDAS"}).getAttribute("href");
+    expect(sellerInstallUrl).toContain("/vendedor/"+tenant+"/");
+    expect(sellerInstallUrl).toContain("install=1");
+    const admPage = await context.newPage();
+    await admPage.goto(admUrl);
+    await expect(admPage.locator("#workspace-content").getByText("Distribuidora E2E",{exact:true})).toBeVisible({timeout:60000});
+    await expect(admPage.locator('link[rel="manifest"]')).toHaveAttribute("href",/workspace-manifest\.webmanifest/,{timeout:60000});
+    const admManifest = await admPage.evaluate(async () => (await fetch(document.querySelector('link[rel="manifest"]').href)).json());
+    expect(admManifest.name).toBe("Órbita ADM - Distribuidora E2E");
+    expect(admManifest.id).toContain(tenant);
+    expect(admManifest.scope).toBe("/adm/"+tenant+"/");
+    expect(admManifest.start_url).not.toContain("install=1");
+    // Simulate the browser's native, one-shot install invitation. The browser
+    // UI itself cannot be forced in headless tests.
+    const installDialog = admPage.getByRole("dialog",{name:"Aplicativos"});
+    await expect(installDialog).toBeVisible();
+    await expect(installDialog.getByRole("status")).toContainText("instalação anterior");
+    await expect(installDialog.getByRole("button",{name:"Instalar agora"})).toBeDisabled();
+    await admPage.evaluate(()=>{
+      window.__testInstallCalls = 0;
+      const event = new Event("beforeinstallprompt",{cancelable:true});
+      Object.defineProperties(event,{
+        prompt:{value:()=>{ window.__testInstallCalls++; return Promise.resolve(); }},
+        userChoice:{value:Promise.resolve({outcome:"accepted"})}
+      });
+      window.dispatchEvent(event);
+    });
+    await installDialog.getByRole("button",{name:"Instalar agora"}).click();
+    await expect.poll(()=>admPage.evaluate(()=>window.__testInstallCalls)).toBe(1);
+    await expect(installDialog).toHaveCount(0);
+    // Same browser context, different named Firebase App, no shared owner identity.
+    const sellerUrl = await ownerMenu.getByRole("link",{name:"Abrir VENDAS"}).getAttribute("href");
+    const sellerPage = await context.newPage();
+    expect(sellerUrl).not.toContain("install=1");
+    await login(sellerPage,accounts.seller,sellerInstallUrl,true);
+    await expect(sellerPage.getByRole("navigation",{name:"Etapas da venda"})).toBeVisible({timeout:60000});
+    await expect(sellerPage.locator('link[rel="manifest"]')).toHaveAttribute("href",/workspace-manifest\.webmanifest/,{timeout:60000});
+    const sellerManifest = await sellerPage.evaluate(async () => (await fetch(document.querySelector('link[rel="manifest"]').href)).json());
+    expect(sellerManifest.name).toBe("Órbita VENDAS - Distribuidora E2E");
+    expect(sellerManifest.id).not.toBe(admManifest.id);
+    expect(sellerManifest.scope).toBe("/vendedor/"+tenant+"/");
+    await expect(sellerPage.getByRole("dialog",{name:"Aplicativos"})).toBeVisible();
+    await sellerPage.getByRole("button",{name:"Agora não"}).click();
+    const sellerHeader = sellerPage.locator(".orbita-workspace-header");
+    await expect(sellerHeader.getByRole("button",{name:"Instalar VENDAS"})).toHaveCount(0);
+    // The prompt is captured while the menu is still closed, and the next
+    // click in the seller menu invokes it directly.
+    await sellerPage.evaluate(()=>{
+      window.__testInstallCalls=0;
+      const event = new Event("beforeinstallprompt",{cancelable:true});
+      Object.defineProperties(event,{
+        prompt:{value:()=>{window.__testInstallCalls++;return Promise.resolve();}},
+        userChoice:{value:Promise.resolve({outcome:"accepted"})}
+      });
+      window.dispatchEvent(event);
+    });
+    await sellerPage.getByRole("button",{name:"Menu do vendedor",exact:true}).click();
+    const sellerMenu = sellerPage.getByRole("dialog",{name:"Menu do vendedor"});
+    await sellerMenu.getByRole("button",{name:"Instalar VENDAS"}).click();
+    await expect.poll(()=>sellerPage.evaluate(()=>window.__testInstallCalls)).toBe(1);
+    await expect(sellerMenu.getByRole("button",{name:"Instalar VENDAS"})).toHaveCount(0);
+    await expect(sellerMenu.getByRole("link",{name:"Abrir ADM"})).toBeVisible();
+    await expect(sellerMenu.getByText("VENDAS · Já instalado")).toBeVisible();
+    await expect(sellerMenu.getByRole("button",{name:"Instalar ADM"})).toHaveCount(0);
+    await expect(ownerMenu.getByText("VENDAS · Já instalado")).toBeVisible();
+    await admPage.reload();
+    await expect(admPage.locator("#workspace-content").getByText("Distribuidora E2E",{exact:true})).toBeVisible({timeout:60000});
+    await page.goto("/#/login");
+    await expect(page.getByRole("button",{name:"Continuar com esta conta"})).toBeVisible();
+    await page.getByRole("button",{name:"Entrar com outra conta"}).click();
+    await expect(page.getByRole("button",{name:"Continuar com Google"})).toBeVisible();
+    await sellerPage.reload();
+    await expect(sellerPage.getByRole("navigation",{name:"Etapas da venda"})).toBeVisible({timeout:60000});
+  } finally { await context.close(); }
+});
+
+test("proprietário solicita instalação direta de VENDAS sem assumir o perfil do vendedor", async ({browser})=>{
+  const {page,context} = await browserSession(browser,accounts.owner,"/#/login",{width:650,height:800},"allow",()=>{
+    Object.defineProperty(navigator,"install",{value:async options=>{ window.__directInstall=options; return {}; },configurable:true});
+  });
+  try {
+    await page.getByRole("button",{name:"Abrir menu",exact:true}).click();
+    const ownerMenu = page.locator("aside");
+    await ownerMenu.getByRole("button",{name:"Instalar VENDAS"}).click();
+    await expect.poll(()=>page.evaluate(()=>window.__directInstall?.manifestId)).toBe("http://127.0.0.1:4178/vendedor/?tenant="+tenant);
+    await expect.poll(()=>page.evaluate(()=>new URL(window.__directInstall.manifest).searchParams.get("role"))).toBe("seller");
+    await expect(ownerMenu.getByText("VENDAS · Já instalado")).toBeVisible();
+    await expect(ownerMenu.getByRole("button",{name:"Instalar ADM"})).toBeVisible();
+    const sellerUrl=await ownerMenu.getByRole("link",{name:"Abrir VENDAS"}).getAttribute("href");
+    const sellerPage=await context.newPage();
+    // The shortcut is not a grant of access. An owner-only account is denied in the seller app.
+    await login(sellerPage,accounts.owner,sellerUrl,true);
+    await expect(sellerPage.getByRole("heading",{name:"Conta incompatível com este atalho"})).toBeVisible();
+    await expect(sellerPage.getByRole("navigation",{name:"Etapas da venda"})).toHaveCount(0);
+    await sellerPage.getByRole("button",{name:"Entrar com outra conta"}).click();
+    await login(sellerPage,accounts.seller,sellerUrl,true);
+    await expect(sellerPage.getByRole("navigation",{name:"Etapas da venda"})).toBeVisible();
+    await expect(ownerMenu.getByRole("button",{name:"Instalar ADM"})).toBeVisible();
+  } finally { await context.close(); }
+});

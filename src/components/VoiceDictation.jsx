@@ -34,6 +34,7 @@ function dispatchVoiceListeningChange(id, listening) {
 export function VoiceDictation({
   onTranscript,
   onUtterance,
+  onFinalTranscript,
   label = "Ativar Orbit",
   activeLabel = "Parar Orbit",
   onListeningChange,
@@ -56,13 +57,14 @@ export function VoiceDictation({
   onClearRecognition,
   controlRef,
   onStatusChange,
+  language = "pt-BR",
 }) {
   const voiceInstanceId = useId();
   // SpeechRecognition handlers outlive a render. Always deliver to the latest committed callbacks.
-  const callbacksRef = useRef({ onTranscript, onUtterance, formatTranscript, onListeningChange, onNewSession });
+  const callbacksRef = useRef({ onTranscript, onUtterance, onFinalTranscript, formatTranscript, onListeningChange, onNewSession });
   useLayoutEffect(() => {
-    callbacksRef.current = { onTranscript, onUtterance, formatTranscript, onListeningChange, onNewSession };
-  }, [onTranscript, onUtterance, formatTranscript, onListeningChange, onNewSession]);
+    callbacksRef.current = { onTranscript, onUtterance, onFinalTranscript, formatTranscript, onListeningChange, onNewSession };
+  }, [onTranscript, onUtterance, onFinalTranscript, formatTranscript, onListeningChange, onNewSession]);
   const [listening, setListening] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => { onStatusChange?.(message); }, [message, onStatusChange]);
@@ -468,7 +470,10 @@ export function VoiceDictation({
         if (!activeRef.current) { resolve(false); return; }
         if (accepted && sessionFinal) {
           transcriptRef.current = [transcriptRef.current, sessionFinal].filter(Boolean).join(" ").trim();
-          for (const part of reportedParts) callbacksRef.current.onUtterance?.(part);
+          for (const part of reportedParts) {
+            callbacksRef.current.onUtterance?.(part);
+            if (voiceState.enabled && enrolled?.embeddings?.length) callbacksRef.current.onFinalTranscript?.(part);
+          }
           const formatted = callbacksRef.current.formatTranscript(sessionFinal);
           setConversation((items) => [
             ...items,
@@ -582,7 +587,7 @@ export function VoiceDictation({
       recorder.start(500);
     }
     recognitionRef.current = recognition;
-    recognition.lang = "pt-BR";
+    recognition.lang = language;
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
@@ -612,6 +617,9 @@ export function VoiceDictation({
         return;
       }
       if (newFinalParts.length) {
+        // Unfiltered final segments are safe to review immediately. Verification-mode
+        // segments are delivered only after the local voice check in finishRecognition.
+        for (const part of newFinalParts) callbacksRef.current.onFinalTranscript?.(part);
         const formatted = callbacksRef.current.formatTranscript(newFinalParts.join(" "));
         setConversation((items) => [...items, { role: "user", text: formatted }].slice(-8));
       }

@@ -7,6 +7,7 @@ import {
 import DemoAccess from "./DemoAccess";
 import Auth from "./Auth";
 import EmployeeLogin from "./EmployeeLogin";
+import { workspaceAppRequest } from "../domain/workspaceApp.js";
 import { employeeLoginPath } from "../domain/employeeAccess.js";
 import { Signup } from "./Signup";
 import { isFirebase } from "../infrastructure/firebase";
@@ -32,11 +33,12 @@ export function PublicSite() {
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
-  const employeeRoute = Boolean(employeeLoginPath(route));
+  const appRequest = workspaceAppRequest(window.location);
+  const employeeRoute = Boolean(employeeLoginPath(route) || (appRequest?.role === "seller" && appRequest.store));
   const form =
     employeeRoute ? (
-      isFirebase ? <EmployeeLogin key={route} /> : <DemoAccess key={route} storeLoginPath={employeeLoginPath(route)} />
-    ) : ["login","administracao/login"].includes(route) ? (
+      isFirebase ? <EmployeeLogin key={route} storePath={appRequest?.store || undefined} /> : <DemoAccess key={route} storeLoginPath={employeeLoginPath(route)} />
+    ) : (["login","administracao/login"].includes(route) || appRequest) ? (
       isFirebase ? <Auth key={route} area={route === "administracao/login" ? "admin" : "client"}/> : <DemoAccess />
     ) : route === "admin-setup" && !isFirebase ? (
       <DemoAccess mode="setup" />
@@ -44,7 +46,7 @@ export function PublicSite() {
       isFirebase ? <Auth /> : <Signup />
     ) : null;
 
-  const authOwnsLayout = isFirebase && (employeeRoute || route === "login" || route === "administracao/login" || route === "register");
+  const authOwnsLayout = isFirebase && (employeeRoute || route === "login" || route === "administracao/login" || route === "register" || appRequest);
 
   const features = [
     { icon: Package, title: t("publicSite.feature.products.title"), description: t("publicSite.feature.products.description") },

@@ -6,11 +6,13 @@ const files = [
   "src/App.jsx",
   "src/pages/Platform.jsx",
   "src/components/SidebarNavigation.jsx",
+  "src/components/WorkspaceAppActions.jsx",
   "src/components/AppVersion.jsx",
   "src/pages/PartnerLanding.jsx",
   "src/pages/Auth.jsx",
   "src/pages/DeveloperLanding.jsx",
   "src/components/DeveloperProjects.jsx",
+  "src/components/DeveloperVoiceAssistant.jsx",
   "src/components/ReferralNotice.jsx",
   "src/pages/PartnerPortal.jsx",
   "src/pages/PublicSite.jsx",
@@ -20,10 +22,11 @@ const files = [
   "src/components/QuoteSimulator.jsx",
 ];
 const locales = ["pt-BR", "en", "ja"];
+const workspaceInstall = JSON.parse(fs.readFileSync("src/locales/workspace-install.json", "utf8"));
 const dictionaries = Object.fromEntries(
   locales.map((locale) => [
     locale,
-    { ...JSON.parse(fs.readFileSync(path.join("src/locales", `${locale}.json`), "utf8")), sidebar:sidebarTranslations[locale] },
+    { ...JSON.parse(fs.readFileSync(path.join("src/locales", `${locale}.json`), "utf8")), sidebar:sidebarTranslations[locale], workspaceInstall:workspaceInstall[locale] },
   ]),
 );
 const keyPattern = /(?:\bt|i18n\.t)\(\s*["'`]([^"'`$]+)["'`]/g;
@@ -37,7 +40,7 @@ for (const file of files) {
   const source = fs.readFileSync(file, "utf8");
   for (const match of source.matchAll(keyPattern)) {
     const key = match[1];
-    if (key.endsWith(".") || !/^(partner|partnerLanding|partnerPortal|publicSite|commercialPlans|publicCatalog|authPage|access|developerWorkspace|developerPublic|developerProjects|referral|support|quote|sidebar)\./.test(key)) continue;
+    if (key.endsWith(".") || !/^(partner|partnerLanding|partnerPortal|publicSite|commercialPlans|publicCatalog|authPage|access|developerWorkspace|developerPublic|developerProjects|developerVoice|referral|support|quote|sidebar|workspaceInstall)\./.test(key)) continue;
     for (const locale of locales) {
       const value = lookup(dictionaries[locale], key);
       if (value === undefined || value === null || value === "") {
@@ -45,6 +48,11 @@ for (const file of files) {
       }
     }
   }
+}
+const voiceKeys = ["onboarding","local","module","fix","quality","pr","deploy"];
+for (const locale of locales) {
+  for (const id of voiceKeys) if (!lookup(dictionaries[locale], "developerVoice.topics."+id)) errors.push(locale+": missing developerVoice.topics."+id);
+  for (const id of ["listening","stopped","start","stop","compact","expand","simulation","reviewOnly","openGuide","openInventory"]) if (!lookup(dictionaries[locale], "developerVoice."+id)) errors.push(locale+": missing developerVoice."+id);
 }
 const conditionalPartnerAuthKeys = ["partnerEyebrow", "partnerHeadline", "partnerDescription", "partnerAreaLabel", "partnerEmailTitle", "partnerRegisterTitle", "partnerPasswordTitle"];
 for (const locale of locales) {

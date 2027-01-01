@@ -1,3 +1,4 @@
+import { PlatformDelegationAdmin } from "../components/PlatformDelegation";
 import { ClientSimulationOffice } from "../components/ClientSimulationOffice.jsx";
 import { FunctionsInventory } from "../components/FunctionsInventory";
 import { AgendaAdministration } from "./PlatformAgenda";
@@ -290,6 +291,7 @@ export function Platform({ user, section = "overview", onMembershipChanged, onNa
 
 
 </>}
+      {section === "developers" && user.platformAdmin && <PlatformDelegationAdmin />}
       {section === "developers" && <Card title="Desenvolvedores Órbita">
         <FunctionsInventory admin />
         <div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-300">Analise solicitações de sócios e gerencie os perfis ativos. Somente a administração da plataforma pode aprovar ou desativar um perfil.</p><Button secondary disabled={developerLoading} onClick={reloadDevelopers}>{developerLoading ? "Atualizando…" : "Atualizar lista"}</Button></div>

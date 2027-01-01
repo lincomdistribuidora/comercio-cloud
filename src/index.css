@@ -330,3 +330,5 @@ html[data-orbita-text-reflow] .studio-scene-panel,
 html[data-orbita-text-reflow] .studio-scene-panel[data-collapsed="true"] { position: static; max-height: none; overflow: visible; }
 html[data-orbita-text-reflow] .studio-scene-header,
 html[data-orbita-text-reflow] .studio-scene-panel[data-collapsed="true"] .studio-scene-header { position: static; }
+
+html[data-orbita-text-reflow] .orbita-mobile-workspace-bar { position: relative; }

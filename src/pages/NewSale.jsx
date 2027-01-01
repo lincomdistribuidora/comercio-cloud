@@ -11,7 +11,7 @@ import { SellerPosPanel } from "../components/SellerPosPanel";
 import "../components/SellerPosLayout.css";
 import { SaleProductCatalog } from "../components/SaleProductCatalog";
 import { salePriceSummary } from "../../functions/src/domain/paymentPrices.js";
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { Minus, Plus, Trash2, Package, ShoppingBag, Wallet } from "lucide-react";
 import { ProductImage } from "../components/ProductImage";
 import { VoicePanel, VoicePanelClose } from "../components/VoicePanel";
 import { VoiceDictation } from "../components/VoiceDictation";
@@ -38,6 +38,22 @@ function CatalogPanel({ sellerMode, simulation, children }) {
 function SaleSummaryPanel({ sellerMode, simulation, title, panelId, children }) {
   if (sellerMode) return <SellerPosPanel title={title} panelId={panelId} simulation={simulation}>{children}</SellerPosPanel>;
   return <section className="space-y-3"><h3 className="font-semibold">{title}</h3>{children}</section>;
+}
+function MobileSaleNavigation({ items, payments }) {
+  const { t } = useTranslation();
+  function goTo(panelId) {
+    const panel = document.querySelector('.seller-pos-screen [data-pos-card="' + panelId + '"]');
+    if (!panel) return;
+    window.dispatchEvent(new CustomEvent("orbita:open-pos-panel", {detail:panelId}));
+    requestAnimationFrame(() => {
+      panel.scrollIntoView({block:"start", behavior:"instant"});
+      panel.querySelector(".seller-pos-panel-heading")?.focus({preventScroll:true});
+    });
+  }
+  return <nav aria-label={t("mobilePos.navigation")} className="seller-pos-mobile-nav">
+    {[["catalog", Package, t("mobilePos.products")], ["items", ShoppingBag, t("mobilePos.items", {count:items})], ["payments", Wallet, t("mobilePos.payments", {count:payments})]].map(([id, Icon, label]) =>
+      <button key={id} type="button" onClick={() => goTo(id)} className="min-w-0 rounded-lg border border-slate-400/40 px-1 py-2 text-xs font-semibold"><Icon size={18} className="mx-auto mb-1" aria-hidden="true"/>{label}</button>)}
+  </nav>;
 }
 function ClearSaleEntries({ kind, target, setTarget, onConfirm }) {
   const label = kind === "items" ? "itens da venda" : "pagamentos";
@@ -397,7 +413,7 @@ export function NewSale({
   const SaleContainer = sellerMode ? PlainSaleSection : Card;
   const ManualContainer = sellerMode ? PlainSaleSection : Card;
   const VoiceContainer = sellerMode ? CompactVoiceSection : Card;
-  const totals = <div className={sellerMode ? "grid grid-cols-3 gap-2" : "grid gap-2 sm:grid-cols-3"} aria-live="polite">
+  const totals = <div className={sellerMode ? "seller-pos-totals grid grid-cols-3 gap-2" : "grid gap-2 sm:grid-cols-3"} aria-live="polite">
         {[["Total",total,"border-cyan-500 bg-cyan-500/10"],["Total pago",paid,"border-emerald-500 bg-emerald-500/10"],
           ["Restante",Math.max(0,total-paid),total > paid ? "border-red-500 bg-red-500/10 text-red-700 dark:text-red-300" : "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"]].map(([label,value,style]) =>
           <div key={label} className={"rounded-xl border-2 p-3 " + style}><p className="text-xs font-semibold uppercase">{label}</p><p className="text-xl font-bold">{m(value)}</p></div>)}
@@ -453,6 +469,7 @@ export function NewSale({
                 </div>
               </VoiceContainer>}
               <ManualContainer title="Lançamento manual" collapsible defaultOpen description="Selecione produtos e ajuste as quantidades diretamente nos cards.">
+                {sellerMode && !simulation && <MobileSaleNavigation items={items.length} payments={draft.payments.length}/>}
                 <div className={sellerMode ? "seller-pos-columns" : "grid gap-4 lg:grid-cols-12"}>
                   <div className={sellerMode ? "seller-pos-catalog" : "space-y-4 lg:col-span-7"} id="sale-product-catalog">
                     <CatalogPanel sellerMode={sellerMode} simulation={simulation}>
@@ -609,7 +626,7 @@ export function NewSale({
         {confirmOpen && <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
           onClick={e => { if (e.target === e.currentTarget && !busy) setConfirmOpen(false); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="confirm-sale-title"
-            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-400/30 bg-surface p-5 shadow-xl">
+            className="max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-slate-400/30 bg-surface p-5 shadow-xl">
             <h2 id="confirm-sale-title" className="text-lg font-semibold">Confirmar venda</h2>
             <p>{customer?.name || t("sales.walkIn")}</p>
             <p>Total <b>{m(total)}</b> · Pago <b>{m(paid)}</b></p>
@@ -619,7 +636,7 @@ export function NewSale({
               <span>Confirme a entrega do troco de <b>{m(change)}</b> ao cliente.</span>
             </label>}
             {stockImpact.length > 0 && <p className="text-amber-500">Esta venda deixará estoque negativo.</p>}
-            <form onSubmit={confirm} className="flex justify-end gap-2">
+            <form onSubmit={confirm} className="flex flex-wrap justify-end gap-2">
               <Button type="button" secondary disabled={busy} onClick={() => setConfirmOpen(false)}>Voltar</Button>
               <Button autoFocus disabled={busy || remaining !== 0 || (change > 0 && !changeDelivered)}>{u("finish")}</Button>
             </form>

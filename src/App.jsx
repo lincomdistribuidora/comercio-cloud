@@ -3,13 +3,16 @@ import { Expenses } from "./pages/Expenses";
 import { ReceiptText, Clapperboard } from "lucide-react";
 import { companyThemes } from "../functions/src/domain/companyThemes.js";
 import { SellerCalculatorTools } from "./components/SellerCalculatorTools";
-import { SellerInstallButton } from "./components/SellerInstallButton";
+import { WorkspaceAppActions, WorkspaceAppInstallProvider } from "./components/WorkspaceAppActions";
+import { workspaceAppRequest, workspaceAppScope } from "./domain/workspaceApp.js";
 import { isSellerAppPath } from "./domain/sellerApp.js";
 import { StoreCommunication } from "./pages/StoreCommunication";
 import { sellerPageAllowed } from "../functions/src/domain/sellerWorkspaceAccess.js";
 import { employeeLoginUrl, employeePathFromLocation } from "./domain/employeeAccess.js";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ReferralNotice } from "./components/ReferralNotice";
+import { initialProductVoiceWindow, productVoiceWindow } from "./domain/productVoiceWindow.js";
+import { MobileWorkspaceBar } from "./components/MobileWorkspaceBar";
 import { WorkspaceNavigator, workspacePageLabel } from "./components/WorkspaceNavigator";
 import { SkipToContent } from "./components/SkipToContent";
 import { usabilityLanguage } from "./domain/workspaceUsability";
@@ -80,6 +83,7 @@ import {
   Truck,
   Menu,
   Bot,
+  Ellipsis,
   ChevronLeft,
   ShieldCheck,
   FolderOpen,
@@ -207,7 +211,7 @@ export default function App() {
   const lastPageUserUid = useRef("");
   // Contexto em cache mantém o shell e o menu visíveis enquanto as associações são atualizadas.
   const workspaceLoading = w.user === undefined ||
-    (w.membershipsLoading && !w.tenant && !platformMode) ||
+    (w.membershipsLoading && !w.tenant && (!platformMode || workspaceAppRequest(window.location))) ||
     Boolean(w.user && w.tenant && !appData && w.pageLoading);
   useEffect(() => {
     let active = true;
@@ -304,14 +308,17 @@ export default function App() {
     [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("orbita:sidebar-collapsed") === "true");
   const [platformSidebarCollapsed, setPlatformSidebarCollapsed] = useState(() => localStorage.getItem("orbita:platform-sidebar-collapsed") === "true");
   const [sellerMenuOpen, setSellerMenuOpen] = useState(false);
+  const [headerToolsOpen, setHeaderToolsOpen] = useState(false);
   const [sellerSection, setSellerSection] = useState("sale");
   const [sellerVisit, setSellerVisit] = useState(0);
   const [sellerSaleStep, setSellerSaleStep] = useState(0);
   const [editingSaleName, setEditingSaleName] = useState("");
   const [saleTrail, setSaleTrail] = useState([]);
   const [sellerVoiceOpen, setSellerVoiceOpen] = useState(false);
-  const [productVoiceOpen, setProductVoiceOpen] = useState(false);
-  const [productVoiceMinimized, setProductVoiceMinimized] = useState(false);
+  const [productVoiceState, dispatchProductVoice] = useReducer(productVoiceWindow, initialProductVoiceWindow);
+  useEffect(() => {
+    dispatchProductVoice("close");
+  }, [w.user?.uid, w.tenantId]);
   useEffect(() => {
     const onHeaderInteraction = (event) => {
       const target = event.target;
@@ -363,10 +370,12 @@ export default function App() {
     const openBusinesses = params.get("orbitaAfterLogin") === "businesses";
     params.delete("orbitaAfterLogin");
     const query = params.toString();
+    const request = workspaceAppRequest(window.location);
+    const appPath = request && workspaceAppScope(request.role, request.tenant);
     window.history.replaceState(
       null,
       "",
-      `${employeePathFromLocation(window.location) ? (isSellerAppPath(window.location.pathname) ? "/vendedor/" : "/") : window.location.pathname}${query ? `?${query}` : ""}#/app`,
+      `${appPath || (employeePathFromLocation(window.location) ? (isSellerAppPath(window.location.pathname) ? "/vendedor/" : "/") : window.location.pathname)}${query ? `?${query}` : ""}#/app`,
     );
     const sameSessionUser = lastPageUserUid.current === currentUserUid;
     lastPageUserUid.current = currentUserUid;
@@ -397,7 +406,7 @@ export default function App() {
   }, [currentUserUid, isPlatformAdmin]);
   const commitNavigation = useCallback((next, returnTo = null) => {
     if (!next || next === page) return;
-    setProductVoiceOpen(false);
+    dispatchProductVoice("close");
     pageScrollPositions.current[page] = window.scrollY;
     if (w.data && w.user?.uid && w.tenantId) {
       const key = `${w.user.uid}:${w.tenantId}:${page}`;
@@ -478,13 +487,18 @@ export default function App() {
     return <LoadingSplash tenantId={w.tenantId} settings={appData?.settings} message={t("loading")} />;
   if (!w.user) return (
     <>
-      {isSellerAppPath(window.location.pathname) && <div className="fixed right-4 top-4 z-50"><SellerInstallButton /></div>}
       <Suspense fallback={<main className="grid min-h-screen place-items-center"><p role="status" aria-live="polite">{t("loading")}</p></main>}>
         <PublicSite theme={theme} toggleTheme={toggleTheme} />
       </Suspense>
     </>
   );
   if (isFirebase && /^#\/?administracao\/login(?:\?|$)/.test(window.location.hash) && !w.user.platformAdmin) return <main className="mx-auto max-w-xl space-y-5 p-8"><h1 className="text-2xl font-bold">{t("access.admin.title")}</h1><p role="alert">{t("access.adminDenied")}</p><Button onClick={()=>repository.logout()}>{t("logout")}</Button><a className="block text-brand underline" href="/#/app">{t("access.client.title")}</a></main>;
+  if (workspaceAppRequest(window.location) && (w.workspaceAppDenied || w.user.platformAdmin || (!w.tenant && !w.membershipsLoading))) return <main className="mx-auto max-w-lg space-y-4 p-8">
+    <h1 className="text-xl font-bold">Conta incompatível com este atalho</h1>
+    <p role="alert">Este aplicativo está vinculado a uma empresa e a um perfil específico. Entre com a conta autorizada para continuar.</p>
+    <Button onClick={async () => { await repository.logout(); window.location.reload(); }}>Entrar com outra conta</Button>
+    <a className="block text-brand underline" href="/?area=loja#/login">Acessar outras empresas</a>
+  </main>;
   if (w.employeeAccessDenied) return <main className="mx-auto max-w-lg space-y-4 p-8">
     <h1 className="text-xl font-bold">{t("employeeAccess.title")}</h1>
     <p role="alert">{t("employeeAccess.denied")}</p>
@@ -569,8 +583,9 @@ export default function App() {
           </div>
         </aside>
         <div className="min-w-0 flex-1">
-          <header className="orbita-workspace-header sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-surface/95 px-4 py-2 backdrop-blur dark:border-slate-700 sm:px-6">
-            <div className="flex min-w-0 items-center gap-2"><button type="button" className="grid size-10 shrink-0 place-items-center rounded-xl border border-current/15 lg:hidden" onClick={()=>setMobile(true)} aria-expanded={mobile} aria-label={t("menu")}><Menu size={20}/></button><SidebarToggle mode="desktop" controls="platform-sidebar" collapsed={platformSidebarCollapsed} onToggle={()=>setPlatformSidebarCollapsed(v=>!v)}/><div className="min-w-0"><p className="text-xs text-slate-500">{t("sidebar.groups.platformManagement")}</p><h2 className="font-semibold">{label(standalonePlatformPage)}</h2></div></div>
+          <MobileWorkspaceBar title={label(standalonePlatformPage)} menuLabel={t("menu")} menuOpen={mobile} onMenu={()=>setMobile(true)}/>
+          <header className="orbita-workspace-header relative lg:sticky lg:top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-surface/95 px-4 py-2 backdrop-blur dark:border-slate-700 sm:px-6">
+            <div className="hidden min-w-0 items-center gap-2 lg:flex"><SidebarToggle mode="desktop" controls="platform-sidebar" collapsed={platformSidebarCollapsed} onToggle={()=>setPlatformSidebarCollapsed(v=>!v)}/><div className="min-w-0"><p className="text-xs text-slate-500">{t("sidebar.groups.platformManagement")}</p><h2 className="font-semibold">{label(standalonePlatformPage)}</h2></div></div>
             <div className="flex items-center gap-2"><PosInfo page={standalonePlatformPage}/><NotificationControls user={w.user} tenantId=""/><button type="button" onClick={toggleTheme} aria-label={t(theme === "dark" ? "appearance.light" : "appearance.dark")} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700">{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</button></div>
           </header>
           <main id="platform-content" tabIndex={-1} className="orbita-fluid space-y-6 p-4 sm:p-6">
@@ -684,7 +699,7 @@ export default function App() {
     : null;
   const props = {
     sellerMode, sellerSection, onSaleTrailChange: setSaleTrail, onActiveSaleNameChange: setEditingSaleName, onSaleStepChange: setSellerSaleStep, sellerVoiceOpen, setSellerVoiceOpen,
-    productVoiceOpen, setProductVoiceOpen, productVoiceMinimized, setProductVoiceMinimized,
+    productVoiceState, dispatchProductVoice,
     data: w.data,
     member,
     run: w.run,
@@ -783,6 +798,7 @@ export default function App() {
     }
   }
   return (
+    <WorkspaceAppInstallProvider key={workspaceContextKey} role={sellerMode ? "seller" : member.role === "owner" && !w.user.platformAdmin ? "adm" : ""} tenant={w.tenantId} name={w.tenant.name} store={w.tenant.loginPath}>
     <PanelBackContext.Provider value={backRegistry.register}>
       <div
         className="min-h-screen lg:flex"
@@ -876,6 +892,7 @@ export default function App() {
             {!compactSidebar && <SidebarSection title={t("sidebar.groups.help")}>
               <HelpTour key={effectivePage + ":" + w.tenantId} page={effectivePage} tenantId={w.tenantId} disabled={!appData || w.busy} onStart={()=>setMobile(false)}/>
             </SidebarSection>}
+            {member.role === "owner" && !w.user.platformAdmin && <SidebarSection title={t("workspaceInstall.title")} compact={compactSidebar}><WorkspaceAppActions compact={compactSidebar}/></SidebarSection>}
             <SidebarSection title={t("sidebar.groups.preferences")} compact={compactSidebar}>
               <Preferences theme={theme} toggleTheme={toggleTheme} compact={compactSidebar}/>
               <SidebarMeta compact={compactSidebar}/>
@@ -902,6 +919,7 @@ export default function App() {
             })}
             </SidebarSection>
             <div className="mt-auto pt-3">
+              <SidebarSection title={t("workspaceInstall.title")}><WorkspaceAppActions/></SidebarSection>
               <SidebarSection title={t("sidebar.groups.preferences")}>
                 <button type="button" onClick={toggleTheme} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm hover:bg-mist">{theme === "dark" ? <Sun size={18}/> : <Moon size={18}/>} {t(theme === "dark" ? "appearance.light" : "appearance.dark")}</button>
                 <SidebarMeta/>
@@ -911,12 +929,16 @@ export default function App() {
           </aside>
         </div>}
         <main className={"min-w-0 flex-1" + (sellerMode && effectivePage === "sales" && sellerSection === "sale" ? " seller-pos-screen" : "")}>
+          <MobileWorkspaceBar title={sellerMode ? workspacePageLabel(navigationCurrent, t, navigationLanguage) : workspacePageLabel(effectivePage, t, navigationLanguage)}
+            menuLabel={t(sellerMode ? "sidebar.sellerMenu" : "menu")} menuOpen={sellerMode ? sellerMenuOpen : mobile}
+            onMenu={() => sellerMode ? setSellerMenuOpen(true) : setMobile(!mobile)}
+            onBack={!sellerMode && (backRegistry.back || shortcutReturn?.destination === page) ? goBack : undefined} backDisabled={w.busy}/>
           <header
             data-help-header
-            className={sellerMode ? "orbita-workspace-header sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-3 py-2 dark:border-slate-700 sm:px-6" : "orbita-workspace-header sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-5 lg:px-10 xl:flex-nowrap"}
+            className={"orbita-workspace-header relative lg:sticky lg:top-0 z-10 flex min-w-0 flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2 lg:px-6"}
           >
             {sellerMode && <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
-              <div className="mr-auto flex min-w-0 items-center gap-3">
+              <div className="mr-auto flex min-w-0 grow basis-auto items-center gap-2">
                 <button type="button" aria-label="Ir para Tela de Venda" title="Tela de Venda"
                   onClick={() => { if (hasModule("sales") && (effectivePage !== "sales" || sellerSection !== "sale")) navigateWorkspace("sellerSale"); }}>
                   <CompanyLogo key={w.tenantId + ":" + (appData?.settings?.logoId || "")} tenantId={w.tenantId} settings={appData?.settings} compact />
@@ -945,18 +967,20 @@ export default function App() {
                   </>}
                 </nav>
               </div>
-              <div className="mx-auto"><WorkspaceNavigator headerOnly pages={navigationPages} current={navigationCurrent} onNavigate={navigateWorkspace} /></div>
-              <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+              <div className="shrink-0"><WorkspaceNavigator headerOnly pages={navigationPages} current={navigationCurrent} onNavigate={navigateWorkspace} /></div>
+              <div className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto lg:justify-end">
               {effectivePage === "sales" && sellerSection === "sale" && <button type="button" data-voice-trigger aria-expanded={sellerVoiceOpen}
                 onClick={() => setSellerVoiceOpen(open => !open)} className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold">
                 <Bot size={19}/> <span>Órbit por voz</span>
               </button>}
+              <button type="button" aria-label="Mais ferramentas" aria-expanded={headerToolsOpen} aria-controls="seller-header-tools"
+                onClick={() => setHeaderToolsOpen(open => !open)} className="grid size-10 shrink-0 place-items-center rounded-xl border border-current/20 lg:hidden"><Ellipsis size={20}/></button>
               <SellerCalculatorTools key={"seller-calculator:" + workspaceContextKey} products={appData?.products}
                 settings={appData?.settings} onOpen={() => setSellerVoiceOpen(false)} />
-              <SellerInstallButton loginPath={w.tenant?.loginPath} />
               <ConnectionStatus key={"connection-status:" + workspaceContextKey} sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} catalog={catalogConnectionControls} />
+              <div id="seller-header-tools" className={(headerToolsOpen ? "flex " : "hidden ") + "basis-full min-w-0 flex-wrap items-center gap-2 lg:flex lg:basis-auto"}>
               <StorageStatus userId={w.user?.uid} />
-              <div className="hidden min-w-0 sm:block"><SessionGreeting user={w.user} member={member} showPhoto={false} /></div>
+              <div className="min-w-0 max-w-full"><SessionGreeting user={w.user} member={member} showPhoto={false} /></div>
               <PosInfo page={navigationCurrent} saleStep={effectivePage === "sales" ? sellerSaleStep : 0} />
               <button type="button" onClick={toggleTheme} aria-label={t(theme === "dark" ? "appearance.light" : "appearance.dark")}
                 title={t(theme === "dark" ? "appearance.light" : "appearance.dark")}
@@ -964,11 +988,12 @@ export default function App() {
                 {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
               </button>
               <button type="button" aria-label={t("sidebar.sellerMenu")} aria-expanded={sellerMenuOpen}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-400/40"
+                className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-400/40 lg:flex"
                 onClick={() => setSellerMenuOpen(true)}><Menu size={20}/></button>
               </div>
+              </div>
             </div>}
-            {!sellerMode && <div className="flex min-w-0 w-full flex-1 basis-full items-center gap-1.5 sm:gap-3 xl:basis-auto">
+            {!sellerMode && <div className="hidden min-w-0 flex-1 items-center gap-2 lg:flex">
               {!sellerMode && (backRegistry.back || shortcutReturn?.destination === page) && (
                 <button
                   type="button"
@@ -982,34 +1007,26 @@ export default function App() {
                   <span className="hidden sm:inline">{t("header.back")}</span>
                 </button>
               )}
-              {!sellerMode && <button
-                type="button"
-                aria-label={t("menu")} aria-expanded={mobile}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl lg:hidden"
-                onClick={() => setMobile(!mobile)}
-              >
-                <Menu size={20} />
-              </button>}
               {!sellerMode && <span className="min-w-0 truncate text-xs text-slate-500 dark:text-slate-300 sm:text-sm">
                 <span className="hidden sm:inline">{t("workspace")} / </span>
                 <b className="font-medium text-ink">{workspacePageLabel(effectivePage, t, navigationLanguage)}</b>
               </span>}
             </div>}
             {!sellerMode && <WorkspaceNavigator headerOnly pages={navigationPages} current={navigationCurrent} onNavigate={navigateWorkspace} />}
-            {!sellerMode && <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 xl:w-auto xl:flex-nowrap xl:flex-none">
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-1 sm:justify-end xl:flex-none">
+            {!sellerMode && <>
                 {effectivePage === "products" && <button type="button" data-voice-trigger
-                  aria-expanded={productVoiceOpen && !productVoiceMinimized}
-                  onClick={() => { setProductVoiceMinimized(false); setProductVoiceOpen(true); }}
+                  aria-expanded={["compact", "expanded"].includes(productVoiceState.view)}
+                  onClick={() => dispatchProductVoice("restore")}
                   className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold disabled:opacity-60">
                   <Bot size={19}/> <span>Órbit por voz</span>
                 </button>}
                 <ConnectionStatus key={"connection-status:" + workspaceContextKey} sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} catalog={catalogConnectionControls} />
+                <button type="button" aria-label="Mais ferramentas" aria-expanded={headerToolsOpen} aria-controls="owner-header-tools"
+                  onClick={() => setHeaderToolsOpen(open => !open)} className="ml-auto grid size-10 shrink-0 place-items-center rounded-xl border border-current/20 lg:hidden"><Ellipsis size={20}/></button>
+              <div id="owner-header-tools" className={(headerToolsOpen ? "flex " : "hidden ") + "basis-full min-w-0 flex-wrap items-center gap-2 border-t border-current/10 pt-2 lg:flex lg:border-0 lg:pt-0 xl:basis-auto"}>
                 <StorageStatus userId={w.user?.uid} />
                 <PosInfo page={navigationCurrent} />
-              </div>
-              <div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto sm:gap-3">
-                <div className="w-[min(42vw,16rem)] min-w-0 shrink-0 xl:w-56 xl:max-w-none xl:flex-none">
+                <div className="min-w-0 max-w-full lg:max-w-48">
                   <SessionGreeting user={w.user} member={member} showPhoto={compactSidebar} />
                 </div>
                 {!sellerMode && <NotificationControls user={w.user} tenantId={w.tenantId} />}
@@ -1033,7 +1050,7 @@ export default function App() {
                   <RefreshCw size={17} />
                 </button>
               </div>
-            </div>}
+            </>}
           </header>
           <div id="workspace-content" tabIndex={-1} className="w-full scroll-mt-24 p-4 lg:p-6">
             {!isFirebase && !isMirror && (
@@ -1263,6 +1280,7 @@ export default function App() {
         </div>
       )}
     </PanelBackContext.Provider>
+    </WorkspaceAppInstallProvider>
   );
 }
 

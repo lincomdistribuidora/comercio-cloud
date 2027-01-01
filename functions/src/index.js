@@ -24,6 +24,7 @@ export { commercialPlans } from "./planCatalog.js";
 export { updatesHistory } from "./updatesHistory.js";
 export { developerProjects } from "./developerProjects.js";
 export { developerContributions } from "./developerContributions.js";
+export { platformDelegation } from "./platformDelegation.js";
 export { githubDeveloperOAuthStart, githubDeveloperOAuthCallback } from "./developerGithubOAuth.js";
 export { transportEnrollment, transportManagement } from "./transportCollective.js";
 export { transportCommunications } from "./transportCommunications.js";

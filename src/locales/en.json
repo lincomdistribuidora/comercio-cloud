@@ -1219,7 +1219,14 @@
     "plansHint": "Finance is included in all plans. Monthly prices are shown in BRL; subscriptions and billing are not active yet.",
     "freeDescription": "Products, sales, inventory, team, and basic finance to try out your operation."
   },
+  "mobilePos": {
+    "navigation": "Sale sections",
+    "products": "Products",
+    "items": "Items ({{count}})",
+    "payments": "Payments ({{count}})"
+  },
   "header": {
+    "scrollTop": "Back to top",
     "back": "Back",
     "backLabel": "Back to previous screen",
     "morning": "Good morning, {{name}}",
@@ -3573,6 +3580,52 @@
       "title": "Platform administration",
       "description": "Restricted to authorized administrators.",
       "hint": "Sign in with your authorized administrator account."
+    }
+  },
+  "developerVoice": {
+    "trigger": "Órbit voice · DEV",
+    "title": "Órbit — Development",
+    "listening": "Microphone active",
+    "stopped": "Microphone off",
+    "start": "Start microphone",
+    "stop": "Stop microphone",
+    "compact": "Return to compact card",
+    "expand": "Expand Órbit",
+    "confirmClose": "Closing stops the microphone and discards this development session, including the draft and suggestions. Continue?",
+    "simulation": "Local simulation — no PR or publishing",
+    "reviewOnly": "Contribution subject to review",
+    "notice": "Dictate or type your task. Review suggestions before use; do not include tokens, passwords or customer data. Órbit provides guidance and prepares requests; it does not execute code, merge or deploy.",
+    "topic": "Development stage",
+    "pending": "Pending voice suggestion",
+    "suggestedTopic": "Suggested stage",
+    "accept": "Accept dictation",
+    "reject": "Discard",
+    "request": "Development request",
+    "placeholder": "Example: fix inventory validation in the sales module.",
+    "criteria": "Acceptance criteria",
+    "evidence": "Evidence and tests performed (unverified)",
+    "openGuide": "Open documentation",
+    "openInventory": "Open Functions inventory",
+    "copyRequest": "Copy development request",
+    "copyHandoff": "Copy PR review summary",
+    "copied": "Copied.",
+    "copyFailed": "Could not copy. Expand Órbit and copy the preview manually.",
+    "preview": "Generated text preview",
+    "compactRegion": "Compact Órbit DEV",
+    "minimizedRegion": "Minimized Órbit DEV",
+    "move": "Move Órbit card",
+    "moveHint": "Drag to move or use arrow keys",
+    "restore": "Reopen Órbit DEV",
+    "pendingCount": "Pending suggestion",
+    "minimize": "Minimize Órbit",
+    "topics": {
+      "onboarding": "Onboarding and access",
+      "local": "Local environment",
+      "module": "New module / improvement",
+      "fix": "Fix and diagnosis",
+      "quality": "Tests and quality",
+      "pr": "Contribution and PR review",
+      "deploy": "Functions and authorized deployment"
     }
   },
   "developerWorkspace": {

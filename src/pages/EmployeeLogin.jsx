@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repository } from "../application/repository";
+import { workspaceAppRequest } from "../domain/workspaceApp.js";
 import { employeePathFromLocation, employeeLoginEmail } from "../domain/employeeAccess.js";
 import { Field } from "../components/ui";
 import { LanguageSelector } from "../components/LanguageSelector";
 
 /** Funcionários entram com a conta já vinculada pelo administrador. */
-export default function EmployeeLogin() {
+export default function EmployeeLogin({ storePath }) {
   const { t } = useTranslation();
-  const path = employeePathFromLocation(window.location);
+  const path = storePath || employeePathFromLocation(window.location);
   const [email, setEmail] = useState(() => employeeLoginEmail(window.location));
   const [branding, setBranding] = useState(null);
   useEffect(() => {
@@ -36,6 +37,12 @@ export default function EmployeeLogin() {
     } finally {
       setBusy(false);
     }
+  }
+  async function googleLogin() {
+    setBusy(true); setMessage(""); setError("");
+    try { await repository.loginWithGoogle(); }
+    catch { setError(t("access.loginFailed")); }
+    finally { setBusy(false); }
   }
   async function reset() {
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -73,6 +80,7 @@ export default function EmployeeLogin() {
           <button disabled={busy} className="w-full rounded-xl bg-cyan-300 px-4 py-3 font-bold text-slate-950 disabled:opacity-50">{t("auth.login")}</button>
           <button disabled={busy} type="button" onClick={reset} className="text-sm text-cyan-200 underline">{t("employeeAccess.reset")}</button>
         </form>
+        {workspaceAppRequest(window.location)?.role === "seller" && <button type="button" disabled={busy} className="w-full rounded-xl border border-cyan-300/40 p-3 font-semibold text-cyan-100" onClick={googleLogin}>{t("access.google")}</button>}
         {message && <p role="status" className="text-sm text-emerald-300">{message}</p>}
         {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
       </section>

@@ -1,3 +1,45 @@
+## 0.98.3
+
+- Reduz o limite máximo da escala tipográfica compartilhada de 500% para 200%, mantendo mínimo de 25%, padrão de 100% e incrementos de 5%. Preferências anteriores acima de 200% são normalizadas automaticamente.
+
+## 0.98.2
+
+- Proprietário pode abrir e solicitar a instalação de ADM e VENDAS pelo próprio menu; o vendedor instala VENDAS e abre ADM somente mediante autenticação autorizada.
+- Manifestos preservam o ID dos aplicativos existentes, mas passam a usar escopos não sobrepostos por empresa e perfil; os atalhos anteriores são migrados sem expor credenciais.
+- Nos navegadores compatíveis, solicita instalação direta pelo Web Install API e verifica instalações confirmadas via Get Installed Related Apps. Sem suporte, usa o convite nativo da janela dedicada.
+- Distingue aplicativo instalado e instalação anterior, apresenta orientação para conflitos de escopo sem apagar dados do site, e permite testar em outro endereço local mediante novo login.
+
+## 0.98.1
+
+- Move instalação e alternância ADM/VENDAS para os menus do proprietário e do vendedor, sem ampliar o cabeçalho.
+- Preserva o convite nativo de instalação por empresa/perfil e abre o fluxo de confirmação do Chrome/Edge diretamente quando disponível; a janela dedicada recebe a intenção de instalação.
+- Habilita a instalação no Vite local com service worker de escopo restrito sem cachear módulos ou dados.
+- Mantém a instalação manual como alternativa somente quando o navegador não oferece o prompt nativo.
+
+## 0.98.0
+
+- Administração delegada para estagiários com aprovação do administrador principal, GitHub ativo, branch pessoal e colaboração por PR restrita ao próprio escopo.
+- Links explícitos de login permitem continuar com a sessão atual ou trocar de conta sem janela anônima.
+- Aplicativos instaláveis ADM e VENDAS por empresa, com manifesto de identidade estável, sessão separada por perfil e validação de associação.
+- Cabeçalhos compactos em telas menores: voz, busca, conexão e calculadora permanecem disponíveis; ferramentas secundárias podem ser expandidas.
+- O cache de navegação do service worker distingue os shells ADM, VENDAS e público, e o build gera a lista de cache somente com os arquivos efetivamente publicados.
+
+## 0.97.0
+
+- Órbit por voz nos produtos abre no card compacto, em cadastro por padrão para quem pode editar e em busca para quem só consulta; alternância de operação no próprio card.
+- Expansão, recolhimento e minimização externa preservam a sessão, microfone, preferências e sugestões; aviso recolhido sinaliza escuta e propostas pendentes, com atalho para parar.
+- Card compacto e aviso reposicionáveis por mouse, toque ou teclado, limitados à área visível. Janela completa conserva o ajuste de tamanho.
+- Sem mudanças nas Functions, autenticação ou permissões.
+
+- Área DEV autorizada: assistente de voz e texto com seleção de etapa, sugestões revisáveis, documentação contextual, preparação de pedido e resumo para PR na branch individual. Mantém a sessão ao minimizar e alternar páginas internas; não executa código, PR, merge ou deploy. Acesso depende da aprovação DEV e da branch atribuída; simulação não gera resumo de publicação.
+- Traduções do assistente DEV em PT/EN/JA e testes de autorização, navegação e preparação de contribuição. Sem novas Functions ou alterações de regras.
+
+## 0.96.2
+
+- Cabeçalho de trabalho responsivo: menu, página atual, retorno quando disponível e voltar ao topo permanecem em uma barra compacta no celular; as demais ferramentas continuam acessíveis no topo.
+- PDV real do vendedor: rolagem única no celular, atalhos para catálogo, itens e pagamentos, lista responsiva, alvos de toque maiores e confirmação sem sobrepor o conteúdo. Mantém painel de desktop, rascunhos e validações de venda.
+- Sem alterações em Functions, Firebase Auth, regras, permissões ou configuração de produção.
+
 ## 0.96.1
 
 - Corrige o bloqueio da autenticação Google no Playwright: o build E2E usa credencial Google fictícia aceita pelo Auth Emulator, sem acessar a infraestrutura OAuth externa. Confere UID e provedor reais do emulador; sem modificar permissões ou o login Google por popup em produção.
