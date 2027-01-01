@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useState } from "react";
+import { createContext, useContext, useId, useState, useImperativeHandle } from "react";
 import { BookOpen, ChevronDown, ChevronRight, ClipboardCheck, Code2, Copy, Database, FileCode, GitBranch, GitPullRequest, HelpCircle, MessageSquare, Settings, ShieldCheck, Terminal, Wrench } from "lucide-react";
 import { developerBranch, developerCommands, developerLocalCommands, developerKokoroCommands, developerFfmpegCommands, developerPrompt, formatDeveloperDate, TERMINALS, parseDeveloperQuality, qualityPrompt } from "../domain/developerGuide";
 
@@ -103,11 +103,11 @@ const faq = [
   ["Segredo exposto", "Revogue ou rotacione no fornecedor imediatamente. Não cole o valor no chat. Avise a administração; remova do histórico com coordenação e reimplante funções dependentes quando autorizado. Chaves de criptografia exigem migração.", "Ajude a planejar rotação de credenciais sem pedir valores reais e sem tocar em produção."],
 ];
 function loadSettings(key) { try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch { return {}; } }
-export function DeveloperSetupGuide({ profile, uid, onOpenInventory }) {
+export function DeveloperSetupGuide({ profile, uid, onOpenInventory, initialChapter = "local", chapterRef }) {
   const key = "orbita-developer-documentation:" + uid + ":" + profile?.githubUsername;
   const [settings, setSettings] = useState(()=>loadSettings(key));
   const guideId = useId();
-  const [expanded, setExpanded] = useState(["local"]);
+  const [expanded, setExpanded] = useState(()=>[chapters.some(([id])=>id===initialChapter)?initialChapter:"local"]);
   const [disclosure, setDisclosure] = useState({open:null,groups:{}});
   const autoCollapse = settings.autoCollapse !== false;
   const toggleAll = open => {setExpanded(open?chapters.map(([id])=>id):[]);setDisclosure({open,groups:{}});};
@@ -115,6 +115,7 @@ export function DeveloperSetupGuide({ profile, uid, onOpenInventory }) {
   const [localMode, setLocalMode] = useState(()=>settings.localMode || (import.meta.env.MODE==="emulator"?"simulation":"assigned"));
   const simulation = localMode==="simulation";
   const openChapter = chapter => {setExpanded(current=>openGuideChapter(current,chapter,autoCollapse));document.getElementById(guideId+"-"+chapter)?.scrollIntoView({block:"start"});};
+  useImperativeHandle(chapterRef, () => ({ open: openChapter }));
   const toggleChapter = chapter => setExpanded(current=>openGuideChapter(current,chapter,autoCollapse,true));
   const [request, setRequest] = useState("Implemente ou corrija o módulo: [descreva a tarefa e os critérios de aceite].");
   const [storageStatus, setStorageStatus] = useState("");

@@ -16,11 +16,13 @@ import { usePanelBack } from "../application/usePanelBack";
 import { useState, useRef, useEffect } from "react";
 import { ProductVoicePreferences } from "../components/ProductVoicePreferences";
 import { ProductVoiceCompact } from "../components/ProductVoiceCompact";
+import { ProductVoiceFloating } from "../components/ProductVoiceFloating";
+import { initialProductVoiceWindow } from "../domain/productVoiceWindow.js";
 import { productSuggestionCase, productSuggestionWithCase, recaseProductSuggestions, pendingProductVoiceSuggestions, scopeProductVoiceProposals, restrictProductVoiceToMissing, productVoiceAcceptedAction, explicitProductVoiceEdit } from "../domain/productVoiceSuggestions";
 import { VoicePanel, VoicePanelClose } from "../components/VoicePanel";
 import { VoiceDictation } from "../components/VoiceDictation";
 import { announceOrbitFeedback } from "../application/orbitFeedback";
-import { Check, Eraser, X as XIcon, Bot, Mic, SlidersHorizontal, MessagesSquare, Lightbulb, ListChecks, CircleAlert, Package, Palette, Image as ImageIcon, FileText, Eye, ReceiptText, Coins, PencilLine, Sparkles, Settings2, Search, List as ListIcon, Archive, LayoutGrid, Table2 } from "lucide-react";
+import { Check, Eraser, X as XIcon, Bot, Mic, SlidersHorizontal, MessagesSquare, Lightbulb, ListChecks, CircleAlert, Package, Palette, Image as ImageIcon, FileText, Eye, ReceiptText, Coins, PencilLine, Sparkles, Settings2, Search, List as ListIcon, Archive, LayoutGrid, Table2, Minimize2 } from "lucide-react";
 import { parseProductVoice } from "../domain/productVoice";
 import { OrbitAIStatus } from "../components/OrbitAIStatus";
 import { useTranslation } from "react-i18next";
@@ -115,8 +117,8 @@ function sanitizeProductIconSvg(source) {
 }
 
 /** Cadastro de produto; embalagem tem fator fixo e preço é sempre por unidade-base. */
-function ProductVoiceModes({ mode, onChange, canEdit, disabled }) {
-  return <div className="flex flex-wrap gap-2" role="group" aria-label="Operação por voz">
+function ProductVoiceModes({ mode, onChange, canEdit, disabled, compact = false }) {
+  return <div className={compact ? "grid grid-cols-2 gap-1.5 [&_button]:min-w-0 [&_button]:px-2 [&_button]:text-xs" : "flex flex-wrap gap-2"} role="group" aria-label="Operação por voz">
     <Button type="button" secondary={mode !== "search"} aria-pressed={mode === "search"} disabled={disabled}
       onClick={() => onChange("search")}><Search size={16} className="mr-2 inline" /> Buscar produtos</Button>
     {canEdit && <Button type="button" secondary={mode !== "product"} aria-pressed={mode === "product"} disabled={disabled}
@@ -140,8 +142,10 @@ function ProductDisclosureIcon({ open }) {
   );
 }
 
-export function Products({ data: d, member, run, busy, tenantId, simulation = false, productVoiceOpen: voicePanelOpen = false, setProductVoiceOpen: setVoicePanelOpen, productVoiceMinimized: voiceMinimized = false, setProductVoiceMinimized: setVoiceMinimized }) {
+export function Products({ data: d, member, run, busy, tenantId, simulation = false, productVoiceState = initialProductVoiceWindow, dispatchProductVoice }) {
   const { t } = useTranslation();
+  const voiceView = productVoiceState.view;
+  const voicePanelOpen = voiceView !== "closed";
   const [showArchived, setShowArchived] = useState(false);
   const [listCardOpen, setListCardOpen] = useState(false);
   const [newCardOpen, setNewCardOpen] = useState(() => !d.products?.length);
@@ -173,7 +177,7 @@ export function Products({ data: d, member, run, busy, tenantId, simulation = fa
     [generalVoiceListening, setVoiceListening] = useState(false),
     [suggestionVoiceListening, setSuggestionVoiceListening] = useState(false),
     [searchVoiceListening, setSearchVoiceListening] = useState(false),
-    [voicePurpose, setVoicePurpose] = useState(() => can(member, "products.write") && !d.products?.length ? "product" : "search"),
+    [voicePurpose, setVoicePurpose] = useState(() => can(member, "products.write") ? "product" : "search"),
     [voiceEditingField, setVoiceEditingField] = useState(""),
     [voiceAttentionExpanded, setVoiceAttentionExpanded] = useState(true),
     [voiceSelectedExampleExpanded, setVoiceSelectedExampleExpanded] = useState(true),
@@ -229,17 +233,22 @@ export function Products({ data: d, member, run, busy, tenantId, simulation = fa
     [categoryManagerMessage, setCategoryManagerMessage] = useState(""),
     [categoryManagerReturnToProposal, setCategoryManagerReturnToProposal] = useState(false);
   const voiceListening = generalVoiceListening || suggestionVoiceListening;
-  function closeProductVoicePanel() {
-    setVoiceMinimized?.(false);
-    setVoicePanelOpen?.(false);
+  function setVoicePanelOpen(open) {
+    if (open) dispatchProductVoice?.("open");
+    else {
+      if (voiceListening || searchVoiceListening) globalThis.dispatchEvent(new CustomEvent("orbita:stop-voice"));
+      dispatchProductVoice?.("close");
+      setVoicePurpose(can(member, "products.write") ? "product" : "search");
+    }
   }
+  function closeProductVoicePanel() { setVoicePanelOpen(false); }
   function toggleProductVoice() {
     if (suggestionVoiceListening || (!generalVoiceListening && voiceEditingField && suggestionVoiceControlRef.current)) suggestionVoiceControlRef.current?.toggle();
     else productVoiceControlRef.current?.toggle();
   }
   function applyVoiceSearch() {
     if (searchVoiceListening || !voiceSearchProposal) return;
-    setSearch(voiceSearchProposal); setSearchOpen(true); setVoiceSearchProposal(""); setPage(1); setListCardOpen(true); closeProductVoicePanel();
+    setSearch(voiceSearchProposal); setSearchOpen(true); setVoiceSearchProposal(""); setPage(1); setListCardOpen(true); dispatchProductVoice?.("minimize");
     requestAnimationFrame(() => document.getElementById("product-list-card")?.scrollIntoView({block:"start"}));
   }
   const [productFormValues, setProductFormValues] = useState({});
@@ -346,8 +355,7 @@ export function Products({ data: d, member, run, busy, tenantId, simulation = fa
     setSelectedPendingField([]);
     setSubmitError("");
     setVoiceListening(false);
-    setVoicePanelOpen?.(openVoice);
-    if (!openVoice) setVoiceMinimized?.(false);
+    setVoicePanelOpen(openVoice);
     setVoiceEditingField("");
     setExpandedVoiceProposals([]);
     setSelectedVoiceProposals([]);
@@ -717,6 +725,13 @@ export function Products({ data: d, member, run, busy, tenantId, simulation = fa
     }
   }
   const allowed = can(member, "products.write");
+  // Returning to the page after navigation is a new window opening, not a
+  // minimization. Read-only profiles never enter the product editor mode.
+  useEffect(() => {
+    if (voicePanelOpen && allowed) return undefined;
+    const frame = requestAnimationFrame(() => setVoicePurpose(allowed ? "product" : "search"));
+    return () => cancelAnimationFrame(frame);
+  }, [voicePanelOpen, allowed]);
 
   const voiceFieldLabels = {
     name: "Nome do produto",
@@ -1019,8 +1034,7 @@ export function Products({ data: d, member, run, busy, tenantId, simulation = fa
   function editProductFieldWithVoice(name) {
     if (searchVoiceListening) globalThis.dispatchEvent(new CustomEvent("orbita:stop-voice"));
     setVoicePurpose("product");
-    setVoiceMinimized?.(false);
-    setVoicePanelOpen?.(true);
+    dispatchProductVoice?.("restore");
     const currentValue = productFieldValue(name).trim();
     const phrase = voiceFieldPhrases[name] || voiceFieldLabels[name] || name;
     const exampleValue = voiceFieldExamples[name] || "o valor desejado";
@@ -1542,7 +1556,7 @@ export function Products({ data: d, member, run, busy, tenantId, simulation = fa
         ? (categoryRecord(proposal.value)?.name || proposal.value)
         : normalizeVoiceProposalValue(name, proposal.value);
     if (name === "category" && !categoryRecord(nextValue)) {
-      setVoiceMinimized?.(false);
+      dispatchProductVoice?.("expand");
       openCategoryManager({ name: String(nextValue || "").trim(), forProposal: true });
       setVoiceResult((current) => current ? {
         ...current,
@@ -1880,7 +1894,7 @@ export function Products({ data: d, member, run, busy, tenantId, simulation = fa
       setEdit(null);
       setCreating(false);
       setNewCardOpen(false);
-      setVoicePanelOpen?.(false);
+      setVoicePanelOpen(false);
       setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);
       setVoiceListening(false);
@@ -1891,7 +1905,7 @@ export function Products({ data: d, member, run, busy, tenantId, simulation = fa
       setEdit(null);
       setCreating(false);
       setNewCardOpen(false);
-      setVoicePanelOpen?.(false);
+      setVoicePanelOpen(false);
       setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);
       setVoiceListening(false);
@@ -1912,7 +1926,7 @@ export function Products({ data: d, member, run, busy, tenantId, simulation = fa
     const frame = requestAnimationFrame(() => {
       setOpenInventory(false);
       setCreating(true);
-      resetVoiceProductForm(null, voicePanelOpen && voicePurpose === "product");
+      resetVoiceProductForm(null, voicePanelOpen);
       clearProductImageSearch();
       setBarcode("");
       setImageError("");
@@ -1926,15 +1940,33 @@ export function Products({ data: d, member, run, busy, tenantId, simulation = fa
   const selectedExample = selectedVoiceExample();
   return (
     <div className="space-y-6">
+      {!simulation && <ProductVoiceFloating view={voiceView}
+        onMinimize={() => dispatchProductVoice?.("minimize")} onRestore={() => dispatchProductVoice?.("restore")}
+        listening={voiceListening || searchVoiceListening} pending={pendingProductVoiceSuggestions(voiceResult).length + Number(Boolean(voiceSearchProposal))}
+        onStop={searchVoiceListening ? () => searchVoiceControlRef.current?.toggle() : toggleProductVoice}>
+        <ProductVoiceCompact listening={voicePurpose === "search" ? searchVoiceListening : voiceListening}
+          status={voicePurpose === "search" ? searchVoiceStatus : voiceEditingField ? suggestionVoiceStatus : productVoiceStatus}
+          onToggle={voicePurpose === "search" ? () => searchVoiceControlRef.current?.toggle() : toggleProductVoice}
+          toggleDisabled={voicePurpose === "product" && !edit && !creating}
+          onExpand={() => dispatchProductVoice?.("expand")} onClose={closeProductVoicePanel}
+          hasPending={pendingProductVoiceSuggestions(voiceResult).length > 0 || Boolean(voiceSearchProposal)}
+          modes={<ProductVoiceModes compact mode={voicePurpose} onChange={setVoicePurpose} canEdit={allowed} disabled={voiceListening || searchVoiceListening}/>}
+          preferences={voicePurpose === "product" ? productVoicePreferences : undefined}
+          suggestions={voicePurpose === "search" ? (voiceSearchProposal ? [{name:"search",label:"Busca sugerida",value:voiceSearchProposal}] : []) :
+            pendingProductVoiceSuggestions(voiceResult).map(proposal => {
+              const current = productFieldValue(proposal.name).trim();
+              return { ...proposal, label: voiceFieldLabels[proposal.name] || proposal.name,
+                currentValue: current && normalizedFieldValue(proposal.name, current) !== normalizedFieldValue(proposal.name, proposal.value) ? current : undefined };
+            })}
+          onAccept={voicePurpose === "search" ? applyVoiceSearch : acceptVoiceProposal}
+          onReject={voicePurpose === "search" ? () => setVoiceSearchProposal("") : rejectVoiceProposal}
+          acceptDisabled={voicePurpose === "search" ? searchVoiceListening : busy}/>
+      </ProductVoiceFloating>}
       {!simulation&&<VoicePanel open={voicePanelOpen && voicePurpose === "search"} label="Órbit por voz para produtos"
-        minimized={voiceMinimized} onMinimize={() => setVoiceMinimized?.(true)}
-        compactContent={<ProductVoiceCompact listening={searchVoiceListening} status={searchVoiceStatus}
-          onToggle={() => searchVoiceControlRef.current?.toggle()} onExpand={() => setVoiceMinimized?.(false)} onClose={closeProductVoicePanel}
-          suggestions={voiceSearchProposal ? [{ name: "search", label: "Busca sugerida", value: voiceSearchProposal }] : []}
-          onAccept={applyVoiceSearch} onReject={() => setVoiceSearchProposal("")} acceptDisabled={searchVoiceListening}/>}>
+        minimized={voiceView !== "expanded"} onMinimize={() => dispatchProductVoice?.("compact")} onOutside={() => dispatchProductVoice?.("minimize")}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
-          <VoicePanelClose onClose={closeProductVoicePanel} confirmListening={searchVoiceListening} />
+          <div className="flex shrink-0 items-center gap-2"><button type="button" className="grid size-10 place-items-center rounded-lg border border-slate-400/40" aria-label="Voltar ao card compacto" title="Voltar ao card compacto" onClick={() => dispatchProductVoice?.("compact")}><Minimize2 size={19}/></button><VoicePanelClose onClose={closeProductVoicePanel} confirmListening={searchVoiceListening} confirmPending={Boolean(voiceSearchProposal) || pendingProductVoiceSuggestions(voiceResult).length > 0} /></div>
         </div>
         <ProductVoiceModes mode={voicePurpose} onChange={setVoicePurpose} canEdit={allowed} disabled={searchVoiceListening || voiceListening} />
         <div className="space-y-3 rounded-xl border border-cyan-300/40 p-3">
@@ -2163,7 +2195,7 @@ export function Products({ data: d, member, run, busy, tenantId, simulation = fa
         onToggle={event => {
           if (event.target !== event.currentTarget) return;
           setNewCardOpen(event.currentTarget.open);
-          if (!event.currentTarget.open && voicePurpose === "product") setVoicePanelOpen?.(false);
+          if (!event.currentTarget.open && voicePurpose === "product") setVoicePanelOpen(false);
         }}
         className={`rounded-2xl border bg-surface shadow-sm ${edit ? "border-cyan-500 dark:border-cyan-700" : "border-slate-200 dark:border-slate-700"}`}>
         <summary onClick={event => { if (voiceListening || (voicePanelOpen && voicePurpose === "product")) event.preventDefault(); }} className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
@@ -2198,20 +2230,10 @@ export function Products({ data: d, member, run, busy, tenantId, simulation = fa
               </div>
             </div>}
             {!simulation&&<VoicePanel open={voicePanelOpen && voicePurpose === "product"}
-              minimized={voiceMinimized} onMinimize={() => setVoiceMinimized?.(true)}
-              compactContent={<ProductVoiceCompact listening={voiceListening}
-                status={voiceEditingField ? suggestionVoiceStatus : productVoiceStatus}
-                onToggle={toggleProductVoice} onExpand={() => setVoiceMinimized?.(false)} onClose={closeProductVoicePanel}
-                preferences={productVoicePreferences}
-                suggestions={pendingProductVoiceSuggestions(voiceResult).map(proposal => {
-                  const current = productFieldValue(proposal.name).trim();
-                  return { ...proposal, label: voiceFieldLabels[proposal.name] || proposal.name,
-                    currentValue: current && normalizedFieldValue(proposal.name, current) !== normalizedFieldValue(proposal.name, proposal.value) ? current : undefined };
-                })}
-                onAccept={acceptVoiceProposal} onReject={rejectVoiceProposal} acceptDisabled={busy}/>}>
+              minimized={voiceView !== "expanded"} onMinimize={() => dispatchProductVoice?.("compact")} onOutside={() => dispatchProductVoice?.("minimize")}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2"><ProductSectionIcon icon={Bot} /><h2 className="font-semibold">Órbit por voz</h2></div>
-                <VoicePanelClose onClose={closeProductVoicePanel} confirmListening={voiceListening} />
+                <div className="flex shrink-0 items-center gap-2"><button type="button" className="grid size-10 place-items-center rounded-lg border border-slate-400/40" aria-label="Voltar ao card compacto" title="Voltar ao card compacto" onClick={() => dispatchProductVoice?.("compact")}><Minimize2 size={19}/></button><VoicePanelClose onClose={closeProductVoicePanel} confirmListening={voiceListening} confirmPending={pendingProductVoiceSuggestions(voiceResult).length > 0 || Boolean(voiceSearchProposal)} /></div>
               </div>
               <ProductVoiceModes mode={voicePurpose} onChange={setVoicePurpose} canEdit={allowed} disabled={voiceListening || searchVoiceListening} />
               <OrbitAIStatus />
@@ -3330,7 +3352,7 @@ export function Products({ data: d, member, run, busy, tenantId, simulation = fa
                     setEdit(null);
                     setCreating(false);
                     setNewCardOpen(false);
-                    setVoicePanelOpen?.(false);
+                    setVoicePanelOpen(false);
                     setOpenInventory(false);
                     setVoiceAcceptedPreviousValues({});
       setVoiceResult(null);

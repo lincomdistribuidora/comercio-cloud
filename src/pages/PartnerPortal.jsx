@@ -15,6 +15,8 @@ import { HelpTour } from "../components/HelpTour";
 import { OrbiAvatar } from "../components/OrbiAvatar";
 import { NotificationPreferences } from "../components/NotificationPreferences";
 import { FunctionsInventory } from "../components/FunctionsInventory";
+import { DeveloperVoiceAssistant } from "../components/DeveloperVoiceAssistant";
+import { developerVoiceAllowed } from "../domain/developerVoiceAssistant.js";
 import { DeveloperSetupGuide } from "../components/DeveloperSetupGuide";
 import { DeveloperQualityTimeline } from "../components/DeveloperQualityTimeline";
 import { DeveloperProjects } from "../components/DeveloperProjects";
@@ -79,6 +81,8 @@ function PartnerWorkspace({ user, developer }) {
     return () => { mounted.current = false; };
   }, []);
   const [page, setPage] = useState(developer ? "developer" : "overview");
+  const guideChapterRef = useRef(null);
+  const [initialGuideChapter,setInitialGuideChapter] = useState("local");
   const [sidebarCollapsed,setSidebarCollapsed] = useState(() => localStorage.getItem("orbita-partner-sidebar") === "true");
   const [navSearch,setNavSearch] = useState("");
   const [mobileMenu,setMobileMenu] = useState(false);
@@ -118,6 +122,16 @@ function PartnerWorkspace({ user, developer }) {
   const reportError = reportResult?.code === code ? reportResult.error : "";
   const devLoading = Boolean(code && devSettledCode !== code) || devRefreshing;
   const areaTitle = t(developer ? "access.developer.title" : "partner.center");
+  const voiceAllowed = !profileFailed && devSettledCode === code && developerVoiceAllowed({developer,code,status:devProfile.status,branch:devProfile.branchName});
+  function navigateDeveloperVoice(target) {
+    if (!voiceAllowed) return;
+    if (target.page === "guide") {
+      setInitialGuideChapter(target.chapter);
+      guideChapterRef.current?.open(target.chapter);
+    }
+    setPage(target.page);
+    setMobileMenu(false);
+  }
 
   const emulatorGithubLink = import.meta.env.MODE === "emulator" || import.meta.env.VITE_USE_EMULATORS === "true";
 
@@ -259,7 +273,7 @@ function PartnerWorkspace({ user, developer }) {
         window.history.replaceState(null, "", window.location.pathname + window.location.search + "#/desenvolvedores/portal");
       }
     }).catch(cause => {
-      if (isActive()) setError(cause.message || t("partnerPortal.devProfileFailed"));
+      if (isActive()) { setDevProfile({status:"unavailable",githubUsername:"",branchName:""}); setError(cause.message || t("partnerPortal.devProfileFailed")); }
     }).finally(() => {
       if (isActive()) setDevSettledCode(code);
     });
@@ -269,6 +283,18 @@ function PartnerWorkspace({ user, developer }) {
     void fetchDeveloperProfile(() => active);
     return () => { active = false; };
   }, [fetchDeveloperProfile]);
+  useEffect(() => {
+    if (!voiceAllowed || devBusy) return undefined;
+    let active = true, checking = false;
+    const recheck = async () => {
+      if (checking) return;
+      checking = true;
+      try { await fetchDeveloperProfile(() => active); } finally { checking = false; }
+    };
+    const interval = window.setInterval(recheck, 60000);
+    window.addEventListener("focus", recheck);
+    return () => { active = false; window.clearInterval(interval); window.removeEventListener("focus",recheck); };
+  }, [voiceAllowed,devBusy,fetchDeveloperProfile]);
   async function refreshDeveloperProfile() {
     setDevRefreshing(true);
     try { await fetchDeveloperProfile(() => mounted.current); }
@@ -474,7 +500,7 @@ function PartnerWorkspace({ user, developer }) {
       <main className="orbita-fluid p-4 sm:p-6 lg:p-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3" data-help-title>
           <div><p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-700 dark:text-emerald-300">{t(developer ? "developerWorkspace.title" : "partner.program")}</p><h1 className="mt-2 text-3xl font-bold tracking-tight">{title}</h1><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{contact.name ? "Olá, " + contact.name + ". " : ""}{t(developer ? "developerWorkspace.subtitle" : "partner.subtitle")}</p></div>
-          <span className="rounded-full border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200">{t(developer ? "access.developer.title" : "partner.profile")}</span>
+          <div className="flex flex-wrap items-center gap-2">{voiceAllowed && <DeveloperVoiceAssistant key={userUid+":"+devProfile.branchName} profile={devProfile} onNavigate={navigateDeveloperVoice}/>}<span className="rounded-full border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-200">{t(developer ? "access.developer.title" : "partner.profile")}</span></div>
         </div>
         {(notice || error) && <div className={`mb-5 rounded-xl border p-4 text-sm ${error ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200" : "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"}`} role={error ? "alert" : "status"}>{error || notice}</div>}
         {!code && !missingRole && !profileFailed && <section className={panel}><h2 className="text-xl font-semibold">{t(developer ? "developerWorkspace.register" : "partner.registrationTitle")}</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t(developer ? "developerWorkspace.registerHint" : "partner.registrationText")}</p><form className="orbita-adaptive-grid mt-5 grid gap-4 sm:grid-cols-2" onSubmit={event => {event.preventDefault();enroll(false);}}><label className="text-sm font-medium">{t("partner.publicName")}<input className={inputClass} name="publicName" autoComplete="name" required maxLength={80} value={contact.name} onChange={e=>setContact({...contact,name:e.target.value})}/></label><label className="text-sm font-medium">{t("partner.phone")}<input className={inputClass} name="phone" autoComplete="tel" type="tel" placeholder="27999999999" value={contact.phone} onChange={e=>setContact({...contact,phone:e.target.value.replace(/[^0-9+]/g,"")})}/></label><p className="sm:col-span-2 text-sm text-slate-500">{t("access.permissions")}</p><label className="sm:col-span-2 flex items-start gap-2 text-sm"><input type="checkbox" checked={collaboration.contribution.wantsFinancialContribution} onChange={e=>setCollaboration(current=>({...current,contribution:{...current.contribution,wantsFinancialContribution:e.target.checked,model:e.target.checked?"orbita_standard":"independent",annualBonusEligible:e.target.checked}}))}/><span>{t("partnerPortal.financialContribution")}</span></label><div className="sm:col-span-2"><Button disabled={busy || (!collaboration.profiles.commercial && !collaboration.profiles.developer)}>{busy ? t("partner.saving") : t("partner.completeRegistration")}</Button></div></form></section>}
@@ -504,7 +530,7 @@ function PartnerWorkspace({ user, developer }) {
           </section>}
 
           {code && developer && page==="projects" && <DeveloperProjects active={devProfile.status==="active"} />}
-          {code && developer && page==="guide" && devProfile.status==="active" && <DeveloperSetupGuide key={userUid + ":" + devProfile.githubUsername} profile={devProfile} uid={userUid} onOpenInventory={()=>setPage("inventory")} />}
+          {code && developer && page==="guide" && devProfile.status==="active" && <DeveloperSetupGuide key={userUid + ":" + devProfile.githubUsername} profile={devProfile} uid={userUid} initialChapter={initialGuideChapter} chapterRef={guideChapterRef} onOpenInventory={()=>setPage("inventory")} />}
           {code && developer && page==="quality" && devProfile.status==="active" && <DeveloperQualityTimeline />}
           {code && developer && page==="inventory" && devProfile.status==="active" && <FunctionsInventory />}
           {code && developer && page==="portfolio" && devProfile.status==="active" && <DeveloperPortfolioEditor profile={devProfile} onSaved={portfolio=>setDevProfile(current=>({...current,portfolio}))} />}

@@ -4,6 +4,7 @@ emulatorOnly();
 const url = "http://127.0.0.1:4178";
 export default defineConfig({
   testDir:"./tests/e2e",
+  grep:process.env.ORBITA_E2E_VOICE_ONLY==="1" ? /Órbit (móvel|DEV)/ : undefined,
   fullyParallel:false, workers:1, timeout:180000, expect:{timeout:20000},
   outputDir:"temp/e2e-results",
   reporter:[["list"],["html",{outputFolder:"temp/e2e-report",open:"never"}],["json",{outputFile:"temp/e2e-results.json"}]],

@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { accounts, seed, adminServices, tenant, otherTenant, ticket } from "./fixture.mjs";
+import { exerciseProductVoiceWindow } from "./productVoiceWindow.mjs";
 import { googleFixtureKey } from "./googleIdentity.mjs";
 
 const url="/#/suporte?tenantId="+tenant;
@@ -337,6 +338,21 @@ test("PDV móvel: navegação compacta, catálogo, itens e pagamentos sem gravar
     await bar.getByRole("button",{name:"Menu do vendedor",exact:true}).click();
     await expect(page.getByRole("dialog",{name:"Menu do vendedor"})).toBeVisible();
   } finally { await seller.context.close(); }
+});
+
+test("Órbit móvel: card compacto, escuta e sugestões preservadas ao minimizar e mover", async ({browser})=>{
+  const {db}=await adminServices();
+  const owner=await browserSession(browser,accounts.owner,"/#/login",{width:390,height:844});
+  try {
+    const page=owner.page;
+    const before=await db.collection("tenants/"+tenant+"/products").get();
+    await expect(page).toHaveURL(/#\/app$/,{timeout:60000});
+    await page.getByRole("button",{name:"Abrir menu",exact:true}).click();
+    await page.locator("aside").getByRole("button",{name:"Produtos",exact:true}).click();
+    await exerciseProductVoiceWindow(page);
+    const after=await db.collection("tenants/"+tenant+"/products").get();
+    expect(after.docs.map(doc=>[doc.id,doc.data()])).toEqual(before.docs.map(doc=>[doc.id,doc.data()]));
+  } finally { await owner.context.close(); }
 });
 
 test("backup manual do proprietário: download, módulos especializados e prévia sem alterar Firebase", async ({browser})=>{
@@ -837,3 +853,58 @@ test("entrada pública Google e workspace DEV isolado do comercial", async ({bro
 function assertProfiles(snapshot) {
   expect(snapshot.get("profiles")).toEqual({commercial:false,developer:true});
 }
+
+test("Órbit DEV: autorização, sessão compacta, sugestão e documentação", async ({browser})=>{
+  const {db}=await adminServices();
+  const ref=db.doc("developerContributors/"+accounts.developer.uid);
+  await ref.set({status:"pending",githubUsername:"developer-e2e",branchName:"dev-orbita-developer-e2e",githubAccessStatus:"simulated"});
+  const {page,context}=await browserSession(browser,accounts.developer,"/#/desenvolvedores/portal",{width:390,height:844});
+  try {
+    const trigger=page.getByRole("button",{name:"Órbit por voz · DEV",exact:true});
+    await expect(page.getByText("Solicitação pendente de aprovação", {exact:true})).toBeVisible();
+    await expect(trigger).toHaveCount(0);
+    await ref.update({status:"active"});
+    await page.getByRole("button",{name:"Atualizar situação",exact:true}).click();
+    await expect(trigger).toBeVisible();
+    await page.evaluate(()=>{
+      window.__developerVoice={starts:0,current:null};
+      window.SpeechRecognition=class {
+        start(){window.__developerVoice.starts++;window.__developerVoice.current=this;}
+        stop(){queueMicrotask(()=>this.onend?.());}
+        abort(){queueMicrotask(()=>this.onend?.());}
+      };
+    });
+    await trigger.click();
+    const compact=page.getByRole("region",{name:"Órbit DEV compacto"});
+    await expect(compact).toBeVisible();
+    await expect(compact.getByText(/Simulação local/)).toBeVisible();
+    await compact.getByRole("button",{name:"Ativar microfone"}).click();
+    await expect.poll(()=>page.evaluate(()=>window.__developerVoice.starts)).toBe(1);
+    await page.evaluate(()=>{
+      const result=Object.assign([{transcript:"corrigir erro no estoque"}],{isFinal:true});
+      window.__developerVoice.current.onresult({results:[result],resultIndex:0});
+    });
+    await expect(compact.getByText("corrigir erro no estoque",{exact:true})).toBeVisible();
+    await compact.getByRole("button",{name:"Expandir Órbit"}).click();
+    const expanded=page.getByRole("dialog",{name:"Órbit — Desenvolvimento"});
+    await expect(expanded.getByRole("button",{name:"Parar microfone"})).toBeVisible();
+    await expanded.getByRole("button",{name:"Aceitar fala"}).click();
+    await expect(expanded.getByLabel("Solicitação de desenvolvimento")).toHaveValue("corrigir erro no estoque");
+    await expanded.getByLabel("Critérios de aceite").fill("Reproduzir e validar estoque no emulador");
+    await expanded.getByRole("button",{name:"Voltar ao card compacto"}).click();
+    await compact.getByRole("button",{name:"Abrir documentação"}).click();
+    const minimized=page.getByRole("region",{name:"Órbit DEV recolhido"});
+    await expect(minimized).toBeVisible();
+    await expect(minimized.getByRole("status")).toContainText("Microfone ativo");
+    await expect(page.getByRole("heading",{name:"Documentação do desenvolvedor Órbita"})).toBeVisible();
+    await minimized.getByRole("button",{name:"Reabrir Órbit DEV"}).click();
+    await compact.getByRole("button",{name:"Expandir Órbit"}).click();
+    await expect(expanded.getByLabel("Critérios de aceite")).toHaveValue("Reproduzir e validar estoque no emulador");
+    await expect(expanded.getByRole("button",{name:"Copiar resumo para revisão do PR"})).toHaveCount(0);
+    await expect.poll(()=>page.evaluate(()=>window.__developerVoice.starts)).toBe(1);
+    await ref.update({status:"inactive"});
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await expect(trigger).toHaveCount(0);
+    await expect(expanded).toHaveCount(0);
+  } finally {await context.close();await ref.delete();}
+});

@@ -11,6 +11,7 @@ const files = [
   "src/pages/Auth.jsx",
   "src/pages/DeveloperLanding.jsx",
   "src/components/DeveloperProjects.jsx",
+  "src/components/DeveloperVoiceAssistant.jsx",
   "src/components/ReferralNotice.jsx",
   "src/pages/PartnerPortal.jsx",
   "src/pages/PublicSite.jsx",
@@ -37,7 +38,7 @@ for (const file of files) {
   const source = fs.readFileSync(file, "utf8");
   for (const match of source.matchAll(keyPattern)) {
     const key = match[1];
-    if (key.endsWith(".") || !/^(partner|partnerLanding|partnerPortal|publicSite|commercialPlans|publicCatalog|authPage|access|developerWorkspace|developerPublic|developerProjects|referral|support|quote|sidebar)\./.test(key)) continue;
+    if (key.endsWith(".") || !/^(partner|partnerLanding|partnerPortal|publicSite|commercialPlans|publicCatalog|authPage|access|developerWorkspace|developerPublic|developerProjects|developerVoice|referral|support|quote|sidebar)\./.test(key)) continue;
     for (const locale of locales) {
       const value = lookup(dictionaries[locale], key);
       if (value === undefined || value === null || value === "") {
@@ -45,6 +46,11 @@ for (const file of files) {
       }
     }
   }
+}
+const voiceKeys = ["onboarding","local","module","fix","quality","pr","deploy"];
+for (const locale of locales) {
+  for (const id of voiceKeys) if (!lookup(dictionaries[locale], "developerVoice.topics."+id)) errors.push(locale+": missing developerVoice.topics."+id);
+  for (const id of ["listening","stopped","start","stop","compact","expand","simulation","reviewOnly","openGuide","openInventory"]) if (!lookup(dictionaries[locale], "developerVoice."+id)) errors.push(locale+": missing developerVoice."+id);
 }
 const conditionalPartnerAuthKeys = ["partnerEyebrow", "partnerHeadline", "partnerDescription", "partnerAreaLabel", "partnerEmailTitle", "partnerRegisterTitle", "partnerPasswordTitle"];
 for (const locale of locales) {

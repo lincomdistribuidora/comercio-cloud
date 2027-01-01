@@ -1,3 +1,13 @@
+## 0.97.0
+
+- Órbit por voz nos produtos abre no card compacto, em cadastro por padrão para quem pode editar e em busca para quem só consulta; alternância de operação no próprio card.
+- Expansão, recolhimento e minimização externa preservam a sessão, microfone, preferências e sugestões; aviso recolhido sinaliza escuta e propostas pendentes, com atalho para parar.
+- Card compacto e aviso reposicionáveis por mouse, toque ou teclado, limitados à área visível. Janela completa conserva o ajuste de tamanho.
+- Sem mudanças nas Functions, autenticação ou permissões.
+
+- Área DEV autorizada: assistente de voz e texto com seleção de etapa, sugestões revisáveis, documentação contextual, preparação de pedido e resumo para PR na branch individual. Mantém a sessão ao minimizar e alternar páginas internas; não executa código, PR, merge ou deploy. Acesso depende da aprovação DEV e da branch atribuída; simulação não gera resumo de publicação.
+- Traduções do assistente DEV em PT/EN/JA e testes de autorização, navegação e preparação de contribuição. Sem novas Functions ou alterações de regras.
+
 ## 0.96.2
 
 - Cabeçalho de trabalho responsivo: menu, página atual, retorno quando disponível e voltar ao topo permanecem em uma barra compacta no celular; as demais ferramentas continuam acessíveis no topo.
