@@ -10,8 +10,11 @@ import { offlineBuildPlugin } from "./scripts/offline-build-plugin.js";
 function configureManifest(server) {
   server.middlewares.use((req, res, next) => {
     const url = new URL(req.url, "http://localhost");
+    const companyPath = /^\/(adm|vendedor)\/[a-zA-Z0-9_-]{1,150}\/?$/.exec(url.pathname);
+    if (companyPath) { req.url = "/" + companyPath[1] + "/index.html" + url.search; return next(); }
     if (url.pathname !== "/workspace-manifest.webmanifest") return next();
-    const manifest = globalThis.orbitaWorkspaceManifest(url.searchParams);
+    const origin = new URL((req.socket.encrypted ? "https://" : "http://") + (req.headers.host || "localhost")).origin;
+    const manifest = globalThis.orbitaWorkspaceManifest(url.searchParams, origin);
     res.statusCode = manifest ? 200 : 400;
     res.setHeader("Content-Type", "application/manifest+json");
     res.setHeader("Cache-Control", "no-store");

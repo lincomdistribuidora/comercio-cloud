@@ -108,7 +108,7 @@ self.addEventListener("fetch", (event) => {
   ) return;
 
   if (url.pathname === "/workspace-manifest.webmanifest") {
-    const manifest = self.orbitaWorkspaceManifest(url.searchParams);
+    const manifest = self.orbitaWorkspaceManifest(url.searchParams, url.origin);
     event.respondWith(Promise.resolve(new Response(JSON.stringify(manifest || {}), {
       status: manifest ? 200 : 400,
       headers: { "Content-Type": "application/manifest+json", "Cache-Control": "no-store" },

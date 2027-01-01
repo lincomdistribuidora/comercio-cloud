@@ -27,7 +27,7 @@ async function login(page,account,path=url,employeeForm=false) {
   expect((await response.json()).localId).toBe(account.uid);
   await expect(google).toHaveCount(0,{timeout:30000});
 }
-async function browserSession(browser,account,path=url,viewport={width:1440,height:900},serviceWorkers="block") {
+async function browserSession(browser,account,path=url,viewport={width:1440,height:900},serviceWorkers="block",initScript) {
   const context=await browser.newContext({baseURL:"http://127.0.0.1:4178",locale:"pt-BR",serviceWorkers,viewport});
   // Tests may never send traffic to a non-local server, even if future code
   // introduces a production integration. Emulated Auth/Firestore/Functions only.
@@ -35,6 +35,7 @@ async function browserSession(browser,account,path=url,viewport={width:1440,heig
     const address=new URL(route.request().url());
     return ["127.0.0.1","localhost"].includes(address.hostname) ? route.continue() : route.abort();
   });
+  if (initScript) await context.addInitScript(initScript);
   context.setDefaultTimeout(25000);
   context.setDefaultNavigationTimeout(60000);
   const page=await context.newPage();
@@ -910,7 +911,10 @@ test("Órbit DEV: autorização, sessão compacta, sugestão e documentação", 
 });
 
 test("ADM e VENDAS: troca de conta, cabeçalho compacto e sessões separadas por perfil", async ({browser})=>{
-  const owner = await browserSession(browser,accounts.owner,"/#/login",{width:650,height:800},"allow");
+  const owner = await browserSession(browser,accounts.owner,"/#/login",{width:650,height:800},"allow",()=>{
+    Object.defineProperty(navigator,"install",{value:undefined, configurable:true});
+    Object.defineProperty(navigator,"getInstalledRelatedApps",{value:async()=>[{platform:"webapp",id:location.origin+"/"}],configurable:true});
+  });
   const {page,context} = owner;
   try {
     await expect(page).toHaveURL(/#\/app$/,{timeout:60000});
@@ -927,6 +931,9 @@ test("ADM e VENDAS: troca de conta, cabeçalho compacto e sessões separadas por
     const ownerMenu = page.locator("aside");
     await expect(ownerMenu.getByRole("link",{name:"Instalar ADM"})).toBeVisible();
     const admUrl = await ownerMenu.getByRole("link",{name:"Instalar ADM"}).getAttribute("href");
+    const sellerInstallUrl = await ownerMenu.getByRole("link",{name:"Instalar VENDAS"}).getAttribute("href");
+    expect(sellerInstallUrl).toContain("/vendedor/"+tenant+"/");
+    expect(sellerInstallUrl).toContain("install=1");
     const admPage = await context.newPage();
     await admPage.goto(admUrl);
     await expect(admPage.locator("#workspace-content").getByText("Distribuidora E2E",{exact:true})).toBeVisible({timeout:60000});
@@ -934,11 +941,14 @@ test("ADM e VENDAS: troca de conta, cabeçalho compacto e sessões separadas por
     const admManifest = await admPage.evaluate(async () => (await fetch(document.querySelector('link[rel="manifest"]').href)).json());
     expect(admManifest.name).toBe("Órbita ADM - Distribuidora E2E");
     expect(admManifest.id).toContain(tenant);
+    expect(admManifest.scope).toBe("/adm/"+tenant+"/");
     expect(admManifest.start_url).not.toContain("install=1");
     // Simulate the browser's native, one-shot install invitation. The browser
     // UI itself cannot be forced in headless tests.
     const installDialog = admPage.getByRole("dialog",{name:"Aplicativos"});
     await expect(installDialog).toBeVisible();
+    await expect(installDialog.getByRole("status")).toContainText("instalação anterior");
+    await expect(installDialog.getByRole("button",{name:"Instalar agora"})).toBeDisabled();
     await admPage.evaluate(()=>{
       window.__testInstallCalls = 0;
       const event = new Event("beforeinstallprompt",{cancelable:true});
@@ -954,12 +964,16 @@ test("ADM e VENDAS: troca de conta, cabeçalho compacto e sessões separadas por
     // Same browser context, different named Firebase App, no shared owner identity.
     const sellerUrl = await ownerMenu.getByRole("link",{name:"Abrir VENDAS"}).getAttribute("href");
     const sellerPage = await context.newPage();
-    await login(sellerPage,accounts.seller,sellerUrl,true);
+    expect(sellerUrl).not.toContain("install=1");
+    await login(sellerPage,accounts.seller,sellerInstallUrl,true);
     await expect(sellerPage.getByRole("navigation",{name:"Etapas da venda"})).toBeVisible({timeout:60000});
     await expect(sellerPage.locator('link[rel="manifest"]')).toHaveAttribute("href",/workspace-manifest\.webmanifest/,{timeout:60000});
     const sellerManifest = await sellerPage.evaluate(async () => (await fetch(document.querySelector('link[rel="manifest"]').href)).json());
     expect(sellerManifest.name).toBe("Órbita VENDAS - Distribuidora E2E");
     expect(sellerManifest.id).not.toBe(admManifest.id);
+    expect(sellerManifest.scope).toBe("/vendedor/"+tenant+"/");
+    await expect(sellerPage.getByRole("dialog",{name:"Aplicativos"})).toBeVisible();
+    await sellerPage.getByRole("button",{name:"Agora não"}).click();
     const sellerHeader = sellerPage.locator(".orbita-workspace-header");
     await expect(sellerHeader.getByRole("button",{name:"Instalar VENDAS"})).toHaveCount(0);
     // The prompt is captured while the menu is still closed, and the next
@@ -979,6 +993,9 @@ test("ADM e VENDAS: troca de conta, cabeçalho compacto e sessões separadas por
     await expect.poll(()=>sellerPage.evaluate(()=>window.__testInstallCalls)).toBe(1);
     await expect(sellerMenu.getByRole("button",{name:"Instalar VENDAS"})).toHaveCount(0);
     await expect(sellerMenu.getByRole("link",{name:"Abrir ADM"})).toBeVisible();
+    await expect(sellerMenu.getByText("VENDAS · Já instalado")).toBeVisible();
+    await expect(sellerMenu.getByRole("button",{name:"Instalar ADM"})).toHaveCount(0);
+    await expect(ownerMenu.getByText("VENDAS · Já instalado")).toBeVisible();
     await admPage.reload();
     await expect(admPage.locator("#workspace-content").getByText("Distribuidora E2E",{exact:true})).toBeVisible({timeout:60000});
     await page.goto("/#/login");
@@ -987,5 +1004,30 @@ test("ADM e VENDAS: troca de conta, cabeçalho compacto e sessões separadas por
     await expect(page.getByRole("button",{name:"Continuar com Google"})).toBeVisible();
     await sellerPage.reload();
     await expect(sellerPage.getByRole("navigation",{name:"Etapas da venda"})).toBeVisible({timeout:60000});
+  } finally { await context.close(); }
+});
+
+test("proprietário solicita instalação direta de VENDAS sem assumir o perfil do vendedor", async ({browser})=>{
+  const {page,context} = await browserSession(browser,accounts.owner,"/#/login",{width:650,height:800},"allow",()=>{
+    Object.defineProperty(navigator,"install",{value:async options=>{ window.__directInstall=options; return {}; },configurable:true});
+  });
+  try {
+    await page.getByRole("button",{name:"Abrir menu",exact:true}).click();
+    const ownerMenu = page.locator("aside");
+    await ownerMenu.getByRole("button",{name:"Instalar VENDAS"}).click();
+    await expect.poll(()=>page.evaluate(()=>window.__directInstall?.manifestId)).toBe("http://127.0.0.1:4178/vendedor/?tenant="+tenant);
+    await expect.poll(()=>page.evaluate(()=>new URL(window.__directInstall.manifest).searchParams.get("role"))).toBe("seller");
+    await expect(ownerMenu.getByText("VENDAS · Já instalado")).toBeVisible();
+    await expect(ownerMenu.getByRole("button",{name:"Instalar ADM"})).toBeVisible();
+    const sellerUrl=await ownerMenu.getByRole("link",{name:"Abrir VENDAS"}).getAttribute("href");
+    const sellerPage=await context.newPage();
+    // The shortcut is not a grant of access. An owner-only account is denied in the seller app.
+    await login(sellerPage,accounts.owner,sellerUrl,true);
+    await expect(sellerPage.getByRole("heading",{name:"Conta incompatível com este atalho"})).toBeVisible();
+    await expect(sellerPage.getByRole("navigation",{name:"Etapas da venda"})).toHaveCount(0);
+    await sellerPage.getByRole("button",{name:"Entrar com outra conta"}).click();
+    await login(sellerPage,accounts.seller,sellerUrl,true);
+    await expect(sellerPage.getByRole("navigation",{name:"Etapas da venda"})).toBeVisible();
+    await expect(ownerMenu.getByRole("button",{name:"Instalar ADM"})).toBeVisible();
   } finally { await context.close(); }
 });

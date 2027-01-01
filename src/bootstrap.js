@@ -1,7 +1,11 @@
 import { isMirror } from "./infrastructure/mirrorSession.js";
 import { isSellerAppPath } from "./domain/sellerApp.js";
 import { employeeLoginPath } from "./domain/employeeAccess.js";
+import { canonicalWorkspaceLocation } from "./domain/workspaceApp.js";
 import { isDevInstallWorker } from "./domain/workspaceInstall.js";
+
+const canonical = !isMirror && canonicalWorkspaceLocation(window.location);
+if (canonical) window.history.replaceState(window.history.state, "", canonical);
 
 if (!isMirror && isSellerAppPath(window.location.pathname)) {
   const path = employeeLoginPath(window.location.hash);

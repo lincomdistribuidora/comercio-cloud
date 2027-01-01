@@ -1,3 +1,10 @@
+## 0.98.2
+
+- Proprietário pode abrir e solicitar a instalação de ADM e VENDAS pelo próprio menu; o vendedor instala VENDAS e abre ADM somente mediante autenticação autorizada.
+- Manifestos preservam o ID dos aplicativos existentes, mas passam a usar escopos não sobrepostos por empresa e perfil; os atalhos anteriores são migrados sem expor credenciais.
+- Nos navegadores compatíveis, solicita instalação direta pelo Web Install API e verifica instalações confirmadas via Get Installed Related Apps. Sem suporte, usa o convite nativo da janela dedicada.
+- Distingue aplicativo instalado e instalação anterior, apresenta orientação para conflitos de escopo sem apagar dados do site, e permite testar em outro endereço local mediante novo login.
+
 ## 0.98.1
 
 - Move instalação e alternância ADM/VENDAS para os menus do proprietário e do vendedor, sem ampliar o cabeçalho.

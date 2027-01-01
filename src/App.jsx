@@ -4,7 +4,7 @@ import { ReceiptText, Clapperboard } from "lucide-react";
 import { companyThemes } from "../functions/src/domain/companyThemes.js";
 import { SellerCalculatorTools } from "./components/SellerCalculatorTools";
 import { WorkspaceAppActions, WorkspaceAppInstallProvider } from "./components/WorkspaceAppActions";
-import { workspaceAppRequest } from "./domain/workspaceApp.js";
+import { workspaceAppRequest, workspaceAppScope } from "./domain/workspaceApp.js";
 import { isSellerAppPath } from "./domain/sellerApp.js";
 import { StoreCommunication } from "./pages/StoreCommunication";
 import { sellerPageAllowed } from "../functions/src/domain/sellerWorkspaceAccess.js";
@@ -370,10 +370,12 @@ export default function App() {
     const openBusinesses = params.get("orbitaAfterLogin") === "businesses";
     params.delete("orbitaAfterLogin");
     const query = params.toString();
+    const request = workspaceAppRequest(window.location);
+    const appPath = request && workspaceAppScope(request.role, request.tenant);
     window.history.replaceState(
       null,
       "",
-      `${employeePathFromLocation(window.location) ? (isSellerAppPath(window.location.pathname) ? "/vendedor/" : workspaceAppRequest(window.location)?.role === "adm" ? "/adm/" : "/") : window.location.pathname}${query ? `?${query}` : ""}#/app`,
+      `${appPath || (employeePathFromLocation(window.location) ? (isSellerAppPath(window.location.pathname) ? "/vendedor/" : "/") : window.location.pathname)}${query ? `?${query}` : ""}#/app`,
     );
     const sameSessionUser = lastPageUserUid.current === currentUserUid;
     lastPageUserUid.current = currentUserUid;
