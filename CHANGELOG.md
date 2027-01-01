@@ -1,3 +1,7 @@
+## 0.98.3
+
+- Reduz o limite máximo da escala tipográfica compartilhada de 500% para 200%, mantendo mínimo de 25%, padrão de 100% e incrementos de 5%. Preferências anteriores acima de 200% são normalizadas automaticamente.
+
 ## 0.98.2
 
 - Proprietário pode abrir e solicitar a instalação de ADM e VENDAS pelo próprio menu; o vendedor instala VENDAS e abre ADM somente mediante autenticação autorizada.

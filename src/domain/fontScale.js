@@ -1,5 +1,5 @@
 export const FONT_SCALE_MIN = 25;
-export const FONT_SCALE_MAX = 500;
+export const FONT_SCALE_MAX = 200;
 export const FONT_SCALE_STEP = 5;
 export const FONT_SCALE_DEFAULT = 100;
 export const FONT_SCALE_STORAGE_KEY = "orbita-font-scale";

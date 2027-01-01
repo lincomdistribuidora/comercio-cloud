@@ -20,7 +20,7 @@
 
 ## Testes
 - Emulador: proprietário e vendedor de empresas de teste, mais administração da plataforma. Criar produto e fila de edição offline, modificar outro registro com outra sessão e enviar; alterar o mesmo produto simultaneamente e confirmar a revisão. Checar que antigo saldo não é reaplicado quando houver conflito no inventário.
-- Abrir chamado como cliente; negar acesso de usuário de outra empresa e administração sem consentimento. Autorizar apenas diagnóstico; bloquear captura e ação guiada. Autorizar em outro chamado Produtos/Vendas e testar solicitação, recusa, aprovação, revogação, expiração, perda de vínculo e encerramento. Verificar lista de chamados não contém captura. Testar troca de sessão/zoom 25–500%, português/inglês/japonês.
+- Abrir chamado como cliente; negar acesso de usuário de outra empresa e administração sem consentimento. Autorizar apenas diagnóstico; bloquear captura e ação guiada. Autorizar em outro chamado Produtos/Vendas e testar solicitação, recusa, aprovação, revogação, expiração, perda de vínculo e encerramento. Verificar lista de chamados não contém captura. Testar troca de sessão/zoom 25–200%, português/inglês/japonês.
 - `node --test tests/offline-sync.test.js tests/support-assistance.test.js tests/sales-workspace-freshness.test.js`
 - `firebase emulators:exec --only firestore --project demo-orbita "npm run quality:share"`
 - Após PR dev → main, aprovada e mergeada, main local limpa e sincronizada: `npm run functions:inventory -- --deploy command` e `npm run functions:inventory -- --deploy supportTickets`. Publicar ambas em conjunto com o frontend 0.84.0 antes de homologar. Não há alteração nas regras ou índices Firebase nem no Storage; dados assistidos permanecem exclusivamente nas Functions.

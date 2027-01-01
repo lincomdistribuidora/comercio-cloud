@@ -46,7 +46,7 @@ export function FontScaleControl() {
   </div>;
 }
 
-/** Always reachable, even with the sidebar closed, outside a signed-in session or at 500%. */
+/** Always reachable, even with the sidebar closed, outside a signed-in session or at the maximum font scale. */
 export function FontScaleQuickAccess() {
   const { t } = useTranslation();
   const { scale } = useContext(FontScaleContext);
