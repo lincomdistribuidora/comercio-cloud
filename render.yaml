@@ -19,6 +19,12 @@ services:
         value: public, max-age=31536000, immutable
     routes:
       - type: rewrite
+        source: /adm/
+        destination: /adm/index.html
+      - type: rewrite
+        source: /vendedor/
+        destination: /vendedor/index.html
+      - type: rewrite
         source: /*
         destination: /index.html
     envVars:

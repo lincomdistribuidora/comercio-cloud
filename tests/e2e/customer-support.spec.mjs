@@ -5,11 +5,11 @@ import { exerciseProductVoiceWindow } from "./productVoiceWindow.mjs";
 import { googleFixtureKey } from "./googleIdentity.mjs";
 
 const url="/#/suporte?tenantId="+tenant;
-async function login(page,account,path=url) {
+async function login(page,account,path=url,employeeForm=false) {
   await page.goto(path);
   const google=page.getByRole("button",{name:"Continuar com Google",exact:true});
   await expect(google).toBeVisible({timeout:60000});
-  await expect(page.locator('input[name="email"]')).toHaveCount(0);
+  if (!employeeForm) await expect(page.locator('input[name="email"]')).toHaveCount(0);
   // The Auth Emulator accepts mock Google ID tokens. The actual public button,
   // Firebase SDK sign-in, persistence, UID and authorization still run; only
   // the external OAuth popup handshake is replaced in the E2E build.
@@ -27,8 +27,8 @@ async function login(page,account,path=url) {
   expect((await response.json()).localId).toBe(account.uid);
   await expect(google).toHaveCount(0,{timeout:30000});
 }
-async function browserSession(browser,account,path=url,viewport={width:1440,height:900}) {
-  const context=await browser.newContext({baseURL:"http://127.0.0.1:4178",locale:"pt-BR",serviceWorkers:"block",viewport});
+async function browserSession(browser,account,path=url,viewport={width:1440,height:900},serviceWorkers="block") {
+  const context=await browser.newContext({baseURL:"http://127.0.0.1:4178",locale:"pt-BR",serviceWorkers,viewport});
   // Tests may never send traffic to a non-local server, even if future code
   // introduces a production integration. Emulated Auth/Firestore/Functions only.
   await context.route("**/*", route=>{
@@ -907,4 +907,46 @@ test("Órbit DEV: autorização, sessão compacta, sugestão e documentação", 
     await expect(trigger).toHaveCount(0);
     await expect(expanded).toHaveCount(0);
   } finally {await context.close();await ref.delete();}
+});
+
+test("ADM e VENDAS: troca de conta, cabeçalho compacto e sessões separadas por perfil", async ({browser})=>{
+  const owner = await browserSession(browser,accounts.owner,"/#/login",{width:650,height:800},"allow");
+  const {page,context} = owner;
+  try {
+    await expect(page).toHaveURL(/#\/app$/,{timeout:60000});
+    await page.getByRole("button",{name:"Abrir menu",exact:true}).click();
+    await page.locator("aside").getByRole("button",{name:"Produtos",exact:true}).click();
+    const header = page.locator(".orbita-workspace-header");
+    await expect(header.getByRole("button",{name:"Órbit por voz"})).toBeVisible();
+    await expect(header.getByRole("link",{name:"Instalar ADM"})).toBeHidden();
+    await expect.poll(()=>header.evaluate(el=>el.getBoundingClientRect().height)).toBeLessThan(100);
+    await header.getByRole("button",{name:"Mais ferramentas"}).click();
+    await expect(header.getByRole("link",{name:"Instalar ADM"})).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    const admUrl = await header.getByRole("link",{name:"Instalar ADM"}).getAttribute("href");
+    const admPage = await context.newPage();
+    await admPage.goto(admUrl);
+    await expect(admPage.locator("#workspace-content").getByText("Distribuidora E2E",{exact:true})).toBeVisible({timeout:60000});
+    await expect(admPage.locator('link[rel="manifest"]')).toHaveAttribute("href",/workspace-manifest\.webmanifest/,{timeout:60000});
+    const admManifest = await admPage.evaluate(async () => (await fetch(document.querySelector('link[rel="manifest"]').href)).json());
+    expect(admManifest.name).toBe("Órbita ADM - Distribuidora E2E");
+    expect(admManifest.id).toContain(tenant);
+    // Same browser context, different named Firebase App, no shared owner identity.
+    const sellerUrl = await header.getByRole("link",{name:"Abrir VENDAS"}).getAttribute("href");
+    const sellerPage = await context.newPage();
+    await login(sellerPage,accounts.seller,sellerUrl,true);
+    await expect(sellerPage.getByRole("navigation",{name:"Etapas da venda"})).toBeVisible({timeout:60000});
+    await expect(sellerPage.locator('link[rel="manifest"]')).toHaveAttribute("href",/workspace-manifest\.webmanifest/,{timeout:60000});
+    const sellerManifest = await sellerPage.evaluate(async () => (await fetch(document.querySelector('link[rel="manifest"]').href)).json());
+    expect(sellerManifest.name).toBe("Órbita VENDAS - Distribuidora E2E");
+    expect(sellerManifest.id).not.toBe(admManifest.id);
+    await admPage.reload();
+    await expect(admPage.locator("#workspace-content").getByText("Distribuidora E2E",{exact:true})).toBeVisible({timeout:60000});
+    await page.goto("/#/login");
+    await expect(page.getByRole("button",{name:"Continuar com esta conta"})).toBeVisible();
+    await page.getByRole("button",{name:"Entrar com outra conta"}).click();
+    await expect(page.getByRole("button",{name:"Continuar com Google"})).toBeVisible();
+    await sellerPage.reload();
+    await expect(sellerPage.getByRole("navigation",{name:"Etapas da venda"})).toBeVisible({timeout:60000});
+  } finally { await context.close(); }
 });

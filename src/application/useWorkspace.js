@@ -1,3 +1,4 @@
+import { workspaceAppRequest, workspaceAppMemberships } from "../domain/workspaceApp.js";
 import { effectiveTenantForMode } from "../domain/workspaceMode.js";
 import { cashPolicyErrorMessage } from "../domain/cashPolicyFeedback.js";
 import { salesSubscriptionAllowed } from "../domain/salesAccess.js";
@@ -33,6 +34,8 @@ export function useWorkspace(activePage = "overview", simulationUid = "") {
   const activeUserUid = useRef("");
   const requestedEmployeePath = useRef("");
   const [employeeAccessDenied, setEmployeeAccessDenied] = useState("");
+  const [appRequest] = useState(() => workspaceAppRequest(window.location));
+  const [workspaceAppDenied, setWorkspaceAppDenied] = useState(false);
   const pageKey = activePage || "overview";
   const setError = useCallback((message, source = "") => {
     const errorMessage = typeof message === "string" ? message : message?.message || String(message || "");
@@ -75,6 +78,7 @@ export function useWorkspace(activePage = "overview", simulationUid = "") {
     if (previousUid !== nextUid) {
       requestedEmployeePath.current = nextUid ? employeePathFromLocation(window.location) : "";
       setEmployeeAccessDenied("");
+      setWorkspaceAppDenied(false);
     }
     activeUserUid.current = nextUid;
     if (previousUid !== nextUid) {
@@ -89,7 +93,8 @@ export function useWorkspace(activePage = "overview", simulationUid = "") {
     setUser(nextUser);
   }), []);
   async function refreshMemberships() {
-    const list = await repository.memberships();
+    const list = workspaceAppMemberships(await repository.memberships(), appRequest);
+    setWorkspaceAppDenied(Boolean(appRequest && !list.length));
     setTenants(list);
     setTenantId((old) =>
       list.some((x) => x.id === old) ? old : list[0]?.id || "",
@@ -101,12 +106,15 @@ export function useWorkspace(activePage = "overview", simulationUid = "") {
     if (!userUid) return () => { active = false; };
     repository
       .memberships()
-      .then((list) => {
+      .then((rows) => {
         if (!active) return;
+        const list = workspaceAppMemberships(rows, appRequest);
         setTenants(list);
+        setWorkspaceAppDenied(Boolean(appRequest && !list.length));
         const requested = requestedMembership(list, requestedEmployeePath.current);
         if (requestedEmployeePath.current && !requested) {
           setEmployeeAccessDenied(requestedEmployeePath.current);
+          setTenants([]);
           setTenantId("");
           return;
         }
@@ -122,7 +130,7 @@ export function useWorkspace(activePage = "overview", simulationUid = "") {
         if (active) setMembershipsLoading(false);
       });
     return () => { active = false; };
-  }, [userUid, setError]);
+  }, [userUid, setError, appRequest]);
   useEffect(() => {
     if (!isFirebase || !userUid || !tenantId) return undefined;
     let active = true;
@@ -424,6 +432,7 @@ export function useWorkspace(activePage = "overview", simulationUid = "") {
     tenants,
     membershipsLoading,
     employeeAccessDenied,
+    workspaceAppDenied,
     tenantId,
     selectedTenantId,
     setTenantId,

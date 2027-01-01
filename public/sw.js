@@ -1,6 +1,7 @@
+importScripts("/workspace-manifest.js");
 const CACHE_NAME = "orbita-app-shell-__ORBITA_BUILD_ID__";
 const PRECACHE_ASSETS = /*__ORBITA_ASSETS__*/ [];
-const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/seller.webmanifest", "/vendedor/index.html", "/seller-icon.svg", "/seller-icon-192.png", "/seller-icon-512.png", "/orbita-icon.svg", "/orbita-icon-192.png", "/orbita-icon-512.png"];
+const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/seller.webmanifest", "/adm.webmanifest", "/adm/index.html", "/workspace-manifest.js", "/vendedor/index.html", "/seller-icon.svg", "/seller-icon-192.png", "/seller-icon-512.png", "/orbita-icon.svg", "/orbita-icon-192.png", "/orbita-icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -56,7 +57,11 @@ self.addEventListener("notificationclick", (event) => {
   const destination = new URL(safeTarget, self.location.origin).href;
   event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
     for (const client of clients) {
-      if (new URL(client.url).origin === self.location.origin) {
+      const existing = new URL(client.url);
+      const next = new URL(destination);
+      const appRole = path => /^\/adm(?:\/|$)/.test(path) ? "adm" : /^\/vendedor(?:\/|$)/.test(path) ? "seller" : "web";
+      if (existing.origin === self.location.origin && appRole(existing.pathname) === appRole(next.pathname) &&
+          existing.searchParams.get("tenant") === next.searchParams.get("tenant")) {
         await client.navigate(destination);
         return client.focus();
       }
@@ -102,17 +107,28 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/oauth/")
   ) return;
 
+  if (url.pathname === "/workspace-manifest.webmanifest") {
+    const manifest = self.orbitaWorkspaceManifest(url.searchParams);
+    event.respondWith(Promise.resolve(new Response(JSON.stringify(manifest || {}), {
+      status: manifest ? 200 : 400,
+      headers: { "Content-Type": "application/manifest+json", "Cache-Control": "no-store" },
+    })));
+    return;
+  }
+
   if (request.mode === "navigate") {
+    const shellPath = /^\/adm(?:\/|$)/.test(url.pathname) ? "/adm/index.html" :
+      /^\/vendedor(?:\/|$)/.test(url.pathname) ? "/vendedor/index.html" : "/index.html";
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(shellPath, copy));
           }
           return response;
         })
-        .catch(async () => (await caches.match("/index.html")) || Response.error()),
+        .catch(async () => (await caches.match(shellPath)) || Response.error()),
     );
     return;
   }

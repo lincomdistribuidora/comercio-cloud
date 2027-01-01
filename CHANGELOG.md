@@ -1,3 +1,11 @@
+## 0.98.0
+
+- Administração delegada para estagiários com aprovação do administrador principal, GitHub ativo, branch pessoal e colaboração por PR restrita ao próprio escopo.
+- Links explícitos de login permitem continuar com a sessão atual ou trocar de conta sem janela anônima.
+- Aplicativos instaláveis ADM e VENDAS por empresa, com manifesto de identidade estável, sessão separada por perfil e validação de associação.
+- Cabeçalhos compactos em telas menores: voz, busca, conexão e calculadora permanecem disponíveis; ferramentas secundárias podem ser expandidas.
+- O cache de navegação do service worker distingue os shells ADM, VENDAS e público, e o build gera a lista de cache somente com os arquivos efetivamente publicados.
+
 ## 0.97.0
 
 - Órbit por voz nos produtos abre no card compacto, em cadastro por padrão para quem pode editar e em busca para quem só consulta; alternância de operação no próprio card.

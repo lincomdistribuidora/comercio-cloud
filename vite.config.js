@@ -1,3 +1,4 @@
+import "./public/workspace-manifest.js";
 import { defineConfig, loadEnv } from "vite";
 import { resolve as resolvePath } from "node:path";
 import react from "@vitejs/plugin-react";
@@ -6,6 +7,17 @@ import { studioVideoExportPlugin } from "./server/studioVideoExport.js";
 import { studioMediaToolsPlugin } from "./server/studioMediaTools.js";
 import { studioNativeVoicePlugin } from "./server/studioNativeVoice.js";
 import { offlineBuildPlugin } from "./scripts/offline-build-plugin.js";
+function configureManifest(server) {
+  server.middlewares.use((req, res, next) => {
+    const url = new URL(req.url, "http://localhost");
+    if (url.pathname !== "/workspace-manifest.webmanifest") return next();
+    const manifest = globalThis.orbitaWorkspaceManifest(url.searchParams);
+    res.statusCode = manifest ? 200 : 400;
+    res.setHeader("Content-Type", "application/manifest+json");
+    res.setHeader("Cache-Control", "no-store");
+    res.end(JSON.stringify(manifest || {}));
+  });
+}
 export default defineConfig(({ mode }) => {
   const e2e = mode === "e2e";
   if (e2e && (process.env.VITE_DATA_ADAPTER !== "firebase" ||
@@ -40,6 +52,11 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
+      {
+        name: "orbita-company-manifest",
+        configureServer: configureManifest,
+        configurePreviewServer: configureManifest,
+      },
       // These tests do not exercise the optional 3D storefront renderer.
       // Keep external requests blocked and omit this CDN script only in E2E.
       ...(e2e ? [{
@@ -69,6 +86,7 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         input: {
           main: resolvePath(process.cwd(), "index.html"),
+          adm: resolvePath(process.cwd(), "adm/index.html"),
           seller: resolvePath(process.cwd(), "vendedor/index.html"),
           mirror: resolvePath(process.cwd(), "mirror.html"),
         },
