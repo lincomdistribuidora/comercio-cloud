@@ -1,3 +1,10 @@
+## 0.98.1
+
+- Move instalação e alternância ADM/VENDAS para os menus do proprietário e do vendedor, sem ampliar o cabeçalho.
+- Preserva o convite nativo de instalação por empresa/perfil e abre o fluxo de confirmação do Chrome/Edge diretamente quando disponível; a janela dedicada recebe a intenção de instalação.
+- Habilita a instalação no Vite local com service worker de escopo restrito sem cachear módulos ou dados.
+- Mantém a instalação manual como alternativa somente quando o navegador não oferece o prompt nativo.
+
 ## 0.98.0
 
 - Administração delegada para estagiários com aprovação do administrador principal, GitHub ativo, branch pessoal e colaboração por PR restrita ao próprio escopo.

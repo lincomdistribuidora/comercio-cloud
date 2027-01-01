@@ -5,6 +5,7 @@ import { FontScaleProvider, FontScaleQuickAccess } from "./components/FontScale"
 import "./i18n";
 import { isMirror } from "./infrastructure/mirrorSession.js";
 import { employeeLoginPath } from "./domain/employeeAccess.js";
+import { DEV_INSTALL_WORKER, devInstallScope } from "./domain/workspaceInstall.js";
 import { isFirebase } from "./infrastructure/firebase";
 import { PartnerLab } from "./pages/PartnerLab";
 import { BillingLab } from "./pages/BillingLab";
@@ -75,13 +76,16 @@ function Root() {
 
 
 window.__orbitaInstallPrompt = null;
+window.__orbitaInstallPromptManifest = null;
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   window.__orbitaInstallPrompt = event;
+  window.__orbitaInstallPromptManifest = document.querySelector('link[rel="manifest"]')?.getAttribute("href") || null;
   window.dispatchEvent(new Event("orbita-install-prompt-ready"));
 });
 window.addEventListener("appinstalled", () => {
   window.__orbitaInstallPrompt = null;
+  window.__orbitaInstallPromptManifest = null;
   window.dispatchEvent(new Event("orbita-app-installed"));
 });
 
@@ -105,3 +109,10 @@ if (!isMirror && import.meta.env.PROD && (import.meta.env.VITE_USE_EMULATORS !==
   else window.addEventListener("load", register, { once: true });
 }
 
+
+// Local Vite: the dedicated ADM/VENDAS scopes are installable without the
+// production offline cache or any interception of JavaScript/Firebase/HMR.
+if (!isMirror && import.meta.env.DEV && "serviceWorker" in navigator) {
+  const scope = devInstallScope(window.location);
+  if (scope) navigator.serviceWorker.register(DEV_INSTALL_WORKER, { scope, updateViaCache: "none" }).catch(() => {});
+}

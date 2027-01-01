@@ -918,12 +918,15 @@ test("ADM e VENDAS: troca de conta, cabeçalho compacto e sessões separadas por
     await page.locator("aside").getByRole("button",{name:"Produtos",exact:true}).click();
     const header = page.locator(".orbita-workspace-header");
     await expect(header.getByRole("button",{name:"Órbit por voz"})).toBeVisible();
-    await expect(header.getByRole("link",{name:"Instalar ADM"})).toBeHidden();
+    await expect(header.getByRole("link",{name:"Instalar ADM"})).toHaveCount(0);
     await expect.poll(()=>header.evaluate(el=>el.getBoundingClientRect().height)).toBeLessThan(100);
     await header.getByRole("button",{name:"Mais ferramentas"}).click();
-    await expect(header.getByRole("link",{name:"Instalar ADM"})).toBeVisible();
+    await expect(header.getByRole("link",{name:"Instalar ADM"})).toHaveCount(0);
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-    const admUrl = await header.getByRole("link",{name:"Instalar ADM"}).getAttribute("href");
+    await page.getByRole("button",{name:"Abrir menu",exact:true}).click();
+    const ownerMenu = page.locator("aside");
+    await expect(ownerMenu.getByRole("link",{name:"Instalar ADM"})).toBeVisible();
+    const admUrl = await ownerMenu.getByRole("link",{name:"Instalar ADM"}).getAttribute("href");
     const admPage = await context.newPage();
     await admPage.goto(admUrl);
     await expect(admPage.locator("#workspace-content").getByText("Distribuidora E2E",{exact:true})).toBeVisible({timeout:60000});
@@ -931,8 +934,25 @@ test("ADM e VENDAS: troca de conta, cabeçalho compacto e sessões separadas por
     const admManifest = await admPage.evaluate(async () => (await fetch(document.querySelector('link[rel="manifest"]').href)).json());
     expect(admManifest.name).toBe("Órbita ADM - Distribuidora E2E");
     expect(admManifest.id).toContain(tenant);
+    expect(admManifest.start_url).not.toContain("install=1");
+    // Simulate the browser's native, one-shot install invitation. The browser
+    // UI itself cannot be forced in headless tests.
+    const installDialog = admPage.getByRole("dialog",{name:"Aplicativos"});
+    await expect(installDialog).toBeVisible();
+    await admPage.evaluate(()=>{
+      window.__testInstallCalls = 0;
+      const event = new Event("beforeinstallprompt",{cancelable:true});
+      Object.defineProperties(event,{
+        prompt:{value:()=>{ window.__testInstallCalls++; return Promise.resolve(); }},
+        userChoice:{value:Promise.resolve({outcome:"accepted"})}
+      });
+      window.dispatchEvent(event);
+    });
+    await installDialog.getByRole("button",{name:"Instalar agora"}).click();
+    await expect.poll(()=>admPage.evaluate(()=>window.__testInstallCalls)).toBe(1);
+    await expect(installDialog).toHaveCount(0);
     // Same browser context, different named Firebase App, no shared owner identity.
-    const sellerUrl = await header.getByRole("link",{name:"Abrir VENDAS"}).getAttribute("href");
+    const sellerUrl = await ownerMenu.getByRole("link",{name:"Abrir VENDAS"}).getAttribute("href");
     const sellerPage = await context.newPage();
     await login(sellerPage,accounts.seller,sellerUrl,true);
     await expect(sellerPage.getByRole("navigation",{name:"Etapas da venda"})).toBeVisible({timeout:60000});
@@ -940,6 +960,25 @@ test("ADM e VENDAS: troca de conta, cabeçalho compacto e sessões separadas por
     const sellerManifest = await sellerPage.evaluate(async () => (await fetch(document.querySelector('link[rel="manifest"]').href)).json());
     expect(sellerManifest.name).toBe("Órbita VENDAS - Distribuidora E2E");
     expect(sellerManifest.id).not.toBe(admManifest.id);
+    const sellerHeader = sellerPage.locator(".orbita-workspace-header");
+    await expect(sellerHeader.getByRole("button",{name:"Instalar VENDAS"})).toHaveCount(0);
+    // The prompt is captured while the menu is still closed, and the next
+    // click in the seller menu invokes it directly.
+    await sellerPage.evaluate(()=>{
+      window.__testInstallCalls=0;
+      const event = new Event("beforeinstallprompt",{cancelable:true});
+      Object.defineProperties(event,{
+        prompt:{value:()=>{window.__testInstallCalls++;return Promise.resolve();}},
+        userChoice:{value:Promise.resolve({outcome:"accepted"})}
+      });
+      window.dispatchEvent(event);
+    });
+    await sellerPage.getByRole("button",{name:"Menu do vendedor",exact:true}).click();
+    const sellerMenu = sellerPage.getByRole("dialog",{name:"Menu do vendedor"});
+    await sellerMenu.getByRole("button",{name:"Instalar VENDAS"}).click();
+    await expect.poll(()=>sellerPage.evaluate(()=>window.__testInstallCalls)).toBe(1);
+    await expect(sellerMenu.getByRole("button",{name:"Instalar VENDAS"})).toHaveCount(0);
+    await expect(sellerMenu.getByRole("link",{name:"Abrir ADM"})).toBeVisible();
     await admPage.reload();
     await expect(admPage.locator("#workspace-content").getByText("Distribuidora E2E",{exact:true})).toBeVisible({timeout:60000});
     await page.goto("/#/login");

@@ -1,0 +1,47 @@
+{
+  "pt-BR": {
+    "title": "Aplicativos",
+    "installRole": "Instalar {{role}}",
+    "openRole": "Abrir {{role}}",
+    "close": "Fechar instalação",
+    "preparing": "Preparando o aplicativo desta empresa. Aguarde alguns instantes e tente instalar.",
+    "waitingBrowser": "O navegador ainda está liberando a instalação. Tente novamente quando estiver disponível.",
+    "confirmBrowser": "Tudo pronto. Clique em Instalar agora e confirme na janela do navegador.",
+    "waitingConfirmation": "Confirme a instalação na janela do navegador.",
+    "installNow": "Instalar agora",
+    "noPrompt": "A janela de instalação não apareceu?",
+    "manual": "No Chrome ou Edge, use o ícone de instalação da barra de endereço ou o menu do navegador. No iPhone e iPad, use Safari → Compartilhar → Adicionar à Tela de Início.",
+    "alreadyInstalled": "A opção nativa pode não aparecer se o app já estiver instalado ou se o navegador bloquear a instalação.",
+    "later": "Agora não"
+  },
+  "en": {
+    "title": "Apps",
+    "installRole": "Install {{role}}",
+    "openRole": "Open {{role}}",
+    "close": "Close installation",
+    "preparing": "Preparing this company's app. Wait a moment and try installing.",
+    "waitingBrowser": "The browser has not enabled installation yet. Try again when it is available.",
+    "confirmBrowser": "Ready. Click Install now and confirm in the browser window.",
+    "waitingConfirmation": "Confirm installation in the browser window.",
+    "installNow": "Install now",
+    "noPrompt": "Installation window didn't appear?",
+    "manual": "In Chrome or Edge, use the install icon in the address bar or the browser menu. On iPhone and iPad, use Safari → Share → Add to Home Screen.",
+    "alreadyInstalled": "The native option may not appear if the app is already installed or the browser blocks installation.",
+    "later": "Not now"
+  },
+  "ja": {
+    "title": "アプリ",
+    "installRole": "{{role}} をインストール",
+    "openRole": "{{role}} を開く",
+    "close": "インストールを閉じる",
+    "preparing": "この企業のアプリを準備しています。少し待ってからインストールしてください。",
+    "waitingBrowser": "ブラウザーがまだインストールを許可していません。利用可能になったら再試行してください。",
+    "confirmBrowser": "準備ができました。今すぐインストールをクリックし、ブラウザーの画面で確認してください。",
+    "waitingConfirmation": "ブラウザーの画面でインストールを確認してください。",
+    "installNow": "今すぐインストール",
+    "noPrompt": "インストール画面が表示されませんか？",
+    "manual": "Chrome または Edge のアドレスバーのインストールアイコン、またはブラウザーメニューを使用してください。iPhone や iPad では Safari の共有からホーム画面に追加してください。",
+    "alreadyInstalled": "既にインストール済みの場合やブラウザーで制限されている場合、インストール画面は表示されないことがあります。",
+    "later": "後で"
+  }
+}

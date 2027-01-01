@@ -3,7 +3,7 @@ import { Expenses } from "./pages/Expenses";
 import { ReceiptText, Clapperboard } from "lucide-react";
 import { companyThemes } from "../functions/src/domain/companyThemes.js";
 import { SellerCalculatorTools } from "./components/SellerCalculatorTools";
-import { WorkspaceAppActions } from "./components/WorkspaceAppActions";
+import { WorkspaceAppActions, WorkspaceAppInstallProvider } from "./components/WorkspaceAppActions";
 import { workspaceAppRequest } from "./domain/workspaceApp.js";
 import { isSellerAppPath } from "./domain/sellerApp.js";
 import { StoreCommunication } from "./pages/StoreCommunication";
@@ -796,6 +796,7 @@ export default function App() {
     }
   }
   return (
+    <WorkspaceAppInstallProvider key={workspaceContextKey} role={sellerMode ? "seller" : member.role === "owner" && !w.user.platformAdmin ? "adm" : ""} tenant={w.tenantId} name={w.tenant.name} store={w.tenant.loginPath}>
     <PanelBackContext.Provider value={backRegistry.register}>
       <div
         className="min-h-screen lg:flex"
@@ -889,6 +890,7 @@ export default function App() {
             {!compactSidebar && <SidebarSection title={t("sidebar.groups.help")}>
               <HelpTour key={effectivePage + ":" + w.tenantId} page={effectivePage} tenantId={w.tenantId} disabled={!appData || w.busy} onStart={()=>setMobile(false)}/>
             </SidebarSection>}
+            {member.role === "owner" && !w.user.platformAdmin && <SidebarSection title={t("workspaceInstall.title")} compact={compactSidebar}><WorkspaceAppActions compact={compactSidebar}/></SidebarSection>}
             <SidebarSection title={t("sidebar.groups.preferences")} compact={compactSidebar}>
               <Preferences theme={theme} toggleTheme={toggleTheme} compact={compactSidebar}/>
               <SidebarMeta compact={compactSidebar}/>
@@ -915,6 +917,7 @@ export default function App() {
             })}
             </SidebarSection>
             <div className="mt-auto pt-3">
+              <SidebarSection title={t("workspaceInstall.title")}><WorkspaceAppActions/></SidebarSection>
               <SidebarSection title={t("sidebar.groups.preferences")}>
                 <button type="button" onClick={toggleTheme} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm hover:bg-mist">{theme === "dark" ? <Sun size={18}/> : <Moon size={18}/>} {t(theme === "dark" ? "appearance.light" : "appearance.dark")}</button>
                 <SidebarMeta/>
@@ -933,7 +936,7 @@ export default function App() {
             className={"orbita-workspace-header relative lg:sticky lg:top-0 z-10 flex min-w-0 flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-700 bg-surface px-3 py-2 lg:px-6"}
           >
             {sellerMode && <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
-              <div className="mr-auto flex min-w-0 flex-1 items-center gap-2">
+              <div className="mr-auto flex min-w-0 grow basis-auto items-center gap-2">
                 <button type="button" aria-label="Ir para Tela de Venda" title="Tela de Venda"
                   onClick={() => { if (hasModule("sales") && (effectivePage !== "sales" || sellerSection !== "sale")) navigateWorkspace("sellerSale"); }}>
                   <CompanyLogo key={w.tenantId + ":" + (appData?.settings?.logoId || "")} tenantId={w.tenantId} settings={appData?.settings} compact />
@@ -963,7 +966,7 @@ export default function App() {
                 </nav>
               </div>
               <div className="shrink-0"><WorkspaceNavigator headerOnly pages={navigationPages} current={navigationCurrent} onNavigate={navigateWorkspace} /></div>
-              <div className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto lg:justify-end">
               {effectivePage === "sales" && sellerSection === "sale" && <button type="button" data-voice-trigger aria-expanded={sellerVoiceOpen}
                 onClick={() => setSellerVoiceOpen(open => !open)} className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 px-3 py-2 text-sm font-semibold">
                 <Bot size={19}/> <span>Órbit por voz</span>
@@ -975,7 +978,6 @@ export default function App() {
               <ConnectionStatus key={"connection-status:" + workspaceContextKey} sync={w.syncStatus} tenantId={w.tenantId} firebase={isFirebase} catalog={catalogConnectionControls} />
               <div id="seller-header-tools" className={(headerToolsOpen ? "flex " : "hidden ") + "basis-full min-w-0 flex-wrap items-center gap-2 lg:flex lg:basis-auto"}>
               <StorageStatus userId={w.user?.uid} />
-              <WorkspaceAppActions role="seller" tenant={w.tenantId} name={w.tenant.name} store={w.tenant.loginPath}/>
               <div className="min-w-0 max-w-full"><SessionGreeting user={w.user} member={member} showPhoto={false} /></div>
               <PosInfo page={navigationCurrent} saleStep={effectivePage === "sales" ? sellerSaleStep : 0} />
               <button type="button" onClick={toggleTheme} aria-label={t(theme === "dark" ? "appearance.light" : "appearance.dark")}
@@ -1022,7 +1024,6 @@ export default function App() {
               <div id="owner-header-tools" className={(headerToolsOpen ? "flex " : "hidden ") + "basis-full min-w-0 flex-wrap items-center gap-2 border-t border-current/10 pt-2 lg:flex lg:border-0 lg:pt-0 xl:basis-auto"}>
                 <StorageStatus userId={w.user?.uid} />
                 <PosInfo page={navigationCurrent} />
-                {member.role === "owner" && !w.user.platformAdmin && <WorkspaceAppActions role="adm" tenant={w.tenantId} name={w.tenant.name} store={w.tenant.loginPath}/>}
                 <div className="min-w-0 max-w-full lg:max-w-48">
                   <SessionGreeting user={w.user} member={member} showPhoto={compactSidebar} />
                 </div>
@@ -1277,6 +1278,7 @@ export default function App() {
         </div>
       )}
     </PanelBackContext.Provider>
+    </WorkspaceAppInstallProvider>
   );
 }
 

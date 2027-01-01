@@ -5,6 +5,7 @@ import en from "./locales/en.json";
 import ja from "./locales/ja.json";
 import { sidebarTranslations } from "./domain/sidebarNavigation.js";
 import employeeVouchers from "./locales/employee-vouchers.pt-BR.json";
+import workspaceInstall from "./locales/workspace-install.json";
 
 const supported = ["pt-BR", "en", "ja"];
 function detectLanguage() {
@@ -24,9 +25,9 @@ function detectLanguage() {
 
 i18n.use(initReactI18next).init({
   resources: {
-    "pt-BR": { translation: { ...pt, ...employeeVouchers, sidebar:sidebarTranslations["pt-BR"], nav: { ...pt.nav, ...employeeVouchers.nav }, subtitle: { ...pt.subtitle, ...employeeVouchers.subtitle } } },
-    en: { translation: { ...en, sidebar:sidebarTranslations.en } },
-    ja: { translation: { ...ja, sidebar:sidebarTranslations.ja } },
+    "pt-BR": { translation: { ...pt, ...employeeVouchers, sidebar:sidebarTranslations["pt-BR"], workspaceInstall:workspaceInstall["pt-BR"], nav: { ...pt.nav, ...employeeVouchers.nav }, subtitle: { ...pt.subtitle, ...employeeVouchers.subtitle } } },
+    en: { translation: { ...en, sidebar:sidebarTranslations.en, workspaceInstall:workspaceInstall.en } },
+    ja: { translation: { ...ja, sidebar:sidebarTranslations.ja, workspaceInstall:workspaceInstall.ja } },
   },
   lng: detectLanguage(),
   fallbackLng: ["pt-BR", "en"],
